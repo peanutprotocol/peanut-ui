@@ -1492,6 +1492,21 @@ describe('PaperworkVerificationFlow', () => {
             expect(mockPush).toHaveBeenCalledWith('/card')
         })
 
+        // TASK-25133 (spec 9.4 default): a bank document is the bank row's Action needed, not a row of its own
+        it('leaves a bank document and the bank check to the bank row, and keeps the bank terms', async () => {
+            mockFollowUps = [
+                cardAddress,
+                { label: 'bankDocument', note: 'kyc.setup.documentDescription', href: '/home' },
+                { label: 'bankCheck', note: 'home.pendingTasks.verifyDescription', href: '/home' },
+                { label: 'bankTerms', note: 'home.pendingTasks.tosDescription', href: '/home' },
+            ]
+            renderFlow('')
+            expect(await screen.findByTestId('verify-follow-up-cardAddress')).toBeInTheDocument()
+            expect(screen.getByTestId('verify-follow-up-bankTerms')).toBeInTheDocument()
+            expect(screen.queryByTestId('verify-follow-up-bankDocument')).not.toBeInTheDocument()
+            expect(screen.queryByTestId('verify-follow-up-bankCheck')).not.toBeInTheDocument()
+        })
+
         it('with returnTo, lists no step it will not lead to and Maybe later goes back to the opener', async () => {
             renderFlow('', undefined, undefined, '/card?card_step=funding')
             expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
@@ -1516,8 +1531,9 @@ describe('PaperworkVerificationFlow', () => {
         expect(mockReplace).not.toHaveBeenCalledWith('/card?card_step=funding')
     })
 
-    // TASK-24968: Bridge refused the bank accounts for good; the verified screen must say so.
-    it('a verified user whose bank accounts Bridge refused sees why above the ways to add money', async () => {
+    // TASK-24968: Bridge refused the bank accounts for good; the verified screen must say so. Since TASK-25133
+    // the bank row says it with its pill, and its tap opens the Accounts drawer with Contact support.
+    it('a verified user whose bank accounts Bridge refused sees the bank row Not approved', async () => {
         const support = {
             key: 'contact-support:bridge-duplicate',
             kind: 'contact-support',
@@ -1545,10 +1561,12 @@ describe('PaperworkVerificationFlow', () => {
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         try {
             renderFlow()
-            const notice = await screen.findByTestId('verify-bank-refused')
-            expect(notice).toHaveTextContent('Already have an account?')
-            expect(notice).toHaveTextContent(/already linked to another Peanut account/)
-            expect(screen.getByTestId('verify-verified')).toBeInTheDocument()
+            const page = await screen.findByTestId('verify-verified')
+            const bank = await within(page).findByTestId('add-money-method-bank')
+            expect(bank).toHaveTextContent('US dollar account')
+            expect(bank).toHaveTextContent('Not approved')
+            // one place says it: no notice of its own above the rows
+            expect(page).not.toHaveTextContent(/already linked to another Peanut account/)
         } finally {
             mockCapabilities = undefined
         }

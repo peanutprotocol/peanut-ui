@@ -59,7 +59,6 @@ import { StepsScreen } from './components/StepsScreen'
 import { IdVerifiedScreen } from './components/IdVerifiedScreen'
 import { VerifyStartIntro } from '@/components/Setup/redesign/VerifyStart/VerifyStartIntro'
 import { currentVerifySource } from './verifySource'
-import { supportRefusal } from '@/features/kyc-features/report'
 import {
     stepsLabel,
     trackPaperworkVerification,
@@ -597,7 +596,6 @@ function PaperworkVerificationSteps({
         () => verifiedFollowUps(nextActions, capabilities.features),
         [nextActions, capabilities.features]
     )
-    const bankRefusal = supportRefusal(capabilities.features?.bank, nextActions)
     // The picked document's name for Sumsub's ID step; a retry without a pick keeps the last one.
     const [identityStepTitle, setIdentityStepTitle] = useState<string>()
     const exit = useSafeBack('/home')
@@ -1409,7 +1407,6 @@ function PaperworkVerificationSteps({
                 // Opened with a returnTo (the card funding step), the user goes back there, and the opener does
                 // not lead to each follow-up, so the screen does not list them.
                 followUps={firstTimeReturn ? [] : followUps}
-                bankRefusal={bankRefusal}
                 returnTo={firstTimeReturn ?? '/home'}
                 onFollowUp={(followUp) => router.push(followUp.href)}
                 onLater={finish}
