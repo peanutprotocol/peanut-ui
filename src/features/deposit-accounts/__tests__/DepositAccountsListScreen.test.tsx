@@ -319,7 +319,7 @@ describe('the virtual accounts, held and to open', () => {
         expect(screen.getByTestId('account-counter')).toHaveTextContent('2 of 2 used')
     })
 
-    // TASK-25133: one word per state, from the one mapping (`heldAccountWord`, `unheldAccountWord`)
+    // TASK-25133: one word per state, from the one mapping (`heldAccountWord`, `statusWord`)
     it('reads a held account by its status and an account to open by its currency', () => {
         const revoked = { ...heldAccount('ACH_US'), status: 'revoked' as const }
         const { container } = list(false, { accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU'), ACH_US: revoked } })

@@ -163,7 +163,7 @@ export function CardFundingStep({
     ) : plan.kind === 'not-verified' ? (
         <Badge status="pending" customText={tAccounts('list.badgeVerifyId')} />
     ) : plan.kind === 'under-review' ? (
-        <Badge status="pending" customText={tAccounts('list.badgeUnderReview')} />
+        <StatusPill word="under_review" />
     ) : plan.kind === 'setting-up' ? (
         <StatusPill word="getting_ready" />
     ) : plan.kind === 'finish-setup' || plan.kind === 'not-offered' ? (

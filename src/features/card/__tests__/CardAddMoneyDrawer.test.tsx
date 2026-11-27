@@ -394,9 +394,14 @@ describe('bank views', () => {
             'reviewed by the bank partner',
             { kind: 'waiting-on-provider' as const, userMessage: null },
             undefined,
-            'list.badgeUnderReview',
+            'depositAccounts.list.badgeUnderReview',
         ],
-        ['waiting on the identity check', { kind: 'needs-identity' as const }, 'processing', 'list.badgeUnderReview'],
+        [
+            'waiting on the identity check',
+            { kind: 'needs-identity' as const },
+            'processing',
+            'depositAccounts.list.badgeUnderReview',
+        ],
     ])('disables a bank row %s: badge kept, no chevron, no drawer', (_label, gate, identity, badge) => {
         if (identity) identityStatus = identity
         readiness = { ...readiness, topUpGates: gates('blocked-rejection', { ACH_US: gate }) }
@@ -741,7 +746,7 @@ describe('round 2: badges, one heading on details, the residence fix, no back wh
 
     it.each([
         ['needs-identity', 'list.badgeVerifyId'],
-        ['waiting-on-provider', 'list.badgeUnderReview'],
+        ['waiting-on-provider', 'depositAccounts.list.badgeUnderReview'],
     ] as const)('badges a bank row blocked by %s', (kind, badge) => {
         readiness = {
             ...readiness,
