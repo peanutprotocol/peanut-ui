@@ -62,19 +62,17 @@ describe('bank rows render the report account entries', () => {
         expect(result.current.rows.find((row) => row.labelKey === 'ars')?.chip).toBe('processing')
     })
 
-    it('keeps on, attention, ready and unknown entries distinct and returns the aggregate report chip', () => {
+    it('keeps on, attention, ready and unknown entries distinct', () => {
         mockCapabilities.nextActions = [{ key: 'restart', kind: 'restart-identity', purpose: 'country_not_supported' }]
         mockCapabilities.features!.bank = {
             state: 'on',
             accounts: { EUR: { state: 'action_required', action: 'restart' }, USD: { state: 'ready' } },
         }
         const { result, rerender } = renderHook(() => useBankRows())
-        expect(result.current.accountChip).toBe('active')
         expect(result.current.rows.find((row) => row.labelKey === 'sepa')?.chip).toBe('attention')
         expect(result.current.rows.find((row) => row.labelKey === 'usd')?.chip).toBe('unlock')
         mockCapabilities = { rails: [], nextActions: [], restrictions: [] }
         rerender()
-        expect(result.current.accountChip).toBe('processing')
         expect(result.current.rows.every((row) => row.chip === 'processing')).toBe(true)
     })
 })
@@ -122,14 +120,13 @@ describe('the BRL row reads the Pix route', () => {
     )
 
     // Aleks, 2026-11-12: a route on Avenia puts Pix first in Home's Add money drawer, so the bank lists
-    // must not repeat it; the route's entry still feeds the account chip and the BRL entry
+    // must not repeat it; the route's entry still feeds the BRL entry
     it('drops the row for a route on Avenia, where the refused local account alone reads closed', () => {
         brazilResident()
         expect(brl()).toMatchObject({ chip: 'notAvailable', unavailableBecause: 'residence' })
 
         mockCapabilities.routes = [pixRoute({ state: 'ready' })]
         expect(brl()).toBeUndefined()
-        expect(renderHook(() => useBankRows()).result.current.accountChip).toBe('active')
     })
 
     // the API's answer for a resident of Brazil: another entry, the Pix route, serves the residence

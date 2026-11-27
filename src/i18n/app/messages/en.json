@@ -450,22 +450,15 @@
             "lockedTitle": "Locked regions",
             "lockedDescription": "Where do you want to send and receive money?",
             "providerRejection": {
-                "fixableTitle": "We need an updated document",
                 "restartTitle": "Verify with a different document",
-                "fixableDescription": "Please upload a clearer photo of your ID to unlock this region.",
-                "restartDescription": "This region needs a document from a supported country. You can verify with a different ID.",
-                "uploadDocument": "Upload document"
+                "restartDescription": "This region needs a document from a supported country. You can verify with a different ID."
             },
             "initError": {
-                "retriableTitle": "Verification couldn't start",
-                "notAvailableTitle": "Not available yet"
+                "retriableTitle": "Verification couldn't start"
             }
         },
         "unlockPayments": {
             "titles": {
-                "accounts": "Accounts",
-                "payments": "Payments",
-                "methods": "Payment methods",
                 "bank": "Bank account"
             },
             "residence": {
@@ -477,25 +470,12 @@
                 "set": "Set",
                 "pendingReverify": "Change to {country} pending verification"
             },
-            "yourRegion": "Region",
-            "groups": {
-                "everywhere": "Peanut",
-                "southAmerica": "South America",
-                "northAmerica": "North America",
-                "europe": "Europe",
-                "spend": "Spend"
-            },
             "rows": {
-                "p2p": "Peanut to Peanut",
-                "card": "Peanut card",
-                "crypto": "Crypto",
                 "brl": "BRL · Pix",
                 "ars": "ARS · Bank transfer",
                 "usd": "USD · Bank transfer",
                 "mxn": "MXN · SPEI",
-                "sepa": "EUR · Bank transfer",
-                "qrPay": "QR payments",
-                "bankAccount": "Bank account"
+                "sepa": "EUR · Bank transfer"
             },
             "chips": {
                 "active": "Active",
@@ -537,63 +517,13 @@
                 "body": "You can't start or continue an ID check right now.",
                 "notifyMe": "Notify me when it works again"
             },
-            "review": {
-                "sinceDate": "ID check in review since {submittedDate}",
-                "since": "ID check in review",
-                "body": "Nothing to do now. We'll notify you of the decision.",
-                "escalation": "This is taking longer than usual.",
-                "messageUs": "Message us and we'll chase it"
-            },
-            "limits": {
-                "monthlyLeft": "{remaining} of {limit} left this month",
-                "p2pNoLimit": "No amount limits.",
-                "depositPerTransfer": "Per bank deposit",
-                "withdrawalPerTransfer": "Per bank withdrawal"
-            },
             "cooldown": {
                 "title": "Give it a little time",
                 "until": "Verification attempts are temporarily limited. You can try again after {until}.",
                 "short": "Verification attempts are temporarily limited. Please try again in a little while.",
                 "dismiss": "I'll try later"
             },
-            "details": {
-                "p2p": "Send and receive money with other Peanut users.",
-                "card": "Pay with the Peanut Card.",
-                "crypto": "Add or withdraw crypto from any wallet or exchange. No verification required.",
-                "brl": "Add and withdraw Brazilian reais with Pix.",
-                "ars": "Add and withdraw Argentine pesos through your bank.",
-                "usd": "Add and withdraw dollars using US bank transfers.",
-                "mxn": "Add and withdraw Mexican pesos over the SPEI network.",
-                "sepa": "Add or withdraw euros using SEPA bank transfers.",
-                "qrPay": "Pay in shops by scanning a QR code.",
-                "qrPayArgentina": "Scan a QR code to pay in Argentina. Pix payments in Brazil are unavailable.",
-                "bankAccount": "Add and withdraw money by bank transfer"
-            },
-            "valueProp": {
-                "p2p": "Split bills and pay friends in one tap.",
-                "card": "Spend your Peanut balance in the real world.",
-                "crypto": "Send and receive on-chain, no bank needed.",
-                "brl": "Move reais between your bank and Peanut.",
-                "ars": "Move Argentine pesos between your bank and Peanut.",
-                "usd": "Move dollars between your bank and Peanut.",
-                "mxn": "Move Mexican pesos between your bank and Peanut.",
-                "sepa": "Hold and move euros without a local bank.",
-                "qrPay": "Scan and pay where you live.",
-                "pixSend": "Send reais to any Pix key in Brazil.",
-                "bankAccount": "Add, hold and withdraw money in other currencies."
-            },
-            "detailsDrawer": {
-                "aboutTitle": "What it unlocks",
-                "limitsTitle": "Limits"
-            },
-            "qrPayNote": "Brazil and Argentina",
-            "pixSendNote": "Send to a Pix key",
-            "sections": {
-                "active": "Ready to use",
-                "notActive": "Not active yet",
-                "unavailable": "Unavailable"
-            },
-            "qrPayArgentinaNote": "Argentina"
+            "pixSendNote": "Send to a Pix key"
         },
         "backup": {
             "title": "Backup",
@@ -740,7 +670,6 @@
             }
         },
         "details": {
-            "title": "Profile",
             "notStored": "Not stored at Peanut",
             "yes": "Yes",
             "no": "No",

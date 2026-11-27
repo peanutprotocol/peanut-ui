@@ -241,15 +241,10 @@
             "lockedDescription": "¿A dónde querés enviar y recibir dinero?",
             "providerRejection": {
                 "restartTitle": "Verificate con otro documento",
-                "fixableDescription": "Subí una foto más clara de tu documento para desbloquear esta región.",
                 "restartDescription": "Esta región necesita un documento de un país compatible. Podés verificarte con otro documento."
             }
         },
         "unlockPayments": {
-            "titles": {
-                "accounts": "Cuentas",
-                "payments": "Pagos"
-            },
             "residence": {
                 "label": "Residencia",
                 "unknown": "Residencia sin definir",
@@ -259,24 +254,12 @@
                 "set": "Definir",
                 "pendingReverify": "Cambio a {country} pendiente de verificación"
             },
-            "yourRegion": "Región",
-            "groups": {
-                "everywhere": "Peanut",
-                "southAmerica": "América del Sur",
-                "northAmerica": "América del Norte",
-                "europe": "Europa",
-                "spend": "Gastar"
-            },
             "rows": {
-                "p2p": "Peanut a Peanut",
-                "card": "Tarjeta Peanut",
-                "crypto": "Cripto",
                 "brl": "BRL · Pix",
                 "ars": "ARS · Transferencia bancaria",
                 "usd": "USD · Transferencia bancaria",
                 "mxn": "MXN · SPEI",
-                "sepa": "EUR · Transferencia bancaria",
-                "qrPay": "Pagos QR"
+                "sepa": "EUR · Transferencia bancaria"
             },
             "chips": {
                 "active": "Activo",
@@ -304,55 +287,13 @@
                 "body": "No podés iniciar ni continuar una verificación de identidad ahora.",
                 "notifyMe": "Avisame cuando vuelva a funcionar"
             },
-            "review": {
-                "sinceDate": "Verificación en revisión desde el {submittedDate}",
-                "since": "Verificación en revisión",
-                "body": "No necesitás hacer nada. Te vamos a avisar en cuanto haya una decisión.",
-                "escalation": "Está tardando más de lo normal.",
-                "messageUs": "Escribinos y lo revisamos"
-            },
-            "limits": {
-                "monthlyLeft": "Te quedan {remaining} de {limit} este mes",
-                "depositPerTransfer": "Por depósito bancario",
-                "withdrawalPerTransfer": "Por retiro bancario"
-            },
             "cooldown": {
                 "title": "Esperá un poco",
                 "until": "Los intentos de verificación están limitados temporalmente. Podés volver a intentarlo después de {until}.",
                 "short": "Los intentos de verificación están limitados temporalmente. Volvé a intentarlo en un rato.",
                 "dismiss": "Lo intentaré más tarde"
             },
-            "details": {
-                "p2p": "Mandá y recibí plata de otros usuarios de Peanut.",
-                "card": "Pagá con la Peanut Card.",
-                "crypto": "Agregá o retirá cripto desde cualquier billetera o exchange, sin verificación.",
-                "brl": "Agregá o retirá reales brasileños con Pix.",
-                "ars": "Agregá o retirá pesos argentinos desde tu banco.",
-                "usd": "Agregá o retirá dólares mediante transferencias bancarias de Estados Unidos.",
-                "mxn": "Agregá o retirá pesos mexicanos por la red SPEI.",
-                "sepa": "Agregá o retirá euros mediante transferencias SEPA.",
-                "qrPay": "Pagá en comercios escaneando un código QR.",
-                "qrPayArgentina": "Escaneá un código QR para pagar en Argentina. Los pagos con Pix en Brasil no están disponibles."
-            },
-            "valueProp": {
-                "p2p": "Dividí cuentas y pagá a tus amigos en un toque.",
-                "card": "Usá tu saldo de Peanut en el mundo real.",
-                "crypto": "Enviá y recibí on-chain, sin necesidad de banco.",
-                "brl": "Mové reales entre tu banco y Peanut.",
-                "ars": "Mové pesos argentinos entre tu banco y Peanut.",
-                "usd": "Mové dólares entre tu banco y Peanut.",
-                "mxn": "Mové pesos mexicanos entre tu banco y Peanut.",
-                "sepa": "Guardá y mové euros sin un banco local.",
-                "qrPay": "Escaneá y pagá donde vivís.",
-                "pixSend": "Enviá reales a cualquier clave Pix de Brasil."
-            },
-            "detailsDrawer": {
-                "aboutTitle": "Qué desbloquea",
-                "limitsTitle": "Límites"
-            },
-            "qrPayNote": "Brasil y Argentina",
-            "pixSendNote": "Enviá a una clave Pix",
-            "qrPayArgentinaNote": "Argentina"
+            "pixSendNote": "Enviá a una clave Pix"
         },
         "backup": {
             "nonCustodial": {
@@ -1941,7 +1882,6 @@
                 "frozenChoice": "Continuá con el documento que elegiste.",
                 "frozenDocument": "Continuá con el documento que elegiste: {document} de {country}."
             },
-            "failed": {},
             "poa": {
                 "title": "Agregá un comprobante de domicilio"
             },

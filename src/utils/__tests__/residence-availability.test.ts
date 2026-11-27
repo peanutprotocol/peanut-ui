@@ -10,7 +10,7 @@ import {
 } from '@/utils/residence-availability'
 import { isBridgeSupportedCountry, regionIntentForResidence } from '@/utils/regions.utils'
 import { buildResidenceCountryOptions } from '@/utils/residence-options'
-import { buildBankRows, type UnlockRowLabelKey } from '@/utils/unlock-payments.utils'
+import { buildBankRows, type BankRowKey } from '@/utils/unlock-payments.utils'
 import { KYC_INTENTS_BY_COUNTRY } from '@/test-utils/kycIntents.fixture'
 
 const sets = RESIDENCE_RESTRICTION_SETS
@@ -109,7 +109,7 @@ describe('multi-currency rail sets are qualified, not promised', () => {
 // failure itself: signup naming a rail that Unlock payments then shows as
 // unavailable for the same residence.
 describe('residenceAvailability vs buildBankRows', () => {
-    const ROW_FOR_RAIL: Record<AvailabilityRailKey, UnlockRowLabelKey> = {
+    const ROW_FOR_RAIL: Record<AvailabilityRailKey, BankRowKey> = {
         pix: 'brl',
         arQr: 'ars',
         spei: 'mxn',

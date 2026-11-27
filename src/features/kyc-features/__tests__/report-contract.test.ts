@@ -12,8 +12,10 @@ import { deriveCapabilityPhaseSignals } from '@/hooks/useMultiPhaseKycFlow'
 import type { FeatureReport, FeatureReportEntry, NextAction, UserCapabilities } from '@/types/capabilities'
 import { selectHomeTasks } from '@/utils/bridge-tasks.utils'
 import { deriveGate, type GateState } from '@/utils/capability-gate'
-import { bankAccountRow, buildBankRows, type BankRowKey } from '@/utils/unlock-payments.utils'
-import { accountEntry, bestChip, entryChip, isMantecaAccountClosed, refusalOf } from '../report'
+import { buildBankRows, type BankRowKey } from '@/utils/unlock-payments.utils'
+import { accountsDrawerModel } from '@/features/verification/accountsDrawerModel'
+import { accountsGroupWord } from '../accountsGroup'
+import { accountEntry, entryChip, isMantecaAccountClosed, refusalOf } from '../report'
 
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 jest.mock('@/app/actions/kyc-workflow', () => ({}))
@@ -175,36 +177,46 @@ describe('every screen shows the feature report', () => {
             isEuropeResidence: true,
         })
 
-        it.each(ACCOUNTS)('$currency: gate, add-money phases and Money settings agree with the report', (account) => {
-            const entry = accountEntry(fixture.features, account.feature, account.currency)
-            const expected = fromReport(entry)
+        it.each(ACCOUNTS)(
+            '$currency: gate, add-money phases and the Add money rows agree with the report',
+            (account) => {
+                const entry = accountEntry(fixture.features, account.feature, account.currency)
+                const expected = fromReport(entry)
 
-            const gate = deriveGate(state, 'deposit', {
-                channel: 'bank',
-                country: account.country === 'DE' ? 'EU' : account.country,
-            })
-            expect(fromGate(gate, entry)).toBe(expected)
+                const gate = deriveGate(state, 'deposit', {
+                    channel: 'bank',
+                    country: account.country === 'DE' ? 'EU' : account.country,
+                })
+                expect(fromGate(gate, entry)).toBe(expected)
 
-            const intent = account.feature === 'local' ? 'LATAM' : account.currency === 'EUR' ? 'EU' : 'NA'
-            expect(fromPhases(deriveCapabilityPhaseSignals(capabilities, intent, account.country))).toBe(expected)
+                const intent = account.feature === 'local' ? 'LATAM' : account.currency === 'EUR' ? 'EU' : 'NA'
+                expect(fromPhases(deriveCapabilityPhaseSignals(capabilities, intent, account.country))).toBe(expected)
 
-            if (account.row) {
-                const row = rows.find((candidate) => candidate.labelKey === account.row)!
-                // A refusal with a way out (support, a new identity check) is Attention; without one, Not available.
-                // A step to take reads as an offer, mid-flight or Attention, never as working or closed.
-                const chips: Record<Answer, string[]> = {
-                    usable: ['active'],
-                    waiting: ['processing'],
-                    closed: entry.action ? ['attention'] : ['notAvailable'],
-                    open: ['unlock', 'processing', 'attention'],
+                if (account.row) {
+                    const row = rows.find((candidate) => candidate.labelKey === account.row)!
+                    // A refusal with a way out (support, a new identity check) is Attention; without one, Not available.
+                    // A step to take reads as an offer, mid-flight or Attention, never as working or closed.
+                    const chips: Record<Answer, string[]> = {
+                        usable: ['active'],
+                        waiting: ['processing'],
+                        closed: entry.action ? ['attention'] : ['notAvailable'],
+                        open: ['unlock', 'processing', 'attention'],
+                    }
+                    expect(chips[expected]).toContain(row.chip)
                 }
-                expect(chips[expected]).toContain(row.chip)
             }
-        })
+        )
 
-        it('the bank account row is the bank and local features as reported', () => {
-            const featureChip = bestChip([entryChip(fixture.features.bank), entryChip(fixture.features.local)])
-            expect(bankAccountRow(rows, featureChip, { features: fixture.features }).chip).toBe(featureChip)
+        it("the Accounts row on Verification reads the Accounts drawer's own word", () => {
+            const model = accountsDrawerModel({
+                report: fixture.features,
+                accounts: {},
+                held: [],
+                slotsHeld: 0,
+                residenceIso2s: [],
+                locked: false,
+            })
+            expect(model.word).toBe(accountsGroupWord(fixture.features))
         })
 
         it('the deposit accounts list closes exactly the accounts the report refuses with no way out', () => {
@@ -228,7 +240,7 @@ describe('every screen shows the feature report', () => {
             }
         })
 
-        it('QR pay, Home and Money settings read the same QR answer', () => {
+        it('QR pay and Home read the QR answer the report gives', () => {
             const qr = selectQrKycGate({
                 isLoading: false,
                 features: fixture.features,
@@ -263,7 +275,7 @@ describe('every screen shows the feature report', () => {
         })
     })
 
-    it('B5 disagreement 1: EUR working, GBP pending — Money settings and every flow say the same per currency', () => {
+    it('B5 disagreement 1: EUR working, GBP pending — every flow says the same per currency', () => {
         const fixture = FIXTURES[0]
         const caps = capabilitiesOf(fixture)
         expect(entryChip(accountEntry(fixture.features, 'bank', 'EUR'))).toBe('active')

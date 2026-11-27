@@ -303,7 +303,7 @@ describe('fixtureRespond capability report', () => {
 
     it('feeds the active profile accounts fixture into the bank rows and keeps USD after answered-open filtering', async () => {
         expect(DEV_TOOLS_ENABLED).toBe(true)
-        expect(FIXTURES['profile-accounts'].route).toBe('/profile/accounts')
+        expect(FIXTURES['profile-accounts'].route).toBe('/settings/verification?verification=accounts')
         activateFixture('profile-accounts')
 
         const response = await fixtureRespond('/users/me')

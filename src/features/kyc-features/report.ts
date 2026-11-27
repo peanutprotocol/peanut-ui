@@ -271,10 +271,3 @@ export function entryChip(entry: FeatureReportEntry): EntryChip {
             return 'notAvailable'
     }
 }
-
-/** Entries in the order a merged row reads them: the best one a user has decides the row. */
-const CHIP_ORDER: readonly EntryChip[] = ['active', 'processing', 'attention', 'unlock', 'notAvailable']
-
-export function bestChip(chips: readonly EntryChip[]): EntryChip {
-    return CHIP_ORDER.find((chip) => chips.includes(chip)) ?? 'notAvailable'
-}

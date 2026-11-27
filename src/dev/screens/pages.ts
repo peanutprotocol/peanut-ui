@@ -61,7 +61,12 @@ export const PAGE_CAPTURES: PageCapture[] = [
     { id: 'p10-exchange-rate', name: 'Exchange rate', route: '/profile/exchange-rate' },
 
     // ids kept from before the 2026-09-25 split, so the screen library keeps each history
-    { id: 'p11-identity-verification', name: 'Accounts', route: '/profile/accounts' },
+    {
+        id: 'p11-identity-verification',
+        name: 'Verification — Accounts drawer',
+        route: '/settings/verification?verification=accounts',
+        expectSelector: OPEN_DIALOG,
+    },
     {
         id: 'p12-identity-additional',
         name: 'Accounts — additional verification',
@@ -146,9 +151,9 @@ export const PAGE_CAPTURES: PageCapture[] = [
     {
         id: 'p38-kyc-action-required',
         defaultScreen: false,
-        name: 'Accounts — verification action required',
-        route: '/profile/accounts',
-        fixture: 'kyc-action-required',
+        name: 'Verification — proof of address needed',
+        route: '/settings/verification',
+        fixture: 'verification-address-needed',
     },
     {
         id: 'p39-language',
@@ -234,23 +239,7 @@ PAGE_CAPTURES.push(
         route: '/add-money/argentina/manteca',
         fixture: 'add-money',
     },
-    { id: 'p70-payments', name: 'Payments', route: '/profile/payments', fixture: 'profile-payments' },
-    {
-        id: 'p71-accounts-held',
-        defaultScreen: false,
-        name: 'Accounts — one held, the rest folded',
-        route: '/profile/accounts',
-        fixture: 'profile-accounts',
-    },
-    {
-        id: 'p72-accounts-held-open',
-        defaultScreen: false,
-        name: 'Accounts — open a new account, unfolded',
-        route: '/profile/accounts',
-        fixture: 'profile-accounts',
-        actions: [{ clickSelector: '[data-testid="open-accounts-toggle"]' }],
-        expectSelector: '[data-testid="open-accounts-toggle"][aria-expanded="true"]',
-    },
+    { id: 'p70-payments', name: 'Verification', route: '/settings/verification', fixture: 'verification-all-working' },
     {
         id: 'p73-token-selector-drawer',
         defaultScreen: false,

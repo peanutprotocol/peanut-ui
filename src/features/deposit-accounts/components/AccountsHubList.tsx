@@ -260,8 +260,6 @@ export function AccountsHubList({
                         rowStatusBadge(identityRefused ? { ...row, chip: 'attention' } : row, tRows)
                     )
                 }
-                body={row.note && tRows(row.note)}
-                bodyWrap
                 chevron
                 onClick={() => {
                     const reason = closedBankRow(row, isKycDegraded, bankIdentity(row))

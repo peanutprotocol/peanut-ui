@@ -1,13 +1,7 @@
 'use client'
 
 import { useAuth } from '@/context/authContext'
-import {
-    accountEntry,
-    bestChip,
-    entryChip,
-    isLocalResidenceRefusal,
-    UNKNOWN_REPORT,
-} from '@/features/kyc-features/report'
+import { accountEntry, entryChip, isLocalResidenceRefusal, UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { findPixRoute, pixDepositOffered, pixResidencePaused, withPixRoute } from '@/features/pix/pixRoute.utils'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { residenceAddressEntry } from '@/features/kyc-features/residenceAddressEntry'
@@ -54,7 +48,7 @@ function closedBecause(reason: string | undefined): NonNullable<UnlockRow['unava
  * deposit route where the API sends one (`withPixRoute`), so a resident of Brazil, whose local
  * feature is refused, sees the Pix the route serves.
  */
-export function useAccountsReport(): FeatureReport {
+function useAccountsReport(): FeatureReport {
     const { capabilities } = useCapabilities()
     return useMemo(
         () => withPixRoute(capabilities.features ?? UNKNOWN_REPORT, capabilities.routes),
@@ -90,7 +84,6 @@ export function useBankChipFor(): (key: BankRowKey) => UnlockChip {
 export function useBankRows() {
     const { user } = useAuth()
     const { nextActions, capabilities } = useCapabilities()
-    const report = useAccountsReport()
     const entryFor = useBankEntryFor()
     // The BRL row reads the Pix deposit route. It leaves the bank lists where Pix leads Home's Add money
     // drawer (`pixDepositOffered`, a route on Avenia), so Pix is not offered twice (Aleks, 2026-11-12),
@@ -157,8 +150,5 @@ export function useBankRows() {
         () => buildBankRows(input).filter((row) => row.labelKey !== 'brl' || !brlLeaves),
         [input, brlLeaves]
     )
-    // The one bank account row: the bank and local features, each as the API states it, and Pix as its route does.
-    const accountChip = bestChip([entryChip(report.bank), entryChip(report.local), entryChip(entryFor('brl'))])
-
-    return { rows, input, accountChip, report, residence, residenceIso2, secondResidenceIso2 }
+    return { rows, input, residence, residenceIso2, secondResidenceIso2 }
 }

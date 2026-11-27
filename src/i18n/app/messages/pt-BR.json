@@ -450,22 +450,15 @@
             "lockedTitle": "Regiões bloqueadas",
             "lockedDescription": "Para onde você quer enviar e receber dinheiro?",
             "providerRejection": {
-                "fixableTitle": "Precisamos de um documento atualizado",
                 "restartTitle": "Verifique com outro documento",
-                "fixableDescription": "Envie uma foto mais nítida do seu documento para desbloquear esta região.",
-                "restartDescription": "Esta região exige um documento de um país compatível. Você pode verificar com outro documento.",
-                "uploadDocument": "Enviar documento"
+                "restartDescription": "Esta região exige um documento de um país compatível. Você pode verificar com outro documento."
             },
             "initError": {
-                "retriableTitle": "Não foi possível iniciar a verificação",
-                "notAvailableTitle": "Ainda não disponível"
+                "retriableTitle": "Não foi possível iniciar a verificação"
             }
         },
         "unlockPayments": {
             "titles": {
-                "accounts": "Contas",
-                "payments": "Pagamentos",
-                "methods": "Formas de pagamento",
                 "bank": "Conta bancária"
             },
             "residence": {
@@ -477,25 +470,12 @@
                 "set": "Definir",
                 "pendingReverify": "Mudança para {country} pendente de verificação"
             },
-            "yourRegion": "Região",
-            "groups": {
-                "everywhere": "Peanut",
-                "southAmerica": "América do Sul",
-                "northAmerica": "América do Norte",
-                "europe": "Europa",
-                "spend": "Gastar"
-            },
             "rows": {
-                "p2p": "Peanut para Peanut",
-                "card": "Cartão Peanut",
-                "crypto": "Cripto",
                 "brl": "BRL · Pix",
                 "ars": "ARS · Transferência bancária",
                 "usd": "USD · Transferência bancária",
                 "mxn": "MXN · SPEI",
-                "sepa": "EUR · Transferência bancária",
-                "qrPay": "Pagamentos QR",
-                "bankAccount": "Conta bancária"
+                "sepa": "EUR · Transferência bancária"
             },
             "chips": {
                 "active": "Ativo",
@@ -537,63 +517,13 @@
                 "body": "Você não pode iniciar nem continuar uma verificação de identidade agora.",
                 "notifyMe": "Me avise quando voltar a funcionar"
             },
-            "review": {
-                "sinceDate": "Verificação em análise desde {submittedDate}",
-                "since": "Verificação em análise",
-                "body": "Você não precisa fazer nada. Avisaremos assim que houver uma decisão.",
-                "escalation": "Está demorando mais que o normal.",
-                "messageUs": "Fale com a gente e vamos atrás"
-            },
-            "limits": {
-                "monthlyLeft": "Restam {remaining} de {limit} neste mês",
-                "p2pNoLimit": "Sem limite de valor.",
-                "depositPerTransfer": "Por depósito bancário",
-                "withdrawalPerTransfer": "Por saque bancário"
-            },
             "cooldown": {
                 "title": "Espere um pouco",
                 "until": "As tentativas de verificação estão temporariamente limitadas. Você pode tentar novamente após {until}.",
                 "short": "As tentativas de verificação estão temporariamente limitadas. Tente novamente daqui a pouco.",
                 "dismiss": "Vou tentar mais tarde"
             },
-            "details": {
-                "p2p": "Envie e receba dinheiro de outros usuários do Peanut.",
-                "card": "Pague com o Peanut Card.",
-                "crypto": "Adicione ou saque cripto de qualquer carteira ou corretora, na hora.",
-                "brl": "Adicione ou saque reais com Pix.",
-                "ars": "Adicione ou saque pesos argentinos pelo seu banco.",
-                "usd": "Adicione ou saque dólares por transferências bancárias dos Estados Unidos.",
-                "mxn": "Adicione ou saque pesos mexicanos pela rede SPEI.",
-                "sepa": "Adicione ou saque euros por transferências SEPA.",
-                "qrPay": "Pague em lojas escaneando um código QR.",
-                "qrPayArgentina": "Escaneie um código QR para pagar na Argentina. Pagamentos com Pix no Brasil estão indisponíveis.",
-                "bankAccount": "Adicione e saque dinheiro por transferência bancária"
-            },
-            "valueProp": {
-                "p2p": "Divida contas e pague amigos com um toque.",
-                "card": "Use seu saldo Peanut no mundo real.",
-                "crypto": "Envie e receba on-chain, sem precisar de banco.",
-                "brl": "Movimente reais entre seu banco e o Peanut.",
-                "ars": "Movimente pesos argentinos entre seu banco e o Peanut.",
-                "usd": "Movimente dólares entre seu banco e o Peanut.",
-                "mxn": "Movimente pesos mexicanos entre seu banco e o Peanut.",
-                "sepa": "Guarde e movimente euros sem um banco local.",
-                "qrPay": "Escaneie e pague onde você mora.",
-                "pixSend": "Envie reais para qualquer chave Pix no Brasil.",
-                "bankAccount": "Adicione, guarde e saque dinheiro em outras moedas."
-            },
-            "detailsDrawer": {
-                "aboutTitle": "O que desbloqueia",
-                "limitsTitle": "Limites"
-            },
-            "qrPayNote": "Brasil e Argentina",
-            "pixSendNote": "Envie para uma chave Pix",
-            "sections": {
-                "active": "Prontos para usar",
-                "notActive": "Ainda não ativos",
-                "unavailable": "Indisponíveis"
-            },
-            "qrPayArgentinaNote": "Argentina"
+            "pixSendNote": "Envie para uma chave Pix"
         },
         "backup": {
             "title": "Backup",
@@ -740,7 +670,6 @@
             }
         },
         "details": {
-            "title": "Perfil",
             "notStored": "Não armazenado no Peanut",
             "yes": "Sim",
             "no": "Não",
