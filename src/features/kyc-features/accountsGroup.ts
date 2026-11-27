@@ -38,12 +38,24 @@ export function accountsGroupWord(
     report: FeatureReport,
     held: Readonly<Partial<Record<string, StatusWord>>> = {}
 ): StatusWord | null {
-    const bank = [...MAIN_BANK_CURRENCIES, ...OTHER_BANK_CURRENCIES].map(
-        (currency) => held[currency] ?? statusWord(accountEntry(report, 'bank', currency))
-    )
-    const asked = bank.filter((word) => word !== null && word !== 'not_set_up')
     const transfers = TRANSFER_CURRENCIES.map(
         (currency) => held[currency] ?? statusWord(accountEntry(report, 'local', currency))
     )
-    return groupWord([...transfers, ...(asked.length ? asked : bank.slice(0, MAIN_BANK_CURRENCIES.length))])
+    return groupWord([...transfers, ...askedBankAccounts(report, held).map(({ word }) => word)])
+}
+
+/**
+ * The bank accounts the user asked for, each with its word: the ones held or past "Not set up",
+ * else USD and EUR before any request. The Accounts pill and the Add money bank row read them.
+ */
+export function askedBankAccounts(
+    report: FeatureReport,
+    held: Readonly<Partial<Record<string, StatusWord>>> = {}
+): { currency: string; word: StatusWord | null }[] {
+    const bank = [...MAIN_BANK_CURRENCIES, ...OTHER_BANK_CURRENCIES].map((currency) => ({
+        currency,
+        word: held[currency] ?? statusWord(accountEntry(report, 'bank', currency)),
+    }))
+    const asked = bank.filter(({ word }) => word !== null && word !== 'not_set_up')
+    return asked.length ? asked : bank.slice(0, MAIN_BANK_CURRENCIES.length)
 }
