@@ -432,6 +432,10 @@ describe('GettingStartedChecklist — welcome card and one done row', () => {
             render({ verify: idRow === 'in_review' ? 'in_review' : 'action_required' }, true, undefined, { idRow })
             expect(screen.getByText(line)).toBeInTheDocument()
             expect(yellow('verify-identity')).toBe(idRow === 'selfie_retake' || idRow === 'action_needed')
+            // the yellow bubble is the whole signal, as on Add money and in the mock: no attention chip too
+            expect(
+                screen.getByTestId('checklist-verify-identity').querySelector('.bg-background-badge-attention')
+            ).toBeNull()
         })
 
         it('a selfie retake opens the identity status, which starts it', () => {

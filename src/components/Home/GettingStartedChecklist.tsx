@@ -38,8 +38,6 @@ interface ChecklistItem {
     done: boolean
     /** open but nothing to do yet (documents in review) */
     inReview?: boolean
-    /** the step needs something from the user: a yellow bubble and the pending chip */
-    needsAction?: boolean
     /** the row holds its place while its content is unknown (card eligibility loading) */
     pending?: boolean
     /** done and still tappable: the ID check opens its status, which names any follow-up a feature asks for */
@@ -174,7 +172,6 @@ const GettingStartedChecklist = ({
                           : t(ID_ROW_KEY[idRow]),
                 done: idRow === 'done',
                 inReview: idRow === 'in_review',
-                needsAction: idNeedsAction,
                 opensWhenDone: true,
                 // a final decision has no step for the user: support is on
                 // the blocked card this list replaces once it is hidden
@@ -339,8 +336,6 @@ const GettingStartedChecklist = ({
                                     <Badge status="completed" type="icon" />
                                 ) : item.inReview ? (
                                     <Badge status="processing" type="icon" />
-                                ) : item.needsAction ? (
-                                    <Badge status="pending" type="icon" />
                                 ) : undefined
                             }
                             chevron={tappable}
