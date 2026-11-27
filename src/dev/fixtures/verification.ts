@@ -270,6 +270,11 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         residence: 'DE',
         card: REFUSED,
     }),
+    'verification-accounts-usd-approved': fixture(
+        'accounts',
+        'The provider approved USD and no standing account exists yet: USD reads Available with Set up, and the Accounts pill reads Available.',
+        { residence: 'DE', bank: { USD: ON } }
+    ),
     'verification-crypto': fixture('crypto', 'Crypto: always Available, no ID check and no approval.', {
         residence: 'DE',
     }),
@@ -355,6 +360,18 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
         residence: 'DE',
         identity: 'processing',
     }),
+    'verification-no-card-access': {
+        ...screen('Spec 9.5: a resident the card is not offered to. The bottom bar still shows Card; /card explains.', {
+            residence: 'DE',
+            card: NOT_HERE,
+        }),
+        route: '/card',
+        responses: {
+            ...responses({ residence: 'DE', card: NOT_HERE }),
+            'GET /card': { isEligible: false, geoProhibited: true },
+        },
+        capture: undefined,
+    },
     'verification-documents-refused': screen(
         'Mock "Documents not accepted": the refusal notice with Contact support.',
         {
