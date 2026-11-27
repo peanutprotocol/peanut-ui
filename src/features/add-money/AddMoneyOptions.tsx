@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from 'react'
 import { trackAddMoney } from './analytics'
 import { corridorTopUpHref } from './countryRoutes'
 import { useAddMoneyReadiness } from './useAddMoneyReadiness'
+import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 
 // The bank accounts a user holds or can open. The one-time transfer has no chooser of its own (the owner,
 // 25 Nov): the picker's one bank row opens the bank hub, so a stale `?method=transfer` link returns to the picker.
@@ -73,7 +74,7 @@ export function AddMoneyOptions() {
 
     const chooser = `/add-money/options?method=${method}${readyOnly ? '&ready=1' : ''}`
     const returnHere = origin ? withReturnTo(chooser, origin) : chooser
-    const changeResidence = () => router.push(withReturnTo('/settings/details?open=residence', returnHere))
+    const changeResidence = () => router.push(withReturnTo(RESIDENCE_CHANGE_HREF, returnHere))
     const trackCurrency = (corridor: DepositCorridor, href?: string) => {
         const slug = href?.split('/')[2]
         const country = countryData.find(

@@ -41,7 +41,7 @@ describe('post-KYC account-ready notice', () => {
         expect(screen.queryByText('Taking longer than expected')).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: messages.kyc.progress.viewAccounts }))
         expect(onContinue).toHaveBeenCalledTimes(1)
-        expect(mockPush).toHaveBeenCalledWith('/profile/accounts')
+        expect(mockPush).toHaveBeenCalledWith('/settings/verification?verification=accounts')
     })
 
     it('describes review as outstanding rather than an enabled bank account', () => {

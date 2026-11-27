@@ -29,6 +29,7 @@ import FiatLimitsLockedCard from '../components/FiatLimitsLockedCard'
 import REST_OF_WORLD_GLOBE_ICON from '@/assets/icons/rest-of-world-globe.svg'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { getProviderRoute } from '../utils'
+import { BANK_ACCOUNT_HREF } from '@/utils/unlock-payments.utils'
 
 const LimitsPageView = () => {
     const t = useTranslations('limits')
@@ -219,7 +220,7 @@ const LockedRegionsList = ({ regions, pendingRegionPaths }: LockedRegionsListPro
                             title={label.name}
                             onClick={() => {
                                 if (!isPending) {
-                                    router.push('/profile/accounts')
+                                    router.push(BANK_ACCOUNT_HREF)
                                 }
                             }}
                             disabled={isPending}

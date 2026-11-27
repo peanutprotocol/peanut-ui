@@ -15,6 +15,7 @@ import { mantecaWithdrawUrl } from '@/features/withdraw/routes'
 import type { Concept } from '@/components/0_Bruddle/conceptIcons'
 import { QrKycState } from '@/constants/kyc.consts'
 import type { FeatureReport } from '@/types/capabilities'
+import { VERIFICATION_ACCOUNTS_HREF } from '@/features/verification/verificationRoutes'
 
 export type UnlockChip = 'active' | 'alwaysOn' | 'unlock' | 'processing' | 'attention' | 'notAvailable'
 
@@ -322,8 +323,8 @@ export function buildUnlockGroups(input: BuildUnlockGroupsInput): UnlockGroup[] 
     ]
 }
 
-/** Where the one bank account row leads: the currency is picked on that screen. */
-export const BANK_ACCOUNT_HREF = '/profile/accounts'
+/** Where the one bank account row leads: the Accounts drawer, where the currency is picked. */
+export const BANK_ACCOUNT_HREF = VERIFICATION_ACCOUNTS_HREF
 
 /**
  * Every bank currency as one row (Slava, 2026-10-27: "Bank account should be

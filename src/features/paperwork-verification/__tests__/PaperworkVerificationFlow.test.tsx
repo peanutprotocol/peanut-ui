@@ -1442,7 +1442,7 @@ describe('PaperworkVerificationFlow', () => {
         expect(screen.getByTestId('verify-steps')).toHaveAttribute('data-phase', 'verified')
         expect(screen.queryByRole('listitem', { current: 'step' })).toBeNull()
         fireEvent.click(screen.getByTestId('verify-verified-payments'))
-        expect(mockPush).toHaveBeenCalledWith('/profile/payments')
+        expect(mockPush).toHaveBeenCalledWith('/settings/verification')
         unmount()
 
         mockPlan.mockResolvedValue({ ...plan, proofOfAddress: 'suggested', proofOfAddressReason: 'id_abroad' })
@@ -1513,7 +1513,7 @@ describe('PaperworkVerificationFlow', () => {
         expect(cta).not.toHaveTextContent('Set up payments')
         fireEvent.click(cta)
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/card?card_step=funding'))
-        expect(mockPush).not.toHaveBeenCalledWith('/profile/payments')
+        expect(mockPush).not.toHaveBeenCalledWith('/settings/verification')
     })
 
     // TASK-24968: Bridge refused the bank accounts for good; the timeline must not read as all unlocked.

@@ -509,6 +509,8 @@ describe('native-routes', () => {
                 '/profile?open=residence&returnTo=%2Fcard',
                 '/settings',
                 '/settings/details',
+                '/settings/verification',
+                '/settings/verification?verification=accounts',
                 '/settings/language',
                 '/settings/notifications',
             ])('keeps %s on its exported Settings page or compatibility alias', (route) => {

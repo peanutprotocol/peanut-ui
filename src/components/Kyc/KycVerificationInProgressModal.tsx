@@ -8,6 +8,7 @@ import { type KycModalPhase } from '@/interfaces/interfaces'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { BridgeTermsCard } from '@/components/Kyc/BridgeTermsCard'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
+import { BANK_ACCOUNT_HREF } from '@/utils/unlock-payments.utils'
 
 export interface KycCompletionNotice {
     kind: 'action' | 'review'
@@ -283,7 +284,7 @@ export const KycVerificationInProgressModal = ({
                         track('continue', 'tap')
                         if (onContinue) onContinue()
                         else onClose()
-                        if (isActionRequired) router.push('/profile/accounts')
+                        if (isActionRequired) router.push(BANK_ACCOUNT_HREF)
                     },
                     variant: 'primary',
                     className: 'w-full',
