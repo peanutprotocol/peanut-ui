@@ -1,0 +1,153 @@
+import type { DepositAccountView, DepositCorridor } from '@/features/deposit-accounts/types'
+import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
+import { accountsDrawerModel, type AccountsDrawerInput } from '../accountsDrawerModel'
+
+const e = (state: FeatureReportEntry['state'], more: Partial<FeatureReportEntry> = {}): FeatureReportEntry => ({
+    state,
+    ...more,
+})
+const NOT_HERE = e('refused', { offered: false })
+const ADDRESS = e('action_required', { action: 'sumsub:address_of_residence' })
+
+function report(
+    bank: Record<string, FeatureReportEntry>,
+    local: Record<string, FeatureReportEntry> = {}
+): FeatureReport {
+    return {
+        qr: e('on'),
+        bank: { ...e('on'), accounts: { USD: e('on'), EUR: e('on'), GBP: e('on'), MXN: e('on'), ...bank } },
+        local: { ...e('refused'), accounts: { ARS: NOT_HERE, BRL: NOT_HERE, ...local } },
+        card: e('ready'),
+    }
+}
+const active = { status: 'active' } as DepositAccountView
+const pixWithdraw = (state: CapabilityRoute['state']) =>
+    ({ operation: 'withdraw', method: 'PIX_BR', provider: 'avenia', state, candidates: [] }) as CapabilityRoute
+
+const model = (over: Partial<AccountsDrawerInput>) =>
+    accountsDrawerModel({
+        report: report({}),
+        accounts: {},
+        held: [],
+        slotsHeld: 0,
+        residenceIso2s: ['DE'],
+        locked: false,
+        ...over,
+    })
+const holding = (...corridors: DepositCorridor[]) => ({
+    held: corridors,
+    accounts: Object.fromEntries(corridors.map((corridor) => [corridor, active])),
+    slotsHeld: corridors.length,
+})
+
+describe('accountsDrawerModel (spec 5.1)', () => {
+    it('at the limit: two of two, the other currencies on one line with Ask support', () => {
+        const m = model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 })
+        expect(m.word).toBe('available')
+        expect(m.slots).toEqual({ held: 2, limit: 2 })
+        expect(m.held.map((row) => [row.currency, row.word, row.link])).toEqual([
+            ['USD', 'available', undefined],
+            ['EUR', 'available', undefined],
+        ])
+        expect(m.open).toEqual([])
+        expect(m.other).toEqual({ kind: 'line', currencies: ['GBP', 'MXN', 'COP'] })
+    })
+
+    it('below the limit: each account to open says Not set up with Set up', () => {
+        const m = model({ ...holding('ACH_US'), accountLimit: 2 })
+        expect(m.open).toEqual([{ corridor: 'SEPA_EU', currency: 'EUR', word: 'not_set_up', link: 'set-up' }])
+        expect(m.other).toMatchObject({ kind: 'rows' })
+        expect(m.other?.kind === 'rows' && m.other.rows.map((row) => row.link)).toEqual(['set-up', 'set-up', 'set-up'])
+    })
+
+    it('at the limit, an account to open has no pill and asks support', () => {
+        const m = model({ ...holding('SPEI_MX', 'FASTER_PAYMENTS_GB'), accountLimit: 2 })
+        expect(m.open.map((row) => [row.currency, row.word, row.link])).toEqual([
+            ['USD', null, 'ask-support'],
+            ['EUR', null, 'ask-support'],
+        ])
+    })
+
+    it('reads a limit the API does not send as two', () => {
+        expect(model({ ...holding('ACH_US', 'SEPA_EU') }).slots).toEqual({ held: 2, limit: 2 })
+    })
+
+    it('a refusal: Not approved with Contact support, and the other ways to add money', () => {
+        const m = model({ report: report({ USD: e('refused'), EUR: e('refused') }) })
+        expect(m.word).toBe('not_approved')
+        expect(m.open.map((row) => [row.word, row.link])).toEqual([
+            ['not_approved', 'support'],
+            ['not_approved', 'support'],
+        ])
+        expect(m.otherWays).toBe(true)
+    })
+
+    it('a request: Action needed with the proof of address, or another step', () => {
+        const m = model({
+            report: report({ USD: ADDRESS, EUR: e('action_required', { action: 'bridge-hosted:eur' }) }),
+        })
+        expect(m.word).toBe('action_needed')
+        expect(m.open.map((row) => [row.word, row.link, row.addressStep])).toEqual([
+            ['action_needed', 'step', true],
+            ['action_needed', 'step', false],
+        ])
+        expect(m.otherWays).toBe(false)
+    })
+
+    it('a held account the provider still asks about keeps its step', () => {
+        const m = model({
+            report: report({ EUR: ADDRESS }),
+            held: ['SEPA_EU'],
+            accounts: { SEPA_EU: { status: 'provisioning' } as DepositAccountView },
+            slotsHeld: 1,
+        })
+        expect(m.held).toEqual([
+            { corridor: 'SEPA_EU', currency: 'EUR', word: 'action_needed', link: 'step', addressStep: true },
+        ])
+    })
+
+    it('a wait: Under review only with inReview, Getting ready without it', () => {
+        expect(
+            model({ report: report({ USD: e('setting_up', { inReview: true }), EUR: e('setting_up') }) }).open.map(
+                (row) => row.word
+            )
+        ).toEqual(['under_review', 'getting_ready'])
+    })
+
+    it('before the ID check: Not set up, and nothing offers to open', () => {
+        const verify = e('action_required', { action: 'verify' })
+        const m = model({ report: report({ USD: verify, EUR: verify, GBP: verify, MXN: verify }), locked: true })
+        expect(m.word).toBe('not_set_up')
+        expect(m.open.map((row) => [row.word, row.link])).toEqual([
+            ['not_set_up', undefined],
+            ['not_set_up', undefined],
+        ])
+    })
+
+    it('transfers: the residence local account, and the Pix key send outside Brazil', () => {
+        const ar = model({
+            report: report({}, { ARS: e('on') }),
+            residenceIso2s: ['AR'],
+            routes: [pixWithdraw('ready')],
+        })
+        expect(ar.transfers).toEqual([{ corridor: 'BANK_TRANSFER_AR', currency: 'ARS', word: 'available' }])
+        expect(ar.pixSend).toBe('available')
+
+        const br = model({
+            report: report({}, { BRL: e('on') }),
+            residenceIso2s: ['BR'],
+            routes: [pixWithdraw('ready')],
+        })
+        expect(br.transfers.map((row) => row.currency)).toEqual(['BRL'])
+        expect(br.pixSend).toBeNull()
+    })
+
+    it('hides an account not offered where the user lives, COP included', () => {
+        const m = model({
+            report: report({ USD: NOT_HERE }),
+            unavailable: { BANK_TRANSFER_CO: { cause: 'residence-restricted' } as never },
+        })
+        expect(m.open.map((row) => row.currency)).toEqual(['EUR'])
+        expect(m.other?.kind === 'rows' && m.other.rows.map((row) => row.currency)).toEqual(['GBP', 'MXN'])
+    })
+})

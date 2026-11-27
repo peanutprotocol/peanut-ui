@@ -53,7 +53,7 @@ describe('accountsGroupWord (spec 4.3)', () => {
     })
 
     it('reads Available while one account works, whatever another asks (spec 9.7)', () => {
-        expect(accountsGroupWord(report({ USD: e('on'), EUR: e('action_required', { action: 'x' }) }))).toBe(
+        expect(accountsGroupWord(report({ EUR: e('action_required', { action: 'x' }) }), { USD: 'available' })).toBe(
             'available'
         )
     })
@@ -63,8 +63,13 @@ describe('accountsGroupWord (spec 4.3)', () => {
         expect(accountsGroupWord(report({ USD: e('refused') }, { ARS: e('setting_up') }))).toBe('getting_ready')
     })
 
+    it('reads an approved currency with no standing account as not set up', () => {
+        expect(accountsGroupWord(report({ USD: e('on'), EUR: e('on') }))).toBe('not_set_up')
+        expect(accountsGroupWord(report({ USD: e('on') }), { EUR: 'available' })).toBe('available')
+    })
+
     it('lets a held account speak for its currency', () => {
-        expect(accountsGroupWord(report({ USD: e('setting_up') }), { USD: 'available' })).toBe('available')
+        expect(accountsGroupWord(report({ USD: e('setting_up') }), { USD: 'getting_ready' })).toBe('getting_ready')
         expect(accountsGroupWord(report({}), { COP: 'getting_ready' })).toBe('getting_ready')
     })
 
