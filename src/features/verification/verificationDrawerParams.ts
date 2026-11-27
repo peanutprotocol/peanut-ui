@@ -26,11 +26,6 @@ export const VERIFICATION_DRAWER_PARAMS = {
     verificationFor: parseAsStringEnum<DrawerSubject>([...ACCOUNT_CURRENCIES, ...LOCKED_SUBJECTS]),
 }
 
-/** The href query that opens a drawer, for links built outside React (pushes, emails, rows). */
-export function verificationDrawerQuery(drawer: VerificationDrawer, subject?: DrawerSubject): string {
-    return `verification=${drawer}${subject ? `&verificationFor=${subject}` : ''}`
-}
-
 /** Opens and closes the verification drawers on the current page. */
 export function useVerificationDrawer() {
     const [{ verification, verificationFor }, setParams] = useQueryStates(VERIFICATION_DRAWER_PARAMS)

@@ -5561,6 +5561,15 @@
         "body": "Depósitos e saques em BRL estão indisponíveis no momento. Pagamentos com Pix estão indisponíveis para residentes do Brasil."
     },
     "verification": {
+        "screen": {
+            "title": "Verificação",
+            "personalDetails": "Dados pessoais",
+            "idCheckTitle": "Verificação de identidade",
+            "start": "Começar",
+            "inReview": "Documentos em análise. Nada a fazer por enquanto.",
+            "retake": "É preciso tirar outra selfie.",
+            "notAccepted": "Os documentos não foram aceitos."
+        },
         "status": {
             "gettingReady": "Em preparação",
             "notApproved": "Não aprovado",

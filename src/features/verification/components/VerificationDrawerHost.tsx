@@ -1,10 +1,7 @@
 'use client'
 
 import { useModalsContext } from '@/context/ModalsContext'
-import { virtualAccountRows } from '@/features/deposit-accounts/hubRows'
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
-import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccounts'
-import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useDepositGateRemediation } from '@/features/deposit-accounts/useDepositGateRemediation'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
@@ -24,7 +21,8 @@ import { providerIdFor } from '@/utils/provider.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { accountsDrawerModel, corridorOf } from '../accountsDrawerModel'
+import { corridorOf } from '../accountsDrawerModel'
+import { useAccountsDrawerModel } from '../useAccountsDrawerModel'
 import {
     ACCOUNT_CURRENCIES,
     useVerificationDrawer,
@@ -74,8 +72,7 @@ function VerificationDrawers() {
     const { capabilities } = useCapabilities()
     const { isVerified, isTerminalFailure } = useIdentityVerification()
     const residenceIso2s = useResidenceIso2s()
-    const claimsEnabled = useDepositAccountsEnabled()
-    const deposit = useDepositAccounts({ enabled: drawer === 'accounts' || drawer === 'account' })
+    const { model: accountsModel, deposit } = useAccountsDrawerModel(drawer === 'accounts' || drawer === 'account')
     const remediation = useDepositGateRemediation()
 
     const report = capabilities.features ?? UNKNOWN_REPORT
@@ -177,18 +174,8 @@ function VerificationDrawers() {
                 )
             }
             case 'accounts': {
-                if (deposit.isLoading) return null
-                const model = accountsDrawerModel({
-                    report,
-                    accounts: deposit.accounts,
-                    held: virtualAccountRows(deposit, claimsEnabled, isTerminalFailure).held,
-                    unavailable: deposit.unavailable,
-                    slotsHeld: deposit.slotsHeld,
-                    accountLimit: deposit.accountLimit,
-                    residenceIso2s,
-                    routes: capabilities.routes,
-                    locked,
-                })
+                const model = accountsModel
+                if (!model) return null
                 if (lockedOut(model.word)) return afterIdCheck('accounts')
                 const pixRoute = capabilities.routes?.find(
                     (route) => route.operation === 'withdraw' && route.method === 'PIX_BR'

@@ -1,0 +1,40 @@
+import { idCheckLeftPartWay } from '@/features/kyc-features/reportFields'
+import type { IdentityVerification } from '@/types/capabilities'
+import { rejectActionOf } from '@/utils/identity-rejection.utils'
+
+/**
+ * Where the ID check stands, as the Verification screen shows it (spec 4.3): the "ID check" card
+ * before it is sent (`not_started`, `part_way`), a notice while it waits or needs the user
+ * (`in_review`, `retake`, `action_needed`, `not_accepted`), nothing once it is verified.
+ */
+export type IdCheckStage =
+    | 'not_started'
+    | 'part_way'
+    | 'in_review'
+    | 'retake'
+    | 'action_needed'
+    | 'not_accepted'
+    | 'region_restricted'
+    | 'verified'
+
+/**
+ * `terminal` is `useIdentityVerification().isTerminalFailure`: a final decision, also one stored as
+ * action_required. A region refusal is not terminal there: it has its own screen, so it shows no
+ * notice here (`region_restricted`) and the drawers say what opens after the ID check.
+ */
+export function idCheckStage(identity: IdentityVerification, terminal: boolean): IdCheckStage {
+    if (terminal) return 'not_accepted'
+    switch (identity.status) {
+        case 'verified':
+            return 'verified'
+        case 'processing':
+            return 'in_review'
+        case 'not_started':
+            return 'not_started'
+        case 'action_required':
+            if (idCheckLeftPartWay(identity)) return 'part_way'
+            return rejectActionOf(identity.rejectLabels ?? []) === 'retry_selfie' ? 'retake' : 'action_needed'
+        case 'failed':
+            return identity.canRetry === true ? 'action_needed' : 'region_restricted'
+    }
+}

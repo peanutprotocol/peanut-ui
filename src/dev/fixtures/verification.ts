@@ -1,6 +1,7 @@
 // The verification drawers (TASK-25133, spec section 5), one fixture per drawer state, named after
 // the mock's case where one matches (projects/kyc-status-transparency/verification-mock-2026-11-27.html
 // in mono). A drawer opens from the URL, so each fixture opens Home with its drawer already open.
+// The Verification screen (spec 4.3) has one fixture per mock case, from the same states.
 //
 // Every person here is invented; no identifier is real (peanut-ui is a public repo).
 
@@ -60,7 +61,25 @@ interface State {
     card?: Entry
     qr?: Entry
     held?: DepositAccount[]
-    identity?: 'verified' | 'not_started' | 'failed'
+    identity?: Identity
+}
+
+/** The ID check as the mock's cases have it; a retake comes after approved documents. */
+type Identity = 'verified' | 'not_started' | 'part_way' | 'processing' | 'retake' | 'failed'
+const IDENTITY: Record<Identity, Record<string, unknown>> = {
+    verified: { status: 'verified' },
+    not_started: { status: 'not_started' },
+    part_way: { status: 'action_required', notSubmitted: true },
+    processing: { status: 'processing', reviewPending: true },
+    retake: { status: 'action_required', rejectLabels: ['SELFIE_MISMATCH'], rejectType: 'RETRY' },
+    failed: { status: 'failed', canRetry: false },
+}
+
+/** The mock's three people. Invented: no name, address or document here is real. */
+const PEOPLE: Record<Residence, { first: string; last: string; username: string; document: string; iso3: string }> = {
+    AR: { first: 'Ana', last: 'Pérez', username: 'ana', document: 'ID_CARD', iso3: 'ARG' },
+    DE: { first: 'Lena', last: 'Vogel', username: 'lena', document: 'PASSPORT', iso3: 'DEU' },
+    BR: { first: 'Bruno', last: 'Lima', username: 'bruno', document: 'ID_CARD', iso3: 'BRA' },
 }
 
 /** Pix withdrawals and sends for every residence, Pix deposits only for a resident of Brazil (TASK-24947). */
@@ -80,7 +99,9 @@ function pixRoutes(residence: Residence, verified: boolean) {
 function responses(state: State): Record<string, unknown> {
     const { residence } = state
     const identity = state.identity ?? 'verified'
-    const verified = identity === 'verified'
+    // what the documents opened: everything after approval, also while a selfie waits for a retake
+    const verified = identity === 'verified' || identity === 'retake'
+    const person = PEOPLE[residence]
     const bankDefault = verified ? READY : VERIFY
     const bank = { USD: bankDefault, EUR: bankDefault, GBP: bankDefault, MXN: bankDefault, ...state.bank }
     const localOf = (country: Residence) =>
@@ -89,6 +110,11 @@ function responses(state: State): Record<string, unknown> {
     const brl = localOf('BR')
     return {
         'GET /users/me': {
+            user: {
+                fullName: `${person.first} ${person.last}`,
+                username: person.username,
+                email: `${person.username}@example.com`,
+            },
             residence: {
                 verified: verified ? { country: residence, status: 'VERIFIED', updatedAt: null } : null,
                 declared: verified
@@ -96,7 +122,7 @@ function responses(state: State): Record<string, unknown> {
                     : { country: residence, status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
                 secondaryDeclaredCountry: null,
             },
-            identityVerification: identity === 'failed' ? { status: 'failed', canRetry: false } : { status: identity },
+            identityVerification: IDENTITY[identity],
             capabilities: {
                 routes: pixRoutes(residence, verified),
                 features: {
@@ -114,6 +140,19 @@ function responses(state: State): Record<string, unknown> {
             },
         },
         'GET /users/deposit-accounts': { depositAccounts: state.held ?? [], claimable: [], accountLimit: 2 },
+        // the documents' details exist once they were sent and approved
+        'GET /users/kyc/details': {
+            name: { first: person.first, last: person.last },
+            ...(verified
+                ? {
+                      nationality: residence,
+                      idNationality: residence,
+                      document: { type: person.document, country: person.iso3 },
+                  }
+                : {}),
+            stored: {},
+            heldBySumsub: [],
+        },
     }
 }
 
@@ -121,7 +160,16 @@ const fixture = (drawer: string, about: string, state: State, subject?: string):
     route: `/home?verification=${drawer}${subject ? `&verificationFor=${subject}` : ''}`,
     about,
     responses: responses(state),
+    completeResponses: ['GET /users/kyc/details'],
     capture: { expectSelector: '[role="dialog"][data-state="open"]' },
+})
+
+const screen = (about: string, state: State): Fixture => ({
+    route: '/settings/verification',
+    about,
+    responses: responses(state),
+    completeResponses: ['GET /users/kyc/details'],
+    capture: { expectSelector: '[data-testid="verification-row-crypto"]' },
 })
 
 export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
@@ -229,4 +277,89 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         residence: 'DE',
         identity: 'not_started',
     }),
+}
+
+/** The Verification screen in each of the mock's 16 cases, named `verification-<case>`. */
+export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
+    'verification-all-working': screen('Mock "Everything works": every payment method Available.', {
+        residence: 'AR',
+        local: ON,
+        bank: { USD: ON, EUR: ON, GBP: ON, MXN: ON },
+        held: [usdAccount, eurAccount],
+        card: ON,
+    }),
+    'verification-new-user': screen('Mock "New user": the ID check card with Start; nothing set up yet.', {
+        residence: 'DE',
+        identity: 'not_started',
+    }),
+    'verification-declared-qr': screen('Mock "Declared crypto and QR": QR payments Available, no account set up.', {
+        residence: 'DE',
+    }),
+    'verification-declared-local': screen(
+        'Mock "Declared an ARS deposit": the ARS transfer makes Accounts Available.',
+        {
+            residence: 'AR',
+            local: ON,
+        }
+    ),
+    'verification-later-account': screen(
+        'Mock "A later account": USD held, EUR under review; Accounts reads Available.',
+        {
+            residence: 'AR',
+            local: ON,
+            bank: { USD: ON, EUR: IN_REVIEW },
+            held: [usdAccount],
+        }
+    ),
+    'verification-nothing-set-up': screen('Mock "Approved, QR only": QR payments Available, Accounts Not set up.', {
+        residence: 'AR',
+        local: READY,
+    }),
+    'verification-waiting': screen('Mock "Waiting on a provider": USD and EUR under review.', {
+        residence: 'DE',
+        bank: { USD: IN_REVIEW, EUR: IN_REVIEW },
+    }),
+    'verification-not-approved': screen('Mock "A provider said no": USD and EUR not approved.', {
+        residence: 'DE',
+        bank: { USD: REFUSED, EUR: REFUSED },
+    }),
+    'verification-document-task': screen('Mock "Approved, selfie retake": the retake notice above Available methods.', {
+        residence: 'AR',
+        local: ON,
+        identity: 'retake',
+    }),
+    'verification-euros-held': screen('Mock "Dollars work, euros held": USD works, so Accounts reads Available.', {
+        residence: 'AR',
+        local: ON,
+        bank: { USD: ON, EUR: ADDRESS },
+        held: [usdAccount],
+    }),
+    'verification-address-needed': screen('Mock "Proof of address needed": Accounts reads Action needed.', {
+        residence: 'DE',
+        bank: { USD: ADDRESS, EUR: ADDRESS },
+    }),
+    'verification-card-approved': screen('Mock "Card approved": the Peanut Card Available.', {
+        residence: 'AR',
+        local: ON,
+        card: ON,
+    }),
+    'verification-brazil-pix': screen('Mock "Brazil: Pix": the BRL transfer makes Accounts Available.', {
+        residence: 'BR',
+        local: ON,
+    }),
+    'verification-documents-started': screen('Mock "Left part way": the ID check card with Continue.', {
+        residence: 'DE',
+        identity: 'part_way',
+    }),
+    'verification-documents-in-review': screen('Mock "Documents in review": the review notice; nothing set up yet.', {
+        residence: 'DE',
+        identity: 'processing',
+    }),
+    'verification-documents-refused': screen(
+        'Mock "Documents not accepted": the refusal notice with Contact support.',
+        {
+            residence: 'DE',
+            identity: 'failed',
+        }
+    ),
 }

@@ -5561,6 +5561,15 @@
         "body": "Los depósitos y retiros en BRL no están disponibles por ahora. Los pagos con Pix no están disponibles para residentes de Brasil."
     },
     "verification": {
+        "screen": {
+            "title": "Verificación",
+            "personalDetails": "Datos personales",
+            "idCheckTitle": "Verificación de identidad",
+            "start": "Empezar",
+            "inReview": "Documentos en revisión. Por ahora no hay nada que hacer.",
+            "retake": "Hay que tomar otra selfie.",
+            "notAccepted": "Los documentos no fueron aceptados."
+        },
         "status": {
             "gettingReady": "En preparación",
             "notApproved": "No aprobado",

@@ -5561,6 +5561,15 @@
         "body": "BRL deposits and withdrawals are currently unavailable. Pix payments are unavailable for residents of Brazil."
     },
     "verification": {
+        "screen": {
+            "title": "Verification",
+            "personalDetails": "Personal details",
+            "idCheckTitle": "ID check",
+            "start": "Start",
+            "inReview": "Documents in review. Nothing to do for now.",
+            "retake": "The selfie needs a retake.",
+            "notAccepted": "The documents were not accepted."
+        },
         "status": {
             "gettingReady": "Getting ready",
             "notApproved": "Not approved",

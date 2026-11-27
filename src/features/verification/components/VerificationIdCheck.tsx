@@ -1,0 +1,115 @@
+'use client'
+
+import { Button } from '@/components/0_Bruddle/Button'
+import { Callout } from '@/components/0_Bruddle/Callout'
+import { Section } from '@/components/0_Bruddle/Section'
+import Card from '@/components/Global/Card'
+import { KycStatusDrawer } from '@/components/Kyc/KycStatusDrawer'
+import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
+import { useModalsContext } from '@/context/ModalsContext'
+import { StepTimeline, type StepTimelineRow } from '@/features/paperwork-verification/components/StepTimeline'
+import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
+import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { useTranslations } from 'next-intl'
+import { useState } from 'react'
+import { idCheckStage } from '../idCheckStage'
+
+const STEPS = ['residence', 'questions', 'photo', 'selfie'] as const
+
+/**
+ * The top of the Verification screen (spec 4.3): the ID check's notice while it waits or needs the
+ * user, or the "ID check" card with its four steps before it is sent. A retake or another step opens
+ * the identity status drawer Home opens, which picks the right restart for this identity.
+ */
+export function VerificationIdCheck() {
+    const t = useTranslations('verification.screen')
+    const tRoot = useTranslations()
+    const { identity, isTerminalFailure } = useIdentityVerification()
+    const stage = idCheckStage(identity, isTerminalFailure)
+    const { setIsSupportModalOpen } = useModalsContext()
+    const kycFlow = useMultiPhaseKycFlow({})
+    const identityCheck = useIdentityCheckStart(kycFlow, { source: 'payment_methods' })
+    const [statusOpen, setStatusOpen] = useState(false)
+    // keeps the drawer mounted while the verification it started runs
+    const [keepStatusMounted, setKeepStatusMounted] = useState(false)
+    const openStatus = () => setStatusOpen(true)
+
+    const notice = () => {
+        switch (stage) {
+            case 'in_review':
+                return (
+                    <Callout priority="info" data-testid="verification-id-notice">
+                        {t('inReview')}
+                    </Callout>
+                )
+            case 'retake':
+                return (
+                    <Callout
+                        priority="attention"
+                        data-testid="verification-id-notice"
+                        ctas={[{ label: tRoot('kyc.rejectActions.retry_selfie.cta'), onClick: openStatus }]}
+                    >
+                        {t('retake')}
+                    </Callout>
+                )
+            case 'action_needed':
+                return (
+                    <Callout
+                        priority="attention"
+                        data-testid="verification-id-notice"
+                        ctas={[{ label: tRoot('common.continue'), onClick: openStatus }]}
+                    >
+                        {tRoot('kyc.actionNeeded')}
+                    </Callout>
+                )
+            case 'not_accepted':
+                return (
+                    <Callout
+                        priority="error"
+                        data-testid="verification-id-notice"
+                        ctas={[{ label: tRoot('common.contactSupport'), onClick: () => setIsSupportModalOpen(true) }]}
+                    >
+                        {t('notAccepted')}
+                    </Callout>
+                )
+            case 'not_started':
+            case 'part_way': {
+                // A check left part way has its residence set; which later step it stopped at is not sent.
+                const started = stage === 'part_way'
+                const rows: StepTimelineRow[] = STEPS.map((key, index) => ({
+                    key,
+                    label: tRoot(`kyc.paperworkVerification.steps.${key}`),
+                    state: started && index === 0 ? 'done' : index === (started ? 1 : 0) ? 'current' : 'next',
+                }))
+                return (
+                    <Section title={t('idCheckTitle')}>
+                        <Card position="solo" className="flex flex-col gap-4 p-4" data-testid="verification-id-check">
+                            <StepTimeline rows={rows} doneLabel={tRoot('kyc.paperworkVerification.steps.done')} />
+                            <Button variant="primary" className="w-full" onClick={() => void identityCheck.start()}>
+                                {started ? tRoot('common.continue') : t('start')}
+                            </Button>
+                        </Card>
+                    </Section>
+                )
+            }
+            default:
+                return null
+        }
+    }
+
+    return (
+        <>
+            {notice()}
+            {identityCheck.modals}
+            <SumsubKycModals flow={kycFlow} />
+            {(statusOpen || keepStatusMounted) && (
+                <KycStatusDrawer
+                    isOpen={statusOpen}
+                    onClose={() => setStatusOpen(false)}
+                    onKeepMounted={setKeepStatusMounted}
+                />
+            )}
+        </>
+    )
+}
