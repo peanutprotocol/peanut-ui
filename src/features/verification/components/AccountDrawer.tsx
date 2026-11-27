@@ -46,10 +46,11 @@ export function AccountDrawer({
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
+    // another step needs no sentence of its own: the pill and the step's button say it
     const body = {
-        getting_ready: t('settingUp'),
-        under_review: t('reviewing'),
-        action_needed: addressStep ? t('proofOfAddressBody') : t('stepBody'),
+        getting_ready: `${t('settingUp')} ${t('nothingToDo')}`,
+        under_review: `${t('reviewing')} ${t('nothingToDo')}`,
+        action_needed: addressStep ? t('proofOfAddressBody') : null,
         not_approved: t('refusedBody'),
     }[word]
 
@@ -58,7 +59,7 @@ export function AccountDrawer({
             <DrawerContent className="py-4">
                 <div className="flex flex-col gap-4" data-testid="verification-account-drawer">
                     <DrawerStatusHeader title={title} word={word} />
-                    <p className="text-body-m text-foreground-primary">{body}</p>
+                    {body && <p className="text-body-m text-foreground-primary">{body}</p>}
                     <Card position="solo" className="px-4 py-0">
                         <ProviderRow label="accountProvider" providerId={providerId} nested />
                     </Card>
