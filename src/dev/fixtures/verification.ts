@@ -22,7 +22,7 @@ const ADDRESS: Entry = { state: 'action_required', action: 'sumsub:address_of_re
 const VERIFY: Entry = { state: 'action_required', action: 'verify' }
 
 const HOLDER = 'Lena Vogel'
-const usdAccount = {
+export const usdAccount = {
     id: 'fixture-verification-usd',
     railId: 'bridge.ach_us',
     country: 'USA',
@@ -39,7 +39,7 @@ const usdAccount = {
         paymentRails: ['ach_push'],
     },
 } satisfies DepositAccount
-const eurAccount = {
+export const eurAccount = {
     id: 'fixture-verification-eur',
     railId: 'bridge.sepa_eu',
     country: 'DEU',
@@ -51,7 +51,7 @@ const eurAccount = {
     instructions: { accountHolderName: HOLDER, iban: 'DE00 0000 0000 0000 0000 00', paymentRails: ['sepa'] },
 } satisfies DepositAccount
 
-interface State {
+export interface State {
     residence: Residence
     /** the bank accounts by currency; the rest read Not set up */
     bank?: Partial<Record<'USD' | 'EUR' | 'GBP' | 'MXN', Entry>>
@@ -77,7 +77,7 @@ function pixRoutes(residence: Residence, verified: boolean) {
 }
 
 /** `/users/me` and `/users/deposit-accounts` for one state; every currency is stated, so no demo default leaks in. */
-function responses(state: State): Record<string, unknown> {
+export function responses(state: State): Record<string, unknown> {
     const { residence } = state
     const identity = state.identity ?? 'verified'
     const verified = identity === 'verified'
