@@ -5517,6 +5517,7 @@
             "reviewing": "Nosso provedor está analisando a solicitação.",
             "nothingToDo": "Nada a fazer por enquanto.",
             "proofOfAddressBody": "Precisamos de um comprovante de endereço para abrir esta conta.",
+            "stepBody": "Precisamos de mais uma etapa para abrir esta conta.",
             "stepCta": "Continuar",
             "refusedBody": "Nosso provedor não aprovou esta conta.",
             "qrBody": "Pague um QR do Mercado Pago na Argentina ou um QR Pix no Brasil.",

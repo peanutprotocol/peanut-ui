@@ -5517,6 +5517,7 @@
             "reviewing": "Our provider is reviewing the request.",
             "nothingToDo": "Nothing to do for now.",
             "proofOfAddressBody": "We need a proof of address to open this account.",
+            "stepBody": "We need one more step to open this account.",
             "stepCta": "Continue",
             "refusedBody": "Our provider did not approve this account.",
             "qrBody": "Pay a Mercado Pago QR in Argentina or a Pix QR in Brazil.",
