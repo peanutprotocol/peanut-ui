@@ -2284,7 +2284,6 @@
             "moreWays": "More ways to add money",
             "pixDetails": "Scan or copy code",
             "arsDetails": "From your Mercado Pago or bank account",
-            "cryptoDetails": "From wallets or exchanges",
             "openAccount": "Open a bank account",
             "crypto": "Crypto",
             "cryptoDescription": "Deposit from a wallet or exchange",
@@ -2295,7 +2294,12 @@
             "mercadoPagoOrBank": "Mercado Pago or Bank",
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
-            "pixDescription": "Instant transfers in reais"
+            "pixDescription": "Instant transfers in reais",
+            "openUsdAccount": "Open a US dollar account",
+            "openUsdAccountBody": "Your own bank details, in USD or EUR",
+            "usdAccount": "US dollar account",
+            "bankAccount": "Bank account",
+            "afterIdCheck": "After the ID check"
         },
         "networkDrawer": {
             "title": "Choose network",
