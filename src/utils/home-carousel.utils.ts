@@ -1,13 +1,8 @@
 import { QrKycState } from '@/constants/kyc.consts'
 import { qrPayIsAPath } from '@/features/payments/flows/qr-pay/qrKycGate.utils'
 
-/** The cards that replace the checklist when a door is shut (region refused, provider rejection). */
-export type BlockedCardKind =
-    | 'region-restricted'
-    | 'add-email'
-    | 'complete-setup'
-    | 'restart-identity'
-    | 'verification-issue'
+/** The cards that replace the checklist when the ID check closes it (region refused, documents not accepted). */
+export type BlockedCardKind = 'region-restricted' | 'verification-issue'
 
 /**
  * A blocked card's dismissal key: its kind plus the reason code. A new reason

@@ -36,6 +36,8 @@ import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { Icon } from '../Global/Icons/Icon'
 import { displayableBadges } from '@/constants/badges.consts'
+import { VerificationActivityRow } from '@/features/home/components/VerificationActivityRow'
+import { useVerificationActivityRows } from '@/features/home/useVerificationActivityRows'
 
 /** Kinds that affect the user's wallet balance. Hoisted to module scope to avoid re-allocation. */
 const BALANCE_AFFECTING_KINDS: ReadonlySet<IntentKind> = new Set<IntentKind>([
@@ -180,6 +182,8 @@ const HomeHistory = ({
 
     // fetch the interaction status for the user ids
     const { interactions } = useUserInteractions(userIds)
+    // after the first payment, a wait or a refusal is one row at the top of Activity (TASK-25133)
+    const verificationRows = useVerificationActivityRows(isViewingOwnHistory)
 
     useEffect(() => {
         if (!isLoading && historyData?.entries) {
@@ -432,9 +436,19 @@ const HomeHistory = ({
             )}
             {/* container for the transaction cards */}
             <div className="h-full w-full">
+                {verificationRows.map((row, index) => (
+                    <VerificationActivityRow
+                        key={row.kind === 'card' ? 'card' : row.account.currency}
+                        row={row}
+                        position={getCardPosition(index, verificationRows.length + combinedEntries.length)}
+                    />
+                ))}
                 {/* map over the latest entries and render transactioncard */}
                 {combinedEntries.map((item, index) => {
-                    const position = getCardPosition(index, combinedEntries.length)
+                    const position = getCardPosition(
+                        verificationRows.length + index,
+                        verificationRows.length + combinedEntries.length
+                    )
 
                     // Render the identity-verification status row when it's its turn in the
                     // sorted list. KycStatusItem self-sources its status from

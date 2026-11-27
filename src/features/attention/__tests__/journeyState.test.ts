@@ -29,6 +29,7 @@ const base: JourneyInputs = {
     onboarding: null,
     blockedCardId: null,
     dueTasks: 0,
+    homeIdentityCard: null,
     cardLoaded: true,
     cardNeedsSetup: false,
     activeCardId: null,

@@ -109,27 +109,8 @@
     "home": {
         "rewards": "Points",
         "activation": {
-            "addEmail": {
-                "title": "Add email",
-                "description": "We need an email address to finish setting up your account.",
-                "cta": "Add email"
-            },
-            "completeSetup": {
-                "title": "Complete setup",
-                "description": "We need an updated document before you can add money.",
-                "cta": "Upload document"
-            },
-            "providerDeclined": {
-                "unavailableTitle": "Payment method unavailable",
-                "accountTitle": "Bank account declined",
-                "accountCurrencyTitle": "{currency} bank account declined",
-                "qrTitle": "QR payments declined",
-                "description": "Contact support for help with this payment method."
-            },
             "verificationIssue": {
-                "title": "Verification issue",
-                "description": "Contact support for help with your verification.",
-                "cta": "Contact support"
+                "title": "Verification issue"
             },
             "spendChooser": {
                 "title": "Choose how to spend",
@@ -148,7 +129,6 @@
             "addMoneyRoutesNoBank": "Crypto from any wallet",
             "verifyIdentity": "Verify identity",
             "verifyIdentityNote": "One-time ID check",
-            "inReview": "In review",
             "firstPaymentCardNote": "Get the card or pay a QR",
             "firstPaymentQrNote": "Pay a QR code",
             "firstPaymentCardOnlyNote": "Get the Peanut Card",
@@ -160,7 +140,11 @@
             "welcomeTitle": "Welcome to Peanut!",
             "welcomeBody": "{count, plural, one {# step} other {# steps}} left to pay, send and receive",
             "progress": "{done} of {total} done",
-            "welcomeTitleSpoken": "Welcome to Peanut!"
+            "welcomeTitleSpoken": "Welcome to Peanut!",
+            "documentsInReview": "Documents in review",
+            "continueIdCheck": "Continue the ID check",
+            "selfieRetake": "The selfie needs a retake",
+            "rowStatus": "{name} · {status}"
         },
         "fundingSetup": {
             "updateTitle": "Card payments update",
@@ -377,6 +361,15 @@
         },
         "attention": {
             "label": "Next steps"
+        },
+        "verification": {
+            "accountRequest": "Account request",
+            "cardRequest": "Card request",
+            "proofOfAddressFor": "We need a proof of address for the {currency} account.",
+            "documentsRefusedTitle": "The documents were not accepted",
+            "documentsRefusedBody": "The ID check cannot continue.",
+            "selfieRetakeBody": "The ID check needs a new selfie.",
+            "seeDetails": "See details"
         }
     },
     "appUpdateAttention": {

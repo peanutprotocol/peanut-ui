@@ -1,0 +1,11 @@
+import type { StatusWord } from './report'
+
+/** The catalog key of each word; three reuse the strings the app already has (spec 8.1). */
+export const STATUS_WORD_KEYS = {
+    available: 'kyc.setup.available',
+    getting_ready: 'verification.status.gettingReady',
+    under_review: 'depositAccounts.list.badgeUnderReview',
+    action_needed: 'kyc.actionNeeded',
+    not_approved: 'verification.status.notApproved',
+    not_set_up: 'verification.status.notSetUp',
+} as const satisfies Record<StatusWord, string>

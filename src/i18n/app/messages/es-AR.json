@@ -28,15 +28,7 @@
     },
     "home": {
         "activation": {
-            "addEmail": {
-                "title": "Agregar email"
-            },
-            "completeSetup": {
-                "title": "Completá la configuración"
-            },
-            "verificationIssue": {
-                "description": "Contactá a soporte para recibir ayuda con tu verificación."
-            },
+            "verificationIssue": {},
             "spendChooser": {
                 "title": "Elegí cómo gastar",
                 "payWithCard": "Pagá con la tarjeta",
@@ -50,7 +42,8 @@
             "firstPaymentQrNote": "Pagá un código QR",
             "firstPaymentCardOnlyNote": "Pedí la Peanut Card",
             "firstPaymentHeldCardNote": "Pagá con la tarjeta",
-            "firstPaymentHeldCardQrNote": "Pagá con la tarjeta o un QR"
+            "firstPaymentHeldCardQrNote": "Pagá con la tarjeta o un QR",
+            "continueIdCheck": "Continuá la verificación"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",

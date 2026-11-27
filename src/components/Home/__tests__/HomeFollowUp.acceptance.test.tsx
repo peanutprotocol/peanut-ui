@@ -13,7 +13,6 @@ const mockCapabilities = () => {
     return withFeatureReport({ rails: mockRails, nextActions }, { identity: { status: 'verified' } })
 }
 const mockHeal = jest.fn()
-const mockRestart = jest.fn()
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => {
         const capabilities = mockCapabilities()
@@ -40,7 +39,7 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
 }))
 jest.mock('@/hooks/useCardSurfaceAccess', () => ({ useCardSurfaceAccess: () => ({ canSpendPathViaCard: false }) }))
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({ handleFixableRejection: mockHeal, handleRestartIdentity: mockRestart }),
+    useMultiPhaseKycFlow: () => ({ handleFixableRejection: mockHeal }),
 }))
 jest.mock('@/hooks/useEeaUpliftFunnel', () => ({
     useEeaUpliftFunnel: () => ({ trackStarted: jest.fn(), trackCompleted: jest.fn(), reset: jest.fn() }),
@@ -88,23 +87,6 @@ const documentRail: RailCapability = {
         nextAction: { key: 'sumsub:eea_uplift', kind: 'sumsub', levelKey: 'eea_uplift', purpose: 'unlock-bridge' },
     },
 }
-const restartRail: RailCapability = {
-    ...documentRail,
-    id: 'manteca.pix_br',
-    provider: 'manteca',
-    status: 'blocked',
-    reason: { code: 'identity_document_insufficient', userMessage: 'Verify again' },
-    resolved: {
-        status: 'blocked',
-        nextAction: { key: 'restart-identity', kind: 'restart-identity', purpose: 'identity_document_insufficient' },
-        blocking: {
-            code: 'identity_document_insufficient',
-            userMessage: 'Verify again',
-            selfHealable: true,
-            selfHealKind: 'restart-identity',
-        },
-    },
-}
 beforeEach(() => {
     jest.clearAllMocks()
     mockRails = [documentRail]
@@ -148,11 +130,7 @@ describe('Home follow-up', () => {
         expect(screen.getByText('One more document needed')).toBeInTheDocument()
         expect(screen.getByText(/holds public office/)).toBeInTheDocument()
     })
-    it('the activation surface labels questionnaires by their action', () => {
-        render(<ActivationCTAs onboarding={onboarding} />)
-        expect(screen.getByRole('button', { name: 'Answer questions' })).toBeInTheDocument()
-    })
-    it('an advisory sibling cannot replace the blocking request reason', () => {
+    it('a working sibling account keeps the request off Home', () => {
         mockRails = [
             {
                 ...documentRail,
@@ -174,34 +152,10 @@ describe('Home follow-up', () => {
             },
             documentRail,
         ]
+        // TASK-25133, spec 6.2: the euro account works, so the dollar account's request stays in the
+        // Accounts drawer and Home shows no card for it
         render(<PendingVerificationTasks placement="home" />)
-        fireEvent.click(screen.getByRole('button', { name: 'Answer questions' }))
-        expect(mockHeal).toHaveBeenCalledWith({
-            provider: 'BRIDGE',
-            actionKey: 'sumsub:eea_uplift',
-            reasonCode: 'bridge_answers_rejected',
-        })
-    })
-    it('the activation surface restarts identity before a sibling document ask', () => {
-        mockRails = [documentRail, restartRail]
-        render(<ActivationCTAs onboarding={onboarding} />)
-        fireEvent.click(screen.getByRole('button', { name: 'Verify with a different document' }))
-        expect(mockRestart).toHaveBeenCalledTimes(1)
-        expect(mockHeal).not.toHaveBeenCalled()
-        expect(screen.getByText(/document you verified with can't be used/)).toBeInTheDocument()
-    })
-    it('the Home task leaves an identity restart first', () => {
-        mockRails = [documentRail, restartRail]
-        render(
-            <PendingVerificationTasks
-                placement="home"
-                prioritizeIdentityRestart
-                whenEmpty={<ActivationCTAs onboarding={onboarding} />}
-            />
-        )
         expect(screen.queryByRole('button', { name: 'Answer questions' })).not.toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'Verify with a different document' }))
-        expect(mockRestart).toHaveBeenCalledTimes(1)
-        expect(mockHeal).not.toHaveBeenCalled()
+        expect(screen.queryByText('One more document needed')).not.toBeInTheDocument()
     })
 })

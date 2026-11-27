@@ -94,8 +94,7 @@ export function reportTasks(
 export function selectHomeTasks(
     nextActions: NextAction[],
     report: FeatureReport | undefined,
-    now: Date = new Date(),
-    prioritizeIdentityRestart = false
+    now: Date = new Date()
 ): { largeTasks: NextAction[]; documentSlide: NextAction | undefined } {
     const tasks = selectBridgeTasks(nextActions, report, now)
     const cardTask = selectCardDocumentTask(nextActions, report)
@@ -107,7 +106,7 @@ export function selectHomeTasks(
                 (task) =>
                     !blockingKeys.has(task.key) && (!isDocumentRequest(task) || isInFinalWeek(task.effectiveDate, now))
             ),
-            ...(prioritizeIdentityRestart ? [] : bridgeTasks),
+            ...bridgeTasks,
             ...(cardTask ? [cardTask] : []),
         ],
         documentSlide: tasks.find(

@@ -27,6 +27,7 @@ import { PAPERWORK_VERIFICATION_FIXTURES } from './paperwork-verification'
 import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_SCREEN_FIXTURES } from './verification'
 import { ADD_MONEY_VERIFICATION_FIXTURES } from './add-money-verification'
 import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
+import { HOME_VERIFICATION_FIXTURES } from './home-verification'
 import { DEMO_ADDRESS, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
 import {
     EMPTY_PIX_WITHDRAW_DRAFT,
@@ -6593,6 +6594,7 @@ export const FIXTURES: Record<string, Fixture> = {
     ...VERIFICATION_DRAWER_FIXTURES,
     ...VERIFICATION_SCREEN_FIXTURES,
     ...ADD_MONEY_VERIFICATION_FIXTURES,
+    ...HOME_VERIFICATION_FIXTURES,
     ...KYC_FEATURE_ACTIVATION_FIXTURES,
     // The local account refused because the residence's Pix comes from its route (M5): under the ARS title the
     // line names the residence, not Pix (a Brazil resident on the Argentina page).
