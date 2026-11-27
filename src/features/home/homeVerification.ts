@@ -15,9 +15,6 @@ import { rejectActionOf } from '@/utils/identity-rejection.utils'
  * Every word comes from `statusWord`; nothing here maps a state to a word of its own.
  */
 
-/** The Verification screen. Track A owns the route (`VERIFICATION_HREF`); this is the one copy Home holds. */
-export const HOME_VERIFICATION_PATH = '/settings/verification'
-
 /** The ID check as the "Verify identity" row says it (spec 3, second table). */
 export type IdCheckRow = 'start' | 'continue' | 'in_review' | 'selfie_retake' | 'action_needed' | 'failed' | 'done'
 
