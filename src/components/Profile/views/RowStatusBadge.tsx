@@ -31,8 +31,3 @@ export function rowStatusBadge(row: UnlockRow, t: (key: any) => string) {
             return <Badge status="neutral" customText={t('chips.unlock')} />
     }
 }
-
-/** During a verification outage the unlock path is closed, so those rows render inert. */
-export function isRowTappable(row: UnlockRow, isKycDegraded: boolean): boolean {
-    return !!row.href || row.chip === 'active' || row.chip === 'alwaysOn' || (!!row.regionPath && !isKycDegraded)
-}
