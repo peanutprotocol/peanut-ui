@@ -270,7 +270,8 @@ describe('PendingVerificationTasks', () => {
         })
 
         it('before its final week, when another task card hides the carousel, the card carries it too', () => {
-            mockNextActions = [tosAction, documentTask]
+            // a dated terms request: with an account that works, an undated one leaves Home (TASK-25133)
+            mockNextActions = [{ ...tosAction, effectiveDate: '2099-09-01' }, documentTask]
             render(<PendingVerificationTasks placement="home" whenEmpty={carousel} whenEmptyShowsDocumentRequest />)
             expect(screen.getByText('Accept terms of service')).toBeInTheDocument()
             expect(screen.getByText('One more document needed')).toBeInTheDocument()

@@ -130,7 +130,7 @@ describe('Home follow-up', () => {
         expect(screen.getByText('One more document needed')).toBeInTheDocument()
         expect(screen.getByText(/holds public office/)).toBeInTheDocument()
     })
-    it('an advisory sibling cannot replace the blocking request reason', () => {
+    it('a working sibling account keeps the request off Home', () => {
         mockRails = [
             {
                 ...documentRail,
@@ -152,12 +152,10 @@ describe('Home follow-up', () => {
             },
             documentRail,
         ]
+        // TASK-25133, spec 6.2: the euro account works, so the dollar account's request stays in the
+        // Accounts drawer and Home shows no card for it
         render(<PendingVerificationTasks placement="home" />)
-        fireEvent.click(screen.getByRole('button', { name: 'Answer questions' }))
-        expect(mockHeal).toHaveBeenCalledWith({
-            provider: 'BRIDGE',
-            actionKey: 'sumsub:eea_uplift',
-            reasonCode: 'bridge_answers_rejected',
-        })
+        expect(screen.queryByRole('button', { name: 'Answer questions' })).not.toBeInTheDocument()
+        expect(screen.queryByText('One more document needed')).not.toBeInTheDocument()
     })
 })

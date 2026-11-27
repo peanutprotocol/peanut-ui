@@ -364,8 +364,13 @@
             "label": "Next steps"
         },
         "verification": {
+            "accountRequest": "Account request",
+            "cardRequest": "Card request",
+            "proofOfAddressFor": "We need a proof of address for the {currency} account.",
             "documentsRefusedTitle": "The documents were not accepted",
-            "documentsRefusedBody": "The ID check cannot continue."
+            "documentsRefusedBody": "The ID check cannot continue.",
+            "selfieRetakeBody": "The ID check needs a new selfie.",
+            "seeDetails": "See details"
         }
     },
     "appUpdateAttention": {

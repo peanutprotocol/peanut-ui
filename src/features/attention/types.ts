@@ -184,8 +184,10 @@ export interface JourneyState {
     onboarding: OnboardingState | null
     /** the blocked card's dismissal key (`blockedCardCtaId`), null when no door is shut */
     blockedCardId: string | null
-    /** pending Bridge verification tasks due now (selectHomeTasks().largeTasks) */
+    /** pending verification tasks due now that Home shows (selectHomeTasks().largeTasks, then homeDueTasks) */
     dueTasks: number
+    /** the ID check's card after onboarding (homeVerification `identityCard`); UI only, absent on the server */
+    homeIdentityCard?: 'selfie_retake' | 'documents_refused' | null
     card: {
         loaded: boolean
         needsSetup: boolean

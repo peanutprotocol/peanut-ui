@@ -21,6 +21,8 @@ import { useArrivalPrompt } from '@/features/home/useArrivalPrompt'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useBlockedCard } from '@/hooks/useBlockedCard'
+import { homeDueTasks, identityCard } from '@/features/home/homeVerification'
+import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { useTransactionHistory } from '@/hooks/useTransactionHistory'
 import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
@@ -203,6 +205,7 @@ export interface JourneyInputs {
     onboarding: JourneyState['onboarding']
     blockedCardId: string | null
     dueTasks: number
+    homeIdentityCard: JourneyState['homeIdentityCard']
     cardLoaded: boolean
     cardNeedsSetup: boolean
     activeCardId: string | null
@@ -263,6 +266,7 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         onboarding: input.onboarding,
         blockedCardId: input.blockedCardId,
         dueTasks: input.dueTasks,
+        homeIdentityCard: input.homeIdentityCard,
         card: {
             loaded: input.cardLoaded,
             needsSetup: input.cardNeedsSetup,
@@ -327,7 +331,8 @@ export function useJourneyState(): JourneyState {
     const pathname = usePathname()
     const isHomeRoute = isSameRoute(pathname, '/home')
     const onHome = isHomeRoute || isSameRoute(pathname, '/dev/attention')
-    const { status, isVerified, needsAction, isTerminalFailure, isRegionRestricted } = useIdentityVerification()
+    const { identity, status, isVerified, needsAction, isTerminalFailure, isRegionRestricted } =
+        useIdentityVerification()
     const { onboarding, isActivated, isLoading: onboardingLoading } = useActivationStatus()
     const { blockedCard } = useBlockedCard(onboarding)
     const { capabilities, nextActions, rails, channelOf, isLoading: capabilitiesLoading } = useCapabilities()
@@ -427,10 +432,15 @@ export function useJourneyState(): JourneyState {
         'dueTasks',
         () =>
             visibleHomeTasks(
-                homeTasks.largeTasks,
+                homeDueTasks(homeTasks.largeTasks, capabilities.features ?? UNKNOWN_REPORT),
                 userId ? getUserPreferences(userId)?.pendingVerificationTasksDismissed : []
             ).length,
         0
+    )
+    const homeIdentityCard = fact(
+        'homeIdentityCard',
+        () => identityCard({ identity, isTerminalFailure, isRegionRestricted }),
+        null
     )
     const documentSlideKey = homeTasks.documentSlide?.key ?? null
 
@@ -544,6 +554,7 @@ export function useJourneyState(): JourneyState {
                     onboarding: onboardingLoading ? null : onboarding,
                     blockedCardId: blockedCard?.ctaId ?? null,
                     dueTasks,
+                    homeIdentityCard,
                     cardLoaded: !overviewLoading,
                     cardNeedsSetup: fact('cardNeedsSetup', () => cardNeedsSetup(overview), false),
                     activeCardId: fact('activeCard', () => findActiveCard(overview)?.id ?? null, null),
@@ -603,6 +614,7 @@ export function useJourneyState(): JourneyState {
             onboardingLoading,
             blockedCard?.ctaId,
             dueTasks,
+            homeIdentityCard,
             overview,
             overviewLoading,
             setupPath,

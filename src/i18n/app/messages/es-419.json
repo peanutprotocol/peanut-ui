@@ -364,8 +364,13 @@
             "label": "Próximos pasos"
         },
         "verification": {
+            "accountRequest": "Solicitud de cuenta",
+            "cardRequest": "Solicitud de tarjeta",
+            "proofOfAddressFor": "Necesitamos un comprobante de domicilio para la cuenta en {currency}.",
             "documentsRefusedTitle": "No se aceptaron los documentos",
-            "documentsRefusedBody": "La verificación no puede continuar."
+            "documentsRefusedBody": "La verificación no puede continuar.",
+            "selfieRetakeBody": "La verificación necesita una selfie nueva.",
+            "seeDetails": "Ver detalles"
         }
     },
     "appUpdateAttention": {

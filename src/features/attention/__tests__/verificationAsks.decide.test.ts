@@ -29,6 +29,10 @@ describe('verification asks during onboarding', () => {
         expect(run({ documentSlideKey: 'document' }).zone).toEqual({ id: 'checklist', mode: 'ask' })
     })
 
+    test("the ID check's card waits for the end of the checklist too", () => {
+        expect(run({ homeIdentityCard: 'selfie_retake' }).zone).toEqual({ id: 'checklist', mode: 'ask' })
+    })
+
     test('while the checklist inputs load, the verification asks are unknown', () => {
         expect(verdict('verification-due', { onboarding: null, dueTasks: 1 })).toBe('unknown')
         expect(verdict('verification-advisory', { onboarding: null, documentSlideKey: 'document' })).toBe('unknown')
@@ -54,6 +58,10 @@ describe('verification asks after onboarding', () => {
             id: 'verification-advisory',
             mode: 'ask',
         })
+    })
+
+    test.each(['selfie_retake', 'documents_refused'] as const)("the ID check's card, %s, takes the zone", (card) => {
+        expect(run({ ...after, homeIdentityCard: card }).zone).toEqual({ id: 'verification-due', mode: 'ask' })
     })
 
     test('with nothing due no verification ask is live', () => {

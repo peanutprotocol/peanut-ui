@@ -77,7 +77,7 @@ export const NEXT_PAYMENT_AFTER_DAYS = DEFAULT_SETTINGS.nextPaymentAfterDays
 /**
  * While the to-do list is live it carries every verification state on the row of its step, so no
  * verification card replaces it (TASK-25133, spec 6.1 rule 3); the ID check's final refusal is the
- * blocked card. After the list, a due task takes the zone.
+ * blocked card. After the list, a due task or the ID check's card takes the zone.
  */
 const checklistCarriesVerification = (s: JourneyState) =>
     !s.onboarding ? 'unknown' : s.onboarding.step !== 'completed' ? 'ineligible' : 'ready'
@@ -88,7 +88,7 @@ export const verificationDue: AttentionAsk = defineAsk('verification-due', {
         if (gate !== 'ready') return gate
         const list = checklistCarriesVerification(s)
         if (list !== 'ready') return list
-        return s.dueTasks > 0 ? 'show' : 'ineligible'
+        return s.dueTasks > 0 || s.homeIdentityCard ? 'show' : 'ineligible'
     },
 })
 
