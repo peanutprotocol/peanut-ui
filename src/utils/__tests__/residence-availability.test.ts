@@ -137,11 +137,11 @@ describe('residenceAvailability vs buildBankRows', () => {
         })
         return buildBankRows({
             bankChips: {
-                brl: entryChip(accountEntry(report, 'local', 'BRL'), []),
-                ars: entryChip(accountEntry(report, 'local', 'ARS'), []),
-                usd: entryChip(accountEntry(report, 'bank', 'USD'), []),
-                mxn: entryChip(accountEntry(report, 'bank', 'MXN'), []),
-                sepa: entryChip(accountEntry(report, 'bank', 'EUR'), []),
+                brl: entryChip(accountEntry(report, 'local', 'BRL')),
+                ars: entryChip(accountEntry(report, 'local', 'ARS')),
+                usd: entryChip(accountEntry(report, 'bank', 'USD')),
+                mxn: entryChip(accountEntry(report, 'bank', 'MXN')),
+                sepa: entryChip(accountEntry(report, 'bank', 'EUR')),
             },
             closedBecause: { brl: 'residence', ars: 'residence' },
             residenceIso2: iso2,

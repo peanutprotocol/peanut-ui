@@ -13,6 +13,8 @@ import { useEffect, useState } from 'react'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { LOCALE_LABELS } from '@/i18n/app/config'
 import { useAppLocale } from '@/i18n/app/locale-context'
+import { isProviderVerified } from '@/features/kyc-features/providerVerified'
+import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useCardSurfaceAccess } from '@/hooks/useCardSurfaceAccess'
@@ -50,11 +52,12 @@ export const Profile = () => {
     }, [avatarPickerOpen])
     const router = useRouter()
     const onBack = useSafeBack('/home')
-    // Profile "verified" reflects identity verification only (the human was ID-verified) — NOT
-    // rail approval. Switched from `useCapabilities().isKycApproved` (any enabled rail, including
-    // Rain) to the provider-blind identityVerification projection, which today mirrors Sumsub
-    // applicant state. Bridge/Manteca rail approval does NOT flip this badge.
-    const { isVerified: isUserSumsubKycApproved } = useIdentityVerification()
+    // The check mark beside the user's own name is per provider (TASK-25133, spec 3 rule 7): on once one
+    // provider account works or the card is available. The public profile keeps "ID verified" (spec 9.6).
+    // the Payment methods row still asks for the ID check itself
+    const { isVerified: isIdentityVerified } = useIdentityVerification()
+    const { capabilities } = useCapabilities()
+    const isProviderVerifiedUser = isProviderVerified(capabilities.features)
     const { showCardSurface: showCardMenuItem, cardHref } = useCardSurfaceAccess()
     const t = useAppTranslations('profile')
     const { locale } = useAppLocale()
@@ -102,7 +105,7 @@ export const Profile = () => {
                 <ProfileHeader
                     name={displayName}
                     username={username}
-                    isVerified={isUserSumsubKycApproved}
+                    isVerified={isProviderVerifiedUser}
                     onChangeAvatar={() => setAvatarPickerOpen(true)}
                 />
                 {avatarPickerMounted && <AvatarPicker open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen} />}
@@ -115,7 +118,7 @@ export const Profile = () => {
                             // same chip treatment as the card row's "New!" — a
                             // pulsing dot was a second attention language on
                             // one screen.
-                            badge={isUserSumsubKycApproved ? undefined : t('menu.unlockBadge')}
+                            badge={isIdentityVerified ? undefined : t('menu.unlockBadge')}
                         />
                         {showCardMenuItem && (
                             <ProfileMenuItem icon="credit-card" label={t('menu.peanutCard')} href={cardHref} />

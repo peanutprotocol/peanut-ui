@@ -1,4 +1,6 @@
+import type { DepositAccountStatus } from '@/features/deposit-accounts/types'
 import type {
+    CapabilityRoute,
     FeatureReport,
     FeatureReportEntry,
     NextAction,
@@ -6,7 +8,6 @@ import type {
     RailChannel,
     RailOperation,
 } from '@/types/capabilities'
-import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 
 /**
  * Reading the API's feature report (`capabilities.features`, api
@@ -158,37 +159,125 @@ export function isMantecaAccountClosed(entry: FeatureReportEntry | undefined): b
     return refusalOf(entry) === MANTECA_ACCOUNT_REJECTED_REASON
 }
 
+/**
+ * Whether the screens show an entry. False when where the user lives closes it (`offered`, api#2301).
+ * An older API sends no `offered`: a local account refused for the residence is the one case the
+ * app can tell from the reason alone.
+ */
+export function isOffered(entry: FeatureReportEntry): boolean {
+    return entry.offered ?? !(entry.state === 'refused' && isLocalResidenceRefusal(entry.reason))
+}
+
+/** A `setting_up` entry a provider or the address review is reviewing. Absent on an older API: not in review. */
+export function isInReview(entry: FeatureReportEntry): boolean {
+    return entry.state === 'setting_up' && entry.inReview === true
+}
+
+/**
+ * The one vocabulary of the verification screens (TASK-25133, spec section 3): six words, as pills.
+ * Every screen that says where a feature or an account stands maps it through {@link statusWord}.
+ */
+export const STATUS_WORDS = [
+    'available',
+    'getting_ready',
+    'under_review',
+    'action_needed',
+    'not_approved',
+    'not_set_up',
+] as const
+export type StatusWord = (typeof STATUS_WORDS)[number]
+
+/**
+ * The word for an API feature entry, or null when the screens do not show it ({@link isOffered}).
+ * An entry the identity check holds (`action: 'verify'`) is not set up yet: the "after the ID check"
+ * drawer says why, so it never reads "Action needed".
+ */
+export function statusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
+    if (!entry || !isOffered(entry)) return null
+    switch (entry.state) {
+        case 'on':
+            return 'available'
+        case 'setting_up':
+            return isInReview(entry) ? 'under_review' : 'getting_ready'
+        case 'pending':
+            return 'under_review'
+        case 'action_required':
+            return entry.action === VERIFY_ACTION ? 'not_set_up' : 'action_needed'
+        case 'refused':
+            return 'not_approved'
+        case 'ready':
+            return 'not_set_up'
+    }
+}
+
+/**
+ * A standing account the user holds (`GET /users/deposit-accounts`, spec 7.1 layer 2): its own status
+ * decides. While it is opened, the currency's entry adds what the provider asks.
+ */
+export function heldAccountWord(status: DepositAccountStatus, entry: FeatureReportEntry | undefined): StatusWord {
+    switch (status) {
+        case 'active':
+        case 'retiring':
+            return 'available'
+        case 'revoked':
+        case 'unavailable':
+            return 'not_approved'
+        default: {
+            const word = statusWord(entry)
+            return word === 'action_needed' || word === 'under_review' || word === 'not_approved'
+                ? word
+                : 'getting_ready'
+        }
+    }
+}
+
+/**
+ * A standing account the user does not hold yet. An approved currency still has no account until the
+ * user sets one up and it takes a slot, so it reads "Not set up"; every other state is its currency's.
+ */
+export function unheldAccountWord(entry: FeatureReportEntry | undefined): StatusWord | null {
+    const word = statusWord(entry)
+    return word === 'available' ? 'not_set_up' : word
+}
+
+/** A route's state read as a feature entry, so a route (the Pix key send) takes the same words. */
+const ROUTE_ENTRY_STATES: Record<CapabilityRoute['state'], FeatureReportEntry['state']> = {
+    ready: 'on',
+    action_required: 'action_required',
+    pending: 'setting_up',
+    paused: 'setting_up',
+    refused: 'refused',
+}
+
+export function routeWord(route: Pick<CapabilityRoute, 'state' | 'action'> | undefined): StatusWord | null {
+    return route ? statusWord({ state: ROUTE_ENTRY_STATES[route.state], action: route.action }) : null
+}
+
 /** A refusal only a person can lift (`duplicate_account`, `imported_identity_rejected`). */
 const SUPPORT_CASE_REASONS: ReadonlySet<string> = new Set(['duplicate_account', 'imported_identity_rejected'])
 
 export type EntryChip = 'active' | 'processing' | 'attention' | 'unlock' | 'notAvailable'
 
 /**
- * A Money settings chip for an entry. Attention is a refusal the user can do
- * something about (a new identity check, a message to support); a refusal
- * with no way out is Not available.
+ * A Money settings chip for an entry, read from its {@link statusWord}. Attention is a step the user
+ * takes, or a refusal they can do something about (a new identity check, a message to support); a
+ * refusal with no way out is Not available.
  */
-export function entryChip(entry: FeatureReportEntry, nextActions: readonly NextAction[]): EntryChip {
-    switch (entry.state) {
-        case 'on':
+export function entryChip(entry: FeatureReportEntry): EntryChip {
+    switch (statusWord(entry)) {
+        case 'available':
             return 'active'
-        case 'refused':
-            return entry.action || SUPPORT_CASE_REASONS.has(entry.reason ?? '') ? 'attention' : 'notAvailable'
-        case 'action_required': {
-            if (entry.action === VERIFY_ACTION) return 'unlock'
-            const action = entryAction(entry, nextActions)
-            // The address step is the user's own, like a new identity check: never "processing".
-            return action?.kind === 'restart-identity' ||
-                action?.kind === 'contact-support' ||
-                action?.key === RESIDENCE_ADDRESS_ACTION_KEY
-                ? 'attention'
-                : 'processing'
-        }
-        case 'setting_up':
-        case 'pending':
+        case 'getting_ready':
+        case 'under_review':
             return 'processing'
-        case 'ready':
+        case 'action_needed':
+            return 'attention'
+        case 'not_set_up':
             return 'unlock'
+        case 'not_approved':
+            return entry.action || SUPPORT_CASE_REASONS.has(entry.reason ?? '') ? 'attention' : 'notAvailable'
+        case null:
+            return 'notAvailable'
     }
 }
 

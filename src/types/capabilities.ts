@@ -246,6 +246,18 @@ export interface FeatureReportEntry {
     message?: string
     action?: string
     since?: string
+    /**
+     * False when where the user lives closes it: the screens do not show it. Absent on an API before
+     * api#2301; read it through `isOffered` (`features/kyc-features/reportFields.ts`).
+     */
+    offered?: boolean
+    /** The provider that decides it. Absent on an API before api#2301: the app's own registry names one. */
+    provider?: ProviderCode
+    /**
+     * On a `setting_up` entry: true while a provider, or the address review, reviews it ("Under review").
+     * Absent before the API sends it: every `setting_up` reads "Getting ready".
+     */
+    inReview?: boolean
 }
 
 export interface FeatureAccountsEntry extends FeatureReportEntry {
@@ -304,6 +316,23 @@ export interface IdentityVerification {
     submittedAt?: string
     /** Set by the API only for an uploaded identity check awaiting a decision. */
     reviewPending?: boolean
+    /**
+     * True only on `action_required` when nothing is submitted for the current attempt: the user
+     * continues the check. Absent on an API before api#2301, which shows no "Continue" line.
+     */
+    notSubmitted?: boolean
     /** ISO timestamp the decision landed. */
     reviewedAt?: string
+}
+
+/**
+ * What the user declared at signup, as features (`signupIntents` on `/users/me`, api#2301). The API
+ * computes it from `signupPreferences`; read it through `signupIntentsOf`, which falls back for an
+ * older API.
+ */
+export interface SignupIntents {
+    bank: boolean
+    card: boolean
+    local: boolean
+    qr: boolean
 }

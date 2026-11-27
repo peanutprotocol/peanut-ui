@@ -77,9 +77,8 @@ export function useBankEntryFor(): (key: BankRowKey) => FeatureReportEntry {
  * screen say the same thing about it.
  */
 export function useBankChipFor(): (key: BankRowKey) => UnlockChip {
-    const { nextActions } = useCapabilities()
     const entryFor = useBankEntryFor()
-    return useCallback((key: BankRowKey) => entryChip(entryFor(key), nextActions), [entryFor, nextActions])
+    return useCallback((key: BankRowKey) => entryChip(entryFor(key)), [entryFor])
 }
 
 /**
@@ -138,9 +137,10 @@ export function useBankRows() {
         const keys = Object.keys(ROW_ACCOUNTS) as BankRowKey[]
         const entries = keys.map((key) => [key, entryFor(key)] as const)
         return {
-            bankChips: Object.fromEntries(
-                entries.map(([key, entry]) => [key, entryChip(entry, nextActions)])
-            ) as Record<BankRowKey, BankRegionChip>,
+            bankChips: Object.fromEntries(entries.map(([key, entry]) => [key, entryChip(entry)])) as Record<
+                BankRowKey,
+                BankRegionChip
+            >,
             closedBecause: Object.fromEntries(
                 entries.map(([key, entry]) => [
                     key,
@@ -152,17 +152,13 @@ export function useBankRows() {
             secondResidenceIso2,
             isEuropeResidence: isEuropeIso2(residenceIso2) || isEuropeIso2(secondResidenceIso2),
         }
-    }, [entryFor, nextActions, pixRouteRefused, residenceIso2, secondResidenceIso2])
+    }, [entryFor, pixRouteRefused, residenceIso2, secondResidenceIso2])
     const rows = useMemo(
         () => buildBankRows(input).filter((row) => row.labelKey !== 'brl' || !brlLeaves),
         [input, brlLeaves]
     )
     // The one bank account row: the bank and local features, each as the API states it, and Pix as its route does.
-    const accountChip = bestChip([
-        entryChip(report.bank, nextActions),
-        entryChip(report.local, nextActions),
-        entryChip(entryFor('brl'), nextActions),
-    ])
+    const accountChip = bestChip([entryChip(report.bank), entryChip(report.local), entryChip(entryFor('brl'))])
 
     return { rows, input, accountChip, report, residence, residenceIso2, secondResidenceIso2 }
 }

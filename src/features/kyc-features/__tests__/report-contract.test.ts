@@ -164,7 +164,7 @@ describe('every screen shows the feature report', () => {
         const chips = Object.fromEntries(
             ACCOUNTS.filter((a) => a.row).map((a) => [
                 a.row,
-                entryChip(accountEntry(fixture.features, a.feature, a.currency), capabilities.nextActions),
+                entryChip(accountEntry(fixture.features, a.feature, a.currency)),
             ])
         ) as Record<BankRowKey, ReturnType<typeof entryChip>>
         const rows = buildBankRows({
@@ -203,10 +203,7 @@ describe('every screen shows the feature report', () => {
         })
 
         it('the bank account row is the bank and local features as reported', () => {
-            const featureChip = bestChip([
-                entryChip(fixture.features.bank, capabilities.nextActions),
-                entryChip(fixture.features.local, capabilities.nextActions),
-            ])
+            const featureChip = bestChip([entryChip(fixture.features.bank), entryChip(fixture.features.local)])
             expect(bankAccountRow(rows, featureChip, { features: fixture.features }).chip).toBe(featureChip)
         })
 
@@ -269,7 +266,7 @@ describe('every screen shows the feature report', () => {
     it('B5 disagreement 1: EUR working, GBP pending — Money settings and every flow say the same per currency', () => {
         const fixture = FIXTURES[0]
         const caps = capabilitiesOf(fixture)
-        expect(entryChip(accountEntry(fixture.features, 'bank', 'EUR'), [])).toBe('active')
+        expect(entryChip(accountEntry(fixture.features, 'bank', 'EUR'))).toBe('active')
         expect(
             deriveGate({ rails: [], nextActions: [], features: fixture.features, isLoading: false }, 'deposit', {
                 channel: 'bank',
@@ -283,7 +280,7 @@ describe('every screen shows the feature report', () => {
     it('B5 disagreement 2: a provider the plan refused is never Pending', () => {
         const fixture = FIXTURES[1]
         for (const currency of ['USD', 'EUR', 'MXN']) {
-            expect(entryChip(accountEntry(fixture.features, 'bank', currency), fixture.nextActions!)).toBe('attention')
+            expect(entryChip(accountEntry(fixture.features, 'bank', currency))).toBe('attention')
         }
         expect(deriveCapabilityPhaseSignals(capabilitiesOf(fixture), 'EU', 'DE').anyPending).toBe(false)
     })

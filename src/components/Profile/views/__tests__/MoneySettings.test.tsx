@@ -846,8 +846,8 @@ describe('MoneySettings', () => {
             expect(counter).toHaveTextContent('1 of 2 used')
             expect(heading.parentElement).toBe(counter.parentElement)
             expect(within(held).getByLabelText('Why a limit?')).toBeInTheDocument()
-            // a payer can be handed these details; rail access never says Ready
-            expect(screen.getByText('Ready')).toBeInTheDocument()
+            // a held account that works reads Available (TASK-25133: one word per state)
+            expect(within(held).getByText('Available')).toBeInTheDocument()
             expect(screen.queryByText('Active')).not.toBeInTheDocument()
         })
     })
@@ -1388,7 +1388,8 @@ describe('MoneySettings', () => {
 
             const row = screen.getByText('USD').closest('.border') as HTMLElement
             expect(within(row).queryByText('Active')).not.toBeInTheDocument()
-            expect(within(row).getByText('Pending')).toBeInTheDocument()
+            // the provider asks the user for a step: Action needed (TASK-25133, spec section 3)
+            expect(within(row).getByText('Action needed')).toBeInTheDocument()
         })
     })
 

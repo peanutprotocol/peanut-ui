@@ -5171,7 +5171,6 @@
             "openTitle": "Open new account",
             "otherWaysTitle": "Other ways to move money with Peanut",
             "otherWaysBody": "These also add and withdraw money. They are not accounts in your name.",
-            "badgeLimitReached": "Limit reached",
             "notOfferedBody": "We cannot open {currency} accounts for you. Support can check why.",
             "notOfferedHereBody": "This account may be unavailable where you live. Support can check.",
             "residenceRestrictedBody": "{currency} accounts are not available for residents of your country.",
@@ -5185,12 +5184,9 @@
             "uncheckedBody": "Try again in a moment.",
             "countriesTitle": "All countries",
             "countriesPitch": "Pick a country",
-            "badgeReady": "Ready",
-            "badgeActive": "Active",
             "badgeSetUp": "Set up",
             "badgeVerifyId": "Verify",
             "badgeNotOffered": "Not available",
-            "badgeRevoked": "Revoked",
             "accountCounter": "{used} of {cap} used",
             "accountCounterOverCap": "{used} accounts",
             "accountLimitWhy": "Keeping each account open costs us money, and we don’t charge you for it.",
@@ -5198,8 +5194,6 @@
             "errorTitle": "We could not load the accounts",
             "errorBody": "Your accounts are fine. Check the connection and try again.",
             "errorRetry": "Try again",
-            "badgeActionNeeded": "Action needed",
-            "badgeSettingUp": "Setting up",
             "badgeUnderReview": "Under review"
         },
         "claim": {
@@ -5534,5 +5528,12 @@
     "brazilPause": {
         "title": "Brazil services paused",
         "body": "BRL deposits and withdrawals are currently unavailable. Pix payments are unavailable for residents of Brazil."
+    },
+    "verification": {
+        "status": {
+            "gettingReady": "Getting ready",
+            "notApproved": "Not approved",
+            "notSetUp": "Not set up"
+        }
     }
 }

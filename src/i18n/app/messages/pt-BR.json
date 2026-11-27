@@ -5171,7 +5171,6 @@
             "openTitle": "Abrir nova conta",
             "otherWaysTitle": "Outras formas de mover dinheiro com o Peanut",
             "otherWaysBody": "Também servem para adicionar e sacar dinheiro. Não são contas no seu nome.",
-            "badgeLimitReached": "Limite atingido",
             "notOfferedBody": "Não conseguimos abrir contas em {currency} para você. O suporte pode verificar o motivo.",
             "notOfferedHereBody": "Esta conta talvez não esteja disponível onde você mora. O suporte pode verificar.",
             "residenceRestrictedBody": "As contas em {currency} não estão disponíveis para residentes do seu país.",
@@ -5185,12 +5184,9 @@
             "uncheckedBody": "Tente de novo em instantes.",
             "countriesTitle": "Todos os países",
             "countriesPitch": "Escolha um país",
-            "badgeReady": "Pronta",
-            "badgeActive": "Ativo",
             "badgeSetUp": "Configurar",
             "badgeVerifyId": "Verificar",
             "badgeNotOffered": "Não disponível",
-            "badgeRevoked": "Revogada",
             "accountCounter": "{used} de {cap} usadas",
             "accountCounterOverCap": "{used} contas",
             "accountLimitWhy": "Manter cada conta aberta custa dinheiro pra gente, e não cobramos nada por isso.",
@@ -5198,8 +5194,6 @@
             "errorTitle": "Não conseguimos carregar as contas",
             "errorBody": "Suas contas estão bem. Verifique a conexão e tente de novo.",
             "errorRetry": "Tentar de novo",
-            "badgeActionNeeded": "Ação necessária",
-            "badgeSettingUp": "Configurando",
             "badgeUnderReview": "Em análise"
         },
         "claim": {
@@ -5534,5 +5528,12 @@
     "brazilPause": {
         "title": "Serviços no Brasil pausados",
         "body": "Depósitos e saques em BRL estão indisponíveis no momento. Pagamentos com Pix estão indisponíveis para residentes do Brasil."
+    },
+    "verification": {
+        "status": {
+            "gettingReady": "Em preparação",
+            "notApproved": "Não aprovado",
+            "notSetUp": "Não configurado"
+        }
     }
 }
