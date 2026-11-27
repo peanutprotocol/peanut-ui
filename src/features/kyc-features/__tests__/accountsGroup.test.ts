@@ -63,9 +63,15 @@ describe('accountsGroupWord (spec 4.3)', () => {
         expect(accountsGroupWord(report({ USD: e('refused') }, { ARS: e('setting_up') }))).toBe('getting_ready')
     })
 
-    it('reads an approved currency with no standing account as not set up', () => {
-        expect(accountsGroupWord(report({ USD: e('on'), EUR: e('on') }))).toBe('not_set_up')
-        expect(accountsGroupWord(report({ USD: e('on') }), { EUR: 'available' })).toBe('available')
+    it('counts an approved currency with no standing account as Available: the approval is the news', () => {
+        expect(accountsGroupWord(report({ USD: e('on') }))).toBe('available')
+        expect(accountsGroupWord(report({ USD: e('on'), EUR: e('refused') }))).toBe('available')
+    })
+
+    it('keeps Not set up for an entry the ID check holds or one in state ready', () => {
+        const verify = e('action_required', { action: 'verify' })
+        expect(accountsGroupWord(report({ USD: verify, EUR: verify, GBP: verify, MXN: verify }))).toBe('not_set_up')
+        expect(accountsGroupWord(report({}))).toBe('not_set_up')
     })
 
     it('lets a held account speak for its currency', () => {

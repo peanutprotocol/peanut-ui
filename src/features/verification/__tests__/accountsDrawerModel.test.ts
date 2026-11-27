@@ -53,17 +53,34 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(m.other).toEqual({ kind: 'line', currencies: ['GBP', 'MXN', 'COP'] })
     })
 
-    it('below the limit: each account to open says Not set up with Set up', () => {
+    it('below the limit: an approved account to open reads Available with Set up', () => {
         const m = model({ ...holding('ACH_US'), accountLimit: 2 })
-        expect(m.open).toEqual([{ corridor: 'SEPA_EU', currency: 'EUR', word: 'not_set_up', link: 'set-up' }])
+        expect(m.open).toEqual([{ corridor: 'SEPA_EU', currency: 'EUR', word: 'available', link: 'set-up' }])
         expect(m.other).toMatchObject({ kind: 'rows' })
-        expect(m.other?.kind === 'rows' && m.other.rows.map((row) => row.link)).toEqual(['set-up', 'set-up', 'set-up'])
+        expect(m.other?.kind === 'rows' && m.other.rows.map((row) => [row.currency, row.word, row.link])).toEqual([
+            ['GBP', 'available', 'set-up'],
+            ['MXN', 'available', 'set-up'],
+            ['COP', 'not_set_up', 'set-up'],
+        ])
     })
 
-    it('at the limit, an account to open has no pill and asks support', () => {
-        const m = model({ ...holding('SPEI_MX', 'FASTER_PAYMENTS_GB'), accountLimit: 2 })
+    it('an approved USD with no standing account: Available with Set up, and the group reads Available', () => {
+        const m = model({ report: report({ EUR: e('ready') }) })
+        expect(m.open).toEqual([
+            { corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'set-up' },
+            { corridor: 'SEPA_EU', currency: 'EUR', word: 'not_set_up', link: 'set-up' },
+        ])
+        expect(m.word).toBe('available')
+    })
+
+    it('at the limit, an account to open asks support and keeps an approval', () => {
+        const m = model({
+            ...holding('SPEI_MX', 'FASTER_PAYMENTS_GB'),
+            report: report({ EUR: e('ready') }),
+            accountLimit: 2,
+        })
         expect(m.open.map((row) => [row.currency, row.word, row.link])).toEqual([
-            ['USD', null, 'ask-support'],
+            ['USD', 'available', 'ask-support'],
             ['EUR', null, 'ask-support'],
         ])
     })
@@ -73,7 +90,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
     })
 
     it('a refusal: Not approved with Contact support, and the other ways to add money', () => {
-        const m = model({ report: report({ USD: e('refused'), EUR: e('refused') }) })
+        const m = model({ report: report({ USD: e('refused'), EUR: e('refused'), GBP: e('ready'), MXN: e('ready') }) })
         expect(m.word).toBe('not_approved')
         expect(m.open.map((row) => [row.word, row.link])).toEqual([
             ['not_approved', 'support'],
@@ -84,7 +101,12 @@ describe('accountsDrawerModel (spec 5.1)', () => {
 
     it('a request: Action needed with the proof of address, or another step', () => {
         const m = model({
-            report: report({ USD: ADDRESS, EUR: e('action_required', { action: 'bridge-hosted:eur' }) }),
+            report: report({
+                USD: ADDRESS,
+                EUR: e('action_required', { action: 'bridge-hosted:eur' }),
+                GBP: e('ready'),
+                MXN: e('ready'),
+            }),
         })
         expect(m.word).toBe('action_needed')
         expect(m.open.map((row) => [row.word, row.link, row.addressStep])).toEqual([

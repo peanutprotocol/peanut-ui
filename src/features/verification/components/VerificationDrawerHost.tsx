@@ -13,7 +13,6 @@ import {
     heldAccountWord,
     statusWord,
     UNKNOWN_REPORT,
-    unheldAccountWord,
     type StatusWord,
 } from '@/features/kyc-features/report'
 import { entryProviderId } from '@/features/kyc-features/reportFields'
@@ -160,11 +159,7 @@ function VerificationDrawers() {
                 const feature = isTransfer(subject) ? 'local' : 'bank'
                 const entry = accountEntry(report, feature, subject)
                 const account = deposit.accounts[corridorOf(subject)]
-                const word = isHeld(account)
-                    ? heldAccountWord(account!.status, entry)
-                    : feature === 'local'
-                      ? statusWord(entry)
-                      : unheldAccountWord(entry)
+                const word = isHeld(account) ? heldAccountWord(account!.status, entry) : statusWord(entry)
                 if (lockedOut(word)) return afterIdCheck(subject)
                 if (!isAccountDrawerWord(word)) return null
                 return (

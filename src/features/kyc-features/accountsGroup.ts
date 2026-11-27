@@ -1,5 +1,5 @@
 import type { FeatureReport } from '@/types/capabilities'
-import { accountEntry, statusWord, unheldAccountWord, type StatusWord } from './report'
+import { accountEntry, statusWord, type StatusWord } from './report'
 
 /** The bank currencies in the user's name, the ones a user is asked about first. */
 export const MAIN_BANK_CURRENCIES = ['USD', 'EUR'] as const
@@ -29,8 +29,8 @@ export function groupWord(words: readonly (StatusWord | null)[]): StatusWord | n
 /**
  * The Accounts pill (spec 4.3): the best state among the transfers and the bank accounts the user
  * asked for. A bank account is asked for once the user holds it or its currency is past "Not set
- * up"; before any request, USD and EUR stand for the bank accounts. An approved currency with no
- * standing account reads "Not set up", as its row does (`unheldAccountWord`): no account exists yet.
+ * up"; before any request, USD and EUR stand for the bank accounts. A currency the provider
+ * approved counts as Available before the user sets up its standing account: the approval is the news.
  *
  * `held` is the word of each standing account the user holds, by currency (`heldAccountWord`).
  */
@@ -39,7 +39,7 @@ export function accountsGroupWord(
     held: Readonly<Partial<Record<string, StatusWord>>> = {}
 ): StatusWord | null {
     const bank = [...MAIN_BANK_CURRENCIES, ...OTHER_BANK_CURRENCIES].map(
-        (currency) => held[currency] ?? unheldAccountWord(accountEntry(report, 'bank', currency))
+        (currency) => held[currency] ?? statusWord(accountEntry(report, 'bank', currency))
     )
     const asked = bank.filter((word) => word !== null && word !== 'not_set_up')
     const transfers = TRANSFER_CURRENCIES.map(

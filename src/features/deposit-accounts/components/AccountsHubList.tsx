@@ -10,7 +10,7 @@ import { Section } from '@/components/0_Bruddle/Section'
 import Badge from '@/components/Global/Badges/Badge'
 import MoreInfo from '@/components/Global/MoreInfo'
 import { rowStatusBadge } from '@/components/Profile/views/RowStatusBadge'
-import { accountEntry, heldAccountWord, unheldAccountWord, UNKNOWN_REPORT } from '@/features/kyc-features/report'
+import { accountEntry, heldAccountWord, statusWord, UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
@@ -156,7 +156,7 @@ export function AccountsHubList({
         // the tap gives the one-time transfer, which the limit does not touch: nothing to flag.
         // At the limit the tap explains the cap, and a read that failed says nothing about the row.
         if (limitTopUp(row) || capFirst(row.corridor) || isError) return null
-        return <StatusPill word={unheldAccountWord(currencyEntry(row.corridor))} />
+        return <StatusPill word={statusWord(currencyEntry(row.corridor))} />
     }
 
     /*

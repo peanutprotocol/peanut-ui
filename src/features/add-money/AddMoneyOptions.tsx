@@ -15,7 +15,7 @@ import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/r
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccounts'
-import { accountEntry, heldAccountWord, unheldAccountWord, UNKNOWN_REPORT } from '@/features/kyc-features/report'
+import { accountEntry, heldAccountWord, statusWord, UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
@@ -138,7 +138,7 @@ export function AddMoneyOptions() {
                                     data-testid={`deposit-account-${row.corridor}`}
                                     title={rail.currency}
                                     leading={<CorridorFlag iso2={rail.flagIso2} />}
-                                    trailing={<StatusPill word={unheldAccountWord(currencyEntry(row.corridor))} />}
+                                    trailing={<StatusPill word={statusWord(currencyEntry(row.corridor))} />}
                                     chevron
                                     onClick={() => {
                                         if (row.openable) return openAccount(row.corridor)

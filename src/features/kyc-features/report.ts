@@ -231,15 +231,6 @@ export function heldAccountWord(status: DepositAccountStatus, entry: FeatureRepo
     }
 }
 
-/**
- * A standing account the user does not hold yet. An approved currency still has no account until the
- * user sets one up and it takes a slot, so it reads "Not set up"; every other state is its currency's.
- */
-export function unheldAccountWord(entry: FeatureReportEntry | undefined): StatusWord | null {
-    const word = statusWord(entry)
-    return word === 'available' ? 'not_set_up' : word
-}
-
 /** A route's state read as a feature entry, so a route (the Pix key send) takes the same words. */
 const ROUTE_ENTRY_STATES: Record<CapabilityRoute['state'], FeatureReportEntry['state']> = {
     ready: 'on',

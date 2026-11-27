@@ -1,5 +1,5 @@
 import type { FeatureReportEntry } from '@/types/capabilities'
-import { entryChip, heldAccountWord, routeWord, statusWord, unheldAccountWord } from '../report'
+import { entryChip, heldAccountWord, routeWord, statusWord } from '../report'
 
 const entry = (state: FeatureReportEntry['state'], more: Partial<FeatureReportEntry> = {}): FeatureReportEntry => ({
     state,
@@ -70,14 +70,6 @@ describe('heldAccountWord: a standing account the user holds', () => {
         expect(heldAccountWord('provisioning', entry('setting_up', { inReview: true }))).toBe('under_review')
         expect(heldAccountWord('provisioning', entry('action_required', { action: 'x' }))).toBe('action_needed')
         expect(heldAccountWord('provisioning', entry('refused'))).toBe('not_approved')
-    })
-})
-
-describe('unheldAccountWord: an account the user does not hold', () => {
-    it('reads an approved currency as not set up: no account exists yet', () => {
-        expect(unheldAccountWord(entry('on'))).toBe('not_set_up')
-        expect(unheldAccountWord(entry('setting_up', { inReview: true }))).toBe('under_review')
-        expect(unheldAccountWord(entry('refused', { offered: false }))).toBeNull()
     })
 })
 

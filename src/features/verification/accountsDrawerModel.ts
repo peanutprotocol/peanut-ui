@@ -5,14 +5,7 @@ import {
     OTHER_BANK_CURRENCIES,
     TRANSFER_CURRENCIES,
 } from '@/features/kyc-features/accountsGroup'
-import {
-    accountEntry,
-    heldAccountWord,
-    routeWord,
-    statusWord,
-    unheldAccountWord,
-    type StatusWord,
-} from '@/features/kyc-features/report'
+import { accountEntry, heldAccountWord, routeWord, statusWord, type StatusWord } from '@/features/kyc-features/report'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
@@ -43,7 +36,7 @@ export interface AccountsDrawerModel {
     slots: { held: number; limit: number }
     /** USD and EUR the user does not hold */
     open: AccountRow[]
-    /** the other currencies: one line at the limit, else a row each */
+    /** the other currencies: one line at the limit (approved or not: no slot is free), else a row each */
     other: { kind: 'line'; currencies: string[] } | { kind: 'rows'; rows: AccountRow[] } | null
     transfers: { corridor: DepositCorridor; currency: string; word: StatusWord }[]
     /** "Pix · Send to a Pix key", for a user outside Brazil */
@@ -116,11 +109,12 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const inReport = currency in report.bank.accounts || currency in report.local.accounts
         if (!inReport && unavailable?.[corridor]?.cause === 'residence-restricted') return null
         const entry = entryOf(report, currency)
-        const word = unheldAccountWord(entry)
+        const word = statusWord(entry)
         if (!word) return null
-        if (word === 'not_set_up' && !locked)
+        // an approved currency keeps its word until the user sets up its account (correction of 27 Nov)
+        if ((word === 'not_set_up' || word === 'available') && !locked)
             return full
-                ? { corridor, currency, word: null, link: 'ask-support' }
+                ? { corridor, currency, word: word === 'available' ? word : null, link: 'ask-support' }
                 : { corridor, currency, word, link: 'set-up' }
         return { corridor, currency, word, ...stepLink(word, entry) }
     }

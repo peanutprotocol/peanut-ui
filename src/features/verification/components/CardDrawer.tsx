@@ -40,7 +40,7 @@ export function CardDrawer({
                         {refused ? t('cardRefused') : reviewing ? t('cardReviewing') : t('cardBody')}
                     </p>
                     <Card position="solo" className="px-4 py-0">
-                        <ProviderRow label="cardProvider" providerId={providerId} nested />
+                        <ProviderRow label="cardIssuer" providerId={providerId} nested />
                     </Card>
                     {!refused && !reviewing && (
                         <div>
