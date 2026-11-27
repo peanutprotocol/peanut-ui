@@ -26,6 +26,7 @@ import {
 } from '@/features/card/card-gate-analytics'
 import { CARD_MIN_BALANCE_USD, cardBankPageHref, cardBankPlan, cardGapUsd } from '@/features/card/cardAddMoney'
 import { useBankRegionRefusal } from '@/features/card/useBankRegionRefusal'
+import { StatusPill } from '@/features/kyc-features/StatusPill'
 import { cardApi } from '@/services/card'
 import { readStoredValue, removeStoredValue, writeStoredValue } from '@/utils/safe-storage'
 import { formatBankAmount } from '@/utils/currency'
@@ -164,9 +165,9 @@ export function CardFundingStep({
     ) : plan.kind === 'under-review' ? (
         <Badge status="pending" customText={tAccounts('list.badgeUnderReview')} />
     ) : plan.kind === 'setting-up' ? (
-        <Badge status="pending" customText={tAccounts('list.badgeSettingUp')} />
+        <StatusPill word="getting_ready" />
     ) : plan.kind === 'finish-setup' || plan.kind === 'not-offered' ? (
-        <Badge status="pending" customText={tAccounts('list.badgeActionNeeded')} />
+        <StatusPill word="action_needed" />
     ) : undefined
     // The bank became one the user cannot use while its drawer was open (a review started, readiness
     // changed): close it rather than leave a view with nothing to do. A crypto view in it stays.
