@@ -389,7 +389,7 @@ describe('bank views', () => {
 
     // Kush (2026-11-26): a bank the user cannot use now is a disabled row with its badge, and no drawer
     it.each([
-        ['being set up', { kind: 'pending' as const }, undefined, 'list.badgeSettingUp'],
+        ['being set up', { kind: 'pending' as const }, undefined, 'verification.status.gettingReady'],
         [
             'reviewed by the bank partner',
             { kind: 'waiting-on-provider' as const, userMessage: null },
@@ -754,8 +754,8 @@ describe('round 2: badges, one heading on details, the residence fix, no back wh
     })
 
     it.each([
-        ['being set up', { kind: 'pending' as const }, 'list.badgeSettingUp'],
-        ['one step left', { kind: 'accept-tos' as const, userMessage: null }, 'list.badgeActionNeeded'],
+        ['being set up', { kind: 'pending' as const }, 'verification.status.gettingReady'],
+        ['one step left', { kind: 'accept-tos' as const, userMessage: null }, 'kyc.actionNeeded'],
     ])('badges a bank row %s', (_label, gate, badge) => {
         readiness = { ...readiness, topUpGates: gates('blocked-rejection', { ACH_US: gate }) }
         renderFunding()
