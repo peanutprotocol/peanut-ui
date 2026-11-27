@@ -142,6 +142,20 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(br.pixSend).toBeNull()
     })
 
+    it('keeps a refused account that the accounts list also labels closed', () => {
+        const m = model({
+            report: report({ USD: e('refused'), EUR: e('refused') }),
+            unavailable: {
+                ACH_US: { cause: 'residence-restricted' } as never,
+                SEPA_EU: { cause: 'residence-restricted' } as never,
+            },
+        })
+        expect(m.open.map((row) => [row.currency, row.word])).toEqual([
+            ['USD', 'not_approved'],
+            ['EUR', 'not_approved'],
+        ])
+    })
+
     it('hides an account not offered where the user lives, COP included', () => {
         const m = model({
             report: report({ USD: NOT_HERE }),

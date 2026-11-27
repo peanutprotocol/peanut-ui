@@ -1,0 +1,242 @@
+'use client'
+
+import { useModalsContext } from '@/context/ModalsContext'
+import { virtualAccountRows } from '@/features/deposit-accounts/hubRows'
+import { isHeld } from '@/features/deposit-accounts/resolveScreen'
+import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccounts'
+import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
+import { useDepositGateRemediation } from '@/features/deposit-accounts/useDepositGateRemediation'
+import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
+import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
+import {
+    accountEntry,
+    heldAccountWord,
+    statusWord,
+    UNKNOWN_REPORT,
+    unheldAccountWord,
+    type StatusWord,
+} from '@/features/kyc-features/report'
+import { entryProviderId } from '@/features/kyc-features/reportFields'
+import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
+import { useCapabilities } from '@/hooks/useCapabilities'
+import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import type { ProviderId } from '@/types/provider.types'
+import { providerIdFor } from '@/utils/provider.utils'
+import { useTranslations } from 'next-intl'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { accountsDrawerModel, corridorOf } from '../accountsDrawerModel'
+import {
+    ACCOUNT_CURRENCIES,
+    useVerificationDrawer,
+    type AccountCurrency,
+    type DrawerSubject,
+} from '../verificationDrawerParams'
+import { AccountDrawer, isAccountDrawerWord } from './AccountDrawer'
+import { AccountsDrawer } from './AccountsDrawer'
+import { AfterIdCheckDrawer } from './AfterIdCheckDrawer'
+import { CardDrawer } from './CardDrawer'
+import { CryptoDrawer } from './CryptoDrawer'
+import { QrPaymentsDrawer } from './QrPaymentsDrawer'
+
+const CLAIM_HREF = (corridor: string) => `/add-money?method=bank&step=claim&corridor=${corridor}`
+const ADD_MONEY_HREF = '/add-money'
+const CRYPTO_DEPOSIT_HREF = '/add-money/crypto'
+const LIMITS_HREF = '/limits'
+
+const isAccountCurrency = (subject: DrawerSubject | null): subject is AccountCurrency =>
+    !!subject && (ACCOUNT_CURRENCIES as readonly string[]).includes(subject)
+const isTransfer = (currency: string) => (TRANSFER_CURRENCIES as readonly string[]).includes(currency)
+
+/**
+ * The verification drawers, mounted once for the whole app (TASK-25133, spec 5). Any page opens one
+ * by its URL parameters (`useVerificationDrawer`), so Home, Add money and the Verification screen
+ * open the same drawers. The host also mounts the gate remediation (`useDepositGateRemediation`),
+ * so the proof-of-address step starts from any page.
+ *
+ * Nothing mounts before the first drawer opens, and it stays mounted afterwards: a step started from
+ * a drawer runs on after the drawer closes.
+ */
+export function VerificationDrawerHost() {
+    const { drawer } = useVerificationDrawer()
+    const [mounted, setMounted] = useState(false)
+    useEffect(() => {
+        if (drawer) setMounted(true)
+    }, [drawer])
+    return mounted ? <VerificationDrawers /> : null
+}
+
+function VerificationDrawers() {
+    const { drawer, subject, close } = useVerificationDrawer()
+    const t = useTranslations('verification.drawers')
+    const tRoot = useTranslations()
+    const router = useRouter()
+    const { openSupportWithMessage } = useModalsContext()
+    const { capabilities } = useCapabilities()
+    const { isVerified, isTerminalFailure } = useIdentityVerification()
+    const residenceIso2s = useResidenceIso2s()
+    const claimsEnabled = useDepositAccountsEnabled()
+    const deposit = useDepositAccounts({ enabled: drawer === 'accounts' || drawer === 'account' })
+    const remediation = useDepositGateRemediation()
+
+    const report = capabilities.features ?? UNKNOWN_REPORT
+    const residenceIso2 = residenceIso2s[0]
+    const locked = !isVerified
+    const go = (href: string) => {
+        close()
+        router.push(href)
+    }
+    // English on purpose: the line is for the support agent
+    const support = (what: string) => {
+        close()
+        openSupportWithMessage(`Verification: ${what}`)
+    }
+    const step = (currency: string) => {
+        const corridor = corridorOf(currency)
+        close()
+        remediation.resolveGate(deposit.gates[corridor], corridor)
+    }
+
+    const lockedTitle = (what: DrawerSubject | null) => {
+        if (isAccountCurrency(what)) return isTransfer(what) ? what : t('accountName', { currency: what })
+        switch (what) {
+            case 'qr':
+                return tRoot('kyc.documents.qr')
+            case 'card':
+                return tRoot('card.entry.navTitle')
+            case 'bank':
+                return t('bankTitle')
+            default:
+                return tRoot('depositAccounts.list.heldTitle')
+        }
+    }
+    const afterIdCheck = (what: DrawerSubject | null) => (
+        <AfterIdCheckDrawer
+            open
+            onClose={close}
+            title={lockedTitle(what)}
+            documentsRefused={isTerminalFailure}
+            onContactSupport={() => support('documents not accepted')}
+        />
+    )
+    /** before the ID check, what has no state of its own yet opens the "after the ID check" drawer */
+    const lockedOut = (word: StatusWord | null) => locked && (word === null || word === 'not_set_up')
+
+    const content = () => {
+        switch (drawer) {
+            case 'after-id-check':
+                return afterIdCheck(subject)
+            case 'crypto':
+                return <CryptoDrawer open onClose={close} onDeposit={() => go(CRYPTO_DEPOSIT_HREF)} />
+            case 'qr': {
+                const word = statusWord(report.qr)
+                if (lockedOut(word)) return afterIdCheck('qr')
+                return (
+                    <QrPaymentsDrawer
+                        open
+                        onClose={close}
+                        word={word}
+                        providerId={entryProviderId(report.qr, { feature: 'qr', residenceIso2 })}
+                        onLimits={() => go(LIMITS_HREF)}
+                    />
+                )
+            }
+            case 'card': {
+                const word = statusWord(report.card)
+                if (lockedOut(word)) return afterIdCheck('card')
+                return (
+                    <CardDrawer
+                        open
+                        onClose={close}
+                        word={word}
+                        providerId={entryProviderId(report.card, { feature: 'card' })}
+                        onLimits={() => go(LIMITS_HREF)}
+                        onContactSupport={() => support('card not approved')}
+                    />
+                )
+            }
+            case 'account': {
+                if (!isAccountCurrency(subject) || deposit.isLoading) return null
+                const feature = isTransfer(subject) ? 'local' : 'bank'
+                const entry = accountEntry(report, feature, subject)
+                const account = deposit.accounts[corridorOf(subject)]
+                const word = isHeld(account)
+                    ? heldAccountWord(account!.status, entry)
+                    : feature === 'local'
+                      ? statusWord(entry)
+                      : unheldAccountWord(entry)
+                if (lockedOut(word)) return afterIdCheck(subject)
+                if (!isAccountDrawerWord(word)) return null
+                return (
+                    <AccountDrawer
+                        open
+                        onClose={close}
+                        title={lockedTitle(subject)}
+                        word={word}
+                        providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
+                        addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
+                        onStep={() => step(subject)}
+                        onOtherWays={() => go(ADD_MONEY_HREF)}
+                        onContactSupport={() => support(`${subject} account not approved`)}
+                    />
+                )
+            }
+            case 'accounts': {
+                if (deposit.isLoading) return null
+                const model = accountsDrawerModel({
+                    report,
+                    accounts: deposit.accounts,
+                    held: virtualAccountRows(deposit, claimsEnabled, isTerminalFailure).held,
+                    unavailable: deposit.unavailable,
+                    slotsHeld: deposit.slotsHeld,
+                    accountLimit: deposit.accountLimit,
+                    residenceIso2s,
+                    routes: capabilities.routes,
+                    locked,
+                })
+                if (lockedOut(model.word)) return afterIdCheck('accounts')
+                const pixRoute = capabilities.routes?.find(
+                    (route) => route.operation === 'withdraw' && route.method === 'PIX_BR'
+                )
+                const transferProviders: ProviderId[] = [
+                    ...model.transfers.map((row) =>
+                        entryProviderId(accountEntry(report, 'local', row.currency), {
+                            feature: 'local',
+                            currency: row.currency,
+                            residenceIso2,
+                        })
+                    ),
+                    ...(model.pixSend ? [providerIdFor(pixRoute?.provider, 'BRL')] : []),
+                ].filter((id, index, all): id is ProviderId => !!id && all.indexOf(id) === index)
+                return (
+                    <AccountsDrawer
+                        open
+                        onClose={close}
+                        model={model}
+                        providers={{
+                            accounts: entryProviderId(report.bank, { feature: 'bank', residenceIso2 }),
+                            transfers: transferProviders,
+                        }}
+                        onLink={(link, row) => {
+                            if (link === 'set-up') go(CLAIM_HREF(row.corridor))
+                            else if (link === 'step') step(row.currency)
+                            else support(`${row.currency} account not approved`)
+                        }}
+                        onOtherWays={() => go(ADD_MONEY_HREF)}
+                        onLimits={() => go(LIMITS_HREF)}
+                        onContactSupport={() => support('more accounts')}
+                    />
+                )
+            }
+            default:
+                return null
+        }
+    }
+
+    return (
+        <>
+            {content()}
+            {remediation.modals}
+        </>
+    )
+}

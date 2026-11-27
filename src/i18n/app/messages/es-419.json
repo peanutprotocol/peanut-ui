@@ -591,7 +591,7 @@
                 "limitsTitle": "Límites"
             },
             "qrPayNote": "Brasil y Argentina",
-            "pixSendNote": "Envía a cualquier clave Pix",
+            "pixSendNote": "Envía a una clave Pix",
             "sections": {
                 "active": "Listos para usar",
                 "notActive": "Aún no activos",
@@ -5534,6 +5534,42 @@
             "gettingReady": "En preparación",
             "notApproved": "No aprobado",
             "notSetUp": "Sin configurar"
+        },
+        "drawers": {
+            "accountName": "Cuenta en {currency}",
+            "accountsSubtitle": "Recibe y envía transferencias bancarias.",
+            "heldTitle": "Tus cuentas · {held} de {limit}",
+            "limitHelpLabel": "Sobre el límite",
+            "openTitle": "Abrir una cuenta",
+            "openAnotherTitle": "Abrir otra cuenta",
+            "otherCurrenciesTitle": "Otras monedas",
+            "transfersTitle": "Transferencias",
+            "depositAndWithdraw": "Depositar y retirar",
+            "pix": "Pix",
+            "askSupport": "Pedir a soporte",
+            "providersAndLimits": "Proveedores y límites",
+            "otherWays": "Otras formas de agregar dinero",
+            "limits": "Límites",
+            "notNow": "Ahora no",
+            "limitBody": "Cada usuario tiene dos cuentas. Soporte puede habilitar más.",
+            "providerAccounts": "Cuentas",
+            "providerTransfers": "Transferencias",
+            "settingUp": "Nuestro proveedor lo está configurando. Por ahora no hay nada que hacer.",
+            "reviewing": "Nuestro proveedor está revisando la solicitud. Por ahora no hay nada que hacer.",
+            "proofOfAddressBody": "Necesitamos un comprobante de domicilio para abrir esta cuenta.",
+            "stepBody": "Necesitamos un paso más para abrir esta cuenta.",
+            "stepCta": "Continuar",
+            "refusedBody": "Nuestro proveedor no aprobó esta cuenta.",
+            "qrBody": "Paga un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
+            "cardBody": "Paga en tiendas y en línea con la tarjeta.",
+            "cardReviewing": "El emisor de la tarjeta está revisando la solicitud. Por ahora no hay nada que hacer.",
+            "cardRefused": "El emisor de la tarjeta no aprobó la solicitud.",
+            "cryptoTitle": "Cripto",
+            "cryptoBody": "Deposita y retira cripto. No necesita verificación de identidad ni aprobación.",
+            "depositCrypto": "Depositar cripto",
+            "bankTitle": "Transferencia bancaria",
+            "afterIdCheck": "Esto se habilita después de la verificación de identidad.",
+            "afterIdRefused": "Los documentos no fueron aceptados, así que no se puede configurar."
         }
     }
 }

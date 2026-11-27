@@ -96,7 +96,11 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const limit = input.accountLimit ?? DEFAULT_ACCOUNT_LIMIT
     const full = slotsHeld >= limit
 
-    const heldRows: AccountRow[] = held.map((corridor) => {
+    // USD and EUR first, then the other currencies: the order every list here reads
+    const order = [...MAIN_BANK_CURRENCIES, ...OTHER_BANK_CURRENCIES] as readonly string[]
+    const byCurrency = (a: DepositCorridor, b: DepositCorridor) =>
+        order.indexOf(DEPOSIT_RAILS[a].currency) - order.indexOf(DEPOSIT_RAILS[b].currency)
+    const heldRows: AccountRow[] = [...held].sort(byCurrency).map((corridor) => {
         const { currency } = DEPOSIT_RAILS[corridor]
         const entry = entryOf(report, currency)
         const word = heldAccountWord(accounts[corridor]?.status ?? 'provisioning', entry)
@@ -107,8 +111,10 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const unheld = (currency: string): AccountRow | null => {
         const corridor = corridorOf(currency)
         if (heldCurrencies.has(currency)) return null
-        // COP is not in the feature report: only the residence rule of the accounts list closes it
-        if (unavailable?.[corridor]?.cause === 'residence-restricted') return null
+        // COP is not in the feature report: only the accounts list says its residence closes it. Every
+        // other currency's refusal is the report's (the list labels each refusal a residence one)
+        const inReport = currency in report.bank.accounts || currency in report.local.accounts
+        if (!inReport && unavailable?.[corridor]?.cause === 'residence-restricted') return null
         const entry = entryOf(report, currency)
         const word = unheldAccountWord(entry)
         if (!word) return null

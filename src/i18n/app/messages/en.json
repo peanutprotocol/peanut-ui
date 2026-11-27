@@ -591,7 +591,7 @@
                 "limitsTitle": "Limits"
             },
             "qrPayNote": "Brazil and Argentina",
-            "pixSendNote": "Send to any Pix key",
+            "pixSendNote": "Send to a Pix key",
             "sections": {
                 "active": "Ready to use",
                 "notActive": "Not active yet",
@@ -5534,6 +5534,42 @@
             "gettingReady": "Getting ready",
             "notApproved": "Not approved",
             "notSetUp": "Not set up"
+        },
+        "drawers": {
+            "accountName": "{currency} account",
+            "accountsSubtitle": "Receive and send bank transfers.",
+            "heldTitle": "Your accounts · {held} of {limit}",
+            "limitHelpLabel": "About the limit",
+            "openTitle": "Open an account",
+            "openAnotherTitle": "Open another account",
+            "otherCurrenciesTitle": "Other currencies",
+            "transfersTitle": "Transfers",
+            "depositAndWithdraw": "Deposit and withdraw",
+            "pix": "Pix",
+            "askSupport": "Ask support",
+            "providersAndLimits": "Providers and limits",
+            "otherWays": "Other ways to add money",
+            "limits": "Limits",
+            "notNow": "Not now",
+            "limitBody": "Each user gets two accounts. Support can enable more.",
+            "providerAccounts": "Accounts",
+            "providerTransfers": "Transfers",
+            "settingUp": "Our provider is setting this up. Nothing to do for now.",
+            "reviewing": "Our provider is reviewing the request. Nothing to do for now.",
+            "proofOfAddressBody": "We need a proof of address to open this account.",
+            "stepBody": "We need one more step to open this account.",
+            "stepCta": "Continue",
+            "refusedBody": "Our provider did not approve this account.",
+            "qrBody": "Pay a Mercado Pago QR in Argentina or a Pix QR in Brazil.",
+            "cardBody": "Pay in shops and online with the card.",
+            "cardReviewing": "The card issuer is reviewing the request. Nothing to do for now.",
+            "cardRefused": "The card issuer did not approve this.",
+            "cryptoTitle": "Crypto",
+            "cryptoBody": "Deposit and withdraw crypto. It needs no ID check and no approval.",
+            "depositCrypto": "Deposit crypto",
+            "bankTitle": "Bank transfer",
+            "afterIdCheck": "This opens after the ID check.",
+            "afterIdRefused": "The documents were not accepted, so this cannot be set up."
         }
     }
 }

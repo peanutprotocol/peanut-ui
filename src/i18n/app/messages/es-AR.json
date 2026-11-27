@@ -351,7 +351,7 @@
                 "limitsTitle": "Límites"
             },
             "qrPayNote": "Brasil y Argentina",
-            "pixSendNote": "Enviá a cualquier clave Pix",
+            "pixSendNote": "Enviá a una clave Pix",
             "qrPayArgentinaNote": "Argentina"
         },
         "backup": {
@@ -2482,5 +2482,13 @@
     "notifications": {
         "firstDepositTitle": "Enterate cuando se mueva tu dinero",
         "migrationSetupTitle": "Recibí alertas de dinero"
+    },
+    "verification": {
+        "drawers": {
+            "accountsSubtitle": "Recibí y enviá transferencias bancarias.",
+            "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
+            "cardBody": "Pagá en tiendas y online con la tarjeta.",
+            "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
+        }
     }
 }
