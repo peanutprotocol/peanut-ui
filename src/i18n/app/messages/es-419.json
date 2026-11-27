@@ -2209,7 +2209,6 @@
             "moreWays": "Más formas de agregar dinero",
             "pixDetails": "Escanea o copia el código",
             "arsDetails": "Desde tu cuenta de Mercado Pago o de tu banco",
-            "cryptoDetails": "Desde billeteras o exchanges",
             "openAccount": "Abrir una cuenta bancaria",
             "crypto": "Cripto",
             "cryptoDescription": "Deposita desde una billetera o exchange",
@@ -2220,7 +2219,12 @@
             "mercadoPagoOrBank": "Mercado Pago o Banco",
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
-            "pixDescription": "Transferencias instantáneas en reales"
+            "pixDescription": "Transferencias instantáneas en reales",
+            "openUsdAccount": "Abre una cuenta en dólares",
+            "openUsdAccountBody": "Tus propios datos bancarios, en USD o EUR",
+            "usdAccount": "Cuenta en dólares",
+            "bankAccount": "Cuenta bancaria",
+            "afterIdCheck": "Después de verificar tu identidad"
         },
         "networkDrawer": {
             "title": "Elegir red",
@@ -4128,7 +4132,7 @@
                 "frozenDocument": "Continúa con el documento que elegiste: {document} de {country}."
             },
             "review": {
-                "description": "La revisión suele tardar unos minutos. Si una persona necesita revisarlo, tarda de 1 a 3 días hábiles. Puedes salir de esta pantalla y te avisaremos cuando esté listo.",
+                "description": "Los documentos están en revisión. Por ahora no hay nada que hacer.",
                 "cta": "Ir al inicio",
                 "photos": "Fotos recibidas",
                 "reading": "Leyendo tu documento y tu selfie",
@@ -4142,6 +4146,7 @@
                 "retry": "Intentar de nuevo"
             },
             "verified": {
+                "title": "Tu identidad está verificada",
                 "description": "Estamos configurando {features}. Suele tardar unos minutos y te avisaremos cuando todo esté listo.",
                 "cta": "Ir al inicio",
                 "descriptionQrOnly": "Ya puedes empezar a usar Peanut."
@@ -4202,16 +4207,12 @@
             },
             "continueWithoutLocal": "Continuar sin transferencias bancarias locales",
             "steps": {
-                "title": "Tu verificación de identidad",
+                "title": "Verificación de identidad",
                 "residence": "Elige tu país de residencia",
                 "questions": "Responde unas preguntas",
                 "photo": "Toma una foto de tu documento",
                 "selfie": "Tómate una selfie rápida",
-                "review": "Recibe una revisión segura",
-                "unlock": "Desbloquea los pagos disponibles",
                 "done": "Listo",
-                "backHome": "Volver al inicio",
-                "setUpPayments": "Configurar pagos",
                 "verifiedNote": "Ahora elige cómo quieres pagar y recibir pagos.",
                 "followUp": {
                     "cardAddress": "Agrega un comprobante de domicilio",

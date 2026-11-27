@@ -56,10 +56,9 @@ import { VerifySetupPrelude } from './components/VerifySetupPrelude'
 import { restoreNativeStatusBar } from './useInsetColor'
 import { ClosedFeaturesNotice, ProofOfAddressScreen, ReviewScreen } from './components/StatusScreens'
 import { StepsScreen } from './components/StepsScreen'
+import { IdVerifiedScreen } from './components/IdVerifiedScreen'
 import { VerifyStartIntro } from '@/components/Setup/redesign/VerifyStart/VerifyStartIntro'
 import { currentVerifySource } from './verifySource'
-import { BankRefusalNotice } from './components/BankRefusalNotice'
-import { supportRefusal } from '@/features/kyc-features/report'
 import {
     stepsLabel,
     trackPaperworkVerification,
@@ -83,7 +82,6 @@ import {
     markSaved,
     nationalityOf,
     composeScreens,
-    PAYMENT_METHODS_HREF,
     phoneJoinsAddress,
     questionPages,
     RESIDENCE_CHANGE_HREF,
@@ -592,14 +590,12 @@ function PaperworkVerificationSteps({
     const { user, fetchUser } = useAuth()
     const completeCandidate = useCandidateReturn(returnTo)
     const modals = useModalsContextOptional()
-    // What a feature still waits on once the identity is verified: steps of the verified timeline.
-    const tRoot = useTranslations()
+    // What a feature still waits on once the identity is verified: rows above the ways to add money.
     const { nextActions, capabilities } = useCapabilities()
     const followUps = useMemo(
         () => verifiedFollowUps(nextActions, capabilities.features),
         [nextActions, capabilities.features]
     )
-    const bankRefusal = supportRefusal(capabilities.features?.bank, nextActions)
     // The picked document's name for Sumsub's ID step; a retry without a pick keeps the last one.
     const [identityStepTitle, setIdentityStepTitle] = useState<string>()
     const exit = useSafeBack('/home')
@@ -1398,28 +1394,22 @@ function PaperworkVerificationSteps({
             />
         )
     } else if (step === 'verified') {
-        screen = (
+        screen = candidate ? (
             <StepsScreen
                 phase="verified"
                 hasQuestions={questionIds.length > 0}
-                // The identity's own status page also names what a feature still asks for (Rain's
-                // proof of address, a bank's document) as steps of its own, before Unlock. Opened with a
-                // returnTo, Continue goes back to the opener, not to those steps, and the opener (the card
-                // funding step) does not lead to each of them, so the screen does not list them.
-                followUps={candidate || firstTimeReturn ? undefined : followUps.map((followUp) => followUp.label)}
-                note={!candidate && !firstTimeReturn && followUps[0] ? tRoot(followUps[0].note) : undefined}
-                // a returnTo target is not "payments": the neutral label is true for any place returned to
-                cta={candidate || followUps[0] || firstTimeReturn ? t('continue') : undefined}
-                aside={!candidate && bankRefusal && <BankRefusalNotice refusal={bankRefusal} />}
+                cta={t('continue')}
                 onBack={finish}
-                // opened with a returnTo (the card step): back there
-                onContinue={
-                    candidate
-                        ? completeCandidate
-                        : firstTimeReturn
-                          ? finish
-                          : () => router.push(followUps[0]?.href ?? PAYMENT_METHODS_HREF)
-                }
+                onContinue={completeCandidate}
+            />
+        ) : (
+            <IdVerifiedScreen
+                // Opened with a returnTo (the card funding step), the user goes back there, and the opener does
+                // not lead to each follow-up, so the screen does not list them.
+                followUps={firstTimeReturn ? [] : followUps}
+                returnTo={firstTimeReturn ?? '/home'}
+                onFollowUp={(followUp) => router.push(followUp.href)}
+                onLater={finish}
             />
         )
     } else if (step === 'address-proof') {

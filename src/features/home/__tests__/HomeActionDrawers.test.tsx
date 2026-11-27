@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
-import { resolveAddMoneyMethods } from '@/features/add-money/addMoneyMethods'
+import type { AddMoneyPickerMethod, AddMoneyRowStates } from '@/features/add-money/addMoneyMethods'
 import { isCapacitor } from '@/utils/capacitor'
 import { HomeActionDrawers } from '../components/HomeActionDrawers'
 import { resetBottomNavVisibilityForTests, useBottomNavHidden } from '@/utils/bottom-nav-visibility'
@@ -43,6 +43,21 @@ jest.mock('@/features/deposit-accounts/useDepositAccountsEnabled', () => ({
     useDepositAccountsEnabled: () => depositAccountsEnabled,
 }))
 
+// Home's Add drawer renders the Add picker's rows (TASK-25133); which rows resolve is
+// useAddMoneyReadiness.test.ts, what each row says is AddMoneyPicker.test.tsx
+const AVAILABLE = { word: 'available', beforeIdCheck: false } as const
+let mockPickerMethods: AddMoneyPickerMethod[] = ['bank', 'crypto']
+let mockRows: AddMoneyRowStates
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({
+        pickerMethods: mockPickerMethods,
+        rows: mockRows,
+        isLoading: false,
+        residenceIso2s: [],
+        standingEnabled: true,
+    }),
+}))
+
 beforeAll(() => {
     window.matchMedia =
         window.matchMedia ||
@@ -64,24 +79,12 @@ beforeEach(() => {
     resetBottomNavVisibilityForTests()
     depositAccountsEnabled = true
     jest.mocked(isCapacitor).mockReturnValue(false)
+    mockPickerMethods = ['bank', 'crypto']
+    mockRows = { bank: { kind: 'works', currencies: ['EUR'] }, ars: AVAILABLE, pix: AVAILABLE }
 })
 
-const returning = resolveAddMoneyMethods({
-    cryptoReady: true,
-    standingEnabled: true,
-    brazilPaused: false,
-    residenceIso2s: ['PT'],
-    activeAccounts: ['EUR'],
-    readyTopUps: [],
-})
-const firstTime = resolveAddMoneyMethods({
-    cryptoReady: true,
-    standingEnabled: true,
-    brazilPaused: false,
-    residenceIso2s: ['PT'],
-    activeAccounts: [],
-    readyTopUps: [],
-})
+const returning: { entry: 'drawer' | 'picker' } = { entry: 'drawer' }
+const firstTime: { entry: 'drawer' | 'picker' } = { entry: 'picker' }
 const renderWithUrl = (search: string, onUrlUpdate?: (e: UrlUpdateEvent) => void, addMoney = returning) =>
     render(<HomeActionDrawers addMoney={{ ...addMoney, isLoading: false }} />, {
         wrapper: withNuqsTestingAdapter({ searchParams: search, onUrlUpdate }),
@@ -110,64 +113,66 @@ describe('HomeActionDrawers', () => {
         expect(urlUpdates.at(-1)?.searchParams.get('drawer')).toBeNull()
     })
 
-    it('offers only ready methods and opens the ready-only currency list', async () => {
-        renderWithUrl('?drawer=add')
+    it('shows the Add picker rows and opens the bank hub after clearing the drawer', async () => {
+        const urlUpdates: UrlUpdateEvent[] = []
+        renderWithUrl('?drawer=add', (event) => urlUpdates.push(event))
 
-        expect(screen.getByTestId('home-drawer-add-account')).toBeInTheDocument()
-        expect(screen.getByTestId('home-drawer-add-crypto')).toBeInTheDocument()
-        expect(screen.getByTestId('home-drawer-add-more')).toBeInTheDocument()
-        expect(screen.queryByTestId('home-drawer-add-transfer')).not.toBeInTheDocument()
-        expect(screen.queryByTestId('home-drawer-add-pix')).not.toBeInTheDocument()
+        const rows = screen.getAllByTestId(/^home-drawer-add-/)
+        expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
+            'home-drawer-add-bank',
+            'home-drawer-add-crypto',
+        ])
+        expect(rows[0]).toHaveTextContent('bankTransfer')
+        expect(rows[0]).toHaveTextContent('EUR')
 
-        fireEvent.click(screen.getByTestId('home-drawer-add-account'))
-        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money/options?method=account&ready=1'))
+        fireEvent.click(rows[0])
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank'))
+        expect(urlUpdates.at(-1)?.searchParams.get('drawer')).toBeNull()
         expect(mockCapture).not.toHaveBeenCalled()
     })
 
-    // Which Pix deposit routes offer the row: useAddMoneyReadiness.test.ts
-    it('leads with Pix on a route on Avenia and opens the Pix deposit directly (Aleks, 2026-11-12 and 2026-11-16)', async () => {
-        const onAvenia = resolveAddMoneyMethods({
-            cryptoReady: true,
-            standingEnabled: true,
-            brazilPaused: false,
-            residenceIso2s: ['BR'],
-            activeAccounts: [],
-            readyTopUps: [],
-            firstPaymentAt: '2026-01-01T00:00:00Z',
-            pixDepositOffered: true,
+    it("opens the Accounts drawer in place of Home's drawer for an account under review", async () => {
+        const urlUpdates: UrlUpdateEvent[] = []
+        mockRows = { ...mockRows, bank: { kind: 'status', word: 'under_review', usd: true } }
+        // with memory, as the app's URL: the drawer change and the Accounts drawer write one after the other
+        render(<HomeActionDrawers addMoney={{ ...returning, isLoading: false }} />, {
+            wrapper: withNuqsTestingAdapter({
+                searchParams: '?drawer=add',
+                hasMemory: true,
+                onUrlUpdate: (event) => urlUpdates.push(event),
+            }),
         })
-        renderWithUrl('?drawer=add', undefined, onAvenia)
 
-        const pix = screen.getByTestId('home-drawer-add-pix')
-        const crypto = screen.getByTestId('home-drawer-add-crypto')
-        expect(pix.compareDocumentPosition(crypto) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        fireEvent.click(screen.getByTestId('home-drawer-add-bank'))
+        await waitFor(() => expect(urlUpdates.at(-1)?.searchParams.get('verification')).toBe('accounts'))
+        expect(urlUpdates.at(-1)?.searchParams.get('drawer')).toBeNull()
+        expect(mockPush).not.toHaveBeenCalled()
+    })
 
-        fireEvent.click(pix)
+    it('opens the Pix deposit directly (Aleks, 2026-11-16)', async () => {
+        mockPickerMethods = ['pix', 'bank', 'crypto']
+        renderWithUrl('?drawer=add')
+
+        fireEvent.click(screen.getByTestId('home-drawer-add-pix'))
         // Pix has one currency: no chooser of one BRL row in between (TASK-25033)
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money/pix'))
     })
 
     // The owner, 24 Nov (TASK-25350). Which peso gates offer the row: useAddMoneyReadiness.test.ts
     describe('the ARS row', () => {
-        const argentina = resolveAddMoneyMethods({
-            cryptoReady: true,
-            standingEnabled: true,
-            brazilPaused: false,
-            residenceIso2s: ['AR'],
-            activeAccounts: [],
-            readyTopUps: ['ARS'],
+        beforeEach(() => {
+            mockPickerMethods = ['ars', 'bank', 'crypto']
         })
 
         it('leads the drawer with the AR flag and opens the peso top-up directly', async () => {
             const urlUpdates: UrlUpdateEvent[] = []
-            renderWithUrl('?drawer=add', (event) => urlUpdates.push(event), argentina)
+            renderWithUrl('?drawer=add', (event) => urlUpdates.push(event))
 
             const rows = screen.getAllByTestId(/^home-drawer-add-/)
             expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
                 'home-drawer-add-ars',
-                'home-drawer-add-account',
+                'home-drawer-add-bank',
                 'home-drawer-add-crypto',
-                'home-drawer-add-more',
             ])
             expect(rows[0]).toHaveTextContent('ARS')
             expect(decodeURIComponent(rows[0].querySelector('img')?.getAttribute('src') ?? '')).toContain(
@@ -182,7 +187,7 @@ describe('HomeActionDrawers', () => {
 
         it('carries returnTo onto the peso top-up', async () => {
             const origin = '/profile/exchange-rate?from=USD&to=ARS'
-            renderWithUrl(`?drawer=add&returnTo=${encodeURIComponent(origin)}`, undefined, argentina)
+            renderWithUrl(`?drawer=add&returnTo=${encodeURIComponent(origin)}`)
             fireEvent.click(screen.getByTestId('home-drawer-add-ars'))
             await waitFor(() =>
                 expect(mockPush).toHaveBeenCalledWith(
@@ -193,18 +198,10 @@ describe('HomeActionDrawers', () => {
 
         it('opens the native form of the top-up in the app, which has no country route', async () => {
             jest.mocked(isCapacitor).mockReturnValue(true)
-            renderWithUrl('?drawer=add', undefined, argentina)
+            renderWithUrl('?drawer=add')
             fireEvent.click(screen.getByTestId('home-drawer-add-ars'))
             await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money?country=argentina&view=manteca'))
         })
-    })
-
-    it('opens the full method picker from More ways and clears the drawer', async () => {
-        const urlUpdates: UrlUpdateEvent[] = []
-        renderWithUrl('?drawer=add', (event) => urlUpdates.push(event))
-        fireEvent.click(screen.getByTestId('home-drawer-add-more'))
-        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money'))
-        expect(urlUpdates.at(-1)?.searchParams.get('drawer')).toBeNull()
     })
 
     it('does not redirect or show stale rows while an old Add link checks readiness', () => {
@@ -267,18 +264,16 @@ describe('HomeActionDrawers', () => {
         expect(screen.queryByTestId('home-drawer-request-share-bank')).not.toBeInTheDocument()
     })
 
-    it('carries a query-bearing returnTo onto the ready bank-account chooser', async () => {
+    it('carries a query-bearing returnTo onto the bank hub', async () => {
         // The origin holds its own query string, so the value has to survive
         // encoding whole — an unencoded `&to=EUR` would arrive as a separate
         // param and the back button would land on half a URL.
         const origin = '/profile/exchange-rate?from=USD&to=EUR'
         renderWithUrl(`?drawer=add&returnTo=${encodeURIComponent(origin)}`)
 
-        fireEvent.click(screen.getByTestId('home-drawer-add-account'))
+        fireEvent.click(screen.getByTestId('home-drawer-add-bank'))
         await waitFor(() =>
-            expect(mockPush).toHaveBeenCalledWith(
-                `/add-money/options?method=account&ready=1&returnTo=${encodeURIComponent(origin)}`
-            )
+            expect(mockPush).toHaveBeenCalledWith(`/add-money?method=bank&returnTo=${encodeURIComponent(origin)}`)
         )
     })
 

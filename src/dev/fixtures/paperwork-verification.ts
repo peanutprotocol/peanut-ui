@@ -658,11 +658,30 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/profile': profile('NOT_STARTED'),
         },
     },
+    // TASK-25133 mock case "new-user": the ID check not started, a German resident who asked for a bank transfer
+    'paperwork-verification-new-user': {
+        route: '/verify',
+        about: 'The ID check not started (mock case new-user): Verify start, then the four steps of the check.',
+        responses: asking('DE', DE_STEPS),
+    },
+    // TASK-25133 mock case "documents-started": answers given, then the user left before the ID photo
+    'paperwork-verification-started': {
+        route: '/verify',
+        about: 'The ID check left part way (mock case documents-started): the first answers saved, the rest still open.',
+        responses: {
+            ...asking('DE', DE_STEPS),
+            'GET /users/kyc/questions': questions(
+                'DE',
+                DE_STEPS.map((step, index) => (index < 2 ? { ...step, answered: true } : step)),
+                'money'
+            ),
+        },
+    },
     'paperwork-verification-review': {
         route: '/verify',
-        about: 'ID and selfie submitted: the review is running.',
+        about: 'ID and selfie submitted (mock case documents-in-review): the four steps done, nothing to do for now.',
         isLoadingState: true,
-        waitFor: '[data-testid="verify-steps"][data-phase="review"] [aria-current="step"] .animate-spin',
+        waitFor: '[data-testid="verify-steps"][data-phase="review"]',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': plan(),
@@ -671,7 +690,7 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-verified': {
         route: '/verify',
-        about: 'Approved: "You’re verified!", next stop Home and adding money.',
+        about: 'Approved (the page after the ID check): "Your ID is verified", the ways to add money, Maybe later.',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': approvedPlan(),
@@ -680,7 +699,7 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-verified-card-follow-up': {
         route: '/verify',
-        about: 'Approved, and the card application then asks for a proof of address: the verified screen names it.',
+        about: 'Approved, and the card application then asks for a proof of address: a row above the ways to add money.',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': approvedPlan(),

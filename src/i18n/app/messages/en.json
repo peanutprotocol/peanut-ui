@@ -2209,7 +2209,6 @@
             "moreWays": "More ways to add money",
             "pixDetails": "Scan or copy code",
             "arsDetails": "From your Mercado Pago or bank account",
-            "cryptoDetails": "From wallets or exchanges",
             "openAccount": "Open a bank account",
             "crypto": "Crypto",
             "cryptoDescription": "Deposit from a wallet or exchange",
@@ -2220,7 +2219,12 @@
             "mercadoPagoOrBank": "Mercado Pago or Bank",
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
-            "pixDescription": "Instant transfers in reais"
+            "pixDescription": "Instant transfers in reais",
+            "openUsdAccount": "Open a US dollar account",
+            "openUsdAccountBody": "Your own bank details, in USD or EUR",
+            "usdAccount": "US dollar account",
+            "bankAccount": "Bank account",
+            "afterIdCheck": "After the ID check"
         },
         "networkDrawer": {
             "title": "Choose network",
@@ -4128,7 +4132,7 @@
                 "frozenDocument": "Continue with the document you chose: {document} from {country}."
             },
             "review": {
-                "description": "Checks usually come back in a few minutes. If a reviewer needs to look, it takes 1 to 3 business days. You can leave this screen, and we’ll let you know when it’s done.",
+                "description": "The documents are in review. Nothing to do for now.",
                 "cta": "Go to Home",
                 "photos": "Photos received",
                 "reading": "Reading your ID and selfie",
@@ -4142,6 +4146,7 @@
                 "retry": "Try again"
             },
             "verified": {
+                "title": "Your ID is verified",
                 "description": "We’re setting up your {features}. It usually takes a few minutes, and we’ll let you know when everything is ready.",
                 "cta": "Go to Home",
                 "descriptionQrOnly": "You can start using Peanut."
@@ -4202,16 +4207,12 @@
             },
             "continueWithoutLocal": "Continue without local bank transfers",
             "steps": {
-                "title": "Your ID check",
+                "title": "ID check",
                 "residence": "Set your country of residence",
                 "questions": "Answer a few questions",
                 "photo": "Take a photo of your ID",
                 "selfie": "Take a quick selfie",
-                "review": "Get a secure review",
-                "unlock": "Unlock eligible payments",
                 "done": "Done",
-                "backHome": "Back to Home",
-                "setUpPayments": "Set up payments",
                 "verifiedNote": "Now choose how you want to pay and get paid.",
                 "followUp": {
                     "cardAddress": "Add a proof of address",
