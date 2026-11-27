@@ -102,7 +102,6 @@
         "peanutLogoAlt": "Logo do Peanut",
         "receipt": "Recibo",
         "supportUnread": "Nova resposta do suporte",
-        "accounts": "Contas",
         "card": "Cartão",
         "exchangeRates": "Câmbio",
         "scanQr": "Escanear QR"
@@ -393,9 +392,7 @@
         "menu": {
             "inviteFriends": "Convide amigos para o Peanut",
             "yourCard": "Cartão",
-            "peanutCard": "Cartão Peanut",
             "newBadge": "Novo!",
-            "unlockBadge": "Desbloquear",
             "yourBadges": "Selos",
             "points": "Pontos",
             "personalDetails": "Editar perfil",
@@ -410,7 +407,6 @@
             "help": "Central de Ajuda",
             "about": "Sobre o Peanut",
             "updateAvailable": "Atualização disponível",
-            "profile": "Perfil",
             "paymentMethods": "Formas de pagamento",
             "notifications": "Notificações"
         },
