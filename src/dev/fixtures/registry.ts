@@ -26,6 +26,7 @@ import { AVATAR_PICKER_PATH } from '@/components/Avatar/avatar.consts'
 import { PAPERWORK_VERIFICATION_FIXTURES } from './paperwork-verification'
 import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_SCREEN_FIXTURES } from './verification'
 import { ADD_MONEY_VERIFICATION_FIXTURES } from './add-money-verification'
+import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 import { DEMO_ADDRESS, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
 import {
     EMPTY_PIX_WITHDRAW_DRAFT,
@@ -2861,12 +2862,12 @@ export const FIXTURES: Record<string, Fixture> = {
                 expectSelector: '[data-testid="camera-permission-title"]',
             },
         ],
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         about: 'Verification with the email settings: the demo user, everything set up.',
         responses: { 'GET /users/me': { profileNameLocked: true }, 'POST /users/email-change': { success: true } },
     },
     'profile-edit-unverified': {
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         about: 'Verification before the ID check: the ID check card, and the personal details.',
         responses: {
             'GET /users/me': { identityVerification: { status: 'not_started' }, profileNameLocked: false },
@@ -5267,7 +5268,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
 
     'bank-proof-of-address-supplement': {
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         about: 'Identity approved with bank accounts ticked: Bridge waits for a proof of address, collected on its supplement action after the identity.',
         responses: {
             'GET /users/me': {
@@ -5462,7 +5463,7 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: { ...VA_READY_RESPONSE, 'GET /users/deposit-accounts': { depositAccounts: [DEPOSIT_ACCOUNT_EUR] } },
     },
     'profile-details': {
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         about: 'Verification for a verified Portuguese resident: the personal details read live from Sumsub, the address and tax number kept only there.',
         responses: {
             'GET /users/me': PROFILE_ACCOUNTS_MIX['GET /users/me'],
@@ -5495,7 +5496,7 @@ export const FIXTURES: Record<string, Fixture> = {
         },
     },
     'profile-accounts': {
-        route: '/settings/verification?verification=accounts',
+        route: VERIFICATION_ACCOUNTS_HREF,
         about: 'The Accounts drawer on Verification, a Portuguese resident: EUR held; USD to open, GBP not offered where they live, MXN unchecked, COP needs verification.',
         responses: PROFILE_ACCOUNTS_MIX,
     },

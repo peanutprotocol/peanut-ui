@@ -1,5 +1,6 @@
 // Route checkpoints shared by ds-shots and the versioned library.
 import { OPEN_DIALOG, HOME_ADD_DRAWER_CHECKPOINT, type CaptureRecipe } from '../fixtures/types'
+import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 export { HOME_ADD_DRAWER_CHECKPOINT }
 
 export type PageCapture = CaptureRecipe & {
@@ -52,7 +53,7 @@ export const PAGE_CAPTURES: PageCapture[] = [
     {
         id: 'p07-profile-edit',
         name: 'Verification - email settings',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         actions: [{ clickSelector: '[data-testid="profile-email-settings"]' }],
         expectSelector: '[data-testid="profile-email-settings"][aria-expanded="true"]',
     },
@@ -64,7 +65,7 @@ export const PAGE_CAPTURES: PageCapture[] = [
     {
         id: 'p11-identity-verification',
         name: 'Verification — Accounts drawer',
-        route: '/settings/verification?verification=accounts',
+        route: VERIFICATION_ACCOUNTS_HREF,
         expectSelector: OPEN_DIALOG,
     },
     {
@@ -152,7 +153,7 @@ export const PAGE_CAPTURES: PageCapture[] = [
         id: 'p38-kyc-action-required',
         defaultScreen: false,
         name: 'Verification — proof of address needed',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-address-needed',
     },
     {
@@ -239,7 +240,7 @@ PAGE_CAPTURES.push(
         route: '/add-money/argentina/manteca',
         fixture: 'add-money',
     },
-    { id: 'p70-payments', name: 'Verification', route: '/settings/verification', fixture: 'verification-all-working' },
+    { id: 'p70-payments', name: 'Verification', route: VERIFICATION_HREF, fixture: 'verification-all-working' },
     {
         id: 'p73-token-selector-drawer',
         defaultScreen: false,
@@ -347,112 +348,112 @@ PAGE_CAPTURES.push(
         id: 'p87-verification-all-working',
         defaultScreen: false,
         name: 'Verification — mock case all-working',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-all-working',
     },
     {
         id: 'p88-verification-new-user',
         defaultScreen: false,
         name: 'Verification — mock case new-user',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-new-user',
     },
     {
         id: 'p89-verification-declared-qr',
         defaultScreen: false,
         name: 'Verification — mock case declared-qr',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-declared-qr',
     },
     {
         id: 'p90-verification-declared-local',
         defaultScreen: false,
         name: 'Verification — mock case declared-local',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-declared-local',
     },
     {
         id: 'p91-verification-later-account',
         defaultScreen: false,
         name: 'Verification — mock case later-account',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-later-account',
     },
     {
         id: 'p92-verification-nothing-set-up',
         defaultScreen: false,
         name: 'Verification — mock case nothing-set-up',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-nothing-set-up',
     },
     {
         id: 'p93-verification-waiting',
         defaultScreen: false,
         name: 'Verification — mock case waiting',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-waiting',
     },
     {
         id: 'p94-verification-not-approved',
         defaultScreen: false,
         name: 'Verification — mock case not-approved',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-not-approved',
     },
     {
         id: 'p95-verification-document-task',
         defaultScreen: false,
         name: 'Verification — mock case document-task',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-document-task',
     },
     {
         id: 'p96-verification-euros-held',
         defaultScreen: false,
         name: 'Verification — mock case euros-held',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-euros-held',
     },
     {
         id: 'p97-verification-address-needed',
         defaultScreen: false,
         name: 'Verification — mock case address-needed',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-address-needed',
     },
     {
         id: 'p98-verification-card-approved',
         defaultScreen: false,
         name: 'Verification — mock case card-approved',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-card-approved',
     },
     {
         id: 'p99-verification-brazil-pix',
         defaultScreen: false,
         name: 'Verification — mock case brazil-pix',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-brazil-pix',
     },
     {
         id: 'p100-verification-documents-started',
         defaultScreen: false,
         name: 'Verification — mock case documents-started',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-documents-started',
     },
     {
         id: 'p101-verification-documents-in-review',
         defaultScreen: false,
         name: 'Verification — mock case documents-in-review',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-documents-in-review',
     },
     {
         id: 'p102-verification-documents-refused',
         defaultScreen: false,
         name: 'Verification — mock case documents-refused',
-        route: '/settings/verification',
+        route: VERIFICATION_HREF,
         fixture: 'verification-documents-refused',
     }
 )

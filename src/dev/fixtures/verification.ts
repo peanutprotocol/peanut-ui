@@ -9,6 +9,7 @@ import { DEPOSIT_RAIL_POLICY } from '@/features/deposit-accounts/__fixtures__/ra
 import type { DepositAccount } from '@/features/deposit-accounts/types'
 import type { FeatureReportEntry } from '@/types/capabilities'
 import type { Fixture } from './types'
+import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 
 type Entry = FeatureReportEntry
 type Residence = 'AR' | 'BR' | 'DE'
@@ -165,7 +166,7 @@ const fixture = (drawer: string, about: string, state: State, subject?: string):
 })
 
 const screen = (about: string, state: State): Fixture => ({
-    route: '/settings/verification',
+    route: VERIFICATION_HREF,
     about,
     responses: responses(state),
     completeResponses: ['GET /users/kyc/details'],
