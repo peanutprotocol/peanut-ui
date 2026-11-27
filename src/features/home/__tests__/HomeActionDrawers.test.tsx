@@ -83,8 +83,8 @@ beforeEach(() => {
     mockRows = { bank: { kind: 'works', currencies: ['EUR'] }, ars: AVAILABLE, pix: AVAILABLE }
 })
 
-const returning = { entry: 'drawer' as const }
-const firstTime = { entry: 'picker' as const }
+const returning: { entry: 'drawer' | 'picker' } = { entry: 'drawer' }
+const firstTime: { entry: 'drawer' | 'picker' } = { entry: 'picker' }
 const renderWithUrl = (search: string, onUrlUpdate?: (e: UrlUpdateEvent) => void, addMoney = returning) =>
     render(<HomeActionDrawers addMoney={{ ...addMoney, isLoading: false }} />, {
         wrapper: withNuqsTestingAdapter({ searchParams: search, onUrlUpdate }),
