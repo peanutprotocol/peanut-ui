@@ -88,19 +88,16 @@ describe('the bank row chip', () => {
             reason: 'residence_unresolved',
             action: 'sumsub:address_of_residence',
         }
-        expect(entryChip(entry as never, [action('residence_address_required')])).toBe('attention')
+        expect(entryChip(entry as never)).toBe('attention')
     })
 
-    it('keeps another Sumsub step as it was', () => {
+    // TASK-25133: every step the user takes reads Action needed, not only the address
+    it('reads another Sumsub step as one the user takes', () => {
         const entry = { state: 'action_required', action: 'sumsub:tax_identification_number' }
-        expect(
-            entryChip(entry as never, [{ key: 'sumsub:tax_identification_number', kind: 'sumsub', purpose: 'x' }])
-        ).toBe('processing')
+        expect(entryChip(entry as never)).toBe('attention')
     })
 
     it('reads the review as in progress', () => {
-        expect(entryChip({ state: 'setting_up', reason: 'residence_address_in_review' } as never, [])).toBe(
-            'processing'
-        )
+        expect(entryChip({ state: 'setting_up', reason: 'residence_address_in_review' } as never)).toBe('processing')
     })
 })

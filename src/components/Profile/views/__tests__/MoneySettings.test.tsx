@@ -634,7 +634,7 @@ describe('MoneySettings', () => {
             render()
             const brl = within(screen.getByText('BRL').closest('.border') as HTMLElement)
             expect(brl.getByText('Active')).toBeInTheDocument()
-            expect(brl.getByText('Send to any Pix key')).toBeInTheDocument()
+            expect(brl.getByText('Send to a Pix key')).toBeInTheDocument()
             expect(
                 within(screen.getByText('EUR').closest('.border') as HTMLElement).getByText('Not available')
             ).toBeInTheDocument()
@@ -705,7 +705,7 @@ describe('MoneySettings', () => {
         expect(brl.queryByText('Set up')).not.toBeInTheDocument()
     })
 
-    // ui#3508 funnel capture: a FINAL rejection read "Send to any Pix key · Unlock"
+    // ui#3508 funnel capture: a FINAL rejection read "Send to a Pix key · Unlock"
     it('a finally rejected identity reads Attention on QR and the Pix send, and the tap explains the decision', () => {
         mockTerminalFailure = true
         mockIdentity = { status: 'failed' }
@@ -724,7 +724,7 @@ describe('MoneySettings', () => {
 
         render()
         const brl = within(screen.getByText('BRL').closest('.border') as HTMLElement)
-        expect(brl.getByText('Send to any Pix key')).toBeInTheDocument()
+        expect(brl.getByText('Send to a Pix key')).toBeInTheDocument()
         expect(brl.getByText('Action needed')).toBeInTheDocument()
         expect(brl.queryByText('Set up')).not.toBeInTheDocument()
         // the account rows' answer: the Home "Verification issue" card, with support's prefill
@@ -849,8 +849,8 @@ describe('MoneySettings', () => {
             expect(counter).toHaveTextContent('1 of 2 used')
             expect(heading.parentElement).toBe(counter.parentElement)
             expect(within(held).getByLabelText('Why a limit?')).toBeInTheDocument()
-            // a payer can be handed these details; rail access never says Ready
-            expect(screen.getByText('Ready')).toBeInTheDocument()
+            // a held account that works reads Available (TASK-25133: one word per state)
+            expect(within(held).getByText('Available')).toBeInTheDocument()
             expect(screen.queryByText('Active')).not.toBeInTheDocument()
         })
     })
@@ -1288,7 +1288,7 @@ describe('MoneySettings', () => {
 
             const bankRow = screen.getByText('BRL')
             expect(within(bankRow.closest('.border') as HTMLElement).getByText('Set up')).toBeInTheDocument()
-            expect(screen.queryByText('Send to any Pix key')).not.toBeInTheDocument()
+            expect(screen.queryByText('Send to a Pix key')).not.toBeInTheDocument()
             fireEvent.click(bankRow)
             expect(screen.getByText('unlock-modal-open:manteca-br:questions')).toBeInTheDocument()
             unmount()
@@ -1315,7 +1315,7 @@ describe('MoneySettings', () => {
             render()
 
             fireEvent.click(screen.getByText('BRL'))
-            expect(screen.queryByText('Send to any Pix key')).not.toBeInTheDocument()
+            expect(screen.queryByText('Send to a Pix key')).not.toBeInTheDocument()
             expect(screen.queryByText(/unlock-modal-open/)).not.toBeInTheDocument()
             expect(screen.getByText('Complete your verification')).toBeInTheDocument()
             expect(
@@ -1391,7 +1391,8 @@ describe('MoneySettings', () => {
 
             const row = screen.getByText('USD').closest('.border') as HTMLElement
             expect(within(row).queryByText('Active')).not.toBeInTheDocument()
-            expect(within(row).getByText('Pending')).toBeInTheDocument()
+            // the provider asks the user for a step: Action needed (TASK-25133, spec section 3)
+            expect(within(row).getByText('Action needed')).toBeInTheDocument()
         })
     })
 
@@ -1560,7 +1561,7 @@ describe('MoneySettings', () => {
             return within(screen.getByRole('dialog'))
         }
         const assertNoPixSend = () => {
-            expect(screen.queryByText('Send to any Pix key')).not.toBeInTheDocument()
+            expect(screen.queryByText('Send to a Pix key')).not.toBeInTheDocument()
             expect(document.querySelector('a[href="/withdraw/manteca?method=pix&country=brazil"]')).toBeNull()
             expect(mockPush).not.toHaveBeenCalledWith('/withdraw/manteca?method=pix&country=brazil&sendMethod=bank')
         }
@@ -1675,7 +1676,7 @@ describe('MoneySettings', () => {
             ]
             render()
             expect(
-                within(screen.getByText('BRL').closest('.border') as HTMLElement).getByText('Send to any Pix key')
+                within(screen.getByText('BRL').closest('.border') as HTMLElement).getByText('Send to a Pix key')
             ).toBeInTheDocument()
             fireEvent.click(screen.getByText('BRL'))
             expect(mockPush).toHaveBeenCalledWith('/withdraw/manteca?method=pix&country=brazil&sendMethod=bank')
@@ -1687,7 +1688,7 @@ describe('MoneySettings', () => {
             mockRails = [brazilianRail()]
             const { rerender } = render()
             const drawer = openBrlDrawer()
-            expect(drawer.getByRole('link', { name: 'Send to any Pix key' })).toHaveAttribute(
+            expect(drawer.getByRole('link', { name: 'Send to a Pix key' })).toHaveAttribute(
                 'href',
                 '/withdraw/manteca?method=pix&country=brazil&sendMethod=bank'
             )
@@ -1720,7 +1721,7 @@ describe('MoneySettings', () => {
                 mockRails = [brazilianRail()]
                 const { rerender } = render()
                 const drawer = openBrlDrawer()
-                expect(drawer.getByRole('link', { name: 'Send to any Pix key' })).toHaveAttribute(
+                expect(drawer.getByRole('link', { name: 'Send to a Pix key' })).toHaveAttribute(
                     'href',
                     '/withdraw/manteca?method=pix&country=brazil&sendMethod=bank'
                 )
@@ -1896,7 +1897,7 @@ describe('a resident of neither country is not offered the Manteca bank rows', (
         render()
 
         expect(badgeFor('BRL').getByText('Set up')).toBeInTheDocument()
-        expect(badgeFor('BRL').getByText('Send to any Pix key')).toBeInTheDocument()
+        expect(badgeFor('BRL').getByText('Send to a Pix key')).toBeInTheDocument()
         expect(badgeFor('ARS').getByText('Not available')).toBeInTheDocument()
         // the same neutral pill as the card's "Not available" (Konrad, 2026-09-23)
         expect(badgeFor('ARS').getByText('Not available')).toHaveClass('bg-background-badge-helper')
@@ -1977,7 +1978,7 @@ describe('a resident of neither country is not offered the Manteca bank rows', (
         render()
 
         expect(badgeFor('BRL').queryByText('Active')).not.toBeInTheDocument()
-        expect(badgeFor('BRL').getByText('Send to any Pix key')).toBeInTheDocument()
+        expect(badgeFor('BRL').getByText('Send to a Pix key')).toBeInTheDocument()
         // this describe has no beforeEach of its own, so earlier taps would still count
         mockPush.mockClear()
         fireEvent.click(screen.getByText('BRL'))
@@ -2146,10 +2147,10 @@ describe('MoneySettings — the BRL row and the Pix deposit route', () => {
         ]
         render()
         const brl = within(screen.getByText('BRL').closest('.border') as HTMLElement)
-        expect(brl.getByText('Send to any Pix key')).toBeInTheDocument()
+        expect(brl.getByText('Send to a Pix key')).toBeInTheDocument()
         fireEvent.click(screen.getByText('BRL'))
         const drawer = within(screen.getByRole('dialog'))
-        expect(drawer.getByRole('link', { name: 'Send to any Pix key' })).toHaveAttribute(
+        expect(drawer.getByRole('link', { name: 'Send to a Pix key' })).toHaveAttribute(
             'href',
             '/withdraw/manteca?method=pix&country=brazil&sendMethod=bank'
         )
@@ -2187,7 +2188,7 @@ describe('MoneySettings — the BRL row and the Pix deposit route', () => {
         ]
         render()
         expect(screen.queryByText('BRL')).not.toBeInTheDocument()
-        expect(screen.queryByText('Send to any Pix key')).not.toBeInTheDocument()
+        expect(screen.queryByText('Send to a Pix key')).not.toBeInTheDocument()
     })
 
     it('keeps the row for a refused route, closed for the route reason', () => {

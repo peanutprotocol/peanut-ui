@@ -62,7 +62,7 @@ jest.mock('@/hooks/useBankRows', () => ({
                 brl:
                     mockResidence === 'BR'
                         ? 'unlock'
-                        : entryChip({ state: 'refused', reason: 'local_residence_unsupported' }, []),
+                        : entryChip({ state: 'refused', reason: 'local_residence_unsupported' }),
                 ars: 'unlock',
                 usd: 'unlock',
                 mxn: 'unlock',
@@ -129,7 +129,6 @@ const pixRow = () => screen.getByTestId('bank-row-brl')
 it('opens the same Verify ID drawer for an eligible BRL resident and defers remediation until the CTA', async () => {
     const onExit = show(bankAccountQuery)
     const verifyBadge = messages.depositAccounts.list.badgeVerifyId
-    expect(within(screen.getByTestId('deposit-account-SEPA_EU')).getByText(verifyBadge)).toBeVisible()
     expect(within(pixRow()).getByText(verifyBadge)).toBeVisible()
 
     fireEvent.click(pixRow())

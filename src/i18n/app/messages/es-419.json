@@ -591,7 +591,7 @@
                 "limitsTitle": "Límites"
             },
             "qrPayNote": "Brasil y Argentina",
-            "pixSendNote": "Envía a cualquier clave Pix",
+            "pixSendNote": "Envía a una clave Pix",
             "sections": {
                 "active": "Listos para usar",
                 "notActive": "Aún no activos",
@@ -1248,7 +1248,7 @@
             "desc": "Una Visa virtual para gastar tu saldo donde se acepte Visa. Ah, y es <pink>rosa</pink>."
         },
         "residence": {
-            "sentence": "Mi país de residencia <nw>es <residence></residence>,</nw> <nw>el de nacionalidad</nw> <nw>es <nationality></nationality>.</nw>",
+            "sentence": "Mi país de residencia <nw>es <residence></residence>,</nw> <nw>el de nacionalidad</nw> <nw>es <nationality></nationality></nw>",
             "choose": "Elegir",
             "sheetResidence": "¿Dónde vives?",
             "sheetNationality": "¿Cuál es tu nacionalidad?",
@@ -2623,6 +2623,7 @@
             "invalidAmount": "Ingresa un monto válido.",
             "minimumSend": "El monto mínimo de envío es {amount}.",
             "minimumWithdrawal": "El retiro mínimo es {amount}.",
+            "minimumCryptoWithdrawal": "El mínimo de esta red es {amount}.",
             "countryUnresolved": "No pudimos determinar el país de esta cuenta. Contacta a soporte.",
             "setupFailed": "Algo salió mal al configurar tu retiro. Contacta a soporte.",
             "amountMissing": "Falta el monto del retiro.",
@@ -4958,6 +4959,7 @@
         "mantecaAccountRejected": "Los depósitos y retiros en este país no están disponibles para tu cuenta. Los pagos con QR siguen funcionando. El equipo de soporte puede ayudarte.",
         "mantecaAccountRejectedForCountry": "No puedes agregar ni retirar dinero en {country}. Puedes seguir pagando con QR.",
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agrégala de nuevo.",
+        "belowMinBridgeAmount": "Este monto está por debajo del mínimo para esta red. Prueba con un monto mayor o con otra red.",
         "cardRateLimited": "Demasiadas solicitudes con la tarjeta. Espera un momento e inténtalo de nuevo.",
         "linkTransactionHashFetch": "No pudimos cargar la transacción de este enlace. Actualiza la página e inténtalo de nuevo.",
         "cardApprovalCancelled": "Aprobación cancelada: puedes volver a intentarlo cuando quieras.",
@@ -5196,7 +5198,6 @@
             "openTitle": "Abrir cuenta nueva",
             "otherWaysTitle": "Otras formas de mover dinero con Peanut",
             "otherWaysBody": "También sirven para agregar y retirar dinero. No son cuentas a tu nombre.",
-            "badgeLimitReached": "Límite alcanzado",
             "notOfferedBody": "No podemos abrirte cuentas en {currency}. Soporte puede revisar por qué.",
             "notOfferedHereBody": "Es posible que esta cuenta no esté disponible donde vives. Soporte puede revisarlo.",
             "residenceRestrictedBody": "Las cuentas en {currency} no están disponibles para residentes de tu país.",
@@ -5210,12 +5211,9 @@
             "uncheckedBody": "Vuelve a intentarlo en un momento.",
             "countriesTitle": "Todos los países",
             "countriesPitch": "Elige un país",
-            "badgeReady": "Lista",
-            "badgeActive": "Activo",
             "badgeSetUp": "Configurar",
             "badgeVerifyId": "Verificar ID",
             "badgeNotOffered": "No disponible",
-            "badgeRevoked": "Revocada",
             "accountCounter": "{used} de {cap} usadas",
             "accountCounterOverCap": "{used} cuentas",
             "accountLimitWhy": "Mantener abierta cada cuenta nos cuesta dinero, y no te cobramos nada por eso.",
@@ -5223,8 +5221,6 @@
             "errorTitle": "No pudimos cargar las cuentas",
             "errorBody": "Tus cuentas están bien. Revisa la conexión e inténtalo de nuevo.",
             "errorRetry": "Intentar de nuevo",
-            "badgeActionNeeded": "Acción requerida",
-            "badgeSettingUp": "Configurando",
             "badgeUnderReview": "En revisión"
         },
         "claim": {
@@ -5503,7 +5499,8 @@
         "label": {
             "provider": "Proveedor",
             "accountProvider": "Proveedor de la cuenta",
-            "cardProvider": "Proveedor de la tarjeta"
+            "cardProvider": "Proveedor de la tarjeta",
+            "cardIssuer": "Emisor de la tarjeta"
         },
         "sheetIntro": "{brand} presta este servicio, no Peanut.",
         "relationship": "Tienes una relación directa con {brand} bajo sus términos.",
@@ -5559,5 +5556,48 @@
     "brazilPause": {
         "title": "Servicios en Brasil en pausa",
         "body": "Los depósitos y retiros en BRL no están disponibles por ahora. Los pagos con Pix no están disponibles para residentes de Brasil."
+    },
+    "verification": {
+        "status": {
+            "gettingReady": "En preparación",
+            "notApproved": "No aprobado",
+            "notSetUp": "Sin configurar"
+        },
+        "drawers": {
+            "accountName": "Cuenta en {currency}",
+            "accountsSubtitle": "Recibe y envía transferencias bancarias.",
+            "heldTitle": "Tus cuentas · {held} de {limit}",
+            "limitHelpLabel": "Sobre el límite",
+            "openTitle": "Abrir una cuenta",
+            "openAnotherTitle": "Abrir otra cuenta",
+            "otherCurrenciesTitle": "Otras monedas",
+            "transfersTitle": "Transferencias",
+            "depositAndWithdraw": "Depositar y retirar",
+            "pix": "Pix",
+            "askSupport": "Pedir a soporte",
+            "providersAndLimits": "Proveedores y límites",
+            "otherWays": "Otras formas de agregar dinero",
+            "limits": "Límites",
+            "notNow": "Ahora no",
+            "limitBody": "Cada usuario tiene dos cuentas. Soporte puede habilitar más.",
+            "providerAccounts": "Cuentas",
+            "providerTransfers": "Transferencias",
+            "settingUp": "Nuestro proveedor lo está configurando. Por ahora no hay nada que hacer.",
+            "reviewing": "Nuestro proveedor está revisando la solicitud. Por ahora no hay nada que hacer.",
+            "proofOfAddressBody": "Necesitamos un comprobante de domicilio para abrir esta cuenta.",
+            "stepBody": "Necesitamos un paso más para abrir esta cuenta.",
+            "stepCta": "Continuar",
+            "refusedBody": "Nuestro proveedor no aprobó esta cuenta.",
+            "qrBody": "Paga un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
+            "cardBody": "Paga en tiendas y en línea con la tarjeta.",
+            "cardReviewing": "El emisor de la tarjeta está revisando la solicitud. Por ahora no hay nada que hacer.",
+            "cardRefused": "El emisor de la tarjeta no aprobó la solicitud.",
+            "cryptoTitle": "Cripto",
+            "cryptoBody": "Deposita y retira cripto. No necesita verificación de identidad ni aprobación.",
+            "depositCrypto": "Depositar cripto",
+            "bankTitle": "Transferencia bancaria",
+            "afterIdCheck": "Esto se habilita después de la verificación de identidad.",
+            "afterIdRefused": "Los documentos no fueron aceptados, así que no se puede configurar."
+        }
     }
 }

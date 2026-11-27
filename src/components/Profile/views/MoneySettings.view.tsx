@@ -171,7 +171,7 @@ const MoneySettings = ({ view }: { view: 'methods' | 'bank' }) => {
     }, [arsSupportEntry])
 
     const cardEntry = capabilities.features?.card ?? UNKNOWN_REPORT.card
-    const cardChip = entryChip(cardEntry, nextActions)
+    const cardChip = entryChip(cardEntry)
     const groups = useMemo(
         () =>
             buildUnlockGroups({

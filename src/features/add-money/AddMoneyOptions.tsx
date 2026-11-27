@@ -5,7 +5,6 @@ import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { countryData } from '@/components/AddMoney/consts'
-import Badge from '@/components/Global/Badges/Badge'
 import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
@@ -16,9 +15,11 @@ import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/r
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccounts'
+import { accountEntry, heldAccountWord, statusWord, UNKNOWN_REPORT } from '@/features/kyc-features/report'
+import { StatusPill } from '@/features/kyc-features/StatusPill'
+import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useReturnTo } from '@/hooks/useSafeBack'
-import type { GateState } from '@/utils/capability-gate'
 import { readReturnTo, withReturnTo } from '@/utils/return-to.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
@@ -49,6 +50,7 @@ export function AddMoneyOptions() {
     const readiness = useAddMoneyReadiness(false, method === 'account' || readyOnly)
     const deposit = useDepositAccounts({ enabled: method === 'account' })
     const { isTerminalFailure } = useIdentityVerification()
+    const { capabilities } = useCapabilities()
     const { residenceIso2s, standingEnabled } = readiness
     const viewed = useRef(false)
     const [accountClosed, setAccountClosed] = useState<ClosedRow | null>(null)
@@ -90,25 +92,9 @@ export function AddMoneyOptions() {
         const step = isHeld(deposit.accounts[corridor]) ? 'details' : 'claim'
         router.push(withReturnTo(`/add-money?method=bank&corridor=${corridor}&step=${step}`, returnHere))
     }
-    const transferBadge = (gate: GateState, unavailable: boolean) => {
-        if (unavailable) return <Badge status="neutral" customText={tAccounts('list.badgeNotOffered')} />
-        switch (gate.kind) {
-            case 'loading':
-                return undefined
-            case 'ready':
-                return <Badge status="completed" customText={tAccounts('list.badgeReady')} />
-            case 'needs-identity':
-                return <Badge status="pending" customText={tAccounts('list.badgeVerifyId')} />
-            case 'pending':
-            case 'waiting-on-provider':
-                return <Badge status="pending" customText={tAccounts('list.badgeUnderReview')} />
-            case 'needs-enrollment':
-            case 'accept-tos':
-                return <Badge status="processing" customText={tAccounts('list.badgeSetUp')} />
-            default:
-                return <Badge status="pending" customText={tAccounts('list.badgeActionNeeded')} />
-        }
-    }
+    // one word per account (TASK-25133): a held account reads its own status, one to open its currency's entry
+    const currencyEntry = (corridor: DepositCorridor) =>
+        accountEntry(capabilities.features ?? UNKNOWN_REPORT, 'bank', DEPOSIT_RAILS[corridor].currency)
     return (
         <PageStack>
             <NavHeader
@@ -128,13 +114,9 @@ export function AddMoneyOptions() {
                         {heldRows.map((corridor) => {
                             const rail = DEPOSIT_RAILS[corridor]
                             const account = deposit.accounts[corridor]
-                            const badge = readiness.ready.account.includes(rail.currency)
-                                ? transferBadge({ kind: 'ready' }, false)
-                                : account?.status === 'provisioning'
-                                  ? transferBadge({ kind: 'pending' }, false)
-                                  : account?.status === 'revoked' || account?.status === 'unavailable'
-                                    ? transferBadge(deposit.gates[corridor], true)
-                                    : undefined
+                            const badge = account && (
+                                <StatusPill word={heldAccountWord(account.status, currencyEntry(corridor))} />
+                            )
                             return (
                                 <ListItem
                                     key={corridor}
@@ -150,14 +132,13 @@ export function AddMoneyOptions() {
                         {open.map((row) => {
                             const rail = DEPOSIT_RAILS[row.corridor]
                             const gate = deposit.gates[row.corridor]
-                            const badgeGate = gate.kind === 'ready' ? { kind: 'needs-enrollment' as const } : gate
                             return (
                                 <ListItem
                                     key={row.corridor}
                                     data-testid={`deposit-account-${row.corridor}`}
                                     title={rail.currency}
                                     leading={<CorridorFlag iso2={rail.flagIso2} />}
-                                    trailing={transferBadge(badgeGate, !row.openable && !row.identityRefused)}
+                                    trailing={<StatusPill word={statusWord(currencyEntry(row.corridor))} />}
                                     chevron
                                     onClick={() => {
                                         if (row.openable) return openAccount(row.corridor)

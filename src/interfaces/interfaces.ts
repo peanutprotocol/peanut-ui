@@ -1,6 +1,6 @@
 import type { AttentionLedgerEntry } from '@/utils/general.utils'
 import type { SignupPreferences } from '@/types/signup-preferences'
-import { type UserCapabilities, type IdentityVerification } from '@/types/capabilities'
+import { type UserCapabilities, type IdentityVerification, type SignupIntents } from '@/types/capabilities'
 
 export type RecipientType = 'address' | 'ens' | 'iban' | 'us' | 'username'
 
@@ -299,6 +299,8 @@ export interface IUserProfile {
     // surfaces render this; no provider names. Optional during the migration.
     identityVerification?: IdentityVerification
     signupPreferences?: SignupPreferences | null
+    // The declared features, computed by the API from `signupPreferences` (api#2301). Read via signupIntentsOf().
+    signupIntents?: SignupIntents
     profileNameLocked?: boolean
     // Residence-based availability derived server-side from the residence the
     // user declared at signup. Read via useResidenceRestrictions(). Advisory

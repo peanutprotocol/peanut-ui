@@ -16,7 +16,7 @@ export type ProviderRole = 'bridge' | 'bridgeEea' | 'mantecaAr' | 'mantecaBr' | 
 export type ProviderTermsName = 'bridgeUs' | 'bridgeEea' | 'bridgeRow' | 'bridge' | 'aveniaBr'
 
 /** key under `provider.label`: what the row calls the provider on a given screen */
-export type ProviderLabel = 'provider' | 'accountProvider' | 'cardProvider'
+export type ProviderLabel = 'provider' | 'accountProvider' | 'cardProvider' | 'cardIssuer'
 
 /**
  * One legal entity behind a provider brand. Optional fields are left out when
