@@ -1,6 +1,7 @@
 'use client'
 
 import { useModalsContext } from '@/context/ModalsContext'
+import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import { useDepositGateRemediation } from '@/features/deposit-accounts/useDepositGateRemediation'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
@@ -16,8 +17,10 @@ import { entryProviderId } from '@/features/kyc-features/reportFields'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useKycDegraded } from '@/hooks/useKycDegraded'
 import type { ProviderId } from '@/types/provider.types'
 import { providerIdFor } from '@/utils/provider.utils'
+import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -74,6 +77,8 @@ function VerificationDrawers() {
     const residenceIso2s = useResidenceIso2s()
     const { model: accountsModel, deposit } = useAccountsDrawerModel(drawer === 'accounts' || drawer === 'account')
     const remediation = useDepositGateRemediation()
+    const isKycDegraded = useKycDegraded()
+    const [verificationDown, setVerificationDown] = useState(false)
 
     const report = capabilities.features ?? UNKNOWN_REPORT
     const residenceIso2 = residenceIso2s[0]
@@ -90,6 +95,9 @@ function VerificationDrawers() {
     const step = (currency: string) => {
         const corridor = corridorOf(currency)
         close()
+        // During a verification outage the proof-of-address step would open the provider's broken flow,
+        // and no start modal stands in front of it to show the outage: say it here, as Money settings did.
+        if (isKycDegraded) return setVerificationDown(true)
         remediation.resolveGate(deposit.gates[corridor], corridor)
     }
 
@@ -219,6 +227,11 @@ function VerificationDrawers() {
         <>
             {content()}
             {remediation.modals}
+            <ClosedRowDrawer
+                closed={verificationDown ? { kind: 'verification-down' } : null}
+                onClose={() => setVerificationDown(false)}
+                onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
+            />
         </>
     )
 }
