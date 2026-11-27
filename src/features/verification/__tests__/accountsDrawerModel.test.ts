@@ -164,6 +164,18 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(br.pixSend).toBeNull()
     })
 
+    // a Brazilian whose ID has no CPF: the transfer's step is a new ID document, and its row links to it
+    it('a transfer that asks for a step links to it; one that waits or was refused does not', () => {
+        const m = model({
+            report: report({}, { BRL: e('action_required', { action: 'restart-identity' }), ARS: e('refused') }),
+            residenceIso2s: ['BR'],
+        })
+        expect(m.transfers).toEqual([
+            { corridor: 'BANK_TRANSFER_AR', currency: 'ARS', word: 'not_approved' },
+            { corridor: 'PIX_BR', currency: 'BRL', word: 'action_needed', link: 'step', addressStep: false },
+        ])
+    })
+
     it('keeps a refused account that the accounts list also labels closed', () => {
         const m = model({
             report: report({ USD: e('refused'), EUR: e('refused') }),

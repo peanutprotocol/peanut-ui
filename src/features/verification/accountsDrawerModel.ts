@@ -38,7 +38,8 @@ export interface AccountsDrawerModel {
     open: AccountRow[]
     /** the other currencies: one line at the limit (approved or not: no slot is free), else a row each */
     other: { kind: 'line'; currencies: string[] } | { kind: 'rows'; rows: AccountRow[] } | null
-    transfers: { corridor: DepositCorridor; currency: string; word: StatusWord }[]
+    /** a transfer that asks for a step (a new ID document, for one) links to it, as an account does */
+    transfers: (Pick<AccountRow, 'corridor' | 'currency' | 'link' | 'addressStep'> & { word: StatusWord })[]
     /** "Pix · Send to a Pix key", for a user outside Brazil */
     pixSend: StatusWord | null
     /** a row reads Not approved: the drawer offers the other ways to add money */
@@ -129,8 +130,12 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
           : { kind: 'rows', rows: otherRows }
 
     const transfers = TRANSFER_CURRENCIES.flatMap((currency) => {
-        const word = statusWord(entryOf(report, currency))
-        return word ? [{ corridor: corridorOf(currency), currency, word }] : []
+        const entry = entryOf(report, currency)
+        const word = statusWord(entry)
+        if (!word) return []
+        return [
+            { corridor: corridorOf(currency), currency, word, ...(word === 'action_needed' && stepLink(word, entry)) },
+        ]
     })
     const livesInBrazil = input.residenceIso2s.some((iso2) => iso2.toUpperCase() === 'BR')
     const pixRoute = input.routes?.find((route) => route.operation === 'withdraw' && route.method === 'PIX_BR')

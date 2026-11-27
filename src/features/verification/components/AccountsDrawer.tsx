@@ -72,23 +72,24 @@ export function AccountsDrawer({
             </span>
         </span>
     )
+    const pillAndLink = (row: AccountRow) => (
+        <span className="flex flex-wrap items-center justify-end gap-2">
+            <StatusPill word={row.word} />
+            {row.link && (
+                <LinkButton
+                    data-testid={`verification-account-link-${row.currency}`}
+                    onClick={() => (row.link === 'ask-support' ? setNested('limit') : onLink(row.link!, row))}
+                >
+                    {linkLabel(row)}
+                </LinkButton>
+            )}
+        </span>
+    )
     const accountRow = (row: AccountRow) => (
         <DataRow
             key={row.corridor}
             label={name(row.corridor, t('accountName', { currency: row.currency }))}
-            value={
-                <span className="flex flex-wrap items-center justify-end gap-2">
-                    <StatusPill word={row.word} />
-                    {row.link && (
-                        <LinkButton
-                            data-testid={`verification-account-link-${row.currency}`}
-                            onClick={() => (row.link === 'ask-support' ? setNested('limit') : onLink(row.link!, row))}
-                        >
-                            {linkLabel(row)}
-                        </LinkButton>
-                    )}
-                </span>
-            }
+            value={pillAndLink(row)}
         />
     )
     const group = (title: ReactNode, rows: ReactNode, trailing?: ReactNode) => (
@@ -148,7 +149,7 @@ export function AccountsDrawer({
                                 <DataRow
                                     key={row.corridor}
                                     label={name(row.corridor, row.currency, t('depositAndWithdraw'))}
-                                    value={<StatusPill word={row.word} />}
+                                    value={pillAndLink(row)}
                                 />
                             )),
                             model.pixSend && (

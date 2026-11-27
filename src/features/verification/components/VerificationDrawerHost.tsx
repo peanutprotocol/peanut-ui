@@ -3,7 +3,7 @@
 import { useModalsContext } from '@/context/ModalsContext'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
-import { useDepositGateRemediation } from '@/features/deposit-accounts/useDepositGateRemediation'
+import { useAccountStep } from '@/features/home/useAccountStep'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
 import {
@@ -51,8 +51,8 @@ const isTransfer = (currency: string) => (TRANSFER_CURRENCIES as readonly string
 /**
  * The verification drawers, mounted once for the whole app (TASK-25133, spec 5). Any page opens one
  * by its URL parameters (`useVerificationDrawer`), so Home, Add money and the Verification screen
- * open the same drawers. The host also mounts the gate remediation (`useDepositGateRemediation`),
- * so the proof-of-address step starts from any page.
+ * open the same drawers. The host also mounts the account steps (`useAccountStep`), so the
+ * proof-of-address step starts from any page.
  *
  * Nothing mounts before the first drawer opens, and it stays mounted afterwards: a step started from
  * a drawer runs on after the drawer closes.
@@ -76,7 +76,7 @@ function VerificationDrawers() {
     const { isVerified, isTerminalFailure } = useIdentityVerification()
     const residenceIso2s = useResidenceIso2s()
     const { model: accountsModel, deposit } = useAccountsDrawerModel(drawer === 'accounts' || drawer === 'account')
-    const remediation = useDepositGateRemediation()
+    const accountStep = useAccountStep(drawer === 'accounts' || drawer === 'account')
     const isKycDegraded = useKycDegraded()
     const [verificationDown, setVerificationDown] = useState(false)
 
@@ -93,12 +93,11 @@ function VerificationDrawers() {
         openSupportWithMessage(`Verification: ${what}`)
     }
     const step = (currency: string) => {
-        const corridor = corridorOf(currency)
         close()
         // During a verification outage the proof-of-address step would open the provider's broken flow,
         // and no start modal stands in front of it to show the outage: say it here, as Money settings did.
         if (isKycDegraded) return setVerificationDown(true)
-        remediation.resolveGate(deposit.gates[corridor], corridor)
+        accountStep.start(currency)
     }
 
     const lockedTitle = (what: DrawerSubject | null) => {
@@ -226,7 +225,7 @@ function VerificationDrawers() {
     return (
         <>
             {content()}
-            {remediation.modals}
+            {accountStep.modals}
             <ClosedRowDrawer
                 closed={verificationDown ? { kind: 'verification-down' } : null}
                 onClose={() => setVerificationDown(false)}
