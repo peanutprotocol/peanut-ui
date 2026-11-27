@@ -4202,7 +4202,7 @@
                 "frozenDocument": "Continue com o documento que você escolheu: {document} de {country}."
             },
             "review": {
-                "description": "A verificação costuma levar alguns minutos. Se uma pessoa precisar revisar, leva de 1 a 3 dias úteis. Você pode sair desta tela, e avisaremos quando terminar.",
+                "description": "Os documentos estão em análise. Por enquanto, não há nada a fazer.",
                 "cta": "Ir para o início",
                 "photos": "Fotos recebidas",
                 "reading": "Lendo seu documento e sua selfie",
@@ -4216,6 +4216,7 @@
                 "retry": "Tentar de novo"
             },
             "verified": {
+                "title": "Sua identidade está verificada",
                 "description": "Estamos configurando {features}. Costuma levar alguns minutos, e avisaremos quando tudo estiver pronto.",
                 "cta": "Ir para o início",
                 "descriptionQrOnly": "Você já pode começar a usar o Peanut."
@@ -4276,16 +4277,12 @@
             },
             "continueWithoutLocal": "Continuar sem transferências bancárias locais",
             "steps": {
-                "title": "Sua verificação de identidade",
+                "title": "Verificação de identidade",
                 "residence": "Defina seu país de residência",
                 "questions": "Responda algumas perguntas",
                 "photo": "Tire uma foto do seu documento",
                 "selfie": "Tire uma selfie rápida",
-                "review": "Passe por uma revisão segura",
-                "unlock": "Desbloqueie os pagamentos disponíveis",
                 "done": "Concluído",
-                "backHome": "Voltar ao início",
-                "setUpPayments": "Configurar pagamentos",
                 "verifiedNote": "Agora escolha como você quer pagar e receber.",
                 "followUp": {
                     "cardAddress": "Adicione um comprovante de endereço",

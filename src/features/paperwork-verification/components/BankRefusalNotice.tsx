@@ -6,8 +6,8 @@ import { reasonCodeKey, refusalTitleKey } from '@/constants/capability-reason-la
 import type { FeatureReportEntry } from '@/types/capabilities'
 
 /**
- * The verified timeline ticks "Unlock eligible payments", which is false for
- * bank accounts a provider refused for good (a Bridge duplicate, TASK-24968).
+ * The verified screen leads on to adding money, which a bank transfer cannot do
+ * when a provider refused the bank accounts for good (a Bridge duplicate, TASK-24968).
  * This says so, with the same reason line the bank screens show.
  */
 export function BankRefusalNotice({ refusal }: { refusal: FeatureReportEntry }) {

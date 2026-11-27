@@ -17,40 +17,31 @@ const rowTexts = () =>
             done: row.textContent?.includes(steps.done) ?? false,
         }))
 
-// Staging, 2026-11-03: the card asked for a proof of address after the review passed, and the
-// verified timeline showed every step green, Unlock included, with nothing about it.
-describe('the verified timeline with a step a feature still asks for', () => {
-    it('adds the step after the review, current, and Unlock waits behind it', () => {
-        renderWithIntl(
-            <StepsScreen
-                phase="verified"
-                followUps={['cardAddress']}
-                note="Our card partner needs a proof of address to finish your application."
-                cta="Continue"
-                onBack={jest.fn()}
-                onContinue={jest.fn()}
-            />
+// TASK-25133: four steps, the ones the user acts on. "Get a secure review" and "Unlock eligible payments" are gone.
+describe('the ID check timeline', () => {
+    it.each(['review', 'verified'] as const)('in %s lists the four steps, every one done', (phase) => {
+        renderWithIntl(<StepsScreen phase={phase} onBack={jest.fn()} onContinue={jest.fn()} />)
+        expect(rowTexts()).toEqual(
+            [steps.residence, steps.questions, steps.photo, steps.selfie].map((text) => ({
+                text,
+                current: false,
+                done: true,
+            }))
         )
-        expect(rowTexts()).toEqual([
-            { text: steps.residence, current: false, done: true },
-            { text: steps.questions, current: false, done: true },
-            { text: steps.photo, current: false, done: true },
-            { text: steps.selfie, current: false, done: true },
-            { text: steps.review, current: false, done: true },
-            { text: `6${steps.followUp.cardAddress}`, current: true, done: false },
-            { text: `7${steps.unlock}`, current: false, done: false },
-        ])
-        expect(screen.getByTestId('verify-steps-note')).toHaveTextContent(
-            'Our card partner needs a proof of address to finish your application.'
-        )
-        expect(screen.getByTestId('verify-verified-payments')).toHaveTextContent('Continue')
     })
 
-    it('with nothing asked, every step is done and the button sets up payments', () => {
-        renderWithIntl(<StepsScreen phase="verified" onBack={jest.fn()} onContinue={jest.fn()} />)
-        expect(rowTexts().every((row) => row.done)).toBe(true)
-        expect(screen.getByTestId('verify-steps-note')).toHaveTextContent(steps.verifiedNote)
-        expect(screen.getByTestId('verify-verified-payments')).toHaveTextContent(steps.setUpPayments)
+    it('without questions lists three', () => {
+        renderWithIntl(<StepsScreen phase="review" hasQuestions={false} onBack={jest.fn()} onContinue={jest.fn()} />)
+        expect(rowTexts().map((row) => row.text)).toEqual([steps.residence, steps.photo, steps.selfie])
+    })
+
+    it('in review promises no time and leads Home', () => {
+        renderWithIntl(<StepsScreen phase="review" onBack={jest.fn()} onContinue={jest.fn()} />)
+        expect(screen.getByRole('heading', { name: 'ID check' })).toBeInTheDocument()
+        const note = screen.getByTestId('verify-steps-note')
+        expect(note).toHaveTextContent('The documents are in review. Nothing to do for now.')
+        expect(note).not.toHaveTextContent(/minute|day/i)
+        expect(screen.getByTestId('verify-review-home')).toHaveTextContent('Go to Home')
     })
 })
 

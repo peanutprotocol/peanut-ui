@@ -65,6 +65,7 @@ jest.mock('@/context/authContext', () => ({
     useOptionalAuth: () => ({ user: { user: { userId: mockAuthUserId } } }),
     useAuth: () => ({
         user: { user: { userId: mockAuthUserId, username: 'tester' }, capabilities: mockCapabilities },
+        userId: mockAuthUserId,
         fetchUser: (...args: unknown[]) => mockFetchUser(...args),
     }),
 }))
@@ -388,7 +389,7 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
         renderFlow()
         expect(screen.getByTestId('verify-steps-loading')).toBeInTheDocument()
         expect(screen.getByTestId('verify-steps-continue')).toBeInTheDocument()
-        expect(screen.getByRole('heading', { name: 'Your ID check' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'ID check' })).toBeInTheDocument()
         expect(screen.getByTestId('verify-steps-continue')).toBeDisabled()
         expect(screen.queryByText('loading')).not.toBeInTheDocument()
 
@@ -1008,9 +1009,22 @@ describe('PaperworkVerificationFlow', () => {
             'kyc_paperwork_identity_submitted',
             expect.objectContaining({ entry: 'signup' })
         )
-        expect(screen.getByRole('heading', { name: 'Your ID check' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'ID check' })).toBeInTheDocument()
         expect(screen.getByTestId('verify-steps')).toHaveAttribute('data-phase', 'review')
-        expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Get a secure review')
+        // the four steps the user acts on, all done: the review is no step of its own
+        expect(
+            within(screen.getByTestId('verify-steps'))
+                .getAllByRole('listitem')
+                .map((row) => row.textContent)
+        ).toEqual([
+            'Set your country of residence Done',
+            'Answer a few questions Done',
+            'Take a photo of your ID Done',
+            'Take a quick selfie Done',
+        ])
+        expect(screen.getByTestId('verify-steps-note')).toHaveTextContent(
+            'The documents are in review. Nothing to do for now.'
+        )
         await waitFor(() => expect(mockRefresh).toHaveBeenCalled())
         fireEvent.click(screen.getByTestId('verify-review-home'))
         expect(mockReplace).toHaveBeenCalledWith('/home')
@@ -1048,9 +1062,7 @@ describe('PaperworkVerificationFlow', () => {
                 const { onSumsubKycStatusUpdate } = useWebSocket.mock.calls.at(-1)[0]
                 act(() => onSumsubKycStatusUpdate('APPROVED'))
                 const destination = () =>
-                    proof
-                        ? screen.findByText('Add a proof of address')
-                        : screen.findByTestId('verify-verified-payments')
+                    proof ? screen.findByText('Add a proof of address') : screen.findByTestId('verify-verified')
                 expect(await destination()).toBeInTheDocument()
 
                 mockRefresh.mockResolvedValue('PENDING')
@@ -1179,7 +1191,7 @@ describe('PaperworkVerificationFlow', () => {
             fireEvent.click(await screen.findByTestId('verify-review-home'))
         }
 
-        it('says Continue, not "Back to Home", when it returns to where it was opened from', async () => {
+        it('says Continue, not "Go to Home", when it returns to where it was opened from', async () => {
             mockSave.mockResolvedValue({ kind: 'conflict', code: 'identity_submitted' })
             await startFlow('', undefined, '/card?card_step=funding')
             await screen.findByTestId('verify-pick-annualSalary')
@@ -1187,16 +1199,16 @@ describe('PaperworkVerificationFlow', () => {
             fireEvent.click(continueButton())
             const cta = await screen.findByTestId('verify-review-home')
             expect(cta).toHaveTextContent('Continue')
-            expect(cta).not.toHaveTextContent('Back to Home')
+            expect(cta).not.toHaveTextContent('Go to Home')
         })
 
-        it('keeps "Back to Home" without returnTo', async () => {
+        it('keeps "Go to Home" without returnTo', async () => {
             mockSave.mockResolvedValue({ kind: 'conflict', code: 'identity_submitted' })
             await startFlow()
             await screen.findByTestId('verify-pick-annualSalary')
             mockStatus.mockResolvedValue('IN_REVIEW')
             fireEvent.click(continueButton())
-            expect(await screen.findByTestId('verify-review-home')).toHaveTextContent('Back to Home')
+            expect(await screen.findByTestId('verify-review-home')).toHaveTextContent('Go to Home')
         })
 
         it('ends on the card step it was opened from', async () => {
@@ -1403,7 +1415,7 @@ describe('PaperworkVerificationFlow', () => {
         mockQuestions.mockResolvedValue(questions)
         renderFlow()
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verify?feature=bank'))
-        expect(screen.queryByTestId('verify-verified-payments')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('verify-verified')).not.toBeInTheDocument()
     })
 
     it('a review that turns approved with a question open goes to the add-later screen', async () => {
@@ -1431,18 +1443,27 @@ describe('PaperworkVerificationFlow', () => {
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'))
     })
 
-    it('an approved user lands on the finished timeline, or on the proof-of-address suggestion', async () => {
+    it('an approved user lands on "Your ID is verified", or on the proof-of-address suggestion', async () => {
         mockStatus.mockResolvedValue('APPROVED')
         // approved, so every question was answered before the ID check
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         const { unmount } = renderFlow()
-        expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
-        // One title on every state of the screen: before, during and after the check.
-        expect(screen.getByRole('heading', { name: 'Your ID check' })).toBeInTheDocument()
-        expect(screen.getByTestId('verify-steps')).toHaveAttribute('data-phase', 'verified')
-        expect(screen.queryByRole('listitem', { current: 'step' })).toBeNull()
-        fireEvent.click(screen.getByTestId('verify-verified-payments'))
-        expect(mockPush).toHaveBeenCalledWith('/profile/payments')
+        const page = await screen.findByTestId('verify-verified')
+        expect(within(page).getByRole('heading', { name: 'Your ID is verified' })).toBeInTheDocument()
+        expect(page).toHaveTextContent('Verified')
+        // the steps are behind the user: no timeline, and nothing that names a review or an unlock
+        expect(screen.queryByTestId('verify-steps')).not.toBeInTheDocument()
+        expect(page).not.toHaveTextContent(/secure review|Unlock eligible/)
+        expect(await within(page).findByTestId('add-money-method-crypto')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('verify-verified-later'))
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'))
+        expect(mockPush).not.toHaveBeenCalled()
+        // the funnels read this event and the screen id
+        expect(posthog.capture).toHaveBeenCalledWith('kyc_paperwork_verified_viewed', expect.anything())
+        expect(posthog.capture).toHaveBeenCalledWith(
+            'control_used',
+            expect.objectContaining({ screen_id: 'id-confirmed', control: 'later', action: 'tap' })
+        )
         unmount()
 
         mockPlan.mockResolvedValue({ ...plan, proofOfAddress: 'suggested', proofOfAddressReason: 'id_abroad' })
@@ -1462,21 +1483,20 @@ describe('PaperworkVerificationFlow', () => {
             mockFollowUps = null
         })
 
-        it('lists the step and goes to it without returnTo', async () => {
+        it('lists the step above the ways to add money and goes to it without returnTo', async () => {
             renderFlow('')
-            const cta = await screen.findByTestId('verify-verified-payments')
-            expect(within(screen.getByTestId('verify-steps')).getByText('Add a proof of address')).toBeInTheDocument()
-            fireEvent.click(cta)
+            const step = await screen.findByTestId('verify-follow-up-cardAddress')
+            expect(step).toHaveTextContent('Add a proof of address')
+            expect(step).toHaveTextContent('Our card partner needs a proof of address to finish your application.')
+            fireEvent.click(step)
             expect(mockPush).toHaveBeenCalledWith('/card')
         })
 
-        it('with returnTo, lists no step it will not lead to and goes back to the opener', async () => {
+        it('with returnTo, lists no step it will not lead to and Maybe later goes back to the opener', async () => {
             renderFlow('', undefined, undefined, '/card?card_step=funding')
-            const cta = await screen.findByTestId('verify-verified-payments')
-            expect(
-                within(screen.getByTestId('verify-steps')).queryByText('Add a proof of address')
-            ).not.toBeInTheDocument()
-            fireEvent.click(cta)
+            expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
+            expect(screen.queryByTestId('verify-follow-up-cardAddress')).not.toBeInTheDocument()
+            fireEvent.click(screen.getByTestId('verify-verified-later'))
             await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/card?card_step=funding'))
             expect(mockPush).not.toHaveBeenCalled()
         })
@@ -1488,7 +1508,7 @@ describe('PaperworkVerificationFlow', () => {
         mockStatus.mockResolvedValue('APPROVED')
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         renderFlow('', undefined, undefined, '/card?card_step=funding')
-        fireEvent.click(await screen.findByTestId('verify-verified-payments'))
+        fireEvent.click(await screen.findByTestId('verify-verified-later'))
         // another account signs in during the read
         mockAuthUserId = 'user-b'
         setAuthToken(`x.${btoa(JSON.stringify({ userId: 'user-b' }))}.y`)
@@ -1496,28 +1516,8 @@ describe('PaperworkVerificationFlow', () => {
         expect(mockReplace).not.toHaveBeenCalledWith('/card?card_step=funding')
     })
 
-    it('an approved user with no returnTo keeps "Set up payments"', async () => {
-        mockStatus.mockResolvedValue('APPROVED')
-        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
-        renderFlow('')
-        expect(await screen.findByTestId('verify-verified-payments')).toHaveTextContent('Set up payments')
-    })
-
-    it('an approved user opened from the card step goes back there on Continue, not to payments', async () => {
-        mockStatus.mockResolvedValue('APPROVED')
-        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
-        renderFlow('', undefined, undefined, '/card?card_step=funding')
-        const cta = await screen.findByTestId('verify-verified-payments')
-        // the target is not payments: a neutral label
-        expect(cta).toHaveTextContent('Continue')
-        expect(cta).not.toHaveTextContent('Set up payments')
-        fireEvent.click(cta)
-        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/card?card_step=funding'))
-        expect(mockPush).not.toHaveBeenCalledWith('/profile/payments')
-    })
-
-    // TASK-24968: Bridge refused the bank accounts for good; the timeline must not read as all unlocked.
-    it('a verified user whose bank accounts Bridge refused sees why above the button', async () => {
+    // TASK-24968: Bridge refused the bank accounts for good; the verified screen must say so.
+    it('a verified user whose bank accounts Bridge refused sees why above the ways to add money', async () => {
         const support = {
             key: 'contact-support:bridge-duplicate',
             kind: 'contact-support',
@@ -1548,7 +1548,7 @@ describe('PaperworkVerificationFlow', () => {
             const notice = await screen.findByTestId('verify-bank-refused')
             expect(notice).toHaveTextContent('Already have an account?')
             expect(notice).toHaveTextContent(/already linked to another Peanut account/)
-            expect(screen.getByTestId('verify-verified-payments')).toBeInTheDocument()
+            expect(screen.getByTestId('verify-verified')).toBeInTheDocument()
         } finally {
             mockCapabilities = undefined
         }
@@ -1579,7 +1579,7 @@ describe('PaperworkVerificationFlow', () => {
         expect(mockStartAction).toHaveBeenCalledWith('supplement:bridge')
         fireEvent.click(screen.getByTestId('verify-poa-skip'))
         expect(skipProofOfAddress).toHaveBeenCalledTimes(1)
-        expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
         expect(mockPush).not.toHaveBeenCalled()
     })
 })

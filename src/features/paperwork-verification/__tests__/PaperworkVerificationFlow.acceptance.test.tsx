@@ -462,7 +462,7 @@ describe('canonical identity recovery acceptance', () => {
             await act(async () => {
                 await jest.advanceTimersByTimeAsync(15_000)
             })
-            if (next === 'APPROVED') expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+            if (next === 'APPROVED') expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
             else {
                 const title =
                     next === 'ACTION_REQUIRED' ? 'We need another look at your ID' : 'We couldn’t verify your ID'
@@ -529,7 +529,7 @@ describe('canonical identity recovery acceptance', () => {
         mockStatus.mockResolvedValue('REVERIFYING')
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         renderFlow()
-        expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
         expect(screen.queryByTestId('verify-review-home')).not.toBeInTheDocument()
     })
 
@@ -687,19 +687,19 @@ describe('a submitted replacement waits for its own approval', () => {
         mockQuestions.mockResolvedValue(build({ purpose: true, money: true, tax: true }, null))
         renderFlow('?step=review')
         expect(await screen.findByTestId('verify-review-home')).toBeInTheDocument()
-        expect(screen.queryByTestId('verify-verified-payments')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('verify-verified')).not.toBeInTheDocument()
         await act(async () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
         expect(screen.getByTestId('verify-review-home')).toBeInTheDocument()
-        expect(screen.queryByTestId('verify-verified-payments')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('verify-verified')).not.toBeInTheDocument()
         const reads = mockStatus.mock.calls.length
         mockStatus.mockResolvedValue('APPROVED')
         await act(async () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
         expect(mockStatus.mock.calls.length).toBeGreaterThan(reads)
-        expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
     })
 
     it('an SDK submission with stored REVERIFYING stays in review until APPROVED', async () => {
@@ -715,11 +715,11 @@ describe('a submitted replacement waits for its own approval', () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
         expect(screen.getByTestId('verify-review-home')).toBeInTheDocument()
-        expect(screen.queryByTestId('verify-verified-payments')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('verify-verified')).not.toBeInTheDocument()
         mockStatus.mockResolvedValue('APPROVED')
         await act(async () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
-        expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
     })
 })
