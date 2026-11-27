@@ -92,7 +92,6 @@ type PendingTasksProps = {
      * card hides it, this card carries the request instead, so it stays reachable.
      */
     whenEmptyShowsDocumentRequest?: boolean
-    prioritizeIdentityRestart?: boolean
 }
 
 export default function PendingVerificationTasks(props: PendingTasksProps) {
@@ -113,7 +112,6 @@ function PendingTasksContent({
     placement = 'profile',
     whenEmpty = null,
     whenEmptyShowsDocumentRequest = false,
-    prioritizeIdentityRestart = false,
     documentFlow,
     hostedFlows,
 }: PendingTasksProps & {
@@ -141,8 +139,7 @@ function PendingTasksContent({
 
     const userId = user?.user?.userId
     const report = capabilities.features
-    const homeTasks =
-        placement === 'home' ? selectHomeTasks(nextActions, report, undefined, prioritizeIdentityRestart) : null
+    const homeTasks = placement === 'home' ? selectHomeTasks(nextActions, report) : null
     const tasks = homeTasks ? homeTasks.largeTasks : selectBridgeTasks(nextActions, report)
     useEffect(() => {
         if (!dismissible || !userId) return

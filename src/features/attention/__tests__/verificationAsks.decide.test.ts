@@ -19,20 +19,22 @@ const after = { onboarding: ONBOARDING_DONE, activated: true }
 const verdict = (id: AskId, patch: Partial<JourneyState>) => ASKS.find((ask) => ask.id === id)!.eligible(state(patch))
 
 describe('verification asks during onboarding', () => {
-    test('a due task replaces the checklist', () => {
-        expect(verdict('verification-due', { dueTasks: 1 })).toBe('show')
-        expect(run({ dueTasks: 1 }).zone).toEqual({ id: 'verification-due', mode: 'ask', underlay: 'checklist' })
+    test('a due task does not replace the checklist: the row of its step carries it', () => {
+        expect(verdict('verification-due', { dueTasks: 1 })).toBe('ineligible')
+        expect(run({ dueTasks: 1 }).zone).toEqual({ id: 'checklist', mode: 'ask' })
     })
 
-    test('a dated document request replaces the checklist', () => {
-        expect(run({ documentSlideKey: 'document' }).zone).toEqual({
-            id: 'verification-advisory',
-            mode: 'ask',
-            underlay: 'checklist',
-        })
+    test('a dated document request does not replace the checklist', () => {
+        expect(verdict('verification-advisory', { documentSlideKey: 'document' })).toBe('ineligible')
+        expect(run({ documentSlideKey: 'document' }).zone).toEqual({ id: 'checklist', mode: 'ask' })
     })
 
-    test('the final refusal of the ID replaces the checklist', () => {
+    test('while the checklist inputs load, the verification asks are unknown', () => {
+        expect(verdict('verification-due', { onboarding: null, dueTasks: 1 })).toBe('unknown')
+        expect(verdict('verification-advisory', { onboarding: null, documentSlideKey: 'document' })).toBe('unknown')
+    })
+
+    test('the final refusal of the ID still replaces the checklist', () => {
         const blocked = 'blocked-card:verification-issue:identity_failed'
         expect(run({ blockedCardId: blocked }).zone).toEqual({ id: 'blocked-card', mode: 'ask' })
     })

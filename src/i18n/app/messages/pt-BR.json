@@ -110,27 +110,8 @@
     "home": {
         "rewards": "Pontos",
         "activation": {
-            "addEmail": {
-                "title": "Adicionar e-mail",
-                "description": "Precisamos de um e-mail para terminar de configurar sua conta.",
-                "cta": "Adicionar e-mail"
-            },
-            "completeSetup": {
-                "title": "Complete a configuração",
-                "description": "Precisamos de um documento atualizado antes que você possa adicionar dinheiro.",
-                "cta": "Enviar documento"
-            },
-            "providerDeclined": {
-                "unavailableTitle": "Meio de pagamento indisponível",
-                "accountTitle": "Conta bancária recusada",
-                "accountCurrencyTitle": "Conta bancária em {currency} recusada",
-                "qrTitle": "Pagamentos por QR code recusados",
-                "description": "Fale com o suporte para receber ajuda com este meio de pagamento."
-            },
             "verificationIssue": {
-                "title": "Problema na verificação",
-                "description": "Fale com o suporte para receber ajuda com sua verificação.",
-                "cta": "Falar com o suporte"
+                "title": "Problema na verificação"
             },
             "spendChooser": {
                 "title": "Escolha como gastar",
@@ -149,7 +130,6 @@
             "addMoneyRoutesNoBank": "Cripto de qualquer carteira",
             "verifyIdentity": "Verificar identidade",
             "verifyIdentityNote": "Verificação única",
-            "inReview": "Em análise",
             "firstPaymentCardNote": "Peça o cartão ou use QR",
             "firstPaymentQrNote": "Pague com código QR",
             "firstPaymentCardOnlyNote": "Peça o Peanut Card",
@@ -161,7 +141,11 @@
             "welcomeTitle": "Boas-vindas ao Peanut!",
             "welcomeBody": "{count, plural, one {Falta # passo} other {Faltam # passos}} para pagar, enviar e receber",
             "progress": "{done} de {total} concluídos",
-            "welcomeTitleSpoken": "Boas-vindas ao Peanut!"
+            "welcomeTitleSpoken": "Boas-vindas ao Peanut!",
+            "documentsInReview": "Documentos em análise",
+            "continueIdCheck": "Continue a verificação",
+            "selfieRetake": "É preciso refazer a selfie",
+            "rowStatus": "{name} · {status}"
         },
         "fundingSetup": {
             "updateTitle": "Atualização dos pagamentos com cartão",
@@ -378,6 +362,10 @@
         },
         "attention": {
             "label": "Próximos passos"
+        },
+        "verification": {
+            "documentsRefusedTitle": "Os documentos não foram aceitos",
+            "documentsRefusedBody": "A verificação não pode continuar."
         }
     },
     "appUpdateAttention": {
