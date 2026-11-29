@@ -1,5 +1,5 @@
 import type { FeatureReport } from '@/types/capabilities'
-import { accountEntry, statusWord, type StatusWord } from './report'
+import { accountEntry, offeredStatusWord, type StatusWord } from './report'
 
 /** The bank currencies in the user's name, the ones a user is asked about first. */
 export const MAIN_BANK_CURRENCIES = ['USD', 'EUR'] as const
@@ -39,7 +39,7 @@ export function accountsGroupWord(
     held: Readonly<Partial<Record<string, StatusWord>>> = {}
 ): StatusWord | null {
     const transfers = TRANSFER_CURRENCIES.map(
-        (currency) => held[currency] ?? statusWord(accountEntry(report, 'local', currency))
+        (currency) => held[currency] ?? offeredStatusWord(accountEntry(report, 'local', currency))
     )
     return groupWord([...transfers, ...askedBankAccounts(report, held).map(({ word }) => word)])
 }
@@ -54,7 +54,7 @@ export function askedBankAccounts(
 ): { currency: string; word: StatusWord | null }[] {
     const bank = [...MAIN_BANK_CURRENCIES, ...OTHER_BANK_CURRENCIES].map((currency) => ({
         currency,
-        word: held[currency] ?? statusWord(accountEntry(report, 'bank', currency)),
+        word: held[currency] ?? offeredStatusWord(accountEntry(report, 'bank', currency)),
     }))
     const asked = bank.filter(({ word }) => word !== null && word !== 'not_set_up')
     return asked.length ? asked : bank.slice(0, MAIN_BANK_CURRENCIES.length)

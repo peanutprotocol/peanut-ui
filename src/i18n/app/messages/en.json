@@ -5654,7 +5654,9 @@
         "status": {
             "gettingReady": "Getting ready",
             "notApproved": "Not approved",
-            "notSetUp": "Not set up"
+            "notSetUp": "Not set up",
+            "closed": "Closed",
+            "paused": "Paused"
         },
         "drawers": {
             "accountName": "{currency} account",

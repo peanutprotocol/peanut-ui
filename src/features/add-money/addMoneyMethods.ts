@@ -2,7 +2,7 @@ import { corridorHasTopUp } from './countryRoutes'
 import { ARS_ADD_MONEY_PATH, DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS, isClaimable } from '@/features/deposit-accounts/rails'
 import { residenceAllows } from '@/features/deposit-accounts/residenceGate'
 import { askedBankAccounts, groupWord } from '@/features/kyc-features/accountsGroup'
-import { accountEntry, statusWord, type StatusWord } from '@/features/kyc-features/report'
+import { accountEntry, offeredStatusWord, type StatusWord } from '@/features/kyc-features/report'
 import type { FeatureReport } from '@/types/capabilities'
 import { PIX_ADD_MONEY_PATH } from '@/features/pix/pix.routes'
 import { rewriteMethodPath } from '@/utils/native-routes'
@@ -160,7 +160,7 @@ export interface AddMoneyRowStates {
 
 /**
  * Where each row of the Add lists stands, in the six words of the verification screens. The words
- * come from `statusWord`; `held` is the word of each standing account the user holds, by currency
+ * come from `offeredStatusWord`; `held` is the word of each standing account the user holds, by currency
  * (`heldAccountWord`).
  */
 export function addMoneyRowStates(input: {
@@ -171,7 +171,7 @@ export function addMoneyRowStates(input: {
     const { report, held, identityVerified } = input
     const opensAfterIdCheck = (word: StatusWord | null) => !identityVerified && (word === null || word === 'not_set_up')
     const local = (currency: 'ARS' | 'BRL'): LocalRowState => {
-        const word = held[currency] ?? (report ? statusWord(accountEntry(report, 'local', currency)) : null)
+        const word = held[currency] ?? (report ? offeredStatusWord(accountEntry(report, 'local', currency)) : null)
         return { word, beforeIdCheck: opensAfterIdCheck(word) }
     }
     return { bank: bankRowState(report, held, opensAfterIdCheck), ars: local('ARS'), pix: local('BRL') }

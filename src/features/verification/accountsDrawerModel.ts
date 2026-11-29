@@ -5,7 +5,13 @@ import {
     OTHER_BANK_CURRENCIES,
     TRANSFER_CURRENCIES,
 } from '@/features/kyc-features/accountsGroup'
-import { accountEntry, heldAccountWord, routeWord, statusWord, type StatusWord } from '@/features/kyc-features/report'
+import {
+    accountEntry,
+    heldAccountWord,
+    offeredStatusWord,
+    routeWord,
+    type StatusWord,
+} from '@/features/kyc-features/report'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
@@ -77,7 +83,8 @@ function entryOf(report: FeatureReport, currency: string): FeatureReportEntry {
 /** The step's link where the word asks for one. */
 function stepLink(word: StatusWord | null, entry: FeatureReportEntry): Pick<AccountRow, 'link' | 'addressStep'> {
     if (word === 'action_needed') return { link: 'step', addressStep: entry.action === RESIDENCE_ADDRESS_ACTION_KEY }
-    if (word === 'not_approved') return { link: 'support' }
+    // a closed account, like a refused one, reopens only through support
+    if (word === 'not_approved' || word === 'closed') return { link: 'support' }
     return {}
 }
 
@@ -110,7 +117,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const inReport = currency in report.bank.accounts || currency in report.local.accounts
         if (!inReport && unavailable?.[corridor]?.cause === 'residence-restricted') return null
         const entry = entryOf(report, currency)
-        const word = statusWord(entry)
+        const word = offeredStatusWord(entry)
         if (!word) return null
         // an approved currency keeps its word until the user sets up its account (correction of 27 Nov)
         if ((word === 'not_set_up' || word === 'available') && !locked)
@@ -131,7 +138,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
 
     const transfers = TRANSFER_CURRENCIES.flatMap((currency) => {
         const entry = entryOf(report, currency)
-        const word = statusWord(entry)
+        const word = offeredStatusWord(entry)
         if (!word) return []
         return [
             { corridor: corridorOf(currency), currency, word, ...(word === 'action_needed' && stepLink(word, entry)) },

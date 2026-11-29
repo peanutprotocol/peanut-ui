@@ -9,7 +9,7 @@ import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
 import {
     accountEntry,
     heldAccountWord,
-    statusWord,
+    offeredStatusWord,
     UNKNOWN_REPORT,
     type StatusWord,
 } from '@/features/kyc-features/report'
@@ -134,7 +134,7 @@ function VerificationDrawers() {
             case 'crypto':
                 return <CryptoDrawer open onClose={close} onDeposit={() => go(CRYPTO_DEPOSIT_HREF)} />
             case 'qr': {
-                const word = statusWord(report.qr)
+                const word = offeredStatusWord(report.qr)
                 if (lockedOut(word)) return afterIdCheck('qr')
                 return (
                     <QrPaymentsDrawer
@@ -147,7 +147,7 @@ function VerificationDrawers() {
                 )
             }
             case 'card': {
-                const word = statusWord(report.card)
+                const word = offeredStatusWord(report.card)
                 if (lockedOut(word)) return afterIdCheck('card')
                 return (
                     <CardDrawer
@@ -165,7 +165,7 @@ function VerificationDrawers() {
                 const feature = isTransfer(subject) ? 'local' : 'bank'
                 const entry = accountEntry(report, feature, subject)
                 const account = deposit.accounts[corridorOf(subject)]
-                const word = isHeld(account) ? heldAccountWord(account!.status, entry) : statusWord(entry)
+                const word = isHeld(account) ? heldAccountWord(account!.status, entry) : offeredStatusWord(entry)
                 if (lockedOut(word)) return afterIdCheck(subject)
                 if (!isAccountDrawerWord(word)) return null
                 return (

@@ -1,5 +1,5 @@
 import { MAIN_BANK_CURRENCIES, OTHER_BANK_CURRENCIES, TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
-import { accountEntry, statusWord, type StatusWord } from '@/features/kyc-features/report'
+import { accountEntry, offeredStatusWord, type StatusWord } from '@/features/kyc-features/report'
 import { idCheckLeftPartWay } from '@/features/kyc-features/reportFields'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import type { FeatureReport, IdentityVerification, NextAction, SignupIntents } from '@/types/capabilities'
@@ -69,7 +69,7 @@ const BANK_CURRENCIES: readonly string[] = [...MAIN_BANK_CURRENCIES, ...OTHER_BA
 
 function wordOf(report: FeatureReport, currency: string): AccountWord | null {
     const transfer = isTransfer(currency)
-    const word = statusWord(accountEntry(report, transfer ? 'local' : 'bank', currency))
+    const word = offeredStatusWord(accountEntry(report, transfer ? 'local' : 'bank', currency))
     return word ? { currency, transfer, word } : null
 }
 
@@ -139,7 +139,7 @@ export function firstPaymentCardWord(input: {
     identityVerified: boolean
 }): 'under_review' | 'not_approved' | null {
     if (!input.identityVerified || !input.intents?.card) return null
-    const word = statusWord(input.report.card)
+    const word = offeredStatusWord(input.report.card)
     return word === 'under_review' || word === 'not_approved' ? word : null
 }
 
@@ -172,7 +172,7 @@ export function activityStatusRows(input: { report: FeatureReport; identityVerif
               ]
             : []
     )
-    const cardWord = statusWord(input.report.card)
+    const cardWord = offeredStatusWord(input.report.card)
     return isWaitOrRefusal(cardWord) ? [...accounts, { kind: 'card', word: cardWord }] : accounts
 }
 

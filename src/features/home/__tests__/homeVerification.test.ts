@@ -166,8 +166,10 @@ describe('the First payment row (spec 6.1)', () => {
         firstPaymentCardWord({ report: report({ card }), intents, identityVerified })
 
     test('a declared card under review', () => {
-        expect(word({ state: 'pending' })).toBe('under_review')
         expect(word(IN_REVIEW)).toBe('under_review')
+    })
+    test('a card report not read yet keeps the default line', () => {
+        expect(word({ state: 'pending' })).toBeNull()
     })
     test('a declared card not approved', () => {
         expect(word(REFUSED)).toBe('not_approved')

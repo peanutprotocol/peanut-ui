@@ -174,7 +174,7 @@ export function isInReview(entry: FeatureReportEntry): boolean {
 }
 
 /**
- * The one vocabulary of the verification screens (TASK-25133, spec section 3): six words, as pills.
+ * The one vocabulary of a method or an account (TASK-25133, design.md "status words"), as pills.
  * Every screen that says where a feature or an account stands maps it through {@link statusWord}.
  */
 export const STATUS_WORDS = [
@@ -184,23 +184,27 @@ export const STATUS_WORDS = [
     'action_needed',
     'not_approved',
     'not_set_up',
+    'not_available',
+    'closed',
+    'paused',
 ] as const
 export type StatusWord = (typeof STATUS_WORDS)[number]
 
 /**
- * The word for an API feature entry, or null when the screens do not show it ({@link isOffered}).
- * An entry the identity check holds (`action: 'verify'`) is not set up yet: the "after the ID check"
- * drawer says why, so it never reads "Action needed".
+ * The word for an API feature entry, or null when the app has no answer (no entry, `pending`, a
+ * state a newer API added). An entry not offered where the user lives reads Not available
+ * ({@link isOffered}); Verification and its drawers leave that row out, and a list that keeps every
+ * account or method shows it. An entry the identity check holds (`action: 'verify'`) is not set up
+ * yet: the "after the ID check" drawer says why, so it never reads "Action needed".
  */
 export function statusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
-    if (!entry || !isOffered(entry)) return null
+    if (!entry) return null
+    if (!isOffered(entry)) return 'not_available'
     switch (entry.state) {
         case 'on':
             return 'available'
         case 'setting_up':
             return isInReview(entry) ? 'under_review' : 'getting_ready'
-        case 'pending':
-            return 'under_review'
         case 'action_required':
             return entry.action === VERIFY_ACTION ? 'not_set_up' : 'action_needed'
         case 'refused':
@@ -208,9 +212,18 @@ export function statusWord(entry: FeatureReportEntry | undefined): StatusWord | 
         case 'ready':
             return 'not_set_up'
         default:
-            // a state a newer API added: no word, rather than a guess (dev's capability-gate simulation)
+            // `pending` is "no answer yet"; a state a newer API added gets no word rather than a guess
             return null
     }
+}
+
+/**
+ * The word on Verification, its drawers, Home and the Add money picker, which leave out a row not
+ * offered where the user lives: {@link statusWord}, with Not available read as no row (null).
+ */
+export function offeredStatusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
+    const word = statusWord(entry)
+    return word === 'not_available' ? null : word
 }
 
 /**
@@ -223,8 +236,9 @@ export function heldAccountWord(status: DepositAccountStatus, entry: FeatureRepo
         case 'retiring':
             return 'available'
         case 'revoked':
+            return 'closed'
         case 'unavailable':
-            return 'not_approved'
+            return 'not_available'
         default: {
             const word = statusWord(entry)
             return word === 'action_needed' || word === 'under_review' || word === 'not_approved'
@@ -235,16 +249,17 @@ export function heldAccountWord(status: DepositAccountStatus, entry: FeatureRepo
 }
 
 /** A route's state read as a feature entry, so a route (the Pix key send) takes the same words. */
-const ROUTE_ENTRY_STATES: Record<CapabilityRoute['state'], FeatureReportEntry['state']> = {
+const ROUTE_ENTRY_STATES: Record<Exclude<CapabilityRoute['state'], 'paused'>, FeatureReportEntry['state']> = {
     ready: 'on',
     action_required: 'action_required',
     pending: 'setting_up',
-    paused: 'setting_up',
     refused: 'refused',
 }
 
 export function routeWord(route: Pick<CapabilityRoute, 'state' | 'action'> | undefined): StatusWord | null {
-    return route ? statusWord({ state: ROUTE_ENTRY_STATES[route.state], action: route.action }) : null
+    if (!route) return null
+    if (route.state === 'paused') return 'paused'
+    return statusWord({ state: ROUTE_ENTRY_STATES[route.state], action: route.action })
 }
 
 /** A refusal only a person can lift (`duplicate_account`, `imported_identity_rejected`). */
@@ -253,11 +268,13 @@ const SUPPORT_CASE_REASONS: ReadonlySet<string> = new Set(['duplicate_account', 
 export type EntryChip = 'active' | 'processing' | 'attention' | 'unlock' | 'notAvailable'
 
 /**
- * A Money settings chip for an entry, read from its {@link statusWord}. Attention is a step the user
- * takes, or a refusal they can do something about (a new identity check, a message to support); a
- * refusal with no way out is Not available.
+ * What a tap on a bank row does, read from its entry's {@link statusWord}; the row's pill is the word
+ * itself. Attention is a step the user takes, or a refusal they can do something about (a new identity
+ * check, a message to support); a refusal with no way out closes the row like one not offered. A
+ * report not read yet (`pending`) waits, as a row in progress does.
  */
 export function entryChip(entry: FeatureReportEntry): EntryChip {
+    if (entry.state === 'pending' && isOffered(entry)) return 'processing'
     switch (statusWord(entry)) {
         case 'available':
             return 'active'
@@ -270,7 +287,7 @@ export function entryChip(entry: FeatureReportEntry): EntryChip {
             return 'unlock'
         case 'not_approved':
             return entry.action || SUPPORT_CASE_REASONS.has(entry.reason ?? '') ? 'attention' : 'notAvailable'
-        case null:
+        default:
             return 'notAvailable'
     }
 }

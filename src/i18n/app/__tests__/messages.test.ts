@@ -76,6 +76,7 @@ const CONTEXT_DIVERGENT: Record<string, string> = {
     'Another Peanut user': SIGNUP_REDESIGN,
     'Turn on notifications': SIGNUP_REDESIGN,
     Clear: 'clear-field button vs. the invites graph filter (Borrar / Quitar)',
+    Closed: 'a request closed short of its goal vs. an account that was closed (Cerrado / Cerrada), design.md status words',
 }
 
 describe('deepMerge fallback', () => {

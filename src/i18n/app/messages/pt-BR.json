@@ -5654,7 +5654,9 @@
         "status": {
             "gettingReady": "Em preparação",
             "notApproved": "Não aprovado",
-            "notSetUp": "Não configurado"
+            "notSetUp": "Não configurado",
+            "closed": "Encerrada",
+            "paused": "Em pausa"
         },
         "drawers": {
             "accountName": "Conta em {currency}",
