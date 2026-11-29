@@ -17,7 +17,7 @@ type StepRow = { key: StepKey; label: `steps.${StepKey}`; state: StepTimelineSta
 /**
  * Loading, waiting for the review, or verified: one timeline of the four steps, its rows filled in as far as the
  * user got. Before the ID check the intro is Verify start (VerifyStartIntro), not this screen. A first-time
- * approval ends on IdVerifiedScreen; `verified` is a reverification's end.
+ * approval ends on the page after the ID check (`VerifiedPage`); `verified` is a reverification's end.
  */
 export type StepsPhase = 'loading' | 'review' | 'verified'
 

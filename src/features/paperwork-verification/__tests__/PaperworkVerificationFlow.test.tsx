@@ -24,7 +24,6 @@ import { updateUserById } from '@/app/actions/users'
 import { findKycDocumentPlan, getKycDocumentStatus, refreshKycIdentityStatus } from '@/app/actions/kyc-workflow'
 import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { PaperworkVerificationFlow } from '../PaperworkVerificationFlow'
-import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 import {
     PAPERWORK_VERIFICATION_PLAN_QUERY_KEY,
     PAPERWORK_VERIFICATION_QUESTIONS_QUERY_KEY,
@@ -34,9 +33,6 @@ const mockPush = jest.fn()
 const mockReplace = jest.fn()
 const mockExit = jest.fn()
 let mockAuthUserId = 'user-a'
-let mockCapabilities: unknown = undefined
-// null: the real follow-ups from the capabilities; a list: what the verified screen gets instead
-let mockFollowUps: unknown[] | null = null
 const mockFetchUser = jest.fn()
 jest.mock('@/utils/confetti', () => ({ confettiPresets: { success: jest.fn() } }))
 jest.mock('@/components/Setup/components/SetupLanguageSwitcher', () => ({ SetupLanguageSwitcher: () => null }))
@@ -63,19 +59,11 @@ jest.mock('@/app/actions/kyc-workflow', () => ({
 jest.mock('@/context/authContext', () => ({
     useOptionalAuth: () => ({ user: { user: { userId: mockAuthUserId } } }),
     useAuth: () => ({
-        user: { user: { userId: mockAuthUserId, username: 'tester' }, capabilities: mockCapabilities },
+        user: { user: { userId: mockAuthUserId, username: 'tester' } },
         userId: mockAuthUserId,
         fetchUser: (...args: unknown[]) => mockFetchUser(...args),
     }),
 }))
-jest.mock('@/features/paperwork-verification/followUps', () => {
-    const actual = jest.requireActual('@/features/paperwork-verification/followUps')
-    return {
-        ...actual,
-        verifiedFollowUps: (...args: Parameters<typeof actual.verifiedFollowUps>) =>
-            mockFollowUps ?? actual.verifiedFollowUps(...args),
-    }
-})
 jest.mock('@/hooks/useWebSocket', () => ({ useWebSocket: jest.fn() }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => mockExit }))
 jest.mock('@/hooks/useSumsubKycFlow', () => ({ useSumsubKycFlow: jest.fn() }))
@@ -270,7 +258,6 @@ const mockStartAction = jest.fn()
 
 beforeEach(() => {
     mockFetchUser.mockReset()
-    mockFollowUps = null
     window.sessionStorage.clear()
     mockAuthUserId = 'user-a'
     jest.clearAllMocks()
@@ -1020,7 +1007,8 @@ describe('PaperworkVerificationFlow', () => {
         expect(mockReplace).toHaveBeenCalledWith('/home')
     })
 
-    // add-money proposal rule 1: a self-started check ends on the verified page, a task-started one returns to its task
+    // TASK-25133: every first-time approval ends on the page after the ID check; one opened from a task with a
+    // returnTo (the card's funding step) carries it, so the page goes back there
     describe('where an approval lands', () => {
         const approveAfterPassport = async () => {
             mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
@@ -1052,11 +1040,11 @@ describe('PaperworkVerificationFlow', () => {
             await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
         })
 
-        it('task-started (the card): keeps the verified step that returns to the task', async () => {
+        it('task-started (the card): the same page', async () => {
             markVerifySource('card')
             await approveAfterPassport()
-            expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
-            expect(mockReplace).not.toHaveBeenCalledWith('/verified')
+            await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
+            expect(posthog.capture).toHaveBeenCalledWith('kyc_paperwork_verified_viewed', expect.anything())
         })
     })
 
@@ -1091,9 +1079,11 @@ describe('PaperworkVerificationFlow', () => {
                 const { useWebSocket } = jest.requireMock('@/hooks/useWebSocket') as { useWebSocket: jest.Mock }
                 const { onSumsubKycStatusUpdate } = useWebSocket.mock.calls.at(-1)[0]
                 act(() => onSumsubKycStatusUpdate('APPROVED'))
-                const destination = () =>
-                    proof ? screen.findByText('Add a proof of address') : screen.findByTestId('verify-verified')
-                expect(await destination()).toBeInTheDocument()
+                const destination = async () => {
+                    if (proof) expect(await screen.findByText('Add a proof of address')).toBeInTheDocument()
+                    else await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
+                }
+                await destination()
 
                 mockRefresh.mockResolvedValue('PENDING')
                 const sdkComplete = await screen.findByText('sumsub-submit')
@@ -1101,7 +1091,7 @@ describe('PaperworkVerificationFlow', () => {
                     fireEvent.click(sdkComplete)
                 })
 
-                expect(await destination()).toBeInTheDocument()
+                await destination()
                 expect(screen.queryByTestId('verify-review-home')).not.toBeInTheDocument()
             }
         )
@@ -1473,27 +1463,17 @@ describe('PaperworkVerificationFlow', () => {
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'))
     })
 
-    it('an approved user lands on "Your ID is verified", or on the proof-of-address suggestion', async () => {
+    it('an approved user lands on the page after the ID check, or on the proof-of-address suggestion', async () => {
         mockStatus.mockResolvedValue('APPROVED')
         // approved, so every question was answered before the ID check
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         const { unmount } = renderFlow()
-        const page = await screen.findByTestId('verify-verified')
-        expect(within(page).getByRole('heading', { name: 'Your ID is verified' })).toBeInTheDocument()
-        expect(page).toHaveTextContent('Verified')
-        // the steps are behind the user: no timeline, and nothing that names a review or an unlock
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
+        // the steps are behind the user: no timeline
         expect(screen.queryByTestId('verify-steps')).not.toBeInTheDocument()
-        expect(page).not.toHaveTextContent(/secure review|Unlock eligible/)
-        expect(await within(page).findByTestId('add-money-method-crypto')).toBeInTheDocument()
-        fireEvent.click(screen.getByTestId('verify-verified-later'))
-        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'))
         expect(mockPush).not.toHaveBeenCalled()
-        // the funnels read this event and the screen id
+        // the funnels read this event
         expect(posthog.capture).toHaveBeenCalledWith('kyc_paperwork_verified_viewed', expect.anything())
-        expect(posthog.capture).toHaveBeenCalledWith(
-            'control_used',
-            expect.objectContaining({ screen_id: 'id-confirmed', control: 'later', action: 'tap' })
-        )
         unmount()
 
         mockPlan.mockResolvedValue({ ...plan, proofOfAddress: 'suggested', proofOfAddressReason: 'id_abroad' })
@@ -1502,104 +1482,27 @@ describe('PaperworkVerificationFlow', () => {
         expect(screen.getByText(/^Your ID isn’t from/)).toBeInTheDocument()
     })
 
-    describe('a verified user with a step left (a card proof of address)', () => {
-        const cardAddress = { label: 'cardAddress', note: 'home.pendingTasks.cardAddressDescription', href: '/card' }
-        beforeEach(() => {
-            mockFollowUps = [cardAddress]
-            mockStatus.mockResolvedValue('APPROVED')
-            mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
-        })
-        afterEach(() => {
-            mockFollowUps = null
-        })
-
-        it('lists the step above the ways to add money and goes to it without returnTo', async () => {
-            renderFlow('')
-            const step = await screen.findByTestId('verify-follow-up-cardAddress')
-            expect(step).toHaveTextContent('Add a proof of address')
-            expect(step).toHaveTextContent('Our card partner needs a proof of address to finish your application.')
-            fireEvent.click(step)
-            expect(mockPush).toHaveBeenCalledWith('/card')
-        })
-
-        // TASK-25133 (spec 9.4 default): a bank document is the bank row's Action needed, not a row of its own
-        it('leaves a bank document and the bank check to the bank row, and keeps the bank terms', async () => {
-            mockFollowUps = [
-                cardAddress,
-                { label: 'bankDocument', note: 'kyc.setup.documentDescription', href: '/home' },
-                { label: 'bankCheck', note: 'home.pendingTasks.verifyDescription', href: '/home' },
-                { label: 'bankTerms', note: 'home.pendingTasks.tosDescription', href: '/home' },
-            ]
-            renderFlow('')
-            expect(await screen.findByTestId('verify-follow-up-cardAddress')).toBeInTheDocument()
-            expect(screen.getByTestId('verify-follow-up-bankTerms')).toBeInTheDocument()
-            expect(screen.queryByTestId('verify-follow-up-bankDocument')).not.toBeInTheDocument()
-            expect(screen.queryByTestId('verify-follow-up-bankCheck')).not.toBeInTheDocument()
-        })
-
-        it('with returnTo, lists no step it will not lead to and Maybe later goes back to the opener', async () => {
-            renderFlow('', undefined, undefined, '/card?card_step=funding')
-            expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
-            expect(screen.queryByTestId('verify-follow-up-cardAddress')).not.toBeInTheDocument()
-            fireEvent.click(screen.getByTestId('verify-verified-later'))
-            await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/card?card_step=funding'))
-            expect(mockPush).not.toHaveBeenCalled()
-        })
+    it('an approval opened from the card step hands the page its way back', async () => {
+        mockStatus.mockResolvedValue('APPROVED')
+        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
+        renderFlow('', undefined, undefined, '/card?card_step=funding')
+        await waitFor(() =>
+            expect(mockReplace).toHaveBeenCalledWith('/verified?returnTo=%2Fcard%3Fcard_step%3Dfunding')
+        )
     })
 
     it('a session that changes while the user is read again does not leave for returnTo', async () => {
         let finishRead: () => void = () => undefined
         mockFetchUser.mockImplementationOnce(() => new Promise<void>((resolve) => (finishRead = resolve)))
-        mockStatus.mockResolvedValue('APPROVED')
+        mockStatus.mockResolvedValue('IN_REVIEW')
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         renderFlow('', undefined, undefined, '/card?card_step=funding')
-        fireEvent.click(await screen.findByTestId('verify-verified-later'))
+        fireEvent.click(await screen.findByTestId('verify-review-home'))
         // another account signs in during the read
         mockAuthUserId = 'user-b'
         setAuthToken(`x.${btoa(JSON.stringify({ userId: 'user-b' }))}.y`)
         await act(async () => finishRead())
         expect(mockReplace).not.toHaveBeenCalledWith('/card?card_step=funding')
-    })
-
-    // TASK-24968: Bridge refused the bank accounts for good; the verified screen must say so. Since TASK-25133
-    // the bank row says it with its pill, and its tap opens the Accounts drawer with Contact support.
-    it('a verified user whose bank accounts Bridge refused sees the bank row Not approved', async () => {
-        const support = {
-            key: 'contact-support:bridge-duplicate',
-            kind: 'contact-support',
-            purpose: 'bridge-duplicate-review',
-        } as const
-        const reason = { code: 'duplicate_customer_detected', userMessage: 'Linked to another account' }
-        mockCapabilities = withFeatureReport({
-            rails: [
-                {
-                    id: 'bridge.ach_us',
-                    provider: 'bridge',
-                    method: 'ACH_US',
-                    channel: 'bank',
-                    country: 'US',
-                    currency: 'USD',
-                    status: 'blocked',
-                    reason,
-                    blockingActions: [support.key],
-                    resolved: { status: 'blocked', blocking: { ...reason, selfHealable: false }, nextAction: support },
-                },
-            ],
-            nextActions: [support],
-        })
-        mockStatus.mockResolvedValue('APPROVED')
-        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
-        try {
-            renderFlow()
-            const page = await screen.findByTestId('verify-verified')
-            const bank = await within(page).findByTestId('add-money-method-bank')
-            expect(bank).toHaveTextContent('US dollar account')
-            expect(bank).toHaveTextContent('Not approved')
-            // one place says it: no notice of its own above the rows
-            expect(page).not.toHaveTextContent(/already linked to another Peanut account/)
-        } finally {
-            mockCapabilities = undefined
-        }
     })
 
     // A temporary protection sheet is the residence's own, so "your ID isn't from here" would be wrong.
@@ -1627,7 +1530,7 @@ describe('PaperworkVerificationFlow', () => {
         expect(mockStartAction).toHaveBeenCalledWith('supplement:bridge')
         fireEvent.click(screen.getByTestId('verify-poa-skip'))
         expect(skipProofOfAddress).toHaveBeenCalledTimes(1)
-        expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
         expect(mockPush).not.toHaveBeenCalled()
     })
 })

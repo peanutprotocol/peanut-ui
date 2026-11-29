@@ -169,6 +169,26 @@ describe('a local transfer row', () => {
     })
 })
 
+// the page after the ID check: an "Action needed" row starts its step at once, not the drawer before it
+it('starts the step of an "Action needed" row when the caller takes it, and opens nothing else', () => {
+    const onStep = jest.fn()
+    mockRows = {
+        bank: { kind: 'status', word: 'action_needed', usd: true },
+        ars: { word: 'action_needed', beforeIdCheck: false },
+        pix: AVAILABLE,
+    }
+    renderWithIntl(
+        <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+            <AddMoneyMethodList returnTo="/verified" onStep={onStep} />
+        </NuqsTestingAdapter>
+    )
+    fireEvent.click(row('bank'))
+    fireEvent.click(row('ars'))
+    expect(onStep.mock.calls).toEqual([['bank'], ['ARS']])
+    expect(urlUpdates).toEqual([])
+    expect(mockPush).not.toHaveBeenCalled()
+})
+
 it('shows Crypto with no second line and no pill', () => {
     render()
     expect(row('crypto').textContent).toBe('Crypto')
