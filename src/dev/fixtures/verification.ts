@@ -308,17 +308,59 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
  * available (design.md "rows the user cannot act on").
  */
 export const VERIFICATION_HUB_FIXTURES: Record<string, Fixture> = {
-    'verification-hub-not-available': {
-        route: '/add-money?method=bank',
-        about: 'The bank hub with USD held and Available; MXN, ARS and BRL are not offered here and read Not available.',
-        responses: responses({
+    'verification-hub-not-available': (() => {
+        const base = responses({
             residence: 'DE',
             bank: { USD: ON, MXN: { state: 'ready', offered: false } },
             held: [usdAccount],
-        }),
-        completeResponses: ['GET /users/kyc/details'],
-        capture: { expectSelector: '[data-testid="other-ways"]' },
-    },
+        })
+        const me = base['GET /users/me'] as { capabilities: Record<string, unknown> }
+        const rail = (method: string, country: string, currency: string) => ({
+            id: `bridge.${method.toLowerCase()}`,
+            provider: 'bridge',
+            method,
+            channel: 'bank',
+            country,
+            currency,
+            status: 'enabled',
+        })
+        return {
+            route: '/add-money?method=bank',
+            about: 'The bank hub with USD held and Available; MXN, ARS and BRL are not offered here and read Not available.',
+            responses: {
+                ...base,
+                // the hub lists a corridor the backend answered for: the rails, and MXN withheld for the residence
+                'GET /users/me': {
+                    ...me,
+                    capabilities: {
+                        ...me.capabilities,
+                        rails: [
+                            rail('ACH_US', 'US', 'USD'),
+                            rail('SEPA_EU', 'EU', 'EUR'),
+                            rail('FASTER_PAYMENTS_GB', 'GB', 'GBP'),
+                        ],
+                    },
+                },
+                'GET /users/deposit-accounts': {
+                    depositAccounts: [usdAccount],
+                    claimable: [],
+                    unavailable: [
+                        {
+                            railId: 'bridge.spei_mx',
+                            method: 'SPEI_MX',
+                            country: 'MX',
+                            currency: 'MXN',
+                            reason: 'not-offered',
+                            cause: 'residence-restricted',
+                        },
+                    ],
+                    accountLimit: 2,
+                },
+            },
+            completeResponses: ['GET /users/kyc/details'],
+            capture: { expectSelector: '[data-testid="other-ways"]' },
+        }
+    })(),
 }
 
 /** The Verification screen in each of the mock's 16 cases, named `verification-<case>`. */
