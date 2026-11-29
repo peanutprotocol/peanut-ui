@@ -1,6 +1,6 @@
 /**
- * A held account that was closed opens its own drawer: the Closed pill, the sentence that tells the user to stop
- * sharing the details, and "Contact support" (design.md, a method or an account).
+ * A held account that was closed opens its own drawer: the Closed pill and "Contact support" (design.md, a method or
+ * an account).
  */
 import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -13,7 +13,7 @@ it('accepts a closed account', () => {
     expect(isAccountDrawerWord('closed')).toBe(true)
 })
 
-it('a closed account says so and offers Contact support', () => {
+it('a closed account reads Closed and offers Contact support', () => {
     const onContactSupport = jest.fn()
     renderWithIntl(
         <AccountDrawer
@@ -30,7 +30,6 @@ it('a closed account says so and offers Contact support', () => {
     )
     const drawer = screen.getByTestId('verification-account-drawer')
     expect(drawer).toHaveTextContent(messages.verification.status.closed)
-    expect(drawer).toHaveTextContent(messages.depositAccounts.details.revokedBody)
     expect(screen.queryByText(messages.verification.drawers.otherWays)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: messages.common.contactSupport }))
     expect(onContactSupport).toHaveBeenCalled()

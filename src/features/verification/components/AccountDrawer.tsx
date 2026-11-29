@@ -61,7 +61,8 @@ export function AccountDrawer({
         under_review: `${t('reviewing')} ${t('nothingToDo')}`,
         action_needed: addressStep ? t('proofOfAddressBody') : null,
         not_approved: t('refusedBody'),
-        closed: tRoot('depositAccounts.details.revokedBody'),
+        // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
+        closed: null,
     }[word]
 
     return (
