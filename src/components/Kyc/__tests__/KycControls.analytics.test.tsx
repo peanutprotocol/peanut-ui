@@ -514,7 +514,7 @@ it.each([
 
 it('records supplement not-now and dismissal', () => {
     renderWithIntl(<KycVerificationInProgressModal isOpen phase="supplement" onClose={close} />)
-    tap('Do this later')
+    tap('Not now')
     tap('modal-dismiss')
     expectControls(
         [

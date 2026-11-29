@@ -3901,7 +3901,7 @@
             "proofOfAddressTitle": "Adicione um comprovante de endereço",
             "proofOfAddressDescription": "Sua identidade está verificada. Para abrir suas contas bancárias, nosso parceiro de pagamentos também precisa de um comprovante de endereço, como um extrato bancário ou uma conta de consumo recente.",
             "proofOfAddressCta": "Adicionar comprovante de endereço",
-            "later": "Fazer isso depois",
+            "later": "Agora não",
             "uncollectable": "{feature}: não conseguimos terminar de configurar isso pelo app. Fale com o suporte e concluímos para você.",
             "identityDocumentInsufficient": "{feature}: isso exige um documento de identidade diferente do que você usou na verificação.",
             "unavailable": "{feature}: este recurso não está disponível com a verificação atual.",
