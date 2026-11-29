@@ -178,7 +178,9 @@ function VerificationDrawers() {
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         onStep={() => step(subject)}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
-                        onContactSupport={() => support(`${subject} account not approved`)}
+                        onContactSupport={() =>
+                            support(`${subject} account ${word === 'closed' ? 'closed' : 'not approved'}`)
+                        }
                     />
                 )
             }
@@ -211,7 +213,7 @@ function VerificationDrawers() {
                         onLink={(link, row) => {
                             if (link === 'set-up') go(CLAIM_HREF(row.corridor))
                             else if (link === 'step') step(row.currency)
-                            else support(`${row.currency} account not approved`)
+                            else support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onLimits={() => go(LIMITS_HREF)}

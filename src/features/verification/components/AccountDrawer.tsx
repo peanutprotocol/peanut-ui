@@ -11,14 +11,23 @@ import { useTranslations } from 'next-intl'
 import { DrawerStatusHeader } from './DrawerStatusHeader'
 
 /** The words the one-account drawer has a body for (spec 5.2); the others open their own screens. */
-export type AccountDrawerWord = Extract<StatusWord, 'getting_ready' | 'under_review' | 'action_needed' | 'not_approved'>
+export type AccountDrawerWord = Extract<
+    StatusWord,
+    'getting_ready' | 'under_review' | 'action_needed' | 'not_approved' | 'closed'
+>
 
 export function isAccountDrawerWord(word: StatusWord | null): word is AccountDrawerWord {
-    return word === 'getting_ready' || word === 'under_review' || word === 'action_needed' || word === 'not_approved'
+    return (
+        word === 'getting_ready' ||
+        word === 'under_review' ||
+        word === 'action_needed' ||
+        word === 'not_approved' ||
+        word === 'closed'
+    )
 }
 
 /**
- * One account that waits, asks for a step, or was refused (spec 5.2). Copy says "our provider"; the
+ * One account that waits, asks for a step, was refused or was closed (spec 5.2). Copy says "our provider"; the
  * provider's name is the one detail line, with its (?) sheet.
  */
 export function AccountDrawer({
@@ -52,6 +61,7 @@ export function AccountDrawer({
         under_review: `${t('reviewing')} ${t('nothingToDo')}`,
         action_needed: addressStep ? t('proofOfAddressBody') : null,
         not_approved: t('refusedBody'),
+        closed: tRoot('depositAccounts.details.revokedBody'),
     }[word]
 
     return (
@@ -77,7 +87,7 @@ export function AccountDrawer({
                                 <LinkButton onClick={onClose}>{t('notNow')}</LinkButton>
                             </div>
                         </>
-                    ) : word === 'not_approved' ? (
+                    ) : word === 'not_approved' || word === 'closed' ? (
                         <>
                             <Button variant="primary" className="w-full" onClick={onContactSupport}>
                                 {tCommon('contactSupport')}
