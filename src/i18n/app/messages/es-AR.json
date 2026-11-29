@@ -1247,6 +1247,7 @@
         "methods": {
             "moreWays": "Más formas de agregar dinero",
             "pixDetails": "Escaneá o copiá el código",
+            "cryptoDetails": "Desde billeteras o exchanges",
             "openAccount": "Abrir una cuenta bancaria",
             "cryptoDescription": "Depositá desde una billetera o exchange",
             "pix": "Pix",

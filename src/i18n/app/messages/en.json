@@ -2287,6 +2287,7 @@
             "moreWays": "More ways to add money",
             "pixDetails": "Scan or copy code",
             "arsDetails": "Mercado Pago or your bank",
+            "cryptoDetails": "From wallets or exchanges",
             "openAccount": "Open a bank account",
             "crypto": "Crypto",
             "cryptoDescription": "Deposit from a wallet or exchange",
