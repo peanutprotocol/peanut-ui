@@ -35,7 +35,7 @@ interface RuleMatch {
 }
 
 function matchHomeWhimsy(input: StuckDecisionInput): RuleMatch | null {
-    return input.activeIdleMs >= HOME_IDLE_WAVE_MS
+    return input.whimsyLatched || input.activeIdleMs >= HOME_IDLE_WAVE_MS
         ? { surface: 'home_wave', mode: 'whimsy', reason: 'home_idle_wave' }
         : null
 }

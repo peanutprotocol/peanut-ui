@@ -74,6 +74,8 @@ export interface StuckDecisionInput {
     balanceUsd: number | null
     hasSpent: boolean
     demoSurface: StuckSurface | null
+    /** True once `home_wave` has started entering on the current route so a minor touch/scroll does not unmount it mid-wave. */
+    whimsyLatched?: boolean
 }
 
 export type StuckSuppressionReason =

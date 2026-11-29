@@ -18,6 +18,7 @@ import { noteStuckAnalyticsEvent } from '../signalTap'
 let mockPathname = '/verify'
 let mockFlagEnabled = false
 let mockOptedOut = false
+let mockReducedMotion = true
 const mockOpenSupportWithMessage = jest.fn()
 
 jest.mock('next/navigation', () => ({
@@ -41,7 +42,7 @@ jest.mock('framer-motion', () => {
     }: Record<string, unknown>) => rest
     return {
         AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-        useReducedMotion: () => true,
+        useReducedMotion: () => mockReducedMotion,
         motion: {
             aside: ({ children, ...props }: Record<string, unknown>) => (
                 <aside {...stripMotionProps(props)}>{children as React.ReactNode}</aside>
@@ -127,6 +128,7 @@ describe('StuckBuddyHost invariants', () => {
         mockPathname = '/verify'
         mockFlagEnabled = false
         mockOptedOut = false
+        mockReducedMotion = true
     })
 
     it('logs control-arm stuck_buddy_eligible and checkpoint without rendering UI or writing localStorage when flag is off', () => {
@@ -241,5 +243,27 @@ describe('StuckBuddyHost invariants', () => {
         expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
             'Bug report (Payment failed) on /card: Failed on https://peanut.me/claim'
         )
+    })
+
+    it('keeps home_wave mounted when user touchmove/scroll resets activeIdleMs after entry', () => {
+        mockFlagEnabled = true
+        mockPathname = '/home'
+        mockReducedMotion = false
+        renderHost()
+
+        const t0 = getStuckRuntimeSnapshot().lastTickAt
+        act(() => {
+            evaluateIdleTick(t0 + 30_000)
+            evaluateIdleTick(t0 + 60_000)
+        })
+        expect(screen.getByTestId('peanut-buddy-whimsy')).toBeTruthy()
+
+        // Moving thumb or scrolling resets activeIdleMs to 0; cameo must stay latched through its wave.
+        act(() => {
+            window.dispatchEvent(new Event('touchmove'))
+            evaluateIdleTick(t0 + 65_000)
+        })
+        expect(getStuckRuntimeSnapshot().activeIdleMs).toBeLessThan(60_000)
+        expect(screen.getByTestId('peanut-buddy-whimsy')).toBeTruthy()
     })
 })

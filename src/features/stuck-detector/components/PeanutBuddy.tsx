@@ -8,7 +8,7 @@ import { twMerge } from '@/utils/tw'
 import type { StuckBuddyPose } from '../types'
 import { PeanutBuddyMascot } from './PeanutBuddyMascot'
 
-export const WHIMSY_WAVE_MS = 3_800
+export const WHIMSY_WAVE_MS = 9_000
 export const WHIMSY_EXIT_SLIDE_MS = 680
 export const LOAD_FALLBACK_MS = 1_500
 
@@ -22,7 +22,7 @@ interface PeanutBuddyProps {
     clearance: 'bottom-nav' | 'footer' | 'setup-footer'
     /**
      * Playful Home-idle cameo mode (no speech bubble): Peanut walks in, does a friendly Disney
-     * hop-wave for ~3.8s, and walks cheerfully back off the right edge unless tapped.
+     * hop-wave for ~9s, and walks cheerfully back off the right edge unless tapped.
      */
     whimsy?: boolean
     /** Fired once when the helper actually lands and becomes interactive (for impression capping & telemetry). */
