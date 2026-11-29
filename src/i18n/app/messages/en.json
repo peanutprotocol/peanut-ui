@@ -3385,9 +3385,6 @@
         "doesntStoreDocumentsPeriod": "Peanut doesn't store any of your documents.",
         "verified": "Verified",
         "actionNeeded": "Action needed",
-        "statusProcessing": "Processing",
-        "statusFailed": "Failed",
-        "statusUnknown": "Unknown",
         "verifiedOn": "Verified on",
         "pointsEarned": "Points earned",
         "starAlt": "star",
@@ -4223,23 +4220,13 @@
             },
             "review": {
                 "description": "The documents are in review. Nothing to do for now.",
-                "cta": "Go to Home",
-                "photos": "Photos received",
-                "reading": "Reading your ID and selfie",
-                "settingUp": "Setting up your {features}",
-                "unlocking": "Unlocking payments"
+                "cta": "Go to Home"
             },
             "failed": {
                 "title": "We need another look at your ID",
                 "terminalTitle": "We couldn’t verify your ID",
                 "cta": "Go to Home",
                 "retry": "Try again"
-            },
-            "verified": {
-                "title": "Your ID is verified",
-                "description": "We’re setting up your {features}. It usually takes a few minutes, and we’ll let you know when everything is ready.",
-                "cta": "Go to Home",
-                "descriptionQrOnly": "You can start using Peanut."
             },
             "poa": {
                 "title": "Add a proof of address",

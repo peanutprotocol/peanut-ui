@@ -3385,9 +3385,6 @@
         "doesntStoreDocumentsPeriod": "Peanut no guarda ninguno de tus documentos.",
         "verified": "Verificado",
         "actionNeeded": "Acción requerida",
-        "statusProcessing": "En proceso",
-        "statusFailed": "Fallida",
-        "statusUnknown": "Desconocido",
         "verifiedOn": "Verificado el",
         "pointsEarned": "Puntos ganados",
         "starAlt": "estrella",
@@ -4223,23 +4220,13 @@
             },
             "review": {
                 "description": "Los documentos están en revisión. Por ahora no hay nada que hacer.",
-                "cta": "Ir al inicio",
-                "photos": "Fotos recibidas",
-                "reading": "Leyendo tu documento y tu selfie",
-                "settingUp": "Configurando {features}",
-                "unlocking": "Desbloqueando pagos"
+                "cta": "Ir al inicio"
             },
             "failed": {
                 "title": "Necesitamos revisar tu documento otra vez",
                 "terminalTitle": "No pudimos verificar tu documento",
                 "cta": "Ir al inicio",
                 "retry": "Intentar de nuevo"
-            },
-            "verified": {
-                "title": "Tu identidad está verificada",
-                "description": "Estamos configurando {features}. Suele tardar unos minutos y te avisaremos cuando todo esté listo.",
-                "cta": "Ir al inicio",
-                "descriptionQrOnly": "Ya puedes empezar a usar Peanut."
             },
             "poa": {
                 "title": "Agrega un comprobante de domicilio",

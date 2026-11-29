@@ -1917,10 +1917,6 @@
                     "bankCheck": "Completá la verificación de transferencias bancarias"
                 }
             },
-            "verified": {
-                "description": "Estamos configurando {features}. Suele tardar unos minutos y te vamos a avisar cuando todo esté listo.",
-                "descriptionQrOnly": "Ya podés empezar a usar Peanut."
-            },
             "documentList": {
                 "description": "Elegí uno para empezar la verificación. Le vas a sacar fotos y te vas a sacar una selfie.",
                 "issuedByWithProof": "Emitido en {country}. También vas a agregar un comprobante de domicilio.",
