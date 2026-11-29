@@ -207,6 +207,9 @@ export function statusWord(entry: FeatureReportEntry | undefined): StatusWord | 
             return 'not_approved'
         case 'ready':
             return 'not_set_up'
+        default:
+            // a state a newer API added: no word, rather than a guess (dev's capability-gate simulation)
+            return null
     }
 }
 
