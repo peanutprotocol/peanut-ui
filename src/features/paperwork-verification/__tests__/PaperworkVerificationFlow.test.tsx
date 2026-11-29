@@ -1482,6 +1482,16 @@ describe('PaperworkVerificationFlow', () => {
         expect(screen.getByText(/^Your ID isn’t from/)).toBeInTheDocument()
     })
 
+    it('a check started again from a feature ends on the verified step, which goes back to that feature', async () => {
+        mockStatus.mockResolvedValue('APPROVED')
+        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
+        renderFlow('?returnToFeature=1')
+        fireEvent.click(await screen.findByTestId('verify-verified-payments'))
+        await waitFor(() => expect(mockExit).toHaveBeenCalled())
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
+        expect(posthog.capture).toHaveBeenCalledWith('kyc_paperwork_verified_viewed', expect.anything())
+    })
+
     it('an approval opened from the card step hands the page its way back', async () => {
         mockStatus.mockResolvedValue('APPROVED')
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))

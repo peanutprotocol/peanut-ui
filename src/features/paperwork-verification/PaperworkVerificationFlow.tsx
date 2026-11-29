@@ -645,6 +645,9 @@ function PaperworkVerificationSteps({
     // First-time completion (submitted or verified) goes back where the check was opened from, when
     // that place passed a safe returnTo (the card step does); without one it ends as before.
     const firstTimeReturn = candidate ? null : safeReverificationReturnTo(returnTo)
+    // a check started again from a feature (a replacement document) keeps the verified step, which goes back to
+    // that feature, as on dev; it never passes through the page after the ID check
+    const backToFeature = !candidate && !firstTimeReturn && returnToFeature === '1'
     const linkedQuestion = useRef(stepParam)
     const enterLastPage = useRef<PaperworkVerificationStepId | undefined>(undefined)
     // A replacement hands off before its submission webhook necessarily arrives.
@@ -1245,6 +1248,7 @@ function PaperworkVerificationSteps({
                 }
                 if (fresh) setPlan(fresh)
                 if (fresh?.proofOfAddress === 'suggested') void stepper.goTo('address-proof')
+                else if (backToFeature) void stepper.goTo('verified')
                 else toVerifiedPage()
             }
         )
@@ -1292,7 +1296,7 @@ function PaperworkVerificationSteps({
         if (step === 'review') track(ANALYTICS_EVENTS.KYC_PV_REVIEW_VIEWED, { status: status ?? null })
         // a first-time check opened already approved hands over to the page after the ID check
         if (step === 'verified') {
-            if (candidate) track(ANALYTICS_EVENTS.KYC_PV_VERIFIED_VIEWED)
+            if (candidate || backToFeature) track(ANALYTICS_EVENTS.KYC_PV_VERIFIED_VIEWED)
             else toVerifiedPage()
         }
         if (step === 'address-proof') track(ANALYTICS_EVENTS.KYC_PV_POA_VIEWED)
@@ -1443,15 +1447,16 @@ function PaperworkVerificationSteps({
             />
         )
     } else if (step === 'verified') {
-        screen = candidate ? (
-            <StepsScreen
-                phase="verified"
-                hasQuestions={questionIds.length > 0}
-                cta={t('continue')}
-                onBack={finish}
-                onContinue={completeCandidate}
-            />
-        ) : null
+        screen =
+            candidate || backToFeature ? (
+                <StepsScreen
+                    phase="verified"
+                    hasQuestions={questionIds.length > 0}
+                    cta={t('continue')}
+                    onBack={finish}
+                    onContinue={candidate ? completeCandidate : finish}
+                />
+            ) : null
     } else if (step === 'address-proof') {
         screen = (
             <ProofOfAddressStep
@@ -1463,7 +1468,8 @@ function PaperworkVerificationSteps({
                             ? ANALYTICS_EVENTS.KYC_PV_POA_SKIPPED
                             : ANALYTICS_EVENTS.KYC_PV_POA_UPLOADED
                     )
-                    toVerifiedPage()
+                    if (backToFeature) void stepper.goTo('verified')
+                    else toVerifiedPage()
                 }}
                 onUploadStarted={() => track(ANALYTICS_EVENTS.KYC_PV_POA_UPLOAD_STARTED)}
             />
