@@ -499,7 +499,8 @@ describe('ActivationCTAs — the checklist learns how the user said they would p
 describe('ActivationCTAs — the checklist rows read the verification states (spec 6.1)', () => {
     const report = (bank: object) => ({
         qr: { state: 'on' },
-        card: { state: 'pending' },
+        // the card issuer reviews it; a `pending` report is "no answer yet" and has no word
+        card: { state: 'setting_up', inReview: true },
         local: { state: 'refused', reason: 'local_residence_unsupported', offered: false, accounts: {} },
         bank: { state: 'action_required', accounts: bank },
     })
