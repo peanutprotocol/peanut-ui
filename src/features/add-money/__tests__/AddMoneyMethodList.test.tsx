@@ -34,10 +34,10 @@ beforeEach(() => {
     mockStandingEnabled = true
 })
 
-const render = (returnTo: string | null = '/add-money') =>
+const render = (returnTo = '/add-money', bankReturnTo?: string | null) =>
     renderWithIntl(
         <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
-            <AddMoneyMethodList returnTo={returnTo} />
+            <AddMoneyMethodList returnTo={returnTo} bankReturnTo={bankReturnTo} />
         </NuqsTestingAdapter>
     )
 const row = (key: string) => screen.getByTestId(`add-money-method-${key}`)
@@ -174,9 +174,9 @@ it('shows Crypto with no second line and no pill', () => {
     expect(row('crypto').textContent).toBe('Crypto')
 })
 
-it('opens each row with no returnTo when the caller has no origin (Home)', () => {
+it('opens the bank hub with no returnTo when the caller has no origin (Home)', () => {
     mockRows = { ...mockRows, bank: { kind: 'works', currencies: ['USD'] } }
-    render(null)
+    render('/home', null)
     fireEvent.click(row('bank'))
     expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank')
 })
