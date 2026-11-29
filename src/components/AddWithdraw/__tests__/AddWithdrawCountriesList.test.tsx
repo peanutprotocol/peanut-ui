@@ -502,8 +502,8 @@ describe('AddWithdrawCountriesList — crypto is offered once per flow', () => {
 })
 
 /**
- * When the BRL-via-PIX onramp degrades, the Pix option gets flagged "under
- * maintenance" (config: pixBrazilOnrampMaintenance) — warn-only: it stays
+ * When the BRL-via-PIX onramp degrades, the Pix option reads "Paused"
+ * (config: pixBrazilOnrampMaintenance) — warn-only: it stays
  * visible and clickable.
  */
 describe('AddWithdrawCountriesList — PIX onramp maintenance tag', () => {
@@ -522,13 +522,13 @@ describe('AddWithdrawCountriesList — PIX onramp maintenance tag', () => {
         killSwitches.pixBrazilOnrampMaintenance = originalPixMaintenance
     })
 
-    it('tags the Pix option "Maintenance" but keeps it clickable (warn-only)', () => {
+    it('tags the Pix option "Paused" but keeps it clickable (warn-only)', () => {
         killSwitches.pixBrazilOnrampMaintenance = true
 
         render(<AddWithdrawCountriesList flow="add" />)
 
         const pixCard = screen.getByTestId('method-pix')
-        expect(within(pixCard).getByText('Maintenance')).toBeInTheDocument()
+        expect(within(pixCard).getByText('Paused')).toBeInTheDocument()
 
         // warn-only: still navigates into the deposit flow
         fireEvent.click(pixCard)
@@ -540,8 +540,8 @@ describe('AddWithdrawCountriesList — PIX onramp maintenance tag', () => {
 
         render(<AddWithdrawCountriesList flow="add" />)
 
-        expect(within(screen.getByTestId('method-pix')).queryByText('Maintenance')).toBeNull()
-        expect(within(screen.getByTestId('method-bank')).queryByText('Maintenance')).toBeNull()
+        expect(within(screen.getByTestId('method-pix')).queryByText('Paused')).toBeNull()
+        expect(within(screen.getByTestId('method-bank')).queryByText('Paused')).toBeNull()
     })
 })
 
