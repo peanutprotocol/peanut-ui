@@ -1,3 +1,4 @@
+import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 import type { StuckJourney, StuckSurface } from './types'
 
 const BLOCKED_PREFIXES = ['/support', '/crisp-proxy', '/dev', '/shhhhh', '/admin', '/payment-explorer']
@@ -23,7 +24,10 @@ export function journeyForPath(pathname: string): StuckJourney {
     if (hasSegmentPrefix(pathname, '/send') || hasSegmentPrefix(pathname, '/pay')) {
         return 'send'
     }
-    if (hasSegmentPrefix(pathname, '/profile/accounts')) return 'account_setup'
+    // /profile/accounts is now an alias of Verification, which holds the accounts (TASK-25133); its
+    // /additional step is still a page of its own
+    if (hasSegmentPrefix(pathname, '/profile/accounts') || hasSegmentPrefix(pathname, VERIFICATION_HREF))
+        return 'account_setup'
     return 'other'
 }
 
