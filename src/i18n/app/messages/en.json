@@ -3903,7 +3903,7 @@
         "supplement": {
             "proofOfAddressTitle": "Add a proof of address",
             "proofOfAddressDescription": "Your ID is verified. To open your bank accounts, our payment partner also needs a proof of address, such as a recent bank statement or utility bill.",
-            "proofOfAddressCta": "Add proof of address",
+            "proofOfAddressCta": "Add a proof of address",
             "later": "Do this later",
             "uncollectable": "{feature}: we can't finish setting this up in the app. Contact support and we'll complete it for you.",
             "identityDocumentInsufficient": "{feature}: this needs a different ID document than the one you verified with.",
@@ -5651,7 +5651,7 @@
         "drawers": {
             "accountName": "{currency} account",
             "accountsSubtitle": "Receive and send bank transfers.",
-            "heldTitle": "Your accounts · {held} of {limit}",
+            "heldTitle": "Accounts · {held} of {limit}",
             "limitHelpLabel": "About the limit",
             "openTitle": "Open an account",
             "openAnotherTitle": "Open another account",
@@ -5659,7 +5659,6 @@
             "transfersTitle": "Transfers",
             "depositAndWithdraw": "Deposit and withdraw",
             "pix": "Pix",
-            "askSupport": "Ask support",
             "providersAndLimits": "Providers and limits",
             "otherWays": "Other ways to add money",
             "limits": "Limits",

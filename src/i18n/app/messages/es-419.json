@@ -5651,7 +5651,7 @@
         "drawers": {
             "accountName": "Cuenta en {currency}",
             "accountsSubtitle": "Recibe y envía transferencias bancarias.",
-            "heldTitle": "Tus cuentas · {held} de {limit}",
+            "heldTitle": "Cuentas · {held} de {limit}",
             "limitHelpLabel": "Sobre el límite",
             "openTitle": "Abrir una cuenta",
             "openAnotherTitle": "Abrir otra cuenta",
@@ -5659,7 +5659,6 @@
             "transfersTitle": "Transferencias",
             "depositAndWithdraw": "Depositar y retirar",
             "pix": "Pix",
-            "askSupport": "Pedir a soporte",
             "providersAndLimits": "Proveedores y límites",
             "otherWays": "Otras formas de agregar dinero",
             "limits": "Límites",
@@ -5683,7 +5682,7 @@
             "depositCrypto": "Depositar cripto",
             "bankTitle": "Transferencia bancaria",
             "afterIdCheck": "Esto se habilita después de la verificación de identidad.",
-            "afterIdRefused": "Los documentos no fueron aceptados, así que no se puede configurar."
+            "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar."
         }
     }
 }

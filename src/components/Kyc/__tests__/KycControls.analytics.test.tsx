@@ -493,7 +493,7 @@ it.each([
     ['verifying', 'Close and notify me', 'home', 'id-checking'],
     ['preparing', 'Go to Home', 'home', 'account-setup'],
     ['bridge_tos', 'Continue', 'continue', 'tos'],
-    ['supplement', 'Add proof of address', 'continue', 'poa'],
+    ['supplement', 'Add a proof of address', 'continue', 'poa'],
     ['complete', 'Continue', 'continue', 'id-confirmed'],
 ] as const)('records progress modal %s primary control', (phase, label, control, screenId) => {
     renderWithIntl(

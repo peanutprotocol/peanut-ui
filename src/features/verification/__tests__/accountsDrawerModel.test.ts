@@ -41,7 +41,7 @@ const holding = (...corridors: DepositCorridor[]) => ({
 })
 
 describe('accountsDrawerModel (spec 5.1)', () => {
-    it('at the limit: two of two, the other currencies on one line with Ask support', () => {
+    it('at the limit: two of two, the other currencies on one line with Contact support', () => {
         const m = model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 })
         expect(m.word).toBe('available')
         expect(m.slots).toEqual({ held: 2, limit: 2 })

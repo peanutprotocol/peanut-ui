@@ -5651,7 +5651,7 @@
         "drawers": {
             "accountName": "Conta em {currency}",
             "accountsSubtitle": "Receba e envie transferências bancárias.",
-            "heldTitle": "Suas contas · {held} de {limit}",
+            "heldTitle": "Contas · {held} de {limit}",
             "limitHelpLabel": "Sobre o limite",
             "openTitle": "Abrir uma conta",
             "openAnotherTitle": "Abrir outra conta",
@@ -5659,7 +5659,6 @@
             "transfersTitle": "Transferências",
             "depositAndWithdraw": "Depositar e sacar",
             "pix": "Pix",
-            "askSupport": "Pedir ao suporte",
             "providersAndLimits": "Provedores e limites",
             "otherWays": "Outras formas de adicionar dinheiro",
             "limits": "Limites",

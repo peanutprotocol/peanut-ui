@@ -71,7 +71,7 @@ export function AccountDrawer({
                     {word === 'action_needed' ? (
                         <>
                             <Button variant="primary" className="w-full" onClick={onStep}>
-                                {addressStep ? tRoot('kyc.supplement.proofOfAddressTitle') : t('stepCta')}
+                                {addressStep ? tRoot('kyc.supplement.proofOfAddressCta') : t('stepCta')}
                             </Button>
                             <div className="mt-2 flex justify-center">
                                 <LinkButton onClick={onClose}>{t('notNow')}</LinkButton>
