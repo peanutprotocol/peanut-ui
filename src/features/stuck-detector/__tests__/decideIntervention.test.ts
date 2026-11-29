@@ -354,6 +354,37 @@ describe('decideStuckIntervention property invariants', () => {
             )
         )
     })
+
+    it('keeps home_wave showing when whimsyLatched is true after activity resets activeIdleMs, unless a guard or dismiss fires', () => {
+        const latched = decideStuckIntervention(
+            baseInput({
+                surface: 'home_wave',
+                activeIdleMs: 0,
+                whimsyLatched: true,
+            })
+        )
+        expect(latched).toMatchObject({ show: true, surface: 'home_wave', mode: 'whimsy', reason: 'home_idle_wave' })
+
+        const withOverlay = decideStuckIntervention(
+            baseInput({
+                surface: 'home_wave',
+                activeIdleMs: 0,
+                whimsyLatched: true,
+                hasOverlayOpen: true,
+            })
+        )
+        expect(withOverlay).toEqual({ show: false, suppressedBy: 'overlay_open' })
+
+        const dismissed = decideStuckIntervention(
+            baseInput({
+                surface: 'home_wave',
+                activeIdleMs: 0,
+                whimsyLatched: true,
+                dismissedThisVisit: true,
+            })
+        )
+        expect(dismissed).toEqual({ show: false, suppressedBy: 'dismissed_this_visit' })
+    })
 })
 
 describe('routeJourney segment-safe mapping', () => {

@@ -88,6 +88,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
     const [memory, setMemory] = useState(() => readStuckMemory(userId))
     const [drawerSurface, setDrawerSurface] = useState<StuckSurface | null>(null)
     const [dismissedThisVisit, setDismissedThisVisit] = useState(false)
+    const [whimsyLatchedRoute, setWhimsyLatchedRoute] = useState<string | null>(null)
     const [nowMs, setNowMs] = useState(() => Date.now())
 
     const demoSurface = useMemo(
@@ -114,6 +115,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
     useEffect(() => {
         setStuckRoute(effectiveRoute)
         setDismissedThisVisit(false)
+        setWhimsyLatchedRoute(null)
     }, [effectiveRoute])
 
     // Record `seenDepositDetailsUnfundedInSession` in memory (no localStorage write) when leaving a bank-details step
@@ -245,6 +247,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
                 balanceUsd,
                 hasSpent,
                 demoSurface,
+                whimsyLatched: whimsyLatchedRoute === effectiveRoute,
             }),
         [
             surface,
@@ -261,8 +264,23 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
             balanceUsd,
             hasSpent,
             demoSurface,
+            whimsyLatchedRoute,
+            effectiveRoute,
         ]
     )
+
+    // Latch `home_wave` once it begins entering on this route so a minor touch/scroll does not unmount
+    // Peanut mid-walk or mid-wave; release immediately if any hard safety guard interrupts.
+    const hardGuardActive = anyOverlayOpen || drawerSurface !== null || isKeyboardOpen || runtime.isFlowBusy
+    useEffect(() => {
+        if (hardGuardActive) {
+            if (whimsyLatchedRoute !== null) setWhimsyLatchedRoute(null)
+            return
+        }
+        if (decision.show && decision.mode === 'whimsy' && !decision.isDemo && whimsyLatchedRoute !== effectiveRoute) {
+            setWhimsyLatchedRoute(effectiveRoute)
+        }
+    }, [hardGuardActive, decision, whimsyLatchedRoute, effectiveRoute])
 
     // Holdout comparability: log `stuck_buddy_eligible` identically in BOTH treatment and control arms,
     // applying the same once-per-session virtual cap in control so neither arm double-counts a session.
@@ -338,6 +356,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
     const handleBuddyAction = useCallback(() => {
         if (!decision.show) return
         setDismissedThisVisit(true)
+        setWhimsyLatchedRoute(null)
         if (!decision.isDemo) {
             if (decision.mode === 'whimsy') {
                 markSessionWhimsyShown()
@@ -367,6 +386,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
 
     const handleAutoLeave = useCallback(() => {
         setDismissedThisVisit(true)
+        setWhimsyLatchedRoute(null)
         clearActiveImpression()
         // Only mark the whimsy cameo cooled down if it actually landed (never penalize a failed Lottie load),
         // and never spend the session's real stuck-help nudge cap.
@@ -380,6 +400,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
     const handleDismiss = useCallback(() => {
         if (!decision.show) return
         setDismissedThisVisit(true)
+        setWhimsyLatchedRoute(null)
         if (!decision.isDemo) {
             markSessionNudgeShown()
             clearActiveImpression()
