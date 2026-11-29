@@ -293,8 +293,8 @@
             "documentDueBy": "Prazo: {deadline}. Necessário para manter as transferências bancárias funcionando.",
             "documentCta": "Concluir agora",
             "cardDocumentTitle": "Mais um documento para o seu cartão",
-            "cardAddressDescription": "Nosso parceiro de cartões precisa de um comprovante de residência para concluir seu pedido.",
-            "cardIdentityDescription": "Nosso parceiro de cartões precisa do seu documento de identidade de novo para concluir seu pedido.",
+            "cardAddressDescription": "O emissor do cartão precisa de um comprovante de endereço para concluir seu pedido.",
+            "cardIdentityDescription": "O emissor do cartão precisa do seu documento de identidade de novo para concluir seu pedido.",
             "cardDocumentCta": "Continuar",
             "completeBefore": "Conclua até {deadline}",
             "dismiss": "Dispensar {task}",
@@ -305,7 +305,7 @@
             "verifyDescriptionCorridor": "Conclua a verificação para liberar {corridor}.",
             "verifyDescriptionCorridorAdvisory": "Conclua a verificação para manter {corridor} disponíveis.",
             "tosTitle": "Aceitar os termos de serviço",
-            "tosDescription": "Aceite os termos do nosso parceiro de pagamentos para ativar transferências bancárias.",
+            "tosDescription": "Aceite os termos do nosso provedor para ativar transferências bancárias.",
             "tosDescriptionAdvisory": "Aceite os termos do nosso parceiro de pagamentos para manter as transferências bancárias disponíveis.",
             "tosSepaTitle": "Aceitar os termos atualizados do provedor de transferências bancárias",
             "tosSepaDescription": "Aceite os Termos de Serviço atualizados do nosso provedor de transferências bancárias para ativar transferências em euros e libras esterlinas.",
@@ -2299,10 +2299,10 @@
             "pix": "Pix",
             "pixDescription": "Transferências instantâneas em reais",
             "openUsdAccount": "Abra uma conta em dólar",
-            "openUsdAccountBody": "Seus próprios dados bancários, em USD ou EUR",
+            "openUsdAccountBody": "Dados bancários em USD ou EUR",
             "usdAccount": "Conta em dólar",
             "bankAccount": "Conta bancária",
-            "afterIdCheck": "Depois de verificar sua identidade"
+            "afterIdCheck": "Depois da verificação de identidade"
         },
         "networkDrawer": {
             "title": "Escolher rede",
@@ -4252,7 +4252,7 @@
                 },
                 "recent": "Dos últimos 3 meses",
                 "upload": "Enviar documento",
-                "skip": "Pular por enquanto"
+                "skip": "Agora não"
             },
             "addLater": {
                 "title": {
@@ -4306,9 +4306,9 @@
                 "verifiedNote": "Agora escolha como você quer pagar e receber.",
                 "followUp": {
                     "cardAddress": "Adicione um comprovante de endereço",
-                    "cardIdentity": "Envie seu documento de novo",
+                    "cardIdentity": "Envie o documento de novo",
                     "bankDocument": "Envie mais um documento",
-                    "bankTerms": "Aceite os termos das transferências bancárias",
+                    "bankTerms": "Termos das transferências bancárias",
                     "bankCheck": "Conclua a verificação das transferências bancárias"
                 }
             },

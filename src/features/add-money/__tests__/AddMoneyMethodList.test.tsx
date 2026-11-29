@@ -56,7 +56,7 @@ describe('the bank row', () => {
     it('offers a US dollar account when none is asked, and opens today’s claim screen', () => {
         const bank = withBank({ kind: 'not-asked' })
         // no pill
-        expect(bank.textContent).toBe('Open a US dollar accountYour own bank details, in USD or EUR')
+        expect(bank.textContent).toBe('Open a US dollar accountBank details in USD or EUR')
         fireEvent.click(bank)
         expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=claim&corridor=ACH_US&returnTo=%2Fadd-money')
     })

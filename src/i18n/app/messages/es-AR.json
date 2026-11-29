@@ -1911,9 +1911,9 @@
                 "selfie": "Sacate una selfie rápida",
                 "followUp": {
                     "cardAddress": "Agregá un comprobante de domicilio",
-                    "cardIdentity": "Enviá tu documento otra vez",
+                    "cardIdentity": "Enviá el documento otra vez",
                     "bankDocument": "Agregá un documento más",
-                    "bankTerms": "Aceptá los términos de transferencias bancarias",
+                    "bankTerms": "Términos de transferencias bancarias",
                     "bankCheck": "Completá la verificación de transferencias bancarias"
                 }
             },
