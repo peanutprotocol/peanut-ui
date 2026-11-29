@@ -195,4 +195,31 @@ describe('the BRL row reads the Pix route', () => {
         expect(result.current.rows.find((row) => row.labelKey === 'brl')?.chip).toBe('active')
         expect(result.current.rows.find((row) => row.labelKey === 'ars')?.chip).toBe('notAvailable')
     })
+
+    // a provider's outage pauses the route for everyone; the Brazil pause takes the row away instead
+    it('reads a paused Manteca route as Paused, and keeps the row waiting', () => {
+        mockCapabilities.routes = [
+            pixRoute({ provider: 'manteca', state: 'paused', reason: { code: 'outage', userMessage: '' } }),
+        ]
+        expect(brl()).toMatchObject({ chip: 'processing', word: 'paused' })
+    })
+})
+
+describe('the word on each bank row', () => {
+    it('is the status word of the same entry the chip reads', () => {
+        mockCapabilities.features!.bank.accounts = {
+            EUR: { state: 'setting_up', inReview: true },
+            USD: { state: 'on' },
+            MXN: { state: 'ready', offered: false },
+        }
+        mockCapabilities.features!.local.accounts = { ARS: { state: 'pending' }, BRL: { state: 'refused' } }
+        const { result } = renderHook(() => useBankRows())
+        expect(Object.fromEntries(result.current.rows.map((row) => [row.labelKey, row.word]))).toEqual({
+            sepa: 'under_review',
+            usd: 'available',
+            mxn: 'not_available',
+            ars: null,
+            brl: 'not_approved',
+        })
+    })
 })

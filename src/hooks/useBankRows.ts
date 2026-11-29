@@ -1,7 +1,14 @@
 'use client'
 
 import { useAuth } from '@/context/authContext'
-import { accountEntry, entryChip, isLocalResidenceRefusal, UNKNOWN_REPORT } from '@/features/kyc-features/report'
+import {
+    accountEntry,
+    entryChip,
+    isLocalResidenceRefusal,
+    statusWord,
+    UNKNOWN_REPORT,
+    type StatusWord,
+} from '@/features/kyc-features/report'
 import { findPixRoute, pixDepositOffered, pixResidencePaused, withPixRoute } from '@/features/pix/pixRoute.utils'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { residenceAddressEntry } from '@/features/kyc-features/residenceAddressEntry'
@@ -95,6 +102,8 @@ export function useBankRows() {
     const brlAddressStep = residenceAddressEntry(entryFor('brl'), nextActions)
     const brlLeaves = !brlAddressStep && (pixDepositOffered(pixRoute) || pixResidencePaused(pixRoute))
     const pixRouteRefused = pixRoute?.state === 'refused'
+    // `withPixRoute` reads a paused route as an entry not answered yet, which has no word: the row says Paused
+    const pixRoutePaused = pixRoute?.state === 'paused'
 
     // Server copy first; the localStorage mirror of the signup answer covers
     // reloads before /users/me returns it (or an API without the fields yet).
@@ -134,6 +143,12 @@ export function useBankRows() {
                 BankRowKey,
                 BankRegionChip
             >,
+            bankWords: Object.fromEntries(
+                entries.map(([key, entry]): [BankRowKey, StatusWord | null] => [
+                    key,
+                    key === 'brl' && pixRoutePaused && entry.state === 'pending' ? 'paused' : statusWord(entry),
+                ])
+            ) as Record<BankRowKey, StatusWord | null>,
             closedBecause: Object.fromEntries(
                 entries.map(([key, entry]) => [
                     key,
@@ -145,7 +160,7 @@ export function useBankRows() {
             secondResidenceIso2,
             isEuropeResidence: isEuropeIso2(residenceIso2) || isEuropeIso2(secondResidenceIso2),
         }
-    }, [entryFor, pixRouteRefused, residenceIso2, secondResidenceIso2])
+    }, [entryFor, pixRouteRefused, pixRoutePaused, residenceIso2, secondResidenceIso2])
     const rows = useMemo(
         () => buildBankRows(input).filter((row) => row.labelKey !== 'brl' || !brlLeaves),
         [input, brlLeaves]

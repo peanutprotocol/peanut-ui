@@ -26,7 +26,7 @@ import type { IUserProfile } from '@/interfaces/interfaces'
 import type { BankRowsInput } from '@/utils/unlock-payments.utils'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 import { closeRefusedCorridors } from '../reportClosures'
-import { accountEntry, entryChip } from '@/features/kyc-features/report'
+import { accountEntry, entryChip, statusWord } from '@/features/kyc-features/report'
 import type { BankRowKey } from '@/utils/unlock-payments.utils'
 import type { IdentityVerificationStatus, RailCapability } from '@/types/capabilities'
 import { withReturnTo } from '@/utils/return-to.utils'
@@ -139,6 +139,9 @@ jest.mock('@/hooks/useBankRows', () => ({
             bankChips: Object.fromEntries(
                 entries.map(([key, entry]) => [key, entryChip(entry)])
             ) as BankRowsInput['bankChips'],
+            bankWords: Object.fromEntries(
+                entries.map(([key, entry]) => [key, statusWord(entry)])
+            ) as BankRowsInput['bankWords'],
             closedBecause: Object.fromEntries(
                 entries.map(([key, entry]) => [
                     key,
@@ -162,6 +165,7 @@ beforeEach(() => {
     mockIsCountrySupported.mockReturnValue(true)
     mockBankInput = {
         bankChips: UNLOCK_ALL,
+        bankWords: { brl: null, ars: null, usd: null, mxn: null, sepa: null },
         closedBecause: {},
         restrictions: { banking: false, card: false },
         residenceIso2: 'BR',
@@ -326,7 +330,7 @@ describe('the virtual accounts, held and to open', () => {
         unfoldOpenAccounts()
 
         expect(inRow(container, 'SEPA_EU').getByText(messages.kyc.setup.available)).toBeInTheDocument()
-        expect(inRow(container, 'ACH_US').getByText(messages.verification.status.notApproved)).toBeInTheDocument()
+        expect(inRow(container, 'ACH_US').getByText(messages.verification.status.closed)).toBeInTheDocument()
         // verified, nothing opened yet: the currency is not set up
         expect(inRow(container, 'SPEI_MX').getByText(messages.verification.status.notSetUp)).toBeInTheDocument()
     })
@@ -336,7 +340,6 @@ describe('the virtual accounts, held and to open', () => {
         const revoked = { ...heldAccount('ACH_US'), status: 'revoked' as const }
         const { container } = list(false, { accounts: { ...NONE, ACH_US: revoked }, onOpen })
 
-        // revoked is a terminal-bad state: error red, like failed (design.md, badges)
         fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
         expect(onOpen).toHaveBeenCalledWith('ACH_US')
     })
@@ -444,7 +447,6 @@ describe('the accounts still to open fold once one is held', () => {
         unfoldOpenAccounts()
         for (const corridor of ['BANK_TRANSFER_CO', 'FASTER_PAYMENTS_GB'] as const) {
             expect(inRow(container, corridor).queryByText('Contact support')).not.toBeInTheDocument()
-            expect(inRow(container, corridor).queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
         }
         fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
         expect(onOpen).not.toHaveBeenCalled()
@@ -476,7 +478,7 @@ describe('the accounts still to open fold once one is held', () => {
         })
 
         unfoldOpenAccounts()
-        expect(inRow(container, 'ACH_US').queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
+        expect(inRow(container, 'ACH_US').queryByText(messages.verification.status.notSetUp)).not.toBeInTheDocument()
     })
 
     // chip, ui#3479: no verdict from the backend is unknown, never "Not set up" and never residence
@@ -566,7 +568,6 @@ describe('an account the user could open', () => {
             onOpen,
         })
 
-        expect(inRow(container, 'SEPA_EU').queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
         fireEvent.click(rowOf(container, 'SEPA_EU') as HTMLElement)
         expect(onOpen).toHaveBeenCalledWith('SEPA_EU')
     })
@@ -589,7 +590,6 @@ describe('an account the user could open', () => {
         })
 
         expect(inRow(container, 'SEPA_EU').queryByText(LIST.badgeUnderReview)).not.toBeInTheDocument()
-        expect(inRow(container, 'SEPA_EU').queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
     })
 
     /*
@@ -822,7 +822,6 @@ describe('a rejected identity', () => {
         for (const corridor of ACCOUNT_CORRIDORS) {
             const row = inRow(container, corridor)
             expect(row.queryByText(LIST.badgeNotOffered)).not.toBeInTheDocument()
-            expect(row.queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
             expect(row.queryByText(messages.common.contactSupport)).not.toBeInTheDocument()
         }
     })
@@ -944,17 +943,18 @@ describe('a rejected identity', () => {
             unavailable: { SEPA_EU: withheld('SEPA_EU', 'identity-required') },
         })
 
-        expect(screen.queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
+        // the bank rows the identity holds say only support lifts it, never that they wait to be set up
+        expect(within(bankRow('brl')).getByText(messages.verification.status.notApproved)).toBeInTheDocument()
+        expect(within(bankRow('brl')).queryByText(messages.verification.status.notSetUp)).not.toBeInTheDocument()
     })
 
-    it('says the same on the bank rows: Action needed for the identity, Not available for the residence', () => {
+    it('says the same on the bank rows: Not approved for the identity, Not available for the residence', () => {
         mockIdentity = { status: 'failed' }
         mockBankInput = { ...mockBankInput, residenceIso2: 'BR' }
         list(false, { gates: reportGates(mockIdentity, 'BR') })
 
-        const ROWS = messages.profile.unlockPayments.chips
-        expect(within(bankRow('brl')).getByText(ROWS.attention)).toBeInTheDocument()
-        expect(within(bankRow('ars')).getByText(ROWS.notAvailable)).toBeInTheDocument()
+        expect(within(bankRow('brl')).getByText(messages.verification.status.notApproved)).toBeInTheDocument()
+        expect(within(bankRow('ars')).getByText(LIST.badgeNotOffered)).toBeInTheDocument()
 
         fireEvent.click(bankRow('brl'))
         expect(mockPush).not.toHaveBeenCalled()
@@ -1083,7 +1083,7 @@ describe('the other ways in', () => {
         const section = within(screen.getByTestId('other-ways'))
         expect(section.getByRole('heading', { name: LIST.otherWaysTitle })).toBeInTheDocument()
         expect(section.getByText(LIST.otherWaysBody)).toBeInTheDocument()
-        expect(within(bankRow('brl')).getByText('Active')).toBeInTheDocument()
+        expect(within(bankRow('brl')).getByText(messages.kyc.setup.available)).toBeInTheDocument()
         // C16: USD is listed to open above, with its own status; a second USD
         // row down here could only say it again in other words
         expect(screen.queryByTestId('bank-row-usd')).not.toBeInTheDocument()

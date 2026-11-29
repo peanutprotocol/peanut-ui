@@ -10,6 +10,7 @@ import { DEPOSIT_RAILS, isClaimable } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import type { Concept } from '@/components/0_Bruddle/conceptIcons'
 import { VERIFICATION_ACCOUNTS_HREF } from '@/features/verification/verificationRoutes'
+import type { StatusWord } from '@/features/kyc-features/report'
 
 export type UnlockChip = 'active' | 'alwaysOn' | 'unlock' | 'processing' | 'attention' | 'notAvailable'
 
@@ -27,6 +28,8 @@ export interface UnlockRow {
     /** the product concept the row leads with; CONCEPT_ICONS holds its icon and color */
     concept: Extract<Concept, 'bank'>
     chip: UnlockChip
+    /** the row's pill: its account's status word (`statusWord`); the chip decides only the tap */
+    word: StatusWord | null
     /** region path the tap routes into (existing region modal machinery); absent = not tappable */
     regionPath?: 'europe' | 'north-america' | 'latam'
     /** the card row, and a BRL row that sends to a Pix key: navigate instead of opening a region modal */
@@ -66,6 +69,8 @@ export interface UnlockRow {
 export interface BankRowsInput {
     /** Per currency, the API's answer for that account (`capabilities.features`). */
     bankChips: Record<BankRowKey, BankRegionChip>
+    /** Per currency, the word on the row's pill, from the same entry. */
+    bankWords: Record<BankRowKey, StatusWord | null>
     /** Per currency, which sentence explains a `notAvailable` row. */
     closedBecause: Partial<Record<BankRowKey, NonNullable<UnlockRow['unavailableBecause']>>>
     /** Per currency, the report's refusal reason, for a `refused` row's drawer. */
@@ -159,7 +164,15 @@ const BANK_ROWS: readonly {
  * would claim it for Manteca.
  */
 export function buildBankRows(input: BankRowsInput): UnlockRow[] {
-    const { bankChips, closedBecause, refusalReasons, residenceIso2, secondResidenceIso2, isEuropeResidence } = input
+    const {
+        bankChips,
+        bankWords,
+        closedBecause,
+        refusalReasons,
+        residenceIso2,
+        secondResidenceIso2,
+        isEuropeResidence,
+    } = input
     const residences = new Set([residenceIso2, secondResidenceIso2].filter(Boolean) as string[])
     const isOwnRegion: Record<(typeof BANK_ROWS)[number]['group'], boolean> = {
         southAmerica: residences.has('BR') || residences.has('AR'),
@@ -175,6 +188,7 @@ export function buildBankRows(input: BankRowsInput): UnlockRow[] {
             labelKey: spec.key,
             concept: 'bank',
             chip,
+            word: bankWords[spec.key],
             limitRefs: spec.limitRefs,
             flag: DEPOSIT_RAILS[spec.corridor].flagIso2,
             currency: DEPOSIT_RAILS[spec.corridor].currency,

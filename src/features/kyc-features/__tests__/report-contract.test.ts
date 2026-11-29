@@ -15,7 +15,7 @@ import { deriveGate, type GateState } from '@/utils/capability-gate'
 import { buildBankRows, type BankRowKey } from '@/utils/unlock-payments.utils'
 import { accountsDrawerModel } from '@/features/verification/accountsDrawerModel'
 import { accountsGroupWord } from '../accountsGroup'
-import { accountEntry, entryChip, isMantecaAccountClosed, refusalOf } from '../report'
+import { accountEntry, entryChip, isMantecaAccountClosed, refusalOf, statusWord } from '../report'
 
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 jest.mock('@/app/actions/kyc-workflow', () => ({}))
@@ -171,6 +171,12 @@ describe('every screen shows the feature report', () => {
         ) as Record<BankRowKey, ReturnType<typeof entryChip>>
         const rows = buildBankRows({
             bankChips: chips,
+            bankWords: Object.fromEntries(
+                ACCOUNTS.filter((a) => a.row).map((a) => [
+                    a.row,
+                    statusWord(accountEntry(fixture.features, a.feature, a.currency)),
+                ])
+            ) as Record<BankRowKey, ReturnType<typeof statusWord>>,
             closedBecause: {},
             residenceIso2: 'DE',
             secondResidenceIso2: null,

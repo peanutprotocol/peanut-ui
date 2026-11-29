@@ -86,8 +86,8 @@ export async function bankScenario(options: { gateKind: string; blockedBy?: stri
         ? 'action-needed'
         : text.queryByText(copy.badgeUnderReview)
           ? 'under-review'
-          : text.queryByText(copy.badgeVerifyId)
-            ? 'verify-id'
+          : text.queryByText(messages.verification.status.notSetUp)
+            ? 'not-set-up'
             : null
     fireEvent.click(row)
     rendered.unmount()

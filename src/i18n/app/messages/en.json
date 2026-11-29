@@ -471,14 +471,6 @@
                 "mxn": "MXN · SPEI",
                 "sepa": "EUR · Bank transfer"
             },
-            "chips": {
-                "active": "Active",
-                "alwaysOn": "Active",
-                "unlock": "Set up",
-                "processing": "Pending",
-                "attention": "Action needed",
-                "notAvailable": "Not available"
-            },
             "bankNotAvailableNote": "Bank transfers and card issuing aren't available for residents of your country.",
             "bankOnlyNotAvailableNote": "Bank transfers aren't available for residents of your country.",
             "cardNotAvailableNote": "The Peanut card isn't available for residents of your country.",
@@ -5216,7 +5208,7 @@
         "list": {
             "addTitle": "Add money",
             "heldTitle": "Accounts",
-            "openTitle": "Open new account",
+            "openTitle": "Open an account",
             "otherWaysTitle": "Other ways to move money with Peanut",
             "otherWaysBody": "These also add and withdraw money. They are not accounts in your name.",
             "notOfferedBody": "We cannot open {currency} accounts for you. Support can check why.",
@@ -5233,7 +5225,6 @@
             "countriesTitle": "All countries",
             "countriesPitch": "Pick a country",
             "badgeSetUp": "Set up",
-            "badgeVerifyId": "Verify ID",
             "badgeNotOffered": "Not available",
             "accountCounter": "{used} of {cap} used",
             "accountCounterOverCap": "{used} accounts",

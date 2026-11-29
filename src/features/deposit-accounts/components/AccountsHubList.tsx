@@ -9,7 +9,6 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Section } from '@/components/0_Bruddle/Section'
 import Badge from '@/components/Global/Badges/Badge'
 import MoreInfo from '@/components/Global/MoreInfo'
-import { rowStatusBadge } from '@/components/Profile/views/RowStatusBadge'
 import { accountEntry, heldAccountWord, statusWord, UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import { useCapabilities } from '@/hooks/useCapabilities'
@@ -154,8 +153,9 @@ export function AccountsHubList({
 
     const openBadge = (row: OpenAccountRow) => {
         // the tap gives the one-time transfer, which the limit does not touch: nothing to flag.
-        // At the limit the tap explains the cap, and a read that failed says nothing about the row.
-        if (limitTopUp(row) || capFirst(row.corridor) || isError) return null
+        // At the limit the tap explains the cap, and a read that failed, or a corridor the backend gave
+        // no verdict on, says nothing about the row.
+        if (limitTopUp(row) || capFirst(row.corridor) || isError || row.unchecked) return null
         return <StatusPill word={statusWord(currencyEntry(row.corridor))} />
     }
 
@@ -247,19 +247,15 @@ export function AccountsHubList({
         const label = tRows(`rows.${row.labelKey}`)
         const identityRefused = bankRowRefusedByIdentity(row, bankIdentity(row))
         const verifyPix = row.corridor === 'PIX_BR' && row.chip === 'unlock' && !identityRefused && onVerifyPix
+        // a refused identity holds the row whatever its own entry says, and only support lifts it
+        const word = identityRefused ? 'not_approved' : row.word
         return (
             <ListItem
                 key={row.id}
                 // a bank row with no country flag still names a bank
                 leading={row.flag ? <CorridorFlag iso2={row.flag} /> : <IconBubble {...CONCEPT_ICONS.bank} size="s" />}
                 title={row.currency ?? label}
-                trailing={
-                    verifyPix ? (
-                        <Badge status="pending" customText={t('list.badgeVerifyId')} />
-                    ) : (
-                        rowStatusBadge(identityRefused ? { ...row, chip: 'attention' } : row, tRows)
-                    )
-                }
+                trailing={<StatusPill word={word} />}
                 chevron
                 onClick={() => {
                     const reason = closedBankRow(row, isKycDegraded, bankIdentity(row))

@@ -10,11 +10,20 @@ const CLOSED_ALL = {
 } as const
 const UNLOCK_ALL = { brl: 'unlock', ars: 'unlock', usd: 'unlock', mxn: 'unlock', sepa: 'unlock' } as const
 
+const NOT_SET_UP_ALL = {
+    brl: 'not_set_up',
+    ars: 'not_set_up',
+    usd: 'not_set_up',
+    mxn: 'not_set_up',
+    sepa: 'not_set_up',
+} as const
+
 const CLOSED_LOCAL = { ...UNLOCK_ALL, brl: 'notAvailable', ars: 'notAvailable' } as const
 
 const bank = (over?: Partial<BankRowsInput>) =>
     buildBankRows({
         bankChips: UNLOCK_ALL,
+        bankWords: NOT_SET_UP_ALL,
         closedBecause: {},
         residenceIso2: null,
         isEuropeResidence: false,
@@ -26,6 +35,12 @@ const rowsOf = (rows: ReturnType<typeof buildBankRows>, ...keys: string[]) =>
     rows.filter((row) => keys.includes(row.labelKey))
 
 describe('buildBankRows', () => {
+    it("puts each currency's word on its row, beside the chip the tap reads", () => {
+        const rows = bank({ bankWords: { ...NOT_SET_UP_ALL, usd: 'under_review', ars: 'not_available' } })
+        expect(rowsOf(rows, 'usd')[0]).toMatchObject({ chip: 'unlock', word: 'under_review' })
+        expect(rowsOf(rows, 'ars')[0].word).toBe('not_available')
+    })
+
     it("floats the residence region's rows to the top, the rest in catalog order", () => {
         expect(bank({ residenceIso2: 'US' }).map((r) => r.labelKey)).toEqual(['usd', 'mxn', 'brl', 'ars', 'sepa'])
         expect(bank().map((r) => r.labelKey)).toEqual(['brl', 'ars', 'usd', 'mxn', 'sepa'])

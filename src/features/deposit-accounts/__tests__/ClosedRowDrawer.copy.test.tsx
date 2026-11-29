@@ -91,6 +91,7 @@ it('words a provider refusal by its reason, never as the residence rule', async 
 it('names only the refused account when Bridge does not offer it in the region', async () => {
     const rows = buildBankRows({
         bankChips: { brl: 'unlock', ars: 'unlock', usd: 'unlock', mxn: 'unlock', sepa: 'notAvailable' },
+        bankWords: { brl: 'not_set_up', ars: 'not_set_up', usd: 'not_set_up', mxn: 'not_set_up', sepa: 'not_approved' },
         closedBecause: { sepa: 'refused' },
         refusalReasons: { sepa: 'bridge_region_unavailable' },
         residenceIso2: 'PT',
