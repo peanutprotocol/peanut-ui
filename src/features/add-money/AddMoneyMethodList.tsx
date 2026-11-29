@@ -1,13 +1,15 @@
 'use client'
 
+import { IconBubble } from '@/components/0_Bruddle/IconBubble'
+import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import Badge from '@/components/Global/Badges/Badge'
 import { useAddMoneyReadiness } from './useAddMoneyReadiness'
 import { addMoneyMethodHref, type AddMoneyPickerMethod, type BankRowState, type LocalRowState } from './addMoneyMethods'
-import { useAddMoneyMethodRows } from './useAddMoneyMethodRows'
 import { splitLastUsed } from './lastUsedAddMethod'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
+import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import type { StatusWord } from '@/features/kyc-features/report'
 import {
@@ -20,6 +22,7 @@ import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 
+const ARS_RAIL = DEPOSIT_RAILS.BANK_TRANSFER_AR
 /** today's claim screen for the US dollar account the bank row offers (spec 5.2: no new consent drawer) */
 const USD_CLAIM_PATH = `/add-money?method=bank&step=claim&corridor=${DEPOSIT_RAILS.ACH_US.corridor}`
 
@@ -45,7 +48,7 @@ export function AddMoneyMethodList({
     bankReturnTo = returnTo,
     identityVerified,
     testIdPrefix = 'add-money-method',
-    lastUsed = null,
+    lastUsed,
     onSelect,
     onLeave,
 }: {
@@ -56,8 +59,8 @@ export function AddMoneyMethodList({
     /** the screen knows the ID check passed (the page after it), before the user is read again */
     identityVerified?: boolean
     testIdPrefix?: string
-    /** the method of the last completed deposit (Home's Add drawer): it leads, with a "Last used" pill */
-    lastUsed?: unknown
+    /** the stored method of the last completed deposit and its pill's words (Home's Add drawer): that row leads */
+    lastUsed?: { method: unknown; label: string }
     onSelect?: (method: AddMoneyPickerMethod) => void
     /** runs before a row opens a page or a drawer: Home closes its own drawer first */
     onLeave?: () => Promise<unknown>
@@ -65,8 +68,13 @@ export function AddMoneyMethodList({
     const t = useTranslations('addMoney.methods')
     const tStatus = useTranslations('verification.status')
     const tRoot = useTranslations()
-    const tHome = useTranslations('home.drawers')
-    const methodRows = useAddMoneyMethodRows()
+    // titles and icons only: a row's second line is its state (spec 6.5), not useAddMoneyMethodRows' description
+    const methodRows: Record<AddMoneyPickerMethod, { title: string; icon: ReactNode }> = {
+        ars: { title: ARS_RAIL.currency, icon: <CorridorFlag iso2={ARS_RAIL.flagIso2} /> },
+        pix: { title: t('pix'), icon: <IconBubble {...CONCEPT_ICONS.pix} size="s" /> },
+        bank: { title: t('bankTransfer'), icon: <IconBubble {...CONCEPT_ICONS.bank} size="s" /> },
+        crypto: { title: t('crypto'), icon: <IconBubble {...CONCEPT_ICONS.crypto} size="s" /> },
+    }
     const router = useRouter()
     const verificationDrawer = useVerificationDrawer()
     const back = (href: string, to: string | null | undefined) => (to ? withReturnTo(href, to) : href)
@@ -185,7 +193,7 @@ export function AddMoneyMethodList({
         else router.push(tap.href)
     }
 
-    const { lastUsed: lead, others } = splitLastUsed(pickerMethods, lastUsed)
+    const { lastUsed: lead, others } = splitLastUsed(pickerMethods, lastUsed?.method)
 
     return (
         <ListGroup>
@@ -195,8 +203,8 @@ export function AddMoneyMethodList({
                 // one pill per row: a state outranks "Last used", which is neutral, a fact with no tone (design.md)
                 const pill = row.word ? (
                     <StatusPill word={row.word} />
-                ) : key === lead ? (
-                    <Badge status="neutral" customText={tHome('lastUsed')} />
+                ) : key === lead && lastUsed ? (
+                    <Badge status="neutral" customText={lastUsed.label} />
                 ) : undefined
                 return (
                     <ListItem

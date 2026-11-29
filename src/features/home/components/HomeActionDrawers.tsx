@@ -93,7 +93,7 @@ export function HomeActionDrawers({
                             <AddMoneyMethodList
                                 returnTo={origin ?? '/home'}
                                 bankReturnTo={origin}
-                                lastUsed={readLastDepositMethod()}
+                                lastUsed={{ method: readLastDepositMethod(), label: t('lastUsed') }}
                                 testIdPrefix="home-drawer-add"
                                 onLeave={closeHomeDrawer}
                             />
