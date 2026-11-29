@@ -86,10 +86,9 @@ function VerificationDrawers() {
     const report = capabilities.features ?? UNKNOWN_REPORT
     const residenceIso2 = residenceIso2s[0]
     const locked = !isVerified
-    const go = (href: string) => {
-        close()
-        router.push(href)
-    }
+    // the push waits for the drawer's own URL write: a nuqs write that lands after router.push starts makes
+    // Next drop the navigation, and "Set up" then went nowhere (the trap of TASK-24960)
+    const go = (href: string) => void close().then(() => router.push(href))
     // English on purpose: the line is for the support agent
     const support = (what: string) => {
         close()
