@@ -15,7 +15,7 @@ const render = (word: StatusWord | null) =>
             open
             onClose={jest.fn()}
             word={word}
-            providerId="rain"
+            providerId="third-national"
             onLimits={jest.fn()}
             onContactSupport={jest.fn()}
         />

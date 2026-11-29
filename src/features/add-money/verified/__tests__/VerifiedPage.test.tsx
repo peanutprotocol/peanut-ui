@@ -68,7 +68,12 @@ jest.mock('@/components/Setup/redesign/shell/SetupScreen', () => ({
         </div>
     ),
 }))
-jest.mock('@/components/Setup/redesign/shell/NameChip', () => ({ NameChip: () => null }))
+// the chip's check mark, as the page decides it
+jest.mock('@/components/Setup/redesign/shell/NameChip', () => ({
+    NameChip: ({ verified }: { verified?: boolean }) => (
+        <div data-testid="name-chip" data-verified={String(!!verified)} />
+    ),
+}))
 jest.mock('@/components/Global/Loading', () => ({ __esModule: true, default: () => <div>loading</div> }))
 
 const capture = posthog.capture as jest.Mock
@@ -110,6 +115,21 @@ describe('VerifiedPage, after the ID check', () => {
         expect(lastList()).toMatchObject({ identityVerified: true, testIdPrefix: 'verified-method' })
         // the rows come back to this visit: the page with its one-time token
         expect(lastList().returnTo).toMatch(/^\/verified\?visit=\d+$/)
+    })
+
+    // one rule for the mark beside the user's own name (isProviderVerified): a working provider account or the card
+    it('checks the name chip once one provider account works, never for the ID check or QR alone', () => {
+        const view = renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+        expect(screen.getByTestId('name-chip')).toHaveAttribute('data-verified', 'true')
+        view.unmount()
+        mockReport = report({ USD: { state: 'setting_up' } }, { ARS: { state: 'ready' } })
+        mockReport = {
+            ...mockReport,
+            bank: { ...mockReport.bank, state: 'setting_up' },
+            local: { ...mockReport.local, state: 'ready' },
+        }
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+        expect(screen.getByTestId('name-chip')).toHaveAttribute('data-verified', 'false')
     })
 
     it('"Not now" goes Home', () => {
