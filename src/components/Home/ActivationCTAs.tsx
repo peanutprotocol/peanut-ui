@@ -14,9 +14,11 @@ import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import GettingStartedChecklist, { type ChecklistVerification } from '@/components/Home/GettingStartedChecklist'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useVerification } from '@/hooks/useVerification'
 import { REGION_RESTRICTED_CTA_HREF } from '@/components/Kyc/KycRegionRestrictedContent'
 import { useAuth } from '@/context/authContext'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { VERIFIED_PAGE_PATH } from '@/features/add-money/verified/verifiedRows'
 import { useBlockedCard } from '@/hooks/useBlockedCard'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
@@ -61,13 +63,16 @@ export default function ActivationCTAs({
     const tRegion = useTranslations('kyc.regionRestricted')
     const router = useRouter()
     const { user } = useAuth()
-    const { isRegionRestricted, isVerified, isTerminalFailure, identity } = useIdentityVerification()
+    const { isRegionRestricted, isTerminalFailure, identity } = useIdentityVerification()
+    const { identityVerified: isVerified } = useVerification()
     const { capabilities } = useCapabilities()
     const { blockedCard, hasIdentityFailure } = useBlockedCard(onboarding)
 
     const contactSupport = useIdentityRefusalSupport()
 
-    const kycFlow = useMultiPhaseKycFlow({})
+    // A check started here is self-started: its approval ends on the verified page (actions such as the
+    // document re-upload are not, and keep their modals).
+    const kycFlow = useMultiPhaseKycFlow({ onIdentityVerified: () => router.push(VERIFIED_PAGE_PATH) })
     // The checklist's Verify row: the same start the sign-up Verify start offers.
     const identityCheck = useIdentityCheckStart(kycFlow)
 

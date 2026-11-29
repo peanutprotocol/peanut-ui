@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import type { AddMoneyPickerMethod, AddMoneyRowStates } from '@/features/add-money/addMoneyMethods'
+import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import { isCapacitor } from '@/utils/capacitor'
 import { HomeActionDrawers } from '../components/HomeActionDrawers'
 import { resetBottomNavVisibilityForTests, useBottomNavHidden } from '@/utils/bottom-nav-visibility'
@@ -81,6 +82,7 @@ beforeEach(() => {
     jest.mocked(isCapacitor).mockReturnValue(false)
     mockPickerMethods = ['bank', 'crypto']
     mockRows = { bank: { kind: 'works', currencies: ['EUR'] }, ars: AVAILABLE, pix: AVAILABLE }
+    localStorage.clear()
 })
 
 const returning: { entry: 'drawer' | 'picker' } = { entry: 'drawer' }
@@ -147,6 +149,54 @@ describe('HomeActionDrawers', () => {
         await waitFor(() => expect(urlUpdates.at(-1)?.searchParams.get('verification')).toBe('accounts'))
         expect(urlUpdates.at(-1)?.searchParams.get('drawer')).toBeNull()
         expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    describe('the last used method', () => {
+        const ids = () => screen.getAllByTestId(/^home-drawer-add-/).map((row) => row.getAttribute('data-testid'))
+
+        it('shows no Last used pill before any deposit completed', () => {
+            renderWithUrl('?drawer=add')
+            expect(screen.queryByText('lastUsed')).not.toBeInTheDocument()
+        })
+
+        // Kush, 27 Nov: "last used" is the last completed deposit, never a tap
+        it('does not remember a tap alone', async () => {
+            const first = renderWithUrl('?drawer=add')
+            fireEvent.click(screen.getByTestId('home-drawer-add-crypto'))
+            await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money/crypto?returnTo=%2Fhome'))
+            first.unmount()
+
+            renderWithUrl('?drawer=add')
+            expect(screen.queryByText('lastUsed')).not.toBeInTheDocument()
+            expect(ids()).toEqual(['home-drawer-add-bank', 'home-drawer-add-crypto'])
+        })
+
+        // Hugo, via Kush 28 Nov: one list, the Last used pill on its row instead of a section
+        it('leads with the method of the last completed deposit and marks only that row Last used', () => {
+            saveLastDepositMethod('crypto')
+            renderWithUrl('?drawer=add')
+            expect(ids()).toEqual(['home-drawer-add-crypto', 'home-drawer-add-bank'])
+            expect(screen.getAllByText('lastUsed')).toHaveLength(1)
+            expect(screen.getByTestId('home-drawer-add-crypto')).toHaveTextContent('lastUsed')
+            expect(screen.queryByRole('heading', { name: 'lastUsed' })).not.toBeInTheDocument()
+        })
+
+        // one pill per row: a row's state outranks Last used
+        it('keeps the state pill on a last used row that waits', () => {
+            saveLastDepositMethod('bank')
+            mockRows = { ...mockRows, bank: { kind: 'status', word: 'under_review', usd: true } }
+            renderWithUrl('?drawer=add')
+            expect(ids()).toEqual(['home-drawer-add-bank', 'home-drawer-add-crypto'])
+            expect(screen.queryByText('lastUsed')).not.toBeInTheDocument()
+            expect(screen.getByTestId('home-drawer-add-bank')).toHaveTextContent('badgeUnderReview')
+        })
+
+        it('ignores a stored method this user no longer has, and keeps every row', () => {
+            localStorage.setItem('peanut-last-add-method', JSON.stringify('ars'))
+            renderWithUrl('?drawer=add')
+            expect(screen.queryByText('lastUsed')).not.toBeInTheDocument()
+            expect(ids()).toEqual(['home-drawer-add-bank', 'home-drawer-add-crypto'])
+        })
     })
 
     it('opens the Pix deposit directly (Aleks, 2026-11-16)', async () => {

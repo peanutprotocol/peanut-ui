@@ -4,7 +4,7 @@ import { Drawer, DrawerContent, DrawerTitle } from '@/components/Global/Drawer'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
-import { getCardPosition } from '@/components/Global/Card/card.utils'
+import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { useHomeDrawer, type HomeDrawer } from '../useHomeDrawer'
 import { homeDrawerOptions } from '../home-drawer-options'
 import { parseAsString, useQueryState } from 'nuqs'
@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
+import { readLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import type { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
 import { AddMoneyMethodList } from '@/features/add-money/AddMoneyMethodList'
 import { readReturnTo, RETURN_TO_PARAM, withReturnTo } from '@/utils/return-to.utils'
@@ -32,6 +33,7 @@ export function HomeActionDrawers({
     const router = useRouter()
     // Carry origins from existing Add drawer links into the chosen destination.
     const [returnTo, setReturnTo] = useQueryState(RETURN_TO_PARAM, parseAsString)
+    const origin = readReturnTo(new URLSearchParams(returnTo ? { returnTo } : {}), '/home')
     // keep the last open drawer rendered through vaul's exit animation so the
     // sheet doesn't empty mid-slide when the url param clears
     const lastDrawerRef = useRef<HomeDrawer | null>(null)
@@ -45,22 +47,20 @@ export function HomeActionDrawers({
     useEffect(() => {
         if (staleAdd && !redirecting.current) {
             redirecting.current = true
-            const origin = readReturnTo(new URLSearchParams(returnTo ? { returnTo } : {}), '/home')
             void Promise.all([setDrawer(null), setReturnTo(null)]).then(() =>
                 router.replace(origin ? withReturnTo('/add-money', origin) : '/add-money')
             )
         }
         if (drawer !== 'add') redirecting.current = false
-    }, [drawer, staleAdd, returnTo, router, setDrawer, setReturnTo])
+    }, [drawer, staleAdd, origin, router, setDrawer, setReturnTo])
     // the Add drawer shows the Add picker's rows (TASK-25133, spec 6.5); Send keeps its own options
     const options = (content && content !== 'add' ? homeDrawerOptions(content, depositAccounts) : []).map((option) => ({
         key: option.key,
-        href: option.href,
+        href: origin ? withReturnTo(option.href, origin) : option.href,
         leading: <IconBubble {...CONCEPT_ICONS[option.concept]} size="s" />,
         title: t(option.titleKey),
         body: option.bodyKey ? t(option.bodyKey) : undefined,
     }))
-    const origin = readReturnTo(new URLSearchParams(returnTo ? { returnTo } : {}), '/home')
     // Clear Home's drawer state before leaving so Back lands on closed Home.
     const closeHomeDrawer = () => Promise.all([setDrawer(null), setReturnTo(null)])
 
@@ -69,7 +69,7 @@ export function HomeActionDrawers({
         navigating.current = true
         try {
             await closeHomeDrawer()
-            router.push(origin ? withReturnTo(option.href, origin) : option.href)
+            router.push(option.href)
         } finally {
             navigating.current = false
         }
@@ -88,17 +88,20 @@ export function HomeActionDrawers({
                             {tNav(content)}
                         </DrawerTitle>
                         {content === 'add' ? (
+                            // an Add row returns to its origin, else Home; the bank hub keeps only a real origin.
+                            // The method of the last completed deposit leads, with a "Last used" pill.
                             <AddMoneyMethodList
-                                returnTo={origin}
+                                returnTo={origin ?? '/home'}
+                                bankReturnTo={origin}
+                                lastUsed={readLastDepositMethod()}
                                 testIdPrefix="home-drawer-add"
                                 onLeave={closeHomeDrawer}
                             />
                         ) : (
-                            <div className="flex flex-col">
-                                {options.map((option, index, all) => (
+                            <ListGroup>
+                                {options.map((option) => (
                                     <ListItem
                                         key={option.key}
-                                        position={getCardPosition(index, all.length)}
                                         leading={option.leading}
                                         title={option.title}
                                         body={'body' in option ? option.body : undefined}
@@ -110,7 +113,7 @@ export function HomeActionDrawers({
                                         data-testid={`home-drawer-${content}-${option.key}`}
                                     />
                                 ))}
-                            </div>
+                            </ListGroup>
                         )}
                     </div>
                 )}

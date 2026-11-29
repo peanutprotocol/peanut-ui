@@ -1,14 +1,13 @@
 'use client'
 
-import { IconBubble } from '@/components/0_Bruddle/IconBubble'
-import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
+import Badge from '@/components/Global/Badges/Badge'
 import { useAddMoneyReadiness } from './useAddMoneyReadiness'
-import type { AddMoneyPickerMethod, BankRowState, LocalRowState } from './addMoneyMethods'
-import { PIX_ADD_MONEY_PATH } from '@/features/pix/pix.routes'
-import { ARS_ADD_MONEY_PATH, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
-import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
+import { addMoneyMethodHref, type AddMoneyPickerMethod, type BankRowState, type LocalRowState } from './addMoneyMethods'
+import { useAddMoneyMethodRows } from './useAddMoneyMethodRows'
+import { splitLastUsed } from './lastUsedAddMethod'
+import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import type { StatusWord } from '@/features/kyc-features/report'
 import {
@@ -16,15 +15,11 @@ import {
     type DrawerSubject,
     type VerificationDrawer,
 } from '@/features/verification/verificationDrawerParams'
-import { rewriteMethodPath } from '@/utils/native-routes'
 import { withReturnTo } from '@/utils/return-to.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 
-const ARS_RAIL = DEPOSIT_RAILS.BANK_TRANSFER_AR
-/** the bank hub: its country list routes to the reusable account or the one-time transfer (`useDepositCountryRouting`) */
-const BANK_HUB_PATH = '/add-money?method=bank'
 /** today's claim screen for the US dollar account the bank row offers (spec 5.2: no new consent drawer) */
 const USD_CLAIM_PATH = `/add-money?method=bank&step=claim&corridor=${DEPOSIT_RAILS.ACH_US.corridor}`
 
@@ -50,16 +45,19 @@ export function AddMoneyMethodList({
     bankReturnTo = returnTo,
     identityVerified,
     testIdPrefix = 'add-money-method',
+    lastUsed = null,
     onSelect,
     onLeave,
 }: {
-    /** where the deposit a row opens goes back to; Home's drawer sends none without an origin */
-    returnTo: string | null
+    /** where the deposit a row opens goes back to */
+    returnTo: string
     /** the bank hub's own origin; the picker passes its origin, because the hub shares the picker's path */
     bankReturnTo?: string | null
     /** the screen knows the ID check passed (the page after it), before the user is read again */
     identityVerified?: boolean
     testIdPrefix?: string
+    /** the method of the last completed deposit (Home's Add drawer): it leads, with a "Last used" pill */
+    lastUsed?: unknown
     onSelect?: (method: AddMoneyPickerMethod) => void
     /** runs before a row opens a page or a drawer: Home closes its own drawer first */
     onLeave?: () => Promise<unknown>
@@ -67,6 +65,8 @@ export function AddMoneyMethodList({
     const t = useTranslations('addMoney.methods')
     const tStatus = useTranslations('verification.status')
     const tRoot = useTranslations()
+    const tHome = useTranslations('home.drawers')
+    const methodRows = useAddMoneyMethodRows()
     const router = useRouter()
     const verificationDrawer = useVerificationDrawer()
     const back = (href: string, to: string | null | undefined) => (to ? withReturnTo(href, to) : href)
@@ -97,13 +97,9 @@ export function AddMoneyMethodList({
     }
 
     /** A local transfer: Not set up as its line, a pill for every other state but Available (spec 6.5). */
-    const localRow = (
-        state: LocalRowState,
-        currency: 'ARS' | 'BRL',
-        title: string,
-        icon: ReactNode,
-        href: string
-    ): Row => {
+    const localRow = (state: LocalRowState, method: 'ars' | 'pix', currency: 'ARS' | 'BRL'): Row => {
+        const { title, icon } = methodRows[method]
+        const href = addMoneyMethodHref(method, returnTo, bankReturnTo)
         if (state.beforeIdCheck)
             return { title, icon, body: t('afterIdCheck'), tap: { drawer: 'after-id-check', subject: currency } }
         switch (state.word) {
@@ -127,8 +123,8 @@ export function AddMoneyMethodList({
     }
 
     const bankRow = (state: BankRowState): Row => {
-        const icon = <IconBubble {...CONCEPT_ICONS.bank} size="s" />
-        const hub = back(BANK_HUB_PATH, bankReturnTo)
+        const { title, icon } = methodRows.bank
+        const hub = addMoneyMethodHref('bank', returnTo, bankReturnTo)
         switch (state.kind) {
             case 'before-id-check':
                 return {
@@ -148,7 +144,7 @@ export function AddMoneyMethodList({
                 }
             }
             case 'works':
-                return { title: t('bankTransfer'), body: state.currencies.join(', '), icon, tap: { href: hub } }
+                return { title, body: state.currencies.join(', '), icon, tap: { href: hub } }
             case 'status':
                 return {
                     title: state.usd ? t('usdAccount') : t('bankAccount'),
@@ -158,36 +154,23 @@ export function AddMoneyMethodList({
                     tap: state.word === 'getting_ready' ? null : { drawer: 'accounts' },
                 }
             case 'unknown':
-                return { title: t('bankTransfer'), icon, tap: { href: hub } }
+                return { title, icon, tap: { href: hub } }
         }
     }
 
     const rowFor = (method: AddMoneyPickerMethod): Row => {
         switch (method) {
-            // Pix and ARS have one currency each, so they open the deposit, not a chooser of one row
             case 'ars':
-                return localRow(
-                    rows.ars,
-                    'ARS',
-                    ARS_RAIL.currency,
-                    <CorridorFlag iso2={ARS_RAIL.flagIso2} />,
-                    back(rewriteMethodPath(ARS_ADD_MONEY_PATH), returnTo)
-                )
+                return localRow(rows.ars, 'ars', 'ARS')
             case 'pix':
-                return localRow(
-                    rows.pix,
-                    'BRL',
-                    t('pix'),
-                    <IconBubble {...CONCEPT_ICONS.pix} size="s" />,
-                    back(PIX_ADD_MONEY_PATH, returnTo)
-                )
+                return localRow(rows.pix, 'pix', 'BRL')
             case 'bank':
                 return bankRow(rows.bank)
             case 'crypto':
                 return {
-                    title: t('crypto'),
-                    icon: <IconBubble {...CONCEPT_ICONS.crypto} size="s" />,
-                    tap: { href: back('/add-money/crypto', returnTo) },
+                    title: methodRows.crypto.title,
+                    icon: methodRows.crypto.icon,
+                    tap: { href: addMoneyMethodHref('crypto', returnTo, bankReturnTo) },
                 }
         }
     }
@@ -202,11 +185,19 @@ export function AddMoneyMethodList({
         else router.push(tap.href)
     }
 
+    const { lastUsed: lead, others } = splitLastUsed(pickerMethods, lastUsed)
+
     return (
         <ListGroup>
-            {pickerMethods.map((key) => {
+            {(lead ? [lead, ...others] : others).map((key) => {
                 const row = rowFor(key)
                 const tap = row.tap
+                // one pill per row: a state outranks "Last used", which is neutral, a fact with no tone (design.md)
+                const pill = row.word ? (
+                    <StatusPill word={row.word} />
+                ) : key === lead ? (
+                    <Badge status="neutral" customText={tHome('lastUsed')} />
+                ) : undefined
                 return (
                     <ListItem
                         key={key}
@@ -214,7 +205,7 @@ export function AddMoneyMethodList({
                         body={row.body}
                         bodyWrap
                         leading={row.icon}
-                        trailing={row.word ? <StatusPill word={row.word} /> : undefined}
+                        trailing={pill}
                         chevron={!!tap}
                         data-testid={`${testIdPrefix}-${key}`}
                         onClick={tap ? () => open(key, tap) : undefined}

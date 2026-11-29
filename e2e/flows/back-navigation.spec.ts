@@ -92,6 +92,7 @@ test.describe('back navigation', () => {
         await add.click({ timeout: 60_000 })
         await page.getByTestId('home-drawer-add-bank').click()
         await page.waitForURL((url) => url.pathname === '/add-money' && url.searchParams.get('method') === 'bank')
+        await expect(page.getByTestId('deposit-account-SEPA_EU')).toBeVisible()
 
         await navBack(page)
         await page.waitForURL(/\/home/)

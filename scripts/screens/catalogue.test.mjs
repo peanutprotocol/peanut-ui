@@ -21,7 +21,6 @@ test('open selectors are separate checkpoints and require a visible selected opt
         'p73-token-selector-drawer',
         'p74-network-selector-drawer',
         'p75-residence-country-dropdown',
-        'p76-exchange-currency-dropdown',
         'p77-base-select-dropdown',
     ]) {
         const screen = screens.find((screen) => screen.id === id)
@@ -72,7 +71,7 @@ test('canonical pages and interactive variants retain distinct gallery classific
         'p02-backup-lose-phone',
         'p38-kyc-action-required',
         'p41-home-add-drawer',
-        'p87-verification-all-working',
+        'p88-verification-all-working',
         'p73-token-selector-drawer',
         'fixture-home',
         '90-f-withdraw-review-processing',
