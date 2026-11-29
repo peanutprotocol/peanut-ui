@@ -24,7 +24,7 @@ import {
 import type { DepositAccount } from '@/features/deposit-accounts/types'
 import { AVATAR_PICKER_PATH } from '@/components/Avatar/avatar.consts'
 import { PAPERWORK_VERIFICATION_FIXTURES } from './paperwork-verification'
-import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_SCREEN_FIXTURES } from './verification'
+import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_HUB_FIXTURES, VERIFICATION_SCREEN_FIXTURES } from './verification'
 import { ADD_MONEY_VERIFICATION_FIXTURES } from './add-money-verification'
 import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 import { HOME_VERIFICATION_FIXTURES } from './home-verification'
@@ -7019,6 +7019,7 @@ export const FIXTURES: Record<string, Fixture> = {
     ...PAPERWORK_VERIFICATION_FIXTURES,
     ...VERIFICATION_DRAWER_FIXTURES,
     ...VERIFICATION_SCREEN_FIXTURES,
+    ...VERIFICATION_HUB_FIXTURES,
     ...ADD_MONEY_VERIFICATION_FIXTURES,
     ...HOME_VERIFICATION_FIXTURES,
     ...KYC_FEATURE_ACTIVATION_FIXTURES,

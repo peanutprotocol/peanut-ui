@@ -63,6 +63,8 @@ export interface State {
     qr?: Entry
     held?: DepositAccount[]
     identity?: Identity
+    /** the Pix routes are paused for everyone: a provider's outage, not the Brazil pause */
+    pixPaused?: boolean
 }
 
 /** The ID check as the mock's cases have it; a retake comes after approved documents. */
@@ -84,14 +86,16 @@ const PEOPLE: Record<Residence, { first: string; last: string; username: string;
 }
 
 /** Pix withdrawals and sends for every residence, Pix deposits only for a resident of Brazil (TASK-24947). */
-function pixRoutes(residence: Residence, verified: boolean) {
+function pixRoutes(residence: Residence, verified: boolean, paused = false) {
+    const state = paused ? 'paused' : verified ? 'ready' : 'action_required'
     const route = (operation: 'deposit' | 'withdraw') => ({
         operation,
         method: 'PIX_BR',
         provider: 'avenia',
-        state: verified ? 'ready' : 'action_required',
-        ...(verified ? {} : { action: 'verify' }),
-        candidates: [{ provider: 'avenia', state: verified ? 'ready' : 'action_required' }],
+        state,
+        ...(state === 'action_required' ? { action: 'verify' } : {}),
+        ...(paused ? { reason: { code: 'provider_outage', userMessage: '' } } : {}),
+        candidates: [{ provider: 'avenia', state }],
     })
     return residence === 'BR' ? [route('deposit'), route('withdraw')] : [route('withdraw')]
 }
@@ -125,7 +129,7 @@ export function responses(state: State): Record<string, unknown> {
             },
             identityVerification: IDENTITY[identity],
             capabilities: {
-                routes: pixRoutes(residence, verified),
+                routes: pixRoutes(residence, verified, state.pixPaused),
                 features: {
                     qr: state.qr ?? (verified ? ON : VERIFY),
                     local: {
@@ -173,7 +177,20 @@ const screen = (about: string, state: State): Fixture => ({
     capture: { expectSelector: '[data-testid="verification-row-crypto"]' },
 })
 
+/** A standing account that worked and was closed: its details stay readable, and it reads Closed. */
+const closedUsdAccount = { ...usdAccount, status: 'revoked' } satisfies DepositAccount
+
 export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
+    'verification-accounts-closed': fixture(
+        'accounts',
+        'A held USD account that was closed reads Closed, with Contact support; EUR is not set up.',
+        { residence: 'DE', bank: { USD: ON }, held: [closedUsdAccount] }
+    ),
+    'verification-accounts-pix-paused': fixture(
+        'accounts',
+        'The Pix routes are paused by their provider: "Send to a Pix key" reads Paused.',
+        { residence: 'AR', local: ON, pixPaused: true }
+    ),
     'verification-accounts-all-working': fixture(
         'accounts',
         'Mock "Everything works": USD and EUR held (2 of 2), the other currencies on one line, ARS and the Pix key send Available.',
@@ -283,6 +300,25 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         residence: 'DE',
         identity: 'not_started',
     }),
+}
+
+/**
+ * The bank hub behind the Add money bank row, for a resident of Germany with a working USD account: the
+ * ARS and BRL transfers and the MXN account are not offered there, so they stay listed, last, as Not
+ * available (design.md "rows the user cannot act on").
+ */
+export const VERIFICATION_HUB_FIXTURES: Record<string, Fixture> = {
+    'verification-hub-not-available': {
+        route: '/add-money?method=bank',
+        about: 'The bank hub with USD held and Available; MXN, ARS and BRL are not offered here and read Not available.',
+        responses: responses({
+            residence: 'DE',
+            bank: { USD: ON, MXN: { state: 'ready', offered: false } },
+            held: [usdAccount],
+        }),
+        completeResponses: ['GET /users/kyc/details'],
+        capture: { expectSelector: '[data-testid="other-ways"]' },
+    },
 }
 
 /** The Verification screen in each of the mock's 16 cases, named `verification-<case>`. */

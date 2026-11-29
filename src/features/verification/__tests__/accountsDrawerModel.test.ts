@@ -198,4 +198,24 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(m.open.map((row) => row.currency)).toEqual(['EUR'])
         expect(m.other?.kind === 'rows' && m.other.rows.map((row) => row.currency)).toEqual(['GBP', 'MXN'])
     })
+
+    it('a held account that was closed reads Closed and links to support, without the other ways', () => {
+        const m = model({
+            held: ['ACH_US'],
+            accounts: { ACH_US: { status: 'revoked' } as DepositAccountView },
+            slotsHeld: 1,
+        })
+        expect(m.held).toEqual([{ corridor: 'ACH_US', currency: 'USD', word: 'closed', link: 'support' }])
+        expect(m.otherWays).toBe(false)
+    })
+
+    it('a Pix key send whose route is paused reads Paused', () => {
+        const m = model({ residenceIso2s: ['AR'], routes: [pixWithdraw('paused')] })
+        expect(m.pixSend).toBe('paused')
+    })
+
+    it('leaves out a transfer the report has not answered yet', () => {
+        const m = model({ report: report({}, { ARS: e('pending') }), residenceIso2s: ['AR'] })
+        expect(m.transfers).toEqual([])
+    })
 })
