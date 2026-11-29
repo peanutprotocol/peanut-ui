@@ -337,7 +337,7 @@ describe('the row states', () => {
             isError: false,
         })
         const { result } = renderHook(() => useAddMoneyReadiness(false))
-        expect(result.current.rows.bank).toEqual({ kind: 'works', currencies: ['EUR'] })
+        expect(result.current.rows.bank).toEqual({ kind: 'works' })
     })
 
     it('takes the ID check as passed where the screen says so, before the user is read again', () => {

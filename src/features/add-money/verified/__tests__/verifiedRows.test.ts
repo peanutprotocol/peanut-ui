@@ -28,7 +28,7 @@ describe('rowStates', () => {
     })
     it("reports each shown row's word, the bank row's kind when it has none, and leaves crypto out", () => {
         expect(
-            rowStates(['ars', 'bank', 'crypto'], rows({ kind: 'status', word: 'under_review', usd: true }, 'available'))
+            rowStates(['ars', 'bank', 'crypto'], rows({ kind: 'status', word: 'under_review' }, 'available'))
         ).toEqual({ ars: 'available', bank: 'under_review' })
         expect(rowStates(['bank', 'pix', 'crypto'], rows({ kind: 'not-asked' }, null))).toEqual({
             bank: 'not-asked',

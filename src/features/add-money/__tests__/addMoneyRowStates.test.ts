@@ -29,7 +29,7 @@ const rows = (r: FeatureReport | undefined, identityVerified = true, held = {}) 
     addMoneyRowStates({ report: r, held, identityVerified })
 
 describe('the bank row', () => {
-    it('offers a US dollar account when the user asked for none', () => {
+    it('reads not-asked when the user asked for none', () => {
         expect(rows(report({})).bank).toEqual({ kind: 'not-asked' })
     })
 
@@ -37,16 +37,11 @@ describe('the bank row', () => {
         expect(rows(report({ USD: SETTING_UP, EUR: SETTING_UP })).bank).toEqual({
             kind: 'status',
             word: 'getting_ready',
-            usd: true,
         })
     })
 
     it('reads Under review only when the API says the provider reviews (inReview)', () => {
-        expect(rows(report({ USD: IN_REVIEW, EUR: IN_REVIEW })).bank).toEqual({
-            kind: 'status',
-            word: 'under_review',
-            usd: true,
-        })
+        expect(rows(report({ USD: IN_REVIEW, EUR: IN_REVIEW })).bank).toEqual({ kind: 'status', word: 'under_review' })
     })
 
     it('reads Action needed when the provider asks for a document', () => {
@@ -57,20 +52,17 @@ describe('the bank row', () => {
         expect(rows(report({ USD: REFUSED, EUR: REFUSED })).bank).toMatchObject({ word: 'not_approved' })
     })
 
-    it('names the account by its currency only when USD is among the ones asked for', () => {
-        expect(rows(report({ EUR: IN_REVIEW })).bank).toEqual({ kind: 'status', word: 'under_review', usd: false })
+    it('reads the word of an account asked for without USD', () => {
+        expect(rows(report({ EUR: IN_REVIEW })).bank).toEqual({ kind: 'status', word: 'under_review' })
     })
 
-    it('is the bank transfer with the working currencies once one works, whatever the others ask', () => {
-        expect(rows(report({ USD: ON, EUR: ADDRESS })).bank).toEqual({ kind: 'works', currencies: ['USD'] })
-        expect(rows(report({ USD: ON, EUR: ON })).bank).toEqual({ kind: 'works', currencies: ['USD', 'EUR'] })
+    it('is the bank transfer once one works, whatever the others ask', () => {
+        expect(rows(report({ USD: ON, EUR: ADDRESS })).bank).toEqual({ kind: 'works' })
+        expect(rows(report({ USD: ON, EUR: ON })).bank).toEqual({ kind: 'works' })
     })
 
     it('reads a held account by its own status, before its currency entry', () => {
-        expect(rows(report({ USD: SETTING_UP }), true, { USD: 'available' }).bank).toEqual({
-            kind: 'works',
-            currencies: ['USD'],
-        })
+        expect(rows(report({ USD: SETTING_UP }), true, { USD: 'available' }).bank).toEqual({ kind: 'works' })
     })
 
     it('opens only after the ID check while nothing is asked and the ID check is not done', () => {

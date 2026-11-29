@@ -22,13 +22,13 @@ const row = (page: Page, method: string) => page.getByTestId(`verified-method-${
 
 test('right after approval the rows have no word yet; crypto works at once', async ({ page }) => {
     await open(page, 'verified-loading')
-    await expect(row(page, 'crypto')).toHaveText('Crypto')
+    await expect(row(page, 'crypto')).toHaveText('CryptoFrom wallets or exchanges')
     await expect(page.getByTestId('name-chip')).not.toHaveAttribute('data-verified')
 })
 
 test('a step to take reads Action needed and opens that step; no row names a provider', async ({ page }) => {
     await open(page, 'verified-not-ready')
-    await expect(row(page, 'bank')).toContainText('Action needed')
+    await expect(row(page, 'bank')).toHaveText('Bank transferFrom your bank accountAction needed')
     for (const method of ['ars', 'bank']) await expect(row(page, method)).not.toContainText(/Bridge|Manteca|Avenia/)
     await expect(page.getByTestId('name-chip')).not.toHaveAttribute('data-verified')
 
@@ -41,9 +41,9 @@ test('a step to take reads Action needed and opens that step; no row names a pro
 test('an account the API did not open on approval is a row that sets it up, with no wait', async ({ page }) => {
     await open(page, 'verified-not-opened')
     await expect(row(page, 'bank')).toHaveAttribute('role', 'button')
-    await expect(row(page, 'bank')).toContainText('Open a US dollar account')
-    await expect(row(page, 'bank')).toContainText('Bank details in USD or EUR')
-    await expect(row(page, 'ars')).toContainText('Not set up')
+    // Kushagra's title and subtitle, and no pill: nothing is asked for yet (Aleks, 29 Nov)
+    await expect(row(page, 'bank')).toHaveText('Bank transferFrom your bank account')
+    await expect(row(page, 'ars')).toHaveText('ARSMercado Pago or your bank')
     await expect(page.getByTestId('name-chip')).not.toHaveAttribute('data-verified')
 })
 

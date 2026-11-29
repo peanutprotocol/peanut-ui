@@ -3191,7 +3191,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-not-opened': {
         route: '/verified',
         geoCountry: 'AR',
-        about: 'Verified page when the API opened no account on approval (`ready`, `activate`): the rows read Not set up and set up at once.',
+        about: 'Verified page when the API opened no account on approval (`ready`, `activate`): the rows show no pill and set up at once.',
         responses: {
             ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(

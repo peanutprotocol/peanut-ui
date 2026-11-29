@@ -81,7 +81,7 @@ beforeEach(() => {
     depositAccountsEnabled = true
     jest.mocked(isCapacitor).mockReturnValue(false)
     mockPickerMethods = ['bank', 'crypto']
-    mockRows = { bank: { kind: 'works', currencies: ['EUR'] }, ars: AVAILABLE, pix: AVAILABLE }
+    mockRows = { bank: { kind: 'works' }, ars: AVAILABLE, pix: AVAILABLE }
     localStorage.clear()
 })
 
@@ -125,7 +125,7 @@ describe('HomeActionDrawers', () => {
             'home-drawer-add-crypto',
         ])
         expect(rows[0]).toHaveTextContent('bankTransfer')
-        expect(rows[0]).toHaveTextContent('EUR')
+        expect(rows[0]).toHaveTextContent('bankDetails')
 
         fireEvent.click(rows[0])
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank'))
@@ -135,7 +135,7 @@ describe('HomeActionDrawers', () => {
 
     it("opens the Accounts drawer in place of Home's drawer for an account under review", async () => {
         const urlUpdates: UrlUpdateEvent[] = []
-        mockRows = { ...mockRows, bank: { kind: 'status', word: 'under_review', usd: true } }
+        mockRows = { ...mockRows, bank: { kind: 'status', word: 'under_review' } }
         // with memory, as the app's URL: the drawer change and the Accounts drawer write one after the other
         render(<HomeActionDrawers addMoney={{ ...returning, isLoading: false }} />, {
             wrapper: withNuqsTestingAdapter({
@@ -184,7 +184,7 @@ describe('HomeActionDrawers', () => {
         // one pill per row: a row's state outranks Last used
         it('keeps the state pill on a last used row that waits', () => {
             saveLastDepositMethod('bank')
-            mockRows = { ...mockRows, bank: { kind: 'status', word: 'under_review', usd: true } }
+            mockRows = { ...mockRows, bank: { kind: 'status', word: 'under_review' } }
             renderWithUrl('?drawer=add')
             expect(ids()).toEqual(['home-drawer-add-bank', 'home-drawer-add-crypto'])
             expect(screen.queryByText('lastUsed')).not.toBeInTheDocument()

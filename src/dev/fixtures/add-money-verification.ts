@@ -30,50 +30,49 @@ const VERIFIED_CASES: Record<string, { about: string; state: State }> = {
         state: {
             residence: 'AR',
             local: ON,
-            // the mock's case approves USD and EUR only; an approval of GBP and MXN too lists them on the row
             bank: { USD: ON, EUR: ON },
             held: [usdAccount, eurAccount],
             card: ON,
         },
     },
     'declared-qr': {
-        about: 'Declared crypto and QR: no bank account asked, so the row offers a US dollar account.',
+        about: 'Declared crypto and QR: no bank account asked, so the bank row shows no pill and opens the US dollar account claim.',
         state: { residence: 'DE' },
     },
     'declared-local': {
-        about: 'Declared an ARS deposit: ARS works; the row offers a US dollar account.',
+        about: 'Declared an ARS deposit: ARS works; the bank row shows no pill.',
         state: { residence: 'AR', local: ON },
     },
     'later-account': {
-        about: 'A later account: USD works and EUR is under review, so the row reads Bank transfer, USD.',
+        about: 'A later account: USD works and EUR is under review, so the bank row shows no pill.',
         state: { residence: 'AR', local: ON, bank: { USD: ON, EUR: IN_REVIEW }, held: [usdAccount] },
     },
     'nothing-set-up': {
-        about: 'Approved, QR only: ARS reads Not set up; the row offers a US dollar account.',
+        about: 'Approved, QR only: nothing set up, so ARS and the bank row show no pill.',
         state: { residence: 'AR', local: READY },
     },
     waiting: {
-        about: 'Waiting on a provider: the US dollar account Under review, which opens the Accounts drawer.',
+        about: 'Waiting on a provider: the bank row reads Under review, which opens the Accounts drawer.',
         state: { residence: 'DE', bank: { USD: IN_REVIEW, EUR: IN_REVIEW } },
     },
     'not-approved': {
-        about: 'A provider said no: the US dollar account Not approved, which opens the Accounts drawer.',
+        about: 'A provider said no: the bank row reads Not approved, which opens the Accounts drawer.',
         state: { residence: 'DE', bank: { USD: REFUSED, EUR: REFUSED } },
     },
     'euros-held': {
-        about: 'Dollars work, euros held: the row reads Bank transfer, USD; the request stays in the Accounts drawer.',
+        about: 'Dollars work, euros held: the bank row shows no pill; the request stays in the Accounts drawer.',
         state: { residence: 'AR', local: ON, bank: { USD: ON, EUR: ADDRESS }, held: [usdAccount] },
     },
     'address-needed': {
-        about: 'Proof of address needed: the US dollar account Action needed, which opens the Accounts drawer.',
+        about: 'Proof of address needed: the bank row reads Action needed, which opens the Accounts drawer.',
         state: { residence: 'DE', bank: { USD: ADDRESS, EUR: ADDRESS } },
     },
     'card-approved': {
-        about: 'Card approved: ARS works; the row offers a US dollar account.',
+        about: 'Card approved: ARS works; the bank row shows no pill.',
         state: { residence: 'AR', local: ON, card: ON },
     },
     'brazil-pix': {
-        about: 'Brazil: Pix works; the row offers a US dollar account.',
+        about: 'Brazil: Pix works; the bank row shows no pill.',
         state: { residence: 'BR', local: ON },
     },
 }
@@ -148,7 +147,7 @@ export const ADD_MONEY_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     // that was still before the ID check (new user, part way, in review, not accepted).
     'after-id-check-getting-ready': afterIdCheck(
         'new-user',
-        'approved, the US dollar account is Getting ready, with no tap.',
+        'approved, the bank row reads Getting ready, with no tap.',
         { residence: 'DE', bank: { USD: SETTING_UP, EUR: SETTING_UP } }
     ),
 }

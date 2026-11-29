@@ -135,16 +135,15 @@ export function resolveAddMoneyMethods(input: {
 /**
  * The bank row of the Add lists (TASK-25133, spec 6.5), read from the word of the bank accounts the
  * user asked for (`askedBankAccounts`):
- * - `before-id-check`: nothing asked and the ID check not done; the row offers a US dollar account after it.
- * - `not-asked`: verified, nothing asked; the row offers a US dollar account.
- * - `works`: one account is Available; the row is today's bank transfer, with the working currencies.
+ * - `before-id-check`: nothing asked and the ID check not done; the row opens the drawer that says why.
+ * - `not-asked`: verified, nothing asked; the row opens the claim screen of a US dollar account.
+ * - `works`: one account is Available; the row is today's bank transfer.
  * - `status`: the asked accounts wait or need something; the row shows the word as a pill.
  * - `unknown`: no report, or no bank account is offered here; the row is today's bank transfer.
  */
 export type BankRowState =
-    | { kind: 'before-id-check' | 'not-asked' | 'unknown' }
-    | { kind: 'works'; currencies: string[] }
-    | { kind: 'status'; word: Exclude<StatusWord, 'available' | 'not_set_up'>; usd: boolean }
+    | { kind: 'before-id-check' | 'not-asked' | 'works' | 'unknown' }
+    | { kind: 'status'; word: Exclude<StatusWord, 'available' | 'not_set_up'> }
 
 /** A local transfer row (ARS, Pix): its word, and whether it opens only after the ID check. */
 export interface LocalRowState {
@@ -192,11 +191,8 @@ function bankRowState(
         case 'not_set_up':
             return { kind: 'not-asked' }
         case 'available':
-            return {
-                kind: 'works',
-                currencies: asked.filter((account) => account.word === 'available').map((account) => account.currency),
-            }
+            return { kind: 'works' }
         default:
-            return { kind: 'status', word, usd: asked.some((account) => account.currency === 'USD') }
+            return { kind: 'status', word }
     }
 }

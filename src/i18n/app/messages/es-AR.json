@@ -1239,11 +1239,11 @@
         "methods": {
             "moreWays": "Más formas de agregar dinero",
             "pixDetails": "Escaneá o copiá el código",
+            "cryptoDetails": "Desde billeteras o exchanges",
             "openAccount": "Abrir una cuenta bancaria",
             "cryptoDescription": "Depositá desde una billetera o exchange",
             "pix": "Pix",
-            "pixDescription": "Transferencias instantáneas en reales",
-            "openUsdAccount": "Abrí una cuenta en dólares"
+            "pixDescription": "Transferencias instantáneas en reales"
         },
         "networkDrawer": {
             "description": "Elegí la red desde la que querés agregar:"

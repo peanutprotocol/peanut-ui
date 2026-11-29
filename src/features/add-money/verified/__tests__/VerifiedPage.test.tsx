@@ -30,7 +30,7 @@ jest.mock('@/hooks/useCapabilities', () => ({
     }),
 }))
 const ROWS = {
-    bank: { kind: 'works', currencies: ['USD', 'EUR'] },
+    bank: { kind: 'works' },
     ars: { word: 'available', beforeIdCheck: false },
     pix: { word: null, beforeIdCheck: false },
 }

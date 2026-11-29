@@ -2279,6 +2279,7 @@
             "moreWays": "Más formas de agregar dinero",
             "pixDetails": "Escanea o copia el código",
             "arsDetails": "Mercado Pago o tu banco",
+            "cryptoDetails": "Desde billeteras o exchanges",
             "openAccount": "Abrir una cuenta bancaria",
             "crypto": "Cripto",
             "cryptoDescription": "Deposita desde una billetera o exchange",
@@ -2289,12 +2290,7 @@
             "mercadoPagoOrBank": "Mercado Pago o Banco",
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
-            "pixDescription": "Transferencias instantáneas en reales",
-            "openUsdAccount": "Abre una cuenta en dólares",
-            "openUsdAccountBody": "Datos bancarios en USD o EUR",
-            "usdAccount": "Cuenta en dólares",
-            "bankAccount": "Cuenta bancaria",
-            "afterIdCheck": "Después de la verificación de identidad"
+            "pixDescription": "Transferencias instantáneas en reales"
         },
         "networkDrawer": {
             "title": "Elegir red",

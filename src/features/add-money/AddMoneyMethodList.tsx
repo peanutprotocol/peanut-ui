@@ -35,19 +35,17 @@ export type StepSubject = 'ARS' | 'BRL' | 'bank'
  */
 type RowTap = { href: string } | { drawer: VerificationDrawer; subject?: DrawerSubject } | { step: StepSubject } | null
 
+/** A row's state: its pill, if any, and its tap. Its title and subtitle never change (Aleks, 29 Nov). */
 interface Row {
-    title: string
-    body?: string
     word?: StatusWord | null
-    icon: ReactNode
     tap: RowTap
 }
 
 /**
  * The Add rows, in the order the methods resolve: ARS leads for a resident of Argentina, and Pix where the
  * route offers it on Avenia. The Add picker, Home's Add drawer and the page after the ID check show these
- * rows; each row says where its account stands in the six words of the verification screens (TASK-25133,
- * spec 6.5).
+ * rows. Each row keeps Kushagra's title and subtitle in every state; only its pill says where its account
+ * stands, in the words of the verification screens (TASK-25133, Aleks's ruling of 29 Nov).
  */
 export function AddMoneyMethodList({
     returnTo,
@@ -75,14 +73,19 @@ export function AddMoneyMethodList({
     onStep?: (subject: StepSubject) => void
 }) {
     const t = useTranslations('addMoney.methods')
-    const tStatus = useTranslations('verification.status')
-    const tRoot = useTranslations()
-    // titles and icons only: a row's second line is its state (spec 6.5)
-    const methodRows: Record<AddMoneyPickerMethod, { title: string; icon: ReactNode }> = {
-        ars: { title: ARS_RAIL.currency, icon: <CorridorFlag iso2={ARS_RAIL.flagIso2} /> },
-        pix: { title: t('pix'), icon: <IconBubble {...CONCEPT_ICONS.pix} size="s" /> },
-        bank: { title: t('bankTransfer'), icon: <IconBubble {...CONCEPT_ICONS.bank} size="s" /> },
-        crypto: { title: t('crypto'), icon: <IconBubble {...CONCEPT_ICONS.crypto} size="s" /> },
+    const methodRows: Record<AddMoneyPickerMethod, { title: string; body: string; icon: ReactNode }> = {
+        ars: { title: ARS_RAIL.currency, body: t('arsDetails'), icon: <CorridorFlag iso2={ARS_RAIL.flagIso2} /> },
+        pix: { title: t('pix'), body: t('pixDetails'), icon: <IconBubble {...CONCEPT_ICONS.pix} size="s" /> },
+        bank: {
+            title: t('bankTransfer'),
+            body: t('bankDetails'),
+            icon: <IconBubble {...CONCEPT_ICONS.bank} size="s" />,
+        },
+        crypto: {
+            title: t('crypto'),
+            body: t('cryptoDetails'),
+            icon: <IconBubble {...CONCEPT_ICONS.crypto} size="s" />,
+        },
     }
     const router = useRouter()
     const verificationDrawer = useVerificationDrawer()
@@ -113,67 +116,34 @@ export function AddMoneyMethodList({
         )
     }
 
-    /** A local transfer: Not set up as its line, a pill for every other state but Available (spec 6.5). */
+    /** A local transfer: a pill for every state but Available and Not set up (spec 6.5). */
     const localRow = (state: LocalRowState, method: 'ars' | 'pix', currency: 'ARS' | 'BRL'): Row => {
-        const { title, icon } = methodRows[method]
         const href = addMoneyMethodHref(method, returnTo, bankReturnTo)
-        if (state.beforeIdCheck)
-            return { title, icon, body: t('afterIdCheck'), tap: { drawer: 'after-id-check', subject: currency } }
+        if (state.beforeIdCheck) return { tap: { drawer: 'after-id-check', subject: currency } }
         switch (state.word) {
-            case 'not_set_up':
-                return { title, icon, body: tStatus('notSetUp'), tap: { href } }
             case 'getting_ready':
-                return {
-                    title,
-                    icon,
-                    body: tRoot('kyc.progress.accountReviewNotification'),
-                    word: state.word,
-                    tap: null,
-                }
+                return { word: state.word, tap: null }
             case 'action_needed':
-                return {
-                    title,
-                    icon,
-                    word: state.word,
-                    tap: onStep ? { step: currency } : { drawer: 'account', subject: currency },
-                }
+                return { word: state.word, tap: onStep ? { step: currency } : { drawer: 'account', subject: currency } }
             case 'under_review':
             case 'not_approved':
-                return { title, icon, word: state.word, tap: { drawer: 'account', subject: currency } }
+                return { word: state.word, tap: { drawer: 'account', subject: currency } }
             default:
-                return { title, icon, tap: { href } }
+                return { tap: { href } }
         }
     }
 
     const bankRow = (state: BankRowState): Row => {
-        const { title, icon } = methodRows.bank
         const hub = addMoneyMethodHref('bank', returnTo, bankReturnTo)
         switch (state.kind) {
             case 'before-id-check':
-                return {
-                    title: t('openUsdAccount'),
-                    body: t('afterIdCheck'),
-                    icon,
-                    tap: { drawer: 'after-id-check', subject: 'bank' },
-                }
-            case 'not-asked': {
+                return { tap: { drawer: 'after-id-check', subject: 'bank' } }
+            case 'not-asked':
                 // without standing accounts there is no account to claim: the hub's one-time transfer is today's flow
-                const claim = back(USD_CLAIM_PATH, bankReturnTo)
-                return {
-                    title: t('openUsdAccount'),
-                    body: t('openUsdAccountBody'),
-                    icon,
-                    tap: { href: standingEnabled ? claim : hub },
-                }
-            }
-            case 'works':
-                return { title, body: state.currencies.join(', '), icon, tap: { href: hub } }
+                return { tap: { href: standingEnabled ? back(USD_CLAIM_PATH, bankReturnTo) : hub } }
             case 'status':
                 return {
-                    title: state.usd ? t('usdAccount') : t('bankAccount'),
-                    body: state.word === 'getting_ready' ? tRoot('kyc.progress.accountReviewNotification') : undefined,
                     word: state.word,
-                    icon,
                     tap:
                         state.word === 'getting_ready'
                             ? null
@@ -181,8 +151,9 @@ export function AddMoneyMethodList({
                               ? { step: 'bank' }
                               : { drawer: 'accounts' },
                 }
+            case 'works':
             case 'unknown':
-                return { title, icon, tap: { href: hub } }
+                return { tap: { href: hub } }
         }
     }
 
@@ -195,11 +166,7 @@ export function AddMoneyMethodList({
             case 'bank':
                 return bankRow(rows.bank)
             case 'crypto':
-                return {
-                    title: methodRows.crypto.title,
-                    icon: methodRows.crypto.icon,
-                    tap: { href: addMoneyMethodHref('crypto', returnTo, bankReturnTo) },
-                }
+                return { tap: { href: addMoneyMethodHref('crypto', returnTo, bankReturnTo) } }
         }
     }
 
@@ -220,6 +187,7 @@ export function AddMoneyMethodList({
         <ListGroup>
             {(lead ? [lead, ...others] : others).map((key) => {
                 const row = rowFor(key)
+                const { title, body, icon } = methodRows[key]
                 const tap = row.tap
                 // one pill per row: a state outranks "Last used", which is neutral, a fact with no tone (design.md)
                 const pill = row.word ? (
@@ -230,10 +198,10 @@ export function AddMoneyMethodList({
                 return (
                     <ListItem
                         key={key}
-                        title={row.title}
-                        body={row.body}
+                        title={title}
+                        body={body}
                         bodyWrap
-                        leading={row.icon}
+                        leading={icon}
                         trailing={pill}
                         chevron={!!tap}
                         data-testid={`${testIdPrefix}-${key}`}
