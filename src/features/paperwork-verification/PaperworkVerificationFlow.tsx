@@ -81,6 +81,7 @@ import {
     markSaved,
     nationalityOf,
     composeScreens,
+    PAYMENT_METHODS_HREF,
     phoneJoinsAddress,
     questionPages,
     RESIDENCE_CHANGE_HREF,
@@ -630,10 +631,13 @@ function PaperworkVerificationSteps({
     const latestStatus = useRef(status)
     const activeSdk = useRef<ReturnType<typeof usePaperworkVerificationIdentity>['session']>(null)
     const approvedSdk = useRef<ReturnType<typeof usePaperworkVerificationIdentity>['session']>(null)
+    // a replacement of an approved identity is not a first verification: it keeps the verified step
+    const replacing = useRef(initial.status === 'REVERIFYING')
     const setStatus = useCallback(
         (next: Loaded['status']) => {
             if (candidate && (latestStatus.current === 'APPROVED' || latestStatus.current === 'REJECTED')) return
             latestStatus.current = next
+            if (next === 'REVERIFYING') replacing.current = true
             if (next === 'APPROVED') approvedSdk.current = activeSdk.current
             setStatusState(next)
         },
@@ -648,6 +652,10 @@ function PaperworkVerificationSteps({
     // a check started again from a feature (a replacement document) keeps the verified step, which goes back to
     // that feature, as on dev; it never passes through the page after the ID check
     const backToFeature = !candidate && !firstTimeReturn && returnToFeature === '1'
+    // the page after the ID check is for a first approval only (Kushagra, ui#4317; Aleks, 29 Nov): a check started
+    // again from a feature, and a replacement of an approved identity, end on the verified step. Read at approval,
+    // because the replacement is only known once the status says so
+    const keepsVerifiedStep = () => backToFeature || replacing.current
     const linkedQuestion = useRef(stepParam)
     const enterLastPage = useRef<PaperworkVerificationStepId | undefined>(undefined)
     // A replacement hands off before its submission webhook necessarily arrives.
@@ -1248,7 +1256,7 @@ function PaperworkVerificationSteps({
                 }
                 if (fresh) setPlan(fresh)
                 if (fresh?.proofOfAddress === 'suggested') void stepper.goTo('address-proof')
-                else if (backToFeature) void stepper.goTo('verified')
+                else if (keepsVerifiedStep()) void stepper.goTo('verified')
                 else toVerifiedPage()
             }
         )
@@ -1296,7 +1304,7 @@ function PaperworkVerificationSteps({
         if (step === 'review') track(ANALYTICS_EVENTS.KYC_PV_REVIEW_VIEWED, { status: status ?? null })
         // a first-time check opened already approved hands over to the page after the ID check
         if (step === 'verified') {
-            if (candidate || backToFeature) track(ANALYTICS_EVENTS.KYC_PV_VERIFIED_VIEWED)
+            if (candidate || keepsVerifiedStep()) track(ANALYTICS_EVENTS.KYC_PV_VERIFIED_VIEWED)
             else toVerifiedPage()
         }
         if (step === 'address-proof') track(ANALYTICS_EVENTS.KYC_PV_POA_VIEWED)
@@ -1448,13 +1456,17 @@ function PaperworkVerificationSteps({
         )
     } else if (step === 'verified') {
         screen =
-            candidate || backToFeature ? (
+            candidate || keepsVerifiedStep() ? (
                 <StepsScreen
                     phase="verified"
                     hasQuestions={questionIds.length > 0}
                     cta={t('continue')}
                     onBack={finish}
-                    onContinue={candidate ? completeCandidate : finish}
+                    // a replaced identity goes on to Verification, which shows that each account still stands
+                    // (dev sent it to Payment methods, the screen Verification replaces)
+                    onContinue={
+                        candidate ? completeCandidate : backToFeature ? finish : () => router.push(PAYMENT_METHODS_HREF)
+                    }
                 />
             ) : null
     } else if (step === 'address-proof') {
@@ -1468,7 +1480,7 @@ function PaperworkVerificationSteps({
                             ? ANALYTICS_EVENTS.KYC_PV_POA_SKIPPED
                             : ANALYTICS_EVENTS.KYC_PV_POA_UPLOADED
                     )
-                    if (backToFeature) void stepper.goTo('verified')
+                    if (keepsVerifiedStep()) void stepper.goTo('verified')
                     else toVerifiedPage()
                 }}
                 onUploadStarted={() => track(ANALYTICS_EVENTS.KYC_PV_POA_UPLOAD_STARTED)}

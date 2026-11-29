@@ -1492,6 +1492,22 @@ describe('PaperworkVerificationFlow', () => {
         expect(posthog.capture).toHaveBeenCalledWith('kyc_paperwork_verified_viewed', expect.anything())
     })
 
+    it('a replaced identity ends on the verified step, which goes on to Verification, never on the page for a first approval', async () => {
+        // already verified, sending documents again: the restart parks the row in REVERIFYING
+        mockStatus.mockResolvedValue('REVERIFYING')
+        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
+        // the new documents are sent and wait for their review
+        renderFlow('?step=review')
+        expect(await screen.findByTestId('verify-review-home')).toBeInTheDocument()
+        const { useWebSocket } = jest.requireMock('@/hooks/useWebSocket') as { useWebSocket: jest.Mock }
+        const { onSumsubKycStatusUpdate } = useWebSocket.mock.calls.at(-1)[0]
+        act(() => onSumsubKycStatusUpdate('APPROVED'))
+        fireEvent.click(await screen.findByTestId('verify-verified-payments'))
+        expect(mockPush).toHaveBeenCalledWith('/settings/verification')
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
+        expect(posthog.capture).toHaveBeenCalledWith('kyc_paperwork_verified_viewed', expect.anything())
+    })
+
     it('an approval opened from the card step hands the page its way back', async () => {
         mockStatus.mockResolvedValue('APPROVED')
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
