@@ -168,7 +168,7 @@ const GettingStartedChecklist = ({
                     idRow === 'action_needed'
                         ? tKyc('actionNeeded')
                         : idRow === 'failed'
-                          ? tKyc('statusFailed')
+                          ? tRoot('home.verification.documentsRefusedTitle')
                           : t(ID_ROW_KEY[idRow]),
                 done: idRow === 'done',
                 inReview: idRow === 'in_review',

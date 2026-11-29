@@ -178,8 +178,10 @@ describe('GettingStartedChecklist', () => {
             expect(mockPush).not.toHaveBeenCalled()
         })
 
-        it('failed: not tappable (Home shows the support card instead of the list)', () => {
+        it('failed: says the documents were not accepted, not "Failed", and is not tappable', () => {
             render({ verify: 'failed' })
+            expect(screen.getByText('The documents were not accepted')).toBeInTheDocument()
+            expect(screen.queryByText('Failed')).not.toBeInTheDocument()
             fireEvent.click(screen.getByText('Verify identity'))
             expect(mockStartIdentityCheck).not.toHaveBeenCalled()
             expect(screen.queryByText('identity-status-drawer')).not.toBeInTheDocument()

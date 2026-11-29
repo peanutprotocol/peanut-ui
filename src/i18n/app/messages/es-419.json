@@ -143,7 +143,7 @@
             "welcomeTitleSpoken": "¡Te damos la bienvenida a Peanut!",
             "documentsInReview": "Documentos en revisión",
             "continueIdCheck": "Continúa la verificación",
-            "selfieRetake": "Hay que repetir la selfie",
+            "selfieRetake": "Hay que tomar otra selfie",
             "rowStatus": "{name} · {status}"
         },
         "fundingSetup": {
@@ -368,8 +368,8 @@
             "cardRequest": "Solicitud de tarjeta",
             "proofOfAddressFor": "Necesitamos un comprobante de domicilio para la cuenta en {currency}.",
             "documentsRefusedTitle": "No se aceptaron los documentos",
-            "documentsRefusedBody": "La verificación no puede continuar.",
-            "selfieRetakeBody": "La verificación necesita una selfie nueva.",
+            "documentsRefusedBody": "La verificación de identidad no puede continuar.",
+            "selfieRetakeBody": "La verificación de identidad necesita una selfie nueva.",
             "seeDetails": "Ver detalles"
         }
     },
@@ -5641,7 +5641,7 @@
             "start": "Empezar",
             "inReview": "Documentos en revisión. Por ahora no hay nada que hacer.",
             "retake": "Hay que tomar otra selfie.",
-            "notAccepted": "Los documentos no fueron aceptados."
+            "notAccepted": "No se aceptaron los documentos."
         },
         "status": {
             "gettingReady": "En preparación",

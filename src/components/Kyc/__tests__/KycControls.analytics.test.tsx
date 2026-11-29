@@ -484,7 +484,7 @@ it('records status resume, support, logout, retry and drawer exits', async () =>
 
 it('records opening the identity status drawer from its history row', async () => {
     renderWithIntl(<KycStatusItem />)
-    tap('Identity verification')
+    tap('ID check')
     await screen.findByRole('button', { name: /re-submit verification/i })
     expectControls([['kyc_status', 'open']], 'kyc_status')
 })
