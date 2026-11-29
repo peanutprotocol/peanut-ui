@@ -10,6 +10,8 @@ import { useRemindLater } from '@/components/Setup/redesign/VerifyStart/useRemin
 import { useAuth } from '@/context/authContext'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
+import { isProviderVerified } from '@/features/kyc-features/providerVerified'
+import { useCapabilities } from '@/hooks/useCapabilities'
 import { useAccountSetup } from '@/hooks/useAccountSetup'
 import { twMerge } from '@/utils/tw'
 import { CelebrationArt } from './CelebrationArt'
@@ -31,6 +33,7 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
     const tStart = useTranslations('setupRedesign.verifyStart')
     const { signupCompleted, signupEntryFlow, username: draftUsername } = useSetupFlowContext()
     const { user } = useAuth()
+    const { capabilities } = useCapabilities()
     const { handleRedirect } = useAccountSetup()
     const { track } = useSignupControl()
     const buttons = useVerifyStartEligible(signupCompleted)
@@ -105,7 +108,13 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
                         <h1 className="text-heading-l text-balance signup-sm:text-heading-s">
                             {t(claim ? 'claimTitle' : 'title')}
                         </h1>
-                        {username && <NameChip username={username} className={claim ? 'mt-2' : 'mt-4'} />}
+                        {username && (
+                            <NameChip
+                                username={username}
+                                verified={isProviderVerified(capabilities.features)}
+                                className={claim ? 'mt-2' : 'mt-4'}
+                            />
+                        )}
                         <p
                             // ds text tokens stay outside twMerge: it reads them as colours and drops the size. Mock .sub: 16/26, 14/20 small
                             className={`text-body-m leading-[1.625rem] text-foreground-primary signup-sm:text-body-s signup-sm:leading-5 ${twMerge('mt-2.5 signup-sm:mt-2', !claim && 'mt-4')}`}

@@ -158,6 +158,8 @@ describe('12 Celebration', () => {
         expect(setupState(container)).toBe('default')
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(copyRx('setupRedesign.done.title'))
         expect(screen.getByText(textMatch('@kim'))).toBeInTheDocument()
+        // a new sign-up has no provider account yet, so no check mark beside the own name (design.md status words)
+        expect(screen.getByTestId('name-chip')).not.toHaveAttribute('data-verified')
         expect(screen.getByText(textMatch(copy('setupRedesign.done.sub')))).toBeInTheDocument()
         expect(screen.getByText(textMatch(copy('setupRedesign.done.going')))).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: copyRx('setup.navigation.goBack') })).toBeNull()

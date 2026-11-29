@@ -2,16 +2,17 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import { twMerge } from '@/utils/tw'
 
 /**
- * The tilted @name chip under a stage headline (the Celebration, the verified page). `verified` adds the green
- * check: the verified page shows it only once a provider account works (Aleks).
+ * The tilted @name chip under a stage headline (the Celebration, the verified page): always the user's own name.
+ * `verified` adds the green check; pass `isProviderVerified` (`features/kyc-features/providerVerified.ts`), the one
+ * rule for the mark beside the user's own name.
  */
 export function NameChip({
     username,
-    verified = true,
+    verified,
     className,
 }: {
     username: string
-    verified?: boolean
+    verified: boolean
     className?: string
 }) {
     return (
