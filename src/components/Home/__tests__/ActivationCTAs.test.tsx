@@ -82,12 +82,14 @@ let mockIdentityStatus = 'not_started'
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({
         identity: { status: mockIdentityStatus, reason: mockIdentityReason, rejectLabels: mockRejectLabels },
-        isVerified: mockIdentityStatus === 'verified',
         isTerminalFailure: false,
         isProcessing: false,
         needsAction: false,
         isRegionRestricted: mockRegionRestricted,
     }),
+}))
+jest.mock('@/hooks/useVerification', () => ({
+    useVerification: () => ({ identityVerified: mockIdentityStatus === 'verified' }),
 }))
 let mockResidenceRestrictions = { banking: false, card: false }
 jest.mock('@/hooks/useResidenceRestrictions', () => ({

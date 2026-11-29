@@ -1055,7 +1055,7 @@ describe('PaperworkVerificationFlow', () => {
         it('task-started (the card): keeps the verified step that returns to the task', async () => {
             markVerifySource('card')
             await approveAfterPassport()
-            expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+            expect(await screen.findByTestId('verify-verified')).toBeInTheDocument()
             expect(mockReplace).not.toHaveBeenCalledWith('/verified')
         })
     })

@@ -27,8 +27,9 @@ jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({ capabilities: { features: mockReport }, nextActions: mockNextActions }),
 }))
 jest.mock('@/hooks/useIdentityVerification', () => ({
-    useIdentityVerification: () => ({ isVerified: true, isTerminalFailure: false, identity: {} }),
+    useIdentityVerification: () => ({ isTerminalFailure: false, identity: {} }),
 }))
+jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: true }) }))
 jest.mock('@/features/deposit-accounts/useResidenceIso2s', () => ({ useResidenceIso2s: () => ['BR'] }))
 jest.mock('@/features/deposit-accounts/useDepositGateRemediation', () => ({
     useDepositGateRemediation: () => ({
