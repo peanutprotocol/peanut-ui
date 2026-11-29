@@ -56,7 +56,7 @@ describe('the bank row', () => {
     it('offers a US dollar account when none is asked, and opens today’s claim screen', () => {
         const bank = withBank({ kind: 'not-asked' })
         // no pill
-        expect(bank.textContent).toBe('Open a US dollar accountYour own bank details, in USD or EUR')
+        expect(bank.textContent).toBe('Open a US dollar accountBank details in USD or EUR')
         fireEvent.click(bank)
         expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=claim&corridor=ACH_US&returnTo=%2Fadd-money')
     })
@@ -167,6 +167,26 @@ describe('a local transfer row', () => {
         fireEvent.click(row('pix'))
         await waitFor(() => expect(lastDrawer()).toEqual(['account', 'BRL']))
     })
+})
+
+// the page after the ID check: an "Action needed" row starts its step at once, not the drawer before it
+it('starts the step of an "Action needed" row when the caller takes it, and opens nothing else', () => {
+    const onStep = jest.fn()
+    mockRows = {
+        bank: { kind: 'status', word: 'action_needed', usd: true },
+        ars: { word: 'action_needed', beforeIdCheck: false },
+        pix: AVAILABLE,
+    }
+    renderWithIntl(
+        <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+            <AddMoneyMethodList returnTo="/verified" onStep={onStep} />
+        </NuqsTestingAdapter>
+    )
+    fireEvent.click(row('bank'))
+    fireEvent.click(row('ars'))
+    expect(onStep.mock.calls).toEqual([['bank'], ['ARS']])
+    expect(urlUpdates).toEqual([])
+    expect(mockPush).not.toHaveBeenCalled()
 })
 
 it('shows Crypto with no second line and no pill', () => {

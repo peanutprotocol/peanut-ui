@@ -58,6 +58,8 @@ const CONTEXT_DIVERGENT: Record<string, string> = {
     'British pound bank transfers': 'sentence fragment vs. standalone label casing',
     'Peanut reward': 'receipt title fragment vs. standalone label casing (Recompensa Peanut / recompensa Peanut)',
     'Log in': 'button label in the infinitive vs. the invite page imperative (Iniciar sesión / Inicia sesión)',
+    'Add a proof of address':
+        'button label in the infinitive vs. step titles in the imperative (Agregar comprobante / Agrega un comprobante)',
     'Pay a QR code':
         'button label in the infinitive vs. checklist hint in the imperative like its sibling hints (Pagar / Paga un código QR)',
     'Peanut Card':

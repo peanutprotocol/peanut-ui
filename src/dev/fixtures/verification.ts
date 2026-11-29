@@ -280,6 +280,10 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         local: ON,
         card: ON,
     }),
+    'verification-card-getting-ready': fixture('card', 'The card gets ready and nobody reviews: Getting ready.', {
+        residence: 'DE',
+        card: SETTING_UP,
+    }),
     'verification-card-review': fixture('card', 'The card issuer reviews the card request: Under review.', {
         residence: 'DE',
         card: IN_REVIEW,

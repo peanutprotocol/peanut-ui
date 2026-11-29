@@ -143,7 +143,7 @@
             "welcomeTitleSpoken": "¡Te damos la bienvenida a Peanut!",
             "documentsInReview": "Documentos en revisión",
             "continueIdCheck": "Continúa la verificación",
-            "selfieRetake": "Hay que repetir la selfie",
+            "selfieRetake": "Hay que tomar otra selfie",
             "rowStatus": "{name} · {status}"
         },
         "fundingSetup": {
@@ -293,8 +293,8 @@
             "documentDueBy": "Vence el {deadline}. Es necesario para que las transferencias bancarias sigan funcionando.",
             "documentCta": "Completar ahora",
             "cardDocumentTitle": "Un documento más para tu tarjeta",
-            "cardAddressDescription": "Nuestro socio de tarjetas necesita un comprobante de domicilio para terminar tu solicitud.",
-            "cardIdentityDescription": "Nuestro socio de tarjetas necesita tu documento de identidad otra vez para terminar tu solicitud.",
+            "cardAddressDescription": "El emisor de la tarjeta necesita un comprobante de domicilio para terminar tu solicitud.",
+            "cardIdentityDescription": "El emisor de la tarjeta necesita tu documento de identidad otra vez para terminar tu solicitud.",
             "cardDocumentCta": "Continuar",
             "completeBefore": "Completar antes del {deadline}",
             "dismiss": "Descartar {task}",
@@ -305,7 +305,7 @@
             "verifyDescriptionCorridor": "Termina la verificación para habilitar {corridor}.",
             "verifyDescriptionCorridorAdvisory": "Termina la verificación para mantener disponibles {corridor}.",
             "tosTitle": "Aceptar los términos de servicio",
-            "tosDescription": "Acepta los términos de nuestro socio de pagos para habilitar las transferencias bancarias.",
+            "tosDescription": "Acepta los términos de nuestro proveedor para habilitar las transferencias bancarias.",
             "tosDescriptionAdvisory": "Acepta los términos de nuestro socio de pagos para mantener disponibles las transferencias bancarias.",
             "tosSepaTitle": "Aceptar los términos actualizados del proveedor de transferencias bancarias",
             "tosSepaDescription": "Acepta los Términos del servicio actualizados de nuestro proveedor de transferencias bancarias para habilitar las transferencias en euros y libras esterlinas.",
@@ -368,8 +368,8 @@
             "cardRequest": "Solicitud de tarjeta",
             "proofOfAddressFor": "Necesitamos un comprobante de domicilio para la cuenta en {currency}.",
             "documentsRefusedTitle": "No se aceptaron los documentos",
-            "documentsRefusedBody": "La verificación no puede continuar.",
-            "selfieRetakeBody": "La verificación necesita una selfie nueva.",
+            "documentsRefusedBody": "La verificación de identidad no puede continuar.",
+            "selfieRetakeBody": "La verificación de identidad necesita una selfie nueva.",
             "seeDetails": "Ver detalles"
         }
     },
@@ -2279,7 +2279,6 @@
             "moreWays": "Más formas de agregar dinero",
             "pixDetails": "Escanea o copia el código",
             "arsDetails": "Mercado Pago o tu banco",
-            "cryptoDetails": "Desde billeteras o exchanges",
             "openAccount": "Abrir una cuenta bancaria",
             "crypto": "Cripto",
             "cryptoDescription": "Deposita desde una billetera o exchange",
@@ -2292,10 +2291,10 @@
             "pix": "Pix",
             "pixDescription": "Transferencias instantáneas en reales",
             "openUsdAccount": "Abre una cuenta en dólares",
-            "openUsdAccountBody": "Tus propios datos bancarios, en USD o EUR",
+            "openUsdAccountBody": "Datos bancarios en USD o EUR",
             "usdAccount": "Cuenta en dólares",
             "bankAccount": "Cuenta bancaria",
-            "afterIdCheck": "Después de verificar tu identidad"
+            "afterIdCheck": "Después de la verificación de identidad"
         },
         "networkDrawer": {
             "title": "Elegir red",
@@ -2449,15 +2448,8 @@
         "bankNotAvailableNote": "Las transferencias bancarias no están disponibles en tu país. Todavía puedes ingresar y retirar cripto.",
         "verified": {
             "title": "Identidad verificada",
-            "titleBankReady": "Cuenta bancaria lista",
-            "sub": "{variant, select, bankReady {{count, plural, one {Tu cuenta en {accounts} está abierta.} other {Tus cuentas en {accounts} están abiertas.}} Agrega dinero.} other {Agrega dinero para empezar a pagar con Peanut.}}",
-            "underReview": "En revisión por {provider}, te avisaremos",
-            "notApproved": "No aprobado por {provider}",
-            "actionTerms": "términos de {provider} para {currencies}",
-            "actionTermsGeneric": "términos de {provider}",
-            "actionAddress": "comprobante de domicilio",
-            "cryptoWorksNow": "Desde billeteras o exchanges, funciona ya",
-            "actionNeeded": "Acción requerida"
+            "titleBankReady": "{count, plural, one {Cuenta en {accounts} disponible} other {Cuentas en {accounts} disponibles}}",
+            "sub": "{variant, select, bankReady {{count, plural, one {Tu cuenta en {accounts} está abierta.} other {Tus cuentas en {accounts} están abiertas.}} Agrega dinero.} other {Agrega dinero para empezar a pagar con Peanut.}}"
         }
     },
     "withdraw": {
@@ -3384,9 +3376,6 @@
         "doesntStoreDocumentsPeriod": "Peanut no guarda ninguno de tus documentos.",
         "verified": "Verificado",
         "actionNeeded": "Acción requerida",
-        "statusProcessing": "En proceso",
-        "statusFailed": "Fallida",
-        "statusUnknown": "Desconocido",
         "verifiedOn": "Verificado el",
         "pointsEarned": "Puntos ganados",
         "starAlt": "estrella",
@@ -3903,7 +3892,7 @@
             "proofOfAddressTitle": "Agrega un comprobante de domicilio",
             "proofOfAddressDescription": "Tu identidad está verificada. Para abrir tus cuentas bancarias, nuestro socio de pagos también necesita un comprobante de domicilio, como un estado de cuenta bancario o una factura de servicios reciente.",
             "proofOfAddressCta": "Agregar comprobante de domicilio",
-            "later": "Hacerlo más tarde",
+            "later": "Ahora no",
             "uncollectable": "{feature}: no podemos terminar de configurar esto desde la app. Contacta a soporte y lo completamos por ti.",
             "identityDocumentInsufficient": "{feature}: esto requiere un documento de identidad distinto al que usaste para verificarte.",
             "unavailable": "{feature}: esta función no está disponible con la verificación actual.",
@@ -4222,23 +4211,13 @@
             },
             "review": {
                 "description": "Los documentos están en revisión. Por ahora no hay nada que hacer.",
-                "cta": "Ir al inicio",
-                "photos": "Fotos recibidas",
-                "reading": "Leyendo tu documento y tu selfie",
-                "settingUp": "Configurando {features}",
-                "unlocking": "Desbloqueando pagos"
+                "cta": "Ir al inicio"
             },
             "failed": {
                 "title": "Necesitamos revisar tu documento otra vez",
                 "terminalTitle": "No pudimos verificar tu documento",
                 "cta": "Ir al inicio",
                 "retry": "Intentar de nuevo"
-            },
-            "verified": {
-                "title": "Tu identidad está verificada",
-                "description": "Estamos configurando {features}. Suele tardar unos minutos y te avisaremos cuando todo esté listo.",
-                "cta": "Ir al inicio",
-                "descriptionQrOnly": "Ya puedes empezar a usar Peanut."
             },
             "poa": {
                 "title": "Agrega un comprobante de domicilio",
@@ -4251,7 +4230,7 @@
                 },
                 "recent": "De los últimos 3 meses",
                 "upload": "Subir documento",
-                "skip": "Omitir por ahora"
+                "skip": "Ahora no"
             },
             "addLater": {
                 "title": {
@@ -4305,9 +4284,9 @@
                 "verifiedNote": "Ahora elige cómo quieres pagar y recibir pagos.",
                 "followUp": {
                     "cardAddress": "Agrega un comprobante de domicilio",
-                    "cardIdentity": "Envía tu documento otra vez",
+                    "cardIdentity": "Envía el documento otra vez",
                     "bankDocument": "Agrega un documento más",
-                    "bankTerms": "Acepta los términos de transferencias bancarias",
+                    "bankTerms": "Términos de transferencias bancarias",
                     "bankCheck": "Completa la verificación de transferencias bancarias"
                 }
             },
@@ -5639,7 +5618,7 @@
             "start": "Empezar",
             "inReview": "Documentos en revisión. Por ahora no hay nada que hacer.",
             "retake": "Hay que tomar otra selfie.",
-            "notAccepted": "Los documentos no fueron aceptados."
+            "notAccepted": "No se aceptaron los documentos."
         },
         "status": {
             "gettingReady": "En preparación",
@@ -5651,7 +5630,7 @@
         "drawers": {
             "accountName": "Cuenta en {currency}",
             "accountsSubtitle": "Recibe y envía transferencias bancarias.",
-            "heldTitle": "Tus cuentas · {held} de {limit}",
+            "heldTitle": "Cuentas · {held} de {limit}",
             "limitHelpLabel": "Sobre el límite",
             "openTitle": "Abrir una cuenta",
             "openAnotherTitle": "Abrir otra cuenta",
@@ -5659,7 +5638,6 @@
             "transfersTitle": "Transferencias",
             "depositAndWithdraw": "Depositar y retirar",
             "pix": "Pix",
-            "askSupport": "Pedir a soporte",
             "providersAndLimits": "Proveedores y límites",
             "otherWays": "Otras formas de agregar dinero",
             "limits": "Límites",
@@ -5683,7 +5661,7 @@
             "depositCrypto": "Depositar cripto",
             "bankTitle": "Transferencia bancaria",
             "afterIdCheck": "Esto se habilita después de la verificación de identidad.",
-            "afterIdRefused": "Los documentos no fueron aceptados, así que no se puede configurar."
+            "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar."
         }
     }
 }

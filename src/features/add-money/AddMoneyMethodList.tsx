@@ -26,8 +26,14 @@ const ARS_RAIL = DEPOSIT_RAILS.BANK_TRANSFER_AR
 /** today's claim screen for the US dollar account the bank row offers (spec 5.2: no new consent drawer) */
 const USD_CLAIM_PATH = `/add-money?method=bank&step=claim&corridor=${DEPOSIT_RAILS.ACH_US.corridor}`
 
-/** What a row does on a tap: opens a page, opens a verification drawer, or nothing while it gets ready. */
-type RowTap = { href: string } | { drawer: VerificationDrawer; subject?: DrawerSubject } | null
+/** A row whose account asks for a step: a local transfer by its currency, or the bank row. */
+export type StepSubject = 'ARS' | 'BRL' | 'bank'
+
+/**
+ * What a row does on a tap: opens a page, opens a verification drawer, starts the step its account asks for, or
+ * nothing while it gets ready.
+ */
+type RowTap = { href: string } | { drawer: VerificationDrawer; subject?: DrawerSubject } | { step: StepSubject } | null
 
 interface Row {
     title: string
@@ -51,6 +57,7 @@ export function AddMoneyMethodList({
     lastUsed,
     onSelect,
     onLeave,
+    onStep,
 }: {
     /** where the deposit a row opens goes back to */
     returnTo: string
@@ -64,11 +71,13 @@ export function AddMoneyMethodList({
     onSelect?: (method: AddMoneyPickerMethod) => void
     /** runs before a row opens a page or a drawer: Home closes its own drawer first */
     onLeave?: () => Promise<unknown>
+    /** an "Action needed" row starts its step at once (the page after the ID check), not the drawer before it */
+    onStep?: (subject: StepSubject) => void
 }) {
     const t = useTranslations('addMoney.methods')
     const tStatus = useTranslations('verification.status')
     const tRoot = useTranslations()
-    // titles and icons only: a row's second line is its state (spec 6.5), not useAddMoneyMethodRows' description
+    // titles and icons only: a row's second line is its state (spec 6.5)
     const methodRows: Record<AddMoneyPickerMethod, { title: string; icon: ReactNode }> = {
         ars: { title: ARS_RAIL.currency, icon: <CorridorFlag iso2={ARS_RAIL.flagIso2} /> },
         pix: { title: t('pix'), icon: <IconBubble {...CONCEPT_ICONS.pix} size="s" /> },
@@ -121,8 +130,14 @@ export function AddMoneyMethodList({
                     word: state.word,
                     tap: null,
                 }
-            case 'under_review':
             case 'action_needed':
+                return {
+                    title,
+                    icon,
+                    word: state.word,
+                    tap: onStep ? { step: currency } : { drawer: 'account', subject: currency },
+                }
+            case 'under_review':
             case 'not_approved':
                 return { title, icon, word: state.word, tap: { drawer: 'account', subject: currency } }
             default:
@@ -159,7 +174,12 @@ export function AddMoneyMethodList({
                     body: state.word === 'getting_ready' ? tRoot('kyc.progress.accountReviewNotification') : undefined,
                     word: state.word,
                     icon,
-                    tap: state.word === 'getting_ready' ? null : { drawer: 'accounts' },
+                    tap:
+                        state.word === 'getting_ready'
+                            ? null
+                            : state.word === 'action_needed' && onStep
+                              ? { step: 'bank' }
+                              : { drawer: 'accounts' },
                 }
             case 'unknown':
                 return { title, icon, tap: { href: hub } }
@@ -185,7 +205,8 @@ export function AddMoneyMethodList({
 
     const open = (key: AddMoneyPickerMethod, tap: NonNullable<RowTap>) => {
         onSelect?.(key)
-        if ('drawer' in tap) {
+        if ('step' in tap) onStep?.(tap.step)
+        else if ('drawer' in tap) {
             // one URL holds both: the verification drawer opens while the caller closes its own
             void verificationDrawer.open(tap.drawer, tap.subject)
             void onLeave?.()

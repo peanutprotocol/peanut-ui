@@ -30,19 +30,25 @@ export function CardDrawer({
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
     const refused = word === 'not_approved'
-    const reviewing = word === 'under_review' || word === 'getting_ready'
+    const waiting = word === 'under_review' || word === 'getting_ready'
+    // only a review names the card issuer; while the card gets ready it reads as the accounts do (design.md)
+    const body = refused
+        ? t('cardRefused')
+        : word === 'under_review'
+          ? t('cardReviewing')
+          : word === 'getting_ready'
+            ? `${t('settingUp')} ${t('nothingToDo')}`
+            : t('cardBody')
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent className="py-4">
                 <div className="flex flex-col gap-4" data-testid="verification-card-drawer">
                     <DrawerStatusHeader title={tRoot('card.entry.navTitle')} word={word} />
-                    <p className="text-body-m text-foreground-primary">
-                        {refused ? t('cardRefused') : reviewing ? t('cardReviewing') : t('cardBody')}
-                    </p>
+                    <p className="text-body-m text-foreground-primary">{body}</p>
                     <Card position="solo" className="px-4 py-0">
                         <ProviderRow label="cardIssuer" providerId={providerId} nested />
                     </Card>
-                    {!refused && !reviewing && (
+                    {!refused && !waiting && (
                         <div>
                             <LinkButton onClick={onLimits}>{t('limits')}</LinkButton>
                         </div>

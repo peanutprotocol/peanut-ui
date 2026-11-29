@@ -54,11 +54,10 @@ export function AccountsDrawer({
             case 'set-up':
                 return tRoot('depositAccounts.list.badgeSetUp')
             case 'step':
-                return row.addressStep ? tRoot('kyc.supplement.proofOfAddressTitle') : t('stepCta')
+                return row.addressStep ? tRoot('kyc.supplement.proofOfAddressCta') : t('stepCta')
             case 'support':
-                return tCommon('contactSupport')
             case 'ask-support':
-                return t('askSupport')
+                return tCommon('contactSupport')
             default:
                 return null
         }
@@ -136,7 +135,9 @@ export function AccountsDrawer({
                                         </span>
                                     }
                                     value={
-                                        <LinkButton onClick={() => setNested('limit')}>{t('askSupport')}</LinkButton>
+                                        <LinkButton onClick={() => setNested('limit')}>
+                                            {tCommon('contactSupport')}
+                                        </LinkButton>
                                     }
                                 />
                             ) : (

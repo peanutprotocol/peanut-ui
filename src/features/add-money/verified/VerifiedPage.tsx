@@ -13,59 +13,66 @@ import { SetupShell } from '@/components/Setup/redesign/shell/SetupShell'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
 import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
-import type { DepositCorridor } from '@/features/deposit-accounts/types'
-import { useDepositGateRemediation } from '@/features/deposit-accounts/useDepositGateRemediation'
-import { accountEntry, entryAction } from '@/features/kyc-features/report'
+import { useAccountStep } from '@/features/home/useAccountStep'
+import { isProviderVerified } from '@/features/kyc-features/providerVerified'
+import { trackKycControl, type PaperworkVerificationTrackingContext } from '@/features/paperwork-verification/analytics'
+import { verifiedFollowUps, type FollowUpLabel } from '@/features/paperwork-verification/followUps'
 import { restoreNativeStatusBar } from '@/features/paperwork-verification/useInsetColor'
 import { currentVerifySource } from '@/features/paperwork-verification/verifySource'
-import { findPixRoute, pixDepositOffered } from '@/features/pix/pixRoute.utils'
 import { useCapabilities } from '@/hooks/useCapabilities'
+import { useReturnTo } from '@/hooks/useSafeBack'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
-import { trackAddMoney } from '../analytics'
-import { addMoneyMethodHref } from '../addMoneyMethods'
-import { useAddMoneyMethodRows } from '../useAddMoneyMethodRows'
-import { useAddMoneyReadiness } from '../useAddMoneyReadiness'
 import Loading from '@/components/Global/Loading'
+import { trackAddMoney } from '../analytics'
+import { AddMoneyMethodList, type StepSubject } from '../AddMoneyMethodList'
+import { useAddMoneyReadiness } from '../useAddMoneyReadiness'
 import { markBankReadyShown, readyAccountIds, rowAccountIds, takeReshowing } from './bankReadyReminder'
 import { VerifiedArt } from './VerifiedArt'
 import {
-    actionStep,
-    anyBankReady,
-    type BankRowState,
-    cryptoWorksNow,
+    rowReturn,
+    rowStates,
+    rowsSettled,
+    returningFromRow,
     VERIFIED_ROWS_SETTLE_MS,
     type VerifiedPageVariant,
     identityJustApproved,
-    returningFromRow,
-    rowReturn,
     VISIT_PARAM,
     verifiedPageAccess,
-    verifiedRow,
 } from './verifiedRows'
 
-type BankMethod = 'ars' | 'pix' | 'bank'
+/** the ID check's screen id and context, which the funnels read for the controls of the page after it */
+const ID_CONFIRMED = 'id-confirmed'
+const CONTROL_CONTEXT: PaperworkVerificationTrackingContext = { flow: 'paperwork_verification', residence: null }
 
 /**
- * "ID verified" (add-money proposal, rules 1-3): opens at once on a self-started approval, no modal. The pink
- * stage of the sign-up Celebration, then the live Add list. Bank rows load in place while the accounts open, then
- * say where they stand in Aleks's words; a tap opens the step or the row's own screen. Crypto always works.
- * `bank-ready` is the same page, re-shown once a bank account opens (slice 5).
+ * A bank document or the bank's own check makes the bank row read "Action needed", and the row opens the step
+ * (spec 9.4 default), so it is not a row of its own here. The card's steps and the bank's terms stay above the rows.
  */
-export function VerifiedPage({ variant }: { variant: VerifiedPageVariant }) {
+const ON_THE_BANK_ROW: ReadonlySet<FollowUpLabel> = new Set(['bankDocument', 'bankCheck'])
+
+/**
+ * "ID verified" (add-money proposal, rules 1-3; TASK-25133 spec 6.4): where every first-time ID check ends once
+ * approved, no modal. The pink stage of the sign-up Celebration, then the Add money rows, whose words come from
+ * `statusWord`; an "Action needed" row starts its step. A check opened from a task with a `returnTo` (the card's
+ * funding step) goes back there from its rows and from "Not now"; without one, the steps a feature still asks
+ * for sit above the rows. `bank-ready` is the same page, re-shown once a bank account opens (slice 5).
+ */
+export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVariant; returnTo: string | null }) {
     // the shell paints the native status bar pink; a layout cleanup runs before the next screen paints its own
     useLayoutEffect(() => restoreNativeStatusBar, [])
     const t = useTranslations('addMoney.verified')
-    const tCommon = useTranslations('common')
+    const tRoot = useTranslations()
     const locale = useLocale()
     const router = useRouter()
     const [visitToken, setVisitToken] = useQueryState(VISIT_PARAM)
     const { user } = useAuth()
     const { capabilities } = useCapabilities()
     const readiness = useAddMoneyReadiness(true)
-    const methodRows = useAddMoneyMethodRows()
-    const remediation = useDepositGateRemediation()
+    const accountStep = useAccountStep(true)
+    const backToTask = useReturnTo(returnTo ?? '/home')
 
-    // the accounts open just after approval: rows load in place, polled by the submission window, then settle
+    // the accounts open just after approval: the submission window polls them, and after the wait the rows count
+    // as resolved whatever they say
     const [settled, setSettled] = useState(false)
     const openedAt = useRef(Date.now())
     const entry = useRef(currentVerifySource() ?? 'direct')
@@ -77,28 +84,22 @@ export function VerifiedPage({ variant }: { variant: VerifiedPageVariant }) {
 
     const report = capabilities.features
     const userId = user?.user.userId
-    const pixRoute = findPixRoute(capabilities.routes, 'deposit')
-    const bank: Record<BankMethod, ReturnType<typeof verifiedRow>> = {
-        ars: verifiedRow(report && accountEntry(report, 'local', 'ARS'), capabilities, settled),
-        // the Avenia route is offered before any account exists: Pix works from its row
-        pix: pixDepositOffered(pixRoute)
-            ? { gate: { kind: 'ready' }, state: 'ready' }
-            : verifiedRow(report && accountEntry(report, 'local', 'BRL'), capabilities, settled),
-        bank: verifiedRow(report?.bank, capabilities, settled),
-    }
-    const provider: Record<BankMethod, string> = {
-        ars: 'Manteca',
-        pix: pixRoute?.provider === 'avenia' ? 'Avenia' : 'Manteca',
-        bank: 'Bridge',
-    }
     const methods = readiness.pickerMethods
-    const shownBank = methods.filter((method): method is BankMethod => method !== 'crypto')
     // the open accounts this page has a row for: named in "Your USD and EUR accounts are open", recorded as shown
     const rowReady = readiness.isLoading ? [] : rowAccountIds(readyAccountIds(report), methods)
     const readyCurrencies = rowReady.map((id) => id.split('.')[1])
-    const states = shownBank.map((method) => bank[method].state)
-    const stateProps = Object.fromEntries(shownBank.map((method) => [method, bank[method].state]))
-    const resolved = !readiness.isLoading && !states.includes('loading')
+    const stateProps = rowStates(methods, readiness.rows)
+    const resolved = !readiness.isLoading && (settled || rowsSettled(stateProps))
+    const followUps =
+        variant === 'verified' && !returnTo
+            ? verifiedFollowUps(capabilities.nextActions, report).filter(
+                  (followUp) => !ON_THE_BANK_ROW.has(followUp.label)
+              )
+            : []
+    const control = (name: string, value?: string) => {
+        if (variant === 'verified')
+            trackKycControl({ ctx: CONTROL_CONTEXT, screenId: ID_CONFIRMED }, name, 'tap', value)
+    }
 
     // a direct visit must not claim a verification it does not have (Chip on #4317), nor count as a view
     const justApproved = useRef(identityJustApproved()).current
@@ -112,6 +113,11 @@ export function VerifiedPage({ variant }: { variant: VerifiedPageVariant }) {
     // a return from a row's flow is the same visit: no second shown or resolved event
     const sameVisit = useRef<boolean | null>(null)
     if (sameVisit.current === null) sameVisit.current = returningFromRow(visitToken)
+    // a row's way back: the page's own history entry carries the token too, because Back returns to it
+    const [back, setBack] = useState<{ token: string; path: string } | null>(null)
+    useEffect(() => {
+        if (!returnTo) setBack(rowReturn(variant))
+    }, [returnTo, variant])
     const shown = useRef(sameVisit.current)
     useEffect(() => {
         if (shown.current || readiness.isLoading || access !== 'show') return
@@ -136,69 +142,17 @@ export function VerifiedPage({ variant }: { variant: VerifiedPageVariant }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [resolved, access])
 
-    // the step opens for its account: on the bank row, the Bridge account that asks for it
-    const corridorOf = (method: BankMethod): DepositCorridor =>
-        method === 'ars'
-            ? 'BANK_TRANSFER_AR'
-            : method === 'pix'
-              ? 'PIX_BR'
-              : (DEPOSIT_RAIL_ORDER.find((corridor) => {
-                    const rail = DEPOSIT_RAILS[corridor]
-                    return (
-                        rail.provider === 'bridge' && report?.bank.accounts[rail.currency]?.state === 'action_required'
-                    )
-                }) ?? 'ACH_US')
-    const termsCurrencies = Object.entries(report?.bank.accounts ?? {})
-        .filter(([, account]) => entryAction(account, capabilities.nextActions)?.kind === 'accept-tos')
-        .map(([currency]) => currency)
+    // the step opens for its account: on the bank row, the first bank account that asks for it
+    const startStep = (subject: StepSubject) =>
+        accountStep.start(
+            subject !== 'bank'
+                ? subject
+                : (DEPOSIT_RAIL_ORDER.map((corridor) => DEPOSIT_RAILS[corridor])
+                      .filter((rail) => rail.provider === 'bridge')
+                      .find((rail) => report?.bank.accounts[rail.currency]?.state === 'action_required')?.currency ??
+                      'USD')
+        )
 
-    // the step an action row names, after "Action needed" and a comma (design.md method lists: never "·")
-    const actionWhat = (method: BankMethod): string | null => {
-        const step = actionStep(bank[method].gate)
-        if (step === 'address') return t('actionAddress')
-        if (step !== 'terms') return null
-        return termsCurrencies.length
-            ? t('actionTerms', {
-                  provider: provider[method],
-                  currencies: new Intl.ListFormat(locale, { type: 'conjunction' }).format(termsCurrencies),
-              })
-            : t('actionTermsGeneric', { provider: provider[method] })
-    }
-
-    const bodyOf = (method: BankMethod, state: BankRowState) => {
-        switch (state) {
-            case 'loading':
-                return <div className="mt-1 h-4 w-36 animate-pulse rounded bg-background-skeleton" />
-            case 'review':
-                return t('underReview', { provider: provider[method] })
-            case 'refused':
-                return t('notApproved', { provider: provider[method] })
-            case 'action': {
-                const what = actionWhat(method)
-                return (
-                    <span>
-                        {t('actionNeeded')}
-                        {what && `, ${what}`}
-                    </span>
-                )
-            }
-            default:
-                return methodRows[method].description
-        }
-    }
-
-    const tap = (method: BankMethod | 'crypto', state: BankRowState | 'ready') => {
-        trackAddMoney(ANALYTICS_EVENTS.VERIFIED_PAGE_METHOD_TAPPED, { method, state, entry: entry.current, variant })
-        if (method !== 'crypto' && state === 'action') {
-            remediation.resolveGate(bank[method].gate, corridorOf(method))
-            return
-        }
-        // Back returns to this history entry, not to the return path: give both the token first
-        const back = rowReturn(variant)
-        void setVisitToken(back.token).then(() => router.push(addMoneyMethodHref(method, back.path, back.path)))
-    }
-
-    const username = user?.user.username
     useEffect(() => {
         if (access === 'leave') router.replace('/home')
     }, [access, router])
@@ -209,7 +163,10 @@ export function VerifiedPage({ variant }: { variant: VerifiedPageVariant }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userId, access, readiness.isLoading, rowReady.join()])
     if (access !== 'show') return <Loading />
-    const bankReady = variant === 'bank-ready' && anyBankReady(states)
+    const bankReady = variant === 'bank-ready' && readyCurrencies.length > 0
+    const username = user?.user.username
+    const accounts = new Intl.ListFormat(locale, { type: 'conjunction' }).format(readyCurrencies)
+    const rowsReturnTo = returnTo ?? back?.path
 
     return (
         <>
@@ -225,78 +182,84 @@ export function VerifiedPage({ variant }: { variant: VerifiedPageVariant }) {
                     stageCopy={
                         <div className="absolute inset-x-[var(--sr-gutter)] bottom-[calc(100%-var(--sr-stage-std)+1.5rem)] signup-sm:bottom-[calc(100%-var(--sr-stage-std)+1rem)]">
                             <h1 className="text-heading-m text-balance signup-sm:text-heading-s">
-                                {t(bankReady ? 'titleBankReady' : 'title')}
+                                {bankReady
+                                    ? t('titleBankReady', { count: readyCurrencies.length, accounts })
+                                    : t('title')}
                             </h1>
                             {username && (
-                                <NameChip username={username} verified={anyBankReady(states)} className="mt-3" />
+                                <NameChip username={username} verified={isProviderVerified(report)} className="mt-3" />
                             )}
                             <p className="mt-3 text-body-m text-foreground-primary signup-sm:mt-2 signup-sm:text-body-s">
                                 {/* one key with a bank-ready branch: the screen's word budget counts its longest branch */}
                                 {t('sub', {
-                                    variant: bankReady && readyCurrencies.length ? 'bankReady' : 'other',
+                                    variant: bankReady ? 'bankReady' : 'other',
                                     count: readyCurrencies.length,
-                                    accounts: new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-                                        readyCurrencies
-                                    ),
+                                    accounts,
                                 })}
                             </p>
                         </div>
                     }
                 >
-                    <ListGroup>
-                        {methods.map((method) => {
-                            if (method === 'crypto')
-                                return (
+                    <div className="flex flex-col gap-4">
+                        {followUps.length > 0 && (
+                            <ListGroup>
+                                {followUps.map((followUp) => (
                                     <ListItem
-                                        key={method}
-                                        title={methodRows.crypto.title}
-                                        body={
-                                            cryptoWorksNow(states) ? t('cryptoWorksNow') : methodRows.crypto.description
-                                        }
+                                        key={followUp.label}
+                                        title={tRoot(`kyc.paperworkVerification.steps.followUp.${followUp.label}`)}
+                                        body={tRoot(followUp.note)}
                                         bodyWrap
-                                        leading={methodRows.crypto.icon}
                                         chevron
-                                        data-testid="verified-method-crypto"
-                                        onClick={() => tap('crypto', 'ready')}
+                                        data-testid={`verify-follow-up-${followUp.label}`}
+                                        onClick={() => {
+                                            control('follow_up', followUp.label)
+                                            router.push(followUp.href)
+                                        }}
                                     />
-                                )
-                            const { state } = bank[method]
-                            // a review or a refusal stays tappable and opens the bank hub, which says what is
-                            // happening (design.md, rows the user cannot act on; Kush). Only a loading row waits.
-                            const tappable = state !== 'loading'
-                            return (
-                                <ListItem
-                                    key={method}
-                                    title={methodRows[method].title}
-                                    body={bodyOf(method, state)}
-                                    bodyWrap
-                                    leading={methodRows[method].icon}
-                                    chevron={tappable}
-                                    onClick={tappable ? () => tap(method, state) : undefined}
-                                    data-testid={`verified-method-${method}`}
-                                    aria-label={state === 'loading' ? methodRows[method].title : undefined}
-                                />
-                            )
-                        })}
-                    </ListGroup>
+                                ))}
+                            </ListGroup>
+                        )}
+                        {/* the rows wait for the way back, so a row tapped at once still returns to this visit */}
+                        {rowsReturnTo && (
+                            <AddMoneyMethodList
+                                returnTo={rowsReturnTo}
+                                identityVerified
+                                testIdPrefix="verified-method"
+                                onSelect={(method) => {
+                                    control('add_money', method)
+                                    trackAddMoney(ANALYTICS_EVENTS.VERIFIED_PAGE_METHOD_TAPPED, {
+                                        method,
+                                        state: method === 'crypto' ? 'available' : stateProps[method],
+                                        entry: entry.current,
+                                        variant,
+                                    })
+                                }}
+                                // Back returns to this history entry, not to the return path: give both the token
+                                onLeave={back ? () => setVisitToken(back.token) : undefined}
+                                onStep={startStep}
+                            />
+                        )}
+                    </div>
                     <div className="mt-6 flex justify-center pb-6">
                         <LinkButton
                             onClick={() => {
+                                control('later')
                                 trackAddMoney(ANALYTICS_EVENTS.VERIFIED_PAGE_LATER, {
                                     entry: entry.current,
                                     variant,
                                     ...stateProps,
                                 })
-                                router.replace('/home')
+                                if (returnTo) backToTask()
+                                else router.replace('/home')
                             }}
                             data-testid="verified-later"
                         >
-                            {tCommon('maybeLater')}
+                            {tRoot('setupRedesign.common.notNow')}
                         </LinkButton>
                     </div>
                 </SetupScreen>
             </SetupShell>
-            {remediation.modals}
+            {accountStep.modals}
         </>
     )
 }

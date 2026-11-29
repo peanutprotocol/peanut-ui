@@ -293,8 +293,8 @@
             "documentDueBy": "Due {deadline} to keep bank transfers running.",
             "documentCta": "Complete now",
             "cardDocumentTitle": "One more document for your card",
-            "cardAddressDescription": "Our card partner needs a proof of address to finish your application.",
-            "cardIdentityDescription": "Our card partner needs your identity document again to finish your application.",
+            "cardAddressDescription": "The card issuer needs a proof of address to finish your application.",
+            "cardIdentityDescription": "The card issuer needs your identity document again to finish your application.",
             "cardDocumentCta": "Continue",
             "completeBefore": "Complete before {deadline}",
             "dismiss": "Dismiss {task}",
@@ -305,7 +305,7 @@
             "verifyDescriptionCorridor": "Finish verifying to unlock {corridor}.",
             "verifyDescriptionCorridorAdvisory": "Finish verifying to keep {corridor} available.",
             "tosTitle": "Accept terms of service",
-            "tosDescription": "Accept our payment partner's terms to enable bank transfers.",
+            "tosDescription": "Accept our provider's terms to enable bank transfers.",
             "tosDescriptionAdvisory": "Accept our payment partner's terms to keep bank transfers available.",
             "tosSepaTitle": "Accept updated bank transfer provider terms",
             "tosSepaDescription": "Accept our bank transfer provider's updated Terms of Service to enable euro and British pound bank transfers.",
@@ -2279,7 +2279,6 @@
             "moreWays": "More ways to add money",
             "pixDetails": "Scan or copy code",
             "arsDetails": "Mercado Pago or your bank",
-            "cryptoDetails": "From wallets or exchanges",
             "openAccount": "Open a bank account",
             "crypto": "Crypto",
             "cryptoDescription": "Deposit from a wallet or exchange",
@@ -2292,7 +2291,7 @@
             "pix": "Pix",
             "pixDescription": "Instant transfers in reais",
             "openUsdAccount": "Open a US dollar account",
-            "openUsdAccountBody": "Your own bank details, in USD or EUR",
+            "openUsdAccountBody": "Bank details in USD or EUR",
             "usdAccount": "US dollar account",
             "bankAccount": "Bank account",
             "afterIdCheck": "After the ID check"
@@ -2449,15 +2448,8 @@
         "bankNotAvailableNote": "Bank transfers aren't available in your country. You can still add and withdraw crypto.",
         "verified": {
             "title": "ID verified",
-            "titleBankReady": "Bank account ready",
-            "sub": "{variant, select, bankReady {{count, plural, one {Your {accounts} account is open.} other {Your {accounts} accounts are open.}} Add money.} other {Add money to start paying with Peanut.}}",
-            "underReview": "Under review by {provider}, we’ll notify you",
-            "notApproved": "Not approved by {provider}",
-            "actionTerms": "{provider}’s terms for {currencies}",
-            "actionTermsGeneric": "{provider}’s terms",
-            "actionAddress": "proof of address",
-            "cryptoWorksNow": "From wallets or exchanges, works now",
-            "actionNeeded": "Action needed"
+            "titleBankReady": "{count, plural, one {{accounts} account available} other {{accounts} accounts available}}",
+            "sub": "{variant, select, bankReady {{count, plural, one {Your {accounts} account is open.} other {Your {accounts} accounts are open.}} Add money.} other {Add money to start paying with Peanut.}}"
         }
     },
     "withdraw": {
@@ -3384,9 +3376,6 @@
         "doesntStoreDocumentsPeriod": "Peanut doesn't store any of your documents.",
         "verified": "Verified",
         "actionNeeded": "Action needed",
-        "statusProcessing": "Processing",
-        "statusFailed": "Failed",
-        "statusUnknown": "Unknown",
         "verifiedOn": "Verified on",
         "pointsEarned": "Points earned",
         "starAlt": "star",
@@ -3902,8 +3891,8 @@
         "supplement": {
             "proofOfAddressTitle": "Add a proof of address",
             "proofOfAddressDescription": "Your ID is verified. To open your bank accounts, our payment partner also needs a proof of address, such as a recent bank statement or utility bill.",
-            "proofOfAddressCta": "Add proof of address",
-            "later": "Do this later",
+            "proofOfAddressCta": "Add a proof of address",
+            "later": "Not now",
             "uncollectable": "{feature}: we can't finish setting this up in the app. Contact support and we'll complete it for you.",
             "identityDocumentInsufficient": "{feature}: this needs a different ID document than the one you verified with.",
             "unavailable": "{feature}: this feature isn’t available with the current verification.",
@@ -4222,23 +4211,13 @@
             },
             "review": {
                 "description": "The documents are in review. Nothing to do for now.",
-                "cta": "Go to Home",
-                "photos": "Photos received",
-                "reading": "Reading your ID and selfie",
-                "settingUp": "Setting up your {features}",
-                "unlocking": "Unlocking payments"
+                "cta": "Go to Home"
             },
             "failed": {
                 "title": "We need another look at your ID",
                 "terminalTitle": "We couldn’t verify your ID",
                 "cta": "Go to Home",
                 "retry": "Try again"
-            },
-            "verified": {
-                "title": "Your ID is verified",
-                "description": "We’re setting up your {features}. It usually takes a few minutes, and we’ll let you know when everything is ready.",
-                "cta": "Go to Home",
-                "descriptionQrOnly": "You can start using Peanut."
             },
             "poa": {
                 "title": "Add a proof of address",
@@ -4251,7 +4230,7 @@
                 },
                 "recent": "From the last 3 months",
                 "upload": "Upload document",
-                "skip": "Skip for now"
+                "skip": "Not now"
             },
             "addLater": {
                 "title": {
@@ -4305,9 +4284,9 @@
                 "verifiedNote": "Now choose how you want to pay and get paid.",
                 "followUp": {
                     "cardAddress": "Add a proof of address",
-                    "cardIdentity": "Send your ID again",
+                    "cardIdentity": "Send the ID again",
                     "bankDocument": "Add one more document",
-                    "bankTerms": "Accept the bank transfer terms",
+                    "bankTerms": "Bank transfer terms",
                     "bankCheck": "Finish the bank transfer check"
                 }
             },
@@ -5651,7 +5630,7 @@
         "drawers": {
             "accountName": "{currency} account",
             "accountsSubtitle": "Receive and send bank transfers.",
-            "heldTitle": "Your accounts · {held} of {limit}",
+            "heldTitle": "Accounts · {held} of {limit}",
             "limitHelpLabel": "About the limit",
             "openTitle": "Open an account",
             "openAnotherTitle": "Open another account",
@@ -5659,7 +5638,6 @@
             "transfersTitle": "Transfers",
             "depositAndWithdraw": "Deposit and withdraw",
             "pix": "Pix",
-            "askSupport": "Ask support",
             "providersAndLimits": "Providers and limits",
             "otherWays": "Other ways to add money",
             "limits": "Limits",

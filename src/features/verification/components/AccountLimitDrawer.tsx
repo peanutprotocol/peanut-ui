@@ -5,7 +5,7 @@ import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useTranslations } from 'next-intl'
 
-/** The "?" beside "Your accounts · N of M": the account limit, with no title (spec 5.1). */
+/** The "?" beside "Accounts · N of M": the account limit, with no title (spec 5.1). */
 export function AccountLimitDrawer({
     open,
     onClose,

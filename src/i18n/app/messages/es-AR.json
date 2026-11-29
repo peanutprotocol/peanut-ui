@@ -1239,7 +1239,6 @@
         "methods": {
             "moreWays": "Más formas de agregar dinero",
             "pixDetails": "Escaneá o copiá el código",
-            "cryptoDetails": "Desde billeteras o exchanges",
             "openAccount": "Abrir una cuenta bancaria",
             "cryptoDescription": "Depositá desde una billetera o exchange",
             "pix": "Pix",
@@ -1904,15 +1903,11 @@
                 "selfie": "Sacate una selfie rápida",
                 "followUp": {
                     "cardAddress": "Agregá un comprobante de domicilio",
-                    "cardIdentity": "Enviá tu documento otra vez",
+                    "cardIdentity": "Enviá el documento otra vez",
                     "bankDocument": "Agregá un documento más",
-                    "bankTerms": "Aceptá los términos de transferencias bancarias",
+                    "bankTerms": "Términos de transferencias bancarias",
                     "bankCheck": "Completá la verificación de transferencias bancarias"
                 }
-            },
-            "verified": {
-                "description": "Estamos configurando {features}. Suele tardar unos minutos y te vamos a avisar cuando todo esté listo.",
-                "descriptionQrOnly": "Ya podés empezar a usar Peanut."
             },
             "documentList": {
                 "description": "Elegí uno para empezar la verificación. Le vas a sacar fotos y te vas a sacar una selfie.",
