@@ -1812,7 +1812,8 @@ const verifiedUser = (
         features: {
             qr: { state: 'on' },
             card: { state: 'ready' },
-            local: { ...Object.values(local)[0], accounts: local },
+            // the demo's working BRL account would otherwise stay in the report and turn the name's check on
+            local: { ...Object.values(local)[0], accounts: { BRL: { state: 'ready', action: 'enroll' }, ...local } },
             bank: { ...bank, accounts: { USD: bank, EUR: bank } },
         },
     },
