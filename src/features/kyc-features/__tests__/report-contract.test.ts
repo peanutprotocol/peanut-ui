@@ -218,6 +218,7 @@ describe('every screen shows the feature report', () => {
                 report: fixture.features,
                 accounts: {},
                 held: [],
+                claimsEnabled: true,
                 slotsHeld: 0,
                 residenceIso2s: [],
                 locked: false,

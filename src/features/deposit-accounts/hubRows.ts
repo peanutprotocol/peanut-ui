@@ -137,11 +137,7 @@ function isOpenable(
         getGateReasonCode(gates[corridor]) === 'invalid_bank_postal_code'
     )
         return true
-    // the user's own review holds the corridor: the claim step's gate drawer
-    // names it and starts the action that clears it
-    if (withheld?.cause === 'not_started') return true
-    if (withheld?.reason === 'not-offered') return reviewHolds(withheld.cause) || addressHolds(withheld.cause)
-    if (withheld !== undefined) return true
+    if (withheld !== undefined) return withheldStillOpens(withheld)
     return (
         view.claimable ||
         (view.notice !== undefined && isDepositBlock(view.notice.kind)) ||
@@ -173,6 +169,17 @@ function refusedByIdentity(
     if (!withheldForIdentity) return false
     if (isIdentityRefusal(gate)) return true
     return identityFailed && (gate?.kind === 'needs-identity' || withheld !== undefined)
+}
+
+/**
+ * A corridor the backend withholds: does the claim step still take the user somewhere? It does when the
+ * user's own review or address step holds the corridor (the step's gate drawer names it and starts the
+ * action that clears it). It does not for a plain "not offered": the residence, or a corridor not launched.
+ */
+export function withheldStillOpens(withheld: UnavailableCorridor): boolean {
+    if (withheld.cause === 'not_started') return true
+    if (withheld.reason === 'not-offered') return reviewHolds(withheld.cause) || addressHolds(withheld.cause)
+    return true
 }
 
 /** a review the user can act on or wait for, which the claim step explains */

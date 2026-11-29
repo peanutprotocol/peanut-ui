@@ -1,6 +1,7 @@
 'use client'
 
 import { useModalsContext } from '@/context/ModalsContext'
+import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import { useAccountStep } from '@/features/home/useAccountStep'
@@ -212,6 +213,7 @@ function VerificationDrawers() {
                         }}
                         onLink={(link, row) => {
                             if (link === 'set-up') go(CLAIM_HREF(row.corridor))
+                            else if (link === 'hub') go(BANK_HUB_PATH)
                             else if (link === 'step') step(row.currency)
                             else support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}

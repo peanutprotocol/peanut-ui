@@ -29,6 +29,7 @@ const model = (over: Partial<AccountsDrawerInput>) =>
         report: report({}),
         accounts: {},
         held: [],
+        claimsEnabled: true,
         slotsHeld: 0,
         residenceIso2s: ['DE'],
         locked: false,
@@ -71,6 +72,27 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             { corridor: 'SEPA_EU', currency: 'EUR', word: 'not_set_up', link: 'set-up' },
         ])
         expect(m.word).toBe('available')
+    })
+
+    it('with claims off, an account to open leads to the bank hub, never to the claim step', () => {
+        const m = model({ claimsEnabled: false, report: report({ EUR: e('ready') }) })
+        expect(m.open.map((row) => [row.currency, row.word, row.link])).toEqual([
+            ['USD', 'available', 'hub'],
+            ['EUR', 'not_set_up', 'hub'],
+        ])
+    })
+
+    it('a corridor the accounts list refuses keeps its word and offers no Set up; one a review holds still does', () => {
+        type Withheld = NonNullable<NonNullable<AccountsDrawerInput['unavailable']>['ACH_US']>
+        const withheld = (cause: string) => ({ reason: 'not-offered', cause }) as Withheld
+        const m = model({
+            report: report({ EUR: e('ready') }),
+            unavailable: { ACH_US: withheld('residence-restricted'), SEPA_EU: withheld('review-pending') },
+        })
+        expect(m.open.map((row) => [row.currency, row.word, row.link])).toEqual([
+            ['USD', 'available', undefined],
+            ['EUR', 'not_set_up', 'set-up'],
+        ])
     })
 
     it('at the limit, an account to open asks support and keeps an approval', () => {

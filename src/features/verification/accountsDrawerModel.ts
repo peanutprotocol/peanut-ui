@@ -12,6 +12,7 @@ import {
     routeWord,
     type StatusWord,
 } from '@/features/kyc-features/report'
+import { withheldStillOpens } from '@/features/deposit-accounts/hubRows'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
@@ -20,6 +21,8 @@ import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types
 export type AccountLink =
     /** today's claim screen (spec 9.3: no new consent path) */
     | 'set-up'
+    /** claims are off for this user: no account can be claimed, so the bank hub's one-time transfer is the way in */
+    | 'hub'
     /** the step the entry names: the proof of address, or another step */
     | 'step'
     | 'support'
@@ -58,6 +61,8 @@ export interface AccountsDrawerInput {
     /** the corridors the user holds (`virtualAccountRows(...).held`) */
     held: readonly DepositCorridor[]
     unavailable?: Partial<Record<DepositCorridor, UnavailableCorridor | undefined>>
+    /** the standing-accounts rollout (`useDepositAccountsEnabled`): off means the claim step redirects away */
+    claimsEnabled: boolean
     slotsHeld: number
     accountLimit?: number
     residenceIso2s: readonly string[]
@@ -93,7 +98,7 @@ function stepLink(word: StatusWord | null, entry: FeatureReportEntry): Pick<Acco
  * come from the standing accounts; every pill of an account not held comes from its currency's entry.
  */
 export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerModel {
-    const { report, accounts, held, unavailable, slotsHeld, locked } = input
+    const { report, accounts, held, unavailable, claimsEnabled, slotsHeld, locked } = input
     const limit = input.accountLimit ?? DEFAULT_ACCOUNT_LIMIT
     const full = slotsHeld >= limit
 
@@ -120,10 +125,14 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const word = offeredStatusWord(entry)
         if (!word) return null
         // an approved currency keeps its word until the user sets up its account (correction of 27 Nov)
-        if ((word === 'not_set_up' || word === 'available') && !locked)
-            return full
-                ? { corridor, currency, word: word === 'available' ? word : null, link: 'ask-support' }
-                : { corridor, currency, word, link: 'set-up' }
+        if ((word === 'not_set_up' || word === 'available') && !locked) {
+            if (full) return { corridor, currency, word: word === 'available' ? word : null, link: 'ask-support' }
+            // the accounts list can refuse a corridor the report still offers. The claim step would turn the user
+            // away, so the row keeps its word and offers nothing (the bank hub's rule, `withheldStillOpens`)
+            const withheld = unavailable?.[corridor]
+            if (withheld && !withheldStillOpens(withheld)) return { corridor, currency, word }
+            return { corridor, currency, word, link: claimsEnabled ? 'set-up' : 'hub' }
+        }
         return { corridor, currency, word, ...stepLink(word, entry) }
     }
     const shown = (rows: (AccountRow | null)[]) => rows.filter((row): row is AccountRow => row !== null)

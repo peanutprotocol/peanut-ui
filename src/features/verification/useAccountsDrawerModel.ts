@@ -32,6 +32,7 @@ export function useAccountsDrawerModel(enabled: boolean): {
               accounts: deposit.accounts,
               held: virtualAccountRows(deposit, claimsEnabled, isTerminalFailure).held,
               unavailable: deposit.unavailable,
+              claimsEnabled,
               slotsHeld: deposit.slotsHeld,
               accountLimit: deposit.accountLimit,
               residenceIso2s,

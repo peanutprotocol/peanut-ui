@@ -52,6 +52,7 @@ export function AccountsDrawer({
     const linkLabel = (row: AccountRow) => {
         switch (row.link) {
             case 'set-up':
+            case 'hub':
                 return tRoot('depositAccounts.list.badgeSetUp')
             case 'step':
                 return row.addressStep ? tRoot('kyc.supplement.proofOfAddressCta') : t('stepCta')
