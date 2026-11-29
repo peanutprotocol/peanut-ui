@@ -40,9 +40,9 @@ export interface AccountRow {
 
 export interface AccountsDrawerModel {
     word: StatusWord | null
-    /** "My bank accounts" (ruling of 29 Nov): USD and EUR, held or not, then any other account the user holds */
+    /** "My bank accounts" (ruling of 29 Nov): USD and EUR, held or not */
     mine: AccountRow[]
-    /** the other currencies the user is offered and does not hold, a row each in every state */
+    /** the other currencies the user is offered, held or not, a row each in every state */
     other: AccountRow[]
     /** a transfer that asks for a step (a new ID document, for one) links to it, as an account does */
     transfers: Pick<AccountRow, 'corridor' | 'currency' | 'word' | 'link' | 'addressStep'>[]
@@ -135,14 +135,11 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     }
     const shown = (rows: (AccountRow | null)[]) => rows.filter((row): row is AccountRow => row !== null)
 
-    const isMain = (currency: string) => (MAIN_BANK_CURRENCIES as readonly string[]).includes(currency)
-    const mine = shown([
-        ...MAIN_BANK_CURRENCIES.map(
-            (currency) => heldRows.find((row) => row.currency === currency) ?? unheld(currency)
-        ),
-        ...heldRows.filter((row) => !isMain(row.currency)),
-    ])
-    const other = shown(OTHER_BANK_CURRENCIES.map(unheld))
+    const rowOf = (currency: string) => heldRows.find((row) => row.currency === currency) ?? unheld(currency)
+    // "My bank accounts" says the accounts are in the user's own name, which holds for USD and EUR only: an
+    // account held in another currency stays under "Other currencies"
+    const mine = shown(MAIN_BANK_CURRENCIES.map(rowOf))
+    const other = shown(OTHER_BANK_CURRENCIES.map(rowOf))
 
     const transfers = TRANSFER_CURRENCIES.flatMap((currency) => {
         const entry = entryOf(report, currency)

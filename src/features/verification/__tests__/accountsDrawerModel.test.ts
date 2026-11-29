@@ -99,17 +99,21 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         ])
     })
 
-    it('at the limit, an account to open asks support and keeps its pill; a held account of another currency joins them', () => {
+    it('at the limit, an account to open asks support and keeps its pill; a held account of another currency stays under its currency', () => {
         const m = model({
             ...holding('SPEI_MX', 'FASTER_PAYMENTS_GB'),
             report: report({ EUR: e('ready') }),
             accountLimit: 2,
         })
+        // "My bank accounts" claims the user's own name, which holds for USD and EUR only
         expect(m.mine.map((row) => [row.currency, row.word, row.link])).toEqual([
             ['USD', 'available', 'ask-support'],
             ['EUR', 'not_set_up', 'ask-support'],
+        ])
+        expect(m.other.map((row) => [row.currency, row.word, row.link])).toEqual([
             ['GBP', 'available', undefined],
             ['MXN', 'available', undefined],
+            ['COP', 'not_set_up', 'ask-support'],
         ])
     })
 
