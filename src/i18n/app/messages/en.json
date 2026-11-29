@@ -5626,10 +5626,9 @@
         "drawers": {
             "accountName": "{currency} account",
             "accountsSubtitle": "Receive and send bank transfers.",
-            "heldTitle": "Accounts · {held} of {limit}",
+            "myAccountsTitle": "My bank accounts",
+            "myAccountsBody": "Bank accounts in your name, with your own details, to receive money from anywhere.",
             "limitHelpLabel": "About the limit",
-            "openTitle": "Open an account",
-            "openAnotherTitle": "Open another account",
             "otherCurrenciesTitle": "Other currencies",
             "transfersTitle": "Transfers",
             "depositAndWithdraw": "Deposit and withdraw",

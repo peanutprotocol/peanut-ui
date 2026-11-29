@@ -20,8 +20,8 @@ import { DrawerStatusHeader } from './DrawerStatusHeader'
 import { ProvidersLimitsDrawer } from './ProvidersLimitsDrawer'
 
 /**
- * The Accounts drawer (TASK-25133, spec 5.1): the accounts the user holds, the ones still open to
- * them, the other currencies and the transfers. Each row is a name and one pill; a link beside it
+ * The Accounts drawer (TASK-25133, spec 5.1): "My bank accounts" (USD and EUR, held or not), the
+ * other currencies and the transfers. Each row is a name and one pill; a link beside it
  * names the one thing to do. Providers and limits sit behind one link.
  */
 export function AccountsDrawer({
@@ -109,10 +109,10 @@ export function AccountsDrawer({
                         {t('accountsSubtitle')}
                     </DrawerDescription>
 
-                    {model.held.length > 0 &&
+                    {model.mine.length > 0 &&
                         group(
-                            t('heldTitle', model.slots),
-                            model.held.map(accountRow),
+                            t('myAccountsTitle'),
+                            model.mine.map(accountRow),
                             <button
                                 type="button"
                                 aria-label={t('limitHelpLabel')}
@@ -123,28 +123,7 @@ export function AccountsDrawer({
                                 <Icon name="question-mark" size={16} />
                             </button>
                         )}
-                    {model.open.length > 0 &&
-                        group(t(model.held.length ? 'openAnotherTitle' : 'openTitle'), model.open.map(accountRow))}
-                    {model.other &&
-                        group(
-                            t('otherCurrenciesTitle'),
-                            model.other.kind === 'line' ? (
-                                <DataRow
-                                    label={
-                                        <span className="text-body-m-semibold text-foreground-primary">
-                                            {model.other.currencies.join(', ')}
-                                        </span>
-                                    }
-                                    value={
-                                        <LinkButton onClick={() => setNested('limit')}>
-                                            {tCommon('contactSupport')}
-                                        </LinkButton>
-                                    }
-                                />
-                            ) : (
-                                model.other.rows.map(accountRow)
-                            )
-                        )}
+                    {model.other.length > 0 && group(t('otherCurrenciesTitle'), model.other.map(accountRow))}
                     {(model.transfers.length > 0 || model.pixSend) &&
                         group(t('transfersTitle'), [
                             ...model.transfers.map((row) => (

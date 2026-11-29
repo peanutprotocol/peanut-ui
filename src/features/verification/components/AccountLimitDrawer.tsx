@@ -5,7 +5,7 @@ import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useTranslations } from 'next-intl'
 
-/** The "?" beside "Accounts · N of M": the account limit, with no title (spec 5.1). */
+/** The "?" beside "My bank accounts": what the accounts are, then the limit, with no title (ruling of 29 Nov). */
 export function AccountLimitDrawer({
     open,
     onClose,
@@ -21,7 +21,9 @@ export function AccountLimitDrawer({
         <Drawer nested open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent accessibleTitle={t('limitHelpLabel')} className="py-4">
                 <div className="flex flex-col gap-4" data-testid="verification-limit-drawer">
-                    <p className="text-body-m text-foreground-primary">{t('limitBody')}</p>
+                    <p className="text-body-m text-foreground-primary">
+                        {t('myAccountsBody')} {t('limitBody')}
+                    </p>
                     <Button variant="primary" className="w-full" onClick={onContactSupport}>
                         {tCommon('contactSupport')}
                     </Button>

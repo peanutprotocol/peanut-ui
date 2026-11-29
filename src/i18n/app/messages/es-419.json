@@ -5626,10 +5626,9 @@
         "drawers": {
             "accountName": "Cuenta en {currency}",
             "accountsSubtitle": "Recibe y envía transferencias bancarias.",
-            "heldTitle": "Cuentas · {held} de {limit}",
+            "myAccountsTitle": "Mis cuentas bancarias",
+            "myAccountsBody": "Cuentas bancarias a tu nombre, con tus propios datos, para recibir dinero desde cualquier lugar.",
             "limitHelpLabel": "Sobre el límite",
-            "openTitle": "Abrir una cuenta",
-            "openAnotherTitle": "Abrir otra cuenta",
             "otherCurrenciesTitle": "Otras monedas",
             "transfersTitle": "Transferencias",
             "depositAndWithdraw": "Depositar y retirar",

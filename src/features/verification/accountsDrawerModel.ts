@@ -32,8 +32,7 @@ export type AccountLink =
 export interface AccountRow {
     corridor: DepositCorridor
     currency: string
-    /** null at the limit, where the link says it all */
-    word: StatusWord | null
+    word: StatusWord
     link?: AccountLink
     /** the step is the proof of address (its own label and sentence) */
     addressStep?: boolean
@@ -41,14 +40,12 @@ export interface AccountRow {
 
 export interface AccountsDrawerModel {
     word: StatusWord | null
-    held: AccountRow[]
-    slots: { held: number; limit: number }
-    /** USD and EUR the user does not hold */
-    open: AccountRow[]
-    /** the other currencies: one line at the limit (approved or not: no slot is free), else a row each */
-    other: { kind: 'line'; currencies: string[] } | { kind: 'rows'; rows: AccountRow[] } | null
+    /** "My bank accounts" (ruling of 29 Nov): USD and EUR, held or not, then any other account the user holds */
+    mine: AccountRow[]
+    /** the other currencies the user is offered and does not hold, a row each in every state */
+    other: AccountRow[]
     /** a transfer that asks for a step (a new ID document, for one) links to it, as an account does */
-    transfers: (Pick<AccountRow, 'corridor' | 'currency' | 'link' | 'addressStep'> & { word: StatusWord })[]
+    transfers: Pick<AccountRow, 'corridor' | 'currency' | 'word' | 'link' | 'addressStep'>[]
     /** "Pix · Send to a Pix key", for a user outside Brazil */
     pixSend: StatusWord | null
     /** a row reads Not approved: the drawer offers the other ways to add money */
@@ -86,7 +83,7 @@ function entryOf(report: FeatureReport, currency: string): FeatureReportEntry {
 }
 
 /** The step's link where the word asks for one. */
-function stepLink(word: StatusWord | null, entry: FeatureReportEntry): Pick<AccountRow, 'link' | 'addressStep'> {
+function stepLink(word: StatusWord, entry: FeatureReportEntry): Pick<AccountRow, 'link' | 'addressStep'> {
     if (word === 'action_needed') return { link: 'step', addressStep: entry.action === RESIDENCE_ADDRESS_ACTION_KEY }
     // a closed account, like a refused one, reopens only through support
     if (word === 'not_approved' || word === 'closed') return { link: 'support' }
@@ -94,8 +91,8 @@ function stepLink(word: StatusWord | null, entry: FeatureReportEntry): Pick<Acco
 }
 
 /**
- * The Accounts drawer (spec 5.1), from the two layers of spec 7.1: "Your accounts" and the slots
- * come from the standing accounts; every pill of an account not held comes from its currency's entry.
+ * The Accounts drawer (spec 5.1), from the two layers of spec 7.1: the accounts the user holds come
+ * from the standing accounts; every pill of an account not held comes from its currency's entry.
  */
 export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerModel {
     const { report, accounts, held, unavailable, claimsEnabled, slotsHeld, locked } = input
@@ -126,7 +123,8 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         if (!word) return null
         // an approved currency keeps its word until the user sets up its account (correction of 27 Nov)
         if ((word === 'not_set_up' || word === 'available') && !locked) {
-            if (full) return { corridor, currency, word: word === 'available' ? word : null, link: 'ask-support' }
+            // at the limit the row keeps its pill and asks support (ruling of 29 Nov)
+            if (full) return { corridor, currency, word, link: 'ask-support' }
             // the accounts list can refuse a corridor the report still offers. The claim step would turn the user
             // away, so the row keeps its word and offers nothing (the bank hub's rule, `withheldStillOpens`)
             const withheld = unavailable?.[corridor]
@@ -137,13 +135,14 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     }
     const shown = (rows: (AccountRow | null)[]) => rows.filter((row): row is AccountRow => row !== null)
 
-    const open = shown(MAIN_BANK_CURRENCIES.map(unheld))
-    const otherRows = shown(OTHER_BANK_CURRENCIES.map(unheld))
-    const other: AccountsDrawerModel['other'] = !otherRows.length
-        ? null
-        : full && otherRows.every((row) => row.link === 'ask-support')
-          ? { kind: 'line', currencies: otherRows.map((row) => row.currency) }
-          : { kind: 'rows', rows: otherRows }
+    const isMain = (currency: string) => (MAIN_BANK_CURRENCIES as readonly string[]).includes(currency)
+    const mine = shown([
+        ...MAIN_BANK_CURRENCIES.map(
+            (currency) => heldRows.find((row) => row.currency === currency) ?? unheld(currency)
+        ),
+        ...heldRows.filter((row) => !isMain(row.currency)),
+    ])
+    const other = shown(OTHER_BANK_CURRENCIES.map(unheld))
 
     const transfers = TRANSFER_CURRENCIES.flatMap((currency) => {
         const entry = entryOf(report, currency)
@@ -157,15 +156,10 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const pixRoute = input.routes?.find((route) => route.operation === 'withdraw' && route.method === 'PIX_BR')
     const pixSend = livesInBrazil ? null : routeWord(pixRoute)
 
-    const words = [...heldRows, ...open, ...otherRows].map((row) => row.word)
+    const words = [...mine, ...other].map((row) => row.word)
     return {
-        word: accountsGroupWord(
-            report,
-            Object.fromEntries(heldRows.map((row) => [row.currency, row.word ?? undefined]))
-        ),
-        held: heldRows,
-        slots: { held: slotsHeld, limit },
-        open,
+        word: accountsGroupWord(report, Object.fromEntries(heldRows.map((row) => [row.currency, row.word]))),
+        mine,
         other,
         transfers,
         pixSend,

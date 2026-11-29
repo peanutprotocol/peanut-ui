@@ -193,7 +193,7 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-accounts-all-working': fixture(
         'accounts',
-        'Mock "Everything works": USD and EUR held (2 of 2), the other currencies on one line, ARS and the Pix key send Available.',
+        'Mock "Everything works": USD and EUR held (2 of 2), the other currencies a row each with Contact support, ARS and the Pix key send Available.',
         {
             residence: 'AR',
             local: ON,
