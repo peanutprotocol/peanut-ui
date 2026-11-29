@@ -17,6 +17,7 @@ import { entryProviderId } from '@/features/kyc-features/reportFields'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useVerification } from '@/hooks/useVerification'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
 import type { ProviderId } from '@/types/provider.types'
 import { providerIdFor } from '@/utils/provider.utils'
@@ -73,7 +74,8 @@ function VerificationDrawers() {
     const router = useRouter()
     const { openSupportWithMessage } = useModalsContext()
     const { capabilities } = useCapabilities()
-    const { isVerified, isTerminalFailure } = useIdentityVerification()
+    const { isTerminalFailure } = useIdentityVerification()
+    const { identityVerified: isVerified } = useVerification()
     const residenceIso2s = useResidenceIso2s()
     const { model: accountsModel, deposit } = useAccountsDrawerModel(drawer === 'accounts' || drawer === 'account')
     const accountStep = useAccountStep(drawer === 'accounts' || drawer === 'account')

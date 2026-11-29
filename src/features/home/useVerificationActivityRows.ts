@@ -4,14 +4,14 @@ import { useAuth } from '@/context/authContext'
 import { activityStatusRows, type ActivityStatusRow } from '@/features/home/homeVerification'
 import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { useCapabilities } from '@/hooks/useCapabilities'
-import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useVerification } from '@/hooks/useVerification'
 import { useMemo } from 'react'
 
 /** The verification rows at the top of the user's own Activity, after the first payment (spec 6.2). */
 export function useVerificationActivityRows(ownHistory: boolean): ActivityStatusRow[] {
     const { user } = useAuth()
     const { capabilities } = useCapabilities()
-    const { isVerified } = useIdentityVerification()
+    const { identityVerified: isVerified } = useVerification()
     const afterOnboarding = ownHistory && !!user?.user?.isActivated
     return useMemo(
         () =>

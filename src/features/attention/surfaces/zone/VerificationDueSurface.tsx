@@ -6,7 +6,7 @@ import { accountStepCard } from '@/features/home/homeVerification'
 import { accountStepDetailsHref } from '@/features/home/verificationLinks'
 import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { useCapabilities } from '@/hooks/useCapabilities'
-import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useVerification } from '@/hooks/useVerification'
 import { useTranslations } from 'next-intl'
 import { useAttentionOptional } from '../../AttentionProvider'
 import type { ZoneSurfaceProps } from '../../types'
@@ -21,7 +21,7 @@ export default function VerificationDueSurface(_: ZoneSurfaceProps) {
     const tRoot = useTranslations()
     const identityCard = useAttentionOptional()?.state.homeIdentityCard
     const { capabilities } = useCapabilities()
-    const { isVerified } = useIdentityVerification()
+    const { identityVerified: isVerified } = useVerification()
     if (identityCard) return <IdentityTaskCard kind={identityCard} />
     const step = accountStepCard({ report: capabilities.features ?? UNKNOWN_REPORT, identityVerified: isVerified })
     return (

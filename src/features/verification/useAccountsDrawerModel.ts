@@ -7,6 +7,7 @@ import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s
 import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useVerification } from '@/hooks/useVerification'
 import { accountsDrawerModel, type AccountsDrawerModel } from './accountsDrawerModel'
 
 /**
@@ -19,7 +20,8 @@ export function useAccountsDrawerModel(enabled: boolean): {
     deposit: ReturnType<typeof useDepositAccounts>
 } {
     const { capabilities } = useCapabilities()
-    const { isVerified, isTerminalFailure } = useIdentityVerification()
+    const { isTerminalFailure } = useIdentityVerification()
+    const { identityVerified: isVerified } = useVerification()
     const residenceIso2s = useResidenceIso2s()
     const claimsEnabled = useDepositAccountsEnabled()
     const deposit = useDepositAccounts({ enabled })
