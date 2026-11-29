@@ -37,6 +37,7 @@ import {
     type VerifiedPageVariant,
     identityJustApproved,
     VISIT_PARAM,
+    verifiedEventStates,
     verifiedPageAccess,
 } from './verifiedRows'
 
@@ -88,8 +89,9 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     // the open accounts this page has a row for: named in "Your USD and EUR accounts are open", recorded as shown
     const rowReady = readiness.isLoading ? [] : rowAccountIds(readyAccountIds(report), methods)
     const readyCurrencies = rowReady.map((id) => id.split('.')[1])
-    const stateProps = rowStates(methods, readiness.rows)
-    const resolved = !readiness.isLoading && (settled || rowsSettled(stateProps))
+    const rows = rowStates(methods, readiness.rows)
+    const resolved = !readiness.isLoading && (settled || rowsSettled(rows))
+    const stateProps = verifiedEventStates(rows, settled)
     const followUps =
         variant === 'verified' && !returnTo
             ? verifiedFollowUps(capabilities.nextActions, report).filter(
@@ -229,7 +231,7 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
                                     control('add_money', method)
                                     trackAddMoney(ANALYTICS_EVENTS.VERIFIED_PAGE_METHOD_TAPPED, {
                                         method,
-                                        state: method === 'crypto' ? 'available' : stateProps[method],
+                                        state: method === 'crypto' ? 'ready' : stateProps[method],
                                         entry: entry.current,
                                         variant,
                                     })

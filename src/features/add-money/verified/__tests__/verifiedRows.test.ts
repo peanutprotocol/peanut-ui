@@ -7,6 +7,8 @@ import {
     rowReturn,
     rowStates,
     rowsSettled,
+    verifiedEventState,
+    verifiedEventStates,
     verifiedPageAccess,
     verifiedPagePath,
 } from '../verifiedRows'
@@ -37,6 +39,42 @@ describe('rowStates', () => {
         expect(rowsSettled({ bank: 'getting_ready' })).toBe(false)
         expect(rowsSettled({ bank: 'works', ars: 'unknown' })).toBe(false)
         expect(rowsSettled({ bank: 'action_needed', ars: 'available' })).toBe(true)
+    })
+})
+
+describe('verifiedEventState', () => {
+    it('sends the values the funnels read before the shared words', () => {
+        const cases = [
+            ['available', 'ready'],
+            ['works', 'ready'],
+            ['not_set_up', 'open'],
+            ['not-asked', 'open'],
+            ['not_available', 'open'],
+            ['under_review', 'review'],
+            ['action_needed', 'action'],
+            ['not_approved', 'refused'],
+        ] as const
+        for (const [state, value] of cases) {
+            expect(verifiedEventState(state, false)).toBe(value)
+            expect(verifiedEventState(state, true)).toBe(value)
+        }
+    })
+    it('sends loading while a row opens or has no answer, then what the row became after the wait', () => {
+        expect(verifiedEventState('getting_ready', false)).toBe('loading')
+        expect(verifiedEventState('getting_ready', true)).toBe('review')
+        expect(verifiedEventState('unknown', false)).toBe('loading')
+        expect(verifiedEventState('unknown', true)).toBe('open')
+    })
+    it('adds a value for each state the old page had none for', () => {
+        expect(verifiedEventState('closed', false)).toBe('closed')
+        expect(verifiedEventState('paused', false)).toBe('paused')
+        expect(verifiedEventState('before-id-check', false)).toBe('before-id-check')
+    })
+    it('maps every shown row by method', () => {
+        expect(verifiedEventStates({ bank: 'works', ars: 'under_review' }, false)).toEqual({
+            bank: 'ready',
+            ars: 'review',
+        })
     })
 })
 

@@ -139,6 +139,16 @@ describe('VerifiedPage, after the ID check', () => {
         expect(eventsNamed(ANALYTICS_EVENTS.VERIFIED_PAGE_LATER)).toHaveLength(1)
     })
 
+    it("sends each row's state in the values the funnels read, crypto included", () => {
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+        expect(eventsNamed(ANALYTICS_EVENTS.VERIFIED_PAGE_SHOWN)[0][1]).toMatchObject({ ars: 'ready', bank: 'ready' })
+        lastList().onSelect('crypto')
+        expect(eventsNamed(ANALYTICS_EVENTS.VERIFIED_PAGE_METHOD_TAPPED)[0][1]).toMatchObject({
+            method: 'crypto',
+            state: 'ready',
+        })
+    })
+
     it('a check opened from the card step goes back there, from its rows and from "Not now"', () => {
         renderWithIntl(<VerifiedPage variant="verified" returnTo="/card?step=funding" />)
         expect(lastList()).toMatchObject({ returnTo: '/card?step=funding' })

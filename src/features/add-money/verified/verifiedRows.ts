@@ -1,4 +1,5 @@
-import type { AddMoneyPickerMethod, AddMoneyRowStates } from '@/features/add-money/addMoneyMethods'
+import type { AddMoneyPickerMethod, AddMoneyRowStates, BankRowState } from '@/features/add-money/addMoneyMethods'
+import type { StatusWord } from '@/features/kyc-features/report'
 import type { IdentityVerificationStatus } from '@/types/capabilities'
 
 /**
@@ -21,11 +22,13 @@ export const VERIFIED_ROWS_SETTLE_MS = 30_000
  * What each shown row reads, for the page's events: a local transfer's status word, the bank row's word or kind
  * (`works`, `not-asked`, `unknown`), `unknown` for a row with no answer yet. Crypto always works and is left out.
  */
+export type RowStateName = StatusWord | Exclude<BankRowState['kind'], 'status'> | 'unknown'
+
 export function rowStates(
     methods: readonly AddMoneyPickerMethod[],
     rows: AddMoneyRowStates
-): Partial<Record<AddMoneyPickerMethod, string>> {
-    const state = (method: AddMoneyPickerMethod) => {
+): Partial<Record<AddMoneyPickerMethod, RowStateName>> {
+    const state = (method: AddMoneyPickerMethod): RowStateName => {
         if (method === 'bank') return rows.bank.kind === 'status' ? rows.bank.word : rows.bank.kind
         return rows[method === 'ars' ? 'ars' : 'pix'].word ?? 'unknown'
     }
@@ -33,8 +36,57 @@ export function rowStates(
 }
 
 /** the rows have their answer: none still opens (Getting ready) or waits for its first read */
-export const rowsSettled = (states: Partial<Record<AddMoneyPickerMethod, string>>) =>
+export const rowsSettled = (states: Partial<Record<AddMoneyPickerMethod, RowStateName>>) =>
     !Object.values(states).some((state) => state === 'getting_ready' || state === 'unknown')
+
+/**
+ * The value the page's events send for a row. Funnels read the values the page sent before TASK-25133, so a row's
+ * state maps back to them: `loading` while it opens or has no answer (until `settled`, the wait after approval),
+ * `ready`, `open` (its tap opens it), `review`, `action`, `refused`. `closed`, `paused` and `before-id-check` are new.
+ */
+export type VerifiedEventState =
+    | 'loading'
+    | 'ready'
+    | 'open'
+    | 'review'
+    | 'action'
+    | 'refused'
+    | 'closed'
+    | 'paused'
+    | 'before-id-check'
+
+export function verifiedEventState(state: RowStateName, settled: boolean): VerifiedEventState {
+    switch (state) {
+        case 'available':
+        case 'works':
+            return 'ready'
+        case 'not_set_up':
+        case 'not-asked':
+        // a row not offered here opens the bank hub, which says why
+        case 'not_available':
+            return 'open'
+        case 'getting_ready':
+            return settled ? 'review' : 'loading'
+        case 'under_review':
+            return 'review'
+        case 'action_needed':
+            return 'action'
+        case 'not_approved':
+            return 'refused'
+        case 'closed':
+        case 'paused':
+        case 'before-id-check':
+            return state
+        case 'unknown':
+            return settled ? 'open' : 'loading'
+    }
+}
+
+/** each shown row's event value, by method */
+export const verifiedEventStates = (states: Partial<Record<AddMoneyPickerMethod, RowStateName>>, settled: boolean) =>
+    Object.fromEntries(
+        Object.entries(states).map(([method, state]) => [method, verifiedEventState(state, settled)])
+    ) as Partial<Record<AddMoneyPickerMethod, VerifiedEventState>>
 
 // an approval this tab just saw: the page opens before the user read catches up, which may still say
 // action_required or not_started (Chip on #4317). Session storage, gone with the tab; no personal data.
