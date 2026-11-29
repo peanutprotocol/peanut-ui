@@ -529,8 +529,10 @@ describe('canonical identity recovery acceptance', () => {
         mockStatus.mockResolvedValue('REVERIFYING')
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         renderFlow()
-        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
+        // a replaced identity is not a first approval: it keeps the verified step (ruling of 29 Nov)
+        expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
         expect(screen.queryByTestId('verify-review-home')).not.toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
     })
 
     // The API takes a rejected attempt off the flow: questions unavailable, no plan flow.
@@ -706,19 +708,20 @@ describe('a submitted replacement waits for its own approval', () => {
         mockQuestions.mockResolvedValue(build({ purpose: true, money: true, tax: true }, null))
         renderFlow('?step=review')
         expect(await screen.findByTestId('verify-review-home')).toBeInTheDocument()
-        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
+        expect(screen.queryByTestId('verify-verified-payments')).not.toBeInTheDocument()
         await act(async () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
         expect(screen.getByTestId('verify-review-home')).toBeInTheDocument()
-        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
+        expect(screen.queryByTestId('verify-verified-payments')).not.toBeInTheDocument()
         const reads = mockStatus.mock.calls.length
         mockStatus.mockResolvedValue('APPROVED')
         await act(async () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
         expect(mockStatus.mock.calls.length).toBeGreaterThan(reads)
-        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
+        expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
     })
 
     it('an SDK submission with stored REVERIFYING stays in review until APPROVED', async () => {
@@ -734,11 +737,12 @@ describe('a submitted replacement waits for its own approval', () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
         expect(screen.getByTestId('verify-review-home')).toBeInTheDocument()
-        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
+        expect(screen.queryByTestId('verify-verified-payments')).not.toBeInTheDocument()
         mockStatus.mockResolvedValue('APPROVED')
         await act(async () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
-        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
+        expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
     })
 })
