@@ -672,7 +672,7 @@ describe('one amount, one heading, no dead ends', () => {
         const rows = screen.getAllByTestId(/^card-add-money-(bank|crypto)$/)
         expect(rows.map((row) => row.dataset.testid)).toEqual(['card-add-money-crypto', 'card-add-money-bank'])
         const bank = screen.getByTestId('card-add-money-bank')
-        expect(within(bank).getByText('list.badgeNotOffered')).toBeInTheDocument()
+        expect(within(bank).getByText('depositAccounts.list.badgeNotOffered')).toBeInTheDocument()
         expect(bank).toHaveAttribute('aria-disabled', 'true')
         fireEvent.click(bank)
         expect(screen.queryByTestId('card-add-money-drawer')).not.toBeInTheDocument()
@@ -683,7 +683,7 @@ describe('one amount, one heading, no dead ends', () => {
         // an ordinary row: no Not available badge, not sorted last
         const rows = screen.getAllByTestId(/^card-add-money-(bank|crypto)$/)
         expect(rows.map((row) => row.dataset.testid)).toEqual(['card-add-money-bank', 'card-add-money-crypto'])
-        expect(within(rows[0]).queryByText('list.badgeNotOffered')).not.toBeInTheDocument()
+        expect(within(rows[0]).queryByText('depositAccounts.list.badgeNotOffered')).not.toBeInTheDocument()
         fireEvent.click(screen.getByTestId('card-add-money-bank'))
         const status = within(drawer()).getByTestId('card-add-money-status-not-offered')
         expect(within(status).getByText('finishSetupTitle')).toBeInTheDocument()
@@ -709,7 +709,7 @@ describe('one amount, one heading, no dead ends', () => {
         mockSetsSettled = true
         renderFunding()
         const bank = screen.getByTestId('card-add-money-bank')
-        expect(within(bank).getByText('list.badgeNotOffered')).toBeInTheDocument()
+        expect(within(bank).getByText('depositAccounts.list.badgeNotOffered')).toBeInTheDocument()
         expect(bank).toHaveAttribute('aria-disabled', 'true')
     })
 
@@ -757,7 +757,7 @@ describe('round 2: badges, one heading on details, the residence fix, no back wh
     })
 
     it.each([
-        ['needs-identity', 'list.badgeVerifyId'],
+        ['needs-identity', 'verification.status.notSetUp'],
         ['waiting-on-provider', 'depositAccounts.list.badgeUnderReview'],
     ] as const)('badges a bank row blocked by %s', (kind, badge) => {
         readiness = {

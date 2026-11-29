@@ -113,7 +113,7 @@ it('opens a held account in the drawer and sends a page way to its page with the
 it('a bank the user can act on is one row with its badge; its status has a back to the choice', () => {
     renderDrawer({ kind: 'not-verified' })
     const bank = screen.getByTestId('add-money-method-bank')
-    expect(bank).toHaveTextContent('list.badgeVerifyId')
+    expect(bank).toHaveTextContent('verification.status.notSetUp')
     fireEvent.click(bank)
     expect(screen.getByTestId('card-add-money-status-not-verified')).toBeInTheDocument()
     fireEvent.click(screen.getByText('back'))
@@ -127,7 +127,7 @@ it.each<[string, DrawerBankPlan, typeof region, string, 'first' | 'last']>([
         'refused for the residence',
         { kind: 'not-offered' },
         { refused: true, known: true },
-        'list.badgeNotOffered',
+        'depositAccounts.list.badgeNotOffered',
         'last',
     ],
 ])(
