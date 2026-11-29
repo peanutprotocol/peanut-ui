@@ -121,12 +121,13 @@ function addMoney(name: string, about: string, state: State, identity?: object):
 function afterIdCheck(name: string, about: string, state: State): Fixture {
     return {
         route: '/verify',
+        landsOn: '/verified',
         about: `The page after the ID check, mock "${name}": ${about}`,
         responses: {
             ...PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-verified'].responses,
             ...responses(state),
         },
-        capture: { expectSelector: '[data-testid="verify-verified"] [data-testid="add-money-method-bank"]' },
+        capture: { expectSelector: '[data-testid="verified-page"] [data-testid="verified-method-bank"]' },
     }
 }
 

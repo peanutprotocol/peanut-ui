@@ -690,7 +690,18 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-verified': {
         route: '/verify',
-        about: 'Approved (the page after the ID check): "Your ID is verified", the ways to add money, Maybe later.',
+        landsOn: '/verified',
+        about: 'Approved, self-started: the page after the ID check, "ID verified", the ways to add money, Not now.',
+        responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': approvedPlan(),
+            'GET /users/kyc/profile': profile('APPROVED'),
+        },
+    },
+    'paperwork-verification-verified-card-return': {
+        route: `/verify?returnTo=${encodeURIComponent('/card?card_step=funding')}`,
+        landsOn: `/verified?returnTo=${encodeURIComponent('/card?card_step=funding')}`,
+        about: 'Approved, opened from the card funding step: the same page, its rows and Not now go back to the card.',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': approvedPlan(),
@@ -699,6 +710,7 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-verified-card-follow-up': {
         route: '/verify',
+        landsOn: '/verified',
         about: 'Approved, and the card application then asks for a proof of address: a row above the ways to add money.',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),

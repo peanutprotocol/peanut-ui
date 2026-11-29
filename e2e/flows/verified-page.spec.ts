@@ -1,7 +1,7 @@
 /**
- * "ID verified" (/verified, add-money proposal rules 1-3): each bank row says where its account stands in
- * Aleks's words, crypto always works, the name chip's check waits for a working account, and "Action needed" opens
- * the step itself. UI state only: every API answer comes from a fixture (`?__fixture=verified-*`,
+ * "ID verified" (/verified, add-money proposal rules 1-3; TASK-25133): the shared Add money rows in the status
+ * words of design.md, crypto always works, the name chip's check waits for a working account, and "Action needed"
+ * opens the step itself. UI state only: every API answer comes from a fixture (`?__fixture=verified-*`,
  * src/dev/fixtures/registry.ts). The approval routing is unit-tested (useMultiPhaseKycFlow,
  * PaperworkVerificationFlow); backend truth belongs to Nutcracker.
  */
@@ -20,21 +20,16 @@ async function open(page: Page, fixture: string) {
 
 const row = (page: Page, method: string) => page.getByTestId(`verified-method-${method}`)
 
-test('rows load in place while the accounts open; crypto works at once', async ({ page }) => {
+test('right after approval the rows have no word yet; crypto works at once', async ({ page }) => {
     await open(page, 'verified-loading')
-    await expect(row(page, 'ars')).toHaveAttribute('aria-label', 'ARS')
-    await expect(row(page, 'bank')).not.toHaveAttribute('role', 'button')
-    await expect(row(page, 'crypto')).toHaveText(/From wallets or exchanges$/)
+    await expect(row(page, 'crypto')).toHaveText('Crypto')
     await expect(page.getByTestId('name-chip')).not.toHaveAttribute('data-verified')
 })
 
-test('a provider review says so and still opens; a step to take opens that step', async ({ page }) => {
+test('a step to take reads Action needed and opens that step; no row names a provider', async ({ page }) => {
     await open(page, 'verified-not-ready')
-    await expect(row(page, 'ars')).toContainText('Under review by Manteca, we’ll notify you')
-    await expect(row(page, 'ars')).toHaveAttribute('role', 'button')
-    await expect(row(page, 'ars')).not.toHaveAttribute('aria-disabled')
-    await expect(row(page, 'bank')).toContainText('Action needed, Bridge’s terms for USD and EUR')
-    await expect(row(page, 'crypto')).toContainText('From wallets or exchanges, works now')
+    await expect(row(page, 'bank')).toContainText('Action needed')
+    for (const method of ['ars', 'bank']) await expect(row(page, method)).not.toContainText(/Bridge|Manteca|Avenia/)
     await expect(page.getByTestId('name-chip')).not.toHaveAttribute('data-verified')
 
     await row(page, 'bank').click()
@@ -43,18 +38,19 @@ test('a provider review says so and still opens; a step to take opens that step'
     await expect(page).toHaveURL(/\/verified/)
 })
 
-test('an account the API did not open on approval is a row that opens it, with no wait', async ({ page }) => {
+test('an account the API did not open on approval is a row that sets it up, with no wait', async ({ page }) => {
     await open(page, 'verified-not-opened')
     await expect(row(page, 'bank')).toHaveAttribute('role', 'button')
-    await expect(row(page, 'bank')).toContainText('From your bank account')
+    await expect(row(page, 'bank')).toContainText('Open a US dollar account')
+    await expect(row(page, 'bank')).toContainText('Bank details in USD or EUR')
+    await expect(row(page, 'ars')).toContainText('Not set up')
     await expect(page.getByTestId('name-chip')).not.toHaveAttribute('data-verified')
 })
 
 test('once an account works the chip shows its check and every row opens', async ({ page }) => {
     await open(page, 'verified-ready')
     await expect(page.getByTestId('name-chip')).toHaveAttribute('data-verified', 'true')
-    await expect(row(page, 'ars')).toContainText('From your Mercado Pago or bank account')
-    await expect(row(page, 'bank')).toContainText('From your bank account')
+    await expect(row(page, 'bank')).toContainText('Bank transfer')
     await row(page, 'crypto').click()
     await expect(page).toHaveURL(/\/add-money\/crypto\?returnTo=%2Fverified%3Fvisit%3D\d+/)
     // Back lands on the page's own history entry, which carries the same token: the same visit, no new view
@@ -66,11 +62,11 @@ test('in Brazil Pix leads on the Avenia route', async ({ page }) => {
     await open(page, 'verified-brazil')
     const rows = page.getByTestId(/^verified-method-/)
     await expect(rows.first()).toHaveAttribute('data-testid', 'verified-method-pix')
-    await expect(row(page, 'bank')).toContainText('Under review by Bridge')
+    await expect(row(page, 'bank')).toContainText('Getting ready')
 })
 
-test('Maybe later goes Home', async ({ page }) => {
+test('Not now goes Home', async ({ page }) => {
     await open(page, 'verified-ready')
-    await page.getByTestId('verified-later').click()
+    await page.getByRole('button', { name: 'Not now' }).click()
     await expect(page).toHaveURL(/\/home/)
 })

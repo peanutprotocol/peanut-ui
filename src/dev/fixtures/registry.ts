@@ -1787,6 +1787,8 @@ const ARS_TOP_UP_RESIDENT = {
  * "ID verified" (/verified, add-money proposal): the report right after approval, by account. `wait` is a
  * provider review, `tos` Bridge's terms; the bank feature's USD and EUR accounts share one entry.
  */
+// the demo user holds an EUR account, which reads Available over every other bank state on the shared rows
+const NO_HELD_ACCOUNTS = { 'GET /users/deposit-accounts': { depositAccounts: [] } }
 const VERIFIED_WAIT = { key: 'provider-wait', kind: 'wait' }
 const VERIFIED_TOS = { key: 'bridge-tos', kind: 'accept-tos' }
 type VerifiedEntry = { state: string; action?: string }
@@ -3153,14 +3155,18 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/verified',
         geoCountry: 'AR',
         isLoadingState: true,
-        about: 'Verified page right after approval: the ARS and bank rows load in place, crypto works.',
-        responses: { 'GET /users/me': verifiedUser('AR', { ARS: { state: 'pending' } }, { state: 'pending' }) },
+        about: 'Verified page right after approval, before the providers answer: the rows have no word yet, crypto works.',
+        responses: {
+            ...NO_HELD_ACCOUNTS,
+            'GET /users/me': verifiedUser('AR', { ARS: { state: 'pending' } }, { state: 'pending' }),
+        },
     },
     'verified-not-ready': {
         route: '/verified',
         geoCountry: 'AR',
-        about: "Verified page: ARS under review by Manteca, the bank row needs Bridge's terms, crypto works now.",
+        about: 'Verified page: ARS waits on its provider, the bank row reads Action needed and opens the terms, crypto works.',
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'AR',
                 { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
@@ -3171,8 +3177,9 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-after-terms': {
         route: '/verified',
         geoCountry: 'AR',
-        about: 'Verified page after the terms: both bank rows under review, crypto works now.',
+        about: 'Verified page after the terms: ARS and the bank row wait on their provider, crypto works.',
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'AR',
                 { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
@@ -3183,8 +3190,9 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-not-opened': {
         route: '/verified',
         geoCountry: 'AR',
-        about: 'Verified page when the API opened no account on approval (`ready`, `activate`): the rows open at once.',
+        about: 'Verified page when the API opened no account on approval (`ready`, `activate`): the rows read Not set up and set up at once.',
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'AR',
                 { ARS: { state: 'ready', action: 'activate' } },
@@ -3204,7 +3212,7 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/verified?variant=bank-ready',
         geoCountry: 'AR',
         balance: '0',
-        about: 'Your bank is ready: the accounts that just opened by name, every row opens, the name chip has its check.',
+        about: 'Re-shown once an account opens: "USD account available" and the accounts by name, every row opens, the name chip has its check.',
         responses: {
             'GET /users/me': {
                 ...verifiedUser('AR', { ARS: { state: 'on' } }, { state: 'on' }),
@@ -3215,8 +3223,9 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-brazil': {
         route: '/verified',
         geoCountry: 'BR',
-        about: "Verified page in Brazil: Pix leads on Avenia's route, the bank row under review by Bridge.",
+        about: "Verified page in Brazil: Pix leads on Avenia's route, the bank row reads Getting ready.",
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'BR',
                 { BRL: { state: 'on' } },
@@ -7041,10 +7050,13 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-verified-bank-refused': {
         route: '/verify',
+        landsOn: '/verified',
         about: 'Approved, but Bridge refused the bank accounts as a duplicate customer: the bank row reads Not approved.',
         responses: {
             ...PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-verified'].responses,
             'GET /users/me': BRIDGE_DUPLICATE_USER,
+            // the demo user's EUR account would read Available over the refusal
+            'GET /users/deposit-accounts': { depositAccounts: [] },
         },
     },
 }
