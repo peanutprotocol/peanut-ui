@@ -26,7 +26,7 @@ import { useWallet } from '@/hooks/wallet/useWallet'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { estimatedTargetUsd } from '@/features/add-money/drawer/addMoneyDrawerPlan'
-import { BRIDGE_OFFRAMP_MIN_USD, spendableBalanceOffer } from '@/features/withdraw/amount-validation'
+import { bankBalanceOffer } from '@/features/withdraw/amount-validation'
 
 /**
  * Bridge bank-withdraw review page. Steps live in the URL
@@ -154,7 +154,7 @@ export default function BridgeBankWithdrawView() {
                     usdSpeed={flow.usdSpeed}
                     providerId={providerId}
                     addMoney={addMoney}
-                    spendBalanceUsd={spendableBalanceOffer(liveSpendableUsd, BRIDGE_OFFRAMP_MIN_USD)}
+                    spendBalanceUsd={bankBalanceOffer(liveSpendableUsd, flow.payout.currency, flow.payout.rate)}
                     onSpendBalance={(usd) => flow.setAmountUsd(usd.toFixed(2))}
                 />
             )}

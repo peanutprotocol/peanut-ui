@@ -6,6 +6,7 @@ import {
     cryptoWithdrawMinUsd,
     meetsBankPayoutMinimum,
     spendableBalanceOffer,
+    bankBalanceOffer,
     validateBankOfframpAmount,
     validateCryptoWithdrawAmount,
 } from '../amount-validation'
@@ -163,5 +164,19 @@ describe('spendableBalanceOffer', () => {
     it('offers nothing under the minimum or while the balance loads', () => {
         expect(spendableBalanceOffer(0.99, 1)).toBeUndefined()
         expect(spendableBalanceOffer(undefined, 1)).toBeUndefined()
+    })
+})
+
+// Chip on ui#4341: the balance offered must also meet the bank's own minimum at the current rate
+describe('bankBalanceOffer', () => {
+    it('USD: the floored balance at or above $1', () => {
+        expect(bankBalanceOffer(2.509, 'usd', undefined)).toBe(2.5)
+    })
+    it('GBP: $2 at 0.8 pays £1.60, under the £3 minimum, so nothing is offered', () => {
+        expect(bankBalanceOffer(2, 'gbp', '0.8')).toBeUndefined()
+        expect(bankBalanceOffer(4, 'gbp', '0.8')).toBe(4)
+    })
+    it('no rate yet: nothing is offered', () => {
+        expect(bankBalanceOffer(100, 'mxn', undefined)).toBeUndefined()
     })
 })
