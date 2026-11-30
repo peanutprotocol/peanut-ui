@@ -366,6 +366,8 @@ export function AccountsHubList({
                 onClose={() => setClosed(null)}
                 onChangeResidence={onChangeResidence}
                 onRetry={accounts?.onRetry}
+                heldAccounts={held}
+                onOpenAccount={accounts?.onOpen}
             />
         </>
     )
