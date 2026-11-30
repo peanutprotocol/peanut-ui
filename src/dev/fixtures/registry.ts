@@ -3646,6 +3646,23 @@ export const FIXTURES: Record<string, Fixture> = {
             ),
         },
     },
+    'verified-wait-drawer': {
+        route: '/verified',
+        geoCountry: 'AR',
+        about: 'Verified page: a tap on ARS, which reads Getting ready, opens its account drawer ("Our provider is setting this up").',
+        responses: {
+            ...NO_HELD_ACCOUNTS,
+            'GET /users/me': verifiedUser(
+                'AR',
+                { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
+                { state: 'setting_up', action: VERIFIED_WAIT.key }
+            ),
+        },
+        capture: {
+            actions: [{ clickSelector: '[data-testid="verified-method-ars"]' }],
+            expectSelector: '[data-testid="verification-account-drawer"]',
+        },
+    },
     'verified-not-opened': {
         route: '/verified',
         geoCountry: 'AR',
