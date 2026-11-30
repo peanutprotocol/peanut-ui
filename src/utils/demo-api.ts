@@ -25,6 +25,7 @@ import { CLAIMABLE_USD_PREVIEW, DEPOSIT_RAIL_POLICY } from '@/features/deposit-a
 import type { DepositAccount } from '@/features/deposit-accounts/types'
 import type { RainCardFunding, RainFundingAccess } from '@/services/rain'
 import type { NotificationPreferences } from '@/services/notifications'
+import type { UsdPayoutRailFees } from '@/services/services.types'
 import type { KycIntents } from '@/hooks/useKycIntents'
 import { REQUIRED_API_CONTRACTS } from '@/constants/api-contracts.json'
 
@@ -887,6 +888,20 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
         handler: () => ({
             transferId: 'demo-transfer',
             depositInstructions: { toAddress: DEMO_ADDRESS, blockchainMemo: '' },
+        }),
+    },
+    {
+        // the default `{}` is not a fee table (PEANUT-UI-V2F)
+        method: 'GET',
+        pattern: '/bridge/offramp/rail-fees',
+        handler: (): UsdPayoutRailFees => ({
+            currency: 'USD',
+            minimumAfterFeeUsd: '1.00',
+            rails: [
+                { rail: 'ach', feeUsd: '0.00' },
+                { rail: 'ach_same_day', feeUsd: '0.00' },
+                { rail: 'wire', feeUsd: '20.00' },
+            ],
         }),
     },
     { method: 'POST', pattern: '/bridge/transfers/:transferId/confirm', handler: () => ({ success: true }) },

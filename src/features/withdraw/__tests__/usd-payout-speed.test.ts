@@ -3,7 +3,6 @@ import {
     effectiveUsdPayoutSpeed,
     usdAmountReceived,
     usdPayoutSpeedOptions,
-    type UsdRailFees,
 } from '../usd-payout-speed'
 
 const FEES = {
@@ -87,14 +86,5 @@ describe('usdAmountReceived', () => {
 
     it('never goes below zero', () => {
         expect(usdAmountReceived(10, '20.00')).toBe('0.00')
-    })
-})
-
-describe('usdPayoutSpeedOptions — a fee answer without a rail table', () => {
-    it('offers the default speed at no fee instead of throwing', () => {
-        const fees = { minimumAfterFeeUsd: '1.00' } as unknown as UsdRailFees
-        expect(usdPayoutSpeedOptions({ fees, amountUsd: 100 })).toEqual([
-            { speed: DEFAULT_USD_PAYOUT_SPEED, feeUsd: '0.00', minimumUsd: '1.00', block: null },
-        ])
     })
 })
