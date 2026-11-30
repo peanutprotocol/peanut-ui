@@ -2,7 +2,13 @@ import { MAIN_BANK_CURRENCIES, OTHER_BANK_CURRENCIES, TRANSFER_CURRENCIES } from
 import { accountEntry, isBankPostalCodeStep, offeredStatusWord, type StatusWord } from '@/features/kyc-features/report'
 import { idCheckLeftPartWay } from '@/features/kyc-features/reportFields'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
-import type { FeatureReport, IdentityVerification, NextAction, SignupIntents } from '@/types/capabilities'
+import type {
+    FeatureReport,
+    FeatureReportEntry,
+    IdentityVerification,
+    NextAction,
+    SignupIntents,
+} from '@/types/capabilities'
 import type { VerifyRowStatus } from '@/utils/activation-step.utils'
 import { isBridgeDocumentTask } from '@/utils/bridge-tasks.utils'
 import { rejectActionOf } from '@/utils/identity-rejection.utils'
@@ -147,13 +153,20 @@ export function firstPaymentCardWord(input: {
     return word === 'under_review' || word === 'not_approved' ? word : null
 }
 
-/** One Activity row after onboarding: an account or the card that waits or was refused (spec 6.2 rule 1). */
-export type ActivityStatusRow =
+/**
+ * One Activity row after onboarding: an account or the card that waits or was refused (spec 6.2 rule 1).
+ * `since` is the entry's own time, which places the row among the payments; the API sends it on a
+ * wait only, so a refusal has none.
+ */
+export type ActivityStatusRow = (
     | { kind: 'account'; account: HomeAccount; word: 'getting_ready' | 'under_review' | 'not_approved' }
     | { kind: 'card'; word: 'getting_ready' | 'under_review' | 'not_approved' }
+) & { since?: string }
 
 const isWaitOrRefusal = (word: StatusWord | null): word is 'getting_ready' | 'under_review' | 'not_approved' =>
     word === 'getting_ready' || word === 'under_review' || word === 'not_approved'
+
+const sinceOf = (entry: FeatureReportEntry | undefined) => (entry?.since ? { since: entry.since } : {})
 
 /**
  * The Activity rows after onboarding: each local transfer, USD, EUR and the card that waits or was
@@ -172,12 +185,15 @@ export function activityStatusRows(input: { report: FeatureReport; identityVerif
                       kind: 'account',
                       account: { currency: account.currency, transfer: account.transfer },
                       word: account.word,
+                      ...sinceOf(accountEntry(input.report, account.transfer ? 'local' : 'bank', account.currency)),
                   },
               ]
             : []
     )
     const cardWord = offeredStatusWord(input.report.card)
-    return isWaitOrRefusal(cardWord) ? [...accounts, { kind: 'card', word: cardWord }] : accounts
+    return isWaitOrRefusal(cardWord)
+        ? [...accounts, { kind: 'card', word: cardWord, ...sinceOf(input.report.card) }]
+        : accounts
 }
 
 /** Whether any bank account or local transfer works. */

@@ -207,6 +207,23 @@ describe('the Activity rows after onboarding (spec 6.2 rule 1)', () => {
             { kind: 'card', word: 'not_approved' },
         ])
     })
+    test("a row carries its entry's time, which places it in Activity; a refusal has none", () => {
+        const since = '2026-11-29T10:00:00.000Z'
+        const rows = activityStatusRows({
+            report: report({
+                local: { BRL: REFUSED },
+                bank: { USD: { ...IN_REVIEW, since } },
+                card: { ...SETTING_UP, since },
+            }),
+            identityVerified: true,
+        })
+        expect(rows).toEqual([
+            { kind: 'account', account: { currency: 'BRL', transfer: true }, word: 'not_approved' },
+            { kind: 'account', account: { currency: 'USD', transfer: false }, word: 'under_review', since },
+            { kind: 'card', word: 'getting_ready', since },
+        ])
+        expect(rows[0]).not.toHaveProperty('since')
+    })
     test('an Available, Not set up or Action needed account has no row', () => {
         const rows = activityStatusRows({
             report: report({ local: { ARS: ON }, bank: { USD: ON, EUR: ADDRESS } }),

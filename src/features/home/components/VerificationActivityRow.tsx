@@ -10,7 +10,7 @@ import { useVerificationDrawer, type AccountCurrency } from '@/features/verifica
 import { useTranslations } from 'next-intl'
 
 /**
- * One wait or refusal at the top of Activity after onboarding (TASK-25133, spec 6.2 rule 1): the
+ * One wait or refusal in Activity after onboarding (TASK-25133, spec 6.2 rule 1): the
  * account or the card, what it is, and its pill. The tap opens the row's drawer on the page the row is on,
  * so closing it returns to Activity and not to another screen (Aleks, 30 Nov 2026).
  */

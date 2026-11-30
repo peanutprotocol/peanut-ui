@@ -12,7 +12,15 @@ import { eurAccount, responses, usdAccount, type State } from './verification'
 
 const ON: FeatureReportEntry = { state: 'on' }
 const READY: FeatureReportEntry = { state: 'ready' }
-const IN_REVIEW: FeatureReportEntry = { state: 'setting_up', inReview: true }
+/**
+ * The API sends a wait with the time it began, which places its Activity row: two hours ago sits between
+ * the demo payments of today and yesterday. A refusal comes without a time.
+ */
+const IN_REVIEW: FeatureReportEntry = {
+    state: 'setting_up',
+    inReview: true,
+    since: new Date(Date.now() - 2 * 60 * 60_000).toISOString(),
+}
 const REFUSED: FeatureReportEntry = { state: 'refused', reason: 'provider_rejected' }
 const ADDRESS: FeatureReportEntry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 
@@ -86,7 +94,7 @@ const CASES: Record<string, Case> = {
         about: 'A later account: ARS and USD work; the EUR request does not change the checklist.',
         state: { residence: 'AR', local: ON, bank: { USD: ON, EUR: IN_REVIEW }, held: [usdAccount] },
         intent: 'local',
-        after: 'one Activity row: EUR account, Account request, Under review.',
+        after: 'one Activity row under the newest payment: EUR account, Account request, Under review.',
     },
     'nothing-set-up': {
         about: 'Approved, QR only: nothing declared but QR, so Add money is its default line.',
@@ -97,13 +105,13 @@ const CASES: Record<string, Case> = {
         about: 'Waiting on a provider: Add money reads "USD account · Under review".',
         state: { residence: 'DE', bank: { USD: IN_REVIEW, EUR: IN_REVIEW } },
         intent: 'bank',
-        after: 'two Activity rows: the USD and EUR accounts, Under review.',
+        after: 'two Activity rows under the newest payment: the USD and EUR accounts, Under review.',
     },
     'not-approved': {
         about: 'A provider said no: Add money reads "USD account · Not approved"; no card replaces the list.',
         state: { residence: 'DE', bank: { USD: REFUSED, EUR: REFUSED } },
         intent: 'bank',
-        after: 'two Activity rows: the USD and EUR accounts, Not approved.',
+        after: 'the USD and EUR accounts, Not approved: a refusal comes without a time, so its rows sort below the five newest entries.',
     },
     'document-task': {
         about: 'Approved, selfie retake: the Verify row reads "The selfie needs a retake" in yellow; ARS still works.',
@@ -149,7 +157,7 @@ const CASES: Record<string, Case> = {
         about: 'The card issuer reviews the card request: First payment reads "Peanut Card · Under review".',
         state: { residence: 'DE', card: IN_REVIEW },
         intent: 'bankcard',
-        after: 'an Activity row for the card: "Card request", Under review.',
+        after: 'an Activity row for the card under the newest payment: "Card request", Under review.',
     },
     'step-needed': {
         about: 'An account asks for a document that is not the proof of address: Add money reads "USD account · Action needed".',

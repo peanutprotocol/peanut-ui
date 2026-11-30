@@ -7,7 +7,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useVerification } from '@/hooks/useVerification'
 import { useMemo } from 'react'
 
-/** The verification rows at the top of the user's own Activity, after the first payment (spec 6.2). */
+/** The verification rows of the user's own Activity, after the first payment (spec 6.2). */
 export function useVerificationActivityRows(ownHistory: boolean): ActivityStatusRow[] {
     const { user } = useAuth()
     const { capabilities } = useCapabilities()
