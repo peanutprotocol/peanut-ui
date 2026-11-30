@@ -450,6 +450,29 @@ describe('a completed outcome found at open', () => {
         await waitFor(() => expect(screen.getByTestId('card-add-money-ask')).toHaveTextContent('sendAsk($3.50)'))
     })
 
+    it('after "Send more", a held read still in flight decides nothing', async () => {
+        jest.useFakeTimers()
+        pollStatus = 'completed'
+        pollCompletedAmount = 7.5
+        renderView()
+        await openedHolding()
+        const sendMore = await readsUntil('card-add-money-send-more')
+        // the next held read leaves, and its answer is slow
+        let release: () => void = () => {}
+        liveGate = new Promise((resolve) => (release = resolve))
+        const reads = mockReadLive.mock.calls.length
+        await act(async () => void jest.advanceTimersByTime(15_000))
+        expect(mockReadLive.mock.calls.length).toBe(reads + 1)
+        fireEvent.click(sendMore)
+        // the old deposit lands meanwhile: both reads see it
+        live = 6.5
+        await act(async () => release())
+        expect(await screen.findByTestId('card-add-money-address')).toBeInTheDocument()
+        // the stale held read names no short deposit and re-arms nothing: "Send more" took over
+        expect(screen.queryByTestId('card-add-money-short')).not.toBeInTheDocument()
+        expect(mockResetStatus).toHaveBeenCalledTimes(1)
+    })
+
     it('after "Send more", says done when a fresh read shows the gap covered', async () => {
         jest.useFakeTimers()
         pollStatus = 'completed'
