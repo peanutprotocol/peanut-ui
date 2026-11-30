@@ -64,9 +64,7 @@ export function AfterIdCheckDrawer({
                 >
                     <IconBubble icon="user-id" color="yellow" />
                     <TitleBlock align="center" title={title} description={description} />
-                    {late && (
-                        <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
-                    )}
+                    {late && <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>}
                     {documentsRefused ? (
                         <Button variant="primary" className="w-full" onClick={onContactSupport}>
                             {tCommon('contactSupport')}
