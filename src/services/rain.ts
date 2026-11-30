@@ -23,6 +23,7 @@ import type { FeatureReverificationConflict } from '@/app/actions/types/kyc-reve
 import { featureReverificationConflict } from '@/utils/kyc-reverification'
 import type { paths } from '@/types/api.generated'
 import type { RailStatus, RainCardStatus } from '@/constants/api-enums.generated'
+import { parseRainCardFunding } from './rain-card-funding'
 import { parseRainCardOverview } from './rain-card-overview'
 import { reportMalformedResponse } from '@/utils/malformed-response'
 
@@ -734,7 +735,15 @@ export const rainApi = {
      * proxy on the configured chain.
      */
     getCardFunding: async (): Promise<RainCardFunding> => {
-        return rainRequest<RainCardFunding>({ method: 'GET', path: '/rain/cards/funding', noStore: true })
+        // a failed read: the funding state stays unknown, and an unknown state signs nothing
+        const funding = parseRainCardFunding(
+            await rainRequest<unknown>({ method: 'GET', path: '/rain/cards/funding', noStore: true })
+        )
+        if (!funding) {
+            reportMalformedResponse('Card funding state', '/rain/cards/funding', 'GET')
+            throw new Error('The card funding state has the wrong shape.')
+        }
+        return funding
     },
 
     /**
