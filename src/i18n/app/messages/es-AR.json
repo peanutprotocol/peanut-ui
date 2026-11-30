@@ -2300,7 +2300,7 @@
             "notOfferedHereBody": "Es posible que esta cuenta no esté disponible donde vivís. Soporte puede revisarlo.",
             "notOpenBody": "Por ahora no estamos abriendo cuentas en {currency}.",
             "copPausedTitle": "Cuentas en COP pausadas",
-            "copPausedBody": "Nuestro socio de pagos pausó las cuentas nuevas en COP por ahora. Volvé a intentarlo más tarde.",
+            "copPausedBody": "Nuestro socio de pagos pausó las cuentas nuevas en COP por ahora.",
             "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados."
         },
         "claim": {
