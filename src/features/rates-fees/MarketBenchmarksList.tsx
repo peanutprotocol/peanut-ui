@@ -33,18 +33,30 @@ export function MarketBenchmarksList({ benchmarks, source, loading = false }: Ma
         )
     }
 
-    if (benchmarks.length === 0) return null
+    if (benchmarks.length === 0) {
+        return <p className="py-3 text-body-s text-foreground-secondary">{t('widget.rateUnavailable')}</p>
+    }
 
+    // DolarAPI's venta is what a user pays to get a dollar (our Add money side) and compra
+    // what a user gets for one (our Withdraw side), so the pair reads in our own order.
     const formatCell = (entry: FxBenchmarkEntry) => {
-        const sell = formatAmountNumber(entry.sell, 0, 0, locale)
-        if (entry.buy === null) return `${sell} ARS`
-        const buy = formatAmountNumber(entry.buy, 0, 0, locale)
-        return `${buy} / ${sell}`
+        const add = formatAmountNumber(entry.sell, 0, 0, locale)
+        const withdraw = entry.buy === null ? '—' : formatAmountNumber(entry.buy, 0, 0, locale)
+        return `${add} · ${withdraw}`
     }
 
     return (
         <div className="flex flex-col gap-2">
             <div className="divide-y divide-dashed divide-border-default">
+                {/* column header: the pairs below read in the same order as our own rates */}
+                <DataRow
+                    label=""
+                    value={
+                        <span className="text-body-xs text-foreground-secondary">
+                            {t('direction.addShort')} · {t('direction.withdrawQrShort')}
+                        </span>
+                    }
+                />
                 {benchmarks.map((entry) => (
                     <DataRow key={entry.key} label={t(BENCHMARK_LABEL_KEY[entry.key])} value={formatCell(entry)} />
                 ))}

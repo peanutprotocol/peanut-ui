@@ -29,11 +29,8 @@ const USD_CLAIM_PATH = `/add-money?method=bank&step=claim&corridor=${DEPOSIT_RAI
 /** A row whose account asks for a step: a local transfer by its currency, or the bank row. */
 export type StepSubject = 'ARS' | 'BRL' | 'bank'
 
-/**
- * What a row does on a tap: opens a page, opens a verification drawer, starts the step its account asks for, or
- * nothing while it gets ready.
- */
-type RowTap = { href: string } | { drawer: VerificationDrawer; subject?: DrawerSubject } | { step: StepSubject } | null
+/** What a row does on a tap: opens a page, opens a verification drawer, or starts the step its account asks for. */
+type RowTap = { href: string } | { drawer: VerificationDrawer; subject?: DrawerSubject } | { step: StepSubject }
 
 /** A row's state: its pill, if any, and its tap. Its title and subtitle never change (Aleks, 29 Nov). */
 interface Row {
@@ -121,10 +118,10 @@ export function AddMoneyMethodList({
         const href = addMoneyMethodHref(method, returnTo, bankReturnTo)
         if (state.beforeIdCheck) return { tap: { drawer: 'after-id-check', subject: currency } }
         switch (state.word) {
-            case 'getting_ready':
-                return { word: state.word, tap: null }
             case 'action_needed':
                 return { word: state.word, tap: onStep ? { step: currency } : { drawer: 'account', subject: currency } }
+            // a wait opens the drawer that says who is on it, and escalates once it is late (Release 171 UX audit R2)
+            case 'getting_ready':
             case 'under_review':
             case 'not_approved':
                 return { word: state.word, tap: { drawer: 'account', subject: currency } }
@@ -144,12 +141,7 @@ export function AddMoneyMethodList({
             case 'status':
                 return {
                     word: state.word,
-                    tap:
-                        state.word === 'getting_ready'
-                            ? null
-                            : state.word === 'action_needed' && onStep
-                              ? { step: 'bank' }
-                              : { drawer: 'accounts' },
+                    tap: state.word === 'action_needed' && onStep ? { step: 'bank' } : { drawer: 'accounts' },
                 }
             case 'works':
             case 'unknown':
@@ -170,7 +162,7 @@ export function AddMoneyMethodList({
         }
     }
 
-    const open = (key: AddMoneyPickerMethod, tap: NonNullable<RowTap>) => {
+    const open = (key: AddMoneyPickerMethod, tap: RowTap) => {
         onSelect?.(key)
         if ('step' in tap) onStep?.(tap.step)
         else if ('drawer' in tap) {
@@ -188,7 +180,6 @@ export function AddMoneyMethodList({
             {(lead ? [lead, ...others] : others).map((key) => {
                 const row = rowFor(key)
                 const { title, body, icon } = methodRows[key]
-                const tap = row.tap
                 // one pill per row: a state outranks "Last used", which is neutral, a fact with no tone (design.md)
                 const pill = row.word ? (
                     <StatusPill word={row.word} />
@@ -203,9 +194,9 @@ export function AddMoneyMethodList({
                         bodyWrap
                         leading={icon}
                         trailing={pill}
-                        chevron={!!tap}
+                        chevron
                         data-testid={`${testIdPrefix}-${key}`}
-                        onClick={tap ? () => open(key, tap) : undefined}
+                        onClick={() => open(key, row.tap)}
                     />
                 )
             })}

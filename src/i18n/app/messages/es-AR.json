@@ -1229,7 +1229,7 @@
             "sendAbout": "Enviá unos {amount}. El monto exacto depende del tipo de cambio.",
             "sendInCurrency": "Enviá {currency} desde tu banco. Llega en dólares.",
             "notVerifiedBody": "Verificá tu identidad una sola vez para obtener los datos bancarios.",
-            "finishSetupBody": "Terminalo en la página del banco.",
+            "finishSetupBody": "Tocá Continuar para terminarlo en Agregar dinero.",
             "statusCheckFailedBody": "Puede que haya un depósito en camino. Intentá de nuevo antes de enviar."
         }
     },
@@ -1450,7 +1450,7 @@
             "usdAbroadDescription": "Te cobraron en dólares. Cuando una terminal ofrezca cobrar en dólares, elegí la moneda local. El tipo de cambio de Peanut suele ser mejor."
         },
         "bridge": {
-            "depositMessageInfo": "Asegurate de ingresar este mensaje exacto como concepto o descripción de la transferencia. Si no se incluye, el depósito no se puede procesar."
+            "depositMessageInfo": "Ingresá este mensaje exacto como concepto o descripción de la transferencia. Sin él, el depósito no se puede procesar."
         },
         "enjoyPeanut": "¡Disfrutá Peanut!",
         "cardRows": {
@@ -1903,6 +1903,7 @@
                 "questions": "Respondé unas preguntas",
                 "photo": "Sacá una foto de tu documento",
                 "selfie": "Sacate una selfie rápida",
+                "review": "Recibí una revisión segura",
                 "followUp": {
                     "cardAddress": "Agregá un comprobante de domicilio",
                     "cardIdentity": "Enviá el documento otra vez",
@@ -1950,6 +1951,9 @@
                     "status": "Nuestro socio de Pix encontró este CPF irregular o inexistente. Revisalo en gov.br y volvé a escribirlo."
                 },
                 "retryLater": "Este CPF se verificó hace menos de un día. Regularizá la situación en la Receita Federal y volvé a intentarlo mañana."
+            },
+            "review": {
+                "description": "La revisión suele tardar unos minutos. Si una persona necesita revisarlo, tarda de 1 a 3 días hábiles. Podés salir de esta pantalla y te vamos a avisar cuando esté listo."
             }
         },
         "setup": {
@@ -2299,8 +2303,8 @@
             "residenceMissingBody": "Las cuentas en {currency} dependen de dónde vivís. Indicá tu residencia para comprobarlo.",
             "notOfferedHereBody": "Es posible que esta cuenta no esté disponible donde vivís. Soporte puede revisarlo.",
             "notOpenBody": "Por ahora no estamos abriendo cuentas en {currency}.",
-            "copPausedTitle": "Apertura de cuentas en COP pausada",
-            "copPausedBody": "Bridge, nuestro socio de pagos, pausó las nuevas transferencias en COP por ahora.",
+            "copPausedTitle": "Cuentas en COP pausadas",
+            "copPausedBody": "Nuestro proveedor pausó las cuentas nuevas en COP por ahora.",
             "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados."
         },
         "claim": {
@@ -2331,6 +2335,7 @@
             "emailCta": "Agregar email",
             "limitTitle": "{count, plural, one {# cuenta ya abierta} other {# cuentas ya abiertas}}",
             "limitBody": "Ese es tu límite actual. Si necesitás otra, soporte puede abrirla.",
+            "limitBodyHeld": "Ese es tu límite actual. Agregá dinero con una de ellas.",
             "duplicateTitle": "¿Tenés otra cuenta?",
             "blockedBody": "No pudimos abrir esta cuenta y no es algo que puedas resolver desde la app. Contactá a soporte y lo revisamos.",
             "finishReviewSupportBody": "Tu identidad ya está verificada. Las cuentas en {currency} necesitan una revisión extra de nuestro socio de pagos, y no se puede iniciar desde la app para tu cuenta. Contactá a soporte y te ayudamos a completarla.",
@@ -2444,6 +2449,9 @@
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
+        },
+        "late": {
+            "messageUs": "Escribinos y lo revisamos"
         }
     }
 }

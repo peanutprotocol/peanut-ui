@@ -649,6 +649,18 @@ export const SURFACES: Record<string, Surface> = {
             />
         ),
     },
+    'deposit-account-limit-held': {
+        ...SURFACE_META['deposit-account-limit-held'],
+        render: () => (
+            <ClosedRowDrawer
+                closed={{ kind: 'account-limit', limit: 2 }}
+                onClose={() => {}}
+                onChangeResidence={() => {}}
+                heldAccounts={['SEPA_EU', 'ACH_US']}
+                onOpenAccount={() => {}}
+            />
+        ),
+    },
     'deposit-address-launch-loading': {
         ...SURFACE_META['deposit-address-launch-loading'],
         render: () => <AddressLaunchSurface bank loading />,

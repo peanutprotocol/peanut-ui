@@ -21,6 +21,7 @@ import {
     captureCardGateStepViewed,
     type CardGateStep,
 } from '@/features/card/card-gate-analytics'
+import { cardOpenBankKey } from '@/features/card/cardAddMoney'
 import { CardFundingStep } from './CardFundingStep'
 
 const STEPS = ['eligibility', 'looking-up', 'available', 'funding', 'entry'] as const
@@ -159,6 +160,7 @@ export function CardAcquisitionScreen({
                     needsFundingBeforeApply
                         ? () => {
                               captureCardGateAddFundsTapped('entry', funded)
+                              writeStoredValue(cardOpenBankKey(userId), '1', 'sessionStorage')
                               return onApply()
                           }
                         : onApply
@@ -188,7 +190,10 @@ export function CardAcquisitionScreen({
             <CardMilestoneScreen
                 funded={funded}
                 onContinue={() => {
-                    if (!funded) captureCardGateAddFundsTapped('available', funded)
+                    if (!funded) {
+                        captureCardGateAddFundsTapped('available', funded)
+                        writeStoredValue(cardOpenBankKey(userId), '1', 'sessionStorage')
+                    }
                     writeStoredValue(seenKey, '1')
                     void setStep(funded ? 'entry' : 'funding', { history: 'push' })
                 }}

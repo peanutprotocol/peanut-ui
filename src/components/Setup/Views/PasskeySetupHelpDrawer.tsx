@@ -121,7 +121,14 @@ export const PasskeySetupHelpDrawer = ({
                                 {tCommon('retry')}
                             </Button>
                             {/* support leaves the tinted box: it is a secondary action, not a caveat */}
-                            <LinkButton href={supportLink.href} onClick={() => supportLink.onClick()}>
+                            <LinkButton
+                                href={supportLink.href}
+                                onClick={() => {
+                                    supportLink.onClick()
+                                    // in-app SupportDrawer would stack on top of this drawer
+                                    if (!supportLink.href) onClose()
+                                }}
+                            >
                                 {t('stillHavingIssues')}
                             </LinkButton>
                         </div>

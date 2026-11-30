@@ -8,7 +8,7 @@ import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
 import { formatAmountNumber } from '@/utils/currency'
 import type { FxBulkRateEntry } from '@/utils/fx.utils'
-import { getOrderedCurrencies, RATE_DECIMALS } from './rates-fees.utils'
+import { CURRENCY_NAME_KEY, getOrderedCurrencies, RATE_DECIMALS } from './rates-fees.utils'
 
 interface AllCurrenciesViewProps {
     rates: Record<string, FxBulkRateEntry> | undefined
@@ -16,16 +16,6 @@ interface AllCurrenciesViewProps {
     loading?: boolean
     onSelectCurrency: (currency: SupportedExchangeCurrency) => void
 }
-
-const CURRENCY_NAME_KEY = {
-    ARS: 'currencies.ARS',
-    EUR: 'currencies.EUR',
-    USD: 'currencies.USD',
-    GBP: 'currencies.GBP',
-    MXN: 'currencies.MXN',
-    COP: 'currencies.COP',
-    BRL: 'currencies.BRL',
-} as const satisfies Record<SupportedExchangeCurrency, string>
 
 export function AllCurrenciesView({
     rates,

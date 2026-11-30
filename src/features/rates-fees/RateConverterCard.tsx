@@ -18,6 +18,7 @@ import {
     RATE_DECIMALS,
     type RatesDirection,
 } from './rates-fees.utils'
+import { RatesCurrencyPicker } from './RatesCurrencyPicker'
 
 interface RateConverterCardProps {
     currency: SupportedExchangeCurrency
@@ -29,6 +30,7 @@ interface RateConverterCardProps {
     rateLoading: boolean
     feeSchedule: FxFeeSchedule
     userCountryCode?: string | null
+    onSelectCurrency: (currency: SupportedExchangeCurrency) => void
     ctaLabel: string
     ctaDisabled: boolean
     onCtaClick: () => void
@@ -44,6 +46,7 @@ export function RateConverterCard({
     rateLoading,
     feeSchedule,
     userCountryCode,
+    onSelectCurrency,
     ctaLabel,
     ctaDisabled,
     onCtaClick,
@@ -55,7 +58,6 @@ export function RateConverterCard({
     const dec = RATE_DECIMALS[currency]
     const hasQr = QR_ENABLED_CURRENCIES.has(currency)
 
-    const currencyFlag = getCurrencyFlagUrl(currency)
     const usdFlag = getCurrencyFlagUrl('USD')
 
     const activeRate = isUsd ? 1 : isAdd ? rateEntry?.buyRate : rateEntry?.sellRate
@@ -106,10 +108,23 @@ export function RateConverterCard({
         ? new Date(rateEntry.effectiveAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
         : null
 
-    const fromCode = isAdd ? currency : 'USD'
-    const toCode = isAdd ? 'USD' : currency
-    const fromFlag = isAdd ? currencyFlag : usdFlag
-    const toFlag = isAdd ? usdFlag : currencyFlag
+    // the side that shows `currency` (the sent side when adding, the received side
+    // when withdrawing) is the picker; the balance side is always USD
+    const currencyPicker = (
+        <RatesCurrencyPicker
+            currency={currency}
+            userCountryCode={userCountryCode}
+            onSelectCurrency={onSelectCurrency}
+        />
+    )
+    const usdChip = (
+        <span className="inline-flex shrink-0 items-center gap-2 text-label-l text-foreground-primary">
+            {usdFlag && (
+                <Image src={usdFlag} alt="" width={20} height={20} className="size-5 rounded-full object-cover" />
+            )}
+            USD
+        </span>
+    )
 
     return (
         <Card className="flex flex-col gap-3 p-4">
@@ -128,18 +143,7 @@ export function RateConverterCard({
                         aria-label={t('converter.amountAria')}
                         className="w-full min-w-0 bg-transparent text-body-m-semibold text-foreground-primary outline-none"
                     />
-                    <span className="inline-flex shrink-0 items-center gap-2 text-label-l text-foreground-primary">
-                        {fromFlag && (
-                            <Image
-                                src={fromFlag}
-                                alt={fromCode}
-                                width={20}
-                                height={20}
-                                className="size-5 rounded-full object-cover"
-                            />
-                        )}
-                        {fromCode}
-                    </span>
+                    {isAdd ? currencyPicker : usdChip}
                 </Card>
             </div>
 
@@ -168,18 +172,7 @@ export function RateConverterCard({
                     >
                         {formattedOutput}
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-2 text-label-l text-foreground-primary">
-                        {toFlag && (
-                            <Image
-                                src={toFlag}
-                                alt={toCode}
-                                width={20}
-                                height={20}
-                                className="size-5 rounded-full object-cover"
-                            />
-                        )}
-                        {toCode}
-                    </span>
+                    {isAdd ? usdChip : currencyPicker}
                 </div>
             </div>
 
@@ -219,7 +212,7 @@ export function RateConverterCard({
                     <DataRow
                         label={
                             activeFlatFee.railHint === 'wire'
-                                ? 'Wire'
+                                ? t('converter.wireFee')
                                 : activeFlatFee.payer === 'provider'
                                   ? t('converter.providerFee')
                                   : t('converter.flatFee')

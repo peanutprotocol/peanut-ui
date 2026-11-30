@@ -11,7 +11,7 @@ import { useKycControl } from '../analytics'
 
 const SCREEN_HEIGHT = 'min-h-[calc(100dvh_-_var(--safe-top)_-_var(--safe-bottom))]'
 
-type StepKey = 'residence' | 'questions' | 'photo' | 'selfie'
+type StepKey = 'residence' | 'questions' | 'photo' | 'selfie' | 'review'
 type StepRow = { key: StepKey; label: `steps.${StepKey}`; state: StepTimelineState }
 
 /**
@@ -52,13 +52,14 @@ const PHASE_COPY = {
     },
 } as const
 
-// in review and once verified, every step the user acts on is done
-const stepRows = (hasQuestions: boolean): StepRow[] =>
-    (['residence', ...(hasQuestions ? (['questions'] as const) : []), 'photo', 'selfie'] as const).map((key) => ({
-        key,
-        label: `steps.${key}`,
-        state: 'done',
-    }))
+// every step the user acts on is done; in review the review itself is the step in progress, so the timeline
+// does not say "Done" while the note says "in review" (Release 171 UX audit R4, as production showed it)
+const stepRows = (phase: 'review' | 'verified', hasQuestions: boolean): StepRow[] => [
+    ...(['residence', ...(hasQuestions ? (['questions'] as const) : []), 'photo', 'selfie'] as const).map(
+        (key): StepRow => ({ key, label: `steps.${key}`, state: 'done' })
+    ),
+    ...(phase === 'review' ? [{ key: 'review', label: 'steps.review', state: 'current' } as const] : []),
+]
 
 /**
  * Where the user is on the way to verified: the questions show only when the
@@ -87,7 +88,7 @@ export function StepsScreen({
     const t = useTranslations('kyc.paperworkVerification')
     useInsetColor(false)
     const loading = phase === 'loading'
-    const rows = loading ? [] : stepRows(hasQuestions)
+    const rows = loading ? [] : stepRows(phase, hasQuestions)
     const copy = PHASE_COPY[phase]
     const control = useKycControl(copy.screenId)
     const noteText = note ?? (copy.note ? t(copy.note) : null)
@@ -137,6 +138,7 @@ export function StepsScreen({
                 <StepTimeline
                     rows={rows.map((row) => ({ ...row, label: t(row.label) }))}
                     doneLabel={t('steps.done')}
+                    spinCurrent={phase === 'review'}
                     className="mt-10"
                     testId="verify-steps"
                     phase={phase}
