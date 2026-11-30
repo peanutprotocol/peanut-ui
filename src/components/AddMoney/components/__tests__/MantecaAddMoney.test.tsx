@@ -157,6 +157,13 @@ jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
 
 const mockDeposit = jest.fn()
 jest.mock('@/services/manteca', () => ({ mantecaApi: { deposit: (...args: unknown[]) => mockDeposit(...args) } }))
+// the real mantecaApi.deposit runs over this in the malformed-order case
+const mockServerFetch = jest.fn()
+jest.mock('@/utils/api-fetch', () => ({
+    ...jest.requireActual('@/utils/api-fetch'),
+    serverFetch: (...args: unknown[]) => mockServerFetch(...args),
+}))
+jest.mock('@/utils/sentry-lazy', () => ({ ...jest.requireActual('@/utils/sentry-lazy'), captureMessage: jest.fn() }))
 const mockSetIsSupportModalOpen = jest.fn()
 const mockOpenSupportWithMessage = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({
@@ -829,6 +836,28 @@ describe('provider refusal', () => {
         await act(() => lastInputStepProps!.onSubmit())
 
         expect(lastInputStepProps!.error).toBe('Failed to create on-ramp transfer for guest.')
+    })
+})
+
+/**
+ * Release 171 chaos test: POST /manteca/deposit answering 200 with `{}` reached the bank details step and
+ * crashed it on `details.depositAddress`. The real mantecaApi.deposit runs here over that body.
+ */
+describe('a 200 answer that is not a deposit order', () => {
+    afterEach(() => mockDeposit.mockReset())
+
+    test('keeps the amount step with an error and never opens the bank details', async () => {
+        const { mantecaApi } = jest.requireActual<typeof import('@/services/manteca')>('@/services/manteca')
+        mockDeposit.mockImplementation(mantecaApi.deposit)
+        mockServerFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
+        setCountry('argentina')
+        mockQueryState.amount = '10000'
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe('We could not create your deposit. Try again.')
+        expect(mockSetQueryState).not.toHaveBeenCalledWith({ step: 'depositDetails' })
     })
 })
 

@@ -9,6 +9,8 @@ import { serverFetch } from '@/utils/api-fetch'
 import { ApiError, apiErrorFromResponse } from '@/services/api-error'
 import { isNetworkLayerFailure } from '@/utils/network-triage'
 import { jsonStringify } from '@/utils/general.utils'
+import { reportMalformedResponse } from '@/utils/malformed-response'
+import { parseMantecaDeposit } from './manteca-deposit'
 import type { Address } from 'viem'
 import type { SignUserOperationReturnType } from '@zerodev/sdk/actions'
 import type { paths } from '@/types/api.generated'
@@ -334,7 +336,13 @@ export const mantecaApi = {
                 }
             }
 
-            return { data }
+            // a failed create: the amount step shows the error and keeps the amount for another try
+            const order = parseMantecaDeposit(data)
+            if (!order) {
+                reportMalformedResponse('Manteca deposit order', '/manteca/deposit', 'POST')
+                return { error: 'We could not create your deposit. Try again.' }
+            }
+            return { data: order }
         } catch (error) {
             console.log('error', error)
             console.error('Error calling create manteca on-ramp API:', error)
@@ -354,7 +362,14 @@ export const mantecaApi = {
             if (!response.ok) {
                 return { error: data.error || 'Failed to fetch the open deposit order.' }
             }
-            return { data: data.data ?? null }
+            if (data.data == null) return { data: null }
+            // a failed read: the amount step offers no open order and creates a new one
+            const order = parseMantecaDeposit(data.data)
+            if (!order) {
+                reportMalformedResponse('Open Manteca deposit order', '/manteca/deposit/open', 'GET')
+                return { error: 'The open deposit order has the wrong shape.' }
+            }
+            return { data: order }
         } catch (error) {
             return { error: error instanceof Error ? error.message : 'An unexpected error occurred.' }
         }

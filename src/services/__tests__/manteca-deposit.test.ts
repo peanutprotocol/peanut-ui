@@ -1,0 +1,89 @@
+import { parseMantecaDeposit } from '../manteca-deposit'
+import { mantecaApi } from '../manteca'
+import { serverFetch } from '@/utils/api-fetch'
+import { captureMessage } from '@/utils/sentry-lazy'
+
+jest.mock('@/utils/api-fetch', () => ({ serverFetch: jest.fn() }))
+jest.mock('@/utils/sentry-lazy', () => ({ captureMessage: jest.fn() }))
+
+const ORDER = {
+    id: 'dep-1',
+    status: 'PENDING',
+    details: {
+        depositAddresses: { BANK_TRANSFER: '0000003100000000000001' },
+        depositAddress: '0000003100000000000001',
+        depositAlias: 'peanut.ars',
+        withdrawCostInAsset: '0.01',
+        price: '1450.5',
+        priceExpireAt: '2026-11-30T20:00:00.000Z',
+    },
+    stages: {
+        '1': { stageType: 'DEPOSIT', asset: 'ARS', thresholdAmount: '14505', useOverflow: true, expireAt: 'x' },
+        '3': { stageType: 'WITHDRAW', asset: 'USDC', amount: '10', network: 'ARBITRUM', to: '0xabc' },
+    },
+}
+
+const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as unknown as Response
+
+beforeEach(() => jest.clearAllMocks())
+
+describe('parseMantecaDeposit (Release 171 chaos test)', () => {
+    it('accepts an ARS order', () => {
+        expect(parseMantecaDeposit(ORDER)).toEqual(ORDER)
+    })
+
+    it('accepts an order without a deposit address or alias (BRL)', () => {
+        const body = { ...ORDER, details: { ...ORDER.details, depositAddress: undefined, depositAlias: undefined } }
+        expect(parseMantecaDeposit(body)).toEqual(body)
+    })
+
+    it.each([
+        ['an empty object', {}],
+        ['null', null],
+        ['an array', [ORDER]],
+        ['an order without details', { ...ORDER, details: undefined }],
+        ['a numeric deposit address', { ...ORDER, details: { ...ORDER.details, depositAddress: 12345 } }],
+        ['a numeric price', { ...ORDER, details: { ...ORDER.details, price: 1450.5 } }],
+        ['an order without stages', { ...ORDER, stages: undefined }],
+        ['an order without the deposit stage', { ...ORDER, stages: { '3': ORDER.stages['3'] } }],
+        [
+            'a numeric threshold',
+            { ...ORDER, stages: { ...ORDER.stages, '1': { ...ORDER.stages['1'], thresholdAmount: 1 } } },
+        ],
+        ['an order without the withdraw stage', { ...ORDER, stages: { '1': ORDER.stages['1'] } }],
+        ['a numeric id', { ...ORDER, id: 12345 }],
+    ])('rejects %s', (_, body) => {
+        expect(parseMantecaDeposit(body)).toBeNull()
+    })
+})
+
+describe('mantecaApi over a 200 that is not an order', () => {
+    it('deposit returns an error the amount step shows', async () => {
+        jest.mocked(serverFetch).mockResolvedValue(ok({}))
+        await expect(mantecaApi.deposit({ amount: '100', currency: 'ARS', isUsdDenominated: false })).resolves.toEqual({
+            error: 'We could not create your deposit. Try again.',
+        })
+        expect(captureMessage).toHaveBeenCalledWith('Manteca deposit order has the wrong shape', {
+            level: 'warning',
+            extra: { route: '/manteca/deposit', method: 'POST' },
+        })
+    })
+
+    it('deposit returns a valid order', async () => {
+        jest.mocked(serverFetch).mockResolvedValue(ok(ORDER))
+        await expect(mantecaApi.deposit({ amount: '100', currency: 'ARS', isUsdDenominated: false })).resolves.toEqual({
+            data: ORDER,
+        })
+    })
+
+    it('getOpenDeposit offers no order for a malformed one and keeps "no open order" as null', async () => {
+        jest.mocked(serverFetch).mockResolvedValue(ok({ data: { id: 'dep-1' } }))
+        await expect(mantecaApi.getOpenDeposit('ARS')).resolves.toEqual({
+            error: 'The open deposit order has the wrong shape.',
+        })
+        jest.mocked(serverFetch).mockResolvedValue(ok({ data: null }))
+        await expect(mantecaApi.getOpenDeposit('ARS')).resolves.toEqual({ data: null })
+        jest.mocked(serverFetch).mockResolvedValue(ok({ data: ORDER }))
+        await expect(mantecaApi.getOpenDeposit('ARS')).resolves.toEqual({ data: ORDER })
+    })
+})
