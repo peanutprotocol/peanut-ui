@@ -124,10 +124,13 @@ export function RatesAndFeesScreen() {
 
     const sourceForRouting = activeDirection === 'add' ? activeCurrency : 'USD'
     const destinationForRouting = activeDirection === 'add' ? 'USD' : activeCurrency
+    // USD→USD carries no direction, so the helper picks add or withdraw by balance alone.
+    // Adding money never depends on the balance: a zero balance keeps the add direction.
+    const balanceForRouting = activeDirection === 'add' ? 0 : formattedBalance
     const destination = getExchangeRateWidgetRedirectRoute(
         sourceForRouting,
         destinationForRouting,
-        formattedBalance,
+        balanceForRouting,
         unlockedRegionPaths,
         native.isCapacitor
     )
@@ -135,17 +138,11 @@ export function RatesAndFeesScreen() {
 
     const handleCtaClick = () => {
         if (balancePending) return
-        const redirectRoute = getExchangeRateWidgetRedirectRoute(
-            sourceForRouting,
-            destinationForRouting,
-            formattedBalance,
-            unlockedRegionPaths
-        )
         const currentUrl =
             typeof window !== 'undefined'
                 ? `${window.location.pathname}${window.location.search}`
                 : '/profile/exchange-rate'
-        router.push(withReturnTo(redirectRoute, currentUrl))
+        router.push(withReturnTo(destination, currentUrl))
     }
 
     const handleBack = () => {
@@ -234,24 +231,32 @@ export function RatesAndFeesScreen() {
                 {subView === 'compare' && (
                     <div className="flex flex-col gap-4">
                         <Card className="divide-y divide-dashed divide-border-default px-4">
-                            <DataRow
-                                label={t('direction.addShort')}
-                                value={
-                                    rateEntry
-                                        ? `1 USD = ${formatAmountNumber(rateEntry.buyRate, dec, dec, locale)} ${activeCurrency}`
-                                        : ''
-                                }
-                                loading={ratesLoading && !rateEntry}
-                            />
-                            <DataRow
-                                label={t('direction.withdrawQrShort')}
-                                value={
-                                    rateEntry
-                                        ? `1 USD = ${formatAmountNumber(rateEntry.sellRate, dec, dec, locale)} ${activeCurrency}`
-                                        : ''
-                                }
-                                loading={ratesLoading && !rateEntry}
-                            />
+                            {!ratesLoading && !rateEntry ? (
+                                <p className="py-3 text-body-s text-foreground-secondary">
+                                    {t('widget.rateUnavailable')}
+                                </p>
+                            ) : (
+                                <>
+                                    <DataRow
+                                        label={t('direction.addShort')}
+                                        value={
+                                            rateEntry
+                                                ? `1 USD = ${formatAmountNumber(rateEntry.buyRate, dec, dec, locale)} ${activeCurrency}`
+                                                : ''
+                                        }
+                                        loading={ratesLoading && !rateEntry}
+                                    />
+                                    <DataRow
+                                        label={t('direction.withdrawQrShort')}
+                                        value={
+                                            rateEntry
+                                                ? `1 USD = ${formatAmountNumber(rateEntry.sellRate, dec, dec, locale)} ${activeCurrency}`
+                                                : ''
+                                        }
+                                        loading={ratesLoading && !rateEntry}
+                                    />
+                                </>
+                            )}
                         </Card>
 
                         <div className="flex flex-col gap-2">

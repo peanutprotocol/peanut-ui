@@ -76,7 +76,14 @@ export const LoginRecoveryDrawer = ({
                             )}
                             {/* XL/24 above the tertiary link: its hit area reaches 14px up, the button shadow 4px down */}
                             <div className="mt-2">
-                                <LinkButton href={supportLink.href} onClick={() => supportLink.onClick()}>
+                                <LinkButton
+                                    href={supportLink.href}
+                                    onClick={() => {
+                                        supportLink.onClick()
+                                        // in-app SupportDrawer would stack on top of this drawer
+                                        if (!supportLink.href) onClose()
+                                    }}
+                                >
                                     {tHelp('stillHavingIssues')}
                                 </LinkButton>
                             </div>

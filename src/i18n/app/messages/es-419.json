@@ -840,6 +840,7 @@
             "updatedAt": "Actualizado {time}",
             "providerFee": "Comisión del proveedor",
             "flatFee": "Comisión fija",
+            "wireFee": "Comisión por wire",
             "achZero": "ACH: $0"
         },
         "compare": {
@@ -848,9 +849,9 @@
             "pageTitle": "Otros dólares hoy"
         },
         "allCurrencies": {
-            "title": "Todas las monedas y medios",
+            "title": "Todas las monedas",
             "subtitle": "ARS, EUR, BRL, USD, GBP, MXN y COP",
-            "pageTitle": "Todas las monedas y medios",
+            "pageTitle": "Todas las monedas",
             "currencyCol": "Moneda (por 1 USD)",
             "buySellCol": "Ingresar / Retirar"
         },
@@ -876,6 +877,7 @@
             "title": "Cotizaciones {currency}",
             "subtitleCbu": "Precio fijado por 30 min en esta orden.",
             "subtitleQr": "Se fija al confirmar el pago.",
+            "subtitleWithdraw": "Fijado para este retiro.",
             "subtitleLive": "Cotizaciones indicativas en vivo.",
             "openAria": "Ver detalles del tipo de cambio de {currency}"
         },
@@ -887,14 +889,14 @@
             },
             "rows": {
                 "usdWireOut": "USD · Wire (saliente)",
-                "brlPixBr": "BRL · Pix (Brasil)",
+                "brlPixBr": "BRL · Pix (residentes en Brasil)",
                 "cardIssuance": "Emisión, mantenimiento y recarga",
                 "cardPayments": "Pagos con tarjeta",
                 "cryptoL2Withdrawals": "Otras L2 y redes",
                 "cryptoL2Quoted": "Según cotización"
             },
             "notes": {
-                "bankTransfers": "USD Wire ({wireFee}) es una comisión fija de Peanut; Pix en Brasil ({pixFee}) es una comisión del proveedor. Las conversiones usan el tipo de cambio en vivo.",
+                "bankTransfers": "USD wire ({wireFee}) y Pix para residentes en Brasil ({pixFee}) son comisiones del proveedor.",
                 "cardVisa": "Visa puede aplicar su tipo de cambio y comisiones de red en pagos internacionales o en otras monedas.",
                 "cryptoNetworks": "{networks} y más. Otros tokens se convierten a tasa de mercado."
             },
@@ -2251,7 +2253,7 @@
             "notVerifiedTitle": "Todavía no hay una cuenta bancaria lista",
             "notVerifiedBody": "Verifica tu identidad una sola vez para obtener los datos bancarios.",
             "finishSetupTitle": "Falta un paso para la transferencia bancaria",
-            "finishSetupBody": "Termínalo en la página del banco.",
+            "finishSetupBody": "Toca Continuar para terminarlo en Agregar dinero.",
             "useCryptoInstead": "Mejor agregar dinero con cripto",
             "bankSentPending": "Tu transferencia de {amount} está en camino. Te avisamos cuando llegue.",
             "bankSentPendingNoAmount": "Tu transferencia está en camino. Te avisamos cuando llegue.",
@@ -5193,8 +5195,8 @@
             "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vives. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
             "notOpenTitle": "No disponible por ahora",
             "notOpenBody": "Por ahora no estamos abriendo cuentas en {currency}.",
-            "copPausedTitle": "Apertura de cuentas en COP pausada",
-            "copPausedBody": "Bridge, nuestro socio de pagos, pausó las nuevas transferencias en COP por ahora.",
+            "copPausedTitle": "Cuentas en COP pausadas",
+            "copPausedBody": "Nuestro proveedor pausó las cuentas nuevas en COP por ahora.",
             "residenceMissingBody": "Las cuentas en {currency} dependen de dónde vives. Indica tu residencia para comprobarlo.",
             "uncheckedTitle": "No pudimos revisar la cuenta en {currency}",
             "uncheckedBody": "Vuelve a intentarlo en un momento.",

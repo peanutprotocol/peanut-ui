@@ -1229,7 +1229,7 @@
             "sendAbout": "Enviá unos {amount}. El monto exacto depende del tipo de cambio.",
             "sendInCurrency": "Enviá {currency} desde tu banco. Llega en dólares.",
             "notVerifiedBody": "Verificá tu identidad una sola vez para obtener los datos bancarios.",
-            "finishSetupBody": "Terminalo en la página del banco.",
+            "finishSetupBody": "Tocá Continuar para terminarlo en Agregar dinero.",
             "statusCheckFailedBody": "Puede que haya un depósito en camino. Intentá de nuevo antes de enviar."
         }
     },
@@ -2303,8 +2303,8 @@
             "residenceMissingBody": "Las cuentas en {currency} dependen de dónde vivís. Indicá tu residencia para comprobarlo.",
             "notOfferedHereBody": "Es posible que esta cuenta no esté disponible donde vivís. Soporte puede revisarlo.",
             "notOpenBody": "Por ahora no estamos abriendo cuentas en {currency}.",
-            "copPausedTitle": "Apertura de cuentas en COP pausada",
-            "copPausedBody": "Bridge, nuestro socio de pagos, pausó las nuevas transferencias en COP por ahora.",
+            "copPausedTitle": "Cuentas en COP pausadas",
+            "copPausedBody": "Nuestro proveedor pausó las cuentas nuevas en COP por ahora.",
             "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados."
         },
         "claim": {
