@@ -39,7 +39,21 @@ describe('pixApi pay routes', () => {
     })
 
     it('opens a payment with its spend ceiling and idempotency key', async () => {
-        const opened = { provider: 'avenia', intentId: 'pay-1', display: DISPLAY, sign: { kind: 'deposit-with-id' } }
+        const opened = {
+            provider: 'avenia',
+            intentId: 'pay-1',
+            display: DISPLAY,
+            sign: {
+                kind: 'deposit-with-id',
+                contractAddress: '0x0000000000000000000000000000000000000001',
+                tokenAddress: '0x0000000000000000000000000000000000000002',
+                payAmount: '8.062211',
+                payAmountUnits: '8062211',
+                commitmentId: '0x1234',
+                quoteExpiresAt: '2026-11-30T22:15:00.000Z',
+                ticketExpiresAt: '2026-11-30T22:30:00.000Z',
+            },
+        }
         mockApiFetch.mockResolvedValue(reply(200, opened))
         const request = { brCode: '000201', maxSpendUsd: '8.062211', idempotencyKey: 'key-1' }
         await expect(pixApi.openPayment(request)).resolves.toEqual(opened)
@@ -75,7 +89,16 @@ describe('pixApi pay routes', () => {
             body: JSON.stringify({ txHash: '0xabc' }),
         })
 
-        const read = { provider: 'avenia', intentId: 'pay-1', state: 'paid', status: 'COMPLETED', amountBrl: '42.50' }
+        const read = {
+            provider: 'avenia',
+            intentId: 'pay-1',
+            state: 'paid',
+            status: 'COMPLETED',
+            amountBrl: '42.50',
+            merchantName: 'PADARIA PAO DOURADO LTDA',
+            selfPay: false,
+            perk: null,
+        }
         mockApiFetch.mockResolvedValueOnce(reply(200, read))
         await expect(pixApi.readPayment('pay-1')).resolves.toEqual(read)
         expect(mockApiFetch).toHaveBeenLastCalledWith('/pix/pay/pay-1', { method: 'GET' })

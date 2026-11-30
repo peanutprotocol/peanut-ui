@@ -6,7 +6,12 @@
  * Every failed call throws an ApiError, so screens branch on its wire `code`, never on the message.
  */
 
-import { apiErrorFromResponse } from '@/services/api-error'
+import {
+    decodeApiResponseOrThrow,
+    openApiDecoder,
+    type OpenApiOperationResponse,
+    type OpenApiValidatedOperation,
+} from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import { jsonStringify } from '@/utils/cookie-url.utils'
 import type { paths } from '@/types/api.generated'
@@ -44,10 +49,18 @@ export type PixWithdrawRequest = { pixKey: string } & (
     | { spendUsd: string }
 )
 
-async function call<T>(path: string, init: ApiFetchInit, fallbackMessage: string): Promise<T> {
+async function call<Op extends OpenApiValidatedOperation>(
+    operation: Op,
+    path: string,
+    init: ApiFetchInit,
+    fallbackMessage: string
+): Promise<OpenApiOperationResponse<Op>> {
     const response = await apiFetch(path, init)
-    if (!response.ok) throw await apiErrorFromResponse(response, fallbackMessage)
-    return (await response.json()) as T
+    return decodeApiResponseOrThrow(response, openApiDecoder(operation), {
+        route: operation,
+        method: init.method ?? 'GET',
+        fallbackMessage,
+    })
 }
 
 const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })
@@ -55,66 +68,80 @@ const GET: RequestInit = { method: 'GET' }
 
 export const pixApi = {
     /** An indicative quote for amount entry: no ticket, no key lookup; the deposit and the review quote again. */
-    quote: (request: PixQuoteRequest) => {
+    quote: (request: PixQuoteRequest): Promise<PixQuote> => {
         const query = new URLSearchParams(
             Object.entries(request).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
         )
-        return call<PixQuote>(`/pix/quote?${query.toString()}`, GET, 'Could not quote the amount')
+        return call('GET /pix/quote', `/pix/quote?${query.toString()}`, GET, 'Could not quote the amount')
     },
 
-    createDeposit: (amountBrl: string) =>
-        call<PixDeposit>('/pix/deposit', post({ amountBrl }), 'Could not create the Pix code'),
+    createDeposit: (amountBrl: string): Promise<PixDeposit> =>
+        call('POST /pix/deposit', '/pix/deposit', post({ amountBrl }), 'Could not create the Pix code'),
 
-    readDeposit: (intentId: string) =>
-        call<PixDeposit>(`/pix/deposit/${encodeURIComponent(intentId)}`, GET, 'Could not read the deposit'),
+    readDeposit: (intentId: string): Promise<PixDeposit> =>
+        call(
+            'GET /pix/deposit/{intentId}',
+            `/pix/deposit/${encodeURIComponent(intentId)}`,
+            GET,
+            'Could not read the deposit'
+        ),
 
-    lookupKey: (pixKey: string) => call<PixKeyInfo>('/pix/key', post({ pixKey }), 'Could not look up the Pix key'),
+    lookupKey: (pixKey: string): Promise<PixKeyInfo> =>
+        call('POST /pix/key', '/pix/key', post({ pixKey }), 'Could not look up the Pix key'),
 
-    previewWithdrawal: (request: PixWithdrawRequest) =>
-        call<PixWithdrawDisplay>('/pix/withdraw/preview', post(request), 'Could not quote the withdrawal'),
+    previewWithdrawal: (request: PixWithdrawRequest): Promise<PixWithdrawDisplay> =>
+        call('POST /pix/withdraw/preview', '/pix/withdraw/preview', post(request), 'Could not quote the withdrawal'),
 
-    openWithdrawal: (request: PixWithdrawRequest) =>
-        call<PixWithdrawOpened>('/pix/withdraw', post(request), 'Could not start the withdrawal'),
+    openWithdrawal: (request: PixWithdrawRequest): Promise<PixWithdrawOpened> =>
+        call('POST /pix/withdraw', '/pix/withdraw', post(request), 'Could not start the withdrawal'),
 
     /**
      * `transfer-then-submit`: the API opens the payout order for the locked price, then broadcasts the
      * signed transfer. The signed UserOp carries bigints, and the broadcast can take a while.
      */
-    submitWithdrawal: (request: PixWithdrawSubmitRequest) =>
-        call<PixWithdrawSubmitted>(
+    submitWithdrawal: (request: PixWithdrawSubmitRequest): Promise<PixWithdrawSubmitted> =>
+        call(
+            'POST /pix/withdraw/submit',
             '/pix/withdraw/submit',
             { method: 'POST', body: jsonStringify(request), timeoutMs: 120_000 },
             'Could not send the withdrawal'
         ),
 
     /** `deposit-with-id`: the mined transaction that funds the withdrawal. Optional for the money: the provider's events move it either way. */
-    reportFunding: (intentId: string, txHash: string) =>
-        call<{ status: string }>(
+    reportFunding: (intentId: string, txHash: string): Promise<{ status: string }> =>
+        call(
+            'POST /pix/withdraw/{intentId}/funded',
             `/pix/withdraw/${encodeURIComponent(intentId)}/funded`,
             post({ txHash }),
             'Could not report the withdrawal'
         ),
 
     /** The review of a merchant QR code: who is paid, the reais, the USDC that leaves and the fee. Opens nothing. */
-    previewPayment: (request: PixPayPreviewRequest) =>
-        call<PixPayDisplay>('/pix/pay/preview', post(request), 'Could not read the Pix code'),
+    previewPayment: (request: PixPayPreviewRequest): Promise<PixPayDisplay> =>
+        call('POST /pix/pay/preview', '/pix/pay/preview', post(request), 'Could not read the Pix code'),
 
     /** Opens the payment and says what the wallet signs. One `idempotencyKey` opens one payment. */
-    openPayment: (request: PixPayRequest) =>
-        call<PixPayOpened>('/pix/pay', post(request), 'Could not start the payment'),
+    openPayment: (request: PixPayRequest): Promise<PixPayOpened> =>
+        call('POST /pix/pay', '/pix/pay', post(request), 'Could not start the payment'),
 
     /** The mined transaction that funds the payment. Optional for the money; the API's retry guard reads it. */
-    reportPaymentFunding: (intentId: string, txHash: string) =>
-        call<{ status: string }>(
+    reportPaymentFunding: (intentId: string, txHash: string): Promise<{ status: string }> =>
+        call(
+            'POST /pix/pay/{intentId}/funded',
             `/pix/pay/${encodeURIComponent(intentId)}/funded`,
             post({ txHash }),
             'Could not report the payment'
         ),
 
     /** Owner only. A paid send to another person's key carries its QR reward (`perk`, null until issued). */
-    readWithdrawal: (intentId: string) =>
-        call<PixWithdrawal>(`/pix/withdraw/${encodeURIComponent(intentId)}`, GET, 'Could not read the withdrawal'),
+    readWithdrawal: (intentId: string): Promise<PixWithdrawal> =>
+        call(
+            'GET /pix/withdraw/{intentId}',
+            `/pix/withdraw/${encodeURIComponent(intentId)}`,
+            GET,
+            'Could not read the withdrawal'
+        ),
 
-    readPayment: (intentId: string) =>
-        call<PixPayment>(`/pix/pay/${encodeURIComponent(intentId)}`, GET, 'Could not read the payment'),
+    readPayment: (intentId: string): Promise<PixPayment> =>
+        call('GET /pix/pay/{intentId}', `/pix/pay/${encodeURIComponent(intentId)}`, GET, 'Could not read the payment'),
 }
