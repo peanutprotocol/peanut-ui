@@ -274,8 +274,10 @@ describe('withdraw-ars and withdraw-pix add-money fixtures', () => {
         ['withdraw-ars-add-money', 10, 6.8],
         // R$503 debits $92.504310; plus 1% is $93.43
         ['pix-withdraw-add-money', estimatedTargetUsd(92.50431), 52.93],
-    ])('%s: short by the gap the button names', (name, targetUsd, gap) => {
+    ])('%s: short by the gap the button names', async (name, targetUsd, gap) => {
         activate(name)
+        // any answer the fixture serves applies its balance
+        await read('/users/me')
         expect(addMoneyGapUsd(targetUsd, spendableUsd())).toBe(gap)
     })
 
