@@ -244,6 +244,27 @@ describe('send-link add-money drawer fixtures', () => {
     })
 })
 
+// TASK-25467: the same drawer on Pay a request, $10 typed on an open-amount request with $3.20
+describe('request-pay add-money drawer fixtures', () => {
+    it.each([
+        ['request-pay-add-money', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+        ['request-pay-add-money-bank-details', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
+        ['request-pay-add-money-bank-sent', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
+        ['request-pay-add-money-funded', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+    ])('%s: the request short by $6.80, and the bank choice is %j', async (name, expected) => {
+        expect(FIXTURES[name].route).toBe('/pay-request?chargeId=fixture-request-add-money&amount=10')
+        expect(await bankPlanOf(name)).toEqual(expected)
+        expect(await read('/request-charges/fixture-request-add-money')).toMatchObject({ openAmount: true })
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(6.8)
+    })
+
+    it('funded: a $10 deposit lands and the balance then covers the $10 payment', async () => {
+        activate('request-pay-add-money-funded')
+        for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(0)
+    })
+})
+
 // TASK-25467: the same drawer on Contribute to a pot, $10 into a $30 pot with the card fixtures' $3.20
 describe('pot add-money drawer fixtures', () => {
     it.each([

@@ -15,7 +15,9 @@
  * note: token/chain selection uses tokenSelectorContext
  */
 
-import { createContext, useContext, useState, useMemo, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, useMemo, useCallback, type ReactNode } from 'react'
+import { useQueryStates } from 'nuqs'
+import { parseAsAmount } from '@/utils/amount-param'
 import { type Address, type Hash } from 'viem'
 import { type TRequestChargeResponse, type PaymentCreationResponse } from '@/services/services.types'
 import { type ParsedURL, type RecipientPerson } from '@/lib/url-parser/types/payment'
@@ -129,9 +131,14 @@ export function SemanticRequestFlowProvider({
     const isTokenFromUrl = !!initialParsedUrl.token
     const isChainFromUrl = !!initialParsedUrl.chain
 
-    // amount state — always USD: a request is paid in USDC or USDT only (TASK-23850)
-    const [amount, setAmount] = useState<string>(initialParsedUrl.amount || '')
-    const [usdAmount, setUsdAmount] = useState<string>(initialParsedUrl.amount || '')
+    // amount state — always USD: a request is paid in USDC or USDT only (TASK-23850). A typed amount
+    // rides in ?amount=, so a bank page or /verify opened to add money comes back to it (TASK-25467);
+    // an amount in the path is fixed and wins. `usdAmount` stays in memory for the receipt.
+    const pathAmount = initialParsedUrl.amount || ''
+    const [{ amount: urlAmount }, setQuery] = useQueryStates({ amount: parseAsAmount })
+    const amount = isAmountFromUrl ? pathAmount : (urlAmount ?? '')
+    const setAmount = useCallback((value: string) => void setQuery({ amount: value || null }), [setQuery])
+    const [usdAmount, setUsdAmount] = useState<string>(amount)
 
     // attachment state
     const [attachment, setAttachment] = useState<SemanticRequestAttachment>({})
@@ -147,6 +154,11 @@ export function SemanticRequestFlowProvider({
     const [isSuccess, setIsSuccess] = useState(false)
     const [isPaymentStatusUnknown, setIsPaymentStatusUnknown] = useState(false)
     const [isExternalWalletPayment, setIsExternalWalletPayment] = useState(false)
+
+    // a refresh after a paid request must not open it filled in again
+    useEffect(() => {
+        if (isSuccess) setAmount('')
+    }, [isSuccess, setAmount])
 
     // derive recipient from parsed url OR charge
     const recipient = useMemo<SemanticRequestRecipient | null>(() => {
@@ -173,8 +185,8 @@ export function SemanticRequestFlowProvider({
     // reset flow
     const resetSemanticRequestFlow = useCallback(() => {
         setCurrentView('INITIAL')
-        setAmount(initialParsedUrl.amount || '')
-        setUsdAmount(initialParsedUrl.amount || '')
+        setAmount('')
+        setUsdAmount(pathAmount)
         setAttachment({})
         setCharge(null)
         setPayment(null)
@@ -184,7 +196,7 @@ export function SemanticRequestFlowProvider({
         setIsSuccess(false)
         setIsPaymentStatusUnknown(false)
         setIsExternalWalletPayment(false)
-    }, [initialParsedUrl.amount])
+    }, [pathAmount, setAmount])
 
     const value = useMemo<SemanticRequestFlowContextValue>(
         () => ({
@@ -227,6 +239,7 @@ export function SemanticRequestFlowProvider({
             recipient,
             chargeIdFromUrl,
             amount,
+            setAmount,
             usdAmount,
             isAmountFromUrl,
             isTokenFromUrl,

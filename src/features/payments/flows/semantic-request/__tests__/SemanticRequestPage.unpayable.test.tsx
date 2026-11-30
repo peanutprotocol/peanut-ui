@@ -7,6 +7,7 @@
 import React from 'react'
 import { screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import type { TRequestChargeResponse } from '@/services/services.types'
 import { SemanticRequestPage } from '../SemanticRequestPage'
 
@@ -53,10 +54,12 @@ const charge = (tokenSymbol: string, paid = false) =>
 // an address recipient with a chargeId opens on Confirm
 const renderChargeLink = () =>
     renderWithIntl(
-        <SemanticRequestPage
-            parsedUrl={{ recipient: null, amount: undefined, token: undefined, chain: undefined }}
-            initialChargeId="charge-1"
-        />
+        <NuqsTestingAdapter>
+            <SemanticRequestPage
+                parsedUrl={{ recipient: null, amount: undefined, token: undefined, chain: undefined }}
+                initialChargeId="charge-1"
+            />
+        </NuqsTestingAdapter>
     )
 
 describe('a ?chargeId= link in a token requests no longer take', () => {
