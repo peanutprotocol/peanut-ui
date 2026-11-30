@@ -5,8 +5,9 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { KycFailedContent } from '../KycFailedContent'
 import { isTerminalRejection } from '@/constants/sumsub-reject-labels.consts'
-import { useModalsContext } from '@/context/ModalsContext'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
 
 interface KycFailedModalProps {
     visible: boolean
@@ -38,7 +39,9 @@ export const KycFailedModal = ({
     const { track } = useKycControl('kyc-status', 'kyc_status')
     const t = useTranslations('kyc')
     const tCommon = useTranslations('common')
-    const { setIsSupportModalOpen } = useModalsContext()
+    const tRoot = useTranslations()
+    // a final decision reads the one rule: a duplicate is titled and explained as on every other screen
+    const { rejection, contactSupport } = useIdentityRefusal()
 
     const isTerminal = useMemo(
         () => forcedTerminal || isTerminalRejection({ rejectType, failureCount, rejectLabels }),
@@ -62,13 +65,23 @@ export const KycFailedModal = ({
                     <div className="mb-3 flex w-full flex-col items-center gap-4">
                         <IconBubble icon="alert" color="red" />
                         <DrawerHeader className="w-full gap-2 p-0 text-center sm:text-center">
-                            <DrawerTitle>{isTerminal ? t('failedTitleTerminal') : t('failedTitleRetry')}</DrawerTitle>
+                            <DrawerTitle>
+                                {!isTerminal
+                                    ? t('failedTitleRetry')
+                                    : rejection.titleKey
+                                      ? tRoot(rejection.titleKey as never)
+                                      : t('failedTitleTerminal')}
+                            </DrawerTitle>
                             {!isTerminal && <DrawerDescription>{t('failedDescriptionRetry')}</DrawerDescription>}
                         </DrawerHeader>
                     </div>
                     <div className="flex w-full flex-col items-center gap-4">
                         <div className="w-full text-left">
-                            <KycFailedContent rejectLabels={rejectLabels} isTerminal={isTerminal} />
+                            <KycFailedContent
+                                rejectLabels={rejectLabels}
+                                isTerminal={isTerminal}
+                                terminalMessage={tRoot(refusalLineKey(rejection, 'kyc.terminalDescription') as never)}
+                            />
                         </div>
                         {isTerminal ? (
                             <Button
@@ -77,7 +90,7 @@ export const KycFailedModal = ({
                                 onClick={() => {
                                     track('support', 'tap')
                                     onClose()
-                                    setIsSupportModalOpen(true)
+                                    contactSupport()
                                 }}
                             >
                                 {tCommon('contactSupport')}

@@ -64,7 +64,7 @@ jest.mock('@/hooks/useSafeBack', () => ({
 const mockSupport = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContextOptional: () => undefined,
-    useModalsContext: () => ({ setIsSupportModalOpen: mockSupport }),
+    useModalsContext: () => ({ setIsSupportModalOpen: mockSupport, openSupportWithMessage: mockSupport }),
 }))
 jest.mock('@/components/0_Bruddle/PageContainer', () => ({
     __esModule: true,
@@ -296,7 +296,8 @@ describe('Send → Bank identity entry', () => {
         mockIdentity.isTerminalFailure = true
         render(tree())
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
-        expect(mockSupport).toHaveBeenCalledWith(true)
+        // a final decision opens support prefilled by the one rejection rule
+        expect(mockSupport).toHaveBeenCalledWith(expect.stringContaining('My ID check didn’t go through'))
         expect(screen.queryByRole('button', { name: /retry|re-submit|verify/i })).not.toBeInTheDocument()
         expect(mockFlowMounted).not.toHaveBeenCalled()
     })

@@ -78,7 +78,13 @@ export const KycFailed = ({
 
             <Card position="solo" className="py-0">
                 <PaymentInfoRow label={t('rejectedOn')} value={rejectedOn} hideBottomBorder={!hasReason} />
-                {hasReason && <PaymentInfoRow label={t('reason')} value={t('actionMessageFailed')} hideBottomBorder />}
+                {hasReason && (
+                    <PaymentInfoRow
+                        label={t('reason')}
+                        value={statusText ?? t('actionMessageFailed')}
+                        hideBottomBorder
+                    />
+                )}
             </Card>
 
             <KycFailedContent rejectLabels={rejectLabels} isTerminal={isTerminal} terminalMessage={terminalMessage} />

@@ -1,13 +1,27 @@
 /** @jest-environment jsdom */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
+import type { IdentityVerification } from '@/types/capabilities'
 import { KycFailedModal } from '../KycFailedModal'
 
 const mockSetIsSupportModalOpen = jest.fn()
+const mockOpenSupport = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContextOptional: () => ({ openSupportWithMessage: jest.fn() }),
-    useModalsContext: () => ({ setIsSupportModalOpen: mockSetIsSupportModalOpen }),
+    useModalsContext: () => ({
+        setIsSupportModalOpen: mockSetIsSupportModalOpen,
+        openSupportWithMessage: mockOpenSupport,
+    }),
 }))
+let mockIdentity: IdentityVerification = { status: 'failed', canRetry: false, rejectLabels: ['FORGERY'] }
+jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({ identity: mockIdentity }) }))
+jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'user-a' } } }) }))
+
+beforeEach(() => {
+    mockIdentity = { status: 'failed', canRetry: false, rejectLabels: ['FORGERY'] }
+    mockSetIsSupportModalOpen.mockClear()
+    mockOpenSupport.mockClear()
+})
 
 const renderModal = (props: Partial<React.ComponentProps<typeof KycFailedModal>> = {}) =>
     render(<KycFailedModal visible onClose={jest.fn()} onRetry={jest.fn()} {...props} />, { wrapper: IntlWrapper })
@@ -49,7 +63,37 @@ describe('KycFailedModal', () => {
         expect(onRetry).not.toHaveBeenCalled()
         expect(mockSetIsSupportModalOpen).not.toHaveBeenCalled()
 
+        // support opens prefilled by the one rule, as on every other screen of a final rejection
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
-        expect(mockSetIsSupportModalOpen).toHaveBeenCalledWith(true)
+        expect(mockOpenSupport.mock.calls[0][0]).toContain('My ID check didn’t go through')
+        expect(mockOpenSupport.mock.calls[0][0]).not.toMatch(/FORGERY/)
+    })
+
+    // TASK-25133 item 8: Manteca add money and the Sumsub gate open this drawer on a final rejection
+    it('a final duplicate reads the one rule: its title, its message and support prefilled for it', () => {
+        mockIdentity = {
+            status: 'failed',
+            canRetry: false,
+            rejectType: 'FINAL',
+            rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+            reason: { code: 'duplicate_account', userMessage: 'On another account.' },
+        }
+        renderModal({ isTerminal: true })
+
+        expect(screen.getByText('Duplicate account')).toBeInTheDocument()
+        // the callout links "message support", so the line spans two elements
+        expect(screen.getByRole('dialog')).toHaveTextContent(
+            'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+        )
+        expect(screen.queryByText('Your account needs a review')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockOpenSupport.mock.calls[0][0]).toContain('my documents are already on another Peanut account')
+    })
+
+    it('a retry is untouched by a duplicate on the profile', () => {
+        mockIdentity = { status: 'failed', canRetry: false, rejectLabels: ['DUPLICATE'] }
+        renderModal({ rejectType: 'RETRY' })
+        expect(screen.queryByText('Duplicate account')).toBeNull()
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     })
 })
