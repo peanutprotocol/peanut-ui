@@ -139,3 +139,35 @@ it('begin refuses to overwrite another tab live claim after lease expiry', () =>
     tab.result.current.clear()
     expect(JSON.parse(window.localStorage.getItem(KEY) ?? 'null')?.owner).toBe('other-tab')
 })
+
+/*
+ * Neon review of Release 171 (ui-money#12): this tab had already paid, so the
+ * resume effect that drops an abandoned claim was latched. Past the other
+ * tab's lease Pay came back on, and each tap did nothing until a reload.
+ */
+it("Pay works again past another tab's lease, after this tab already paid on the screen", async () => {
+    jest.useFakeTimers()
+    try {
+        const tab = screen()
+        expect(tab.result.current.claim()).toBe(true)
+        tab.result.current.begin('charge-1')
+        tab.result.current.clear()
+        tab.result.current.release()
+
+        // another tab claims the same intent and is closed before `begin`
+        claimOf({ chargeId: '', owner: 'other-tab', startedAt: Date.now(), userOps: [], backendBroadcast: false })
+        tab.rerender()
+        expect(tab.result.current.isPending).toBe(true)
+        expect(tab.result.current.claim()).toBe(false)
+
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(15 * 60_000 + 1_000)
+        })
+        expect(tab.result.current.isPending).toBe(false)
+        expect(tab.result.current.claim()).toBe(true)
+        expect(JSON.parse(window.localStorage.getItem(KEY) ?? 'null')?.owner).toBe(thisTab())
+        tab.result.current.release()
+    } finally {
+        jest.useRealTimers()
+    }
+})

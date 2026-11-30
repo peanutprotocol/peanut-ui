@@ -108,8 +108,10 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
         formattedSpendableBalance: '100',
         hasSufficientSpendableBalance: mockHasSufficientBalance,
         isFetchingSpendableBalance: false,
+        isSpendableBalanceReady: mockBalanceReady.current,
     }),
 }))
+const mockBalanceReady = { current: true }
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
 const mockRefetchTokenData = jest.fn()
 const mockTokenSelection = {
@@ -225,6 +227,8 @@ beforeEach(() => {
     jest.clearAllMocks()
     window.localStorage.clear()
     mockWalletAddress.current = '0x2222222222222222222222222222222222222222'
+    mockBalanceReady.current = true
+    mockHasSufficientBalance.mockReturnValue(true)
     ctx.charge = null
     ctx.amount = '10'
     ctx.usdAmount = '10'
@@ -649,4 +653,34 @@ it('a spent nonce is proven taken when another saved op of that nonce reverted: 
     expect(ctx.setCurrentView).toHaveBeenLastCalledWith('INITIAL')
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
     expect(rendered.result.current.isLoading).toBe(false)
+})
+
+/*
+ * Release 171 review (ui-money#10): the input view showed an enabled "Add $X"
+ * during recovery of a full-balance send, and a cold start could flash "Not
+ * enough balance" from the cached total.
+ */
+it('"Add $X" waits while a send may still land', async () => {
+    mockHasSufficientBalance.mockReturnValue(false)
+    marker({ userOps: [OP] })
+    const rendered = render()
+    await advance(0)
+    expect(rendered.result.current.isLoading).toBe(true)
+    expect(rendered.result.current.isInsufficientBalance).toBe(false)
+
+    // no send pending: the same short balance says so
+    writePendingChargeSend(MARKER_KEY, null)
+    rendered.rerender()
+    expect(rendered.result.current.isInsufficientBalance).toBe(true)
+})
+
+it('a cached balance is not an answer: nothing is called short until the live balance reads', () => {
+    mockHasSufficientBalance.mockReturnValue(false)
+    mockBalanceReady.current = false
+    const rendered = render()
+    expect(rendered.result.current.isInsufficientBalance).toBe(false)
+
+    mockBalanceReady.current = true
+    rendered.rerender()
+    expect(rendered.result.current.isInsufficientBalance).toBe(true)
 })

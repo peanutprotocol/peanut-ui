@@ -122,27 +122,35 @@ export function useSemanticRequestFlow() {
     const { selectedChainID, selectedTokenAddress, selectedTokenData, setSelectedChainID, setSelectedTokenAddress } =
         useContext(tokenSelectorContext)
 
+    // The charge the recovery read last. A recovered payment is booked with the
+    // charge's own chain, token and symbol, which the live path books from the
+    // selector set to them: a reload resets the selector.
+    const recoveredChargeRef = useRef<Awaited<ReturnType<typeof fetchCharge>> | null>(null)
     const readCharge = useCallback(
         async ({ chargeId }: PendingChargeSend) => {
             const found = await fetchCharge(chargeId)
+            recoveredChargeRef.current = found
             return { state: chargeOrderState(found.status), show: () => setCharge(found) }
         },
         [fetchCharge, setCharge]
     )
     const recordFoundPayment = useCallback(
         async ({ chargeId }: PendingChargeSend, txHash: string) => {
+            // the recovery books only after a round that read this charge
+            const found = recoveredChargeRef.current?.uuid === chargeId ? recoveredChargeRef.current : null
             const payment = await recordPayment({
                 chargeId,
                 chainId: PEANUT_WALLET_CHAIN.id.toString(),
                 txHash,
                 tokenAddress: PEANUT_WALLET_TOKEN as Address,
                 payerAddress: walletAddress as Address,
-                sourceChainId: selectedChainID || undefined,
-                sourceTokenAddress: selectedTokenAddress || undefined,
+                sourceChainId: found?.chainId,
+                sourceTokenAddress: found?.tokenAddress,
+                sourceTokenSymbol: found?.tokenSymbol,
             })
             return () => setPayment(payment)
         },
-        [recordPayment, walletAddress, selectedChainID, selectedTokenAddress, setPayment]
+        [recordPayment, walletAddress, setPayment]
     )
     const pendingSend = usePendingChargeSend({
         intent: recipient ? `request:${recipient.resolvedAddress.toLowerCase()}` : null,
@@ -226,7 +234,9 @@ export function useSemanticRequestFlow() {
             !isCreatingCharge &&
             !isFetchingCharge &&
             !isRecording &&
-            !isCalculatingRoute
+            !isCalculatingRoute &&
+            // a payment that may still land is not a shortfall
+            !pendingSend.isPending
         )
     }, [
         isLoggedIn,
@@ -239,6 +249,7 @@ export function useSemanticRequestFlow() {
         isFetchingCharge,
         isRecording,
         isCalculatingRoute,
+        pendingSend.isPending,
     ])
 
     // validate username recipient can only receive on arbitrum

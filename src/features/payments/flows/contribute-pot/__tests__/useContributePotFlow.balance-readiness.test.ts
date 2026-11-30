@@ -111,6 +111,25 @@ describe('useContributePotFlow — insufficient balance waits for the live balan
         expect(result.current.flow.hasSufficientBalance).toBe(true)
     })
 
+    // Release 171 review (ui-money#10): a contribution whose answer was lost
+    // showed "Add $X" from the balance it had already spent
+    it('says nothing while a contribution may still land', () => {
+        mockRainOverview = { balance: { spendingPower: 10 } }
+        localStorage.setItem(
+            `peanut:pendingChargeSend:${USER_ID}:pot:request-1`,
+            JSON.stringify({
+                chargeId: 'charge-1',
+                startedAt: Date.now(),
+                userOps: [{ userOpHash: `0x${'ab'.repeat(32)}`, nonce: '7' }],
+                backendBroadcast: false,
+            })
+        )
+        const { result } = renderFlow()
+
+        expect(result.current.flow.isLoading).toBe(true)
+        expect(result.current.flow.isInsufficientBalance).toBe(false)
+    })
+
     it('says nothing to a signed-out payer', () => {
         mockUser = null
         mockRainOverview = { balance: { spendingPower: 10 } }
