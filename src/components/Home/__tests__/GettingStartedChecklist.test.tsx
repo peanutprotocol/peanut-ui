@@ -6,7 +6,8 @@
  * the first payment. Every open row stays tappable in any order; the first
  * row has the same border (no highlight on the next step); an ID check in
  * review says so. The first-payment row follows the one route
- * selector: card_qr → chooser, card → /card, qr → scanner, none → no row.
+ * selector: card_qr → chooser, card → /card, qr → scanner, none → no row;
+ * with no money, card_qr and qr open Add money instead.
  */
 import React from 'react'
 import { render as rtlRender, screen, fireEvent } from '@testing-library/react'
@@ -74,6 +75,10 @@ jest.mock('@/features/deposit-accounts/useDepositAccountsEnabled', () => ({
     useDepositAccountsEnabled: () => mockDepositAccounts,
 }))
 
+// the live spendable balance: $5 by default, so the payment row keeps its route
+let mockWallet: { spendableBalance: bigint | undefined; isSpendableBalanceReady: boolean }
+jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => mockWallet }))
+
 let mockRestrictions = { banking: false, card: false }
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => mockRestrictions,
@@ -107,6 +112,7 @@ describe('GettingStartedChecklist', () => {
         jest.clearAllMocks()
         mockRestrictions = { banking: false, card: false }
         mockDepositAccounts = false
+        mockWallet = { spendableBalance: 5_000_000n, isSpendableBalanceReady: true }
     })
 
     it('renders four rows, account pre-checked, 1 of 4 done for a new user', () => {
@@ -230,6 +236,40 @@ describe('GettingStartedChecklist', () => {
             expect(screen.getByText('Pay a QR code')).toBeInTheDocument()
             fireEvent.click(screen.getByText('First payment'))
             expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
+        })
+
+        // Release 171 replays, pattern 1: 243 people opened the scanner with $0 and left
+        it.each(['card_qr', 'qr'] as const)('%s with no money: the tap opens Add money, not the scanner', (route) => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceReady: true }
+            render({ firstPaymentRoute: route })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockPush).toHaveBeenCalledWith('/add-money')
+            expect(mockSetIsQRScannerOpen).not.toHaveBeenCalled()
+            expect(screen.queryByText('first-payment-chooser')).toBeNull()
+        })
+
+        it('with no money and an account that asks for a step, the tap starts that step, as Add money does', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceReady: true }
+            render({ firstPaymentRoute: 'qr' }, true, undefined, {
+                addMoney: { kind: 'account', account: { currency: 'USD', transfer: false }, word: 'action_needed' },
+            })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockAccountStep).toHaveBeenCalledWith('USD')
+            expect(mockSetIsQRScannerOpen).not.toHaveBeenCalled()
+        })
+
+        it('a balance still loading keeps the route: the tap opens the scanner', () => {
+            mockWallet = { spendableBalance: undefined, isSpendableBalanceReady: false }
+            render({ firstPaymentRoute: 'qr' })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
+        })
+
+        it('the card route keeps /card with no money: the card flow asks for its own funding', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceReady: true }
+            render({ firstPaymentRoute: 'card', cardHeld: true })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockPush).toHaveBeenCalledWith('/card')
         })
 
         it('a held card (issued or applied for) says pay with it, never get it again', () => {
