@@ -5657,7 +5657,7 @@
             "cryptoBody": "Deposite e saque cripto. Não precisa de verificação de identidade nem de aprovação.",
             "depositCrypto": "Depositar cripto",
             "bankTitle": "Transferência bancária",
-            "afterIdCheck": "Isso fica disponível depois da verificação de identidade.",
+            "afterIdCheck": "Fica disponível depois da verificação de identidade.",
             "afterIdRefused": "Os documentos não foram aceitos, então não dá para configurar isso."
         }
     }
