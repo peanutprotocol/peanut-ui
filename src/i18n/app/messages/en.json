@@ -4298,6 +4298,7 @@
                 "issuedBy": "Issued by {country}",
                 "issuedByWithProof": "Issued by {country}. You’ll also add a proof of address.",
                 "issuedByLimited": "Issued by {country}. {limits}",
+                "issuedByRecommended": "Issued by {country}. Works for everything you picked.",
                 "other": "Other document",
                 "otherHint": "Like a driver’s license",
                 "close": "Close",

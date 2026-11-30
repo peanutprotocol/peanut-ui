@@ -2,6 +2,7 @@ import type { SumsubKycStatus } from '@/app/actions/types/sumsub.types'
 import type { KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
 import type {
     PaperworkVerificationAnswers,
+    PaperworkVerificationDocument,
     PaperworkVerificationFeature,
     PaperworkVerificationField,
     PaperworkVerificationFieldKind,
@@ -10,6 +11,7 @@ import type {
     PaperworkVerificationStepId,
     PaperworkVerificationTaxFormat,
 } from '@/app/actions/types/kyc-paperwork-verification.types'
+import { identityDocuments } from '@/utils/kyc-document-plan.utils'
 import { callingCodeFor, isE164 } from './callingCodes'
 import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 
@@ -47,6 +49,28 @@ export const whyKeyOf = (step: { id: PaperworkVerificationStepId; features: stri
 /** The nationality the questions asked, saved or not; null when they did not ask. */
 export const nationalityOf = (questions: PaperworkVerificationQuestions): string | null =>
     questions.steps.flatMap((s) => s.fields).find((f) => f.key === 'nationality')?.value ?? null
+
+/**
+ * The ID the check opens Sumsub on as soon as the questions are answered: the residence's national ID card, when
+ * another document from the residence closes a feature the user picked and the ID card closes none (an Argentine
+ * DNI opens pesos, an Argentine licence does not). Null where the choice is not that clear: a foreign nationality,
+ * temporary protection, or no document that closes more than another.
+ */
+export function recommendedDocument(
+    plan: KycDocumentPlan | null,
+    residence: string | null,
+    nationality: string | null
+): PaperworkVerificationDocument | null {
+    if (!plan || !residence || (nationality && nationality !== residence)) return null
+    if (plan.temporaryProtection?.countries?.length) return null
+    const offer = identityDocuments(plan.routes[0])[0]
+    if (!offer?.types.includes('ID_CARD' as never) || !offer.countries.includes(residence)) return null
+    if (plan.documentRefusals?.[residence]?.length) return null
+    const byType = plan.documentTypeRefusals?.[residence] ?? {}
+    if (byType.ID_CARD?.length) return null
+    const othersClose = Object.entries(byType).some(([type, closed]) => type !== 'ID_CARD' && closed.length > 0)
+    return othersClose ? { type: 'ID_CARD', issuingCountry: residence } : null
+}
 
 // Fields answered from a picker. They read as one sentence, so several steps of them share a screen.
 const PICKER_KINDS = new Set<PaperworkVerificationFieldKind>(['choice', 'occupation', 'country', 'place'])

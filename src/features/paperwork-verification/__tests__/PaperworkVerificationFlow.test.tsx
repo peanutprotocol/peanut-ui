@@ -79,15 +79,18 @@ jest.mock('@/features/paperwork-verification/components/VerifySetupPrelude', () 
 jest.mock('@/components/Kyc/SumsubKycWrapper', () => ({
     SumsubKycWrapper: ({
         visible,
+        onClose,
         onComplete,
         onIdentityStepCompleted,
     }: {
         visible: boolean
+        onClose: () => void
         onComplete: () => void
         onIdentityStepCompleted?: () => void
     }) =>
         visible ? (
             <>
+                <button onClick={onClose}>sumsub-close</button>
                 <button onClick={onComplete}>sumsub-submit</button>
                 <button onClick={() => onIdentityStepCompleted?.()}>sumsub-id-step-done</button>
             </>
@@ -241,12 +244,18 @@ function renderFlow(
     )
 }
 
-/** A visit with questions or the ID ahead opens on Verify start; Verify identity goes on to the open step. */
+/**
+ * A visit with questions ahead opens on Verify start; Verify identity goes on to the open step. A visit with every
+ * answer saved resumes at the ID with no Verify start.
+ */
 // The steps overview opens at once as a skeleton; Continue works once the server's read fills it.
 async function startFlow(search = '', client?: QueryClient, returnTo?: string | null) {
     const view = renderFlow(search, client, undefined, returnTo)
-    await screen.findByTestId('setup-redesign-verify-steps')
-    fireEvent.click(screen.getByTestId('verify-steps-continue'))
+    await waitFor(() =>
+        expect(screen.queryByTestId('setup-redesign-verify-steps') ?? screen.queryByTestId('verify-id')).toBeTruthy()
+    )
+    if (screen.queryByTestId('setup-redesign-verify-steps'))
+        fireEvent.click(screen.getByTestId('verify-steps-continue'))
     return view
 }
 
@@ -396,19 +405,25 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
         expect(mockExit).not.toHaveBeenCalled()
     })
 
-    it('with every answer saved, the ID photo is the current step and Continue opens the document choice', async () => {
+    // journey bet id-questions-straight-to-photo: a gate's "Verify identity" resumes at the ID
+    it('with every answer saved, the visit resumes at the document choice with no Verify start, under its entry', async () => {
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
+        mockToken.mockResolvedValue({
+            kind: 'session',
+            session: { attemptId: 'attempt-1', token: 'tok', applicantId: 'app', levelName: 'base' } as never,
+        })
+        markVerifySource('card')
         renderFlow()
-        const steps = await screen.findByTestId('setup-redesign-verify-steps')
-        expect(
-            within(steps)
-                .getAllByRole('listitem')
-                .map((row) => row.textContent)
-        ).toEqual(['1ID photo and selfie'])
-        // only the ID photo and selfie left: two minutes
-        expect(screen.getByTestId('verify-steps-continue')).toHaveTextContent('Verify identity · 2 min')
-        fireEvent.click(screen.getByTestId('verify-steps-continue'))
         expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
+        expect(screen.queryByTestId('setup-redesign-verify-steps')).toBeNull()
+        // no ID is the clear pick for a US resident: nothing opens without a tap
+        expect(mockToken).not.toHaveBeenCalled()
+        fireEvent.click(screen.getByTestId('verify-id-option-PASSPORT-US'))
+        fireEvent.click(await screen.findByText('sumsub-submit'))
+        expect(posthog.capture).toHaveBeenCalledWith(
+            'kyc_paperwork_identity_submitted',
+            expect.objectContaining({ entry: 'card' })
+        )
     })
 
     it('Remind me later leaves the flow', async () => {
@@ -967,13 +982,8 @@ describe('PaperworkVerificationFlow', () => {
         })
         // the Celebration's Verify identity left its source for /verify (TASK-25063)
         markVerifySource('signup')
-        await startFlow()
-        expect(posthog.capture).toHaveBeenCalledWith('signup_verify_start_shown', { entry: 'signup', steps_left: 1 })
-        expect(posthog.capture).toHaveBeenCalledWith('signup_verify_start_tapped', {
-            choice: 'verify',
-            entry: 'signup',
-            steps_left: 1,
-        })
+        // every answer saved: the visit resumes at the document choice
+        renderFlow()
         fireEvent.click(await screen.findByTestId('verify-id-option-PASSPORT-US'))
         // the start waits for the last answer's checkpoint first
         await waitFor(() =>
@@ -1005,6 +1015,92 @@ describe('PaperworkVerificationFlow', () => {
         await waitFor(() => expect(mockRefresh).toHaveBeenCalled())
         fireEvent.click(screen.getByTestId('verify-review-home'))
         expect(mockReplace).toHaveBeenCalledWith('/home')
+    })
+
+    // journey bet id-questions-straight-to-photo: an Argentine's DNI opens pesos and the licence does not, so the
+    // check opens Sumsub on the DNI with no stop between the questions and the photo
+    describe('an Argentine, whose DNI is the recommended ID', () => {
+        const arPlan = {
+            ...plan,
+            features: { qr: true, bank: false, local: true, card: false },
+            documentTypeRefusals: { AR: { DRIVERS: ['local' as const] } },
+            routes: [
+                {
+                    id: 'base',
+                    documents: [
+                        {
+                            ...plan.routes[0].documents[0],
+                            types: ['PASSPORT', 'ID_CARD', 'DRIVERS'] as never[],
+                            countries: ['AR'],
+                        },
+                    ],
+                },
+            ],
+        }
+        const arQuestions = (answered: boolean) => ({
+            ...build({ money: true, tax: answered }, answered ? null : 'tax'),
+            residence: 'AR',
+        })
+        const session = {
+            kind: 'session' as const,
+            session: {
+                attemptId: 'attempt-1',
+                token: 'tok',
+                applicantId: 'app',
+                levelName: 'base',
+                sdkConfig: {
+                    documentDefinitions: { IDENTITY: { country: 'ARG', idDocType: 'ID_CARD' } },
+                    autoSelectDocumentDefinitions: true,
+                },
+            } as never,
+        }
+        const DNI = { type: 'ID_CARD', issuingCountry: 'AR' }
+
+        beforeEach(() => {
+            mockPlan.mockResolvedValue(arPlan)
+            mockToken.mockResolvedValue(session)
+        })
+
+        it('a gate resumes at the photo: Sumsub opens on the DNI with no Verify start and no pick', async () => {
+            mockQuestions.mockResolvedValue(arQuestions(true))
+            renderFlow()
+            expect(await screen.findByText('sumsub-submit')).toBeInTheDocument()
+            expect(mockToken).toHaveBeenCalledTimes(1)
+            expect(mockToken).toHaveBeenCalledWith('attempt-1', DNI)
+            expect(screen.queryByTestId('setup-redesign-verify-steps')).toBeNull()
+            expect(posthog.capture).toHaveBeenCalledWith(
+                'kyc_paperwork_id_submitted',
+                expect.objectContaining({ document_type: 'ID_CARD', source: 'recommended' })
+            )
+        })
+
+        it('closing Sumsub leaves the list, DNI first, and does not open it again', async () => {
+            mockQuestions.mockResolvedValue(arQuestions(true))
+            renderFlow()
+            fireEvent.click(await screen.findByText('sumsub-close'))
+            const rows = await screen.findAllByTestId(/^verify-id-option-/)
+            expect(rows[0]).toHaveAttribute('data-testid', 'verify-id-option-ID_CARD-AR')
+            expect(rows[0]).toHaveTextContent('Works for everything you picked.')
+            await settleStepUrl()
+            expect(screen.queryByText('sumsub-submit')).toBeNull()
+            expect(mockToken).toHaveBeenCalledTimes(1)
+            fireEvent.click(screen.getByTestId('verify-id-option-PASSPORT-AR'))
+            await waitFor(() =>
+                expect(mockToken).toHaveBeenLastCalledWith('attempt-1', { type: 'PASSPORT', issuingCountry: 'AR' })
+            )
+        })
+
+        it('the last answer opens Sumsub on the DNI after its save, with no tap on the list', async () => {
+            mockQuestions.mockResolvedValue(arQuestions(false))
+            mockSave.mockResolvedValueOnce({ kind: 'saved', next: null })
+            await startFlow()
+            fireEvent.change(await screen.findByTestId('verify-input-taxId'), { target: { value: '412550198' } })
+            mockQuestions.mockResolvedValue(arQuestions(true))
+            fireEvent.click(continueButton())
+            expect(await screen.findByText('sumsub-submit')).toBeInTheDocument()
+            expect(mockSave).toHaveBeenCalledTimes(1)
+            expect(mockToken).toHaveBeenCalledWith('attempt-1', DNI)
+        })
     })
 
     // TASK-25133: every first-time approval ends on the page after the ID check; one opened from a task with a

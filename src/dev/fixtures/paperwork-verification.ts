@@ -692,12 +692,26 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-questions-answered': {
         route: '/verify',
-        about: 'Every question answered: Verify start lists only the ID photo and selfie, Verify identity · 2 min.',
+        about: 'Every question answered: the visit resumes at the document choice, with no Verify start.',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': plan(),
             'GET /users/kyc/profile': profile('NOT_STARTED'),
         },
+    },
+    // journey bet id-questions-straight-to-photo
+    'paperwork-verification-ar-answered': {
+        route: '/verify',
+        about: 'Every question answered, Argentina, pesos picked: the check opens Sumsub on the DNI at once. The fixture refuses the Sumsub token, so the list shows: the DNI first, "Works for everything you picked", the licence without peso transfers.',
+        responses: {
+            'GET /users/kyc/questions': questions('AR', answered(AR_STEPS as typeof US_STEPS), null),
+            'GET /users/kyc/plan': {
+                ...plan(null, { qr: true, bank: false, local: true, card: false }),
+                documentTypeRefusals: { AR: { DRIVERS: ['local'] } },
+            },
+            'GET /users/kyc/profile': profile('NOT_STARTED'),
+        },
+        rejects: { 'POST /users/kyc/attempts/vo-attempt/token': { status: 409, body: { code: 'document_required' } } },
     },
     // TASK-25133 mock case "new-user": the ID check not started, a German resident who asked for a bank transfer
     'paperwork-verification-new-user': {

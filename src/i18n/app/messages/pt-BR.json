@@ -4298,6 +4298,7 @@
                 "issuedBy": "Emitido por {country}",
                 "issuedByWithProof": "Emitido por {country}. Você também vai enviar um comprovante de endereço.",
                 "issuedByLimited": "Emitido por {country}. {limits}",
+                "issuedByRecommended": "Emitido por {country}. Serve para tudo o que você escolheu.",
                 "other": "Outro documento",
                 "otherHint": "Como uma carteira de habilitação",
                 "close": "Fechar",
