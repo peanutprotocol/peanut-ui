@@ -216,11 +216,15 @@ function renderFlow(search = '', props: Parameters<typeof PaperworkVerificationF
     )
 }
 
-// The steps overview opens at once as a skeleton; Continue works once the server's read fills it.
+// The steps overview opens at once as a skeleton; Continue works once the server's read fills it. A visit with every
+// answer saved resumes at the ID with no Verify start.
 async function startFlow(search = '') {
     const view = renderFlow(search)
-    await screen.findByTestId('setup-redesign-verify-steps')
-    fireEvent.click(screen.getByTestId('verify-steps-continue'))
+    await waitFor(() =>
+        expect(screen.queryByTestId('setup-redesign-verify-steps') ?? screen.queryByTestId('verify-id')).toBeTruthy()
+    )
+    if (screen.queryByTestId('setup-redesign-verify-steps'))
+        fireEvent.click(screen.getByTestId('verify-steps-continue'))
     return view
 }
 

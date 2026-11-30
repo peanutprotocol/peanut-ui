@@ -70,6 +70,7 @@ export function IdentityDocumentScreen({
     busy,
     error,
     frozenDocument = null,
+    recommended = null,
     progress,
     onBack,
     onExit,
@@ -90,6 +91,8 @@ export function IdentityDocumentScreen({
     error: string | null
     /** An open replacement can only resume on the document the API already saved. */
     frozenDocument?: PaperworkVerificationDocument | null
+    /** the residence's ID that opens every picked feature (recommendedDocument): listed first, and the check opens Sumsub on it */
+    recommended?: PaperworkVerificationDocument | null
     progress?: { current: number; total: number }
     onBack: () => void
     /** Leaves the flow; everything up to the ID is already saved. */
@@ -138,7 +141,11 @@ export function IdentityDocumentScreen({
     const otherChoices = [...other, ...(protectionInMain ? [] : protectionChoices)]
     // A sheet holding a single document only hides it.
     const inlineOther = otherChoices.length === 1
+    const keyOf = (c: Choice) => `${c.type}-${c.issuingCountry}`
+    const recommendedKey = recommended ? keyOf(recommended) : null
     const listChoices = [...(protectionInMain ? protectionChoices : []), ...main, ...(inlineOther ? otherChoices : [])]
+    // the recommended ID leads the list
+    listChoices.sort((a, b) => Number(keyOf(b) === recommendedKey) - Number(keyOf(a) === recommendedKey))
     const sheetChoices = inlineOther ? [] : otherChoices
     const asked = FEATURES.filter((f) => plan?.features?.[f])
     // What the issuer closes, plus what this type closes on top: a German licence refuses the card, a German ID card doesn't.
@@ -190,7 +197,6 @@ export function IdentityDocumentScreen({
         c.type === 'TEMPORARY_PROTECTION'
             ? !!plan?.temporaryProtection?.proofOfAddress
             : c.issuingCountry !== residence && (plan?.proofOfAddressIdCountries ?? []).includes(c.issuingCountry)
-    const keyOf = (c: Choice) => `${c.type}-${c.issuingCountry}`
     const limits = (c: Choice) => closedBy(c).map((f) => t(`documentList.closes.${f}`))
 
     const choose = (c: Choice, source: 'list' | 'other') => {
@@ -221,11 +227,14 @@ export function IdentityDocumentScreen({
         const key = keyOf(c)
         const country = countryName(c.issuingCountry)
         const closed = limits(c).join(' ')
-        const issued = needsProofOfAddress(c)
-            ? [t('documentList.issuedByWithProof', { country }), closed].filter(Boolean).join(' ')
-            : closed
-              ? t('documentList.issuedByLimited', { country, limits: closed })
-              : t('documentList.issuedBy', { country })
+        const issued =
+            key === recommendedKey
+                ? t('documentList.issuedByRecommended', { country })
+                : needsProofOfAddress(c)
+                  ? [t('documentList.issuedByWithProof', { country }), closed].filter(Boolean).join(' ')
+                  : closed
+                    ? t('documentList.issuedByLimited', { country, limits: closed })
+                    : t('documentList.issuedBy', { country })
         return (
             <ListItem
                 key={key}
@@ -234,14 +243,14 @@ export function IdentityDocumentScreen({
                 bodyWrap
                 leading={<Flag country={c.issuingCountry} />}
                 trailing={
-                    busy && chosen === key ? (
+                    busy && (chosen ?? recommendedKey) === key ? (
                         <Spinner />
                     ) : frozenDocument && keyOf(frozenDocument) === key ? (
                         <Icon name="check" size={20} />
                     ) : undefined
                 }
-                chevron={!(busy && chosen === key)}
-                disabled={busy && chosen !== key}
+                chevron={!(busy && (chosen ?? recommendedKey) === key)}
+                disabled={busy && (chosen ?? recommendedKey) !== key}
                 aria-current={frozenDocument && keyOf(frozenDocument) === key ? 'true' : undefined}
                 onClick={() => pick(c, source)}
                 data-testid={`verify-id-option-${key}`}

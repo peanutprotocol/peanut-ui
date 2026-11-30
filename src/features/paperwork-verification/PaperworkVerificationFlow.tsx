@@ -56,7 +56,7 @@ import { restoreNativeStatusBar } from './useInsetColor'
 import { ClosedFeaturesNotice, ProofOfAddressScreen, ReviewScreen } from './components/StatusScreens'
 import { StepsScreen } from './components/StepsScreen'
 import { VerifyStartIntro } from '@/components/Setup/redesign/VerifyStart/VerifyStartIntro'
-import { currentVerifySource } from './verifySource'
+import { currentVerifySource, startVerifySource } from './verifySource'
 import { markIdentityApproved, verifiedPagePath } from '@/features/add-money/verified/verifiedRows'
 import {
     stepsLabel,
@@ -84,6 +84,7 @@ import {
     PAYMENT_METHODS_HREF,
     phoneJoinsAddress,
     questionPages,
+    recommendedDocument,
     RESIDENCE_CHANGE_HREF,
     resumeStep,
     screenOfStep,
@@ -728,9 +729,16 @@ function PaperworkVerificationSteps({
 
     // A visit that still has questions or the ID ahead opens on Verify start, the one verify intro, in front
     // of the open step; a deep link to a step skips it.
-    const [intro, setIntro] = useState(
+    const [introAtOpen] = useState(
         () => !candidate && asking && !introShown.current && !introSeen(user?.user.userId) && !stepParam
     )
+    // Someone who answered the questions passed Verify start before: a gate's "Verify identity" resumes at the ID
+    // (journey bet id-questions-straight-to-photo), and the funnel's entry is still the place that sent them
+    const [resumesAtId] = useState(() => introAtOpen && questions.steps.length > 0 && allAnswered)
+    const [intro, setIntro] = useState(introAtOpen && !resumesAtId)
+    useEffect(() => {
+        if (resumesAtId) startVerifySource()
+    }, [resumesAtId])
     const showIntro = intro && asking
     // While asking, the clean URL keeps meaning the step this visit opened on, so moving on to
     // a step that has since become the entry (the ID, once every answer is in) still writes it.
@@ -1088,6 +1096,53 @@ function PaperworkVerificationSteps({
         }
     }
 
+    // Once per visit, the ID step opens Sumsub on the recommended ID with no tap: right after the last answer, or
+    // on a visit that resumes at the ID. A close leaves the list for another pick.
+    const recommended = candidate ? null : recommendedDocument(plan, questions.residence, nationalityOf(questions))
+    const recommendedKey = recommended && `${recommended.type}-${recommended.issuingCountry}`
+    const recommendedOpened = useRef(false)
+    useEffect(() => {
+        if (
+            !recommended ||
+            recommendedOpened.current ||
+            step !== 'id' ||
+            showIntro ||
+            !asking ||
+            documentMismatch ||
+            checkpointPending ||
+            documentsLoading ||
+            documentRequired ||
+            idError ||
+            identity.session ||
+            identity.busy
+        )
+            return
+        recommendedOpened.current = true
+        track(ANALYTICS_EVENTS.KYC_PV_ID_SUBMITTED, {
+            step: 'id',
+            document_type: recommended.type,
+            source: 'recommended',
+            issuing_country_is_residence: true,
+            proof_of_address_expected: false,
+            features_closed: 0,
+        })
+        void startIdentity(recommended)
+        // the recommendation by its key: the plan's object changes on every read
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        recommendedKey,
+        step,
+        showIntro,
+        asking,
+        documentMismatch,
+        checkpointPending,
+        documentsLoading,
+        documentRequired,
+        idError,
+        identity.session,
+        identity.busy,
+    ])
+
     useEffect(() => {
         const attemptId = identity.session?.attemptId
         if (attemptId)
@@ -1393,6 +1448,7 @@ function PaperworkVerificationSteps({
                 nationality={nationalityOf(questions)}
                 notice={<ClosedFeaturesNotice closed={questions.closed ?? []} />}
                 documentsLoading={documentsLoading}
+                recommended={recommended}
                 busy={identity.busy || settling || checkpointPending}
                 error={idError}
                 progress={{ current: progressTotal, total: progressTotal }}

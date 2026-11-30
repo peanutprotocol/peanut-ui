@@ -1,3 +1,4 @@
+import type { KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
 import type {
     PaperworkVerificationField,
     PaperworkVerificationQuestions,
@@ -17,6 +18,7 @@ import {
     nationalityOf,
     phoneJoinsAddress,
     questionPages,
+    recommendedDocument,
     resumeStep,
     screenOfStep,
     stepComplete,
@@ -578,5 +580,63 @@ describe('the job question when Bridge asks a job of every status', () => {
         ).toMatchObject({
             occupation: 'lawyer',
         })
+    })
+})
+
+describe('recommendedDocument', () => {
+    const NONE = { qr: false, local: false, card: false, bank: false }
+    const plan = (
+        documentTypeRefusals: KycDocumentPlan['documentTypeRefusals'],
+        extra: Partial<KycDocumentPlan> = {}
+    ): KycDocumentPlan =>
+        ({
+            available: true,
+            activeAttemptId: null,
+            policyVersion: 'test',
+            flow: 'verify-once',
+            proofOfAddress: null,
+            features: { ...NONE, local: true, qr: true },
+            documentTypeRefusals,
+            routes: [
+                {
+                    id: 'base',
+                    documents: [
+                        {
+                            key: 'identity',
+                            code: 'IDENTITY',
+                            requiredBy: ['SUMSUB'],
+                            types: ['PASSPORT', 'ID_CARD', 'DRIVERS'],
+                            countries: ['AR'],
+                        },
+                    ],
+                },
+            ],
+            ...extra,
+        }) as KycDocumentPlan
+    const DNI = { type: 'ID_CARD', issuingCountry: 'AR' }
+
+    it('recommends the DNI to an Argentine, whose licence closes the peso account', () => {
+        expect(recommendedDocument(plan({ AR: { DRIVERS: ['local'] } }), 'AR', null)).toEqual(DNI)
+        expect(recommendedDocument(plan({ AR: { DRIVERS: ['local'] } }), 'AR', 'AR')).toEqual(DNI)
+    })
+
+    it('recommends nothing when every document opens the same, or the ID card closes something too', () => {
+        expect(recommendedDocument(plan({}), 'AR', null)).toBeNull()
+        expect(recommendedDocument(plan({ AR: { DRIVERS: ['local'], ID_CARD: ['qr'] } }), 'AR', null)).toBeNull()
+        expect(
+            recommendedDocument(
+                plan({ AR: { DRIVERS: ['local'] } }, { documentRefusals: { AR: ['card'] } }),
+                'AR',
+                null
+            )
+        ).toBeNull()
+    })
+
+    it('recommends nothing to a foreign national, or where the ID card is not offered', () => {
+        expect(recommendedDocument(plan({ AR: { DRIVERS: ['local'] } }), 'AR', 'BR')).toBeNull()
+        const noIdCard = plan({ AR: { DRIVERS: ['local'] } })
+        noIdCard.routes[0].documents[0].types = ['PASSPORT', 'DRIVERS'] as never
+        expect(recommendedDocument(noIdCard, 'AR', null)).toBeNull()
+        expect(recommendedDocument(null, 'AR', null)).toBeNull()
     })
 })

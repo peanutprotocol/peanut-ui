@@ -4298,6 +4298,7 @@
                 "issuedBy": "Emitido en {country}",
                 "issuedByWithProof": "Emitido en {country}. También agregarás un comprobante de domicilio.",
                 "issuedByLimited": "Emitido en {country}. {limits}",
+                "issuedByRecommended": "Emitido en {country}. Sirve para todo lo que elegiste.",
                 "other": "Otro documento",
                 "otherHint": "Como una licencia de conducir",
                 "close": "Cerrar",

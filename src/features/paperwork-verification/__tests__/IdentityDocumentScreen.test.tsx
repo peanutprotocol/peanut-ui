@@ -53,6 +53,7 @@ function render({
     onChangeResidence,
     error = null,
     tracked = false,
+    recommended = null,
 }: {
     documentPlan: KycDocumentPlan
     residence: string
@@ -62,6 +63,7 @@ function render({
     error?: string | null
     /** inside /verify's tracking context, as the flow renders it */
     tracked?: boolean
+    recommended?: { type: string; issuingCountry: string } | null
 }) {
     const ui = (
         <IdentityDocumentScreen
@@ -70,6 +72,7 @@ function render({
             nationality={nationality}
             busy={false}
             error={error}
+            recommended={recommended}
             onBack={jest.fn()}
             onContinue={onContinue}
             onChangeResidence={onChangeResidence}
@@ -513,5 +516,23 @@ describe("IdentityDocumentScreen: a driver's licence the API refuses for a featu
         })
         expect(screen.getByTestId('verify-id-refused-DRIVERS-AR')).toHaveAttribute('aria-disabled', 'true')
         expect(option('ID_CARD', 'AR')).toBeInTheDocument()
+    })
+
+    // journey bet id-questions-straight-to-photo: the DNI the check opens on leads the list and says it opens pesos
+    it('lists the recommended Argentine ID first and says what each Argentine document opens', () => {
+        const onContinue = render({
+            documentPlan: plan(['AR'], {
+                documentTypeRefusals: { AR: { DRIVERS: ['local'] } },
+                features: { ...NONE, local: true, qr: true },
+            }),
+            residence: 'AR',
+            recommended: { type: 'ID_CARD', issuingCountry: 'AR' },
+        })
+        const rows = screen.getAllByTestId(/^verify-id-option-/)
+        expect(rows[0]).toHaveAttribute('data-testid', 'verify-id-option-ID_CARD-AR')
+        expect(rows[0]).toHaveTextContent('Issued by Argentina. Works for everything you picked.')
+        expect(option('DRIVERS', 'AR')).toHaveTextContent('Local bank transfers aren’t available with this document.')
+        fireEvent.click(rows[0])
+        expect(onContinue).toHaveBeenCalledWith({ type: 'ID_CARD', issuingCountry: 'AR' })
     })
 })

@@ -77,7 +77,7 @@
         "features/deposit-accounts/components/DepositAccountsListScreen.tsx": 209,
         "features/limits/views/LimitsPageView.tsx": 91,
         "features/limits/views/MantecaLimitsView.tsx": 75,
-        "features/paperwork-verification/components/IdentityDocumentScreen.tsx": 186,
+        "features/paperwork-verification/components/IdentityDocumentScreen.tsx": 193,
         "features/paperwork-verification/components/QuestionStepScreen.tsx": 242,
         "features/payments/flows/contribute-pot/components/PayByBankTransferDrawer.tsx": 155,
         "features/payments/flows/contribute-pot/views/ContributePotInputView.tsx": 204,
