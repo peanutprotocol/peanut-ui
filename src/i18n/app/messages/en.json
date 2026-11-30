@@ -3357,7 +3357,7 @@
         "requesting": "Requesting...",
         "notNow": "Not now",
         "depositIntentTitle": "Know when money lands",
-        "depositIntentDescription": "We'll tell you when the deposit arrives, and remind you if it hasn't yet.",
+        "depositIntentDescription": "We'll tell you when the deposit arrives.",
         "requestCreatedTitle": "Know when the request is paid",
         "requestCreatedDescription": "One notification when it's paid.",
         "cardReadyTitle": "Know every card payment",
