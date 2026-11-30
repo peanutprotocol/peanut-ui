@@ -364,8 +364,9 @@ export const mantecaApi = {
             if (!response.ok) {
                 return { error: data.error || 'Failed to fetch the open deposit order.' }
             }
-            if (data.data == null) return { data: null }
-            // a failed read: the amount step offers no open order
+            // only an explicit null means no open order; a body without `data` is no answer
+            if (data.data === null) return { data: null }
+            // a failed read: the amount step offers no open order and asks again before it creates one
             const order = parseMantecaDeposit(data.data)
             if (!order.ok) {
                 reportApiContractError(

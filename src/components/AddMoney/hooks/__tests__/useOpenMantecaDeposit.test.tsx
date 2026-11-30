@@ -31,21 +31,21 @@ describe('useOpenMantecaDeposit', () => {
         mockGetOpenDeposit.mockResolvedValue({ data: order })
         const { result } = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
 
-        await waitFor(() => expect(result.current).toEqual(order))
+        await waitFor(() => expect(result.current).toEqual({ order, failed: false }))
         expect(mockGetOpenDeposit).toHaveBeenCalledWith('ARS')
     })
 
-    it('returns null when there is no open order or the request fails', async () => {
+    it('returns no order when there is none, and says so when the lookup fails', async () => {
         mockGetOpenDeposit.mockResolvedValueOnce({ data: null })
         const { result } = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
         await waitFor(() => expect(mockGetOpenDeposit).toHaveBeenCalled())
-        expect(result.current).toBeNull()
+        expect(result.current.order).toBeNull()
 
         queryClient.clear()
         mockGetOpenDeposit.mockResolvedValueOnce({ error: 'Failed' })
         const failed = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
-        await waitFor(() => expect(mockGetOpenDeposit).toHaveBeenCalledTimes(2))
-        expect(failed.result.current).toBeNull()
+        await waitFor(() => expect(failed.result.current.failed).toBe(true))
+        expect(failed.result.current.order).toBeNull()
     })
 
     it('never shows a cached order again while the lookup refreshes after leaving the amount step', async () => {
@@ -55,23 +55,23 @@ describe('useOpenMantecaDeposit', () => {
             wrapper,
             initialProps: { enabled: true },
         })
-        await waitFor(() => expect(result.current).toEqual(orderA))
+        await waitFor(() => expect(result.current.order).toEqual(orderA))
 
         // details step: the lookup is off and offers nothing
         rerender({ enabled: false })
-        expect(result.current).toBeNull()
+        expect(result.current.order).toBeNull()
 
         // back on the amount step after A expired: hold the refresh open and check A never shows
         let settle: (value: { data: null }) => void = () => {}
         mockGetOpenDeposit.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)))
         rerender({ enabled: true })
-        expect(result.current).toBeNull()
+        expect(result.current.order).toBeNull()
         await waitFor(() => expect(mockGetOpenDeposit).toHaveBeenCalledTimes(2))
-        expect(result.current).toBeNull()
+        expect(result.current.order).toBeNull()
 
         settle({ data: null })
         await waitFor(() => expect(mockGetOpenDeposit).toHaveBeenCalledTimes(2))
-        expect(result.current).toBeNull()
+        expect(result.current.order).toBeNull()
     })
 
     it('does not ask while disabled', () => {

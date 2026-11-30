@@ -163,7 +163,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     // one-shot prompt contract as QrPayKycGateView's kycPromptDismissed.
     const [kycGateDismissed, setKycGateDismissed] = useState(false)
     const isUserMantecaKycApprovedForCountry = selectedCountry ? canUse('deposit', selectedCountry.id) : false
-    const openDeposit = useOpenMantecaDeposit(
+    const { order: openDeposit, failed: openDepositLookupFailed } = useOpenMantecaDeposit(
         selectedCountry?.currency,
         !!residenceGatedCountry && step === 'inputAmount' && isUserMantecaKycApprovedForCountry
     )
@@ -303,6 +303,26 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                 denomination: currentDenomination,
             })
 
+            // A new order makes Manteca cancel the open one. When the lookup failed, ask again first:
+            // show an open order, and never create one while the answer is unknown.
+            if (openDepositLookupFailed) {
+                const open = await mantecaApi.getOpenDeposit(selectedCountry.currency)
+                if (open.data) {
+                    setDepositDetails(open.data)
+                    setUrlState({ step: 'depositDetails', amount: null })
+                    return
+                }
+                if (open.error) {
+                    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
+                        method_type: 'manteca',
+                        country: selectedCountryPath,
+                        error_message: 'open_order_unknown',
+                    })
+                    setError(tErrors('depositStatusUnknown'))
+                    return
+                }
+            }
+
             const isUsdDenominated = currentDenomination === 'USD'
             // Use the displayed amount for the API call
             const amount = displayedAmount
@@ -382,6 +402,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         tErrors,
         fetchUser,
         captureAccountRejected,
+        openDepositLookupFailed,
     ])
 
     // Redirect to inputAmount if depositDetails is accessed without required data (deep link / back navigation)

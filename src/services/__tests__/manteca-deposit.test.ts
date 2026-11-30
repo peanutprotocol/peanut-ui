@@ -102,6 +102,11 @@ describe('mantecaApi over a 200 that is not an order', () => {
         )
         jest.mocked(serverFetch).mockResolvedValue(ok({ data: null }))
         await expect(mantecaApi.getOpenDeposit('ARS')).resolves.toEqual({ data: null })
+        // a body without `data` is no answer, not "no open order"
+        jest.mocked(serverFetch).mockResolvedValue(ok({}))
+        await expect(mantecaApi.getOpenDeposit('ARS')).resolves.toEqual({
+            error: 'The open deposit order has the wrong shape.',
+        })
         jest.mocked(serverFetch).mockResolvedValue(ok({ data: ORDER }))
         await expect(mantecaApi.getOpenDeposit('ARS')).resolves.toEqual({ data: ORDER })
     })
