@@ -2251,7 +2251,7 @@
             "notVerifiedTitle": "Todavía no hay una cuenta bancaria lista",
             "notVerifiedBody": "Verifica tu identidad una sola vez para obtener los datos bancarios.",
             "finishSetupTitle": "Falta un paso para la transferencia bancaria",
-            "finishSetupBody": "Termínalo en la página del banco.",
+            "finishSetupBody": "Toca Continuar para terminarlo en Agregar dinero.",
             "useCryptoInstead": "Mejor agregar dinero con cripto",
             "bankSentPending": "Tu transferencia de {amount} está en camino. Te avisamos cuando llegue.",
             "bankSentPendingNoAmount": "Tu transferencia está en camino. Te avisamos cuando llegue.",
