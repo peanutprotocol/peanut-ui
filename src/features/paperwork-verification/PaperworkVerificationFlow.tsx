@@ -47,6 +47,7 @@ import {
 import { localizedCountryName } from '@/utils/country-name.utils'
 import { pendingResidenceCountry } from '@/utils/residence-profile'
 import { identityDocuments } from '@/utils/kyc-document-plan.utils'
+import { ExitButton } from './components/ExitButton'
 import { IdentityDocumentScreen } from './components/IdentityDocumentScreen'
 import { QuestionStepScreen, trackSaveOutcome } from './components/QuestionStepScreen'
 import { LoadFailed, VerifyLoading } from './components/LoadScreens'
@@ -55,6 +56,7 @@ import { VerifySetupPrelude } from './components/VerifySetupPrelude'
 import { restoreNativeStatusBar } from './useInsetColor'
 import { ClosedFeaturesNotice, ProofOfAddressScreen, ReviewScreen } from './components/StatusScreens'
 import { StepsScreen } from './components/StepsScreen'
+import { VerifyQuestionLayout } from './components/VerifyLayout'
 import { VerifyStartIntro } from '@/components/Setup/redesign/VerifyStart/VerifyStartIntro'
 import { currentVerifySource } from './verifySource'
 import { markIdentityApproved, verifiedPagePath } from '@/features/add-money/verified/verifiedRows'
@@ -1329,15 +1331,18 @@ function PaperworkVerificationSteps({
     let screen: React.ReactNode = null
     if (documentMismatch) {
         screen = (
-            <ResidenceCompare
-                residence={documentMismatch.declared}
-                nationality={documentMismatch.document}
-                labelOf={(country) => localizedCountryName(locale, country, country)}
-                restrictionSets={null}
-                busy={mismatchBusy}
-                onChoose={(country) => void chooseDocumentCountry(country)}
-                description={t('documentMismatch.description')}
-            />
+            // Leaving here is what keeping the declared country does: the next visit opens the ID choice again.
+            <VerifyQuestionLayout close={<ExitButton screenId="document-mismatch" onExit={exit} />} footer={null}>
+                <ResidenceCompare
+                    residence={documentMismatch.declared}
+                    nationality={documentMismatch.document}
+                    labelOf={(country) => localizedCountryName(locale, country, country)}
+                    restrictionSets={null}
+                    busy={mismatchBusy}
+                    onChoose={(country) => void chooseDocumentCountry(country)}
+                    description={t('documentMismatch.description')}
+                />
+            </VerifyQuestionLayout>
         )
     } else if (showIntro) {
         screen = (

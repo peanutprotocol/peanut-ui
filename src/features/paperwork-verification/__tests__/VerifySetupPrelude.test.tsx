@@ -158,3 +158,25 @@ it('a residence that does not save stays on screen with an error, and /verify do
     expect(mockToastError).toHaveBeenCalled()
     expect(onDone).not.toHaveBeenCalled()
 })
+
+// Smoke test 30 Nov (TASK-25133): every ID check screen has the close; these answers save only at the end.
+it('the payment plan has the close; its drawer says the answers are not saved yet, and Exit leaves', async () => {
+    const { onExit, onDone } = render(['residence', 'features'])
+
+    await screen.findByRole('heading', { name: RESIDENCE_TITLE() })
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('setup-residence-continue'))
+    })
+    await choose('sheetFunding', copy('setupRedesign.plan.fundBankCurrencies', { currencies: 'USD, EUR, GBP, MXN' }))
+    await settled()
+
+    fireEvent.click(screen.getByTestId('verify-id-exit'))
+    const drawer = within(screen.getByTestId('verify-id-exit-drawer'))
+    expect(drawer.getByText(copy('kyc.wrapper.exitForNowUnsavedDescription'))).toBeVisible()
+    expect(drawer.queryByText(copy('kyc.wrapper.exitForNowDescription'))).not.toBeInTheDocument()
+    fireEvent.click(drawer.getByTestId('verify-id-exit-confirm'))
+    expect(onExit).toHaveBeenCalledTimes(1)
+    expect(updateUserById).not.toHaveBeenCalled()
+    expect(savePaperworkVerificationFeatures).not.toHaveBeenCalled()
+    expect(onDone).not.toHaveBeenCalled()
+})

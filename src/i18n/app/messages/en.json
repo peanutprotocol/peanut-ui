@@ -3478,6 +3478,7 @@
             "chatWithSupport": "Chat with support",
             "exitForNowTitle": "Exit for now?",
             "exitForNowDescription": "You can pick up where you left off later. Your progress is saved.",
+            "exitForNowUnsavedDescription": "Your answers here aren't saved yet.",
             "exitAndLoseProgressTitle": "Exit and lose progress?",
             "exitAndLoseProgressDescription": "If you exit now, you'll need to start the ID check again from scratch.",
             "exit": "Exit",

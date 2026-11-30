@@ -12,6 +12,7 @@ import { parseUnits } from 'viem'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
 import type { IUserProfile } from '@/interfaces/interfaces'
 import { withFixtureFeatureReport, withFixtureRoutes } from './featureReport'
+import { installSumsubIdentityStepStandIn } from './sumsubStandIn'
 
 const JSON_HEADERS = { 'content-type': 'application/json' }
 
@@ -47,6 +48,9 @@ export async function fixtureRespond(path: string, options?: RequestInit): Promi
         // Still serve the demo defaults — a wrong name must not hang the screen.
         return demoRespond(path, options, { offline: true })
     }
+
+    // before the SDK mounts: the first API reads come first, and the SDK loads no script once the global exists
+    if (fixture.sumsub === 'identity-step') installSumsubIdentityStepStandIn()
 
     const balance = creditedFixtures.has(name!) ? fixture.balanceAfterDeposit : fixture.balance
     if (balance !== undefined) setFixtureBalanceUnits(parseUnits(balance, PEANUT_WALLET_TOKEN_DECIMALS))

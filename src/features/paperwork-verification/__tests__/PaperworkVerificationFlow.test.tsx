@@ -1138,6 +1138,19 @@ describe('PaperworkVerificationFlow', () => {
             expect(screen.getByTestId('setup-residence-select-UA')).toBeInTheDocument()
         })
 
+        // Smoke test 30 Nov (TASK-25133): the mismatch screen had no Back and no close.
+        it('the country question has the close; Exit leaves without changing the residence', async () => {
+            mockMismatch.mockResolvedValue({ picked: 'US', recognised: 'UA' })
+            await openSumsubOnPassport()
+            await screen.findByText(mismatchCopy)
+            fireEvent.click(screen.getByTestId('verify-id-exit'))
+            const drawer = within(screen.getByTestId('verify-id-exit-drawer'))
+            expect(drawer.getByText('You can pick up where you left off later. Your progress is saved.')).toBeVisible()
+            fireEvent.click(drawer.getByTestId('verify-id-exit-confirm'))
+            expect(mockExit).toHaveBeenCalledTimes(1)
+            expect(mockUpdateUser).not.toHaveBeenCalled()
+        })
+
         it('keeping the declared country goes back to the document choice', async () => {
             mockMismatch.mockResolvedValue({ picked: 'US', recognised: 'UA' })
             await openSumsubOnPassport()

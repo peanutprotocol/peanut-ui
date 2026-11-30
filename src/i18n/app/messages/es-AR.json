@@ -1570,6 +1570,7 @@
         "wrapper": {
             "troubleTitle": "¿Necesitás ayuda?",
             "exitForNowDescription": "Podés retomar donde lo dejaste más tarde. Tu progreso se guarda.",
+            "exitForNowUnsavedDescription": "Tus respuestas acá todavía no están guardadas.",
             "loadError": "No se pudo cargar la verificación. Revisá tu conexión e intentalo de nuevo."
         },
         "provideEmail": {

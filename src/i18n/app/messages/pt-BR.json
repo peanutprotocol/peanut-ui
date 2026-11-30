@@ -3478,6 +3478,7 @@
             "chatWithSupport": "Falar com o suporte",
             "exitForNowTitle": "Sair por enquanto?",
             "exitForNowDescription": "Você pode continuar de onde parou depois. Seu progresso está salvo.",
+            "exitForNowUnsavedDescription": "Suas respostas aqui ainda não estão salvas.",
             "exitAndLoseProgressTitle": "Sair e perder o progresso?",
             "exitAndLoseProgressDescription": "Se sair agora, você vai precisar refazer a verificação do documento do zero.",
             "exit": "Sair",

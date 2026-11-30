@@ -11,12 +11,15 @@ export function ExitForNowDrawer({
     onOpenChange,
     onExit,
     screenId,
+    progressSaved = true,
 }: {
     open: boolean
     onOpenChange: (open: boolean) => void
     onExit: () => void
     /** the analytics id of the screen; inside a question screen its provider gives it */
     screenId?: string
+    /** false where leaving drops this screen's answers (the setup prelude saves only at its end) */
+    progressSaved?: boolean
 }) {
     const tWrapper = useTranslations('kyc.wrapper')
     const tCommon = useTranslations('common')
@@ -32,7 +35,9 @@ export function ExitForNowDrawer({
             <DrawerContent>
                 <div className="flex flex-col gap-4 pb-4" data-testid="verify-id-exit-drawer">
                     <DrawerTitle>{tWrapper('exitForNowTitle')}</DrawerTitle>
-                    <p className="text-body-s text-foreground-secondary">{tWrapper('exitForNowDescription')}</p>
+                    <p className="text-body-s text-foreground-secondary">
+                        {tWrapper(progressSaved ? 'exitForNowDescription' : 'exitForNowUnsavedDescription')}
+                    </p>
                     <Button
                         shadowSize="4"
                         className="w-full"

@@ -9,7 +9,15 @@ import { useKycControl } from '../analytics'
 import { ExitForNowDrawer } from './ExitForNowDrawer'
 
 /** The page's own close, top right: it asks "Exit for now?", then leaves the flow. It never closes a drawer. */
-export function ExitButton({ onExit, screenId }: { onExit: () => void; screenId?: string }) {
+export function ExitButton({
+    onExit,
+    screenId,
+    progressSaved,
+}: {
+    onExit: () => void
+    screenId?: string
+    progressSaved?: boolean
+}) {
     const t = useTranslations('kyc.paperworkVerification')
     const controls = useKycControl(screenId)
     const [open, setOpen] = useState(false)
@@ -27,7 +35,13 @@ export function ExitButton({ onExit, screenId }: { onExit: () => void; screenId?
             >
                 <Icon name="cancel" size={20} />
             </Button>
-            <ExitForNowDrawer open={open} onOpenChange={setOpen} onExit={onExit} screenId={screenId} />
+            <ExitForNowDrawer
+                open={open}
+                onOpenChange={setOpen}
+                onExit={onExit}
+                screenId={screenId}
+                progressSaved={progressSaved}
+            />
         </>
     )
 }
