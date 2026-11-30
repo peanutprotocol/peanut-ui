@@ -2,7 +2,7 @@ jest.mock('@/components/0_Bruddle/Toast', () => ({ useToast: () => ({ error: jes
 import { serverFetch } from '@/utils/api-fetch'
 import { setAuthToken } from '@/utils/auth-token'
 import posthog from 'posthog-js'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -287,6 +287,17 @@ describe('feature re-verification candidate', () => {
             expect.any(String),
             expect.objectContaining({ kyc_flow: 'verify-once', verification_purpose: 'feature_reverification' })
         )
+    })
+
+    // Smoke test 30 Nov (TASK-25133): every question screen of the ID check has the close that leaves the flow.
+    it('a candidate question screen has the close; Exit in "Exit for now?" leaves without saving', async () => {
+        renderFlow('', { candidate, returnTo })
+        await screen.findByTestId('verify-pick-annualSalary')
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        expect(mockExit).toHaveBeenCalledTimes(1)
+        expect(mockSave).not.toHaveBeenCalled()
+        expect(mockReplace).not.toHaveBeenCalledWith(returnTo)
     })
 
     it('resumes pending, reuploads on RETRY, and returns only when the candidate passes', async () => {

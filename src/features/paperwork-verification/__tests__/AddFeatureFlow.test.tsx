@@ -1,6 +1,6 @@
 jest.mock('@/components/0_Bruddle/Toast', () => ({ useToast: () => ({ error: jest.fn() }) }))
 import { setAuthToken } from '@/utils/auth-token'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import type { PaperworkVerificationQuestions } from '@/app/actions/types/kyc-paperwork-verification.types'
 import {
@@ -514,6 +514,28 @@ describe('AddFeatureQuestions: the API asks for a step again', () => {
 })
 
 describe('AddFeatureFlow', () => {
+    // Smoke test 30 Nov (TASK-25133): every question screen of the ID check has the close that leaves the flow.
+    it('a later question screen has the close; Exit in "Exit for now?" leaves, the saved screen stays saved', async () => {
+        mockQuestions.mockResolvedValue(cardQuestions())
+        mockSave.mockResolvedValue({ kind: 'saved', next: 'phone' })
+        const onExit = jest.fn()
+        renderWithIntl(<AddFeatureFlow feature="card" onExit={onExit} />)
+        fireEvent.click(await screen.findByTestId('verify-continue'))
+        expect(await screen.findByTestId('verify-input-phone')).toBeInTheDocument()
+        // the picker screen saved on Continue, before the phone screen opened
+        const saves = mockSave.mock.calls.length
+        expect(saves).toBeGreaterThan(0)
+        // add-later shows no step dots: the close still takes the top bar's third column, the right corner
+        const close = screen.getByTestId('verify-id-exit')
+        expect(close.closest('[data-verify-top-bar]')?.children[2]).toContainElement(close)
+
+        fireEvent.click(close)
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        expect(onExit).toHaveBeenCalledTimes(1)
+        expect(mockSave).toHaveBeenCalledTimes(saves)
+        expect(mockSaveFeatures).not.toHaveBeenCalled()
+    })
+
     it('returns to the feature entry for ready without claiming onboarding is running', async () => {
         mockQuestions.mockResolvedValue({ ...cardQuestions(), steps: [] })
         mockSaveFeatures.mockResolvedValue({ kind: 'ready' })

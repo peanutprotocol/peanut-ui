@@ -250,6 +250,7 @@ function RestartSteps({
                     error={error}
                     frozenDocument={frozenDocument}
                     onBack={() => void stepper.back()}
+                    onExit={onExit}
                     onContinue={(document) => void replace(document)}
                 />
             )}
