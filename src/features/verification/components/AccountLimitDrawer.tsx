@@ -7,9 +7,9 @@ import { useTranslations } from 'next-intl'
 import type { AccountHolders } from '../accountsDrawerModel'
 
 /**
- * The "?" beside "My bank accounts", with no title: what the accounts are, that some are in the user's
- * name and others are held for them, which of the user's open accounts is which, then the limit. The
- * rows of the list carry none of this (Aleks, 30 Nov 2026: only the tooltip explains it).
+ * The "?" beside "My bank accounts", with no title: what the accounts are, which accounts of the list are
+ * in the user's name and which the provider holds for them, then the limit. The rows of the list carry
+ * none of this (Aleks, 30 Nov 2026: only the tooltip explains it, for every account, opened or not).
  */
 export function AccountLimitDrawer({
     open,
@@ -30,7 +30,6 @@ export function AccountLimitDrawer({
                 <div className="flex flex-col gap-4" data-testid="verification-limit-drawer">
                     <div className="flex flex-col gap-2 text-body-m text-foreground-primary">
                         <p>{t('myAccountsBody')}</p>
-                        <p>{t('holdersBody')}</p>
                         {(holders.user.length > 0 || holders.provider.length > 0) && (
                             <p className="flex flex-col" data-testid="verification-limit-holders">
                                 {holders.user.length > 0 && (

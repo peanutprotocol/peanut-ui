@@ -47,23 +47,26 @@ const main = (m: { mine: AccountRow[] }) => m.mine.filter((row) => MAIN.includes
 const rest = (m: { mine: AccountRow[] }) => m.mine.filter((row) => !MAIN.includes(row.currency))
 
 describe('accountsDrawerModel (spec 5.1)', () => {
-    it('says whose name each open account carries, and nothing about one not opened or not known', () => {
+    it("says whose name every account of the list carries: the account's own answer, else the provider's usual naming", () => {
         const named = (nameOnAccount: string, status = 'active') =>
             ({ status, matching: { nameOnAccount } }) as DepositAccountView
+        // nothing opened: USD, EUR, MXN and COP are in the user's name, GBP is held by the provider
+        expect(model({}).holders).toEqual({ user: ['USD', 'EUR', 'MXN', 'COP'], provider: ['GBP'] })
+
         const m = model({
             held: ['FASTER_PAYMENTS_GB', 'ACH_US', 'SEPA_EU', 'SPEI_MX'],
             accounts: {
                 ACH_US: named('user'),
                 SEPA_EU: named('unknown'),
                 FASTER_PAYMENTS_GB: named('provider'),
-                SPEI_MX: named('provider', 'revoked'),
+                SPEI_MX: named('provider'),
             },
             slotsHeld: 4,
             accountLimit: 4,
         })
-        // EUR's name is not known, MXN is closed, COP is not opened: none of them is listed
-        expect(m.holders).toEqual({ user: ['USD'], provider: ['GBP'] })
-        expect(model({}).holders).toEqual({ user: [], provider: [] })
+        // EUR's name is not known, so it keeps the usual naming; the MXN account says the provider holds it,
+        // and its own answer wins over the usual naming
+        expect(m.holders).toEqual({ user: ['USD', 'EUR', 'COP'], provider: ['GBP', 'MXN'] })
     })
 
     it('lists every bank currency under one heading, USD and EUR first', () => {

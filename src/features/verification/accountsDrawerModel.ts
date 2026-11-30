@@ -41,6 +41,16 @@ export interface AccountRow {
     postalStep?: boolean
 }
 
+/**
+ * The currencies whose account the provider holds for the user, in its own name; the accounts of every
+ * other currency carry their owner's name. A fact about the provider's product (mono design/design.md,
+ * the Accounts drawer, records how it was checked). The API states the name only once an account exists
+ * (`matching.nameOnAccount`), so the "?" uses this list for an account not opened yet and the account's
+ * own answer wherever the API gives one. Change it when the provider changes how it names a currency's
+ * accounts.
+ */
+const PROVIDER_NAMED_CURRENCIES: readonly string[] = ['GBP']
+
 export interface AccountHolders {
     user: string[]
     provider: string[]
@@ -55,9 +65,8 @@ export interface AccountsDrawerModel {
      */
     mine: AccountRow[]
     /**
-     * Whose name each open account carries, for the "?": the currencies in the user's name and those the
-     * provider holds for them. The API says it per account and only once the account exists, so an account
-     * not opened yet, or one whose name the API does not know, is in neither list.
+     * Whose name each account of the list carries, for the "?": the currencies in the user's name and those
+     * the provider holds for them. Every account of the list is in one of the two (Aleks, 30 Nov 2026).
      */
     holders: AccountHolders
     /** a transfer that asks for a step (a new ID document, for one) links to it, as an account does */
@@ -134,10 +143,6 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         return { corridor, currency, word, ...stepLink(word, entry) }
     })
     const heldCurrencies = new Set(heldRows.map((row) => row.currency))
-    const heldIn = (name: 'user' | 'provider') =>
-        heldRows
-            .filter((row) => row.word !== 'closed' && accounts[row.corridor]?.matching?.nameOnAccount === name)
-            .map((row) => row.currency)
 
     const unheld = (currency: string): AccountRow | null => {
         const corridor = corridorOf(currency)
@@ -178,11 +183,20 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const pixRoute = input.routes?.find((route) => route.operation === 'withdraw' && route.method === 'PIX_BR')
     const pixSend = livesInBrazil ? null : routeWord(pixRoute)
 
+    // the account's own answer first; the provider's usual naming where the API has none yet
+    const nameOn = (row: AccountRow): 'user' | 'provider' => {
+        const known = accounts[row.corridor]?.matching?.nameOnAccount
+        if (known === 'user' || known === 'provider') return known
+        return PROVIDER_NAMED_CURRENCIES.includes(row.currency) ? 'provider' : 'user'
+    }
     const words = mine.map((row) => row.word)
     return {
         word: accountsGroupWord(report, Object.fromEntries(heldRows.map((row) => [row.currency, row.word]))),
         mine,
-        holders: { user: heldIn('user'), provider: heldIn('provider') },
+        holders: {
+            user: mine.filter((row) => nameOn(row) === 'user').map((row) => row.currency),
+            provider: mine.filter((row) => nameOn(row) === 'provider').map((row) => row.currency),
+        },
         transfers,
         pixSend,
         otherWays: [...words, ...transfers.map((row) => row.word)].includes('not_approved'),
