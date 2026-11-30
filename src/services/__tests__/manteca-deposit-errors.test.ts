@@ -47,7 +47,13 @@ it('a dropped connection reaches the screen as the browser error', async () => {
 })
 
 it('a created order is the answer', async () => {
-    respond(200, { id: 'syn-1' })
+    // the fields the deposit details read; parseMantecaDeposit holds the rest of that contract
+    const order = {
+        id: 'syn-1',
+        details: { depositAddress: '0000003100000000000001', price: '1450.5', withdrawCostInAsset: '0.01' },
+        stages: { '1': { asset: 'ARS', thresholdAmount: '14505' }, '3': { amount: '10' } },
+    }
+    respond(200, order)
 
-    await expect(mantecaApi.deposit(params)).resolves.toEqual({ id: 'syn-1' })
+    await expect(mantecaApi.deposit(params)).resolves.toEqual(order)
 })
