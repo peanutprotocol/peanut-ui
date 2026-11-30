@@ -131,7 +131,7 @@ export function useBridgeOfframpFlow() {
     const { user, fetchUser } = useAuth()
     // A saved account named by id (`SAVED_ACCOUNT_PARAM`): the way back from adding money on another
     // page (TASK-25467), where the /withdraw-scoped context is gone. Never the account number.
-    const [accountParam] = useQueryState(SAVED_ACCOUNT_PARAM)
+    const [accountParam, setAccountParam] = useQueryState(SAVED_ACCOUNT_PARAM)
     const urlAccount = useSavedAccountParam({ get: () => accountParam })
     const urlBankAccount = urlAccount && urlAccount.type !== AccountType.MANTECA ? urlAccount : null
     const seededFromUrl = useRef(false)
@@ -712,6 +712,8 @@ export function useBridgeOfframpFlow() {
         executedAmountUsd,
         executedPayout,
         amountToWithdraw,
+        // the balance the gate and the submit check read (displayed total); the balance offer reads it too
+        spendableBalance: balance,
         // "Withdraw $<balance>" on a short balance (TASK-25467): a USD amount in place of the one asked
         setAmountUsd: (usd: string) => {
             void setUrlAmount(usd)
@@ -765,6 +767,8 @@ export function useBridgeOfframpFlow() {
                   setIsBankAccountNotUsable(false)
                   setError({ showError: false, errorMessage: '' })
                   setSelectedBankAccount(null)
+                  // the refused account the URL names must not hold the recovery redirect back
+                  void setAccountParam(null)
               }
             : undefined,
         // gate + modal surface

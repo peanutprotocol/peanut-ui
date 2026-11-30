@@ -103,6 +103,8 @@ const flow = (overrides: Record<string, unknown> = {}) => ({
     setReference: jest.fn(),
     handleCreateAndInitiateOfframp: onSubmit,
     setAmountUsd,
+    // the displayed total the gate reads; the live one (useWallet) is the same unless a test splits them
+    spendableBalance: usdc(64.1),
     usdSpeed: null,
     ...overrides,
 })
@@ -148,6 +150,20 @@ it('"Withdraw $<balance>" changes the amount to the balance and withdraws nothin
     expect(onSubmit).not.toHaveBeenCalled()
 })
 
+// Kush on ui#4341: the offer reads the balance the gate and the submit check read, never the live one
+it('"Withdraw $<balance>" offers the displayed balance the gate reads, while the live one differs mid-refetch', () => {
+    mockLiveUsd = 80
+    renderView()
+    expect(screen.getByRole('button', { name: 'Withdraw $64.10' })).toBeInTheDocument()
+})
+
+it('"Withdraw $<balance>" never offers more than the amount asked', () => {
+    // the gate still reads short from a render before the displayed total caught up
+    mockFlow = flow({ spendableBalance: usdc(150) })
+    renderView()
+    expect(screen.getByRole('button', { name: 'Withdraw $100' })).toBeInTheDocument()
+})
+
 it('Send → Bank names the secondary "Send $<balance>"', () => {
     mockFlow = flow({ fromSendFlow: true })
     renderView()
@@ -156,6 +172,7 @@ it('Send → Bank names the secondary "Send $<balance>"', () => {
 
 it('no secondary under the $1 minimum', () => {
     mockLiveUsd = 0.5
+    mockFlow = flow({ spendableBalance: usdc(0.5) })
     renderView()
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Add $99.50'])
 })

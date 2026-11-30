@@ -3048,7 +3048,11 @@ const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
         'Withdraw $10 to a US bank with $3.20 spendable: the error stays, "Add $6.80" leads and "Withdraw $3.20" follows; Add opens the add-money drawer on this step.',
         {},
         {
-            capture: { expectSelector: '[data-testid="withdraw-bank-add-money"]' },
+            // the buttons sit under the review's rows: scroll them in, so the shot shows both
+            capture: {
+                actions: [{ reveal: '[data-testid="withdraw-bank-add-money-spend-balance"]' }],
+                expectSelector: '[data-testid="withdraw-bank-add-money-spend-balance"]',
+            },
             views: [
                 {
                     id: 'withdraw-bank-add-money-methods',

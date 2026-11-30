@@ -625,6 +625,34 @@ describe('useBridgeOfframpFlow — context-loss recovery preserves the URL amoun
         expect(mockRouterReplace).not.toHaveBeenCalled()
     })
 
+    // Kush on ui#4341: "Add bank account again" must also drop the id, or the recovery waits on it forever
+    it('"Add bank account again" drops the URL account too, so the recovery sends the user to the form', async () => {
+        mockAccounts = [{ id: 'acct-1', type: 'us' }]
+        const urls: string[] = []
+        mockCreateOfframp.mockResolvedValue({
+            error: 'Account not usable',
+            code: 'BANK_ACCOUNT_NOT_USABLE',
+            status: 409,
+        })
+        const view = renderHook(() => useBridgeOfframpFlow(), {
+            wrapper: ({ children }: { children: React.ReactNode }) => (
+                <NuqsTestingAdapter
+                    searchParams={{ amount: '50', step: 'review', account: 'acct-1' }}
+                    onUrlUpdate={(e) => urls.push(e.queryString)}
+                >
+                    {children}
+                </NuqsTestingAdapter>
+            ),
+        })
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+        expect(view.result.current.onAddBankAccountAgain).toBeDefined()
+        act(() => view.result.current.onAddBankAccountAgain!())
+        expect(mockSetSelectedBankAccount).toHaveBeenCalledWith(null)
+        await waitFor(() => expect(urls.at(-1)).not.toContain('account='))
+    })
+
     it('an id that names no saved account recovers as before', () => {
         mockBankAccount = null
         renderFlow({ amount: '50', step: 'review', account: 'gone' })
