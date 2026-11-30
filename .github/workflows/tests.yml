@@ -1150,9 +1150,10 @@ jobs:
               uses: actions/cache@v4
               with:
                   path: .next/cache
+                  # Exact key only: a .next/cache restored from another commit crashed webpack's
+                  # WasmHash ("reading 'length'") on four PRs on 30 Nov 2026, and every dev build
+                  # saved the next bad cache. A cold build per commit is slower but cannot inherit one.
                   key: next-press-contract-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-                  restore-keys: |
-                      next-press-contract-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
             # The regression config starts `next start`, so the build has to
             # run first. NEXT_PUBLIC_VERCEL_ENV and NEXT_PUBLIC_BASE_URL are
@@ -1171,14 +1172,7 @@ jobs:
                   NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/scripts/next-font-google/mock.cjs
                   # The typecheck job already runs this check; see next.config.js.
                   NEXT_BUILD_SKIP_TYPECHECK: '1'
-              # A restored .next/cache from another commit can crash webpack's WasmHash
-              # ("reading 'length'"), which failed four PRs on 30 Nov 2026. Retry once cold.
-              run: |
-                  pnpm build || {
-                      echo "::warning::build failed with the restored .next/cache; retrying with a cold cache"
-                      rm -rf .next/cache
-                      pnpm build
-                  }
+              run: pnpm build
 
             - name: Run the press-physics spec
               run: npx playwright test e2e/flows/button-press-physics.spec.ts --config=playwright.regression.config.ts
