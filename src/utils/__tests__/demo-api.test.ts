@@ -11,6 +11,7 @@ import { parseResidenceRestrictionSets, setServerResidenceRestrictionSets } from
 import { DEMO_RESIDENCE_RESTRICTIONS } from '@/utils/demo-kyc'
 import { KYC_INTENTS_BY_COUNTRY } from '@/test-utils/kycIntents.fixture'
 import openapi from '@/types/api.openapi.json'
+import { parseUsdPayoutRailFees } from '@/services/usd-payout-rail-fees'
 
 // The web-safe test requires @/utils/demo → general.utils → app/actions/clients, whose
 // module-scope viem clients start 60s RPC-ranking timers (fallback rank) that keep the
@@ -421,6 +422,19 @@ describe('demoRespond — card application', () => {
 
         const after = await body('/rain/cards')
         expect(after.data.status).toEqual({ hasApplication: true, railStatus: 'PENDING' })
+    })
+})
+
+describe('demoRespond — USD payout fee table (PEANUT-UI-V2F)', () => {
+    it('answers a table the action accepts, offline included', async () => {
+        const res = await demoRespond('/bridge/offramp/rail-fees', { method: 'GET' }, { offline: true, strict: true })
+        expect(res.status).toBe(200)
+        const table = parseUsdPayoutRailFees(await res.json())
+        expect(table?.rails).toEqual([
+            { rail: 'ach', feeUsd: '0.00' },
+            { rail: 'ach_same_day', feeUsd: '0.00' },
+            { rail: 'wire', feeUsd: '20.00' },
+        ])
     })
 })
 
