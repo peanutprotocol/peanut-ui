@@ -8,7 +8,9 @@ import SupportDrawer from '@/components/Global/SupportDrawer'
 import { NavHeaderPresenceProvider } from '@/components/Global/Banner/navHeaderPresence'
 import { ShellBannerFallback } from '@/components/Global/Banner/ShellBannerFallback'
 import { useAuth } from '@/context/authContext'
+import { VerificationDrawerHost } from '@/features/verification/components/VerificationDrawerHost'
 import { twMerge } from '@/utils/tw'
+import { Suspense } from 'react'
 
 export default function PaymentLayoutWrapper({ children }: { children: React.ReactNode }) {
     const { user } = useAuth()
@@ -33,6 +35,13 @@ export default function PaymentLayoutWrapper({ children }: { children: React.Rea
                         <GuestLoginModal />
                         <SupportDrawer />
                         <QRScannerOverlay />
+                        {/* the drawers of the own profile's Activity rows; the app layout mounts its own host (TASK-25133).
+                            Suspense: nuqs reads useSearchParams. */}
+                        {isUserLoggedIn && (
+                            <Suspense fallback={null}>
+                                <VerificationDrawerHost />
+                            </Suspense>
+                        )}
                     </>
                 }
             >
