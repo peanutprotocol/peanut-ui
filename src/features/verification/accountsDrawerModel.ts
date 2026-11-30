@@ -30,6 +30,11 @@ export type AccountLink =
     | 'support'
     /** at the limit: the limit drawer, which offers support */
     | 'ask-support'
+    /**
+     * a held account that takes money: the row opens its bank details. Settings and the retired
+     * /profile/accounts land on this drawer, so it is where people look for them (Release 171 review round 2)
+     */
+    | 'details'
 
 export interface AccountRow {
     corridor: DepositCorridor
@@ -153,6 +158,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const { currency } = DEPOSIT_RAILS[corridor]
         const entry = entryOf(report, currency)
         const word = heldAccountWord(accounts[corridor]?.status ?? 'provisioning', entry)
+        if (word === 'available') return { corridor, currency, word, link: 'details' as const }
         return { corridor, currency, word, ...stepLink(word, entry) }
     })
     const heldCurrencies = new Set(heldRows.map((row) => row.currency))

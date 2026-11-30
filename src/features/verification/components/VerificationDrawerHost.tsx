@@ -46,6 +46,7 @@ import { CryptoDrawer } from './CryptoDrawer'
 import { QrPaymentsDrawer } from './QrPaymentsDrawer'
 
 const CLAIM_HREF = (corridor: string) => `/add-money?method=bank&step=claim&corridor=${corridor}`
+const DETAILS_HREF = (corridor: string) => `/add-money?method=bank&step=details&corridor=${corridor}`
 const ADD_MONEY_HREF = '/add-money'
 const CRYPTO_DEPOSIT_HREF = '/add-money/crypto'
 const LIMITS_HREF = '/limits'
@@ -233,6 +234,7 @@ function VerificationDrawers() {
                         }}
                         onLink={(link, row) => {
                             if (link === 'set-up') go(CLAIM_HREF(row.corridor))
+                            else if (link === 'details') go(DETAILS_HREF(row.corridor))
                             else if (link === 'hub') go(BANK_HUB_PATH)
                             else if (link === 'step') step(row.currency)
                             else support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)

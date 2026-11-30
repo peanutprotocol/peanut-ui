@@ -77,8 +77,8 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         const m = model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 })
         expect(m.word).toBe('available')
         expect(main(m).map((row) => [row.currency, row.word, row.link])).toEqual([
-            ['USD', 'available', undefined],
-            ['EUR', 'available', undefined],
+            ['USD', 'available', 'details'],
+            ['EUR', 'available', 'details'],
         ])
         expect(rest(m).map((row) => [row.currency, row.word, row.link])).toEqual([
             ['GBP', 'available', 'ask-support'],
@@ -90,7 +90,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
     it('below the limit: My bank accounts lists USD held and EUR to open with Set up', () => {
         const m = model({ ...holding('ACH_US'), accountLimit: 2 })
         expect(main(m)).toEqual([
-            { corridor: 'ACH_US', currency: 'USD', word: 'available' },
+            { corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'details' },
             { corridor: 'SEPA_EU', currency: 'EUR', word: 'available', link: 'set-up' },
         ])
         expect(rest(m).map((row) => [row.currency, row.word, row.link])).toEqual([
@@ -141,8 +141,8 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             ['EUR', 'not_set_up', 'ask-support'],
         ])
         expect(rest(m).map((row) => [row.currency, row.word, row.link])).toEqual([
-            ['GBP', 'available', undefined],
-            ['MXN', 'available', undefined],
+            ['GBP', 'available', 'details'],
+            ['MXN', 'available', 'details'],
             ['COP', 'not_set_up', 'ask-support'],
         ])
     })
@@ -357,4 +357,21 @@ describe('accountsDrawerModel: a wait of over a week', () => {
         expect(model({ now: NOW, report: report({ USD: e('on', { since: daysAgo(30) }) }) }).lateWait).toBe(false)
         expect(model({ now: NOW, report: report({ USD: e('setting_up') }) }).lateWait).toBe(false)
     })
+})
+
+// Release 171 review round 2 (finding 6): Settings and /profile/accounts land here, so a held account opens its details
+it('a held account that takes money opens its details; one still getting ready or closed does not', () => {
+    const m = model({
+        held: ['ACH_US', 'SEPA_EU', 'SPEI_MX'],
+        accounts: {
+            ACH_US: active,
+            SEPA_EU: { status: 'provisioning' } as DepositAccountView,
+            SPEI_MX: { status: 'revoked' } as DepositAccountView,
+        },
+        slotsHeld: 3,
+        accountLimit: 4,
+    })
+    expect(m.mine.filter((row) => row.link === 'details').map((row) => row.currency)).toEqual(['USD'])
+    expect(m.mine.find((row) => row.currency === 'EUR')).toMatchObject({ word: 'getting_ready' })
+    expect(m.mine.find((row) => row.currency === 'MXN')).toMatchObject({ word: 'closed', link: 'support' })
 })

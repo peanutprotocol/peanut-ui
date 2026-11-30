@@ -1,5 +1,6 @@
 /**
- * The Accounts drawer, rendered: a wait of over a week offers support (Release 171 review round 2, finding 5).
+ * The Accounts drawer, rendered (Release 171 review round 2): a wait of over a week offers support (finding 5),
+ * and an Available account opens its bank details (finding 6).
  */
 import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -51,5 +52,20 @@ describe('a wait of over a week', () => {
         fireEvent.click(screen.getByText(messages.verification.late.messageUs))
         expect(onLateWait).toHaveBeenCalled()
         expect(onContactSupport).not.toHaveBeenCalled()
+    })
+})
+
+describe('an Available account', () => {
+    it('opens its bank details on a tap of the row, with no link of its own', () => {
+        const available: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'details' }
+        const { onLink } = renderDrawer(model([available]))
+        expect(screen.queryByTestId('verification-account-link-USD')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: /USD account/ }))
+        expect(onLink).toHaveBeenCalledWith('details', available)
+    })
+
+    it('a row that is still getting ready does not open', () => {
+        renderDrawer(model([GETTING_READY]))
+        expect(screen.queryByRole('button', { name: /USD account/ })).toBeNull()
     })
 })
