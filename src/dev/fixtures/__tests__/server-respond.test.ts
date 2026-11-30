@@ -2,15 +2,22 @@
  * @jest-environment node
  */
 // node, not jsdom: the server has no window, and these answers come from the Next server.
-import { fixtureServerRespond } from '@/dev/fixtures/server-respond'
+import { fixtureHistoryEntry, fixtureServerRespond } from '@/dev/fixtures/server-respond'
+
+const mockFixtureCookie = jest.fn<string | undefined, []>()
+jest.mock('next/headers', () => ({
+    cookies: async () => ({ get: () => (mockFixtureCookie() ? { value: mockFixtureCookie() } : undefined) }),
+}))
 
 const FIXTURE_SESSION = { headers: { Authorization: 'Bearer fixture' } }
 
 async function answer(path: string, options?: RequestInit) {
-    const response = fixtureServerRespond(path, options)
+    const response = await fixtureServerRespond(path, options)
     if (!response) return null
     return { status: response.status, body: await response.json() }
 }
+
+beforeEach(() => mockFixtureCookie.mockReturnValue(undefined))
 
 describe('fixtureServerRespond', () => {
     it('answers a fixture history id from the registry, as the receipt pdf route asks for it', async () => {
@@ -23,10 +30,14 @@ describe('fixtureServerRespond', () => {
         })
     })
 
-    it('merges a partial fixture entry onto the demo entry, as the tab does', async () => {
-        const result = await answer('/history/fixture-pix-send?kind=OFFRAMP')
-        expect(result?.status).toBe(200)
-        expect(result?.body).toMatchObject({ uuid: 'fixture-pix-send' })
+    it("answers the requesting tab's fixture when several fixtures share the id", async () => {
+        mockFixtureCookie.mockReturnValue('pix-receipt-send-returned')
+        expect((await answer('/history/fixture-pix-send?kind=OFFRAMP'))?.body).toMatchObject({
+            uuid: 'fixture-pix-send',
+            status: 'REFUNDED',
+        })
+        mockFixtureCookie.mockReturnValue('pix-receipt-send')
+        expect((await answer('/history/fixture-pix-send?kind=OFFRAMP'))?.body).toMatchObject({ status: 'COMPLETED' })
     })
 
     it('answers an id that a fixture only lists in its history', async () => {
@@ -40,11 +51,21 @@ describe('fixtureServerRespond', () => {
         expect(await answer('/history/not-a-fixture?kind=SEND', FIXTURE_SESSION)).toMatchObject({ status: 401 })
     })
 
-    it('leaves real calls to the API', () => {
+    it('leaves real calls to the API', async () => {
         expect(
-            fixtureServerRespond('/history/not-a-fixture?kind=SEND', { headers: { Authorization: 'Bearer real' } })
+            await fixtureServerRespond('/history/not-a-fixture?kind=SEND', {
+                headers: { Authorization: 'Bearer real' },
+            })
         ).toBeNull()
-        expect(fixtureServerRespond('/users/me')).toBeNull()
-        expect(fixtureServerRespond('/history/fixture-pix-send', { method: 'POST' })).toBeNull()
+        expect(await fixtureServerRespond('/users/me')).toBeNull()
+        expect(await fixtureServerRespond('/history/fixture-pix-send', { method: 'POST' })).toBeNull()
+    })
+})
+
+describe('fixtureHistoryEntry', () => {
+    it('falls back to the first fixture that has the id when the named one does not', () => {
+        expect(fixtureHistoryEntry('fixture-expired-ars-deposit', 'pix-receipt-send')).toMatchObject({
+            uuid: 'fixture-expired-ars-deposit',
+        })
     })
 })
