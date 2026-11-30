@@ -59,13 +59,24 @@ describe('manteca withdraw transport failures', () => {
         await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).rejects.toBeInstanceOf(SyntaxError)
     })
 
-    it.each(['ServiceUnavailableError', 'ConnectionTimeoutError'])(
+    it.each(['ServiceUnavailableError', 'ConnectionTimeoutError', 'MutationResponseTimeoutError', 'AbortError'])(
         'rethrows %s from the lock-rate call so the page can triage it',
         async (name) => {
             mockServerFetch.mockRejectedValue(transportError(name))
             await expect(mantecaApi.initiateWithdraw(initBody)).rejects.toMatchObject({ name })
         }
     )
+
+    it('rethrows SyntaxError on a non-JSON gateway page from the lock-rate call, never its raw text', async () => {
+        mockServerFetch.mockResolvedValue({
+            ok: false,
+            status: 504,
+            json: async () => {
+                throw new SyntaxError('Unexpected token < in JSON')
+            },
+        } as unknown as Response)
+        await expect(mantecaApi.initiateWithdraw(initBody)).rejects.toBeInstanceOf(SyntaxError)
+    })
 
     it('rethrows a native WebView fetch rejection, the Android failure shape', async () => {
         mockServerFetch.mockRejectedValue(new TypeError('Load failed'))
