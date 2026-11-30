@@ -30,6 +30,8 @@ import RateUnavailable from '@/components/Global/RateUnavailable'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
 import { UsdPayoutSpeedChoice } from '@/features/withdraw/components/UsdPayoutSpeedChoice'
 import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '@/features/withdraw/usd-payout-speed'
+import type { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
+import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 
 /** What the Arrives row says for each USD speed. */
 const USD_ARRIVAL_KEY = {
@@ -78,6 +80,11 @@ interface WithdrawBankReviewViewProps {
         feeUsd: string
         receivedUsd: string
     } | null
+    /** A short balance adds the gap here (TASK-25467); the drawer and the "on its way" note come with it. */
+    addMoney: ReturnType<typeof useAddMoneyAction>
+    /** "Withdraw $<balance>": the balance it offers, undefined to hide it */
+    spendBalanceUsd?: number
+    onSpendBalance: (usd: number) => void
 }
 
 /** Review step of the Bridge bank withdraw — dumb view, logic in useBridgeOfframpFlow. */
@@ -103,6 +110,9 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     onAddBankAccountAgain,
     usdSpeed,
     providerId,
+    addMoney,
+    spendBalanceUsd,
+    onSpendBalance,
 }) => {
     // a half-typed reference is not an error yet — name the problem on blur
     const [referenceTouched, setReferenceTouched] = useState(false)
@@ -317,26 +327,36 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     {tCommon('retry')}
                 </Button>
             ) : (
-                <Button
-                    icon="arrow-up"
-                    loading={isLoading}
-                    iconSize={12}
-                    shadowSize="4"
-                    onClick={onSubmit}
-                    disabled={
-                        isLoading || !bankAccount || !!balanceErrorMessage || !isSubmitReady || !!referenceProblem
-                    }
-                    className="w-full"
+                <WithdrawAddMoneyActions
+                    short={!!balanceErrorMessage}
+                    addMoney={addMoney}
+                    balanceUsd={spendBalanceUsd}
+                    onSpendBalance={onSpendBalance}
+                    fromSendFlow={fromSendFlow}
+                    testId="withdraw-bank-add-money"
                 >
-                    {tNav(fromSendFlow ? 'send' : 'withdraw')}
-                </Button>
+                    <Button
+                        icon="arrow-up"
+                        loading={isLoading}
+                        iconSize={12}
+                        shadowSize="4"
+                        onClick={onSubmit}
+                        disabled={
+                            isLoading || !bankAccount || !!balanceErrorMessage || !isSubmitReady || !!referenceProblem
+                        }
+                        className="w-full"
+                    >
+                        {tNav(fromSendFlow ? 'send' : 'withdraw')}
+                    </Button>
+                </WithdrawAddMoneyActions>
             )}
             {error.showError && (
                 <Callout priority="error">
                     <CooldownErrorText message={error.errorMessage} />
                 </Callout>
             )}
-            {balanceErrorMessage && <Callout priority="error">{balanceErrorMessage}</Callout>}
+            {/* a bank transfer on its way replaces the low-balance error with its note */}
+            {balanceErrorMessage && !addMoney.bankSent && <Callout priority="error">{balanceErrorMessage}</Callout>}
         </div>
     )
 }

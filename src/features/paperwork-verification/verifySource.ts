@@ -12,6 +12,8 @@ export type VerifySource =
     | 'card'
     | 'send'
     | 'send_link'
+    | 'withdraw_bank'
+    | 'withdraw_pix'
     | 'withdraw'
     | 'withdraw_crypto'
     | 'qr_pay'

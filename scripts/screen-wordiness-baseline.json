@@ -20,7 +20,7 @@
         "app/(mobile-ui)/withdraw/[country]/bank/page.tsx": 217,
         "app/(mobile-ui)/withdraw/[country]/page.tsx": 425,
         "app/(mobile-ui)/withdraw/crypto/page.tsx": 138,
-        "app/(mobile-ui)/withdraw/manteca/page.tsx": 568,
+        "app/(mobile-ui)/withdraw/manteca/page.tsx": 632,
         "app/(mobile-ui)/withdraw/pix/page.tsx": 159,
         "app/[...recipient]/page.tsx": 177,
         "app/invite/page.tsx": 98,
@@ -96,7 +96,7 @@
         "features/withdraw/views/ConfirmWithdrawView.tsx": 199,
         "features/withdraw/views/ScannedDestinationPayView.tsx": 121,
         "features/withdraw/views/WithdrawAmountView.tsx": 138,
-        "features/withdraw/views/WithdrawBankReviewView.tsx": 177,
+        "features/withdraw/views/WithdrawBankReviewView.tsx": 241,
         "features/withdraw/views/WithdrawMethodView.tsx": 99
     }
 }

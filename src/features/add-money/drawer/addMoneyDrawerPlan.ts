@@ -23,6 +23,14 @@ export function addMoneyGapUsd(targetUsd: number, spendableUsd: number | undefin
 }
 
 /**
+ * The balance to ask for when the dollars that leave are today's estimate (a payout in another currency, a
+ * fee): the estimate plus 1%, rounded UP to the cent, so a rate that moves a little still fits (Kush, TASK-25467).
+ */
+export function estimatedTargetUsd(estimateUsd: number): number {
+    return Math.ceil(Math.round(estimateUsd * 1.01 * 1e6) / 1e4) / 100
+}
+
+/**
  * The amount a crypto deposit asks for. Rhino never bridges a deposit below the network's runtime
  * minimum, and the money would strand uncredited, so a smaller gap asks for the minimum; the extra
  * stays in the balance.

@@ -1,5 +1,5 @@
 import { CARD_FUNDING_RETURN_TO, CARD_MIN_BALANCE_USD } from '@/features/card/cardAddMoney'
-import { addMoneyGapUsd, bankPageHref, cryptoAskUsd, drawerBankPlan } from '../addMoneyDrawerPlan'
+import { addMoneyGapUsd, bankPageHref, cryptoAskUsd, drawerBankPlan, estimatedTargetUsd } from '../addMoneyDrawerPlan'
 import type { GateState } from '@/utils/capability-gate'
 import type { AddMoneyPickerMethod } from '@/features/add-money/addMoneyMethods'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
@@ -30,6 +30,17 @@ describe('addMoneyGapUsd', () => {
         expect(cardGapUsd(10)).toBe(0)
         expect(cardGapUsd(25)).toBe(0)
         expect(cardGapUsd(undefined)).toBeUndefined()
+    })
+})
+
+// TASK-25467: a payout in another currency asks for today's estimate plus 1%
+describe('estimatedTargetUsd', () => {
+    it('adds 1% and rounds up to the cent', () => {
+        expect(estimatedTargetUsd(100)).toBe(101)
+        expect(estimatedTargetUsd(54.3)).toBe(54.85)
+        // 10.1001 would read $10.10 rounded down and leave the user short
+        expect(estimatedTargetUsd(10.0001)).toBe(10.11)
+        expect(estimatedTargetUsd(0)).toBe(0)
     })
 })
 
