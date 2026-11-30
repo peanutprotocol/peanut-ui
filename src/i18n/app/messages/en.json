@@ -731,8 +731,7 @@
             "underReview": "Income verification received. Our team is reviewing your limit."
         },
         "increase": {
-            "cta": "Increase limits",
-            "submitted": "Document sent for review."
+            "cta": "Increase limits"
         },
         "needHigherLimits": "Need higher limits? Contact support.",
         "warningCard": {

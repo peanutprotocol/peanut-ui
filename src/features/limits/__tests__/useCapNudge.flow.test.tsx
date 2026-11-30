@@ -1,7 +1,8 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
 /**
- * CapNudgeCard — the limits-page surface for the Manteca cap-nudge.
+ * The Manteca cap-nudge flow (`useCapNudge` with `CapNudgeNotice`), as Manteca's info drawer in "Providers
+ * and limits" shows it. These tests came from CapNudgeCard, the old limits page's surface, unchanged.
  *
  * The nudge travelled from the backend to `railVerdict` and stopped there: no
  * component read it, so a capped AR user had no in-app route to a limit raise
@@ -15,8 +16,20 @@ import { act, screen, fireEvent, waitFor } from '@testing-library/react'
 import { renderWithIntl as render } from '@/test-utils/intl'
 import type { NextAction, RailCapability } from '@/types/capabilities'
 import posthog from 'posthog-js'
-import CapNudgeCard from '../CapNudgeCard'
-import { CapNudgeCtaContext } from '../../cap-nudge-cta-context'
+import CapNudgeNotice from '../components/CapNudgeNotice'
+import { useCapNudge } from '../useCapNudge'
+
+/** The notice and the SDK of one flow, as the verification host renders them. */
+function CapNudgeCard() {
+    const flow = useCapNudge()
+    if (!flow.nudge) return null
+    return (
+        <>
+            <CapNudgeNotice flow={flow} onVerify={() => void flow.start()} />
+            {flow.sdk}
+        </>
+    )
+}
 
 let mockRails: RailCapability[] = []
 let mockNextActions: NextAction[] = []
@@ -383,43 +396,5 @@ describe('CapNudgeCard', () => {
         mockNextActions = [reviewAction, raiseAction]
         render(<CapNudgeCard />)
         expect(screen.getByRole('button', { name: /verify income/i })).toBeInTheDocument()
-    })
-
-    describe('tells the limits page whether its CTA is on screen', () => {
-        const renderReporting = () => {
-            const report = jest.fn()
-            const view = render(
-                <CapNudgeCtaContext.Provider value={report}>
-                    <CapNudgeCard />
-                </CapNudgeCtaContext.Provider>
-            )
-            return { report, ...view }
-        }
-
-        test('reports the raise CTA, and withdraws it on unmount', () => {
-            mockRails = [mantecaRail({ hintActions: ['sumsub:source_of_funds'] })]
-            mockNextActions = [raiseAction]
-            const { report, unmount } = renderReporting()
-            expect(report).toHaveBeenLastCalledWith(true)
-            unmount()
-            expect(report).toHaveBeenLastCalledWith(false)
-        })
-
-        test('the review state reports no CTA', () => {
-            mockRails = [mantecaRail({ hintActions: ['manteca:limit-review'] })]
-            mockNextActions = [reviewAction]
-            const { report } = renderReporting()
-            expect(report).toHaveBeenLastCalledWith(false)
-            expect(report).not.toHaveBeenCalledWith(true)
-        })
-
-        test('a submitted document withdraws the CTA', async () => {
-            mockRails = [mantecaRail({ hintActions: ['sumsub:source_of_funds'] })]
-            mockNextActions = [raiseAction]
-            const { report } = renderReporting()
-            fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
-            fireEvent.click(await screen.findByText('submit-document'))
-            await waitFor(() => expect(report).toHaveBeenLastCalledWith(false))
-        })
     })
 })

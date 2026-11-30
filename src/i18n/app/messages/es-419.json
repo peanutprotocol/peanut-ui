@@ -731,8 +731,7 @@
             "underReview": "Recibimos la verificación de tus ingresos: nuestro equipo está revisando tu límite."
         },
         "increase": {
-            "cta": "Aumentar límites",
-            "submitted": "Documento enviado a revisión."
+            "cta": "Aumentar límites"
         },
         "needHigherLimits": "¿Necesitas límites más altos? Contacta soporte.",
         "warningCard": {
