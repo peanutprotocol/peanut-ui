@@ -7,6 +7,7 @@ import React, { type ReactNode } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { IntlWrapper } from '@/test-utils/intl'
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import type { TRequestResponse } from '@/services/services.types'
 
 const mockGet = jest.fn()
@@ -33,6 +34,9 @@ jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: (
 jest.mock('@/components/User/UserCard', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/SupportCTA', () => ({ __esModule: true, default: () => null }))
 jest.mock('../../components/RequestPotActionList', () => ({ RequestPotActionList: () => null }))
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: () => ({ gapUsd: undefined, openAddMoney: jest.fn(), drawer: null }),
+}))
 
 import { ContributePotFlowProvider, useContributePotFlowContext } from '../../ContributePotFlowContext'
 import { ContributePotInputView } from '../ContributePotInputView'
@@ -68,11 +72,14 @@ function Screens() {
 
 const renderFlow = () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const Nuqs = withNuqsTestingAdapter({ hasMemory: true })
     const wrapper = ({ children }: { children: ReactNode }) => (
         <IntlWrapper>
-            <QueryClientProvider client={client}>
-                <ContributePotFlowProvider initialRequest={request}>{children}</ContributePotFlowProvider>
-            </QueryClientProvider>
+            <Nuqs>
+                <QueryClientProvider client={client}>
+                    <ContributePotFlowProvider initialRequest={request}>{children}</ContributePotFlowProvider>
+                </QueryClientProvider>
+            </Nuqs>
         </IntlWrapper>
     )
     return render(<Screens />, { wrapper })

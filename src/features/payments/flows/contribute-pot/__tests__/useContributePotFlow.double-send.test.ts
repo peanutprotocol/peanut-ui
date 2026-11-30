@@ -30,6 +30,7 @@ const resetCtx = () =>
         setCharge: jest.fn(),
         setPayment: jest.fn(),
         setTxHash: jest.fn(),
+        setAmount: jest.fn(),
         setIsSuccess: jest.fn(),
         setCurrentView: jest.fn(),
         refetchRequestPot: jest.fn(),
@@ -169,6 +170,8 @@ it('trace 2: a send failure after the broadcast goes to recovery, with no second
     await advance(10_000, done)
     expect(mockRecordPayment).toHaveBeenCalledWith(expect.objectContaining({ txHash: '0xfound' }))
     expect(ctx.setIsSuccess).toHaveBeenLastCalledWith(true)
+    // the paid amount leaves the URL (TASK-25467)
+    expect(ctx.setAmount).toHaveBeenCalledWith('')
     expect(mockSendMoney).toHaveBeenCalledTimes(1)
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
 })
