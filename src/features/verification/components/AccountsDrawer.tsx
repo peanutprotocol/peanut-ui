@@ -34,6 +34,7 @@ export function AccountsDrawer({
     onOtherWays,
     onLimits,
     onContactSupport,
+    onLateWait,
 }: {
     open: boolean
     onClose: () => void
@@ -44,6 +45,8 @@ export function AccountsDrawer({
     onOtherWays: () => void
     onLimits: () => void
     onContactSupport: () => void
+    /** a wait of over a week: support chases it */
+    onLateWait: () => void
 }) {
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
@@ -145,7 +148,13 @@ export function AccountsDrawer({
                             ),
                         ])}
 
+                    {model.lateWait && (
+                        <p className="text-body-m text-foreground-primary">{tRoot('verification.late.body')}</p>
+                    )}
                     <div className="flex flex-col items-start gap-1">
+                        {model.lateWait && (
+                            <LinkButton onClick={onLateWait}>{tRoot('verification.late.messageUs')}</LinkButton>
+                        )}
                         {model.otherWays && <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>}
                         <LinkButton onClick={() => setNested('providers')}>{t('providersAndLimits')}</LinkButton>
                     </div>

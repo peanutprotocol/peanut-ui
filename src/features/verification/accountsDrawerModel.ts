@@ -17,6 +17,7 @@ import { withheldStillOpens } from '@/features/deposit-accounts/hubRows'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
+import { waitIsLate } from './waitIsLate'
 
 /** What the link beside a row does. */
 export type AccountLink =
@@ -80,6 +81,11 @@ export interface AccountsDrawerModel {
     pixSend: StatusWord | null
     /** a row reads Not approved: the drawer offers the other ways to add money */
     otherWays: boolean
+    /**
+     * A row has waited (Getting ready, Under review) for over a week: the drawer says so once and offers
+     * support, as the one-account drawer does (`waitIsLate`)
+     */
+    lateWait: boolean
 }
 
 export interface AccountsDrawerInput {
@@ -96,6 +102,8 @@ export interface AccountsDrawerInput {
     routes?: readonly CapabilityRoute[]
     /** the identity check is not passed: nothing opens yet, so no row offers to */
     locked: boolean
+    /** the clock a wait is late against; tests pin it */
+    now?: number
 }
 
 const CORRIDOR_OF: Readonly<Record<string, DepositCorridor>> = Object.fromEntries(
@@ -197,6 +205,10 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         return PROVIDER_NAMED_CURRENCIES.includes(row.currency) ? 'provider' : 'user'
     }
     const words = mine.map((row) => row.word)
+    // the wait's `since` is the currency's entry, as the one-account drawer reads it
+    const late = (row: Pick<AccountRow, 'currency' | 'word'>) =>
+        (row.word === 'getting_ready' || row.word === 'under_review') &&
+        waitIsLate(entryOf(report, row.currency).since, input.now)
     return {
         word: accountsGroupWord(report, Object.fromEntries(heldRows.map((row) => [row.currency, row.word]))),
         mine,
@@ -208,5 +220,6 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         arsPay,
         pixSend,
         otherWays: [...words, ...transfers.map((row) => row.word)].includes('not_approved'),
+        lateWait: [...mine, ...transfers].some(late),
     }
 }

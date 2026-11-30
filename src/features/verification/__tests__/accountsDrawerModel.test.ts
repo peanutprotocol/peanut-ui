@@ -319,3 +319,42 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(m.transfers).toEqual([])
     })
 })
+
+// Release 171 review round 2 (finding 5): a wait of over a week escalates here too, as the one-account drawer does
+describe('accountsDrawerModel: a wait of over a week', () => {
+    const NOW = Date.parse('2026-11-30T12:00:00Z')
+    const daysAgo = (days: number) => new Date(NOW - days * 24 * 60 * 60 * 1000).toISOString()
+    const waiting = (days: number, more: Partial<FeatureReportEntry> = {}) =>
+        e('setting_up', { since: daysAgo(days), ...more })
+
+    it('a held account getting ready for 8 days is late; for 6 days it is not', () => {
+        const held = (days: number) =>
+            model({
+                now: NOW,
+                report: report({ USD: waiting(days) }),
+                held: ['ACH_US'],
+                accounts: { ACH_US: { status: 'provisioning' } as DepositAccountView },
+                slotsHeld: 1,
+            })
+        expect(held(8).mine[0]).toMatchObject({ currency: 'USD', word: 'getting_ready' })
+        expect(held(8).lateWait).toBe(true)
+        expect(held(6).lateWait).toBe(false)
+    })
+
+    it('an account under review for 8 days is late', () => {
+        const m = model({ now: NOW, report: report({ EUR: waiting(8, { inReview: true }) }) })
+        expect(main(m)[1]).toMatchObject({ currency: 'EUR', word: 'under_review' })
+        expect(m.lateWait).toBe(true)
+    })
+
+    it('a transfer getting ready for 8 days is late', () => {
+        const m = model({ now: NOW, report: report({}, { ARS: waiting(8) }), residenceIso2s: ['AR'] })
+        expect(m.transfers[0]).toMatchObject({ currency: 'ARS', word: 'getting_ready' })
+        expect(m.lateWait).toBe(true)
+    })
+
+    it('an old since on a row that does not wait, or a wait with no since, is never late', () => {
+        expect(model({ now: NOW, report: report({ USD: e('on', { since: daysAgo(30) }) }) }).lateWait).toBe(false)
+        expect(model({ now: NOW, report: report({ USD: e('setting_up') }) }).lateWait).toBe(false)
+    })
+})

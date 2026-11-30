@@ -79,7 +79,7 @@ function VerificationDrawers() {
     const router = useRouter()
     const { openSupportWithMessage } = useModalsContext()
     const { capabilities } = useCapabilities()
-    const { isTerminalFailure } = useIdentityVerification()
+    const { identity, isTerminalFailure } = useIdentityVerification()
     const { identityVerified: isVerified } = useVerification()
     const residenceIso2s = useResidenceIso2s()
     const { model: accountsModel, deposit } = useAccountsDrawerModel(drawer === 'accounts' || drawer === 'account')
@@ -127,8 +127,11 @@ function VerificationDrawers() {
             onClose={close}
             title={lockedTitle(what)}
             documentsRefused={isTerminalFailure}
-            onContactSupport={() => support('documents not accepted')}
+            onContactSupport={() =>
+                support(isTerminalFailure ? 'documents not accepted' : 'ID check in review for over a week')
+            }
             idCheck={idCheck.gate}
+            submittedAt={identity.submittedAt}
             // the start navigates: it waits for the drawer's own URL write, as `go` does
             onIdCheck={() => void close().then(idCheck.open)}
         />
@@ -164,8 +167,11 @@ function VerificationDrawers() {
                         onClose={close}
                         word={word}
                         providerId={entryProviderId(report.card, { feature: 'card' })}
+                        since={report.card.since}
                         onLimits={() => go(LIMITS_HREF)}
-                        onContactSupport={() => support('card not approved')}
+                        onContactSupport={() =>
+                            support(word === 'not_approved' ? 'card not approved' : 'card waiting for over a week')
+                        }
                     />
                 )
             }
@@ -234,6 +240,7 @@ function VerificationDrawers() {
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onLimits={() => go(LIMITS_HREF)}
                         onContactSupport={() => support('more accounts')}
+                        onLateWait={() => support('account waiting for over a week')}
                     />
                 )
             }

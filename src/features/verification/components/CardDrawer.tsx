@@ -8,6 +8,7 @@ import { ProviderRow } from '@/components/Provider/ProviderRow'
 import type { StatusWord } from '@/features/kyc-features/report'
 import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
+import { waitIsLate } from '../waitIsLate'
 import { DrawerStatusHeader } from './DrawerStatusHeader'
 
 /** The Peanut Card (spec 5.2): what it does, or the card issuer's review or refusal. */
@@ -16,6 +17,7 @@ export function CardDrawer({
     onClose,
     word,
     providerId,
+    since,
     onLimits,
     onContactSupport,
 }: {
@@ -23,6 +25,8 @@ export function CardDrawer({
     onClose: () => void
     word: StatusWord | null
     providerId: ProviderId
+    /** the card entry's `since`: when the wait last changed; a week without change offers support */
+    since?: string
     onLimits: () => void
     onContactSupport: () => void
 }) {
@@ -31,14 +35,19 @@ export function CardDrawer({
     const tCommon = useTranslations('common')
     const refused = word === 'not_approved'
     const waiting = word === 'under_review' || word === 'getting_ready'
-    // only a review names the card issuer; while the card gets ready it reads as the accounts do (design.md)
+    // a week without change reads late and offers support, in the account drawers' words (Release 171 review)
+    const late = waiting && waitIsLate(since)
+    // only a review names the card issuer; while the card gets ready, or once a wait is late, it reads as the
+    // accounts do (design.md)
     const body = refused
         ? t('cardRefused')
-        : word === 'under_review'
-          ? t('cardReviewing')
-          : word === 'getting_ready'
-            ? `${t('settingUp')} ${t('nothingToDo')}`
-            : t('cardBody')
+        : late
+          ? `${t(word === 'under_review' ? 'reviewing' : 'settingUp')} ${tRoot('verification.late.body')}`
+          : word === 'under_review'
+            ? t('cardReviewing')
+            : word === 'getting_ready'
+              ? `${t('settingUp')} ${t('nothingToDo')}`
+              : t('cardBody')
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent className="py-4">
@@ -51,6 +60,11 @@ export function CardDrawer({
                     {!refused && !waiting && (
                         <div>
                             <LinkButton onClick={onLimits}>{t('limits')}</LinkButton>
+                        </div>
+                    )}
+                    {late && (
+                        <div>
+                            <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
                         </div>
                     )}
                     {refused ? (
