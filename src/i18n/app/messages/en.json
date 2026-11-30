@@ -4138,6 +4138,7 @@
             "tax": {
                 "title": {
                     "ssn": "What’s your Social Security number?",
+                    "cpf": "What’s your CPF?",
                     "other": "What’s your tax number?"
                 },
                 "description": {

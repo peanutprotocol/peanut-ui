@@ -58,16 +58,21 @@ const FORM_ERROR_KEYS: Record<AnswerFormError, string> = {
 export const phonePartner = (steps: PaperworkVerificationStep[]): 'card' | 'local' =>
     steps.find((s) => s.id === 'phone')?.features.includes('card') ? 'card' : 'local'
 
-function useStepHeading(step: PaperworkVerificationStep) {
+function useStepHeading(
+    step: PaperworkVerificationStep
+): { title: string; description: string; namesTaxId?: boolean } | null {
     const t = useTranslations('kyc.paperworkVerification')
     if (step.fields.some(isSentenceField)) return null
     if (step.id === 'phone')
         return { title: t('titles.phone'), description: t(`descriptions.phone.${phonePartner([step])}`) }
     if (step.id === 'tax') {
-        const ssn = step.fields.find((f) => f.kind === 'taxId')?.format === 'ssn'
+        const format = step.fields.find((f) => f.kind === 'taxId')?.format
+        const kind = format === 'ssn' || format === 'cpf' ? format : 'other'
         return {
-            title: t(ssn ? 'tax.title.ssn' : 'tax.title.other'),
-            description: t(ssn ? 'tax.description.ssn' : 'tax.description.other'),
+            title: t(`tax.title.${kind}`),
+            description: t(kind === 'ssn' ? 'tax.description.ssn' : 'tax.description.other'),
+            // "What's your CPF?" above a field labelled "CPF" says it twice (smoke test, 30 Nov)
+            namesTaxId: kind === 'cpf',
         }
     }
     // after a name mismatch the step asks the name too; an irregular CPF asks only the CPF
@@ -480,6 +485,7 @@ export function QuestionStepScreen({
                             sentenceSize={compact ? 's' : 'm'}
                             sentencesAsHeading={!titled}
                             phonePartner={phonePartner(steps)}
+                            taxIdInTitle={heading?.namesTaxId}
                             sections={steps.map((s) => ({ id: s.id, keys: s.fields.map((f) => f.key) }))}
                         />
                         {/* Return on the last typed field submits, as the CTA does. */}

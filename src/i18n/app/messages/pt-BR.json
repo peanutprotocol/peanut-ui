@@ -4138,6 +4138,7 @@
             "tax": {
                 "title": {
                     "ssn": "Qual é o seu número do Seguro Social?",
+                    "cpf": "Qual é o seu CPF?",
                     "other": "Qual é o seu número fiscal?"
                 },
                 "description": {
