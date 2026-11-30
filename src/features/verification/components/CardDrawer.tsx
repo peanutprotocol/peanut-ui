@@ -46,7 +46,7 @@ export function CardDrawer({
                     <DrawerStatusHeader title={tRoot('card.entry.navTitle')} word={word} />
                     <p className="text-body-m text-foreground-primary">{body}</p>
                     <Card position="solo" className="px-4 py-0">
-                        <ProviderRow label="cardIssuer" providerId={providerId} nested />
+                        <ProviderRow label="cardProvider" providerId={providerId} nested />
                     </Card>
                     {!refused && !waiting && (
                         <div>

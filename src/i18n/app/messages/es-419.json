@@ -5484,8 +5484,7 @@
         "label": {
             "provider": "Proveedor",
             "accountProvider": "Proveedor de la cuenta",
-            "cardProvider": "Proveedor de la tarjeta",
-            "cardIssuer": "Emisor de la tarjeta"
+            "cardProvider": "Proveedor de la tarjeta"
         },
         "sheetIntro": "{brand} presta este servicio, no Peanut.",
         "relationship": "Tienes una relación directa con {brand} bajo sus términos.",
