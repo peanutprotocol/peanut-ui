@@ -3357,7 +3357,7 @@
         "requesting": "Solicitando...",
         "notNow": "Agora não",
         "depositIntentTitle": "Avisamos quando o depósito chegar",
-        "depositIntentDescription": "Só uma notificação, quando o depósito chegar.",
+        "depositIntentDescription": "Avisamos quando o depósito chegar, e lembramos você se ainda não chegou.",
         "requestCreatedTitle": "Avisamos quando pagarem a cobrança",
         "requestCreatedDescription": "Uma notificação assim que pagarem sua cobrança.",
         "cardReadyTitle": "Avisamos sobre cada pagamento no cartão",
