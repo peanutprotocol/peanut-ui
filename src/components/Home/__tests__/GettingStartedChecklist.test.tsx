@@ -76,7 +76,7 @@ jest.mock('@/features/deposit-accounts/useDepositAccountsEnabled', () => ({
 }))
 
 // the live spendable balance: $5 by default, so the payment row keeps its route
-let mockWallet: { spendableBalance: bigint | undefined; isSpendableBalanceReady: boolean }
+let mockWallet: { spendableBalance: bigint | undefined; isSpendableBalanceSettled: boolean }
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => mockWallet }))
 
 let mockRestrictions = { banking: false, card: false }
@@ -112,7 +112,7 @@ describe('GettingStartedChecklist', () => {
         jest.clearAllMocks()
         mockRestrictions = { banking: false, card: false }
         mockDepositAccounts = false
-        mockWallet = { spendableBalance: 5_000_000n, isSpendableBalanceReady: true }
+        mockWallet = { spendableBalance: 5_000_000n, isSpendableBalanceSettled: true }
     })
 
     it('renders four rows, account pre-checked, 1 of 4 done for a new user', () => {
@@ -240,7 +240,7 @@ describe('GettingStartedChecklist', () => {
 
         // Release 171 replays, pattern 1: 243 people opened the scanner with $0 and left
         it.each(['card_qr', 'qr'] as const)('%s with no money: the tap opens Add money, not the scanner', (route) => {
-            mockWallet = { spendableBalance: 0n, isSpendableBalanceReady: true }
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
             render({ firstPaymentRoute: route })
             fireEvent.click(screen.getByText('First payment'))
             expect(mockPush).toHaveBeenCalledWith('/add-money')
@@ -249,7 +249,7 @@ describe('GettingStartedChecklist', () => {
         })
 
         it('with no money and an account that asks for a step, the tap starts that step, as Add money does', () => {
-            mockWallet = { spendableBalance: 0n, isSpendableBalanceReady: true }
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
             render({ firstPaymentRoute: 'qr' }, true, undefined, {
                 addMoney: { kind: 'account', account: { currency: 'USD', transfer: false }, word: 'action_needed' },
             })
@@ -258,15 +258,24 @@ describe('GettingStartedChecklist', () => {
             expect(mockSetIsQRScannerOpen).not.toHaveBeenCalled()
         })
 
+        // Chip on #4364: a deposit landing refreshes the balance while the last settled read was zero
+        it('a balance refreshing keeps the route: the tap opens the scanner', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: false }
+            render({ firstPaymentRoute: 'qr' })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
+            expect(mockPush).not.toHaveBeenCalled()
+        })
+
         it('a balance still loading keeps the route: the tap opens the scanner', () => {
-            mockWallet = { spendableBalance: undefined, isSpendableBalanceReady: false }
+            mockWallet = { spendableBalance: undefined, isSpendableBalanceSettled: false }
             render({ firstPaymentRoute: 'qr' })
             fireEvent.click(screen.getByText('First payment'))
             expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
         })
 
         it('the card route keeps /card with no money: the card flow asks for its own funding', () => {
-            mockWallet = { spendableBalance: 0n, isSpendableBalanceReady: true }
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
             render({ firstPaymentRoute: 'card', cardHeld: true })
             fireEvent.click(screen.getByText('First payment'))
             expect(mockPush).toHaveBeenCalledWith('/card')

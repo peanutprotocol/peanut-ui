@@ -192,7 +192,27 @@ describe('VerifiedPage, the bank terms', () => {
         expect(mockPush).not.toHaveBeenCalled()
     })
 
+    // Chip on #4364: EUR asks for a document, MXN for the terms; the bank row starts EUR's document
+    it("keeps the terms row when the bank row starts another account's step, and opens the terms' account", () => {
+        mockNextActions = [
+            { key: 'bridge-doc', kind: 'sumsub', purpose: 'unlock-bridge' },
+            { key: 'bridge-tos', kind: 'accept-tos', purpose: 'unlock-bridge' },
+        ]
+        mockReport = report({
+            EUR: { state: 'action_required', action: 'bridge-doc' },
+            MXN: { state: 'action_required', action: 'bridge-tos' },
+        })
+        mockReadiness = { ...mockReadiness, rows: { ...ROWS, bank: { kind: 'status', word: 'action_needed' } } }
+        mockFollowUps = [terms]
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+        fireEvent.click(screen.getByTestId('verify-follow-up-bankTerms'))
+        expect(mockStart).toHaveBeenCalledWith('MXN')
+        fireEvent.click(screen.getByRole('button', { name: 'bank step' }))
+        expect(mockStart).toHaveBeenLastCalledWith('EUR')
+    })
+
     it('asks once: no terms row while the bank row reads "Action needed" and starts them itself', () => {
+        mockNextActions = [{ key: 'bridge-tos', kind: 'accept-tos', purpose: 'unlock-bridge' }]
         mockReport = report({ USD: { state: 'action_required', action: 'bridge-tos' } })
         mockReadiness = { ...mockReadiness, rows: { ...ROWS, bank: { kind: 'status', word: 'action_needed' } } }
         mockFollowUps = [terms]

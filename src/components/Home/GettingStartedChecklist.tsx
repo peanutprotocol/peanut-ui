@@ -135,9 +135,9 @@ const GettingStartedChecklist = ({
     const { setIsQRScannerOpen } = useModalsContext()
     const restrictions = useResidenceRestrictions()
     const depositAccountsEnabled = useDepositAccountsEnabled()
-    const { spendableBalance, isSpendableBalanceReady } = useWallet()
-    // a live zero only: a balance still loading keeps the payment row as it is
-    const noMoney = isSpendableBalanceReady && spendableBalance === 0n
+    const { spendableBalance, isSpendableBalanceSettled } = useWallet()
+    // a settled live zero only: a balance loading or refreshing (a deposit landing) keeps the payment row as it is
+    const noMoney = isSpendableBalanceSettled && spendableBalance === 0n
     const [isChooserOpen, setIsChooserOpen] = useState(false)
     // the identity status drawer: what the check needs, and its one fix
     const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState(false)
