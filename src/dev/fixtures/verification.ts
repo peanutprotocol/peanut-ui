@@ -137,6 +137,8 @@ export const DUPLICATE_IDENTITY = {
     rejectType: 'FINAL',
     rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
     reason: { code: 'duplicate_account' },
+    // the API sends a line with every failed identity; the status drawer keys its Reason row on it
+    actionMessage: 'Your documents are already on another Peanut account.',
 }
 
 /** The ID check as the mock's cases have it; a retake comes after approved documents. */

@@ -70,7 +70,8 @@ export const KycFailed = ({
         }
     }, [reviewedAt, format, t])
 
-    const hasReason = !!actionMessage
+    // a reason the badge already names (a duplicate ID) needs no row of its own
+    const hasReason = !!actionMessage && !statusText
 
     return (
         <div className="space-y-4">
@@ -78,13 +79,7 @@ export const KycFailed = ({
 
             <Card position="solo" className="py-0">
                 <PaymentInfoRow label={t('rejectedOn')} value={rejectedOn} hideBottomBorder={!hasReason} />
-                {hasReason && (
-                    <PaymentInfoRow
-                        label={t('reason')}
-                        value={statusText ?? t('actionMessageFailed')}
-                        hideBottomBorder
-                    />
-                )}
+                {hasReason && <PaymentInfoRow label={t('reason')} value={t('actionMessageFailed')} hideBottomBorder />}
             </Card>
 
             <KycFailedContent rejectLabels={rejectLabels} isTerminal={isTerminal} terminalMessage={terminalMessage} />

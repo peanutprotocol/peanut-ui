@@ -153,7 +153,9 @@ describe('KycStatusDrawer — a final rejection', () => {
         ).toBeInTheDocument()
         expect(screen.getByTestId('status-failed')).toHaveTextContent('Duplicate account')
         expect(screen.queryByText(/regulatory|can’t verify you/i)).toBeNull()
-        // the reason row names the duplicate too, not the generic line
+        // the badge names the duplicate, so no Reason row repeats it or says the generic line
+        expect(screen.getAllByText('Duplicate account')).toHaveLength(1)
+        expect(screen.queryByText('Reason')).toBeNull()
         expect(screen.queryByText("We couldn't verify your identity. Please contact support.")).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
         expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
@@ -164,6 +166,7 @@ describe('KycStatusDrawer — a final rejection', () => {
     it('the regulations label alone keeps its message', () => {
         failed({ rejectLabels: ['REGULATIONS_VIOLATIONS'], actionMessage: 'Not approved.' })
         expect(screen.getByText(/We can’t verify you for Peanut right now/)).toBeInTheDocument()
+        expect(screen.getByText('Reason')).toBeInTheDocument()
         expect(screen.getByText("We couldn't verify your identity. Please contact support.")).toBeInTheDocument()
         expect(screen.getByTestId('status-failed')).toBeEmptyDOMElement()
     })
