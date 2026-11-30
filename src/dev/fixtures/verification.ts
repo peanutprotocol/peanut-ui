@@ -55,6 +55,25 @@ export const eurAccount = {
     instructions: { accountHolderName: HOLDER, iban: 'DE00 0000 0000 0000 0000 00', paymentRails: ['sepa'] },
 } satisfies DepositAccount
 
+/** A GBP account the provider holds for the user: the holder name is the provider's, not the user's. Invented. */
+export const gbpAccount = {
+    id: 'fixture-verification-gbp',
+    railId: 'bridge.faster_payments_gb',
+    country: 'GBR',
+    currency: 'GBP',
+    status: 'active',
+    isPrimary: true,
+    matching: { nameOnAccount: 'provider', sender: DEPOSIT_RAIL_POLICY.FASTER_PAYMENTS_GB.sender },
+    rules: DEPOSIT_RAIL_POLICY.FASTER_PAYMENTS_GB.rules,
+    instructions: {
+        accountHolderName: 'Fixture Payments Ltd',
+        bankName: 'Fixture Bank',
+        accountNumber: '00000001',
+        sortCode: '00-00-01',
+        paymentRails: ['faster_payments'],
+    },
+} satisfies DepositAccount
+
 export interface State {
     residence: Residence
     /** the bank accounts by currency; the rest read Not set up */
@@ -195,7 +214,7 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-accounts-all-working': fixture(
         'accounts',
-        'Mock "Everything works": USD and EUR held (2 of 2), the other currencies a row each with Contact support, ARS and the Pix key send Available.',
+        'Mock "Everything works": USD and EUR held (2 of 2), GBP, MXN and COP in the same list with Contact support, ARS and the Pix key send Available.',
         {
             residence: 'AR',
             local: ON,
@@ -206,7 +225,7 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-accounts-nothing-set-up': fixture(
         'accounts',
-        'Mock "Approved, QR only": nothing set up; USD, EUR and the other currencies each offer Set up.',
+        'Mock "Approved, QR only": nothing set up; every currency of the list offers Set up.',
         { residence: 'AR', local: READY }
     ),
     'verification-accounts-waiting': fixture(
@@ -300,13 +319,17 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         card: REFUSED,
     }),
     'verification-accounts-limit-help': {
-        ...fixture('accounts', 'The "?" beside "My bank accounts": what the accounts are, and the limit of two.', {
-            residence: 'AR',
-            local: ON,
-            bank: { USD: ON, EUR: ON, GBP: ON, MXN: ON },
-            held: [usdAccount, eurAccount],
-            card: ON,
-        }),
+        ...fixture(
+            'accounts',
+            'The "?" beside "My bank accounts": what the accounts are, which open account is in the user\'s name (USD) and which is held for them (GBP), and the limit of two.',
+            {
+                residence: 'AR',
+                local: ON,
+                bank: { USD: ON, EUR: ON, GBP: ON, MXN: ON },
+                held: [usdAccount, gbpAccount],
+                card: ON,
+            }
+        ),
         capture: {
             actions: [{ clickSelector: '[data-testid="verification-limit-help"]' }],
             expectSelector: '[data-testid="verification-limit-drawer"]',

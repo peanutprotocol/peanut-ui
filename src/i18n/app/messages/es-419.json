@@ -5624,9 +5624,11 @@
         "drawers": {
             "accountName": "Cuenta en {currency}",
             "myAccountsTitle": "Mis cuentas bancarias",
-            "myAccountsBody": "Cuentas bancarias a tu nombre, cada una con su propio número de cuenta, para recibir transferencias bancarias.",
+            "myAccountsBody": "Cuentas para recibir transferencias bancarias. El dinero que llega a cualquiera de ellas entra en tu saldo de Peanut.",
+            "holdersBody": "Algunas están a tu nombre. Otras se mantienen a tu favor, a nombre de nuestro proveedor.",
+            "holdersUser": "A tu nombre: {accounts}.",
+            "holdersProvider": "A tu favor: {accounts}.",
             "limitHelpLabel": "Sobre estas cuentas",
-            "otherCurrenciesTitle": "Otras monedas",
             "transfersTitle": "Transferencias",
             "depositAndWithdraw": "Depositar y retirar",
             "pix": "Pix",

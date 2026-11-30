@@ -41,12 +41,25 @@ export interface AccountRow {
     postalStep?: boolean
 }
 
+export interface AccountHolders {
+    user: string[]
+    provider: string[]
+}
+
 export interface AccountsDrawerModel {
     word: StatusWord | null
-    /** "My bank accounts" (ruling of 29 Nov): USD and EUR, held or not */
+    /**
+     * "My bank accounts": every bank currency the user is offered (USD and EUR first, then GBP, MXN and
+     * COP), held or not, a row each in every state. One list since 30 Nov: its "?" says that some
+     * accounts are in the user's name and others are held for them.
+     */
     mine: AccountRow[]
-    /** the other currencies the user is offered, held or not, a row each in every state */
-    other: AccountRow[]
+    /**
+     * Whose name each open account carries, for the "?": the currencies in the user's name and those the
+     * provider holds for them. The API says it per account and only once the account exists, so an account
+     * not opened yet, or one whose name the API does not know, is in neither list.
+     */
+    holders: AccountHolders
     /** a transfer that asks for a step (a new ID document, for one) links to it, as an account does */
     transfers: Pick<AccountRow, 'corridor' | 'currency' | 'word' | 'link' | 'addressStep'>[]
     /** "Pix · Send to a Pix key", for a user outside Brazil */
@@ -121,6 +134,10 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         return { corridor, currency, word, ...stepLink(word, entry) }
     })
     const heldCurrencies = new Set(heldRows.map((row) => row.currency))
+    const heldIn = (name: 'user' | 'provider') =>
+        heldRows
+            .filter((row) => row.word !== 'closed' && accounts[row.corridor]?.matching?.nameOnAccount === name)
+            .map((row) => row.currency)
 
     const unheld = (currency: string): AccountRow | null => {
         const corridor = corridorOf(currency)
@@ -147,10 +164,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const shown = (rows: (AccountRow | null)[]) => rows.filter((row): row is AccountRow => row !== null)
 
     const rowOf = (currency: string) => heldRows.find((row) => row.currency === currency) ?? unheld(currency)
-    // "My bank accounts" says the accounts are in the user's own name, which holds for USD and EUR only: an
-    // account held in another currency stays under "Other currencies"
-    const mine = shown(MAIN_BANK_CURRENCIES.map(rowOf))
-    const other = shown(OTHER_BANK_CURRENCIES.map(rowOf))
+    const mine = shown(order.map(rowOf))
 
     const transfers = TRANSFER_CURRENCIES.flatMap((currency) => {
         const entry = entryOf(report, currency)
@@ -164,11 +178,11 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const pixRoute = input.routes?.find((route) => route.operation === 'withdraw' && route.method === 'PIX_BR')
     const pixSend = livesInBrazil ? null : routeWord(pixRoute)
 
-    const words = [...mine, ...other].map((row) => row.word)
+    const words = mine.map((row) => row.word)
     return {
         word: accountsGroupWord(report, Object.fromEntries(heldRows.map((row) => [row.currency, row.word]))),
         mine,
-        other,
+        holders: { user: heldIn('user'), provider: heldIn('provider') },
         transfers,
         pixSend,
         otherWays: [...words, ...transfers.map((row) => row.word)].includes('not_approved'),

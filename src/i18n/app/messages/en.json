@@ -5624,9 +5624,11 @@
         "drawers": {
             "accountName": "{currency} account",
             "myAccountsTitle": "My bank accounts",
-            "myAccountsBody": "Bank accounts in your name, each with its own account number, to receive bank transfers.",
+            "myAccountsBody": "Accounts to receive bank transfers. Money sent to any of them lands in your Peanut balance.",
+            "holdersBody": "Some are in your name. Others are held for you in our provider’s name.",
+            "holdersUser": "In your name: {accounts}.",
+            "holdersProvider": "Held for you: {accounts}.",
             "limitHelpLabel": "About these accounts",
-            "otherCurrenciesTitle": "Other currencies",
             "transfersTitle": "Transfers",
             "depositAndWithdraw": "Deposit and withdraw",
             "pix": "Pix",

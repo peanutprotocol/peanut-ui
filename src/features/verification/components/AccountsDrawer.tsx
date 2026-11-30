@@ -19,8 +19,8 @@ import { AccountLimitDrawer } from './AccountLimitDrawer'
 import { ProvidersLimitsDrawer } from './ProvidersLimitsDrawer'
 
 /**
- * The Accounts drawer (TASK-25133, spec 5.1): "My bank accounts" (USD and EUR, held or not), the
- * other currencies and the transfers. Each row is a name and one pill; a link beside it
+ * The Accounts drawer (TASK-25133, spec 5.1): "My bank accounts" (every bank currency, held or not)
+ * and the transfers. Each row is a name and one pill; a link beside it
  * names the one thing to do. Providers and limits sit behind one link. It opens straight on
  * "My bank accounts": no title row, group pill or subtitle of its own (Aleks, 29 Nov 2026), so
  * its name is for screen readers only.
@@ -120,7 +120,6 @@ export function AccountsDrawer({
                                 <Icon name="question-mark" size={16} />
                             </button>
                         )}
-                    {model.other.length > 0 && group(t('otherCurrenciesTitle'), model.other.map(accountRow))}
                     {(model.transfers.length > 0 || model.pixSend) &&
                         group(t('transfersTitle'), [
                             ...model.transfers.map((row) => (
@@ -151,6 +150,7 @@ export function AccountsDrawer({
                     open={nested === 'limit'}
                     onClose={() => setNested(null)}
                     onContactSupport={onContactSupport}
+                    holders={model.holders}
                 />
                 <ProvidersLimitsDrawer
                     open={nested === 'providers'}
