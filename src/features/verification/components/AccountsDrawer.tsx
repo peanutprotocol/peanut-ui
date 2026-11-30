@@ -32,7 +32,6 @@ export function AccountsDrawer({
     providers,
     onLink,
     onOtherWays,
-    onLimits,
     onContactSupport,
 }: {
     open: boolean
@@ -42,7 +41,6 @@ export function AccountsDrawer({
     /** a row's link: set up, the step, or support */
     onLink: (link: Exclude<AccountLink, 'ask-support'>, row: AccountRow) => void
     onOtherWays: () => void
-    onLimits: () => void
     onContactSupport: () => void
 }) {
     const t = useTranslations('verification.drawers')
@@ -147,7 +145,9 @@ export function AccountsDrawer({
 
                     <div className="flex flex-col items-start gap-1">
                         {model.otherWays && <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>}
-                        <LinkButton onClick={() => setNested('providers')}>{t('providersAndLimits')}</LinkButton>
+                        <LinkButton data-testid="verification-providers-link" onClick={() => setNested('providers')}>
+                            {t('providersAndLimits')}
+                        </LinkButton>
                     </div>
                     <Button variant="primary" className="w-full" onClick={onClose}>
                         {tCommon('gotIt')}
@@ -164,7 +164,6 @@ export function AccountsDrawer({
                     onClose={() => setNested(null)}
                     accountsProvider={providers.accounts}
                     transferProviders={providers.transfers}
-                    onLimits={onLimits}
                 />
             </DrawerContent>
         </Drawer>

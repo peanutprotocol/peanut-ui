@@ -766,7 +766,8 @@
             "appliesTo": "Vale para adicionar dinheiro, saques e pagamentos QR",
             "leftThisMonth": "{asset} disponível neste mês",
             "roomDeposit": "Adicionar dinheiro",
-            "roomPayout": "{operations, select, withdraw {Sacar} pay {Pagar} other {Sacar e pagar}}"
+            "roomPayout": "{operations, select, withdraw {Sacar} pay {Pagar} other {Sacar e pagar}}",
+            "roomAll": "Adicionar dinheiro, sacar e pagar"
         },
         "period": {
             "monthly": "Mensal",

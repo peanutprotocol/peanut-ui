@@ -89,6 +89,25 @@ export interface State {
     identity?: Identity
     /** the Pix routes are paused for everyone: a provider's outage, not the Brazil pause */
     pixPaused?: boolean
+    /** an Avenia sub-account from an earlier Pix send; a resident of Brazil with BRL on has one anyway */
+    aveniaAccount?: boolean
+}
+
+/** What `GET /users/limits` reads for each provider the user holds an account with. Invented amounts. */
+const BRIDGE_LIMITS = { onRampPerTransaction: '100000', offRampPerTransaction: '100000', asset: 'USD' }
+const MANTECA_ARS_LIMIT = {
+    exchangeCountry: 'ARG',
+    type: 'EXCHANGE',
+    asset: 'ARS',
+    yearlyLimit: '30000000',
+    availableYearlyLimit: '27500000',
+    monthlyLimit: '2500000',
+    availableMonthlyLimit: '1840000',
+}
+const AVENIA_ROOM = {
+    currency: 'BRL',
+    deposit: { brlLeft: '98500.00', usdLeft: '18100.00', blocked: false },
+    payout: { brlLeft: '104200.00', usdLeft: '19150.00', blocked: false },
 }
 
 /** A final rejection because the ID is on another Peanut account; Sumsub files most of them under its umbrella label too. */
@@ -188,6 +207,13 @@ export function responses(state: State): Record<string, unknown> {
             },
         },
         'GET /users/deposit-accounts': { depositAccounts: state.held ?? [], claimable: [], accountLimit: 2 },
+        // a provider shows limits only where the user holds an account
+        'GET /users/limits': {
+            bridge: Object.values(bank).some((entry) => entry.state === 'on') ? BRIDGE_LIMITS : null,
+            manteca: ars.state === 'on' ? [MANTECA_ARS_LIMIT] : null,
+            avenia: state.aveniaAccount || brl.state === 'on' ? AVENIA_ROOM : null,
+            unavailable: [],
+        },
         // the documents' details exist once they were sent and approved
         'GET /users/kyc/details': {
             name: { first: person.first, last: person.last },
@@ -210,6 +236,15 @@ const fixture = (drawer: string, about: string, state: State, subject?: string):
     responses: responses(state),
     completeResponses: ['GET /users/kyc/details'],
     capture: { expectSelector: '[role="dialog"][data-state="open"]' },
+})
+
+/** The "Providers and limits" drawer, opened from the Accounts drawer. */
+const providers = (about: string, state: State): Fixture => ({
+    ...fixture('accounts', about, state),
+    capture: {
+        actions: [{ clickSelector: '[data-testid="verification-providers-link"]' }],
+        expectSelector: '[data-testid="verification-providers-drawer"]',
+    },
 })
 
 const screen = (about: string, state: State): Fixture => ({
@@ -384,6 +419,28 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'accounts',
         'The provider approved USD and no standing account exists yet: USD reads Available with Set up, and the Accounts pill reads Available.',
         { residence: 'DE', bank: { USD: ON } }
+    ),
+    'verification-providers-bridge': providers(
+        'Providers and limits for a user with Bridge accounts only: no total limit is known for Bridge, so no box.',
+        { residence: 'DE', bank: { USD: ON, EUR: ON }, held: [usdAccount, eurAccount] }
+    ),
+    'verification-providers-brazil': providers(
+        'Providers and limits for a resident of Brazil: BRL left this month under Avenia, for Pix in and out.',
+        { residence: 'BR', local: ON }
+    ),
+    'verification-providers-argentina': providers(
+        'Providers and limits for a resident of Argentina: ARS left this month under Manteca, for everything at once.',
+        { residence: 'AR', local: ON }
+    ),
+    'verification-providers-all': providers(
+        'Providers and limits with Bridge accounts, the ARS transfer and an earlier Pix send: Manteca and Avenia each show their box.',
+        {
+            residence: 'AR',
+            local: ON,
+            bank: { USD: ON, EUR: ON, GBP: ON, MXN: ON },
+            held: [usdAccount, eurAccount],
+            aveniaAccount: true,
+        }
     ),
     'verification-crypto': fixture('crypto', 'Crypto: always Available, no ID check and no approval.', {
         residence: 'DE',

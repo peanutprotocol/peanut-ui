@@ -245,7 +245,6 @@ function VerificationDrawers() {
                             else support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
-                        onLimits={() => go(LIMITS_HREF)}
                         onContactSupport={() => support('more accounts')}
                     />
                 )
