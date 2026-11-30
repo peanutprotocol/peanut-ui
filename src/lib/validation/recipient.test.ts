@@ -1,4 +1,4 @@
-import { getRecipientType, validateAndResolveRecipient, verifyPeanutUsername } from '@/lib/validation/recipient'
+import { getRecipientType, lookUpPeanutUsername, validateAndResolveRecipient } from '@/lib/validation/recipient'
 
 // Mock the external dependencies
 const mockResolveEns = jest.fn((name: string, _chainId?: string) => {
@@ -192,29 +192,34 @@ describe('Recipient Validation', () => {
         })
     })
 
-    describe('verifyPeanutUsername', () => {
-        it('should return true for valid usernames', async () => {
+    describe('lookUpPeanutUsername', () => {
+        it('finds a username the API answers with 200', async () => {
             const { fetchWithSentry } = require('@/utils/sentry.utils')
             fetchWithSentry.mockResolvedValueOnce({ status: 200 })
 
-            const result = await verifyPeanutUsername('kusharc')
-            expect(result).toBe(true)
+            expect(await lookUpPeanutUsername('kusharc')).toBe('found')
         })
 
-        it('should return false for invalid usernames', async () => {
+        it.each([404, 400])('takes the API at its word: %s means no such user', async (status) => {
             const { fetchWithSentry } = require('@/utils/sentry.utils')
-            fetchWithSentry.mockResolvedValueOnce({ status: 404 })
+            fetchWithSentry.mockResolvedValueOnce({ status })
 
-            const result = await verifyPeanutUsername('invaliduser')
-            expect(result).toBe(false)
+            expect(await lookUpPeanutUsername('invaliduser')).toBe('unknown')
         })
 
-        it('should handle API errors gracefully', async () => {
+        // Release 171 chaos test: a 500 on this lookup told the payer "We don't know any @alice"
+        it.each([500, 502, 401, 429])('a %s is a failed lookup, not an unknown user', async (status) => {
             const { fetchWithSentry } = require('@/utils/sentry.utils')
-            fetchWithSentry.mockRejectedValueOnce(new Error('API Error'))
+            fetchWithSentry.mockResolvedValueOnce({ status })
 
-            const result = await verifyPeanutUsername('someuser')
-            expect(result).toBe(false)
+            expect(await lookUpPeanutUsername('someuser')).toBe('failed')
+        })
+
+        it('a request that never got an answer is a failed lookup', async () => {
+            const { fetchWithSentry } = require('@/utils/sentry.utils')
+            fetchWithSentry.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+            expect(await lookUpPeanutUsername('someuser')).toBe('failed')
         })
     })
 })

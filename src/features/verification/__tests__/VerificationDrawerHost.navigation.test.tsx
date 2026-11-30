@@ -5,6 +5,7 @@
  */
 import { act, fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
+import type { AccountsDrawerModel } from '../accountsDrawerModel'
 import { VerificationDrawerHost } from '../components/VerificationDrawerHost'
 
 let resolveClose: () => void
@@ -31,6 +32,8 @@ jest.mock('../useIdCheckGate', () => ({
     useIdCheckGate: () => ({ gate: mockIdCheck, open: mockOpenIdCheck, modals: null }),
 }))
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
+// the Accounts drawer mounts "Providers and limits", which reads the limits
+jest.mock('@/hooks/useLimits', () => ({ useLimits: () => ({ limits: null }) }))
 jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: {}, nextActions: [] }) }))
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({ isTerminalFailure: false, identity: {} }),
@@ -42,8 +45,9 @@ jest.mock('@/features/deposit-accounts/useDepositGateRemediation', () => ({
 }))
 const mockDeposit = { isLoading: false, accounts: {}, gates: {} }
 jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({ useDepositAccounts: () => mockDeposit }))
+let mockAccountsModel: AccountsDrawerModel | null = null
 jest.mock('../useAccountsDrawerModel', () => ({
-    useAccountsDrawerModel: () => ({ model: null, deposit: mockDeposit }),
+    useAccountsDrawerModel: () => ({ model: mockAccountsModel, deposit: mockDeposit }),
 }))
 jest.mock('../verificationDrawerParams', () => ({
     ...jest.requireActual('../verificationDrawerParams'),
@@ -59,6 +63,7 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockDrawer = 'crypto'
     mockIdCheck = null
+    mockAccountsModel = null
 })
 
 describe('a link out of a verification drawer', () => {
@@ -106,5 +111,29 @@ describe('the "after the ID check" drawer', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
         expect(mockClose).toHaveBeenCalled()
         expect(mockOpenIdCheck).not.toHaveBeenCalled()
+    })
+})
+
+// Release 171 review round 2 (finding 6): Settings and the retired /profile/accounts land on the Accounts drawer
+describe('the Accounts drawer', () => {
+    it('an Available account opens its bank details once the drawer has left the URL', async () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'available',
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'details' }],
+            holders: { user: ['USD'], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: false,
+            lateWait: false,
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        fireEvent.click(screen.getByRole('button', { name: /USD account/ }))
+        expect(mockClose).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
+
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=details&corridor=ACH_US')
     })
 })

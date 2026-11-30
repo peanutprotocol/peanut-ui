@@ -54,9 +54,21 @@ describe('usersApi.getByUsername', () => {
     beforeEach(() => mockServerFetch.mockReset())
 
     it('resolves the public profile', async () => {
+        const profile = {
+            userId: 'u1',
+            username: 'alice',
+            accounts: [{ identifier: '0xa11ce', type: 'peanut-wallet' }],
+        }
+        mockServerFetch.mockResolvedValue(response({ ok: true, body: profile }))
+
+        await expect(usersApi.getByUsername('alice')).resolves.toEqual(profile)
+    })
+
+    // Release 171 chaos test: a `{}` reached the send screen and crashed it on `accounts.find`
+    it('rejects a 200 body without accounts', async () => {
         mockServerFetch.mockResolvedValue(response({ ok: true, body: { userId: 'u1', username: 'alice' } }))
 
-        await expect(usersApi.getByUsername('alice')).resolves.toEqual({ userId: 'u1', username: 'alice' })
+        await expect(usersApi.getByUsername('alice')).rejects.toThrow('The profile has the wrong shape.')
     })
 
     // an unknown or deactivated handle: resolving with the error body let it

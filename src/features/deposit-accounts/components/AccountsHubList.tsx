@@ -19,6 +19,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { addressStepOf } from '../addressStep'
 import { trackAddressStepViewed } from '../analytics'
+import { residenceAccountCorridor } from '../countryCorridor'
 import {
     bankRowRefusedByIdentity,
     closedBankRow,
@@ -107,7 +108,7 @@ export function AccountsHubList({
         corridorMatchesSearch(corridor, searchTerm, locale, name)
 
     const { held, open } = accounts
-        ? virtualAccountRows(accounts, claimsEnabled, identityFailed)
+        ? virtualAccountRows(accounts, claimsEnabled, identityFailed, residenceAccountCorridor(residenceIso2s))
         : { held: [], open: [] }
     const shownHeld = held.filter((corridor) => matches(corridor, railName(corridor)))
     const shownOpen = open.filter((row) => matches(row.corridor, railName(row.corridor)))

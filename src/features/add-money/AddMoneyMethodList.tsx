@@ -17,14 +17,11 @@ import {
     type DrawerSubject,
     type VerificationDrawer,
 } from '@/features/verification/verificationDrawerParams'
-import { withReturnTo } from '@/utils/return-to.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 
 const ARS_RAIL = DEPOSIT_RAILS.BANK_TRANSFER_AR
-/** today's claim screen for the US dollar account the bank row offers (spec 5.2: no new consent drawer) */
-const USD_CLAIM_PATH = `/add-money?method=bank&step=claim&corridor=${DEPOSIT_RAILS.ACH_US.corridor}`
 
 /** A row whose account asks for a step: a local transfer by its currency, or the bank row. */
 export type StepSubject = 'ARS' | 'BRL' | 'bank'
@@ -86,12 +83,7 @@ export function AddMoneyMethodList({
     }
     const router = useRouter()
     const verificationDrawer = useVerificationDrawer()
-    const back = (href: string, to: string | null | undefined) => (to ? withReturnTo(href, to) : href)
-    const { pickerMethods, isLoading, residenceIso2s, rows, standingEnabled } = useAddMoneyReadiness(
-        false,
-        true,
-        identityVerified
-    )
+    const { pickerMethods, isLoading, residenceIso2s, rows } = useAddMoneyReadiness(false, true, identityVerified)
     // Hold the rows until the methods resolve: ARS or Pix would otherwise appear above a row the user may
     // already be tapping (Aleks, 26 Nov, TASK-25444)
     if (isLoading) {
@@ -135,17 +127,18 @@ export function AddMoneyMethodList({
         switch (state.kind) {
             case 'before-id-check':
                 return { tap: { drawer: 'after-id-check', subject: 'bank' } }
+            // The hub, never one claim screen: a claim opened from outside has no list behind it, so Back left
+            // Add money and no other currency was reachable, and a residence whose account is paused (COP) landed
+            // on the pause (Release 171 review round 2). The hub leads with the residence's own account.
             case 'not-asked':
-                // without standing accounts there is no account to claim: the hub's one-time transfer is today's flow
-                return { tap: { href: standingEnabled ? back(USD_CLAIM_PATH, bankReturnTo) : hub } }
+            case 'works':
+            case 'unknown':
+                return { tap: { href: hub } }
             case 'status':
                 return {
                     word: state.word,
                     tap: state.word === 'action_needed' && onStep ? { step: 'bank' } : { drawer: 'accounts' },
                 }
-            case 'works':
-            case 'unknown':
-                return { tap: { href: hub } }
         }
     }
 

@@ -146,8 +146,8 @@ const InputAmountStep = ({
                     shadowSize="4"
                     data-testid="deposit-amount-continue"
                     onClick={onSubmit}
+                    // a flow error (a failed request) leaves Continue enabled: tapping it again is the retry
                     disabled={
-                        !!error ||
                         !!validationError ||
                         isLoading ||
                         !parseFloat(tokenAmount) ||

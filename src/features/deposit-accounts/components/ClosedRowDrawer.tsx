@@ -200,15 +200,25 @@ export function ClosedRowDrawer({
                     cta: { label: tCommon('gotIt') },
                     link: { label: t('details.residenceCta'), act: onChangeResidence },
                 }
-            // nothing about the user, so nothing for them or support to do
+            // nothing about the user: a corridor not opened yet, or a paused one
             case 'not-open': {
                 // The API currently maps Bridge's COP pause to not-open (TASK-25414).
-                const copPaused = row.corridor === 'BANK_TRANSFER_CO'
+                const currency = DEPOSIT_RAILS[row.corridor].currency
+                if (row.corridor === 'BANK_TRANSFER_CO') {
+                    return {
+                        title: t('list.railPausedTitle', { currency }),
+                        body: t('list.railPausedBody', { currency }),
+                        // held accounts are paused too, so a holder may well have questions
+                        cta: {
+                            label: tCommon('contactSupport'),
+                            // English on purpose: it is for the support agent, not the user
+                            act: () => openSupportWithMessage(`Accounts paused: ${row.corridor}`),
+                        },
+                    }
+                }
                 return {
-                    title: t(copPaused ? 'list.copPausedTitle' : 'list.notOpenTitle'),
-                    body: copPaused
-                        ? t('list.copPausedBody')
-                        : t('list.notOpenBody', { currency: DEPOSIT_RAILS[row.corridor].currency }),
+                    title: t('list.notOpenTitle'),
+                    body: t('list.notOpenBody', { currency }),
                     cta: { label: tCommon('gotIt') },
                 }
             }

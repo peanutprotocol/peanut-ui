@@ -34,17 +34,20 @@ export function AccountsDrawer({
     onOtherWays,
     onContactSupport,
     mantecaHelp,
+    onLateWait,
 }: {
     open: boolean
     onClose: () => void
     model: AccountsDrawerModel
     providers: { accounts: ProviderId; transfers: ProviderId[] }
-    /** a row's link: set up, the step, or support */
+    /** a row's link: set up, the step, support, or a held account's details */
     onLink: (link: Exclude<AccountLink, 'ask-support'>, row: AccountRow) => void
     onOtherWays: () => void
     onContactSupport: () => void
     /** added to Manteca's info drawer in "Providers and limits" */
     mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean; onSheetChange?: () => void }
+    /** a wait of over a week: support chases it */
+    onLateWait: () => void
 }) {
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
@@ -78,7 +81,7 @@ export function AccountsDrawer({
     const pillAndLink = (row: AccountRow) => (
         <span className="flex flex-wrap items-center justify-end gap-2">
             <StatusPill word={row.word} />
-            {row.link && (
+            {row.link && row.link !== 'details' && (
                 <LinkButton
                     data-testid={`verification-account-link-${row.currency}`}
                     onClick={() => (row.link === 'ask-support' ? setNested('limit') : onLink(row.link!, row))}
@@ -88,13 +91,20 @@ export function AccountsDrawer({
             )}
         </span>
     )
-    const accountRow = (row: AccountRow) => (
-        <DataRow
-            key={row.corridor}
-            label={name(row.corridor, t('accountName', { currency: row.currency }))}
-            value={pillAndLink(row)}
-        />
-    )
+    // a held account that takes money: the whole row opens its bank details, as a held account does on the
+    // limit drawer (ui#4358)
+    const accountRow = (row: AccountRow) => {
+        const opensDetails = row.link === 'details'
+        return (
+            <DataRow
+                key={row.corridor}
+                label={name(row.corridor, t('accountName', { currency: row.currency }))}
+                value={pillAndLink(row)}
+                onClick={opensDetails ? () => onLink('details', row) : undefined}
+                trailing={opensDetails ? <Icon name="chevron-right" size={20} /> : undefined}
+            />
+        )
+    }
     const group = (title: ReactNode, rows: ReactNode, trailing?: ReactNode) => (
         <Section title={title} trailing={trailing}>
             <Card position="solo" className="divide-y divide-dashed divide-border-default px-4 py-0">
@@ -146,7 +156,13 @@ export function AccountsDrawer({
                             ),
                         ])}
 
+                    {model.lateWait && (
+                        <p className="text-body-m text-foreground-primary">{tRoot('verification.late.body')}</p>
+                    )}
                     <div className="flex flex-col items-start gap-1">
+                        {model.lateWait && (
+                            <LinkButton onClick={onLateWait}>{tRoot('verification.late.messageUs')}</LinkButton>
+                        )}
                         {model.otherWays && <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>}
                         <LinkButton data-testid="verification-providers-link" onClick={() => setNested('providers')}>
                             {t('providersAndLimits')}

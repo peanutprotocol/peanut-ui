@@ -16,6 +16,7 @@ src/components/TransactionDetails/__tests__/fixtures/render-baseline.json
 # prettier touch them creates pointless diff churn on every regen.
 src/types/api.openapi.json
 src/types/api.generated.ts
+src/types/api-validators.generated.ts
 
 # generated from globals.css @theme via `pnpm gen:ds-tokens` — stable
 # JSON.stringify formatting so a prettier bump can't flip the drift gate.

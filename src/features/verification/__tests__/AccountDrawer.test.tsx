@@ -59,6 +59,45 @@ it('the Bridge postal code reads Action needed, says why, and its button is the 
     expect(onStep).toHaveBeenCalled()
 })
 
+const stepDrawer = (reasonCode: string | undefined, onStep = jest.fn()) =>
+    renderWithIntl(
+        <AccountDrawer
+            open
+            onClose={jest.fn()}
+            title="ARS account"
+            word="action_needed"
+            providerId="manteca-ar"
+            addressStep={false}
+            reasonCode={reasonCode}
+            onStep={onStep}
+            onOtherWays={jest.fn()}
+            onContactSupport={jest.fn()}
+        />
+    )
+
+it.each([
+    ['tax_identification_number', messages.identity.reasons.tax_identification_number],
+    ['tax_id_unresolved', messages.identity.reasons.tax_id_unresolved],
+    ['requirements_missing', messages.identity.reasons.requirements_missing],
+    ['id_expired', messages.identity.reasons.id_expired],
+])('a step the provider names (%s) reads its line, and Continue starts the step', (reasonCode, line) => {
+    const onStep = jest.fn()
+    stepDrawer(reasonCode, onStep)
+    expect(screen.getByTestId('verification-account-drawer')).toHaveTextContent(line)
+    fireEvent.click(screen.getByRole('button', { name: messages.verification.drawers.stepCta }))
+    expect(onStep).toHaveBeenCalled()
+})
+
+it('a step the app has no line for keeps the pill and Continue only', () => {
+    const onStep = jest.fn()
+    stepDrawer('document_rejected', onStep)
+    const drawer = screen.getByTestId('verification-account-drawer')
+    expect(drawer).toHaveTextContent(messages.kyc.actionNeeded)
+    expect(drawer.querySelector('p')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: messages.verification.drawers.stepCta }))
+    expect(onStep).toHaveBeenCalled()
+})
+
 describe('a wait escalates after a week (Release 171 UX audit R3, as production did)', () => {
     const DAY = 24 * 60 * 60 * 1000
     const renderWait = (word: 'getting_ready' | 'under_review', daysAgo: number) => {

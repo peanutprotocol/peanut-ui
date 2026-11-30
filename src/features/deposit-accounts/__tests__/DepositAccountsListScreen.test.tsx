@@ -854,9 +854,11 @@ describe('a withheld account with the cause the backend names', () => {
         })
 
         fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
-        expect(drawer().getByText(LIST.copPausedTitle)).toBeInTheDocument()
-        expect(drawer().getByText(LIST.copPausedBody)).toBeInTheDocument()
+        expect(drawer().getByText(LIST.railPausedTitle.replace('{currency}', 'COP'))).toBeInTheDocument()
+        expect(drawer().getByText(LIST.railPausedBody.replace('{currency}', 'COP'))).toBeInTheDocument()
         expect(drawer().queryByText(LIST.notOpenTitle)).not.toBeInTheDocument()
+        // held COP accounts are hidden while paused, so a holder gets a person to ask
+        expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
     })
 })
 
@@ -1612,8 +1614,8 @@ describe('the hub copy exists in every catalog', () => {
         'badgeNotOffered',
         'notOpenTitle',
         'notOpenBody',
-        'copPausedTitle',
-        'copPausedBody',
+        'railPausedTitle',
+        'railPausedBody',
     ]
 
     it('es-419 and pt-BR carry every key the hub reads', () => {

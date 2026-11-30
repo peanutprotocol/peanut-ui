@@ -14,6 +14,7 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useModalsContext } from '@/context/ModalsContext'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
+import { useWallet } from '@/hooks/wallet/useWallet'
 import { checklistProgress, type OnboardingState } from '@/utils/activation-step.utils'
 import { KycStatusDrawer } from '@/components/Kyc/KycStatusDrawer'
 import posthog from 'posthog-js'
@@ -137,6 +138,9 @@ const GettingStartedChecklist = ({
     const { setIsQRScannerOpen } = useModalsContext()
     const restrictions = useResidenceRestrictions()
     const depositAccountsEnabled = useDepositAccountsEnabled()
+    const { spendableBalance, isSpendableBalanceSettled } = useWallet()
+    // a settled live zero only: a balance loading or refreshing (a deposit landing) keeps the payment row as it is
+    const noMoney = isSpendableBalanceSettled && spendableBalance === 0n
     const [isChooserOpen, setIsChooserOpen] = useState(false)
     // the identity status drawer: what the check needs, and its one fix
     const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState(false)
@@ -146,7 +150,8 @@ const GettingStartedChecklist = ({
     const { verify, addMoneyDone, firstPaymentDone, firstPaymentRoute } = onboarding
     const { idRow, addMoney, cardWord } = verification
 
-    const items: ChecklistItem[] = useMemo(() => {
+    // the rows, and the QR payment the chooser shares with the payment row
+    const { items, payByQr } = useMemo(() => {
         const tap = (id: ChecklistItemId, action: () => void) => () => {
             posthog.capture(ANALYTICS_EVENTS.HOME_CHECKLIST_ITEM_CLICKED, { item: id })
             action()
@@ -155,6 +160,30 @@ const GettingStartedChecklist = ({
         const accountNeedsAction = !addMoneyDone && addMoney.kind === 'account' && addMoney.word === 'action_needed'
         const accountName = (currency: string, transfer: boolean) =>
             transfer ? currency : tDrawers('accountName', { currency })
+        const openIdCheck = () => {
+            if (verify !== 'todo') {
+                // the check's own status: its fix (resubmit, or
+                // the email collision's way out), "in review", or
+                // verified with what a feature still asks for (/verify)
+                setIsStatusDrawerOpen(true)
+            } else {
+                // the start picks the flow, then the residence (ActivationCTAs)
+                onStartIdentityCheck?.()
+            }
+        }
+        // a request opens its step; every other state opens Add money
+        const openAddMoney = () =>
+            addMoney.kind === 'account' && accountNeedsAction
+                ? onAccountStep(addMoney.account.currency)
+                : router.push('/add-money')
+        // a QR cannot be paid with nothing in: the scanner was a dead end for 243 people (Release 171
+        // replays, pattern 1), so money comes first. Before the ID check every Add money way says to verify
+        // first, so the check comes first. A balance loading or refreshing keeps the scanner.
+        const payByQr = () => {
+            if (!noMoney) setIsQRScannerOpen(true)
+            else if (verify === 'done' || verify === 'failed') openAddMoney()
+            else openIdCheck()
+        }
         const rows: ChecklistItem[] = [
             {
                 id: 'create-account',
@@ -178,20 +207,7 @@ const GettingStartedChecklist = ({
                 opensWhenDone: true,
                 // a final decision has no step for the user: support is on
                 // the blocked card this list replaces once it is hidden
-                onTap:
-                    verify === 'failed'
-                        ? undefined
-                        : tap('verify-identity', () => {
-                              if (verify !== 'todo') {
-                                  // the check's own status: its fix (resubmit, or
-                                  // the email collision's way out), "in review", or
-                                  // verified with what a feature still asks for (/verify)
-                                  setIsStatusDrawerOpen(true)
-                              } else {
-                                  // the start picks the flow, then the residence (ActivationCTAs)
-                                  onStartIdentityCheck?.()
-                              }
-                          }),
+                onTap: verify === 'failed' ? undefined : tap('verify-identity', openIdCheck),
             },
             {
                 id: 'add-money',
@@ -212,12 +228,7 @@ const GettingStartedChecklist = ({
                           ? t('addMoneyStandingAccounts')
                           : t('addMoneyRoutes'),
                 done: addMoneyDone,
-                // a request opens its step; every other state opens Add money
-                onTap: tap('add-money', () =>
-                    addMoney.kind === 'account' && accountNeedsAction
-                        ? onAccountStep(addMoney.account.currency)
-                        : router.push('/add-money')
-                ),
+                onTap: tap('add-money', openAddMoney),
             },
         ]
         if (firstPaymentRoute === 'pending') {
@@ -240,13 +251,15 @@ const GettingStartedChecklist = ({
                     : t((onboarding.cardHeld ? FIRST_PAYMENT_HELD_CARD_NOTE_KEY : FIRST_PAYMENT_NOTE_KEY)[route]),
                 done: firstPaymentDone,
                 onTap: tap('first-payment', () => {
-                    if (route === 'card_qr') setIsChooserOpen(true)
-                    else if (route === 'card') router.push('/card')
-                    else setIsQRScannerOpen(true)
+                    // The card's own flow funds its $10 in place, so with nothing in, a user the card is
+                    // open to goes to the card (Release 171 review round 2).
+                    if (route === 'card' || (route === 'card_qr' && noMoney)) router.push('/card')
+                    else if (route === 'card_qr') setIsChooserOpen(true)
+                    else payByQr()
                 }),
             })
         }
-        return rows
+        return { items: rows, payByQr }
     }, [
         onboarding.cardHeld,
         addMoney,
@@ -260,6 +273,7 @@ const GettingStartedChecklist = ({
         depositAccountsEnabled,
         firstPaymentDone,
         firstPaymentRoute,
+        noMoney,
         restrictions.banking,
         onStartIdentityCheck,
         signupPaymentChannel,
@@ -356,7 +370,7 @@ const GettingStartedChecklist = ({
                 />
             )}
             {firstPaymentRoute === 'card_qr' && (
-                <FirstPaymentChooser open={isChooserOpen} onClose={() => setIsChooserOpen(false)} />
+                <FirstPaymentChooser open={isChooserOpen} onClose={() => setIsChooserOpen(false)} onScanQr={payByQr} />
             )}
         </Section>
     )

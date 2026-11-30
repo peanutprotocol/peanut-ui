@@ -17,14 +17,13 @@ const ARS = 'ARSMercado Pago or your bank'
 const AVAILABLE: LocalRowState = { word: 'available', beforeIdCheck: false }
 let mockPickerMethods: AddMoneyPickerMethod[]
 let mockRows: AddMoneyRowStates
-let mockStandingEnabled: boolean
+let mockResidence: string[]
 jest.mock('../useAddMoneyReadiness', () => ({
     useAddMoneyReadiness: () => ({
         pickerMethods: mockPickerMethods,
         isLoading: false,
-        residenceIso2s: [],
+        residenceIso2s: mockResidence,
         rows: mockRows,
-        standingEnabled: mockStandingEnabled,
     }),
 }))
 
@@ -34,7 +33,7 @@ beforeEach(() => {
     urlUpdates = []
     mockPickerMethods = ['ars', 'bank', 'crypto']
     mockRows = { bank: { kind: 'not-asked' }, ars: AVAILABLE, pix: AVAILABLE }
-    mockStandingEnabled = true
+    mockResidence = []
 })
 
 const render = (returnTo = '/add-money', bankReturnTo?: string | null) =>
@@ -56,17 +55,23 @@ describe('the bank row', () => {
         return row('bank')
     }
 
-    it('shows no pill when none is asked, and opens today’s claim screen', () => {
+    // Release 171 review round 2: a claim screen opened from here had no list behind it, so Back left Add money and
+    // no other currency was reachable; Colombia landed on the paused COP account. The hub lists the home account first.
+    it.each([
+        ['Spain', ['ES']],
+        ['Mexico', ['MX']],
+        ['the US', ['US']],
+        ['Colombia, whose COP account can be paused', ['CO']],
+        ['Argentina, whose peso way in is a transfer, not an account', ['AR']],
+        ['Brazil, whose Pix is a transfer, not an account', ['BR']],
+        ['no residence on file', []],
+    ])('shows no pill when none is asked, and opens the bank hub in %s', (_, residence) => {
+        mockResidence = residence
         const bank = withBank({ kind: 'not-asked' })
         expect(bank.textContent).toBe(BANK)
         fireEvent.click(bank)
-        expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=claim&corridor=ACH_US&returnTo=%2Fadd-money')
-    })
-
-    it('opens the bank hub when standing accounts are off, so there is nothing to claim', () => {
-        mockStandingEnabled = false
-        fireEvent.click(withBank({ kind: 'not-asked' }))
         expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&returnTo=%2Fadd-money')
+        expect(mockPush).not.toHaveBeenCalledWith(expect.stringContaining('step=claim'))
     })
 
     it.each([

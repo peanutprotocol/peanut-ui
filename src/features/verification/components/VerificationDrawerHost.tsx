@@ -49,6 +49,7 @@ import { CryptoDrawer } from './CryptoDrawer'
 import { QrPaymentsDrawer } from './QrPaymentsDrawer'
 
 const CLAIM_HREF = (corridor: string) => `/add-money?method=bank&step=claim&corridor=${corridor}`
+const DETAILS_HREF = (corridor: string) => `/add-money?method=bank&step=details&corridor=${corridor}`
 const ADD_MONEY_HREF = '/add-money'
 const CRYPTO_DEPOSIT_HREF = '/add-money/crypto'
 
@@ -81,7 +82,7 @@ function VerificationDrawers() {
     const router = useRouter()
     const { openSupportWithMessage } = useModalsContext()
     const { capabilities } = useCapabilities()
-    const { isTerminalFailure } = useIdentityVerification()
+    const { identity, isTerminalFailure } = useIdentityVerification()
     const refusal = useIdentityRefusal()
     const { identityVerified: isVerified } = useVerification()
     const residenceIso2s = useResidenceIso2s()
@@ -142,10 +143,13 @@ function VerificationDrawers() {
                     : undefined
             }
             onContactSupport={() => {
+                // a refusal sends its own reason to support; the late review says only that it is late
+                if (!isTerminalFailure) return support('ID check in review for over a week')
                 close()
                 refusal.contactSupport()
             }}
             idCheck={idCheck.gate}
+            submittedAt={identity.submittedAt}
             // the start navigates: it waits for the drawer's own URL write, as `go` does
             onIdCheck={() => void close().then(idCheck.open)}
         />
@@ -180,7 +184,10 @@ function VerificationDrawers() {
                         onClose={close}
                         word={word}
                         providerId={entryProviderId(report.card, { feature: 'card' })}
-                        onContactSupport={() => support('card not approved')}
+                        since={report.card.since}
+                        onContactSupport={() =>
+                            support(word === 'not_approved' ? 'card not approved' : 'card waiting for over a week')
+                        }
                     />
                 )
             }
@@ -201,6 +208,7 @@ function VerificationDrawers() {
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         postalStep={isBankPostalCodeStep(entry)}
+                        reasonCode={entry.reason}
                         since={entry.since}
                         onStep={() => step(subject)}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
@@ -241,6 +249,7 @@ function VerificationDrawers() {
                         }}
                         onLink={(link, row) => {
                             if (link === 'set-up') go(CLAIM_HREF(row.corridor))
+                            else if (link === 'details') go(DETAILS_HREF(row.corridor))
                             else if (link === 'hub') go(BANK_HUB_PATH)
                             else if (link === 'step') step(row.currency)
                             else support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
@@ -256,6 +265,7 @@ function VerificationDrawers() {
                             // a failed start's message does not wait for the next visit
                             onSheetChange: capNudge.clearError,
                         }}
+                        onLateWait={() => support('account waiting for over a week')}
                     />
                 )
             }

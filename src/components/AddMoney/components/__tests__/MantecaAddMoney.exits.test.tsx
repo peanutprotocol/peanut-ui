@@ -66,7 +66,13 @@ jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => nu
 jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
 
 const mockDeposit = jest.fn()
-jest.mock('@/services/manteca', () => ({ mantecaApi: { deposit: (...a: unknown[]) => mockDeposit(...a) } }))
+// no open order: the amount step creates an order only once that lookup has answered
+jest.mock('@/services/manteca', () => ({
+    mantecaApi: {
+        deposit: (...a: unknown[]) => mockDeposit(...a),
+        getOpenDeposit: async () => ({ data: null }),
+    },
+}))
 
 jest.mock('@/hooks/useCurrency', () => ({ useCurrency: () => ({ symbol: 'R$', price: 5 }) }))
 const mockCapabilityBlock = () =>
@@ -116,7 +122,7 @@ beforeEach(() => {
     mockResidence = 'AR'
     Object.keys(queryState).forEach((k) => delete queryState[k])
     Object.assign(queryState, { amount: '250', currency: 'ARS' })
-    mockDeposit.mockResolvedValue({ data: { id: 'syn-1', details: {}, stages: {} } })
+    mockDeposit.mockResolvedValue({ id: 'syn-1', details: {}, stages: {} })
 })
 
 describe('MantecaAddMoney — ARS/CVU exit', () => {

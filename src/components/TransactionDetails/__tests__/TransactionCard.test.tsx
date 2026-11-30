@@ -582,3 +582,40 @@ describe('TransactionCard — amount format', () => {
         expect(screen.getByText('$0 / $22.30')).toBeInTheDocument()
     })
 })
+
+// Release 171 review round 2 (finding 7): a Bridge one-time deposit whose money has not arrived reads as the
+// receipt does, never as a deposit on its way
+describe('TransactionCard — bank deposit not received yet', () => {
+    const deposit = (awaitingTransfer: boolean) =>
+        ({
+            ...eligibleTx(),
+            direction: 'bank_deposit',
+            status: 'pending',
+            extraDataForDrawer: { transactionCardType: 'bank_deposit', isLinkTransaction: false, awaitingTransfer },
+        }) as unknown as TransactionDetails
+
+    const renderDeposit = (tx: TransactionDetails) =>
+        render(
+            <TransactionCard
+                type="bank_deposit"
+                name="Bank deposit"
+                amount={100}
+                status="pending"
+                transaction={tx}
+                isSelected={false}
+                onOpen={openTransactionDetails}
+                onClose={jest.fn()}
+            />
+        )
+
+    it('says Not received yet while the money has not arrived', () => {
+        renderDeposit(deposit(true))
+        expect(screen.getByText('Not received yet')).toBeInTheDocument()
+    })
+
+    it('keeps the pending clock once the transfer is on its way', () => {
+        const { container } = renderDeposit(deposit(false))
+        expect(screen.queryByText('Not received yet')).toBeNull()
+        expect(container.querySelector('.bg-background-badge-attention')).not.toBeNull()
+    })
+})

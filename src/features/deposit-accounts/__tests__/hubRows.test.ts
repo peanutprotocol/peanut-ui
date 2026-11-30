@@ -117,6 +117,23 @@ describe('virtualAccountRows', () => {
         ])
     })
 
+    // Release 171 review round 2: Add money's bank row opens this list, so the residence's own account leads it
+    it("leads with the residence's own account, and only where it opens", () => {
+        const lead = (homeCorridor: DepositCorridor, over: Parameters<typeof input>[0] = {}) =>
+            virtualAccountRows(input(over), true, false, homeCorridor).open.map((row) => row.corridor)
+
+        expect(lead('SPEI_MX')).toEqual(['SPEI_MX', 'SEPA_EU', 'FASTER_PAYMENTS_GB', 'ACH_US', 'BANK_TRANSFER_CO'])
+        // COP paused: the API answers not-open, and the row stays with the ones that only explain themselves
+        const copPaused = { unavailable: { BANK_TRANSFER_CO: notOffered('BANK_TRANSFER_CO') } }
+        expect(lead('BANK_TRANSFER_CO', copPaused)).toEqual([
+            'SEPA_EU',
+            'FASTER_PAYMENTS_GB',
+            'ACH_US',
+            'SPEI_MX',
+            'BANK_TRANSFER_CO',
+        ])
+    })
+
     /*
      * Kush's COP row on staging (2026-09-24): a stale REJECTED Bre-B rail made
      * the gate read `blocked-rejection`, so the row could not be opened. It is

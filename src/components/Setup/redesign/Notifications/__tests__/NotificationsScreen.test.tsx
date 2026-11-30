@@ -36,7 +36,11 @@ jest.mock('lottie-web/build/player/lottie_light', () => ({
     default: { loadAnimation: () => ({ addEventListener: jest.fn(), destroy: jest.fn(), goToAndStop: jest.fn() }) },
 }))
 jest.mock('@/components/0_Bruddle/Toast', () => ({ useToast: () => ({ error: jest.fn() }) }))
-jest.mock('@/hooks/useSetupFlow', () => ({ useSetupFlow: () => ({ handleNext: mockNext, isLoading: false }) }))
+// the flow context's own direction, which is still the previous step's when a step mounts
+let mockDirection = 1
+jest.mock('@/hooks/useSetupFlow', () => ({
+    useSetupFlow: () => ({ handleNext: mockNext, isLoading: false, direction: mockDirection }),
+}))
 jest.mock('@/services/notifications', () => ({
     ...jest.requireActual('@/services/notifications'),
     notificationsApi: { savePreferences: (...args: unknown[]) => mockSave(...args) },
@@ -50,9 +54,11 @@ jest.mock('posthog-js', () => ({
         featureFlags: { hasLoadedFlags: true },
     },
 }))
+// what the browser or phone already allows, before the step asks
+let mockPermissionState = 'default'
 jest.mock('@/hooks/useNotifications', () => ({
     useNotifications: () => ({
-        permissionState: 'default',
+        permissionState: mockPermissionState,
         requestPermission: mockPermission,
         afterPermissionAttempt: mockAfterPermission,
         oneSignalInitialized: true,
@@ -76,10 +82,14 @@ const capture = posthog.capture as jest.Mock
 const controls = () => signupControls(capture)
 let queryClient: QueryClient
 
-const render = (seed: FlowSeed = {}, opts: { showBackButton?: boolean; onBack?: () => void } = {}) =>
+const render = (
+    seed: FlowSeed = {},
+    opts: { showBackButton?: boolean; onBack?: () => void } = {},
+    entryDirection?: number
+) =>
     renderRedesign(
         <QueryClientProvider client={queryClient}>
-            <NotificationsScreen />
+            <NotificationsScreen entryDirection={entryDirection} />
         </QueryClientProvider>,
         { screenId: 'notification-permission', seed, ...opts }
     )
@@ -100,6 +110,8 @@ beforeEach(() => {
     jest.clearAllMocks()
     setAuthToken(`x.${btoa(JSON.stringify({ userId: 'new-user' }))}.y`)
     mockFlag = undefined
+    mockPermissionState = 'default'
+    mockDirection = 1
     mockNext.mockReset().mockResolvedValue(undefined)
     mockSave.mockReset().mockResolvedValue(undefined)
     mockPermission.mockReset().mockResolvedValue('granted')
@@ -124,6 +136,79 @@ describe('10 Notifications: shared', () => {
         expect(screen.queryAllByRole('switch')).toHaveLength(0)
         expect(posthog.getFeatureFlag).not.toHaveBeenCalledWith('signup-notification-switches')
         expect(controls()).toEqual([])
+    })
+})
+
+// Release 171 QA: "Not now" turned push off for a person whose phone had already allowed notifications
+describe('10 Notifications: permission already granted', () => {
+    it('skips the step: saves push on with the grant and advances once, asking the OS nothing', async () => {
+        mockPermissionState = 'granted'
+        const view = render()
+        await waitFor(() => expect(mockNext).toHaveBeenCalledTimes(1))
+        expect(mockSave.mock.calls).toEqual([[{ push: true, pushPermission: 'granted' }, 'new-user']])
+        expect(mockSave.mock.invocationCallOrder[0]).toBeLessThan(mockNext.mock.invocationCallOrder[0])
+        expect(mockPermission).not.toHaveBeenCalled()
+        expect(view.flow().notificationChoices.push).toBe(true)
+    })
+
+    it('skips once the permission reads granted after the step opened (the phone answers late)', async () => {
+        // a component, so a rerender makes a new screen element that reads the mocked hook again
+        const Screen = () => (
+            <QueryClientProvider client={queryClient}>
+                <NotificationsScreen />
+            </QueryClientProvider>
+        )
+        const view = renderRedesign(<Screen />, { screenId: 'notification-permission' })
+        expect(mockNext).not.toHaveBeenCalled()
+        mockPermissionState = 'granted'
+        view.rerenderSame()
+        await waitFor(() => expect(mockNext).toHaveBeenCalledTimes(1))
+        expect(mockSave.mock.calls).toEqual([[{ push: true, pushPermission: 'granted' }, 'new-user']])
+    })
+
+    it('a failed save still advances, as after a "Turn on" grant', async () => {
+        mockPermissionState = 'granted'
+        mockSave.mockRejectedValueOnce(new Error('network'))
+        render()
+        await waitFor(() => expect(mockNext).toHaveBeenCalledTimes(1))
+        expect(controls()).toContain('notification_preferences:error:save_failed')
+    })
+
+    // Chip on #4365: browser Back resolves on the page; the context still says forward when the step mounts
+    it('reached by Back (browser history included), the step shows and "Not now" still saves push off', async () => {
+        mockPermissionState = 'granted'
+        mockDirection = 1
+        const view = render({}, {}, -1)
+        expect(turnOn(view.container)).toBeEnabled()
+        expect(mockSave).not.toHaveBeenCalled()
+        fireEvent.click(notNow(view.container))
+        await waitFor(() => expect(mockNext).toHaveBeenCalledTimes(1))
+        expect(mockSave.mock.calls).toEqual([[{ push: false }, 'new-user']])
+    })
+
+    // Chip on #4365: "Not now", Back through the email step, then forward again must not turn push back on
+    it('an earlier "Not now" on this signup stands: forward again, the step shows and saves nothing', () => {
+        mockPermissionState = 'granted'
+        const view = render({
+            notificationChoices: { push: false, marketingPush: false, emailUpdates: false, cascaded: false },
+        })
+        expect(turnOn(view.container)).toBeEnabled()
+        expect(mockSave).not.toHaveBeenCalled()
+        expect(mockNext).not.toHaveBeenCalled()
+    })
+
+    it('an earlier yes still skips forward', async () => {
+        mockPermissionState = 'granted'
+        render({ notificationChoices: { push: true, marketingPush: false, emailUpdates: false, cascaded: false } })
+        await waitFor(() => expect(mockNext).toHaveBeenCalledTimes(1))
+    })
+
+    it('not granted yet: the step shows and saves nothing until a tap', () => {
+        const view = render()
+        expect(turnOn(view.container)).toBeEnabled()
+        expect(notNow(view.container)).toBeEnabled()
+        expect(mockSave).not.toHaveBeenCalled()
+        expect(mockNext).not.toHaveBeenCalled()
     })
 })
 
