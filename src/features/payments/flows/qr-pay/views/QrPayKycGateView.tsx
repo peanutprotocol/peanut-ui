@@ -13,6 +13,7 @@ import { PeanutDoesntStoreAnyPersonalInformation } from '@/components/Kyc/Peanut
 import { QrKycState } from '@/constants/kyc.consts'
 import { useQrPayFlow } from '../QrPayFlowContext'
 import { usePaperworkVerificationRedirect } from '@/features/paperwork-verification/usePaperworkVerificationRedirect'
+import { currentReverificationDestination } from '@/utils/kyc-reverification'
 
 // KYC screens come before any error screens - user needs to verify first.
 export function QrPayKycGateView() {
@@ -29,8 +30,15 @@ export function QrPayKycGateView() {
     const unlockOffered =
         !kycPromptDismissed && !sumsubFlow.errorCooldown && kycGateState === QrKycState.REQUIRES_IDENTITY_VERIFICATION
     // a Smart Paperwork Verification user starts on /verify, never on this offer.
-    // this view is the whole page, so it replaces itself (TASK-25011)
-    const redirecting = usePaperworkVerificationRedirect(unlockOffered && !refused, { feature: 'qr' }, undefined, true)
+    // this view is the whole page, so it replaces itself (TASK-25011). The check ends back on this scan, as
+    // "Add $X" returns to it (ui#4339): the scan lives in this URL, and the remount shows the form again for a tap
+    const redirecting = usePaperworkVerificationRedirect(
+        unlockOffered && !refused,
+        { feature: 'qr' },
+        undefined,
+        true,
+        currentReverificationDestination
+    )
 
     return (
         <PageStack>

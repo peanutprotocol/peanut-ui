@@ -366,6 +366,9 @@ export function AccountsHubList({
                 onClose={() => setClosed(null)}
                 onChangeResidence={onChangeResidence}
                 onRetry={accounts?.onRetry}
+                // only an active account has details that take money now; one provisioning or revoked does not
+                heldAccounts={held.filter((corridor) => accounts?.accounts[corridor]?.status === 'active')}
+                onOpenAccount={accounts?.onOpen}
             />
         </>
     )
