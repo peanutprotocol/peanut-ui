@@ -33,12 +33,20 @@ export function estimatedTargetUsd(estimateUsd: number): number {
 /**
  * The amount a crypto deposit asks for. Rhino never bridges a deposit below the network's runtime
  * minimum, and the money would strand uncredited, so a smaller gap asks for the minimum; the extra
- * stays in the balance.
+ * stays in the balance. A gap above the network's maximum asks for the maximum: one deposit is never
+ * asked above what Rhino takes, and the drawer asks for the rest once it lands.
  */
-export function cryptoAskUsd(gapUsd: number, minDepositUsd: number): { askUsd: number; raisedToMinimum: boolean } {
+export function cryptoAskUsd(
+    gapUsd: number,
+    minDepositUsd: number,
+    maxDepositUsd?: number
+): { askUsd: number; raisedToMinimum: boolean } {
     // up to the cent: a minimum of $4.004 shown as "$4" invites a deposit that strands
     const minimum = Math.ceil(Math.round(minDepositUsd * 1e6) / 1e4) / 100
-    return gapUsd < minimum ? { askUsd: minimum, raisedToMinimum: true } : { askUsd: gapUsd, raisedToMinimum: false }
+    if (gapUsd < minimum) return { askUsd: minimum, raisedToMinimum: true }
+    // down to the cent, and only a real cap at or above the minimum
+    const maximum = maxDepositUsd ? Math.floor(Math.round(maxDepositUsd * 1e6) / 1e4) / 100 : Infinity
+    return { askUsd: maximum >= minimum ? Math.min(gapUsd, maximum) : gapUsd, raisedToMinimum: false }
 }
 
 /** A bank option ready now: a held account shows its details in the drawer; the rest open their page. */

@@ -10,32 +10,47 @@ interface HomeFundedDrawerProps {
     canUseQrPay: boolean
     canUseCard: boolean
     onClose: () => void
+    onOpenQrScanner: () => void
     onNavigate: (href: string) => void
     onContactSupport: (topic: string) => void
 }
+
+type HomeFundedAction =
+    | { kind: 'qr'; label: string; testId: string }
+    | { kind: 'route'; href: string; label: string; testId: string }
 
 export function HomeFundedDrawer({
     open,
     canUseQrPay,
     canUseCard,
     onClose,
+    onOpenQrScanner,
     onNavigate,
     onContactSupport,
 }: HomeFundedDrawerProps) {
     const t = useTranslations('stuckBuddy')
 
-    const primaryAction = canUseQrPay
-        ? { href: '/qr-pay', label: t('drawers.homeFunded.qrCta'), testId: 'stuck-drawer-qr' }
+    const primaryAction: HomeFundedAction = canUseQrPay
+        ? { kind: 'qr', label: t('drawers.homeFunded.qrCta'), testId: 'stuck-drawer-qr' }
         : canUseCard
-          ? { href: '/card', label: t('drawers.homeFunded.cardCta'), testId: 'stuck-drawer-card' }
-          : { href: '/send', label: t('drawers.homeFunded.sendCta'), testId: 'stuck-drawer-send' }
+          ? { kind: 'route', href: '/card', label: t('drawers.homeFunded.cardCta'), testId: 'stuck-drawer-card' }
+          : { kind: 'route', href: '/send', label: t('drawers.homeFunded.sendCta'), testId: 'stuck-drawer-send' }
 
-    const secondaryAction =
+    const secondaryAction: HomeFundedAction | null =
         canUseQrPay && canUseCard
-            ? { href: '/card', label: t('drawers.homeFunded.cardCta'), testId: 'stuck-drawer-card' }
-            : primaryAction.href !== '/send'
-              ? { href: '/send', label: t('drawers.homeFunded.sendCta'), testId: 'stuck-drawer-send' }
+            ? { kind: 'route', href: '/card', label: t('drawers.homeFunded.cardCta'), testId: 'stuck-drawer-card' }
+            : primaryAction.kind !== 'route' || primaryAction.href !== '/send'
+              ? { kind: 'route', href: '/send', label: t('drawers.homeFunded.sendCta'), testId: 'stuck-drawer-send' }
               : null
+
+    const runAction = (action: HomeFundedAction) => {
+        onClose()
+        if (action.kind === 'qr') {
+            onOpenQrScanner()
+            return
+        }
+        onNavigate(action.href)
+    }
 
     return (
         <StuckDrawerShell
@@ -50,10 +65,7 @@ export function HomeFundedDrawer({
             <div className="flex w-full flex-col items-center gap-4">
                 <Button
                     className="w-full justify-center"
-                    onClick={() => {
-                        onClose()
-                        onNavigate(primaryAction.href)
-                    }}
+                    onClick={() => runAction(primaryAction)}
                     data-testid={primaryAction.testId}
                 >
                     {primaryAction.label}
@@ -62,10 +74,7 @@ export function HomeFundedDrawer({
                     <Button
                         variant="secondary"
                         className="w-full justify-center"
-                        onClick={() => {
-                            onClose()
-                            onNavigate(secondaryAction.href)
-                        }}
+                        onClick={() => runAction(secondaryAction)}
                         data-testid={secondaryAction.testId}
                     >
                         {secondaryAction.label}

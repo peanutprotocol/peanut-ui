@@ -324,6 +324,28 @@ describe('a deposit that lands before the provider says completed (Chip review o
         expect(await readsUntil('card-add-money-short')).toHaveTextContent('shortReceived($3)')
     })
 
+    it('covers the gap while loading, then a reopen after completed clears at once: no hold, no replay', async () => {
+        jest.useFakeTimers()
+        pollStatus = 'loading'
+        const first = renderView()
+        expect(await screen.findByTestId('card-add-money-processing')).toBeInTheDocument()
+        // the deposit covers the target while the provider still says loading; the drawer is closed
+        live = 10
+        const rose = () => JSON.parse(sessionStorage.getItem(landings()[0] ?? '') ?? 'null')?.rose
+        for (let i = 0; i < 60 && rose() !== 7.5; i++) await nextRead()
+        expect(rose()).toBe(7.5)
+        expect(mockResetStatus).not.toHaveBeenCalled()
+        first.unmount()
+        // the provider reports it completed; the next drawer clears it against what already rose
+        pollStatus = 'completed'
+        pollCompletedAmount = 7.5
+        live = 4
+        renderView()
+        await waitFor(() => expect(mockResetStatus).toHaveBeenCalledTimes(1))
+        expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('sendAsk($6)')
+        expect(landings()).toHaveLength(0)
+    })
+
     it('reopened after completed reports more than rose, holds for the rest', async () => {
         await roseWhileLoading()
         pollStatus = 'completed'
@@ -448,6 +470,29 @@ describe('a completed outcome found at open', () => {
         live = 6.5
         await act(async () => void jest.advanceTimersByTime(15_000))
         await waitFor(() => expect(screen.getByTestId('card-add-money-ask')).toHaveTextContent('sendAsk($3.50)'))
+    })
+
+    it('after "Send more", a held read still in flight decides nothing', async () => {
+        jest.useFakeTimers()
+        pollStatus = 'completed'
+        pollCompletedAmount = 7.5
+        renderView()
+        await openedHolding()
+        const sendMore = await readsUntil('card-add-money-send-more')
+        // the next held read leaves, and its answer is slow
+        let release: () => void = () => {}
+        liveGate = new Promise((resolve) => (release = resolve))
+        const reads = mockReadLive.mock.calls.length
+        await act(async () => void jest.advanceTimersByTime(15_000))
+        expect(mockReadLive.mock.calls.length).toBe(reads + 1)
+        fireEvent.click(sendMore)
+        // the old deposit lands meanwhile: both reads see it
+        live = 6.5
+        await act(async () => release())
+        expect(await screen.findByTestId('card-add-money-address')).toBeInTheDocument()
+        // the stale held read names no short deposit and re-arms nothing: "Send more" took over
+        expect(screen.queryByTestId('card-add-money-short')).not.toBeInTheDocument()
+        expect(mockResetStatus).toHaveBeenCalledTimes(1)
     })
 
     it('after "Send more", says done when a fresh read shows the gap covered', async () => {
@@ -662,6 +707,17 @@ describe('the address view', () => {
         live = 8
         renderView('EVM')
         expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('raisedToMinimum(evmNetworks|$5|$3)')
+    })
+
+    it('asks for one deposit no larger than the network maximum', async () => {
+        mockCreateDepositAddress.mockResolvedValue({
+            depositAddress: ADDRESS,
+            minDepositLimitUsd: 1,
+            maxDepositLimitUsd: 5,
+        })
+        renderView('EVM')
+        // the gap is $7.50: one deposit is asked up to the $5 maximum, the rest after it lands
+        expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('sendAsk($5)')
     })
 
     it('names a state in body text, not a second heading', async () => {

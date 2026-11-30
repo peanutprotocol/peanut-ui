@@ -322,6 +322,7 @@ beforeEach(() => {
     jest.useFakeTimers()
     jest.clearAllMocks()
     window.localStorage.clear()
+    window.sessionStorage.clear()
     mockUserId = 'u1'
     mockBalanceUsd = 100
     mockLiveUsd = undefined
@@ -494,6 +495,39 @@ it('a refusal the provider names keeps its message and the review (no regression
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
 })
 
+// complete-with-signed-tx answers these 5xx after it broadcast the funding leg;
+// the Manteca order POST may still have landed, so a retry could pay twice.
+it.each(['Manteca withdraw failed', 'Withdraw cancelled'])(
+    'a 5xx "%s" after broadcast is read back, not offered as a retry',
+    async (error) => {
+        mockWithdrawWithSignedTx.mockResolvedValue({ error, status: 500 })
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        const view = await openReview()
+
+        fireEvent.click(withdrawButton())
+        await flush()
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+        expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+        expect(screen.queryByText('common.tryAgain')).toBeNull()
+        expect(mockStepper.step).not.toBe('failure')
+        expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
+    }
+)
+
+it('a 4xx refusal with the same label stays final and releases the hold', async () => {
+    mockWithdrawWithSignedTx.mockResolvedValue({ error: 'Manteca withdraw failed', status: 400 })
+    const view = await openReview()
+
+    fireEvent.click(withdrawButton())
+    await flush()
+    view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+    expect(screen.queryByTestId('payment-confirming')).toBeNull()
+    expect(mockReadUserOpOutcome).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+})
+
 it("another account's completed withdrawal is not this send's: the read keeps waiting", async () => {
     mockWithdrawWithSignedTx.mockResolvedValue({ error: 'Unexpected error' })
     mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
@@ -652,9 +686,39 @@ it('an unsaved destination is held under no name, and a later visit through a sa
     })
 })
 
-it('an unsaved destination hold stays unsettled and does not match an uncorrelated Manteca history row', async () => {
+it('an unsaved destination hold is released in the tab that sent it, once its booked row completes', async () => {
     const typed = new URLSearchParams({ country: 'argentina' })
     await loseTheAnswerAndLeave(typed, NEW_DESTINATION_KEY, 'otra.cuenta.peanut')
+    // local storage never names the typed account; only this tab's session storage does
+    expect(storageNames('otra.cuenta.peanut')).toBe(false)
+
+    // another account's completed row is not this send's: the read keeps waiting
+    mockHistory.mockReturnValue([withdrawalTo(DESTINATION, 'COMPLETED')])
+    const reloaded = render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    await flush()
+    reloaded.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    expect(mockStepper.step).not.toBe('success')
+    expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+
+    // Manteca pays the typed account: the next read finds its row, and the hold is released
+    mockHistory.mockReturnValue([
+        withdrawalTo('otra.cuenta.peanut', 'COMPLETED', { amount: '50', currency: { amount: '50000', code: 'ARS' } }),
+    ])
+    await act(async () => {
+        await jest.advanceTimersByTimeAsync(3_000)
+    })
+    reloaded.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    expect(mockStepper.step).toBe('success')
+    expect(window.localStorage.getItem(NEW_DESTINATION_KEY)).toBeNull()
+    // nothing is held any more: the typed account leaves session storage too
+    expect(Object.values({ ...window.sessionStorage }).join()).not.toContain('otra.cuenta.peanut')
+})
+
+it('an unsaved destination hold stays unsettled in another tab, which never saw the destination', async () => {
+    const typed = new URLSearchParams({ country: 'argentina' })
+    await loseTheAnswerAndLeave(typed, NEW_DESTINATION_KEY, 'otra.cuenta.peanut')
+    // a new tab: its session storage is empty
+    window.sessionStorage.clear()
 
     // Another device's completed Manteca withdrawal cannot be correlated without a saved destination
     // or server-issued opaque id: keep recovery unsettled and retain the guard.

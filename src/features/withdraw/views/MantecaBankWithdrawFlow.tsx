@@ -121,6 +121,11 @@ import {
     type BookedMantecaWithdrawal,
     type MantecaHistoryRow,
 } from '@/features/withdraw/manteca-withdraw-recovery'
+import {
+    forgetUnsavedWithdrawDestination,
+    recallUnsavedWithdrawDestination,
+    rememberUnsavedWithdrawDestination,
+} from '@/features/withdraw/manteca-unsaved-destination'
 import { WITHDRAW_MANTECA_STEPS } from '@/features/withdraw/types'
 import { mantecaStepGuards, type MantecaOutcome } from '@/features/withdraw/step-guards'
 import { useLocale, useTranslations } from 'next-intl'
@@ -361,10 +366,12 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
           )?.id ?? null)
         : null
     const intent = pendingDestination ? (heldIntent ?? mantecaWithdrawIntent(savedAccountForDestination)) : null
-    // The read matches the booked row strictly by the held saved account's
-    // destination. While `user.accounts` is still hydrating, wait (`settling`);
-    // for an unsaved (`new`) or deleted account, history matching stays
-    // `settling` so another device's completed withdrawal never clears this hold.
+    // The read matches the booked row strictly by the held send's destination:
+    // a saved account's, or for an unsaved (`new`) one, the destination this tab
+    // sent that order to (session storage). While `user.accounts` is still
+    // hydrating, wait (`settling`); for a deleted account, or an unsaved one sent
+    // from another tab, history matching stays `settling` so another device's
+    // completed withdrawal never clears this hold.
     const heldAccountId = intent ? mantecaWithdrawAccountId(intent) : null
     const readTarget = resolveMantecaReadDestination({
         heldAccountId,
@@ -373,13 +380,21 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     })
     const readTargetKind = readTarget.kind
     const readDestination = readTarget.kind === 'resolved' ? readTarget.destination : null
+    const isUnsavedHold = intent !== null && heldAccountId === null
     const readThisWithdrawal = useCallback(
         (send: PendingChargeSend) => {
             if (readTargetKind === 'loading') return Promise.resolve({ state: 'settling' as const })
-            return readWithdrawal(send, readDestination, setBookedAmounts)
+            const destination = isUnsavedHold
+                ? recallUnsavedWithdrawDestination(userId, send.chargeId)
+                : readDestination
+            return readWithdrawal(send, destination, setBookedAmounts)
         },
-        [readTargetKind, readDestination]
+        [readTargetKind, readDestination, isUnsavedHold, userId]
     )
+    // nothing is held: the unsaved destination has nothing left to match
+    useEffect(() => {
+        if (!heldIntent) forgetUnsavedWithdrawDestination(userId)
+    }, [heldIntent, userId])
     const pendingSend = usePendingChargeSend({
         intent,
         walletAddress: walletAddress as Address | undefined,
@@ -954,7 +969,11 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     }
                     // Saved before the request leaves: a replacement is only
                     // signed once the attempt before it provably moved nothing.
-                    pendingSend.begin(withdrawalOrderId(candidate, priceLock.priceLockCode))
+                    const orderId = withdrawalOrderId(candidate, priceLock.priceLockCode)
+                    if (isUnsavedHold && pendingDestination) {
+                        rememberUnsavedWithdrawDestination(userId, orderId, pendingDestination)
+                    }
+                    pendingSend.begin(orderId)
                     pendingSend.onBroadcast(withdrawalBroadcast(candidate))
                     // A transport, timeout, abort, or non-JSON gateway failure
                     // after the request left: the backend may have broadcast the

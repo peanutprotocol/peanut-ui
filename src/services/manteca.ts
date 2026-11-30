@@ -172,6 +172,16 @@ export type WithdrawPriceLock = {
     legalEntity?: string
 }
 
+/**
+ * A transport, timeout, abort, or non-JSON gateway failure: the caller's catch
+ * triages it (TASK-21956) or recovers it, so it is rethrown, never flattened
+ * into `{ error }` with its raw text.
+ */
+const isTransportOrGatewayFailure = (error: unknown) =>
+    isNetworkLayerFailure(error) ||
+    (error instanceof Error &&
+        (error.name === 'MutationResponseTimeoutError' || error.name === 'AbortError' || error instanceof SyntaxError))
+
 export const mantecaApi = {
     initiateQrPayment: async (data: QrPaymentRequest, options?: { timeoutMs?: number }): Promise<QrPaymentLock> => {
         const response = await serverFetch('/manteca/qr-payment/init', {
@@ -416,7 +426,7 @@ export const mantecaApi = {
             console.error('Error calling manteca withdraw init API:', error)
             // See withdrawWithSignedTx: a flattened transport error skips the
             // page's withdraw_step:lock-rate triage capture entirely.
-            if (isNetworkLayerFailure(error)) throw error
+            if (isTransportOrGatewayFailure(error)) throw error
             if (error instanceof Error) {
                 return { error: error.message }
             }
@@ -515,6 +525,7 @@ export const mantecaApi = {
                 return {
                     error: result.error || 'Failed to complete withdraw.',
                     message: result.message,
+                    status: response.status,
                     ...(typeof result.code === 'string' ? { code: result.code } : {}),
                 }
             }
@@ -526,15 +537,7 @@ export const mantecaApi = {
             // reach the caller's catch: flattening them into { error } sends
             // the page down its result.error branch, skipping both network
             // triage (TASK-21956) and double-send recovery.
-            if (
-                isNetworkLayerFailure(error) ||
-                (error instanceof Error &&
-                    (error.name === 'MutationResponseTimeoutError' ||
-                        error.name === 'AbortError' ||
-                        error instanceof SyntaxError))
-            ) {
-                throw error
-            }
+            if (isTransportOrGatewayFailure(error)) throw error
             if (error instanceof Error) {
                 return { error: error.message }
             }

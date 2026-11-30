@@ -169,8 +169,11 @@ export const CardPage: FC = () => {
                             <Button
                                 onClick={() => {
                                     void refetchCardInfo()
+                                    // retryIssuance does nothing for an issuance this page does not own
+                                    // (a reload during issuance), so the overview is always read again;
+                                    // cancelRefetch false joins the read an owned retry already started
                                     if (issuanceReadError || state === 'creating-card') void retryIssuance()
-                                    else void refetchOverview()
+                                    void refetchOverview({ cancelRefetch: false })
                                 }}
                                 variant="primary"
                                 shadowSize="4"

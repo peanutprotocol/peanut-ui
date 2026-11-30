@@ -77,13 +77,25 @@ export function classifyMantecaHistoryEntries(
 }
 
 /**
+ * The 5xx labels `complete-with-signed-tx` answers after it broadcast the
+ * funding leg, when the Manteca order failed or was cancelled. The order POST
+ * may still have reached Manteca, so the outcome is not final.
+ */
+const AFTER_BROADCAST_FAILURES: ReadonlySet<string> = new Set(['Manteca withdraw failed', 'Withdraw cancelled'])
+
+/**
  * Whether a Manteca withdraw response represents an ambiguous outcome where the
  * signed UserOp / funding leg may have moved on-chain and recovery must take
- * over instead of clearing the pay guard.
+ * over instead of clearing the pay guard. A 4xx is a refusal before anything
+ * moved, so it stays final.
  */
-export function isAmbiguousMantecaSubmitResult(result: { error?: string; code?: string }): boolean {
+export function isAmbiguousMantecaSubmitResult(result: { error?: string; code?: string; status?: number }): boolean {
     return (
         result.error === 'Unexpected error' ||
+        (result.status !== undefined &&
+            result.status >= 500 &&
+            result.error !== undefined &&
+            AFTER_BROADCAST_FAILURES.has(result.error)) ||
         result.code === API_ERROR_CODES.FUNDING_PENDING_CONFIRMATION ||
         result.code === 'USER_OP_RECEIPT_TIMEOUT'
     )

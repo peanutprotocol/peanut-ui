@@ -59,13 +59,24 @@ describe('manteca withdraw transport failures', () => {
         await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).rejects.toBeInstanceOf(SyntaxError)
     })
 
-    it.each(['ServiceUnavailableError', 'ConnectionTimeoutError'])(
+    it.each(['ServiceUnavailableError', 'ConnectionTimeoutError', 'MutationResponseTimeoutError', 'AbortError'])(
         'rethrows %s from the lock-rate call so the page can triage it',
         async (name) => {
             mockServerFetch.mockRejectedValue(transportError(name))
             await expect(mantecaApi.initiateWithdraw(initBody)).rejects.toMatchObject({ name })
         }
     )
+
+    it('rethrows SyntaxError on a non-JSON gateway page from the lock-rate call, never its raw text', async () => {
+        mockServerFetch.mockResolvedValue({
+            ok: false,
+            status: 504,
+            json: async () => {
+                throw new SyntaxError('Unexpected token < in JSON')
+            },
+        } as unknown as Response)
+        await expect(mantecaApi.initiateWithdraw(initBody)).rejects.toBeInstanceOf(SyntaxError)
+    })
 
     it('rethrows a native WebView fetch rejection, the Android failure shape', async () => {
         mockServerFetch.mockRejectedValue(new TypeError('Load failed'))
@@ -77,14 +88,16 @@ describe('manteca withdraw transport failures', () => {
         await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).resolves.toEqual({ error: 'CUIT_MISMATCH' })
     })
 
-    it('still returns the server error body on a non-ok response', async () => {
+    it('still returns the server error body on a non-ok response, with its status', async () => {
         mockServerFetch.mockResolvedValue({
             ok: false,
+            status: 500,
             json: async () => ({ error: 'TAX_ID_MISMATCH', message: 'nope' }),
         } as Response)
         await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).resolves.toEqual({
             error: 'TAX_ID_MISMATCH',
             message: 'nope',
+            status: 500,
         })
     })
 })

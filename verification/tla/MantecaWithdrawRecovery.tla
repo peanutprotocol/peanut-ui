@@ -1,18 +1,24 @@
 ----------------------- MODULE MantecaWithdrawRecovery -----------------------
 (* Manteca bank withdrawal recovery & cross-device correlation protocol.
-   Models: src/features/withdraw/manteca-withdraw-recovery.ts, src/features/withdraw/views/MantecaBankWithdrawFlow.tsx
-   Spec-local: Manteca UI recovery states (holdKind, accountsLoaded, historyRow, submitOutcome).
+   Models: src/features/withdraw/manteca-withdraw-recovery.ts, src/features/withdraw/views/MantecaBankWithdrawFlow.tsx, src/features/withdraw/manteca-unsaved-destination.ts
+   Spec-local: Manteca UI recovery states (holdKind, accountsLoaded, sameTab, historyRow, submitOutcome).
 
    Captures the Manteca-specific recovery hazards above ChargeSendFlow:
    - Saved-account hold vs unsaved (`new`) or deleted-account hold (`destination = null`).
    - Cold reload while `user.accounts` is still hydrating (`accountsLoaded = FALSE`):
      must wait (`settling`), never degrade `destination` to `null` or mis-match.
-   - Cross-device safety: when `destination = null` (`holdKind = "new"` or saved account
-     deleted), a completed Manteca withdrawal from another device in `/users/history`
-     must NEVER clear this device's guard or render as this submission's success.
+   - Cross-device safety: when `destination = null` (saved account deleted, or a `new`
+     hold read in a tab that did not send it), a completed Manteca withdrawal from another
+     device in `/users/history` must NEVER clear this device's guard or render as this
+     submission's success.
+   - An unsaved (`new`) hold read in the tab that sent it knows its destination: that tab
+     keeps it in session storage, tied to the order (`sameTab`), and matches only its own row.
    - Ambiguous submit outcomes (`USER_OP_RECEIPT_TIMEOUT`, `FUNDING_PENDING_CONFIRMATION`,
-     `Unexpected error`) must route to recovery and keep the guard held until chain/Rain
-     proof (`not_sent`) or aged `ReleaseWarned`.
+     `Unexpected error`, and a 5xx `Manteca withdraw failed` / `Withdraw cancelled`, which the
+     API answers after it broadcast the funding leg) must route to recovery and keep the guard
+     held until chain/Rain proof (`not_sent`) or aged `ReleaseWarned`. The 5xx order failures
+     are abstracted into `funding_pending`: the money may have moved and no order is proven.
+   - `clean_fail` is a definite refusal: a 4xx, or a failure proven before broadcast.
 
    Mode = "fixed"                          All guards enforced.
    Mode = "buggy_unsaved_match"            `destination = null` matches another device's
@@ -36,10 +42,11 @@ VARIABLES
     chainProof,         \* "unknown" | "not_sent" | "sent"
     screen,             \* "review" | "recovering" | "success" | "failed" | "warned"
     sends,              \* 0..2
-    falseSuccess        \* BOOLEAN ghost: another device's completed row rendered as our success
+    falseSuccess,       \* BOOLEAN ghost: another device's completed row rendered as our success
+    sameTab             \* BOOLEAN: the reading tab sent the `new` hold and keeps its destination
 
 vars == <<holdKind, accountsLoaded, guardActive, submitOutcome, otherDeviceHistory,
-          ownHistory, chainProof, screen, sends, falseSuccess>>
+          ownHistory, chainProof, screen, sends, falseSuccess, sameTab>>
 
 TypeOK ==
     /\ holdKind \in {"saved", "new", "deleted"}
@@ -52,6 +59,7 @@ TypeOK ==
     /\ screen \in {"review", "recovering", "success", "failed", "warned"}
     /\ sends \in 0..2
     /\ falseSuccess \in BOOLEAN
+    /\ sameTab \in BOOLEAN
 
 Init ==
     /\ holdKind \in {"saved", "new", "deleted"}
@@ -64,6 +72,7 @@ Init ==
     /\ screen = "review"
     /\ sends = 0
     /\ falseSuccess = FALSE
+    /\ sameTab \in BOOLEAN
 
 \* User initiates withdrawal (requires ~guardActive)
 StartSubmit ==
@@ -73,9 +82,10 @@ StartSubmit ==
     /\ guardActive' = TRUE
     /\ sends' = sends + 1
     /\ submitOutcome' = "none"
-    /\ UNCHANGED <<holdKind, accountsLoaded, otherDeviceHistory, ownHistory, chainProof, screen, falseSuccess>>
+    /\ UNCHANGED <<holdKind, accountsLoaded, otherDeviceHistory, ownHistory, chainProof, screen, falseSuccess, sameTab>>
 
-\* Response arrives: ambiguous receipt timeout / funding pending, or clean pre-send failure
+\* Response arrives: ambiguous receipt timeout / funding pending (incl. a 5xx order failure after
+\* broadcast), or clean pre-send failure (incl. any 4xx)
 SubmitReturns(out) ==
     /\ guardActive
     /\ submitOutcome = "none"
@@ -89,13 +99,13 @@ SubmitReturns(out) ==
                  /\ screen' = "failed"
             ELSE /\ screen' = "recovering"
                  /\ UNCHANGED guardActive
-    /\ UNCHANGED <<holdKind, accountsLoaded, otherDeviceHistory, ownHistory, chainProof, sends, falseSuccess>>
+    /\ UNCHANGED <<holdKind, accountsLoaded, otherDeviceHistory, ownHistory, chainProof, sends, falseSuccess, sameTab>>
 
 \* User accounts finish hydrating after cold reload
 AccountsHydrate ==
     /\ ~accountsLoaded
     /\ accountsLoaded' = TRUE
-    /\ UNCHANGED <<holdKind, guardActive, submitOutcome, otherDeviceHistory, ownHistory, chainProof, screen, sends, falseSuccess>>
+    /\ UNCHANGED <<holdKind, guardActive, submitOutcome, otherDeviceHistory, ownHistory, chainProof, screen, sends, falseSuccess, sameTab>>
 
 \* Chain/backend eventually learns real outcome of this send
 WorldSettles(hist, proof) ==
@@ -107,14 +117,14 @@ WorldSettles(hist, proof) ==
     /\ ~(hist = "completed" /\ proof = "not_sent")
     /\ ownHistory' = hist
     /\ chainProof' = proof
-    /\ UNCHANGED <<holdKind, accountsLoaded, guardActive, submitOutcome, otherDeviceHistory, screen, sends, falseSuccess>>
+    /\ UNCHANGED <<holdKind, accountsLoaded, guardActive, submitOutcome, otherDeviceHistory, screen, sends, falseSuccess, sameTab>>
 
 \* Recovery pass reads /users/history + chain proof
 RunRecovery ==
     /\ guardActive
     /\ screen = "recovering"
     /\ LET waitingForAccounts == (holdKind = "saved" /\ ~accountsLoaded /\ Mode # "buggy_accounts_race")
-           destinationKnown   == (holdKind = "saved" /\ accountsLoaded)
+           destinationKnown   == (holdKind = "saved" /\ accountsLoaded) \/ (holdKind = "new" /\ sameTab)
            buggyNullMatch     == (Mode = "buggy_unsaved_match" /\ ~destinationKnown /\ otherDeviceHistory = "completed" /\ ownHistory = "none")
            buggyRaceMatch     == (Mode = "buggy_accounts_race" /\ holdKind = "saved" /\ ~accountsLoaded /\ otherDeviceHistory = "completed" /\ ownHistory = "none")
        IN
@@ -124,20 +134,20 @@ RunRecovery ==
            /\ guardActive' = FALSE
            /\ screen' = "success"
            /\ falseSuccess' = TRUE
-           /\ UNCHANGED <<holdKind, accountsLoaded, submitOutcome, otherDeviceHistory, ownHistory, chainProof, sends>>
+           /\ UNCHANGED <<holdKind, accountsLoaded, submitOutcome, otherDeviceHistory, ownHistory, chainProof, sends, sameTab>>
        ELSE IF destinationKnown /\ ownHistory = "completed" THEN
            /\ guardActive' = FALSE
            /\ screen' = "success"
-           /\ UNCHANGED <<holdKind, accountsLoaded, submitOutcome, otherDeviceHistory, ownHistory, chainProof, sends, falseSuccess>>
+           /\ UNCHANGED <<holdKind, accountsLoaded, submitOutcome, otherDeviceHistory, ownHistory, chainProof, sends, falseSuccess, sameTab>>
        ELSE IF chainProof = "not_sent" THEN
            /\ guardActive' = FALSE
            /\ screen' = "failed"
-           /\ UNCHANGED <<holdKind, accountsLoaded, submitOutcome, otherDeviceHistory, ownHistory, chainProof, sends, falseSuccess>>
+           /\ UNCHANGED <<holdKind, accountsLoaded, submitOutcome, otherDeviceHistory, ownHistory, chainProof, sends, falseSuccess, sameTab>>
        ELSE
            \* Still settling (e.g. unsaved hold or in-flight tx) — release only via aged ReleaseWarned
            /\ guardActive' = FALSE
            /\ screen' = "warned"
-           /\ UNCHANGED <<holdKind, accountsLoaded, submitOutcome, otherDeviceHistory, ownHistory, chainProof, sends, falseSuccess>>
+           /\ UNCHANGED <<holdKind, accountsLoaded, submitOutcome, otherDeviceHistory, ownHistory, chainProof, sends, falseSuccess, sameTab>>
 
 Next ==
     \/ StartSubmit
