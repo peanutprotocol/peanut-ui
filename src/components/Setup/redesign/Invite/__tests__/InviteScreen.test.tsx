@@ -68,6 +68,14 @@ jest.mock('posthog-js', () => ({
         featureFlags: { hasLoadedFlags: true },
     },
 }))
+let mockIOSNative = false
+jest.mock('@/utils/native-platform', () => {
+    const actual = jest.requireActual('@/utils/native-platform')
+    return {
+        ...actual,
+        useNativePlatform: () => ({ ...actual.useNativePlatform(), isIOSNative: mockIOSNative }),
+    }
+})
 jest.mock('@/components/Setup/components/SetupLanguageSwitcher', () => ({ SetupLanguageSwitcher: () => null }))
 
 const SUGGEST_PATH = '/users/username/suggest'
@@ -79,13 +87,14 @@ const CHECK_FAILED = { success: false, attributionResolved: false }
 
 const probe = {} as { context: ReturnType<typeof useSetupFlowContext> }
 
-function Seed({ selection, children }: { selection: string; children: ReactNode }) {
+function Seed({ selection, residence, children }: { selection: string; residence: string; children: ReactNode }) {
     const context = useSetupFlowContext()
     const [ready, setReady] = useState(false)
     useLayoutEffect(() => {
         // Username (02) ran before Invite: the name is the person's own, no account yet.
         context.setUsername('newbie')
         context.setInviteSelection(selection)
+        context.setResidenceCountry(residence)
         setReady(true)
         // seed once, as the earlier steps would have
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,12 +103,14 @@ function Seed({ selection, children }: { selection: string; children: ReactNode 
     return ready ? <>{children}</> : null
 }
 
-const renderInvite = ({ selection = '', locale = 'en' as TestLocale } = {}) =>
+const renderInvite = ({ selection = '', residence = '', locale = 'en' as TestLocale } = {}) =>
     renderInShell('invite', <InviteScreen />, {
         locale,
         wrap: (node) => (
             <SetupFlowProvider masterScreenIds={setupScreenIds}>
-                <Seed selection={selection}>{node}</Seed>
+                <Seed selection={selection} residence={residence}>
+                    {node}
+                </Seed>
             </SetupFlowProvider>
         ),
     })
@@ -165,6 +176,7 @@ beforeEach(() => {
     sessionStorage.clear()
     disableDemoMode()
     mockIsLoading = false
+    mockIOSNative = false
     for (const key of Object.keys(mockFlags)) delete mockFlags[key]
     mockValidateInviter.mockResolvedValue(FOUND)
     mockApiFetch.mockResolvedValue(suggestAnswer(200, { suggestions: [] }))
@@ -670,5 +682,87 @@ describe('04 Invite: "Did you mean" chips (flag signup-rollout-inviter-suggestio
         expect(mockValidateInviter).toHaveBeenLastCalledWith('martin')
         expect(primary()).toBeEnabled()
         expect(setupState()).toBe('found')
+    })
+})
+
+describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
+    const rawEnd: Record<TestLocale, string> = {
+        en: 'January 7',
+        'es-419': '7 de enero',
+        'es-AR': '7 de enero',
+        'pt-BR': '7 de janeiro',
+    }
+    const offer = (locale: TestLocale = 'en') =>
+        k('invite.offer', { spend: 100, reward: 10, end: rawEnd[locale] }, locale)
+
+    it.each(['en', 'es-AR'] as const)(
+        '(%s) prefills the inviter from the invite link, shows it found and offers one tap on Continue',
+        async (locale) => {
+            stashInvite('Mike', EInviteType.DIRECT)
+            renderInvite({ residence: 'AR', locale })
+            await advance(0)
+            expect(field(locale)).toHaveValue('mike')
+            expect(mockValidateInviter.mock.calls).toEqual([['mike']])
+            expect(setupState()).toBe('found')
+            expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+                loose(k('invite.titleInvited', { name: 'mike' }, locale))
+            )
+            expect(screen.getByText(loose(offer(locale)))).toBeInTheDocument()
+            expect(screen.queryByText(loose(k('invite.desc', {}, locale)))).not.toBeInTheDocument()
+            expect(within(footer()).queryByRole('button', { name: k('common.skip', {}, locale) })).toBeNull()
+            await tap(primary())
+            expect(probe.context.inviteSelection).toBe('mike')
+            expect(mockHandleNext).toHaveBeenCalledTimes(1)
+        }
+    )
+
+    it('says the offer in dollars with the amounts from the config', async () => {
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'BR' })
+        await advance(0)
+        expect(screen.getByText(loose(offer()))).toHaveTextContent(
+            'Spend your first $100 with the card or QR and get $10 back. Offer ends January 7.'
+        )
+    })
+
+    it.each(['en', 'es-419', 'es-AR', 'pt-BR'] as const)(
+        '(%s) on iOS says points for the person’s own card or QR payments, never dollars or friends',
+        async (locale) => {
+            mockIOSNative = true
+            stashInvite('mike', EInviteType.DIRECT)
+            renderInvite({ residence: 'AR', locale })
+            await advance(0)
+            const line = screen.getByText(loose(k('iosCopy.invite.offer', { end: rawEnd[locale] }, locale)))
+            expect(line.textContent).not.toMatch(/\$|amig|friend/i)
+            expect(screen.queryByText(loose(offer(locale)))).not.toBeInTheDocument()
+        }
+    )
+
+    it('hides the offer line outside the offer countries and keeps the usual line', async () => {
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'US' })
+        await advance(0)
+        expect(setupState()).toBe('found')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
+    })
+
+    it('a sign-up without an invite keeps the usual title, line and Skip, with no offer', async () => {
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(field()).toHaveValue('')
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(loose(k('invite.title')))
+        expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        expect(skip()).toBeInTheDocument()
+    })
+
+    it('a changed inviter brings Skip and the usual title back', async () => {
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        await typeAndSettle('alice')
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(loose(k('invite.title')))
+        expect(skip()).toBeInTheDocument()
     })
 })

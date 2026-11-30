@@ -7,6 +7,7 @@ import { USERNAME_MIN_LENGTH } from '@/constants/general.consts'
 import { useAuth } from '@/context/authContext'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
+import { useStashedInviteCode } from '@/features/setup/useStashedInviteCode'
 import { useSetupFlow } from '@/hooks/useSetupFlow'
 import { invitesApi } from '@/services/invites'
 import { toInviteCode } from '@/utils/invite-code.utils'
@@ -27,6 +28,7 @@ export type InviteStatus = 'default' | 'typing' | 'checking' | 'found' | 'not-fo
  * The optional inviter step (step `invite`), before the account exists. Continue only stores the chosen code in
  * `inviteSelection`; the invite is accepted after the passkey (`settlePendingInviteAttribution` in
  * useSignupPasskey). Skip clears only this choice, never an invite-link or tracked-link stash.
+ * An invite link prefills the field with its inviter and checks it at once (referral v3, TASK-25479).
  * Contract: mono _temp/signup-redesign/r2/r9/build/contract/P2.md § 4, § 6, § 9.
  */
 export function useInviteStep() {
@@ -43,6 +45,8 @@ export function useInviteStep() {
     const requestRef = useRef(0)
 
     const ownUsername = toInviteCode(user?.user.username ?? username)
+    const invitedCode = toInviteCode(useStashedInviteCode())
+    const prefilledRef = useRef(false)
 
     const check = (value: string) => {
         if (value !== valueRef.current || !shouldCheckInviter(value)) return
@@ -75,6 +79,16 @@ export function useInviteStep() {
         if (valueRef.current) checkRef.current(valueRef.current)
         return () => clearTimeout(timerRef.current)
     }, [])
+
+    // the stash is read after mount, so the prefill waits for it; a value already chosen or restored wins
+    useEffect(() => {
+        if (!invitedCode || prefilledRef.current || valueRef.current) return
+        prefilledRef.current = true
+        valueRef.current = invitedCode
+        setDraft(invitedCode)
+        setStatus('typing')
+        checkRef.current(invitedCode)
+    }, [invitedCode])
 
     const onChange = useCallback(
         (value: string) => {
@@ -123,6 +137,7 @@ export function useInviteStep() {
     return {
         draft,
         code,
+        invitedCode,
         status,
         missConfirmed: status === 'not-found' && missConfirmed,
         canContinue,

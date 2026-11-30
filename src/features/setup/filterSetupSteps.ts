@@ -34,10 +34,10 @@ export function filterSetupStepsForCountry(
 }
 
 /**
- * The invite step asks for an inviter only when the signup has none: an invite
- * link (still in the invite stash, accepted or retrying) or an inviter already
- * on the account hides it.
+ * Every sign-up keeps the invite step, an invited one too: it shows the inviter from the
+ * invite link and the friend's offer (referral v3, TASK-25479). Only an inviter already on
+ * the account removes it.
  */
-export function filterSetupStepsForInvite(steps: ISetupStep[], hasInvite: boolean) {
-    return hasInvite ? steps.filter((step) => step.screenId !== 'invite') : steps
+export function filterSetupStepsForInvite(steps: ISetupStep[], inviterOnAccount: boolean) {
+    return inviterOnAccount ? steps.filter((step) => step.screenId !== 'invite') : steps
 }

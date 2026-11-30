@@ -1305,7 +1305,9 @@
         },
         "invite": {
             "title": "Invited by a friend?",
+            "titleInvited": "Invited by @{name}",
             "desc": "Enter their username so both of you get rewards.",
+            "offer": "Spend your first ${spend} with the card or QR and get ${reward} back. Offer ends {end}.",
             "placeholder": "Username",
             "fieldLabel": "Username of the person who invited you",
             "found": "Found @{name}.",
@@ -1433,6 +1435,11 @@
             "remindLater": "Remind me later",
             "remindSet": "We'll remind you tomorrow at {at, time, short}.",
             "remindFailed": "We couldn’t set the reminder. You can verify from Home any time."
+        },
+        "iosCopy": {
+            "invite": {
+                "offer": "Pay with the card or QR and earn points on your payments. Offer ends {end}."
+            }
         }
     },
     "loadingStates": {
