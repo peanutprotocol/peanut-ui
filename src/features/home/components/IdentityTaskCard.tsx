@@ -29,7 +29,9 @@ export function IdentityTaskCard({ kind }: { kind: IdentityCard }) {
                 <IconBubble icon={retake ? 'user-id' : 'ban'} color={retake ? 'yellow' : 'red'} />
                 <div className="w-full text-center">
                     <div className="text-heading-card">
-                        {retake ? tRoot('home.gettingStarted.selfieRetake') : t('documentsRefusedTitle')}
+                        {retake
+                            ? tRoot('home.gettingStarted.selfieRetake')
+                            : tRoot((rejection.titleKey ?? 'home.verification.documentsRefusedTitle') as never)}
                     </div>
                     <div className="text-body-s text-foreground-secondary">
                         {retake

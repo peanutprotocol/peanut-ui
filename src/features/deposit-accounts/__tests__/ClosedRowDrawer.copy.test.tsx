@@ -145,6 +145,7 @@ describe('a row closed by a final ID rejection', () => {
         expect(dialog).toHaveTextContent(
             'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
         )
+        expect(screen.getByTestId('closed-row-title')).toHaveTextContent('Duplicate account')
         expect(dialog).not.toHaveTextContent(/can’t verify you/)
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
         // support opens once the drawer has closed
@@ -155,5 +156,6 @@ describe('a row closed by a final ID rejection', () => {
     it('the regulations label alone keeps its message', async () => {
         const dialog = await open({ status: 'failed', canRetry: false, rejectLabels: ['REGULATIONS_VIOLATIONS'] })
         expect(dialog).toHaveTextContent('We can’t verify you for Peanut right now')
+        expect(screen.getByTestId('closed-row-title')).toHaveTextContent('Verification issue')
     })
 })

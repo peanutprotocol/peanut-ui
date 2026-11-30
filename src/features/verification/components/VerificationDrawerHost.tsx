@@ -128,7 +128,11 @@ function VerificationDrawers() {
         <AfterIdCheckDrawer
             open
             onClose={close}
-            title={lockedTitle(what)}
+            title={
+                isTerminalFailure && refusal.rejection.titleKey
+                    ? tRoot(refusal.rejection.titleKey as never)
+                    : lockedTitle(what)
+            }
             refusedLine={
                 isTerminalFailure
                     ? tRoot(refusalLineKey(refusal.rejection, 'verification.drawers.afterIdRefused') as never)

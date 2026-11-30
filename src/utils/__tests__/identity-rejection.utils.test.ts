@@ -261,9 +261,14 @@ describe('the one rule for a final ID rejection', () => {
         ['a forgery', ['FORGERY'], undefined, 'contact_support', SUPPORT_MESSAGE, []],
         ['no label', [], undefined, 'contact_support', SUPPORT_MESSAGE, []],
     ])('%s', (_, rejectLabels, code, action, descriptionKey, labels) => {
-        expect(
-            identityRejection({ rejectLabels, reason: code ? { code } : undefined, retryable: false })
-        ).toMatchObject({ action, descriptionKey, labels })
+        const rejection = identityRejection({ rejectLabels, reason: code ? { code } : undefined, retryable: false })
+        expect(rejection).toMatchObject({ action, descriptionKey, labels })
+        // a duplicate is titled by the rule on every screen; any other reason keeps each screen's own title
+        expect(rejection.titleKey).toBe(action === 'other_account' ? 'kyc.rejectLabels.DUPLICATE.title' : undefined)
+    })
+
+    it('an email collision has no title of its own', () => {
+        expect(identityRejection({ rejectLabels: ['DUPLICATE_EMAIL'], retryable: true }).titleKey).toBeUndefined()
     })
 
     it('a duplicate prefills support with the duplicate case, whatever else Sumsub filed it under', () => {

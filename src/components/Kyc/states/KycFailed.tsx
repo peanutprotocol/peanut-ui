@@ -27,6 +27,8 @@ type KycFailedProps = {
     isLoading?: boolean
     /** a terminal cause the app can name (e.g. a rejected imported identity) */
     terminalMessage?: string
+    /** the reason's own title in place of "Failed" (a duplicate ID) */
+    statusText?: string
 } & (
     | {
           // A terminal render drops the retry button, so "Contact support" is the
@@ -49,6 +51,7 @@ export const KycFailed = ({
     isTerminal = false,
     onContactSupport,
     terminalMessage,
+    statusText,
 }: KycFailedProps) => {
     const t = useTranslations('kyc')
     const tCommon = useTranslations('common')
@@ -71,7 +74,7 @@ export const KycFailed = ({
 
     return (
         <div className="space-y-4">
-            <KYCStatusDrawerItem status="failed" />
+            <KYCStatusDrawerItem status="failed" customText={statusText} />
 
             <Card position="solo" className="py-0">
                 <PaymentInfoRow label={t('rejectedOn')} value={rejectedOn} hideBottomBorder={!hasReason} />

@@ -178,6 +178,22 @@ describe('GettingStartedChecklist', () => {
             expect(mockPush).not.toHaveBeenCalled()
         })
 
+        it('failed on a duplicate ID: the row reads the one rule’s title', () => {
+            rtlRender(
+                <NuqsTestingAdapter>
+                    <GettingStartedChecklist
+                        onboarding={{ ...NEW_USER, verify: 'failed' }}
+                        verification={verificationOf({ ...NEW_USER, verify: 'failed' })}
+                        onAccountStep={mockAccountStep}
+                        refusalTitleKey="kyc.rejectLabels.DUPLICATE.title"
+                    />
+                </NuqsTestingAdapter>,
+                { wrapper: IntlWrapper }
+            )
+            expect(screen.getByText('Duplicate account')).toBeInTheDocument()
+            expect(screen.queryByText('The documents were not accepted')).not.toBeInTheDocument()
+        })
+
         it('failed: says the documents were not accepted, not "Failed", and is not tappable', () => {
             render({ verify: 'failed' })
             expect(screen.getByText('The documents were not accepted')).toBeInTheDocument()

@@ -7,6 +7,7 @@ import { KYCStatusIcon } from './KYCStatusIcon'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useTranslations } from 'next-intl'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
+import { profileIdentityRejection } from '@/utils/identity-rejection.utils'
 
 // kyc history entry type + type guard — a marker the timeline injects so the
 // identity-verification row renders inline. Status is read from
@@ -63,11 +64,13 @@ export const KycStatusItem = ({
             case 'action_required':
                 return t('kyc.actionNeeded')
             case 'failed':
-                return t('home.verification.documentsRefusedTitle')
+                return t(
+                    (profileIdentityRejection(identity).titleKey ?? 'home.verification.documentsRefusedTitle') as never
+                )
             default:
                 return undefined
         }
-    }, [displayStatus, t])
+    }, [displayStatus, identity, t])
 
     // not_started ⇒ hide the card entirely.
     if (status === 'not_started') {

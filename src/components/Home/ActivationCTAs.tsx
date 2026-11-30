@@ -60,7 +60,6 @@ export default function ActivationCTAs({
     onHideBlockedCard,
 }: ActivationCTAsProps) {
     const tGettingStarted = useTranslations('home.gettingStarted')
-    const tVerification = useTranslations('home.verification')
     const tCommon = useTranslations('common')
     const tRegion = useTranslations('kyc.regionRestricted')
     const tRoot = useTranslations()
@@ -127,13 +126,13 @@ export default function ActivationCTAs({
         if (hasIdentityFailure) {
             return {
                 bubble: { icon: 'globe-lock', color: 'blue' },
-                title: tVerification('documentsRefusedTitle'),
+                title: tRoot((rejection.titleKey ?? 'home.verification.documentsRefusedTitle') as never),
                 description: tRoot(refusalLineKey(rejection, 'home.verification.documentsRefusedBody') as never),
                 ctaLabel: tCommon('contactSupport'),
             }
         }
         return null
-    }, [hasIdentityFailure, isRegionRestricted, rejection, tRegion, tVerification, tRoot, tCommon])
+    }, [hasIdentityFailure, isRegionRestricted, rejection, tRegion, tRoot, tCommon])
 
     if (onboarding.step === 'completed' && (!step || !showBlockedCard)) return null
 
@@ -157,6 +156,7 @@ export default function ActivationCTAs({
                     signupPaymentChannel={user?.signupPreferences?.paymentChannel}
                     verification={verification}
                     onAccountStep={accountStep.start}
+                    refusalTitleKey={rejection.titleKey}
                 />
                 {identityCheck.modals}
                 {accountStep.modals}

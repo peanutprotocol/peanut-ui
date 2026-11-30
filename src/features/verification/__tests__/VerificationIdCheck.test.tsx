@@ -221,6 +221,7 @@ describe('VerificationIdCheck', () => {
         mockTerminal = true
         render()
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('The documents were not accepted.')
+        expect(screen.queryByText('Duplicate account')).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
         expect(mockOpenSupport.mock.calls[0][0]).toContain('My ID check didn’t go through')
         expect(mockOpenSupport.mock.calls[0][0]).not.toMatch(/FORGERY/)
@@ -239,6 +240,7 @@ describe('VerificationIdCheck', () => {
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent(
             'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
         )
+        expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('Duplicate account')
         expect(screen.queryByText(/regulatory|not accepted/i)).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
         expect(mockOpenSupport.mock.calls[0][0]).toContain('my documents are already on another Peanut account')

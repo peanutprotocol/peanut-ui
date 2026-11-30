@@ -20,6 +20,8 @@ const IDENTITY_REJECTED_CODE = 'identity_rejected'
 /** Catalog keys are read from the root namespace (`useTranslations()`). */
 export interface IdentityRejection {
     action: RejectAction
+    /** the reason's own title, which every screen shows in place of its own; only a duplicate ID has one */
+    titleKey?: string
     /** why it failed and what to do, in one line */
     descriptionKey: string
     /** the button that takes the action; absent when support or Home is the only way on */
@@ -106,6 +108,7 @@ export function identityRejection({
             const emailOnly = !labels.includes('DUPLICATE')
             return {
                 action,
+                ...(emailOnly ? {} : { titleKey: 'kyc.rejectLabels.DUPLICATE.title' }),
                 descriptionKey: emailOnly
                     ? 'identity.reasons.duplicate_account'
                     : 'kyc.rejectActions.other_account.description',

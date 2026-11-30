@@ -111,9 +111,12 @@ const GettingStartedChecklist = ({
     signupPaymentChannel,
     verification,
     onAccountStep,
+    refusalTitleKey,
 }: {
     onboarding: OnboardingState
     verification: ChecklistVerification
+    /** a final ID refusal's own title from the one rule (`identityRejection`); the row's line otherwise */
+    refusalTitleKey?: string
     /** starts the step an account asks for (ActivationCTAs owns the flow) */
     onAccountStep: (currency: string) => void
     showWelcome?: boolean
@@ -168,7 +171,7 @@ const GettingStartedChecklist = ({
                     idRow === 'action_needed'
                         ? tKyc('actionNeeded')
                         : idRow === 'failed'
-                          ? tRoot('home.verification.documentsRefusedTitle')
+                          ? tRoot((refusalTitleKey ?? 'home.verification.documentsRefusedTitle') as never)
                           : t(ID_ROW_KEY[idRow]),
                 done: idRow === 'done',
                 inReview: idRow === 'in_review',
@@ -250,6 +253,7 @@ const GettingStartedChecklist = ({
         cardWord,
         idRow,
         onAccountStep,
+        refusalTitleKey,
         tDrawers,
         tRoot,
         addMoneyDone,

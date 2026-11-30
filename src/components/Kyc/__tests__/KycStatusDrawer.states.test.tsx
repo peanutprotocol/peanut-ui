@@ -35,7 +35,9 @@ jest.mock('@/context/authContext', () => ({ useAuth: () => ({ logoutUser: jest.f
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('../KYCStatusDrawerItem', () => ({
-    KYCStatusDrawerItem: ({ status }: { status: string }) => <div data-testid={`status-${status}`} />,
+    KYCStatusDrawerItem: ({ status, customText }: { status: string; customText?: string }) => (
+        <div data-testid={`status-${status}`}>{customText}</div>
+    ),
 }))
 jest.mock('use-haptic', () => ({ useHaptic: () => ({ triggerHaptic: jest.fn() }) }))
 jest.mock('@/hooks/useLongPress', () => ({
@@ -148,6 +150,7 @@ describe('KycStatusDrawer — a final rejection', () => {
                 'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
             )
         ).toBeInTheDocument()
+        expect(screen.getByTestId('status-failed')).toHaveTextContent('Duplicate account')
         expect(screen.queryByText(/regulatory|can’t verify you/i)).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
         expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
@@ -158,6 +161,7 @@ describe('KycStatusDrawer — a final rejection', () => {
     it('the regulations label alone keeps its message', () => {
         failed({ rejectLabels: ['REGULATIONS_VIOLATIONS'] })
         expect(screen.getByText(/We can’t verify you for Peanut right now/)).toBeInTheDocument()
+        expect(screen.getByTestId('status-failed')).toBeEmptyDOMElement()
     })
 })
 

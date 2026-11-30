@@ -316,7 +316,8 @@ describe('ActivationCTAs — an ID check that ended on a final decision', () => 
         mockRejectLabels = ['DUPLICATE', 'REGULATIONS_VIOLATIONS']
         mockIdentityReason = { code: 'duplicate_account', userMessage: 'On another account.' }
         render(<ActivationCTAs onboarding={FAILED} />)
-        expect(screen.getByText('The documents were not accepted')).toBeInTheDocument()
+        expect(screen.getByText('Duplicate account')).toBeInTheDocument()
+        expect(screen.queryByText('The documents were not accepted')).toBeNull()
         expect(
             screen.getByText(
                 'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'

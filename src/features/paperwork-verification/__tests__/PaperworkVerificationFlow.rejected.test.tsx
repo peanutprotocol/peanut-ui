@@ -108,7 +108,8 @@ beforeEach(() => {
 describe('a rejected identity on /verify', () => {
     it('shows the duplicate reason instead of bouncing Home (today’s API)', async () => {
         renderFlow()
-        expect(await screen.findByText('We couldn’t verify your ID')).toBeInTheDocument()
+        expect(await screen.findByText('Duplicate account')).toBeInTheDocument()
+        expect(screen.queryByText('We couldn’t verify your ID')).toBeNull()
         expect(screen.getByText(DUPLICATE_COPY)).toBeInTheDocument()
         expect(screen.queryByText(/Home shows what to do next/)).toBeNull()
         expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
@@ -165,7 +166,7 @@ describe('a rejected identity on /verify', () => {
         })
         renderFlow()
         expect(await screen.findByText(DUPLICATE_COPY)).toBeInTheDocument()
-        expect(screen.getByText('We couldn’t verify your ID')).toBeInTheDocument()
+        expect(screen.getByText('Duplicate account')).toBeInTheDocument()
         expect(screen.queryByText('Regulatory restriction')).toBeNull()
         expect(screen.queryByText(NOT_AVAILABLE_COPY)).toBeNull()
         expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
@@ -181,6 +182,7 @@ describe('a rejected identity on /verify', () => {
         mockIdentity = rejected({ rejectLabels: ['REGULATIONS_VIOLATIONS'], rejectType: 'FINAL' })
         renderFlow()
         expect(await screen.findByText(NOT_AVAILABLE_COPY)).toBeInTheDocument()
+        expect(screen.getByText('We couldn’t verify your ID')).toBeInTheDocument()
         expect(screen.getByText('Regulatory restriction')).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Log in to another account' })).toBeNull()
         expect(screen.getByRole('button', { name: 'Contact support' })).toBeInTheDocument()

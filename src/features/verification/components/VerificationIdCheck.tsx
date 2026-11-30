@@ -84,6 +84,7 @@ export function VerificationIdCheck() {
                     <Callout
                         priority="error"
                         data-testid="verification-id-notice"
+                        title={refusal.rejection.titleKey ? tRoot(refusal.rejection.titleKey as never) : undefined}
                         ctas={[{ label: tRoot('common.contactSupport'), onClick: refusal.contactSupport }]}
                     >
                         {tRoot(refusalLineKey(refusal.rejection, 'verification.screen.notAccepted') as never)}

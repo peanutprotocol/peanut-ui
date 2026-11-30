@@ -1403,7 +1403,6 @@
         "kyc.rejectLabels.DOCUMENT_TEMPLATE.description": "No capture state shows this copy yet",
         "kyc.rejectLabels.DOCUMENT_TEMPLATE.title": "No capture state shows this copy yet",
         "kyc.rejectLabels.DUPLICATE.description": "No capture state shows this copy yet",
-        "kyc.rejectLabels.DUPLICATE.title": "No capture state shows this copy yet",
         "kyc.rejectLabels.DUPLICATE_EMAIL.description": "No capture state shows this copy yet",
         "kyc.rejectLabels.DUPLICATE_EMAIL.title": "No capture state shows this copy yet",
         "kyc.rejectLabels.EXPIRATION_DATE.description": "No capture state shows this copy yet",

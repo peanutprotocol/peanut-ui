@@ -54,6 +54,7 @@ it('a duplicate ID: the duplicate message and support prefilled for it', () => {
             'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
         )
     ).toBeInTheDocument()
+    expect(screen.getByTestId('verification-after-id-drawer')).toHaveTextContent('Duplicate account')
     expect(screen.queryByText(/so this cannot be set up/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
     expect(mockOpenSupport.mock.calls[0][0]).toContain('my documents are already on another Peanut account')
@@ -63,5 +64,6 @@ it('any other final rejection keeps the drawer’s own line', () => {
     mockIdentity = { status: 'failed', canRetry: false, rejectLabels: ['FORGERY'] }
     renderWithIntl(<VerificationDrawerHost />)
     expect(screen.getByText('The documents were not accepted, so this cannot be set up.')).toBeInTheDocument()
+    expect(screen.queryByText('Duplicate account')).toBeNull()
     expect(screen.getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
 })
