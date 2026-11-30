@@ -24,7 +24,7 @@ import { useVerifyStartEligible } from './useVerifyStartEligible'
  * account's name, and where the app goes next. It leaves on its own after 4.5 s. A sign-up that started from a
  * claim link says it goes back to the link (`claim-link`); the redirect itself is dev's. Contract P4 § 5.
  * A default sign-up may instead get buttons (`buttons`, signup v7, Konrad's counterproposal): the same copy, and in
- * place of the wait a white "Verify now · 3 min" (the pink primary would vanish on pink) that opens the one verify
+ * place of the wait a white "Verify identity · 3 min" (the pink primary would vanish on pink) that opens the one verify
  * screen (Verify start on /verify, as Home's Verify row does), and a "Remind me later" link to Home that schedules
  * tomorrow morning's reminder (useRemindLater).
  */

@@ -1333,13 +1333,13 @@
             "claimGoing": "Voltando para o seu link…"
         },
         "verifyStart": {
-            "title": "Verificar agora",
+            "title": "Verifique sua identidade",
             "sub": "Isso libera seus dados bancários.",
             "subCard": "Depois, peça um cartão.",
             "stepQuestions": "Algumas perguntas que somos obrigados a fazer",
             "stepPhoto": "Foto do documento e selfie",
-            "verifyNow": "Verificar agora · 3 min",
-            "verifyNowIdOnly": "Verificar agora · 2 min",
+            "verifyNow": "Verificar identidade · 3 min",
+            "verifyNowIdOnly": "Verificar identidade · 2 min",
             "remindLater": "Lembrar mais tarde",
             "remindSet": "Vamos te lembrar amanhã às {at, time, short}.",
             "remindFailed": "Não conseguimos agendar o lembrete. Você pode verificar quando quiser pelo Início."
@@ -4300,7 +4300,6 @@
                 "other": "Outro documento",
                 "otherHint": "Como uma carteira de habilitação",
                 "close": "Fechar",
-                "verifyNow": "Verificar agora",
                 "otherTitle": "Outros documentos",
                 "otherDescription": "Você também pode se verificar com um destes. Você vai tirar fotos dele e uma selfie.",
                 "notAccepted": "Emitido por {country}. Não pode ser usado. Não é aceito.",

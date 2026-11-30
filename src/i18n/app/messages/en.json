@@ -1333,13 +1333,13 @@
             "claimGoing": "Taking you back to your link…"
         },
         "verifyStart": {
-            "title": "Verify now",
+            "title": "Verify your identity",
             "sub": "This will unlock bank details.",
             "subCard": "Then apply for a card.",
             "stepQuestions": "A few questions we’re required to ask",
             "stepPhoto": "ID photo and selfie",
-            "verifyNow": "Verify now · 3 min",
-            "verifyNowIdOnly": "Verify now · 2 min",
+            "verifyNow": "Verify identity · 3 min",
+            "verifyNowIdOnly": "Verify identity · 2 min",
             "remindLater": "Remind me later",
             "remindSet": "We'll remind you tomorrow at {at, time, short}.",
             "remindFailed": "We couldn’t set the reminder. You can verify from Home any time."
@@ -4300,7 +4300,6 @@
                 "other": "Other document",
                 "otherHint": "Like a driver’s license",
                 "close": "Close",
-                "verifyNow": "Verify now",
                 "otherTitle": "Other documents",
                 "otherDescription": "You can also verify with one of these. You’ll take photos of it and a selfie.",
                 "notAccepted": "Issued by {country}. Can’t be used. Not accepted.",

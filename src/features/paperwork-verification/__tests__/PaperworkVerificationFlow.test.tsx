@@ -241,7 +241,7 @@ function renderFlow(
     )
 }
 
-/** A visit with questions or the ID ahead opens on Verify start; Verify now goes on to the open step. */
+/** A visit with questions or the ID ahead opens on Verify start; Verify identity goes on to the open step. */
 // The steps overview opens at once as a skeleton; Continue works once the server's read fills it.
 async function startFlow(search = '', client?: QueryClient, returnTo?: string | null) {
     const view = renderFlow(search, client, undefined, returnTo)
@@ -406,7 +406,7 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
                 .map((row) => row.textContent)
         ).toEqual(['1ID photo and selfie'])
         // only the ID photo and selfie left: two minutes
-        expect(screen.getByTestId('verify-steps-continue')).toHaveTextContent('Verify now · 2 min')
+        expect(screen.getByTestId('verify-steps-continue')).toHaveTextContent('Verify identity · 2 min')
         fireEvent.click(screen.getByTestId('verify-steps-continue'))
         expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
     })
@@ -965,7 +965,7 @@ describe('PaperworkVerificationFlow', () => {
                 },
             } as never,
         })
-        // the Celebration's Verify now left its source for /verify (TASK-25063)
+        // the Celebration's Verify identity left its source for /verify (TASK-25063)
         markVerifySource('signup')
         await startFlow()
         expect(posthog.capture).toHaveBeenCalledWith('signup_verify_start_shown', { entry: 'signup', steps_left: 1 })

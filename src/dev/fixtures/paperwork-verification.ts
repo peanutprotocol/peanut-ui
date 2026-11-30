@@ -651,7 +651,7 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-questions-answered': {
         route: '/verify',
-        about: 'Every question answered: Verify start lists only the ID photo and selfie, Verify now · 2 min.',
+        about: 'Every question answered: Verify start lists only the ID photo and selfie, Verify identity · 2 min.',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': plan(),

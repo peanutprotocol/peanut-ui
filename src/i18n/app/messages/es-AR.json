@@ -813,6 +813,7 @@
             "claimGoing": "Te llevamos de vuelta a tu enlace…"
         },
         "verifyStart": {
+            "title": "Verificá tu identidad",
             "sub": "Así desbloqueás tus datos bancarios.",
             "subCard": "Luego solicitá una tarjeta.",
             "remindSet": "Te lo vamos a recordar mañana a las {at, time, short}.",

@@ -296,6 +296,8 @@ describe('IdentityDocumentScreen: one extra document and the exit', () => {
         fireEvent.click(screen.getByTestId('verify-id-exit'))
         const drawer = within(screen.getByTestId('verify-id-exit-drawer'))
         expect(drawer.getByText('Exit for now?')).toBeInTheDocument()
+        // staying continues the ID check, so the button carries that action's one label
+        expect(drawer.getByTestId('verify-id-exit-stay')).toHaveTextContent('Continue')
         fireEvent.click(drawer.getByTestId('verify-id-exit-stay'))
         expect(onExit).not.toHaveBeenCalled()
         fireEvent.click(screen.getByTestId('verify-id-exit'))

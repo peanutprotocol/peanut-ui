@@ -100,6 +100,7 @@ export function IdentityDocumentScreen({
     const t = useTranslations('kyc.paperworkVerification')
     const tDocuments = useTranslations('kyc.documents')
     const tWrapper = useTranslations('kyc.wrapper')
+    const tCommon = useTranslations('common')
     useInsetColor(true)
     const locale = useLocale()
     const document = identityDocuments(plan?.routes[0])[0]
@@ -418,7 +419,7 @@ export function IdentityDocumentScreen({
                             }}
                             data-testid="verify-id-exit-stay"
                         >
-                            {t('documentList.verifyNow')}
+                            {tCommon('continue')}
                         </Button>
                         <Button
                             variant="secondary"

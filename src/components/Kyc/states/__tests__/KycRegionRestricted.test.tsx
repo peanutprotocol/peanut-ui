@@ -188,7 +188,7 @@ describe('InitiateKycModal — region-restricted short-circuit', () => {
         const onVerify = jest.fn()
         renderWithIntl(<InitiateKycModal visible onClose={jest.fn()} onVerify={onVerify} variant="default" />)
 
-        expect(screen.getByRole('heading', { name: 'Verify now' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Verify your identity' })).toBeInTheDocument()
         fireEvent.click(screen.getByTestId('kyc-initiate-cta'))
         expect(onVerify).toHaveBeenCalledTimes(1)
     })

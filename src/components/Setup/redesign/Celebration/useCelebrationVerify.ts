@@ -8,7 +8,7 @@ import { useAccountSetup } from '@/hooks/useAccountSetup'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 
 /**
- * The Celebration's Verify now: the ID-check start Home's Verify row uses, so it opens the one verify screen
+ * The Celebration's Verify identity: the ID-check start Home's Verify row uses, so it opens the one verify screen
  * (Verify start on /verify, or over this screen for today's check). The caller renders `modals` and the flow's
  * SumsubKycModals.
  */

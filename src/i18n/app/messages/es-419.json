@@ -1333,13 +1333,13 @@
             "claimGoing": "Te llevamos de vuelta a tu enlace…"
         },
         "verifyStart": {
-            "title": "Verificar ahora",
+            "title": "Verifica tu identidad",
             "sub": "Así desbloqueas tus datos bancarios.",
             "subCard": "Luego solicita una tarjeta.",
             "stepQuestions": "Algunas preguntas que debemos hacerte",
             "stepPhoto": "Foto de tu documento y selfie",
-            "verifyNow": "Verificar ahora · 3 min",
-            "verifyNowIdOnly": "Verificar ahora · 2 min",
+            "verifyNow": "Verificar identidad · 3 min",
+            "verifyNowIdOnly": "Verificar identidad · 2 min",
             "remindLater": "Recordármelo más tarde",
             "remindSet": "Te lo recordaremos mañana a las {at, time, short}.",
             "remindFailed": "No pudimos programar el recordatorio. Puedes verificar cuando quieras desde Inicio."
@@ -4300,7 +4300,6 @@
                 "other": "Otro documento",
                 "otherHint": "Como una licencia de conducir",
                 "close": "Cerrar",
-                "verifyNow": "Verificar ahora",
                 "otherTitle": "Otros documentos",
                 "otherDescription": "También puedes verificarte con uno de estos. Le tomarás fotos y te tomarás una selfie.",
                 "notAccepted": "Emitido en {country}. No se puede usar. No se acepta.",
