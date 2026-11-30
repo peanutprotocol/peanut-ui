@@ -96,6 +96,10 @@ function matchesSingleType(typeName: string, value: unknown): boolean {
     }
 }
 
+function isSchemaTuple(items: JsonSchemaNode | readonly JsonSchemaNode[]): items is readonly JsonSchemaNode[] {
+    return Array.isArray(items)
+}
+
 function resolveRef(ref: string, components: Readonly<Record<string, JsonSchemaNode>>): JsonSchemaNode | undefined {
     if (!ref.startsWith(REF_PREFIX)) return undefined
     return components[ref.slice(REF_PREFIX.length)]
@@ -198,7 +202,7 @@ export function validateJsonSchema(
     }
 
     if (Array.isArray(value) && schema.items) {
-        if (Array.isArray(schema.items)) {
+        if (isSchemaTuple(schema.items)) {
             for (let i = 0; i < schema.items.length; i++) {
                 const res = validateJsonSchema(schema.items[i], value[i], components, joinPointer(pointer, i))
                 if (!res.ok) return res
