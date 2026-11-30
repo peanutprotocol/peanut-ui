@@ -8,6 +8,8 @@ import { apiFetch } from '@/utils/api-fetch'
 import { clearAuthToken, getAuthToken, getClearEpoch, setAuthToken } from '@/utils/auth-token'
 import { isDemoMode } from '@/utils/demo'
 import { normalizeUserProfile, type UserProfileWire } from '@/utils/residence-profile'
+import { parseUserProfile } from '@/services/user-profile'
+import { reportMalformedResponse } from '@/utils/malformed-response'
 import { DEMO_USER } from '@/constants/demo-data'
 import { useHydrationSnapshot } from '@/utils/native-platform'
 import { clearAccountQueries } from '@/utils/account-query-cache'
@@ -54,9 +56,17 @@ export const useUserQuery = (dependsOn: boolean = true) => {
         }
         assertCurrentSession()
         if (userResponse.ok) {
-            const payload: (UserProfileWire & { token?: string }) | null = await userResponse.json()
+            const body: unknown = await userResponse.json()
 
             assertCurrentSession()
+
+            // A malformed profile is a failed read, never a user with missing fields: the cached
+            // profile stays, or the app shows its retry screen. Its token is not trusted either.
+            const payload: (UserProfileWire & { token?: string }) | null = body === null ? null : parseUserProfile(body)
+            if (body !== null && !payload) {
+                reportMalformedResponse('User profile', '/users/me', 'GET')
+                throw new BackendError('The user profile has the wrong shape.', userResponse.status)
+            }
 
             if (previousUserId && payload?.user.userId && previousUserId !== payload.user.userId)
                 clearAccountQueries(queryClient)

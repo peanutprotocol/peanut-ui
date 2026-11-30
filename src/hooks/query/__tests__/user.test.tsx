@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
-import { useUserQuery } from '../user'
+import { BackendError, useUserQuery } from '../user'
 import { apiFetch } from '@/utils/api-fetch'
 import { setAuthToken, clearAuthToken } from '@/utils/auth-token'
 import { USER } from '@/constants/query.consts'
@@ -20,6 +20,7 @@ jest.mock('posthog-js', () => ({ default: { capture: jest.fn() }, capture: jest.
 jest.mock('@/utils/demo', () => ({ isDemoMode: jest.fn(() => false) }))
 // demo-api → demo → general.utils → app/actions/clients starts viem timers that keep the worker alive
 jest.mock('@/app/actions/clients', () => ({}))
+jest.mock('@/utils/sentry-lazy', () => ({ captureMessage: jest.fn(), captureException: jest.fn() }))
 
 const mockApiFetch = apiFetch as jest.MockedFunction<typeof apiFetch>
 const mockSetAuthToken = setAuthToken as jest.MockedFunction<typeof setAuthToken>
@@ -34,13 +35,56 @@ function makeWrapper() {
     return Wrapper
 }
 
+// a profile states its account and rail lists; the cases below only vary the user and the token
+const withLists = (body: unknown) =>
+    body && typeof body === 'object' && 'user' in body ? { accounts: [], rails: [], ...body } : body
+
 function mockResponse(status: number, body: unknown): Response {
     return {
         ok: status >= 200 && status < 300,
         status,
-        json: () => Promise.resolve(body),
+        json: () => Promise.resolve(withLists(body)),
     } as unknown as Response
 }
+
+// Release 171 chaos test: a `{}`, a profile without its lists or a list of the wrong type became a
+// logged-in user with missing fields, and every screen crashed. It is a failed read instead.
+describe('useUserQuery — a malformed profile', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockApiFetch.mockReset()
+    })
+
+    it.each([
+        ['an empty object', {}],
+        ['a profile without accounts', { user: { userId: 'u1' }, rails: [], token: 'new.jwt' }],
+        ['a numeric user id', { user: { userId: 12345 }, accounts: [], rails: [] }],
+        ['accounts that are not a list', { user: { userId: 'u1' }, accounts: {}, rails: [] }],
+        [
+            'capability rails that are not a list',
+            {
+                user: { userId: 'u1' },
+                accounts: [],
+                rails: [],
+                capabilities: { rails: {}, nextActions: [], restrictions: [] },
+            },
+        ],
+    ])('rejects %s as a backend error, keeps no user and stores no token', async (_, body) => {
+        mockApiFetch.mockImplementation(async () => ({ ok: true, status: 200, json: async () => body }) as Response)
+        const { captureMessage } = jest.requireMock('@/utils/sentry-lazy')
+
+        const { result } = renderHook(() => useUserQuery(), { wrapper: makeWrapper() })
+        await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 5000 })
+
+        expect(result.current.error).toBeInstanceOf(BackendError)
+        expect(result.current.data).toBeUndefined()
+        expect(mockSetAuthToken).not.toHaveBeenCalled()
+        expect(captureMessage).toHaveBeenCalledWith('User profile has the wrong shape', {
+            level: 'warning',
+            extra: { route: '/users/me', method: 'GET' },
+        })
+    })
+})
 
 describe('useUserQuery — JWT sliding refresh', () => {
     beforeEach(() => {
