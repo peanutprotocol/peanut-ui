@@ -4207,7 +4207,7 @@
                 "frozenDocument": "Continúa con el documento que elegiste: {document} de {country}."
             },
             "review": {
-                "description": "Los documentos están en revisión. Por ahora no hay nada que hacer.",
+                "description": "La revisión suele tardar unos minutos. Si una persona necesita revisarlo, tarda de 1 a 3 días hábiles. Puedes salir de esta pantalla y te avisaremos cuando esté listo.",
                 "cta": "Ir al inicio"
             },
             "failed": {
@@ -4277,6 +4277,7 @@
                 "questions": "Responde unas preguntas",
                 "photo": "Toma una foto de tu documento",
                 "selfie": "Tómate una selfie rápida",
+                "review": "Recibe una revisión segura",
                 "done": "Listo",
                 "verifiedNote": "Ahora elige cómo quieres pagar y recibir pagos.",
                 "followUp": {
@@ -5659,6 +5660,11 @@
             "bankTitle": "Transferencia bancaria",
             "afterIdCheck": "Se habilita después de la verificación de identidad.",
             "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar."
+        },
+        "late": {
+            "idCheck": "Verificación en revisión",
+            "body": "Está tardando más de lo normal.",
+            "messageUs": "Escríbenos y lo revisamos"
         }
     }
 }

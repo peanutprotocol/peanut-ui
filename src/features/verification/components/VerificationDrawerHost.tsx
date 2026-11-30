@@ -178,10 +178,13 @@ function VerificationDrawers() {
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         postalStep={isBankPostalCodeStep(entry)}
+                        since={entry.since}
                         onStep={() => step(subject)}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() =>
-                            support(`${subject} account ${word === 'closed' ? 'closed' : 'not approved'}`)
+                            support(
+                                `${subject} account ${word === 'closed' ? 'closed' : word === 'not_approved' ? 'not approved' : 'waiting for over a week'}`
+                            )
                         }
                     />
                 )

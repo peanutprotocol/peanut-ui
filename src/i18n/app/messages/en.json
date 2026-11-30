@@ -4207,7 +4207,7 @@
                 "frozenDocument": "Continue with the document you chose: {document} from {country}."
             },
             "review": {
-                "description": "The documents are in review. Nothing to do for now.",
+                "description": "Checks usually come back in a few minutes. If a reviewer needs to look, it takes 1 to 3 business days. You can leave this screen, and we’ll let you know when it’s done.",
                 "cta": "Go to Home"
             },
             "failed": {
@@ -4277,6 +4277,7 @@
                 "questions": "Answer a few questions",
                 "photo": "Take a photo of your ID",
                 "selfie": "Take a quick selfie",
+                "review": "Get a secure review",
                 "done": "Done",
                 "verifiedNote": "Now choose how you want to pay and get paid.",
                 "followUp": {
@@ -5659,6 +5660,11 @@
             "bankTitle": "Bank transfer",
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up."
+        },
+        "late": {
+            "idCheck": "ID check in review",
+            "body": "This is taking longer than usual.",
+            "messageUs": "Message us and we'll chase it"
         }
     }
 }
