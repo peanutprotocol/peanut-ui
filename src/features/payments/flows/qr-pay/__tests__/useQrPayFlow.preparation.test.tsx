@@ -1376,6 +1376,33 @@ describe('add money in place', () => {
         expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
     })
 
+    // human review on ui#4339: with no price yet the target reads $0, which must not count as funded
+    test('back before the price loads: the price check waits for a price, then runs once funded', async () => {
+        const first = renderFlow()
+        await waitForLockedForm()
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+        act(() => surface!.addMoney.open())
+        // a bank page: the flow unmounts
+        first.unmount()
+
+        // back, still short, and the scan has not answered yet
+        let answer!: (lock: unknown) => void
+        mockMantecaApi.initiateQrPayment.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+        const { refresh } = renderFlow()
+        await act(async () => {})
+        expect(surface?.paymentLock).toBeNull()
+        await act(async () => answer(lockFixture()))
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+
+        // the deposit lands after the lock ran out: the price is quoted again
+        now += 200_000
+        mockMantecaApi.initiateQrPayment.mockResolvedValueOnce(lockFixture({ code: 'LOCK_FRESH' }))
+        mockUseWallet.mockReturnValue(wallet(10_100_000n))
+        refresh()
+        await waitFor(() => expect(surface?.paymentLock?.code).toBe('LOCK_FRESH'))
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
+    })
+
     test('open amount, funded: the rate is read again', async () => {
         mockMantecaApi.initiateQrPayment.mockResolvedValueOnce(lockFixture({ code: '', paymentAgainstAmount: '0' }))
         const { refresh } = renderFlow()

@@ -1596,7 +1596,8 @@ export function useQrPayFlowController(
         writeStoredValue(recheckKey, '1', 'sessionStorage')
         addMoney.openAddMoney()
     }
-    const coversAddMoneyTarget = addMoney.gapUsd === 0 && isSpendableBalanceSettled
+    // no price yet (the scan or the review still loading) is a $0 target, not a funded one
+    const coversAddMoneyTarget = !!usdAmount && addMoney.gapUsd === 0 && isSpendableBalanceSettled
     useEffect(() => {
         if (!coversAddMoneyTarget || !readStoredValue(recheckKey, 'sessionStorage')) return
         removeStoredValue(recheckKey, 'sessionStorage')
