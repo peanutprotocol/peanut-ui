@@ -883,14 +883,13 @@
             "sections": {
                 "bankTransfers": "Transferencias bancarias y Pix",
                 "card": "Tarjeta Peanut (Visa)",
-                "crypto": "Cripto (depósitos y retiros)"
+                "crypto": "Retiros cripto"
             },
             "rows": {
                 "usdWireOut": "USD · Wire (saliente)",
                 "brlPixBr": "BRL · Pix (Brasil)",
                 "cardIssuance": "Emisión, mantenimiento y recarga",
                 "cardPayments": "Pagos con tarjeta",
-                "cryptoDeposits": "Depósitos USDC / USDT",
                 "cryptoL2Withdrawals": "Otras L2 y redes",
                 "cryptoL2Quoted": "Según cotización"
             },

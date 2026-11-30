@@ -883,14 +883,13 @@
             "sections": {
                 "bankTransfers": "Bank transfers & Pix",
                 "card": "Peanut Card (Visa)",
-                "crypto": "Crypto (deposits & withdrawals)"
+                "crypto": "Crypto withdrawals"
             },
             "rows": {
                 "usdWireOut": "USD · Wire (out)",
                 "brlPixBr": "BRL · Pix (Brazil)",
                 "cardIssuance": "Issuance, monthly & top-up",
                 "cardPayments": "Card payments",
-                "cryptoDeposits": "USDC / USDT deposits",
                 "cryptoL2Withdrawals": "Other L2s & networks",
                 "cryptoL2Quoted": "Shown in quote"
             },
