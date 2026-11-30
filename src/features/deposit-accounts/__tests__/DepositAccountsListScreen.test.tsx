@@ -691,6 +691,42 @@ describe('a withheld account with the cause the backend names', () => {
         expect(within(row).queryByText(LIST.badgeNotOffered)).not.toBeInTheDocument()
     })
 
+    // 30 Nov (ACH_US): the tap on a setting-up row said "not offered" and prefilled support with it
+    it.each(['setup-pending', 'review-pending', 'review-action', 'address-in-review'] as const)(
+        'opens the claim step for %s, still in flight, never the "not offered" drawer or its support prefill',
+        (cause) => {
+            residenceIso2s = ['AR']
+            const onOpen = jest.fn()
+            const { container } = list(false, {
+                unavailable: { ACH_US: withheld('ACH_US', 'not-offered', cause) },
+                onOpen,
+            })
+
+            fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
+            expect(onOpen).toHaveBeenCalledWith('ACH_US')
+            expect(screen.queryByTestId('closed-row-drawer')).not.toBeInTheDocument()
+            expect(mockOpenSupport).not.toHaveBeenCalled()
+        }
+    )
+
+    it('keeps the "not offered" drawer and its support prefill where the backend names no step in flight', () => {
+        residenceIso2s = ['AR']
+        const onOpen = jest.fn()
+        const { container } = list(false, {
+            unavailable: { ACH_US: withheld('ACH_US', 'not-offered') },
+            onOpen,
+        })
+
+        fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
+        expect(onOpen).not.toHaveBeenCalled()
+        expect(drawer().getByText(LIST.notOfferedHereBody)).toBeInTheDocument()
+        jest.useFakeTimers()
+        fireEvent.click(drawer().getByRole('button', { name: messages.common.contactSupport }))
+        jest.runAllTimers()
+        jest.useRealTimers()
+        expect(mockOpenSupport).toHaveBeenCalledWith('Account not offered: ACH_US')
+    })
+
     it('offers normal setup for a picked feature whose provider onboarding has not started', () => {
         const onOpen = jest.fn()
         const { container } = list(false, {
