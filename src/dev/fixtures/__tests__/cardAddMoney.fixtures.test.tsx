@@ -305,3 +305,42 @@ describe('pot add-money drawer fixtures', () => {
         expect(addMoneyGapUsd(10, spendableUsd())).toBe(0)
     })
 })
+
+// TASK-25467: the same drawer on withdraw, a $10 withdrawal with the card fixtures' $3.20
+describe('withdraw add-money drawer fixtures', () => {
+    it.each([
+        ['withdraw-add-money', '/withdraw?', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+        [
+            'withdraw-add-money-bank-sent',
+            '/withdraw?',
+            { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] },
+        ],
+        ['withdraw-add-money-funded', '/withdraw?', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+        [
+            'withdraw-crypto-add-money',
+            '/withdraw/crypto?',
+            { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] },
+        ],
+        [
+            'withdraw-crypto-add-money-funded',
+            '/withdraw/crypto?',
+            { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] },
+        ],
+    ])('%s: the step short by $6.80, its memory in session storage only', async (name, path, expected) => {
+        const fixture = FIXTURES[name]
+        expect(fixture.route.startsWith(path)).toBe(true)
+        expect(fixture.route).toContain('amount=10')
+        expect(fixture.route).toContain('addMoneyReturn=1')
+        // the account or the destination address never rides in the URL
+        expect(fixture.route).not.toMatch(/0x1111|938636999398030/)
+        expect(JSON.parse(fixture.sessionStorage!['withdraw-add-money-return'])).toBeTruthy()
+        expect(await bankPlanOf(name)).toEqual(expected)
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(6.8)
+    })
+
+    it('funded: a $10 deposit lands and the balance then covers the $10 withdrawal', async () => {
+        activate('withdraw-crypto-add-money-funded')
+        for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(0)
+    })
+})

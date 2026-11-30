@@ -3,11 +3,18 @@
 import { type Account } from '@/interfaces/interfaces'
 import { type TRequestChargeResponse, type PaymentCreationResponse } from '@/services/services.types'
 import type { RecipientState } from '@/components/Global/GeneralRecipientInput/types'
+import { useQueryState } from 'nuqs'
 import React, { createContext, type ReactNode, useContext, useEffect, useMemo, useState, useCallback } from 'react'
 import { clearRepeatDraft, peekRepeatDraft } from '@/features/payments/shared/repeat-draft'
 import type { WithdrawData, WithdrawMethod } from './types'
 import type { FlowErrorState } from '@/interfaces/interfaces'
 import type { WithdrawAddressFamily } from '@/lib/validation/addressFamily'
+import {
+    ADD_MONEY_RETURN_PARAM,
+    forgetWithdrawAddMoneyReturn,
+    readWithdrawAddMoneyReturn,
+    type WithdrawAddMoneyReturn,
+} from './add-money-return'
 
 /**
  * The recipient came from a scanned QR code, so the crypto flow opens on the
@@ -86,6 +93,8 @@ interface WithdrawFlowContextType {
     paymentDetails: PaymentCreationResponse | null
     setPaymentDetails: (payment: PaymentCreationResponse | null) => void
     resetWithdrawFlow: () => void
+    /** What "Add $X" kept when it left /withdraw, read once on the way back (TASK-25467); null otherwise. */
+    addMoneyReturn: WithdrawAddMoneyReturn | null
 }
 
 const WithdrawFlowContext = createContext<WithdrawFlowContextType | undefined>(undefined)
@@ -96,11 +105,22 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
     const [showCompatibilityModal, setShowCompatibilityModal] = useState<boolean>(false)
     const [isPreparingReview, setIsPreparingReview] = useState<boolean>(false)
     const [paymentError, setPaymentError] = useState<string | null>(null)
-    const [isValidRecipient, setIsValidRecipient] = useState<boolean>(false)
+    // back from a bank page or /verify opened by "Add $X": the step's memory, seeded before the first
+    // render so the step guards keep the user on it
+    // The router's query, not window.location: after a client push back here the first render runs
+    // before the browser URL changes, so window.location still names the page the user came from.
+    const [returnMarker] = useQueryState(ADD_MONEY_RETURN_PARAM)
+    const [addMoneyReturn] = useState(() => (returnMarker ? readWithdrawAddMoneyReturn() : null))
+    useEffect(() => {
+        if (addMoneyReturn) forgetWithdrawAddMoneyReturn()
+    }, [addMoneyReturn])
+    const [isValidRecipient, setIsValidRecipient] = useState<boolean>(!!addMoneyReturn?.recipient?.address)
     const [inputChanging, setInputChanging] = useState<boolean>(false)
-    const [recipient, setRecipient] = useState<RecipientState>({ address: '', name: '' })
+    const [recipient, setRecipient] = useState<RecipientState>(addMoneyReturn?.recipient ?? { address: '', name: '' })
     const [networkUnconfirmed, setNetworkUnconfirmed] = useState<boolean>(false)
-    const [scannedRecipient, setScannedRecipient] = useState<ScannedRecipient | null>(null)
+    const [scannedRecipient, setScannedRecipient] = useState<ScannedRecipient | null>(
+        addMoneyReturn?.scannedRecipient ?? null
+    )
     const [error, setError] = useState<FlowErrorState>({ showError: false, errorMessage: '' })
     // "Withdraw again" on a receipt (TASK-25462) opens the amount step with its
     // account picked. Seeded in the initializers, not an effect: the amount
@@ -109,8 +129,12 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
     useEffect(() => {
         if (bankDraft) clearRepeatDraft()
     }, [bankDraft])
-    const [selectedBankAccount, setSelectedBankAccount] = useState<Account | null>(bankDraft?.account ?? null)
-    const [selectedMethod, setSelectedMethod] = useState<WithdrawMethod | null>(bankDraft?.method ?? null)
+    const [selectedBankAccount, setSelectedBankAccount] = useState<Account | null>(
+        bankDraft?.account ?? addMoneyReturn?.account ?? null
+    )
+    const [selectedMethod, setSelectedMethod] = useState<WithdrawMethod | null>(
+        bankDraft?.method ?? addMoneyReturn?.method ?? null
+    )
     const [chargeDetails, setChargeDetails] = useState<TRequestChargeResponse | null>(null)
     const [transactionHash, setTransactionHash] = useState<string | null>(null)
     const [paymentDetails, setPaymentDetails] = useState<PaymentCreationResponse | null>(null)
@@ -168,6 +192,7 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
             paymentDetails,
             setPaymentDetails,
             resetWithdrawFlow,
+            addMoneyReturn,
         }),
         [
             isMaxWithdrawal,
@@ -187,6 +212,7 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
             transactionHash,
             paymentDetails,
             resetWithdrawFlow,
+            addMoneyReturn,
         ]
     )
 
