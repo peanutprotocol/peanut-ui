@@ -53,7 +53,8 @@ it('the Bridge postal code reads Action needed, says why, and its button is the 
     )
     const drawer = screen.getByTestId('verification-account-drawer')
     expect(drawer).toHaveTextContent(messages.kyc.actionNeeded)
-    expect(drawer).toHaveTextContent(messages.identity.reasons.invalid_bank_postal_code)
+    // the pill and the button name the step; a sentence here would break the screen's word budget
+    expect(drawer).not.toHaveTextContent(messages.identity.reasons.invalid_bank_postal_code)
     fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.postalCorrection.title }))
     expect(onStep).toHaveBeenCalled()
 })

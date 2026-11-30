@@ -58,15 +58,12 @@ export function AccountDrawer({
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
-    // another step needs no sentence of its own: the pill and the step's button say it
+    // another step needs no sentence of its own: the pill and the step's button say it. That holds for the
+    // postal code too ("Correct postal code"): its sentence would put the drawer over the screen's word budget
     const body = {
         getting_ready: `${t('settingUp')} ${t('nothingToDo')}`,
         under_review: `${t('reviewing')} ${t('nothingToDo')}`,
-        action_needed: addressStep
-            ? t('proofOfAddressBody')
-            : postalStep
-              ? tRoot('identity.reasons.invalid_bank_postal_code')
-              : null,
+        action_needed: addressStep ? t('proofOfAddressBody') : null,
         not_approved: t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
         closed: null,
