@@ -874,6 +874,15 @@ describe('PixWithdrawFlow short balance', () => {
         expect(mockInit).not.toHaveBeenCalled()
     })
 
+    // the Chip finding on ui#4341, on Pix: a balance under the provider's minimum in reais is no offer
+    it('no "Withdraw $<balance>" when the balance pays under the R$5 minimum', async () => {
+        mockBalanceUsd = 0.5
+        withForm(REVIEW_FORM)
+        renderAt('?step=review', undefined, false, { ...route, limits: { minAmount: '5', currency: 'BRL' } })
+        expect(await screen.findByTestId('withdraw-pix-add-money')).toBeInTheDocument()
+        expect(screen.queryByTestId('withdraw-pix-add-money-spend-balance')).toBeNull()
+    })
+
     it('"I\'ve sent the transfer": the note and a waiting Confirm replace the error and "Add $X"', async () => {
         withForm(REVIEW_FORM)
         renderAt('?step=review')

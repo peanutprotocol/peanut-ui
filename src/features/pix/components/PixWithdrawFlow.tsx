@@ -396,7 +396,12 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
             addMoneyActions={{
                 short: isShort,
                 addMoney,
-                balanceUsd: spendableBalanceOffer(liveSpendableUsd, 0.01),
+                // the balance only where it meets the provider's minimum in reais at the indicative price
+                balanceUsd: minimumBrl
+                    ? price
+                        ? spendableBalanceOffer(liveSpendableUsd, minimumBrl / price)
+                        : undefined
+                    : spendableBalanceOffer(liveSpendableUsd, 0.01),
                 onSpendBalance: withdrawBalance,
                 fromSendFlow: isFromSendFlow,
                 testId: 'withdraw-pix-add-money',
