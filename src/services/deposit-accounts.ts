@@ -13,6 +13,8 @@ import { validateNumericResponse } from '@/lib/numeric-response'
  */
 
 import { apiErrorFromResponse } from '@/services/api-error'
+import { parseDepositAccounts } from '@/services/deposit-accounts-response'
+import { reportMalformedResponse } from '@/utils/malformed-response'
 import type { FeatureReverificationConflict } from '@/app/actions/types/kyc-reverification.types'
 import { apiFetch } from '@/utils/api-fetch'
 import { kycClientHeaders } from '@/utils/kyc-client-headers'
@@ -20,7 +22,6 @@ import { featureReverificationConflict } from '@/utils/kyc-reverification'
 import type { ClaimableCorridor, DepositAccount, UnavailableCorridor } from '@/features/deposit-accounts/types'
 import type { paths } from '@/types/api.generated'
 
-type DepositAccountsResponse = paths['/users/deposit-accounts']['get']['responses'][200]['content']['application/json']
 type ClaimResponse = paths['/users/deposit-accounts']['post']['responses'][200]['content']['application/json']
 
 /**
@@ -44,19 +45,18 @@ export interface DepositAccountsSnapshot {
     accountsHeld?: number
 }
 
-/**
- * Two fields of api#1638 the committed OpenAPI snapshot does not carry yet.
- * Read as optional numbers, so an API without them changes nothing.
- */
-type AccountCapFields = { accountLimit?: unknown; accountsHeld?: unknown }
-
 const countOrUndefined = (value: unknown): number | undefined =>
     typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined
 
 export async function fetchDepositAccounts(): Promise<DepositAccountsSnapshot> {
     const response = await apiFetch('/users/deposit-accounts', { method: 'GET' })
     if (!response.ok) throw await apiErrorFromResponse(response, 'Could not load accounts')
-    const body = (await response.json()) as DepositAccountsResponse & AccountCapFields
+    // a failed read: the add-money lists offer no held account, and the accounts screen shows its error
+    const body = parseDepositAccounts(await response.json())
+    if (!body) {
+        reportMalformedResponse('Deposit account list', '/users/deposit-accounts', 'GET')
+        throw new Error('The deposit accounts have the wrong shape.')
+    }
     // An API that predates the preview sends no `claimable` at all. The claim
     // step then states no terms, which is what it did before this field
     // existed — never a row of defaults the screen would read as promises.
