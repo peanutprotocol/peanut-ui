@@ -15,6 +15,7 @@ import { useQrPayFlow } from '../QrPayFlowContext'
 import { usePaperworkVerificationRedirect } from '@/features/paperwork-verification/usePaperworkVerificationRedirect'
 import { idCheckGate } from '@/features/verification/idCheckStage'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { currentReverificationDestination } from '@/utils/kyc-reverification'
 
 // KYC screens come before any error screens - user needs to verify first.
 export function QrPayKycGateView() {
@@ -37,8 +38,15 @@ export function QrPayKycGateView() {
     const idInReview = requiresIdentity && idCheck === 'wait'
     const unlockOffered = requiresIdentity && !idInReview
     // a Smart Paperwork Verification user starts on /verify, never on this offer.
-    // this view is the whole page, so it replaces itself (TASK-25011)
-    const redirecting = usePaperworkVerificationRedirect(unlockOffered && !refused, { feature: 'qr' }, undefined, true)
+    // this view is the whole page, so it replaces itself (TASK-25011). The check ends back on this scan, as
+    // "Add $X" returns to it (ui#4339): the scan lives in this URL, and the remount shows the form again for a tap
+    const redirecting = usePaperworkVerificationRedirect(
+        unlockOffered && !refused,
+        { feature: 'qr' },
+        undefined,
+        true,
+        currentReverificationDestination
+    )
 
     return (
         <PageStack>
@@ -72,9 +80,6 @@ export function QrPayKycGateView() {
                 ]}
                 footer={refused ? undefined : <PeanutDoesntStoreAnyPersonalInformation />}
             />
-            {/* Re-uploading cannot change a jurisdictional refusal, so this
-                surface owes the same one honest ending the drawer and
-                InitiateKycModal give — never the unlock offer above. */}
             <ActionModal
                 visible={!refused && idInReview}
                 onClose={onBack}
@@ -84,6 +89,9 @@ export function QrPayKycGateView() {
                 icon="clock"
                 ctas={[{ text: tCommon('gotIt'), onClick: onBack, variant: 'primary', shadowSize: '4' }]}
             />
+            {/* Re-uploading cannot change a jurisdictional refusal, so this
+                surface owes the same one honest ending the drawer and
+                InitiateKycModal give — never the unlock offer above. */}
             <KycRegionRestrictedModal visible={kycGateState === QrKycState.REGION_RESTRICTED} onClose={onBack} />
             <ActionModal
                 visible={!refused && kycGateState === QrKycState.IDENTITY_VERIFICATION_IN_PROGRESS}

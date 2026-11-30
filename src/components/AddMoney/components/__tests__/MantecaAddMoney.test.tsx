@@ -206,11 +206,16 @@ jest.mock('@/components/Kyc/InitiateKycModal', () => ({
 }))
 jest.mock('@/components/AddMoney/components/MantecaDepositShareDetails', () => ({
     __esModule: true,
-    default: () => <div data-testid="share-details" />,
+    default: ({ onStartOver }: { onStartOver?: () => void }) => (
+        <div data-testid="share-details">
+            <button onClick={onStartOver}>Start a new deposit</button>
+        </div>
+    ),
 }))
 
 // records the props MantecaAddMoney hands to the amount step
 type InputStepProps = {
+    tokenAmount?: string
     initialDenomination?: string
     setCurrentDenomination: (denomination: string) => void
     onSubmit: () => Promise<void>
@@ -894,6 +899,27 @@ describe('Continue leaves one deposit event per outcome', () => {
             ['deposit_confirmed', undefined],
         ])
         expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
+    })
+})
+
+describe('an expired peso order is offered again in one tap', () => {
+    test('"Start a new deposit" opens the amount step with the old order\'s amount and currency', async () => {
+        setCountry('argentina')
+        mockQueryState.amount = '20'
+        mockQueryState.currency = 'USD'
+        mockDeposit.mockResolvedValue({
+            data: { id: 'dep-1', details: {}, stages: { '1': { asset: 'ARS', thresholdAmount: '15000.00' } } },
+        })
+        render(<MantecaAddMoney />)
+        await act(() => lastInputStepProps!.onSubmit())
+        fireEvent.click(screen.getByRole('button', { name: 'Start a new deposit' }))
+        expect(mockSetQueryState).toHaveBeenLastCalledWith({
+            step: 'inputAmount',
+            amount: '15000.00',
+            currency: 'ARS',
+        })
+        await waitFor(() => expect(lastInputStepProps?.tokenAmount).toBe('15000.00'))
+        expect(lastInputStepProps?.initialDenomination).toBe('ARS')
     })
 })
 
