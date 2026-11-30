@@ -156,6 +156,17 @@ const GettingStartedChecklist = ({
         const accountNeedsAction = !addMoneyDone && addMoney.kind === 'account' && addMoney.word === 'action_needed'
         const accountName = (currency: string, transfer: boolean) =>
             transfer ? currency : tDrawers('accountName', { currency })
+        const openIdCheck = () => {
+            if (verify !== 'todo') {
+                // the check's own status: its fix (resubmit, or
+                // the email collision's way out), "in review", or
+                // verified with what a feature still asks for (/verify)
+                setIsStatusDrawerOpen(true)
+            } else {
+                // the start picks the flow, then the residence (ActivationCTAs)
+                onStartIdentityCheck?.()
+            }
+        }
         // a request opens its step; every other state opens Add money
         const openAddMoney = () =>
             addMoney.kind === 'account' && accountNeedsAction
@@ -184,20 +195,7 @@ const GettingStartedChecklist = ({
                 opensWhenDone: true,
                 // a final decision has no step for the user: support is on
                 // the blocked card this list replaces once it is hidden
-                onTap:
-                    verify === 'failed'
-                        ? undefined
-                        : tap('verify-identity', () => {
-                              if (verify !== 'todo') {
-                                  // the check's own status: its fix (resubmit, or
-                                  // the email collision's way out), "in review", or
-                                  // verified with what a feature still asks for (/verify)
-                                  setIsStatusDrawerOpen(true)
-                              } else {
-                                  // the start picks the flow, then the residence (ActivationCTAs)
-                                  onStartIdentityCheck?.()
-                              }
-                          }),
+                onTap: verify === 'failed' ? undefined : tap('verify-identity', openIdCheck),
             },
             {
                 id: 'add-money',
@@ -242,9 +240,12 @@ const GettingStartedChecklist = ({
                 done: firstPaymentDone,
                 onTap: tap('first-payment', () => {
                     // a QR cannot be paid with nothing in: the scanner was a dead end for 243 people
-                    // (Release 171 replays, pattern 1), so money comes first; the card's own flow funds it
-                    if (noMoney && route !== 'card') openAddMoney()
-                    else if (route === 'card_qr') setIsChooserOpen(true)
+                    // (Release 171 replays, pattern 1), so money comes first; the card's own flow funds it.
+                    // Before the ID check every Add money way says to verify first, so the check comes first.
+                    if (noMoney && route !== 'card') {
+                        if (verify === 'done' || verify === 'failed') openAddMoney()
+                        else openIdCheck()
+                    } else if (route === 'card_qr') setIsChooserOpen(true)
                     else if (route === 'card') router.push('/card')
                     else setIsQRScannerOpen(true)
                 }),
