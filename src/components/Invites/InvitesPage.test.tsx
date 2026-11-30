@@ -45,7 +45,13 @@ jest.mock('next/navigation', () => ({
     useSearchParams: () => new URLSearchParams(mockSearch),
 }))
 
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => mockQueryResult }))
+// the invite lookup keeps its own fixture; every other query (visitor country,
+// inviter profile) reads its data by the first part of its key
+let mockOtherQueryData: Record<string, unknown> = {}
+jest.mock('@tanstack/react-query', () => ({
+    useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+        queryKey[0] === 'validateInviteCode' ? mockQueryResult : { data: mockOtherQueryData[String(queryKey[0])] },
+}))
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth }))
 const mockStashInvite = jest.fn()
 jest.mock('@/utils/invite-stash', () => ({
@@ -148,6 +154,26 @@ jest.mock('@/components/Setup/Setup.utils', () => ({
     isLikelyWebview: () => mockIsWebview,
 }))
 
+// only Date is faked, so the offer window is fixed while react and the
+// testing-library waits keep real timers
+type ModernFakeTimersConfig = Extract<NonNullable<Parameters<typeof jest.useFakeTimers>[0]>, { doNotFake?: unknown }>
+const TIMERS_EXCEPT_DATE: ModernFakeTimersConfig['doNotFake'] = [
+    'hrtime',
+    'nextTick',
+    'performance',
+    'queueMicrotask',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
+    'requestIdleCallback',
+    'cancelIdleCallback',
+    'setImmediate',
+    'clearImmediate',
+    'setInterval',
+    'clearInterval',
+    'setTimeout',
+    'clearTimeout',
+]
+
 const awardedBatch = {
     transport: 'canonical',
     pending: [],
@@ -164,6 +190,7 @@ describe('invite and badge campaign routing boundaries', () => {
             fetchUser: mockFetchUser,
         }
         mockQueryResult = { isLoading: false, isError: false }
+        mockOtherQueryData = {}
         mockInterceptGuestCta.mockReturnValue(false)
         mockClaimBadgeCampaigns.mockResolvedValue(awardedBatch)
         mockQueuePendingBadgeCampaigns.mockImplementation((badgeCampaigns: readonly string[]) => [...badgeCampaigns])
@@ -770,6 +797,40 @@ describe('invite and badge campaign routing boundaries', () => {
         expect(mockSaveToCookie).not.toHaveBeenCalled()
         expect(mockQueuePendingBadgeCampaigns).toHaveBeenCalledWith(['nita'])
         expect(mockPush).toHaveBeenCalledWith('/setup?step=signup')
+    })
+
+    describe('friend offer line (TASK-25478)', () => {
+        const OFFER = 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.'
+        const DEFAULT = 'Create your wallet through this link and start sending and receiving money globally.'
+        const renderGuestInvite = (visitorCountry: string | null | undefined) => {
+            mockAuth.user = null
+            mockSearch = 'code=mike'
+            mockQueryResult.data = {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'mike',
+            }
+            mockOtherQueryData.inviteVisitorCountry = visitorCountry
+            render(<InvitesPage />)
+        }
+
+        beforeEach(() => {
+            jest.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), doNotFake: TIMERS_EXCEPT_DATE })
+        })
+        afterEach(() => jest.useRealTimers())
+
+        it('shows the offer and its end date to a visitor in a paid market', async () => {
+            renderGuestInvite('AR')
+            expect(await screen.findByText(OFFER)).toBeInTheDocument()
+            expect(screen.queryByText(DEFAULT)).not.toBeInTheDocument()
+        })
+
+        it.each([['US'], [null], [undefined]])('keeps the plain invite for visitor country %s', async (country) => {
+            renderGuestInvite(country)
+            expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
+            expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+        })
     })
 
     describe('existing-user login failures', () => {

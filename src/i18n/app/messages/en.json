@@ -3201,7 +3201,11 @@
         "inviterDescription": "Create your wallet through this link and start sending and receiving money globally.",
         "inviterCta": "Create your wallet",
         "alreadyHaveAccount": "Already have an account? Log in!",
-        "logIn": "Log in"
+        "logIn": "Log in",
+        "offerLine": "Get ${reward} back on your first ${spend} spent with the Peanut Card or QR. Offer ends {endDate}.",
+        "iosCopy": {
+            "offerLine": "Earn points on your first payments with the Peanut Card or QR. Offer ends {endDate}."
+        }
     },
     "badges": {
         "title": "Badges",
@@ -4699,7 +4703,9 @@
             "description": "Share your link. Every time a friend you brought makes a payment, you earn rewards.",
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
-            "descriptionNoRewards": "Share your link so friends can join you on Peanut."
+            "descriptionNoRewards": "Share your link so friends can join you on Peanut.",
+            "descriptionOffer": "Your friend gets ${reward} back on their first ${spend}. You get ${inviterReward}.",
+            "shareTextOffer": "Join me on Peanut. Get ${reward} back on your first ${spend} spent with the Peanut Card or QR. Offer ends {endDate}."
         },
         "confirmInviteModal": {
             "title": "{username} invited you to Peanut",
@@ -5002,7 +5008,9 @@
         "maintenanceBody": "This feature is temporarily unavailable while we work on it. Your funds are safe and everything else works as usual.",
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Share your link. Every time a friend you brought makes a payment, you earn points."
+                "description": "Share your link. Every time a friend you brought makes a payment, you earn points.",
+                "descriptionOffer": "Share your link so friends can join you on Peanut.",
+                "shareTextOffer": "Join me on Peanut."
             }
         },
         "countryCombobox": {

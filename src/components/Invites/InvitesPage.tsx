@@ -23,7 +23,7 @@ import { useToast } from '@/components/0_Bruddle/Toast'
 import UnsupportedBrowserModal from '../Global/UnsupportedBrowserModal'
 import { isLikelyWebview } from '@/components/Setup/Setup.utils'
 import posthog from 'posthog-js'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { profileUrl } from '@/utils/native-routes'
 import { captureException } from '@sentry/nextjs'
@@ -39,6 +39,9 @@ import {
 } from '@/services/badge-campaigns'
 import { getPasskeyErrorCode, getPasskeyErrorSetupKey } from '@/utils/webauthn.utils'
 import { stashInvite } from '@/utils/invite-stash'
+import { fetchEdgeCountry } from '@/features/setup/country-signals'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
+import { referralOfferValues, showsReferralOffer } from '@/utils/referral-offer.utils'
 
 function InvitePageContent() {
     const browserOrigin = useHydrationSnapshot<string | null>(
@@ -47,6 +50,8 @@ function InvitePageContent() {
     )
     const isInAppBrowser = useHydrationSnapshot(isLikelyWebview, () => true)
     const t = useTranslations('invites')
+    const tOffer = useReferralOfferTranslations('invites')
+    const locale = useLocale()
     const tSetup = useTranslations('setup')
     const tMigration = useTranslations('migration')
     const toast = useToast()
@@ -100,6 +105,14 @@ function InvitePageContent() {
         [urlBadgeCampaigns, legacyAcquisition]
     )
     const hasAcquisitionBadgeCampaigns = acquisitionBadgeCampaigns.length > 0
+
+    // the friend's offer depends on where the visitor is; an unknown country hides it
+    const { data: visitorCountry } = useQuery({
+        queryKey: ['inviteVisitorCountry'],
+        queryFn: fetchEdgeCountry,
+        staleTime: Infinity,
+        enabled: !!inviteCodeData?.onboardingResolved,
+    })
 
     // Invalid invite code (only reachable when an invite code was supplied).
     // A badge-campaign-only link has no inviter to validate. When a code is present,
@@ -339,7 +352,12 @@ function InvitePageContent() {
     const title = isBadgeCampaignOnly
         ? t('vanityTitle')
         : t('inviterTitle', { username: inviteCodeData?.username ?? '' })
-    const description = isBadgeCampaignOnly ? t('vanityDescription') : t('inviterDescription')
+    const showsOffer = !isBadgeCampaignOnly && showsReferralOffer(visitorCountry)
+    const description = isBadgeCampaignOnly
+        ? t('vanityDescription')
+        : showsOffer
+          ? tOffer('offerLine', referralOfferValues(locale))
+          : t('inviterDescription')
     // A web guest's tap opens the store, so the buttons match the web landing: the phone's
     // store leads and Log in is a text link. A computer gets the QR modal behind Download.
     const opensStore = handoffActive && !user?.user
