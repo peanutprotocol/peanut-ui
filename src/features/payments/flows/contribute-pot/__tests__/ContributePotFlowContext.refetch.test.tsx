@@ -2,6 +2,7 @@ import React, { type ReactNode } from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { IntlWrapper } from '@/test-utils/intl'
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import type { TRequestResponse } from '@/services/services.types'
 
 // TASK-23856: the payer page read the request once and refetched only the
@@ -64,11 +65,14 @@ const renderFlow = (
     initialRequest: TRequestResponse = request([], 0),
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 ) => {
+    const Nuqs = withNuqsTestingAdapter({ hasMemory: true })
     const wrapper = ({ children }: { children: ReactNode }) => (
         <IntlWrapper>
-            <QueryClientProvider client={client}>
-                <ContributePotFlowProvider initialRequest={initialRequest}>{children}</ContributePotFlowProvider>
-            </QueryClientProvider>
+            <Nuqs>
+                <QueryClientProvider client={client}>
+                    <ContributePotFlowProvider initialRequest={initialRequest}>{children}</ContributePotFlowProvider>
+                </QueryClientProvider>
+            </Nuqs>
         </IntlWrapper>
     )
     return renderHook(() => useContributePotFlow(), { wrapper })
