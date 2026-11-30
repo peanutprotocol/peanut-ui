@@ -426,6 +426,8 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
                 error_code: runtime.lastErrorCode,
                 replay_url: replayUrl ?? null,
             })
+            // Never send free-text user notes to Sentry (may contain Pix keys, CPFs, IBANs, or phone numbers);
+            // the redacted note reaches support through the prefilled in-app SupportDrawer message below.
             Sentry.captureMessage(`stuck-buddy bug report: ${category}`, {
                 level: 'info',
                 tags: {
@@ -435,11 +437,13 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
                 },
                 extra: analyticsOptedOut
                     ? {
-                          note: safeNote || undefined,
+                          has_note: Boolean(safeNote),
+                          note_length: safeNote.length,
                           lastErrorCode: runtime.lastErrorCode,
                       }
                     : {
-                          note: safeNote || undefined,
+                          has_note: Boolean(safeNote),
+                          note_length: safeNote.length,
                           lastErrorCode: runtime.lastErrorCode,
                           replayUrl,
                       },
@@ -519,6 +523,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
                 canUseQrPay={canUseQrPay}
                 canUseCard={canUseCard}
                 onClose={() => setDrawerSurface(null)}
+                onOpenQrScanner={() => modals?.setIsQRScannerOpen(true)}
                 onNavigate={(href) => router.push(href)}
                 onContactSupport={handleContactSupport}
             />

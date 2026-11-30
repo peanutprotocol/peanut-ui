@@ -19,11 +19,14 @@ let mockPathname = '/verify'
 let mockFlagEnabled = false
 let mockOptedOut = false
 let mockReducedMotion = true
+let mockBalance = BigInt(0)
+const mockRouterPush = jest.fn()
 const mockOpenSupportWithMessage = jest.fn()
+const mockSetIsQRScannerOpen = jest.fn()
 
 jest.mock('next/navigation', () => ({
     usePathname: () => mockPathname,
-    useRouter: () => ({ push: jest.fn() }),
+    useRouter: () => ({ push: mockRouterPush }),
 }))
 
 jest.mock('nuqs', () => ({
@@ -82,6 +85,7 @@ jest.mock('@/context/authContext', () => ({
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContextOptional: () => ({
         openSupportWithMessage: mockOpenSupportWithMessage,
+        setIsQRScannerOpen: mockSetIsQRScannerOpen,
     }),
 }))
 
@@ -98,7 +102,7 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
 }))
 
 jest.mock('@/hooks/wallet/useWallet', () => ({
-    useWallet: () => ({ balance: BigInt(0) }),
+    useWallet: () => ({ balance: mockBalance }),
 }))
 
 jest.mock('@/components/Global/Drawer', () => ({
@@ -129,6 +133,7 @@ describe('StuckBuddyHost invariants', () => {
         mockFlagEnabled = false
         mockOptedOut = false
         mockReducedMotion = true
+        mockBalance = BigInt(0)
     })
 
     it('logs control-arm stuck_buddy_eligible and checkpoint without rendering UI or writing localStorage when flag is off', () => {
@@ -216,7 +221,7 @@ describe('StuckBuddyHost invariants', () => {
         expect(window.localStorage.length).toBe(0)
     })
 
-    it('redacts sensitive link secrets, logs to Sentry, and opens prefilled in-app SupportDrawer', () => {
+    it('keeps free-text bug notes out of Sentry (sends has_note/note_length only) and opens prefilled in-app SupportDrawer', () => {
         mockFlagEnabled = true
         mockPathname = '/card'
         renderHost()
@@ -228,7 +233,7 @@ describe('StuckBuddyHost invariants', () => {
 
         fireEvent.click(screen.getByTestId('peanut-buddy-cta'))
         fireEvent.change(screen.getByLabelText('Optional note'), {
-            target: { value: 'Failed on https://peanut.me/claim#p=topsecret123' },
+            target: { value: 'Pix 123.456.789-00 failed on https://peanut.me/claim#p=topsecret123' },
         })
         fireEvent.click(screen.getByTestId('stuck-bug-submit'))
 
@@ -236,13 +241,34 @@ describe('StuckBuddyHost invariants', () => {
             'stuck-buddy bug report: payment_failed',
             expect.objectContaining({
                 extra: expect.objectContaining({
-                    note: 'Failed on https://peanut.me/claim',
+                    has_note: true,
+                    note_length: 'Pix 123.456.789-00 failed on https://peanut.me/claim'.length,
                 }),
             })
         )
+        const sentryExtra = (Sentry.captureMessage as jest.Mock).mock.calls[0][1].extra as Record<string, unknown>
+        expect(sentryExtra).not.toHaveProperty('note')
+
         expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
-            'Bug report (Payment failed) on /card: Failed on https://peanut.me/claim'
+            'Bug report (Payment failed) on /card: Pix 123.456.789-00 failed on https://peanut.me/claim'
         )
+    })
+
+    it('opens QRScanner via ModalsContext (never bare /qr-pay route) when HomeFundedDrawer QR CTA is tapped', () => {
+        mockFlagEnabled = true
+        mockPathname = '/home'
+        mockBalance = BigInt(25_000_000) // $25 USDC (6 decimals)
+        renderHost()
+
+        act(() => {
+            noteStuckAnalyticsEvent(ANALYTICS_EVENTS.DEPOSIT_FAILED)
+        })
+
+        fireEvent.click(screen.getByTestId('peanut-buddy-cta'))
+        fireEvent.click(screen.getByTestId('stuck-drawer-qr'))
+
+        expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
+        expect(mockRouterPush).not.toHaveBeenCalledWith('/qr-pay')
     })
 
     it('keeps home_wave mounted when user touchmove/scroll resets activeIdleMs after entry', () => {
