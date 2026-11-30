@@ -77,15 +77,19 @@ export function canTopUp(corridor: DepositCorridor, gates: Record<DepositCorrido
  * A held account always opens: the gate governs opening a new one, not reading
  * one that exists, and revoked details still explain returned payments. An
  * account the user could open sits last when the tap can only explain why it
- * cannot be opened ("always have grey items at bottom", Hugo). `sort` is
- * stable, so each group keeps catalogue order and the list does not reshuffle
- * as the reads land.
+ * cannot be opened ("always have grey items at bottom", Hugo). Among the ones
+ * that open, the residence's own account leads (Release 171 review round 2:
+ * Add money's bank row opens this list, not that account's claim screen).
+ * `sort` is stable, so each group keeps catalogue order and the list does not
+ * reshuffle as the reads land.
  */
 export function virtualAccountRows(
     { corridors, accounts, claimable, unavailable, gates }: VirtualAccountsInput,
     claimsEnabled: boolean,
     /** the identity check ended on a final rejection (`isTerminalFailure`) */
-    identityFailed = false
+    identityFailed = false,
+    /** the one account the residence opens at home (`residenceAccountCorridor`) */
+    homeCorridor?: DepositCorridor
 ): { held: DepositCorridor[]; open: OpenAccountRow[] } {
     const accountCorridors = DEPOSIT_RAIL_ORDER.filter((corridor) => isClaimable(DEPOSIT_RAILS[corridor]))
     const held = accountCorridors.filter((corridor) => isHeld(accounts[corridor]))
@@ -109,8 +113,9 @@ export function virtualAccountRows(
                 openable: !unchecked && !identityRefused && isOpenable(corridor, view, unavailable, gates),
             }
         })
-        .sort((a, b) => Number(b.openable) - Number(a.openable))
-    return { held, open }
+    // the home account leads only where it opens: a paused one (COP) stays with the grey rows
+    const rank = (row: OpenAccountRow) => (row.openable ? (row.corridor === homeCorridor ? 2 : 1) : 0)
+    return { held, open: open.sort((a, b) => rank(b) - rank(a)) }
 }
 
 /**

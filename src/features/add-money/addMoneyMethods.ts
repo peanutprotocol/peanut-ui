@@ -136,8 +136,7 @@ export function resolveAddMoneyMethods(input: {
  * The bank row of the Add lists (TASK-25133, spec 6.5), read from the word of the bank accounts the
  * user asked for (`askedBankAccounts`):
  * - `before-id-check`: nothing asked and the ID check not done; the row opens the drawer that says why.
- * - `not-asked`: verified, nothing asked; the row opens the claim screen of the one account the residence opens
- *   at home, else the bank hub.
+ * - `not-asked`: verified, nothing asked; the row opens the bank hub, which leads with the residence's own account.
  * - `works`: one account is Available; the row is today's bank transfer.
  * - `status`: the asked accounts wait or need something; the row shows the word as a pill.
  * - `unknown`: no report, or no bank account is offered here; the row is today's bank transfer.
