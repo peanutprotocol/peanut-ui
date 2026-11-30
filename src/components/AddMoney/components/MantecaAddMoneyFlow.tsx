@@ -48,6 +48,7 @@ import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import NavHeader from '@/components/Global/NavHeader'
 import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
+import { useFriendlyError } from '@/hooks/useFriendlyError'
 
 // Step type for URL state
 type MantecaStep = 'inputAmount' | 'depositDetails'
@@ -61,6 +62,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     const t = useTranslations('addMoney')
     const locale = useLocale()
     const tErrors = useTranslations('errors')
+    const toFriendlyError = useFriendlyError()
     const tKyc = useTranslations('kyc')
     const tIdentity = useTranslations('identity')
     const { openSupportWithMessage, setIsSupportModalOpen } = useModalsContext()
@@ -315,47 +317,30 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                 isUsdDenominated,
                 currency: selectedCountry.currency,
             })
-            if (depositData.error) {
-                if (depositData.code === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
-                    captureAccountRejected()
-                    setShowKycModal(false)
-                    // The API's report now carries the closure; re-read it so this and every later visit say so.
-                    await fetchUser()
-                    return
-                }
-                posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
-                    method_type: 'manteca',
-                    country: selectedCountryPath,
-                    error_message: depositData.error,
-                })
-                setError(
-                    depositData.code === API_ERROR_CODES.PROVIDER_REJECTED
-                        ? tErrors('providerRejected')
-                        : depositData.error
-                )
-                return
-            }
             posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
                 amount_usd: usdAmount,
                 method_type: 'manteca',
                 country: selectedCountryPath,
             })
-            setDepositDetails(depositData.data)
+            setDepositDetails(depositData)
             setUrlState({ step: 'depositDetails' })
         } catch (error) {
-            if (wireErrorCode(error) === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
+            const code = wireErrorCode(error)
+            if (code === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
                 captureAccountRejected()
                 setShowKycModal(false)
+                // The API's report now carries the closure; re-read it so this and every later visit say so.
                 await fetchUser()
                 return
             }
-            console.log(error)
-            const errorMessage = error instanceof Error ? error.message : String(error)
+            // the raw text goes to the console (and Sentry) and analytics; the user reads friendly copy
+            console.error('Manteca deposit failed:', error)
             posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
                 method_type: 'manteca',
-                error_message: errorMessage,
+                country: selectedCountryPath,
+                error_message: error instanceof Error ? error.message : String(error),
             })
-            setError(errorMessage)
+            setError(code === API_ERROR_CODES.PROVIDER_REJECTED ? tErrors('providerRejected') : toFriendlyError(error))
         } finally {
             depositInFlightRef.current = false
             setIsCreatingDeposit(false)
@@ -370,6 +355,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         usdAmount,
         selectedCountryPath,
         tErrors,
+        toFriendlyError,
         fetchUser,
         captureAccountRejected,
     ])
