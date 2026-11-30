@@ -75,6 +75,7 @@ import { useQrFailureCopy } from './useQrFailureCopy'
 import { useQrPayKycGate } from './useQrPayKycGate'
 import { deriveQrPayView } from './derive-view'
 import { addMoneyTargetUsd, largestLocalAmountWithinBalance, usdShortfall } from './quote-gap'
+import { readStoredValue, removeStoredValue, writeStoredValue } from '@/utils/safe-storage'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import {
     boundedQrType,
@@ -780,6 +781,8 @@ export function useQrPayFlowController(
     // Not while the user is adding money for this payment (TASK-25467): the add-money drawer is open, or
     // a bank transfer is on its way. Leaving for an exchange or a bank app is the point then.
     const addingMoneyRef = useRef(false)
+    // the price is read again after funding: Pay waits until that read lands (TASK-25467)
+    const [isPriceRechecking, setIsPriceRechecking] = useState(false)
     useEffect(() => {
         const STALE_THRESHOLD_MS = 30_000
         let hiddenAt: number | null = null
@@ -1448,7 +1451,7 @@ export function useQrPayFlowController(
     const payInFlightRef = useRef(false)
     const { pay: payThroughPixRoutes } = pixPayment
     const payQR = useCallback(async () => {
-        if (!paymentProcessor || payInFlightRef.current) return
+        if (!paymentProcessor || payInFlightRef.current || isPriceRechecking) return
         payInFlightRef.current = true
         try {
             if (paymentProcessor === 'PIX_PAY') await payThroughPixRoutes()
@@ -1456,7 +1459,7 @@ export function useQrPayFlowController(
         } finally {
             payInFlightRef.current = false
         }
-    }, [paymentProcessor, payThroughPixRoutes, handleMantecaPayment])
+    }, [paymentProcessor, payThroughPixRoutes, handleMantecaPayment, isPriceRechecking])
 
     // The Pix pay routes report where the payment stands; the shared screens read it the way they
     // read Manteca's: the app-wide loading state while it opens, signs and pays, then success or status.
@@ -1586,25 +1589,32 @@ export function useQrPayFlowController(
         urlState: { amount: amountFixed ? undefined : currencyAmount || undefined },
     })
     addingMoneyRef.current = addMoney.isOpen || !!addMoney.bankSent
-    const addMoneyTappedRef = useRef(false)
+    // "Add $X" was tapped for this scan: kept in session storage, so a bank page or /verify that remounts
+    // the flow still reads the price again once funded (Chip on ui#4339). Keyed by the scan's hash.
+    const recheckKey = `qr_pay_add_money_recheck_v1:${scanIdempotencyKey}`
     const openAddMoney = () => {
-        addMoneyTappedRef.current = true
+        writeStoredValue(recheckKey, '1', 'sessionStorage')
         addMoney.openAddMoney()
     }
     const coversAddMoneyTarget = addMoney.gapUsd === 0 && isSpendableBalanceSettled
     useEffect(() => {
-        if (!coversAddMoneyTarget || !addMoneyTappedRef.current) return
-        addMoneyTappedRef.current = false
+        if (!coversAddMoneyTarget || !readStoredValue(recheckKey, 'sessionStorage')) return
+        removeStoredValue(recheckKey, 'sessionStorage')
         // the price may have moved while the money landed: read it again before the user taps Pay
-        if (isPixPay) void queryClient.invalidateQueries({ queryKey: ['pix-pay-preview', qrCode] })
-        else if (paymentLock?.code) {
+        if (isPixPay) {
+            // a fresh read, not the cached review: Pay waits for it
+            setIsPriceRechecking(true)
+            void queryClient
+                .refetchQueries({ queryKey: ['pix-pay-preview', qrCode] })
+                .finally(() => setIsPriceRechecking(false))
+        } else if (paymentLock?.code) {
             // a live lock holds its price; an expired one is re-quoted and shown for a new tap
             if (isLockExpired(paymentLock))
                 void handleQuoteRecovery(
                     new SpendRecoveryQuoteReviewError(new Error('quote expired while adding money'))
                 )
         } else if (paymentLock) retryRate()
-    }, [coversAddMoneyTarget, isPixPay, queryClient, qrCode, paymentLock, handleQuoteRecovery, retryRate])
+    }, [coversAddMoneyTarget, recheckKey, isPixPay, queryClient, qrCode, paymentLock, handleQuoteRecovery, retryRate])
 
     // A Pix pay-route payment to the user's own account earns no points (API `selfPay`): no points line
     const shownPointsData = isPixPay && pixPayment.payment?.selfPay === true ? undefined : pointsData
@@ -1755,7 +1765,8 @@ export function useQrPayFlowController(
         amountInputRevision,
         // controller-rotation quote handoff; on the Pix pay routes, a quote that moved before the signature
         quoteUpdatedNotice: isPixPay ? pixPayment.notice : quoteUpdatedNotice,
-        isQuoteRecovering,
+        // a re-read of the price after funding holds Pay as a re-quote does
+        isQuoteRecovering: isQuoteRecovering || isPriceRechecking,
         cancelQuoteRecovery,
         // the wallet's spendable balance, surfaced here so views read ONE flow
         // object instead of re-calling useWallet next to it
