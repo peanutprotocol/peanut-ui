@@ -23,6 +23,8 @@ export function fixtureHref(route: string, name: string): string {
 // browser to prove fixture mode actually engaged before taking a screenshot.
 export const FIXTURE_STORAGE_KEY = 'peanut_fixture'
 const JWT_COOKIE = 'jwt-token'
+/** The fake session a fixture tab carries. No API knows it; the server never sends it to one (server-respond.ts). */
+export const FIXTURE_SESSION_TOKEN = 'fixture'
 
 // sessionStorage, not React state or a URL param alone: the app does a lot of
 // nuqs/router navigation and the param is dropped on the first route change,
@@ -56,7 +58,7 @@ function activate(name: string): void {
     // auth-token.ts). Every API answer is faked, so an opaque value is enough —
     // no real JWT, no login call. Only set it when absent: the cookie is
     // origin-wide, so overwriting would destroy a real session in every tab.
-    if (jwtCookieValue() === null) document.cookie = `${JWT_COOKIE}=fixture; path=/`
+    if (jwtCookieValue() === null) document.cookie = `${JWT_COOKIE}=${FIXTURE_SESSION_TOKEN}; path=/`
 }
 
 function jwtCookieValue(): string | null {
@@ -74,7 +76,7 @@ export function clearFixture(): void {
     // only remove the cookie this module wrote — ensureActiveFixture runs on
     // every API call, so while ?__fixture=off sits in the URL an unguarded
     // delete would keep destroying a freshly created real session.
-    if (jwtCookieValue() === 'fixture') {
+    if (jwtCookieValue() === FIXTURE_SESSION_TOKEN) {
         document.cookie = `${JWT_COOKIE}=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT`
     }
 }
