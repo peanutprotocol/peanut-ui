@@ -104,8 +104,12 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
         formattedSpendableBalance: '100',
         hasSufficientSpendableBalance: mockHasSufficientBalance,
         isFetchingSpendableBalance: false,
+        isSpendableBalanceReady: mockLiveBalance.current !== undefined,
+        availableSpendableBalance: mockLiveBalance.current,
     }),
 }))
+// the live spendable total; undefined (not read yet) unless a test sets it
+const mockLiveBalance: { current: bigint | undefined } = { current: undefined }
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
 const mockRefetchTokenData = jest.fn()
 const mockTokenSelection = {
@@ -211,6 +215,8 @@ beforeEach(() => {
     ctx.chargeIdFromUrl = null
     ctx.isExternalWalletPayment = false
     ctx.recipient.resolvedAddress = originalCharge.requestLink.recipientAddress
+    mockLiveBalance.current = undefined
+    mockHasSufficientBalance.mockReturnValue(true)
     mockTokenSelection.selectedChainID = '42161'
     mockTokenSelection.selectedTokenAddress = originalCharge.tokenAddress
     mockTokenSelection.selectedTokenData.chainId = '42161'
@@ -307,4 +313,25 @@ it('trace 3: a reload with a pending marker resumes recovery and keeps Pay off',
         await rendered.result.current.executePayment()
     })
     expect(spends()).toBe(0)
+})
+
+// Release 171 review (ui-money#10): "Add $X" showed while a payment whose
+// answer was lost was still being read back
+it('"Add $X" waits while a payment may still land', async () => {
+    ctx.currentView = 'INITIAL'
+    mockLiveBalance.current = 1_000_000n
+    mockHasSufficientBalance.mockReturnValue(false)
+    window.localStorage.setItem(
+        MARKER_KEY,
+        JSON.stringify({ chargeId: 'charge-1', startedAt: Date.now(), userOps: [OP], backendBroadcast: false })
+    )
+    const rendered = render()
+    await advance(0)
+    expect(rendered.result.current.isLoading).toBe(true)
+    expect(rendered.result.current.isInsufficientBalance).toBe(false)
+
+    // no payment pending: the same short balance says so
+    act(() => window.localStorage.removeItem(MARKER_KEY))
+    rendered.rerender()
+    expect(rendered.result.current.isInsufficientBalance).toBe(true)
 })

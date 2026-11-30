@@ -226,7 +226,9 @@ export function useSemanticRequestFlow() {
             !isCreatingCharge &&
             !isFetchingCharge &&
             !isRecording &&
-            !isCalculatingRoute
+            !isCalculatingRoute &&
+            // a payment that may still land is not a shortfall
+            !pendingSend.isPending
         )
     }, [
         isLoggedIn,
@@ -239,6 +241,7 @@ export function useSemanticRequestFlow() {
         isFetchingCharge,
         isRecording,
         isCalculatingRoute,
+        pendingSend.isPending,
     ])
 
     // validate username recipient can only receive on arbitrum
