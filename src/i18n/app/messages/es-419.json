@@ -5621,7 +5621,7 @@
             "notApproved": "No aprobado",
             "notSetUp": "Sin configurar",
             "closed": "Cerrada",
-            "paused": "En pausa"
+            "paused": "Pausado"
         },
         "drawers": {
             "accountName": "Cuenta en {currency}",
