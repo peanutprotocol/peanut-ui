@@ -4,7 +4,6 @@ import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
-import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
 import { useCapNudge } from '@/features/limits/useCapNudge'
@@ -13,7 +12,7 @@ import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
 import {
     accountEntry,
-    heldAccountWord,
+    accountWord,
     isBankPostalCodeStep,
     offeredStatusWord,
     UNKNOWN_REPORT,
@@ -190,7 +189,7 @@ function VerificationDrawers() {
                 const feature = isTransfer(subject) ? 'local' : 'bank'
                 const entry = accountEntry(report, feature, subject)
                 const account = deposit.accounts[corridorOf(subject)]
-                const word = isHeld(account) ? heldAccountWord(account!.status, entry) : offeredStatusWord(entry)
+                const word = accountWord(account?.status, entry)
                 if (lockedOut(word)) return afterIdCheck(subject)
                 if (!isAccountDrawerWord(word)) return null
                 return (

@@ -4,6 +4,8 @@
  */
 import type { FeatureReport, FeatureReportEntry, IdentityVerification, NextAction } from '@/types/capabilities'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
+import { accountWord } from '@/features/kyc-features/report'
+import { isAccountDrawerWord } from '@/features/verification/components/AccountDrawer'
 import {
     accountStepCard,
     activityStatusRows,
@@ -242,6 +244,40 @@ describe('the Activity rows after onboarding (spec 6.2 rule 1)', () => {
     })
     test('before the ID check there are no rows', () => {
         expect(activityStatusRows({ report: report({ bank: { USD: REFUSED } }), identityVerified: false })).toEqual([])
+    })
+    test('an account the user holds is read by its own status, as its drawer reads it (TASK-25133)', () => {
+        // the report still says in review, but the account works: no row, as the drawer has none to open
+        expect(
+            activityStatusRows({
+                report: report({ bank: { USD: IN_REVIEW } }),
+                identityVerified: true,
+                held: { USD: 'active' },
+            })
+        ).toEqual([])
+        // while the held account is opened, the report says what the provider decided
+        expect(
+            activityStatusRows({
+                report: report({ bank: { USD: REFUSED } }),
+                identityVerified: true,
+                held: { USD: 'provisioning' },
+            })
+        ).toEqual([{ kind: 'account', account: { currency: 'USD', transfer: false }, word: 'not_approved' }])
+    })
+    test("every row shows its drawer's word, and the drawer has a view for it (TASK-25133)", () => {
+        const heldStatuses = [undefined, 'unclaimed', 'provisioning', 'active', 'retiring', 'revoked'] as const
+        for (const held of heldStatuses) {
+            for (const entry of [ON, READY, SETTING_UP, IN_REVIEW, REFUSED, ADDRESS, POSTAL]) {
+                const rows = activityStatusRows({
+                    report: report({ bank: { USD: entry } }),
+                    identityVerified: true,
+                    held: { USD: held },
+                })
+                for (const row of rows) {
+                    expect(row.word).toBe(accountWord(held, entry))
+                    expect(isAccountDrawerWord(row.word)).toBe(true)
+                }
+            }
+        }
     })
 })
 

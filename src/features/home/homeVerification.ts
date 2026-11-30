@@ -1,5 +1,12 @@
 import { MAIN_BANK_CURRENCIES, OTHER_BANK_CURRENCIES, TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
-import { accountEntry, isBankPostalCodeStep, offeredStatusWord, type StatusWord } from '@/features/kyc-features/report'
+import type { DepositAccountStatus } from '@/features/deposit-accounts/types'
+import {
+    accountEntry,
+    accountWord,
+    isBankPostalCodeStep,
+    offeredStatusWord,
+    type StatusWord,
+} from '@/features/kyc-features/report'
 import { idCheckLeftPartWay } from '@/features/kyc-features/reportFields'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import type {
@@ -173,23 +180,24 @@ const sinceOf = (entry: FeatureReportEntry | undefined) => (entry?.since ? { sin
  * refused. Before the ID check nothing has a state of its own, so there are no rows. The other bank
  * currencies stay in the Accounts drawer: the approval starts their review together with USD and
  * EUR, and four rows would say one thing.
+ *
+ * `held` is the status of each account the user holds, by currency. An account's word is its drawer's
+ * (`accountWord`), so a row's tap always opens a drawer that shows the row's state.
  */
-export function activityStatusRows(input: { report: FeatureReport; identityVerified: boolean }): ActivityStatusRow[] {
+export function activityStatusRows(input: {
+    report: FeatureReport
+    identityVerified: boolean
+    held?: Partial<Record<string, DepositAccountStatus>>
+}): ActivityStatusRow[] {
     if (!input.identityVerified) return []
-    const accounts = present(
-        [...TRANSFER_CURRENCIES, ...MAIN_BANK_CURRENCIES].map((currency) => wordOf(input.report, currency))
-    ).flatMap((account): ActivityStatusRow[] =>
-        isWaitOrRefusal(account.word)
-            ? [
-                  {
-                      kind: 'account',
-                      account: { currency: account.currency, transfer: account.transfer },
-                      word: account.word,
-                      ...sinceOf(accountEntry(input.report, account.transfer ? 'local' : 'bank', account.currency)),
-                  },
-              ]
+    const accounts = [...TRANSFER_CURRENCIES, ...MAIN_BANK_CURRENCIES].flatMap((currency): ActivityStatusRow[] => {
+        const transfer = isTransfer(currency)
+        const entry = accountEntry(input.report, transfer ? 'local' : 'bank', currency)
+        const word = accountWord(input.held?.[currency], entry)
+        return isWaitOrRefusal(word)
+            ? [{ kind: 'account', account: { currency, transfer }, word, ...sinceOf(entry) }]
             : []
-    )
+    })
     const cardWord = offeredStatusWord(input.report.card)
     return isWaitOrRefusal(cardWord)
         ? [...accounts, { kind: 'card', word: cardWord, ...sinceOf(input.report.card) }]

@@ -21,6 +21,11 @@ jest.mock('@/context/authContext', () => ({
 jest.mock('@/hooks/useCardInfo', () => ({ useCardInfo: () => ({ cardInfo: undefined }) }))
 jest.mock('@/hooks/useRainCardOverview', () => ({ useRainCardOverview: () => ({ overview: undefined }) }))
 jest.mock('@/hooks/useWebSocket', () => ({ useWebSocket: jest.fn() }))
+// the verification rows read the deposit accounts through react-query, which this file stubs
+const mockNoVerificationRows: unknown[] = []
+jest.mock('@/features/home/useVerificationActivityRows', () => ({
+    useVerificationActivityRows: () => mockNoVerificationRows,
+}))
 jest.mock('@/hooks/useInfiniteScroll', () => ({ useInfiniteScroll: () => ({ loaderRef: { current: null } }) }))
 // selection is hoisted to the list — the page computes isSelected per row from
 // this hook (rows no longer subscribe to `?tx=` themselves)
