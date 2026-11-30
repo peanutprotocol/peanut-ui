@@ -55,6 +55,24 @@ describe('fixture registry', () => {
         expect(me.capabilities.nextActions).toEqual([expect.objectContaining({ key: 'supplement:bridge' })])
     })
 
+    // api#2352 sends the refusal's time, which places its Activity row; some refusals still come without one
+    it.each([
+        ['home-activity-not-approved', true],
+        ['home-activity-not-approved-no-time', false],
+    ])('%s: provider refusals carry a since: %s', (name, timed) => {
+        const refused: Array<{ since?: string }> = []
+        const collect = (value: unknown) => {
+            if (!value || typeof value !== 'object') return
+            // a provider's no; a region that does not offer the feature is refused too, but shows no row
+            if ((value as { reason?: unknown }).reason === 'provider_rejected')
+                refused.push(value as { since?: string })
+            Object.values(value).forEach(collect)
+        }
+        collect(FIXTURES[name].responses?.['GET /users/me'])
+        expect(refused.length).toBeGreaterThan(0)
+        for (const entry of refused) expect(typeof entry.since === 'string').toBe(timed)
+    })
+
     it('has unique kebab-case names', () => {
         expect(new Set(names).size).toBe(names.length)
         for (const name of names) expect(name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)

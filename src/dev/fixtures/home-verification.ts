@@ -14,14 +14,21 @@ const ON: FeatureReportEntry = { state: 'on' }
 const READY: FeatureReportEntry = { state: 'ready' }
 /**
  * The API sends a wait with the time it began, which places its Activity row: two hours ago sits between
- * the demo payments of today and yesterday. A refusal comes without a time.
+ * the demo payments of today and yesterday. A refusal carries the time it came (api#2352): 30 hours ago
+ * sits between the payments of yesterday and three days ago. Some refusals still come without a time;
+ * REFUSED_NO_TIME keeps that case, whose rows sort last.
  */
 const IN_REVIEW: FeatureReportEntry = {
     state: 'setting_up',
     inReview: true,
     since: new Date(Date.now() - 2 * 60 * 60_000).toISOString(),
 }
-const REFUSED: FeatureReportEntry = { state: 'refused', reason: 'provider_rejected' }
+const REFUSED: FeatureReportEntry = {
+    state: 'refused',
+    reason: 'provider_rejected',
+    since: new Date(Date.now() - 30 * 60 * 60_000).toISOString(),
+}
+const REFUSED_NO_TIME: FeatureReportEntry = { state: 'refused', reason: 'provider_rejected' }
 const ADDRESS: FeatureReportEntry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 
 /** A document the provider asks for that is not the proof of address: Home's card has no name for the step. */
@@ -67,6 +74,8 @@ interface Case {
     after?: string
     /** the step the account's entry names, when it is not the proof of address */
     step?: NextAction
+    /** the case differs from another only after onboarding: no `home-checklist-*` fixture of its own */
+    activityOnly?: true
 }
 
 const CASES: Record<string, Case> = {
@@ -112,7 +121,14 @@ const CASES: Record<string, Case> = {
         about: 'A provider said no: Add money reads "USD account · Not approved"; no card replaces the list.',
         state: { residence: 'DE', bank: { USD: REFUSED, EUR: REFUSED } },
         intent: 'bank',
-        after: 'the USD and EUR accounts, Not approved: a refusal comes without a time, so its rows sort below the five newest entries.',
+        after: 'the USD and EUR accounts, Not approved, at the time of the refusal: between the payments of yesterday and three days ago.',
+    },
+    'not-approved-no-time': {
+        about: 'A provider said no, and the refusal came without a time.',
+        state: { residence: 'DE', bank: { USD: REFUSED_NO_TIME, EUR: REFUSED_NO_TIME } },
+        intent: 'bank',
+        after: "the USD and EUR accounts, Not approved, with no time: their rows sort below every payment, so Home's five rows leave them out and History lists them last.",
+        activityOnly: true,
     },
     'document-task': {
         about: 'Approved, selfie retake: the Verify row reads "The selfie needs a retake" in yellow; ARS still works.',
@@ -215,20 +231,24 @@ function homeResponses(c: Case, activated: boolean): Record<string, unknown> {
 
 export const HOME_VERIFICATION_FIXTURES: Record<string, Fixture> = Object.fromEntries(
     Object.entries(CASES).flatMap(([name, c]): [string, Fixture][] => [
-        [
-            `home-checklist-${name}`,
-            {
-                route: '/home',
-                balance: '0',
-                about: `Home during onboarding, mock "${name}": ${c.about}`,
-                responses: homeResponses(c, false),
-                capture: {
-                    expectSelector: name.startsWith('documents-refused')
-                        ? '[data-testid="home-attention"]'
-                        : '[data-testid="checklist-verify-identity"], [data-testid="checklist-add-money"]',
-                },
-            },
-        ],
+        ...((c.activityOnly
+            ? []
+            : [
+                  [
+                      `home-checklist-${name}`,
+                      {
+                          route: '/home',
+                          balance: '0',
+                          about: `Home during onboarding, mock "${name}": ${c.about}`,
+                          responses: homeResponses(c, false),
+                          capture: {
+                              expectSelector: name.startsWith('documents-refused')
+                                  ? '[data-testid="home-attention"]'
+                                  : '[data-testid="checklist-verify-identity"], [data-testid="checklist-add-money"]',
+                          },
+                      },
+                  ],
+              ]) as [string, Fixture][]),
         ...(c.after
             ? ([
                   [
