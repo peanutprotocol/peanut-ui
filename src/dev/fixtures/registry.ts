@@ -5807,6 +5807,8 @@ export const FIXTURES: Record<string, Fixture> = {
                         availableMonthlyLimit: '98765432109',
                     },
                 ],
+                // the API always names both providers; the limits read refuses a body without them
+                bridge: null,
                 unavailable: [],
             },
         },
