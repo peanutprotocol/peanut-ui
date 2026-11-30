@@ -1,0 +1,89 @@
+/** @jest-environment jsdom */
+import { useState } from 'react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
+import { IntlWrapper } from '@/test-utils/intl'
+import { RateConverterCard } from '../RateConverterCard'
+import { FALLBACK_FEE_SCHEDULE, type RatesDirection } from '../rates-fees.utils'
+
+jest.mock('next/image', () => ({ __esModule: true, default: () => null }))
+
+beforeAll(() => {
+    Element.prototype.scrollIntoView = jest.fn()
+})
+
+// Holds the currency like the screen's URL state does, so a pick re-renders the card.
+function Harness({
+    initial,
+    direction,
+    onSelect,
+}: {
+    initial: SupportedExchangeCurrency
+    direction: RatesDirection
+    onSelect: (currency: SupportedExchangeCurrency) => void
+}) {
+    const [currency, setCurrency] = useState(initial)
+    return (
+        <RateConverterCard
+            currency={currency}
+            direction={direction}
+            amountInput="100"
+            onAmountChange={jest.fn()}
+            onSwapDirection={jest.fn()}
+            rateEntry={undefined}
+            rateLoading={false}
+            feeSchedule={FALLBACK_FEE_SCHEDULE}
+            onSelectCurrency={(next) => {
+                onSelect(next)
+                setCurrency(next)
+            }}
+            ctaLabel="Try it"
+            ctaDisabled={false}
+            onCtaClick={jest.fn()}
+        />
+    )
+}
+
+const renderCard = (initial: SupportedExchangeCurrency, direction: RatesDirection) => {
+    const onSelect = jest.fn()
+    render(<Harness initial={initial} direction={direction} onSelect={onSelect} />, { wrapper: IntlWrapper })
+    return onSelect
+}
+
+describe('RateConverterCard currency picker', () => {
+    // Release 171 QA: tapping the EUR chip did nothing.
+    it('opens the currency drawer from the chip and changes the currency on pick', async () => {
+        const onSelect = renderCard('EUR', 'add')
+
+        fireEvent.click(screen.getByRole('button', { name: 'Change currency, EUR' }))
+
+        const dialog = screen.getByRole('dialog')
+        expect(within(dialog).getByRole('heading', { name: 'Select currency' })).toBeInTheDocument()
+        expect(within(dialog).getByRole('button', { name: /^EUR · / })).toHaveClass('bg-background-selection')
+        expect(within(dialog).getByRole('button', { name: /^BRL · / })).not.toHaveClass('bg-background-selection')
+
+        fireEvent.click(within(dialog).getByRole('button', { name: /^BRL · / }))
+
+        expect(onSelect).toHaveBeenCalledWith('BRL')
+        await waitFor(() => expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'closed'))
+        // jsdom never ends the exit animation, so the page stays aria-hidden: read the chip by test id
+        expect(screen.getByTestId('rates-currency-picker')).toHaveAccessibleName('Change currency, BRL')
+    })
+
+    // Withdrawing shows the local currency on the received side; the balance side stays USD.
+    it('puts the picker on the received side when withdrawing, and only there', () => {
+        renderCard('MXN', 'withdraw')
+
+        expect(screen.getAllByTestId('rates-currency-picker')).toHaveLength(1)
+        expect(screen.getByRole('button', { name: 'Change currency, MXN' })).toBeInTheDocument()
+    })
+
+    // With USD picked both sides read USD; the user must still be able to leave it.
+    it('keeps the picker when USD is the chosen currency', () => {
+        renderCard('USD', 'add')
+
+        fireEvent.click(screen.getByRole('button', { name: 'Change currency, USD' }))
+
+        expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^EUR · / })).toBeInTheDocument()
+    })
+})

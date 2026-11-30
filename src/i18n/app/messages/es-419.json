@@ -836,6 +836,7 @@
             "youReceiveUsd": "Recibes en tu saldo",
             "youReceiveLocal": "Recibes en tu banco ({currency})",
             "amountAria": "Monto",
+            "changeCurrencyAria": "Cambiar moneda, {currency}",
             "usdSubline": "Misma moneda · ACH: $0 · Wire saliente: $20",
             "updatedAt": "Actualizado {time}",
             "providerFee": "Comisión del proveedor",
