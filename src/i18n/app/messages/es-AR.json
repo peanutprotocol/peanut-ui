@@ -2519,5 +2519,14 @@
                 "description": "Elegí la forma más rápida de hacer el primer pago."
             }
         }
+    },
+    "referralRewards": {
+        "youHave": "Tenés",
+        "seasonBody": "Invitá hasta el {day}. {reward} cuando un amigo gasta {spend}. Las recompensas llegan después de una revisión.",
+        "noInvitesBody": "Acá aparecen los amigos que invites.",
+        "underReviewBody": "Revisamos las recompensas para que el programa sea justo. No tenés que hacer nada por ahora.",
+        "iosCopy": {
+            "seasonBody": "Invitá hasta el {day}."
+        }
     }
 }

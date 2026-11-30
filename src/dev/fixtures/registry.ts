@@ -31,6 +31,7 @@ import {
     type PixDraftFlow,
     type PixWithdrawDraft,
 } from '@/features/pix/pixWithdrawDraft'
+import { REWARDS_EXAMPLE, REWARDS_NEW_INVITER, REWARDS_ONE_IN_REVIEW } from '@/features/rewards/v3/__fixtures__/rewards'
 
 const ROUTES = {
     bank: '/add-money/germany/bank',
@@ -3182,6 +3183,52 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/rewards',
         about: 'Points total, tier badge and invite list.',
         responses: { 'GET /points/cash-status': CASH_STATUS_EARNED, 'GET /points/invites': INVITES_ONE },
+    },
+    // referral v3: names starting rewards-v3- open the new Rewards screen whatever REFERRAL_V3_REWARDS_SCREEN says
+    'rewards-v3-example': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards with the api contract example: balance with money on the way, four friends, one under review, old earnings.',
+        responses: { 'GET /rewards': REWARDS_EXAMPLE },
+        completeResponses: ['GET /rewards'],
+        fullPage: true,
+        views: [
+            {
+                id: 'rewards-v3-friend-sheet',
+                name: 'Rewards: the sheet of one friend',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-sam'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-under-review-sheet',
+                name: 'Rewards: the "Under review" sheet',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-mia'],
+                expectSelector: '[data-testid="rewards-under-review-sheet"]',
+            },
+            {
+                id: 'rewards-v3-history-sheet',
+                name: 'Rewards: every Reward with its state',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-history'],
+                expectSelector: '[data-testid="rewards-history-sheet"]',
+            },
+        ],
+    },
+    'rewards-v3-new-inviter': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards for a new inviter: $0, nobody invited yet.',
+        responses: { 'GET /rewards': REWARDS_NEW_INVITER },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-in-review': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards with one friend whose first $20 is under review and nothing spendable yet.',
+        responses: { 'GET /rewards': REWARDS_ONE_IN_REVIEW },
+        completeResponses: ['GET /rewards'],
     },
     'rewards-invites': {
         route: '/rewards/invites',
