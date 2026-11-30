@@ -3,12 +3,14 @@
 import { type Account } from '@/interfaces/interfaces'
 import { type TRequestChargeResponse, type PaymentCreationResponse } from '@/services/services.types'
 import type { RecipientState } from '@/components/Global/GeneralRecipientInput/types'
+import { useQueryState } from 'nuqs'
 import React, { createContext, type ReactNode, useContext, useEffect, useMemo, useState, useCallback } from 'react'
 import { clearRepeatDraft, peekRepeatDraft } from '@/features/payments/shared/repeat-draft'
 import type { WithdrawData, WithdrawMethod } from './types'
 import type { FlowErrorState } from '@/interfaces/interfaces'
 import type { WithdrawAddressFamily } from '@/lib/validation/addressFamily'
 import {
+    ADD_MONEY_RETURN_PARAM,
     forgetWithdrawAddMoneyReturn,
     readWithdrawAddMoneyReturn,
     type WithdrawAddMoneyReturn,
@@ -105,9 +107,10 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
     const [paymentError, setPaymentError] = useState<string | null>(null)
     // back from a bank page or /verify opened by "Add $X": the step's memory, seeded before the first
     // render so the step guards keep the user on it
-    const [addMoneyReturn] = useState(() =>
-        typeof window === 'undefined' ? null : readWithdrawAddMoneyReturn(window.location.search)
-    )
+    // The router's query, not window.location: after a client push back here the first render runs
+    // before the browser URL changes, so window.location still names the page the user came from.
+    const [returnMarker] = useQueryState(ADD_MONEY_RETURN_PARAM)
+    const [addMoneyReturn] = useState(() => (returnMarker ? readWithdrawAddMoneyReturn() : null))
     useEffect(() => {
         if (addMoneyReturn) forgetWithdrawAddMoneyReturn()
     }, [addMoneyReturn])

@@ -13,12 +13,19 @@ export const metadata = generateMetadata({
 
 export default function WithdrawLayout({ children }: { children: React.ReactNode }) {
     return (
-        <WithdrawFlowProvider>
-            <PageContainer>
-                <React.Suspense fallback={<Loading variant="mascot" />}>
+        // the boundary wraps the flow provider too: it reads the query
+        <React.Suspense
+            fallback={
+                <PageContainer>
+                    <Loading variant="mascot" />
+                </PageContainer>
+            }
+        >
+            <WithdrawFlowProvider>
+                <PageContainer>
                     <BankSendIdentityGate>{children}</BankSendIdentityGate>
-                </React.Suspense>
-            </PageContainer>
-        </WithdrawFlowProvider>
+                </PageContainer>
+            </WithdrawFlowProvider>
+        </React.Suspense>
     )
 }

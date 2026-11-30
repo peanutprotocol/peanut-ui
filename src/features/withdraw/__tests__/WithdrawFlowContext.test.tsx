@@ -1,4 +1,8 @@
 import { render, act } from '@testing-library/react'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+
+// the router's query; window.location is set apart from it in the add-money return tests
+let mockRouterSearch = ''
 import { WithdrawFlowProvider, useWithdrawFlow } from '../WithdrawFlowContext'
 import { ADD_MONEY_RETURN_PARAM, keepWithdrawAddMoneyReturn } from '../add-money-return'
 
@@ -12,9 +16,11 @@ function Probe() {
 describe('WithdrawFlowContext resetWithdrawFlow', () => {
     test('clears abandoned flow state, including the compatibility modal', () => {
         render(
-            <WithdrawFlowProvider>
-                <Probe />
-            </WithdrawFlowProvider>
+            <NuqsTestingAdapter searchParams={mockRouterSearch}>
+                <WithdrawFlowProvider>
+                    <Probe />
+                </WithdrawFlowProvider>
+            </NuqsTestingAdapter>
         )
 
         act(() => {
@@ -54,16 +60,21 @@ describe('WithdrawFlowContext add-money return', () => {
     }
     beforeEach(() => {
         sessionStorage.clear()
-        window.history.replaceState({}, '', '/withdraw')
+        mockRouterSearch = ''
     })
 
     test('on the way back it seeds the method, account and recipient, then forgets the draft', () => {
         keepWithdrawAddMoneyReturn(draft as never)
-        window.history.replaceState({}, '', `/withdraw?step=amount&${ADD_MONEY_RETURN_PARAM}=1`)
+        // a client push back from /verify: the router already renders the way-back query, while the
+        // browser URL changes only after this first render (reproduced on the preview, ui#4340)
+        window.history.replaceState({}, '', '/verify')
+        mockRouterSearch = `step=amount&amount=10&${ADD_MONEY_RETURN_PARAM}=1`
         render(
-            <WithdrawFlowProvider>
-                <Probe />
-            </WithdrawFlowProvider>
+            <NuqsTestingAdapter searchParams={mockRouterSearch}>
+                <WithdrawFlowProvider>
+                    <Probe />
+                </WithdrawFlowProvider>
+            </NuqsTestingAdapter>
         )
         expect(ctx.selectedMethod).toEqual(draft.method)
         expect(ctx.selectedBankAccount).toEqual(draft.account)
@@ -76,10 +87,13 @@ describe('WithdrawFlowContext add-money return', () => {
 
     test('a fresh entry never picks up a kept draft', () => {
         keepWithdrawAddMoneyReturn(draft as never)
+        mockRouterSearch = 'step=amount&amount=10'
         render(
-            <WithdrawFlowProvider>
-                <Probe />
-            </WithdrawFlowProvider>
+            <NuqsTestingAdapter searchParams={mockRouterSearch}>
+                <WithdrawFlowProvider>
+                    <Probe />
+                </WithdrawFlowProvider>
+            </NuqsTestingAdapter>
         )
         expect(ctx.selectedMethod).toBeNull()
         expect(ctx.recipient.address).toBe('')

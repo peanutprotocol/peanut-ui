@@ -2258,6 +2258,48 @@ describe('crypto withdraw — add money in place', () => {
         expect(screen.queryByTestId('withdraw-balance')).not.toBeInTheDocument()
     })
 
+    test('back to the scanned pay screen, the kept network and token are picked again', () => {
+        mockStepper.step = 'recipient'
+        mockWithdrawFlow.scannedRecipient = { addressFamily: 'evm' }
+        const pick = { chainId: '8453', tokenAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' }
+        Object.assign(mockWithdrawFlow, { addMoneyReturn: { destination: null, pick } })
+        const setSelectedChainID = jest.fn()
+        const setSelectedTokenAddress = jest.fn()
+        try {
+            render(
+                <tokenSelectorContext.Provider
+                    value={
+                        {
+                            resetTokenContextProvider: jest.fn(),
+                            setSelectedChainID,
+                            setSelectedTokenAddress,
+                        } as never
+                    }
+                >
+                    <WithdrawCryptoPage />
+                </tokenSelectorContext.Provider>
+            )
+            expect(screen.getByTestId('pay-cta')).toBeInTheDocument()
+            expect(setSelectedChainID).toHaveBeenCalledWith('8453')
+            expect(setSelectedTokenAddress).toHaveBeenCalledWith(pick.tokenAddress)
+        } finally {
+            Object.assign(mockWithdrawFlow, { addMoneyReturn: null })
+        }
+    })
+
+    test('a fresh entry picks no network or token from a draft', () => {
+        mockStepper.step = 'recipient'
+        const setSelectedChainID = jest.fn()
+        render(
+            <tokenSelectorContext.Provider
+                value={{ resetTokenContextProvider: jest.fn(), setSelectedChainID } as never}
+            >
+                <WithdrawCryptoPage />
+            </tokenSelectorContext.Provider>
+        )
+        expect(setSelectedChainID).not.toHaveBeenCalled()
+    })
+
     test('a balance that covers the amount offers no add money', () => {
         mockIsAmountWithinBalance.mockImplementation(() => true)
         render(<WithdrawCryptoPage />)

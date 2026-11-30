@@ -28,8 +28,8 @@ export function keepWithdrawAddMoneyReturn(draft: WithdrawAddMoneyReturn): void 
     writeStoredValue(KEY, JSON.stringify(draft), 'sessionStorage')
 }
 
-export function readWithdrawAddMoneyReturn(search: string): WithdrawAddMoneyReturn | null {
-    if (!new URLSearchParams(search).has(ADD_MONEY_RETURN_PARAM)) return null
+/** Only for a URL that carries `ADD_MONEY_RETURN_PARAM`: the caller checks it. */
+export function readWithdrawAddMoneyReturn(): WithdrawAddMoneyReturn | null {
     try {
         const draft = JSON.parse(readStoredValue(KEY, 'sessionStorage') ?? 'null')
         return draft && typeof draft === 'object' ? draft : null
