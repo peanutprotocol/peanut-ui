@@ -213,10 +213,13 @@ export function useSemanticRequestFlow() {
     // (smart < amount < smart+collateral) sees a flash of "insufficient" while
     // collateral is still loading, which redirects them to /add-money even
     // though useSpendBundle would route through collateral.
+    // Short only once the live total is read (TASK-25467): the gate and the "Add $X" gap both run on
+    // `liveSpendableUsd`, so a half-read balance is neither short nor funded.
     const isInsufficientBalance = useMemo(() => {
         return (
             isLoggedIn &&
             !!amount &&
+            liveSpendableUsd !== undefined &&
             !hasEnoughBalance &&
             !isFetchingSpendableBalance &&
             !isLoading &&
@@ -228,6 +231,7 @@ export function useSemanticRequestFlow() {
     }, [
         isLoggedIn,
         amount,
+        liveSpendableUsd,
         hasEnoughBalance,
         isFetchingSpendableBalance,
         isLoading,
