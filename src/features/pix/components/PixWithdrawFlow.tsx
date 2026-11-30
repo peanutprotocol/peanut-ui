@@ -399,7 +399,7 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
                 // the balance only where it meets the provider's minimum in reais at the indicative price
                 balanceUsd: minimumBrl
                     ? price
-                        ? spendableBalanceOffer(liveSpendableUsd, minimumBrl / price)
+                        ? spendableBalanceOffer(liveSpendableUsd, Number(minimumBrl) / price)
                         : undefined
                     : spendableBalanceOffer(liveSpendableUsd, 0.01),
                 onSpendBalance: withdrawBalance,
