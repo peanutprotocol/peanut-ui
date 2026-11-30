@@ -23,6 +23,10 @@ import type { FeatureReverificationConflict } from '@/app/actions/types/kyc-reve
 import { featureReverificationConflict } from '@/utils/kyc-reverification'
 import type { paths } from '@/types/api.generated'
 import type { RailStatus, RainCardStatus } from '@/constants/api-enums.generated'
+import { parseRainCardFunding } from './rain-card-funding'
+import { parseRainCardOverview } from './rain-card-overview'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { pointerFragment } from '@/utils/json-shape'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -681,7 +685,13 @@ export class RainVerificationReverificationError extends Error {
 export const rainApi = {
     /** Authoritative card-section state: status + balance + cards. */
     getOverview: async (): Promise<RainCardOverview> => {
-        return rainRequest<RainCardOverview>({ method: 'GET', path: '/rain/cards' })
+        // a failed read: the card screens show their load error, the balance keeps the card out of the sum
+        const overview = parseRainCardOverview(await rainRequest<unknown>({ method: 'GET', path: '/rain/cards' }))
+        if (!overview.ok) {
+            reportApiContractError('/rain/cards', 'GET', pointerFragment(overview.pointer), 200)
+            throw new Error('The card overview has the wrong shape.')
+        }
+        return overview.value
     },
 
     resumeVerification: async (
@@ -726,7 +736,15 @@ export const rainApi = {
      * proxy on the configured chain.
      */
     getCardFunding: async (): Promise<RainCardFunding> => {
-        return rainRequest<RainCardFunding>({ method: 'GET', path: '/rain/cards/funding', noStore: true })
+        // a failed read: the funding state stays unknown, and an unknown state signs nothing
+        const funding = parseRainCardFunding(
+            await rainRequest<unknown>({ method: 'GET', path: '/rain/cards/funding', noStore: true })
+        )
+        if (!funding.ok) {
+            reportApiContractError('/rain/cards/funding', 'GET', pointerFragment(funding.pointer), 200)
+            throw new Error('The card funding state has the wrong shape.')
+        }
+        return funding.value
     },
 
     /**

@@ -56,9 +56,13 @@ jest.mock('nuqs', () => ({
     parseAsStringEnum: () => ({}),
 }))
 
+// the open-order lookup's answer; every other query answers nothing
+const SETTLED_NONE = { data: { data: null }, isFetching: false }
+let mockOpenDepositLookup: { data?: unknown; isFetching: boolean } = SETTLED_NONE
 jest.mock('@tanstack/react-query', () => ({
     useQueryClient: () => ({ invalidateQueries: jest.fn() }),
-    useQuery: () => ({ data: undefined }),
+    useQuery: ({ queryKey }: { queryKey: unknown[] }) =>
+        queryKey[0] === 'manteca-open-deposit' ? mockOpenDepositLookup : { data: undefined },
 }))
 
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
@@ -157,7 +161,20 @@ jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
 }))
 
 const mockDeposit = jest.fn()
-jest.mock('@/services/manteca', () => ({ mantecaApi: { deposit: (...args: unknown[]) => mockDeposit(...args) } }))
+const mockGetOpenDeposit = jest.fn()
+jest.mock('@/services/manteca', () => ({
+    mantecaApi: {
+        deposit: (...args: unknown[]) => mockDeposit(...args),
+        getOpenDeposit: (...args: unknown[]) => mockGetOpenDeposit(...args),
+    },
+}))
+// the real mantecaApi.deposit runs over this in the malformed-order case
+const mockServerFetch = jest.fn()
+jest.mock('@/utils/api-fetch', () => ({
+    ...jest.requireActual('@/utils/api-fetch'),
+    serverFetch: (...args: unknown[]) => mockServerFetch(...args),
+}))
+jest.mock('@/utils/sentry-lazy', () => ({ ...jest.requireActual('@/utils/sentry-lazy'), captureMessage: jest.fn() }))
 const mockSetIsSupportModalOpen = jest.fn()
 const mockOpenSupportWithMessage = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({
@@ -260,6 +277,8 @@ beforeEach(() => {
     mockKycFlow.handleRestartIdentity.mockReset().mockResolvedValue(true)
     mockKycFlow.handleFixableRejection.mockReset().mockResolvedValue(true)
     mockDeposit.mockReset()
+    mockGetOpenDeposit.mockReset().mockResolvedValue({ data: null })
+    mockOpenDepositLookup = SETTLED_NONE
     mockOpenSupportWithMessage.mockReset()
     mockSetIsSupportModalOpen.mockReset()
 })
@@ -892,6 +911,187 @@ describe('provider refusal', () => {
         await act(() => lastInputStepProps!.onSubmit())
 
         expect(lastInputStepProps!.error).toBe(copy)
+    })
+})
+
+/**
+ * Release 171 chaos test: POST /manteca/deposit answering 200 with `{}` reached the bank details step and
+ * crashed it on `details.depositAddress`. The real mantecaApi.deposit runs here over that body. The API may
+ * have opened the order, so the screen looks it up before it offers another one.
+ */
+describe('a 200 answer that is not a deposit order', () => {
+    const OPEN_ORDER = { id: 'dep-open', details: {}, stages: {} }
+    beforeEach(() => {
+        const { mantecaApi } = jest.requireActual<typeof import('@/services/manteca')>('@/services/manteca')
+        mockDeposit.mockImplementation(mantecaApi.deposit)
+        mockServerFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
+        setCountry('argentina')
+        mockQueryState.amount = '10000'
+    })
+    afterEach(() => {
+        mockDeposit.mockReset()
+        mockGetOpenDeposit.mockReset()
+    })
+
+    test('shows the order the API opened', async () => {
+        mockGetOpenDeposit.mockResolvedValue({ data: OPEN_ORDER })
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(mockGetOpenDeposit).toHaveBeenCalledWith('ARS')
+        expect(mockDeposit).toHaveBeenCalledTimes(1)
+        expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
+        expect(lastInputStepProps!.error).toBeFalsy()
+    })
+
+    test('with no open order, says the order did not go through and offers support', async () => {
+        mockGetOpenDeposit.mockResolvedValue({ data: null })
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe(en.addMoney.manteca.orderFailedDescription)
+        expect(mockDeposit).toHaveBeenCalledTimes(1)
+        expect(mockSetQueryState).not.toHaveBeenCalledWith({ step: 'depositDetails' })
+    })
+
+    // the lookup on arrival failed: a new order would cancel one the API may hold, so ask again first
+    describe('when the open-order lookup on arrival failed', () => {
+        beforeEach(() => {
+            mockOpenDepositLookup = {
+                data: { error: 'The open deposit order has the wrong shape.' },
+                isFetching: false,
+            }
+        })
+
+        test('creates nothing while the lookup still fails', async () => {
+            mockGetOpenDeposit.mockResolvedValue({ error: 'The open deposit order has the wrong shape.' })
+            render(<MantecaAddMoney />)
+
+            await act(() => lastInputStepProps!.onSubmit())
+
+            expect(mockDeposit).not.toHaveBeenCalled()
+            expect(lastInputStepProps!.error).toBeTruthy()
+        })
+
+        test('shows the open order the second lookup finds', async () => {
+            mockGetOpenDeposit.mockResolvedValue({ data: OPEN_ORDER })
+            render(<MantecaAddMoney />)
+
+            await act(() => lastInputStepProps!.onSubmit())
+
+            expect(mockDeposit).not.toHaveBeenCalled()
+            expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails', amount: null })
+        })
+
+        test('creates the order once the second lookup says there is none', async () => {
+            mockGetOpenDeposit.mockResolvedValue({ data: null })
+            mockDeposit.mockReset().mockResolvedValue(OPEN_ORDER)
+            render(<MantecaAddMoney />)
+
+            await act(() => lastInputStepProps!.onSubmit())
+
+            expect(mockDeposit).toHaveBeenCalledTimes(1)
+            expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
+        })
+    })
+})
+
+/**
+ * Chip on #4375: a new order cancels the open one, which may already be paid. So no create goes out
+ * while the open-order lookup is pending, and a create whose outcome is unknown is looked up before
+ * the next one. A 4xx refusal happened before any order existed and keeps the plain retry.
+ */
+describe('no second order while an open one may exist', () => {
+    const ORDER = { id: 'dep-open', details: {}, stages: {} }
+    beforeEach(() => {
+        setCountry('argentina')
+        mockQueryState.amount = '10000'
+    })
+
+    test('a tap while the open-order lookup is pending sends no create', async () => {
+        mockOpenDepositLookup = { data: undefined, isFetching: true }
+        mockGetOpenDeposit.mockReturnValue(new Promise(() => {}))
+        render(<MantecaAddMoney />)
+
+        act(() => {
+            void lastInputStepProps!.onSubmit()
+        })
+        await act(async () => {})
+
+        expect(mockGetOpenDeposit).toHaveBeenCalledWith('ARS')
+        expect(mockDeposit).not.toHaveBeenCalled()
+    })
+
+    test('a tap while the lookup is pending shows the open order it finds', async () => {
+        mockOpenDepositLookup = { data: undefined, isFetching: true }
+        mockGetOpenDeposit.mockResolvedValue({ data: ORDER })
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(mockDeposit).not.toHaveBeenCalled()
+        expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails', amount: null })
+    })
+
+    const ambiguous: [string, Error][] = [
+        ['a response timeout', Object.assign(new Error('timed out'), { name: 'MutationResponseTimeoutError' })],
+        ['a request timeout', Object.assign(new Error('timed out'), { name: 'ConnectionTimeoutError' })],
+        ['a 500', new ApiError('Failed to create the Manteca deposit order.', { status: 500 })],
+        ['a 503', new ApiError('Service Unavailable', { status: 503 })],
+        ['a transport failure', new TypeError('Failed to fetch')],
+        ['a 200 that is not JSON', new SyntaxError('Unexpected token < in JSON')],
+    ]
+
+    test.each(ambiguous)('after %s, shows the order the create opened', async (_, failure) => {
+        mockDeposit.mockRejectedValue(failure)
+        mockGetOpenDeposit.mockResolvedValue({ data: ORDER })
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(mockDeposit).toHaveBeenCalledTimes(1)
+        expect(mockGetOpenDeposit).toHaveBeenCalledWith('ARS')
+        expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
+    })
+
+    test.each(ambiguous)('after %s with no open order, the next tap creates one', async (_, failure) => {
+        mockDeposit.mockRejectedValueOnce(failure).mockResolvedValueOnce(ORDER)
+        mockGetOpenDeposit.mockResolvedValue({ data: null })
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+        expect(lastInputStepProps!.error).toBeTruthy()
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(mockDeposit).toHaveBeenCalledTimes(2)
+    })
+
+    test.each(ambiguous)('after %s with no lookup answer, the next tap asks again first', async (_, failure) => {
+        mockDeposit.mockRejectedValue(failure)
+        mockGetOpenDeposit.mockResolvedValueOnce({ error: 'Failed to fetch' }).mockResolvedValueOnce({ data: ORDER })
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(mockDeposit).toHaveBeenCalledTimes(1)
+        expect(mockGetOpenDeposit).toHaveBeenCalledTimes(2)
+        expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails', amount: null })
+    })
+
+    test('a 4xx refusal keeps the plain retry, with no lookup', async () => {
+        mockDeposit
+            .mockRejectedValueOnce(new ApiError('Failed to create the Manteca deposit order.', { status: 400 }))
+            .mockResolvedValueOnce(ORDER)
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(mockGetOpenDeposit).not.toHaveBeenCalled()
+        expect(mockDeposit).toHaveBeenCalledTimes(2)
     })
 })
 
