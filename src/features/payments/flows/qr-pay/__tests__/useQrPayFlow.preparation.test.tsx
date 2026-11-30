@@ -1403,6 +1403,30 @@ describe('add money in place', () => {
         expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
     })
 
+    // Chip on ui#4339: where session storage is blocked, funding on the same screen still re-reads the price
+    test('storage blocked: funded on the same screen, an expired lock is still quoted again', async () => {
+        const blocked = () => {
+            throw new Error('SecurityError')
+        }
+        const set = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+        const get = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+        try {
+            const { refresh } = renderFlow()
+            await waitForLockedForm()
+            await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+            act(() => surface!.addMoney.open())
+            now += 200_000
+            mockMantecaApi.initiateQrPayment.mockResolvedValueOnce(lockFixture({ code: 'LOCK_FRESH' }))
+            mockUseWallet.mockReturnValue(wallet(10_100_000n))
+            refresh()
+            await waitFor(() => expect(surface?.paymentLock?.code).toBe('LOCK_FRESH'))
+            expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
+        } finally {
+            set.mockRestore()
+            get.mockRestore()
+        }
+    })
+
     test('open amount, funded: the rate is read again', async () => {
         mockMantecaApi.initiateQrPayment.mockResolvedValueOnce(lockFixture({ code: '', paymentAgainstAmount: '0' }))
         const { refresh } = renderFlow()

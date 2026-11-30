@@ -1591,15 +1591,20 @@ export function useQrPayFlowController(
     addingMoneyRef.current = addMoney.isOpen || !!addMoney.bankSent
     // "Add $X" was tapped for this scan: kept in session storage, so a bank page or /verify that remounts
     // the flow still reads the price again once funded (Chip on ui#4339). Keyed by the scan's hash.
+    // The ref keeps it on this mount where storage is blocked (Chip on ui#4339).
     const recheckKey = `qr_pay_add_money_recheck_v1:${scanIdempotencyKey}`
+    const recheckPendingRef = useRef(false)
     const openAddMoney = () => {
+        recheckPendingRef.current = true
         writeStoredValue(recheckKey, '1', 'sessionStorage')
         addMoney.openAddMoney()
     }
     // no price yet (the scan or the review still loading) is a $0 target, not a funded one
     const coversAddMoneyTarget = !!usdAmount && addMoney.gapUsd === 0 && isSpendableBalanceSettled
     useEffect(() => {
-        if (!coversAddMoneyTarget || !readStoredValue(recheckKey, 'sessionStorage')) return
+        if (!coversAddMoneyTarget) return
+        if (!recheckPendingRef.current && !readStoredValue(recheckKey, 'sessionStorage')) return
+        recheckPendingRef.current = false
         removeStoredValue(recheckKey, 'sessionStorage')
         // the price may have moved while the money landed: read it again before the user taps Pay
         if (isPixPay) {
