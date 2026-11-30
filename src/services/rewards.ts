@@ -7,7 +7,7 @@ export type RewardsBalance = RewardsResponse['balance']
 export type Reward = RewardsResponse['rewards'][number]
 export type InvitedFriend = RewardsResponse['friends'][number]
 
-/** The inviter's Rewards: balance, each Reward, the friends they invited and the running season. */
+/** the inviter's rewards: balance, each reward, the friends they invited and the running season */
 export async function getRewards(): Promise<RewardsResponse> {
     const response = await apiFetch('/rewards', { method: 'GET' })
     if (!response.ok) throw await apiErrorFromResponse(response, 'Could not load rewards')

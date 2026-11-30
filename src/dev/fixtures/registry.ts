@@ -3224,6 +3224,12 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: { 'GET /rewards': REWARDS_NEW_INVITER },
         completeResponses: ['GET /rewards'],
     },
+    'rewards-v3-offer-stopped': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards after Peanut stopped the offer: no season block and no next steps.',
+        responses: { 'GET /rewards': { ...REWARDS_EXAMPLE, offerStopped: true } },
+        completeResponses: ['GET /rewards'],
+    },
     'rewards-v3-in-review': {
         route: '/rewards',
         about: 'Referral v3 Rewards with one friend whose first $20 is under review and nothing spendable yet.',

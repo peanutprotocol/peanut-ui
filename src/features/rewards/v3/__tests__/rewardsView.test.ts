@@ -2,15 +2,20 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { InvitedFriendStatus, RewardDisplayState, RewardReason, SpendBand } from '@/constants/api-enums.generated'
 import en from '@/i18n/app/messages/en.json'
+import es419 from '@/i18n/app/messages/es-419.json'
+import esAR from '@/i18n/app/messages/es-AR.json'
+import ptBR from '@/i18n/app/messages/pt-BR.json'
 import { REWARDS_EXAMPLE } from '../__fixtures__/rewards'
 import {
     balanceLine,
+    friendFacts,
     friendInReviewUsd,
     friendRowBody,
     friendStatusKey,
     friendTrailing,
     rewardReasonLabel,
     rewardStateLabel,
+    rewardsOfferStopped,
     rewardsShowMoney,
     spendBandKey,
     spendableUsd,
@@ -52,9 +57,15 @@ describe('balanceLine', () => {
 })
 
 describe('spendableUsd', () => {
-    it('rounds down to the cent, so the balance never shows more than can be spent', () => {
-        expect(spendableUsd(24.999)).toBe(24.99)
-        expect(spendableUsd(30)).toBe(30)
+    it.each([
+        [8.2, 8.2],
+        [4.35, 4.35],
+        [1.15, 1.15],
+        [0.29, 0.29],
+        [24.999, 24.99],
+        [30, 30],
+    ])('%s rounds down to %s without losing a cent to float error', (usd, shown) => {
+        expect(spendableUsd(usd)).toBe(shown)
     })
 })
 
@@ -80,10 +91,34 @@ describe('friendStatusKey', () => {
 })
 
 describe('friendRowBody', () => {
-    it.each(Object.values(InvitedFriendStatus))('%s keeps its next step when one is left', (status) => {
+    it.each(Object.values(InvitedFriendStatus))('%s keeps its next step only where it may show', (status) => {
         const nextStep = { spendUsd: 250, inviterRewardUsd: 10 }
-        expect(friendRowBody({ status, nextStep })).toEqual({ statusKey: friendStatusKey(status), nextStep })
-        expect(friendRowBody({ status, nextStep: null }).nextStep).toBeNull()
+        expect(friendRowBody({ status, nextStep }, true)).toEqual({ statusKey: friendStatusKey(status), nextStep })
+        expect(friendRowBody({ status, nextStep }, false).nextStep).toBeNull()
+        expect(friendRowBody({ status, nextStep: null }, true).nextStep).toBeNull()
+    })
+})
+
+describe('friendFacts', () => {
+    it('shows band, next step and earned on web while the offer runs', () => {
+        expect(friendFacts(true, false)).toEqual({ spendBand: true, nextStep: true, earned: true })
+    })
+
+    it('shows no band, no next step and nothing earned on ios, stopped or not', () => {
+        expect(friendFacts(false, false)).toEqual({ spendBand: false, nextStep: false, earned: false })
+        expect(friendFacts(false, true)).toEqual({ spendBand: false, nextStep: false, earned: false })
+    })
+
+    it('drops only the next step when the offer is stopped', () => {
+        expect(friendFacts(true, true)).toEqual({ spendBand: true, nextStep: false, earned: true })
+    })
+})
+
+describe('rewardsOfferStopped', () => {
+    it('stops when either the api or the config says so', () => {
+        expect(rewardsOfferStopped(false, false)).toBe(false)
+        expect(rewardsOfferStopped(true, false)).toBe(true)
+        expect(rewardsOfferStopped(false, true)).toBe(true)
     })
 })
 
@@ -152,10 +187,18 @@ describe('rewardsShowMoney', () => {
 })
 
 describe('copy', () => {
-    it('never promises an instant reward and never mentions points', () => {
-        const strings = JSON.stringify(catalog).toLowerCase()
-        expect(strings).not.toMatch(/instant|immediately|right away|point/)
-        expect(catalog.seasonBody).toContain('Rewards arrive after review.')
+    it.each([
+        ['en', en],
+        ['es-419', es419],
+        ['es-AR', esAR],
+        ['pt-BR', ptBR],
+    ])('%s never promises an instant reward and never mentions points', (_locale, messages) => {
+        const strings = JSON.stringify((messages as { referralRewards?: unknown }).referralRewards ?? {}).toLowerCase()
+        expect(strings).not.toMatch(/instant|immediately|right away|point|inmediat|al instante|na hora|punto|ponto/)
+    })
+
+    it('says rewards arrive after review', () => {
+        expect(catalog.afterReview).toBe('Rewards arrive after review.')
     })
 })
 

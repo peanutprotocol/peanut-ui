@@ -5735,10 +5735,10 @@
         "expires": "{amount} expires on {day}.",
         "inviteFriends": "Invite friends",
         "seasonTitle": "{name} season",
-        "seasonBody": "Invite until {day}. {reward} when a friend spends {spend}. Rewards arrive after review.",
+        "seasonBody": "Invite until {day}.",
+        "afterReview": "Rewards arrive after review.",
         "peopleInvited": "People invited",
         "noInvitesTitle": "No invites yet",
-        "noInvitesBody": "Friends you invite show here.",
         "statusSignedUp": "Signed up",
         "statusActive": "Active",
         "statusDormant": "Dormant",
@@ -5772,11 +5772,7 @@
         "reasonWinBack": "Welcome back",
         "loadFailed": "Rewards did not load.",
         "iosCopy": {
-            "title": "Network",
-            "seasonBody": "Invite until {day}.",
-            "nextStep": "Next: {spend} spent",
-            "nextStepValue": "{spend} spent",
-            "underReviewTitle": "Under review"
+            "title": "Network"
         }
     }
 }

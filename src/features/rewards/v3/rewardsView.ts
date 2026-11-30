@@ -3,13 +3,13 @@ import type { InvitedFriend, Reward, RewardsBalance } from '@/services/rewards'
 
 // the pure view decisions of the referral v3 rewards screen; the components only translate and lay them out
 
-/** One sentence of the balance card's second line, in the order the card reads them. */
+/** one sentence of the balance card's second line, in the order the card reads them */
 export type BalanceLinePart =
     | { key: 'onTheWay'; amountUsd: number }
     | { key: 'inReview'; amountUsd: number }
     | { key: 'expires'; amountUsd: number; at: string }
 
-/** What is on the way, what waits for review and what expires first. Empty when none of them applies. */
+/** what is on the way, what waits for review and what expires first; empty when none of them applies */
 export function balanceLine(balance: RewardsBalance): BalanceLinePart[] {
     const parts: BalanceLinePart[] = []
     if (balance.lockedUsd > 0) parts.push({ key: 'onTheWay', amountUsd: balance.lockedUsd })
@@ -19,8 +19,11 @@ export function balanceLine(balance: RewardsBalance): BalanceLinePart[] {
     return parts
 }
 
-/** A spendable balance never shows more than the user can spend (design.md amounts). */
-export const spendableUsd = (usd: number): number => Math.floor(usd * 100) / 100
+/**
+ * a spendable balance never shows more than the user can spend (design.md amounts). rounds to a tenth of
+ * a cent first, so binary float error (8.2 * 100 = 819.99…) cannot take a cent away
+ */
+export const spendableUsd = (usd: number): number => Math.floor(Math.round(usd * 1000) / 10) / 100
 
 const SPEND_BAND_KEYS: Record<SpendBand, 'spendUnder100' | 'spend100To10k' | 'spend10kPlus'> = {
     UNDER_100: 'spendUnder100',
@@ -36,11 +39,11 @@ const FRIEND_STATUS_KEYS: Record<InvitedFriendStatus, 'statusSignedUp' | 'status
 }
 export const friendStatusKey = (status: InvitedFriendStatus) => FRIEND_STATUS_KEYS[status]
 
-/** The right side of a friend's row: the "Under review" badge while a Reward from them is checked, else what they earned the inviter. */
+/** the right side of a friend's row: the "Under review" badge while a reward from them is checked, else what they earned the inviter */
 export const friendTrailing = (friend: Pick<InvitedFriend, 'inReview'>): 'underReview' | 'earned' =>
     friend.inReview ? 'underReview' : 'earned'
 
-/** What is held for review from this friend, for the "Under review" sheet. */
+/** what is held for review from this friend, for the "Under review" sheet */
 export const friendInReviewUsd = (friendId: string, rewards: Reward[]): number =>
     rewards
         .filter((reward) => reward.friendId === friendId && reward.state === 'IN_REVIEW')
@@ -50,7 +53,7 @@ export type RewardStateLabel =
     | { key: 'stateLocked' | 'stateAvailable' | 'underReview' | 'stateSpent' | 'stateExpired' | 'stateForfeited' }
     | { key: 'stateAvailableUntil' | 'stateExpiring'; at: string }
 
-/** The state line of one Reward in the history. */
+/** the state line of one reward in the history */
 export function rewardStateLabel(reward: Pick<Reward, 'state' | 'expiresAt'>): RewardStateLabel {
     const byState: Record<RewardDisplayState, RewardStateLabel> = {
         LOCKED: { key: 'stateLocked' },
@@ -68,7 +71,7 @@ export type RewardReasonLabel =
     | { key: 'reasonInvite'; handle: string }
     | { key: 'reasonInviteNoFriend' | 'reasonFriend' | 'reasonBugBounty' | 'reasonApology' | 'reasonWinBack' }
 
-/** Why a Reward was given (decision 16), naming the friend when the Reward came from one. */
+/** why a reward was given (decision 16), naming the friend when the reward came from one */
 export function rewardReasonLabel(
     reward: Pick<Reward, 'reason' | 'friendId'>,
     friends: Pick<InvitedFriend, 'id' | 'handle'>[]
@@ -84,11 +87,25 @@ export function rewardReasonLabel(
     return byReason[reward.reason]
 }
 
-/** A friend's second line: their status, then their next step when one is left. */
-export const friendRowBody = (friend: Pick<InvitedFriend, 'status' | 'nextStep'>) => ({
-    statusKey: friendStatusKey(friend.status),
-    nextStep: friend.nextStep,
+/** ios shows no dollars on rewards until the store allows it (guess, konrad q4) */
+export const rewardsShowMoney = (isIOSNative: boolean, iosShowsMoney: boolean): boolean => !isIOSNative || iosShowsMoney
+
+/** peanut stopped the offer by hand, from the api or from the config stand-in */
+export const rewardsOfferStopped = (apiOfferStopped: boolean, configOfferStopped: boolean): boolean =>
+    apiOfferStopped || configOfferStopped
+
+/**
+ * which facts a friend's row and sheet show besides status and the "Under review" badge. ios shows none
+ * of them (q4, TASK-25403: nothing that ties money or points to invites); a stopped offer shows no step
+ */
+export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
+    spendBand: showMoney,
+    nextStep: showMoney && !offerStopped,
+    earned: showMoney,
 })
 
-/** iOS shows no dollars on Rewards until the store allows it (guess, konrad q4). */
-export const rewardsShowMoney = (isIOSNative: boolean, iosShowsMoney: boolean): boolean => !isIOSNative || iosShowsMoney
+/** a friend's second line: their status, then their next step when one is left and may show */
+export const friendRowBody = (friend: Pick<InvitedFriend, 'status' | 'nextStep'>, showNextStep: boolean) => ({
+    statusKey: friendStatusKey(friend.status),
+    nextStep: showNextStep ? friend.nextStep : null,
+})

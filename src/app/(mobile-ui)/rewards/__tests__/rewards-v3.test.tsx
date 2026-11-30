@@ -1,16 +1,23 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { NextIntlClientProvider } from 'next-intl'
 import type { RewardsResponse } from '@/services/rewards'
+import en from '@/i18n/app/messages/en.json'
 import { renderWithIntl } from '@/test-utils/intl'
 import { REWARDS_EXAMPLE, REWARDS_NEW_INVITER, REWARDS_ONE_IN_REVIEW } from '@/features/rewards/v3/__fixtures__/rewards'
 
 const mockGetRewards = jest.fn<Promise<RewardsResponse>, []>()
+const mockApiFetch = jest.fn()
 let mockFixture: string | null = null
 let mockIOS = false
 
 jest.mock('@/services/rewards', () => ({ getRewards: () => mockGetRewards() }))
+jest.mock('@/utils/api-fetch', () => ({
+    apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+    serverFetch: (...args: unknown[]) => mockApiFetch(...args),
+}))
 jest.mock('@/dev/fixtures/active', () => ({ peekActiveFixture: () => mockFixture }))
 jest.mock('@/utils/capacitor', () => ({
     ...jest.requireActual('@/utils/capacitor'),
@@ -34,11 +41,12 @@ jest.mock('@/features/rewards/RewardsPage', () => ({ RewardsPage: () => <div dat
 
 import RewardsRoute from '../page'
 
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
 function renderRoute(data: RewardsResponse) {
     mockGetRewards.mockResolvedValue(data)
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     return renderWithIntl(
-        <QueryClientProvider client={client}>
+        <QueryClientProvider client={client()}>
             <RewardsRoute />
         </QueryClientProvider>
     )
@@ -48,6 +56,7 @@ beforeEach(() => {
     mockFixture = 'rewards-v3-example'
     mockIOS = false
     mockGetRewards.mockReset()
+    mockApiFetch.mockReset()
 })
 
 describe('/rewards behind REFERRAL_V3_REWARDS_SCREEN', () => {
@@ -73,10 +82,8 @@ describe('rewards-v3-example', () => {
         expect(
             within(balance).getByText('$30 more on the way. $20 under review. $20 expires on Mar 5.')
         ).toBeInTheDocument()
+        expect(within(balance).getByText('Rewards arrive after review.')).toBeInTheDocument()
         expect(screen.getByText('Navidad season')).toBeInTheDocument()
-        expect(
-            screen.getByText('Invite until Jan 7. $20 when a friend spends $100. Rewards arrive after review.')
-        ).toBeInTheDocument()
 
         const sam = screen.getByTestId('rewards-friend-sam')
         expect(within(sam).getByText('Active · Next: $250 spent → +$10')).toBeInTheDocument()
@@ -87,6 +94,13 @@ describe('rewards-v3-example', () => {
         ).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-ben')).getByText('Dormant')).toBeInTheDocument()
         expect(screen.getByText('Earned from invites before Nov 30: $23.18.')).toBeInTheDocument()
+    })
+
+    it('keeps the season block amount-free: name, end date, no step amounts from config', async () => {
+        renderRoute(REWARDS_EXAMPLE)
+        const season = await screen.findByTestId('rewards-season')
+        expect(season.textContent).toContain('Invite until Jan 7.')
+        expect(season.textContent).not.toMatch(/\$/)
     })
 
     it('shows no points and no progress bar', async () => {
@@ -104,14 +118,20 @@ describe('rewards-v3-example', () => {
         expect(within(sheet).getByText('$100–$10k')).toBeInTheDocument()
         expect(within(sheet).getByText('$250 spent → +$10')).toBeInTheDocument()
         expect(within(sheet).getByText('$20')).toBeInTheDocument()
+        expect(within(sheet).queryByText('Under review')).not.toBeInTheDocument()
     })
 
-    it('opens the "Under review" sheet from a row under review, with no wait time', async () => {
+    it('opens the friend sheet for a friend under review too, and its review line opens the "Under review" sheet', async () => {
         renderRoute(REWARDS_EXAMPLE)
         fireEvent.click(await screen.findByTestId('rewards-friend-mia'))
-        const sheet = await screen.findByTestId('rewards-under-review-sheet')
-        expect(within(sheet).getByText('$20 under review')).toBeInTheDocument()
-        expect(sheet.textContent).not.toMatch(/day|hour/i)
+        const sheet = await screen.findByTestId('rewards-friend-sheet')
+        expect(within(sheet).getByText('Active')).toBeInTheDocument()
+        expect(within(sheet).getByText('$100–$10k')).toBeInTheDocument()
+        expect(within(sheet).getByText('$50')).toBeInTheDocument()
+        fireEvent.click(within(sheet).getByTestId('rewards-friend-under-review'))
+        const review = await screen.findByTestId('rewards-under-review-sheet')
+        expect(within(review).getByText('$20 under review')).toBeInTheDocument()
+        expect(review.textContent).not.toMatch(/day|hour/i)
     })
 
     it('lists every Reward with its state in the history', async () => {
@@ -125,18 +145,69 @@ describe('rewards-v3-example', () => {
         expect(within(sheet).getAllByText('Spent')).toHaveLength(4)
     })
 
-    it('shows no dollars on iOS', async () => {
+    it('on iOS shows handle, status and the "Under review" badge only: no dollars, band or next step', async () => {
         mockIOS = true
         renderRoute(REWARDS_EXAMPLE)
         await screen.findByTestId('rewards-balance')
         expect(screen.getByText('Network')).toBeInTheDocument()
         expect(screen.getByText('Invite until Jan 7.')).toBeInTheDocument()
-        expect(
-            within(screen.getByTestId('rewards-friend-sam')).getByText('Active · Next: $250 spent')
-        ).toBeInTheDocument()
-        // a friend's spend threshold stays: it is their own activity, not money paid for the invite
-        expect(document.body.textContent).not.toMatch(/\+\$|earned|\$30|\$23\.18|\$20/)
+        expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
+        expect(within(screen.getByTestId('rewards-friend-mia')).getByText('Under review')).toBeInTheDocument()
+        expect(document.body.textContent).not.toMatch(/\$|earned|Next/)
         expect(screen.queryByTestId('rewards-history')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByTestId('rewards-friend-mia'))
+        const sheet = await screen.findByTestId('rewards-friend-sheet')
+        expect(within(sheet).getByText('Active')).toBeInTheDocument()
+        expect(sheet.textContent).not.toMatch(/\$|Spent|Next step|Earned/)
+        expect(within(sheet).getByText('Under review')).toBeInTheDocument()
+    })
+})
+
+describe('offer stopped', () => {
+    it.each([['the api', { ...REWARDS_EXAMPLE, offerStopped: true }]])(
+        'when %s stops it, shows no season block and no step amounts',
+        async (_who, data) => {
+            renderRoute(data)
+            await screen.findByTestId('rewards-balance')
+            expect(screen.queryByTestId('rewards-season')).not.toBeInTheDocument()
+            expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
+            expect(screen.getByTestId('rewards-friends').textContent).not.toMatch(/Next|→/)
+            fireEvent.click(screen.getByTestId('rewards-friend-sam'))
+            const sheet = await screen.findByTestId('rewards-friend-sheet')
+            expect(sheet.textContent).not.toMatch(/Next step|→/)
+        }
+    )
+})
+
+describe('season', () => {
+    it('still says rewards arrive after review between seasons', async () => {
+        renderRoute({ ...REWARDS_EXAMPLE, season: null })
+        const balance = await screen.findByTestId('rewards-balance')
+        expect(within(balance).getByText('Rewards arrive after review.')).toBeInTheDocument()
+        expect(screen.queryByTestId('rewards-season')).not.toBeInTheDocument()
+    })
+})
+
+describe('dates', () => {
+    it("prints an expiry in the viewer's time zone and the season end as its calendar date", async () => {
+        mockGetRewards.mockResolvedValue({
+            ...REWARDS_EXAMPLE,
+            balance: {
+                ...REWARDS_EXAMPLE.balance,
+                nextExpiry: { amountUsd: 20, expiresAt: '2027-03-05T01:00:00.000Z' },
+            },
+        })
+        render(
+            <NextIntlClientProvider locale="en" messages={en} timeZone="America/Argentina/Buenos_Aires">
+                <QueryClientProvider client={client()}>
+                    <RewardsRoute />
+                </QueryClientProvider>
+            </NextIntlClientProvider>
+        )
+        const balance = await screen.findByTestId('rewards-balance')
+        expect(within(balance).getByText(/\$20 expires on Mar 4\./)).toBeInTheDocument()
+        expect(screen.getByTestId('rewards-season').textContent).toContain('Invite until Jan 7.')
     })
 })
 
@@ -164,15 +235,23 @@ describe('rewards-v3-in-review', () => {
 })
 
 describe('load failure', () => {
-    it('says the Rewards did not load and offers to try again', async () => {
-        mockGetRewards.mockRejectedValue(new Error('501'))
-        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    it('shows the error state, not a crash, when GET /rewards answers 501', async () => {
+        const { getRewards } = jest.requireActual('@/services/rewards') as typeof import('@/services/rewards')
+        mockGetRewards.mockImplementation(getRewards)
+        mockApiFetch.mockResolvedValue({
+            ok: false,
+            status: 501,
+            headers: { get: () => null },
+            text: async () => JSON.stringify({ error: 'Not Implemented' }),
+            json: async () => ({ error: 'Not Implemented' }),
+        })
         renderWithIntl(
-            <QueryClientProvider client={client}>
+            <QueryClientProvider client={client()}>
                 <RewardsRoute />
             </QueryClientProvider>
         )
         expect(await screen.findByText('Rewards did not load.')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+        expect(mockApiFetch).toHaveBeenCalledWith('/rewards', { method: 'GET' })
     })
 })

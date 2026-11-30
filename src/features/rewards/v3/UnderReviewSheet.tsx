@@ -9,14 +9,14 @@ import { useTranslations } from 'next-intl'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface UnderReviewSheetProps {
-    /** What is held for review; 0 when the amount is not known. */
+    /** what is held for review; 0 when the amount is not known */
     amountUsd: number
     showMoney: boolean
     open: boolean
     onClose: () => void
 }
 
-/** Explains a Reward held for review. It names no wait time: the reviewer decides when (design.md status words). */
+/** explains a reward held for review. it names no wait time: the reviewer decides when (design.md status words) */
 export function UnderReviewSheet({ amountUsd, showMoney, open, onClose }: UnderReviewSheetProps) {
     const t = useAppTranslations('referralRewards')
     const tCommon = useTranslations('common')
@@ -24,7 +24,7 @@ export function UnderReviewSheet({ amountUsd, showMoney, open, onClose }: UnderR
     const title = showMoney && amountUsd > 0 ? t('underReviewTitle', { amount: money(amountUsd) }) : t('underReview')
 
     return (
-        <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+        <Drawer nested open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent accessibleTitle={title} className="py-4">
                 <div className="flex flex-col items-center gap-4 text-center" data-testid="rewards-under-review-sheet">
                     <IconBubble icon="clock" color="yellow" />

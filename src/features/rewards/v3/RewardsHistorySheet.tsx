@@ -17,10 +17,10 @@ interface RewardsHistorySheetProps {
     onClose: () => void
 }
 
-/** Every Reward with its reason, state and amount; the api sends open Rewards first, then history. */
+/** every reward with its reason, state and amount; the api sends open rewards first, then history */
 export function RewardsHistorySheet({ rewards, friends, open, onClose }: RewardsHistorySheetProps) {
     const t = useAppTranslations('referralRewards')
-    const { money, day } = useRewardsFormat()
+    const { money, instant } = useRewardsFormat()
 
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -38,7 +38,7 @@ export function RewardsHistorySheet({ rewards, friends, open, onClose }: Rewards
                                             ? t(reason.key, { handle: reason.handle })
                                             : t(reason.key, { spend: money(REFERRAL_V3_FRIEND_SPEND_USD) })
                                     }
-                                    body={'at' in state ? t(state.key, { day: day(state.at) }) : t(state.key)}
+                                    body={'at' in state ? t(state.key, { day: instant(state.at) }) : t(state.key)}
                                     trailing={<span className="text-body-m-semibold">{money(reward.amountUsd)}</span>}
                                 />
                             )

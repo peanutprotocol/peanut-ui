@@ -5735,10 +5735,10 @@
         "expires": "{amount} vence em {day}.",
         "inviteFriends": "Convidar amigos",
         "seasonTitle": "Temporada {name}",
-        "seasonBody": "Convide até {day}. {reward} quando um amigo gasta {spend}. As recompensas chegam após uma análise.",
+        "seasonBody": "Convide até {day}.",
+        "afterReview": "As recompensas chegam após uma análise.",
         "peopleInvited": "Pessoas convidadas",
         "noInvitesTitle": "Nenhum convite ainda",
-        "noInvitesBody": "Os amigos que você convidar aparecem aqui.",
         "statusSignedUp": "Cadastrado",
         "statusActive": "Ativo",
         "statusDormant": "Inativo",
@@ -5772,11 +5772,7 @@
         "reasonWinBack": "De volta ao Peanut",
         "loadFailed": "Não foi possível carregar as recompensas.",
         "iosCopy": {
-            "title": "Rede",
-            "seasonBody": "Convide até {day}.",
-            "nextStep": "Próximo: {spend} gastos",
-            "nextStepValue": "{spend} gastos",
-            "underReviewTitle": "Em análise"
+            "title": "Rede"
         }
     }
 }

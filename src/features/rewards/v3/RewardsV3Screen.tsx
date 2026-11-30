@@ -19,9 +19,8 @@ import EmptyState from '@/components/Global/EmptyStates/EmptyState'
 import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
 import {
-    REFERRAL_V3_FRIEND_SPEND_USD,
-    REFERRAL_V3_INVITER_FIRST_STEP_USD,
     REFERRAL_V3_IOS_SHOWS_MONEY,
+    REFERRAL_V3_OFFER_STOPPED,
     REFERRAL_V3_SEASON_START,
 } from '@/constants/referral-v3.consts'
 import { useAuth } from '@/context/authContext'
@@ -34,29 +33,29 @@ import { FriendSheet } from './FriendSheet'
 import { RewardsHistorySheet } from './RewardsHistorySheet'
 import {
     balanceLine,
+    friendFacts,
     friendInReviewUsd,
     friendRowBody,
     friendTrailing,
+    rewardsOfferStopped,
     rewardsShowMoney,
     spendableUsd,
 } from './rewardsView'
-import { UnderReviewSheet } from './UnderReviewSheet'
 import { useRewardsFormat } from './useRewardsFormat'
 
 const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFriendsModal'), { ssr: false })
 
-/** Referral v3 Rewards: the balance and what is on the way, the season, the friends invited and old earnings. */
+/** referral v3 rewards: the balance and what is on the way, the season, the friends invited and old earnings */
 export function RewardsV3Screen() {
     const t = useAppTranslations('referralRewards')
     const tCommon = useTranslations('common')
-    const { money, day } = useRewardsFormat()
+    const { money, instant, calendarDay } = useRewardsFormat()
     const { user } = useAuth()
     const { isIOSNative } = useNativePlatform()
     const onBack = useSafeBack('/home')
     const [inviteOpen, setInviteOpen] = useState(false)
     const [historyOpen, setHistoryOpen] = useState(false)
     const [friend, setFriend] = useState<InvitedFriend | null>(null)
-    const [reviewFriend, setReviewFriend] = useState<InvitedFriend | null>(null)
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
 
     const { data, isPending, isError, refetch } = useQuery({
@@ -87,6 +86,8 @@ export function RewardsV3Screen() {
     if (isPending) return <Loading variant="mascot" />
 
     const line = balanceLine(data.balance)
+    const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
+    const facts = friendFacts(showMoney, offerStopped)
 
     return (
         <PageContainer>
@@ -106,12 +107,16 @@ export function RewardsV3Screen() {
                                         {line
                                             .map((part) =>
                                                 part.key === 'expires'
-                                                    ? t(part.key, { amount: money(part.amountUsd), day: day(part.at) })
+                                                    ? t(part.key, {
+                                                          amount: money(part.amountUsd),
+                                                          day: instant(part.at),
+                                                      })
                                                     : t(part.key, { amount: money(part.amountUsd) })
                                             )
                                             .join(' ')}
                                     </p>
                                 )}
+                                <p className="text-body-s text-foreground-secondary">{t('afterReview')}</p>
                             </div>
                         )}
                         <Button variant="primary" className="w-full" onClick={() => setInviteOpen(true)}>
@@ -119,15 +124,13 @@ export function RewardsV3Screen() {
                         </Button>
                     </Card>
 
-                    {data.season && (
+                    {/* amount-free: what a step pays differs per market, so amounts come only from each friend's next step */}
+                    {data.season && !offerStopped && (
                         <ListItem
+                            data-testid="rewards-season"
                             leading={<IconBubble {...CONCEPT_ICONS.rewards} size="s" />}
                             title={t('seasonTitle', { name: data.season.name })}
-                            body={t('seasonBody', {
-                                day: day(data.season.endDate),
-                                reward: money(REFERRAL_V3_INVITER_FIRST_STEP_USD),
-                                spend: money(REFERRAL_V3_FRIEND_SPEND_USD),
-                            })}
+                            body={t('seasonBody', { day: calendarDay(data.season.endDate) })}
                             bodyWrap
                         />
                     )}
@@ -138,7 +141,7 @@ export function RewardsV3Screen() {
                         ) : (
                             <ListGroup data-testid="rewards-friends">
                                 {data.friends.map((invited) => {
-                                    const body = friendRowBody(invited)
+                                    const body = friendRowBody(invited, facts.nextStep)
                                     return (
                                         <ListItem
                                             key={invited.id}
@@ -170,7 +173,7 @@ export function RewardsV3Screen() {
                                                 friendTrailing(invited) === 'underReview' ? (
                                                     <Badge status="processing" customText={t('underReview')} />
                                                 ) : (
-                                                    showMoney && (
+                                                    facts.earned && (
                                                         <div className="flex flex-col items-end">
                                                             <span className="text-body-m-semibold">
                                                                 {money(invited.earnedUsd)}
@@ -182,9 +185,7 @@ export function RewardsV3Screen() {
                                                     )
                                                 )
                                             }
-                                            onClick={() =>
-                                                invited.inReview ? setReviewFriend(invited) : setFriend(invited)
-                                            }
+                                            onClick={() => setFriend(invited)}
                                         />
                                     )
                                 })}
@@ -193,7 +194,7 @@ export function RewardsV3Screen() {
                         {showMoney && data.legacyEarnedUsd > 0 && (
                             <p className="text-body-s text-foreground-secondary">
                                 {t('legacyEarned', {
-                                    day: day(REFERRAL_V3_SEASON_START),
+                                    day: calendarDay(REFERRAL_V3_SEASON_START),
                                     amount: money(data.legacyEarnedUsd),
                                 })}
                             </p>
@@ -211,12 +212,12 @@ export function RewardsV3Screen() {
                 </div>
             </PageStack>
 
-            <FriendSheet friend={friend} showMoney={showMoney} onClose={() => setFriend(null)} />
-            <UnderReviewSheet
-                amountUsd={reviewFriend ? friendInReviewUsd(reviewFriend.id, data.rewards) : 0}
+            <FriendSheet
+                friend={friend}
+                inReviewUsd={friend ? friendInReviewUsd(friend.id, data.rewards) : 0}
                 showMoney={showMoney}
-                open={!!reviewFriend}
-                onClose={() => setReviewFriend(null)}
+                offerStopped={offerStopped}
+                onClose={() => setFriend(null)}
             />
             {showMoney && (
                 <RewardsHistorySheet
