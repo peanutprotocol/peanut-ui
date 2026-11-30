@@ -184,9 +184,7 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
                     stageCopy={
                         <div className="absolute inset-x-[var(--sr-gutter)] bottom-[calc(100%-var(--sr-stage-std)+1.5rem)] signup-sm:bottom-[calc(100%-var(--sr-stage-std)+1rem)]">
                             <h1 className="text-heading-m text-balance signup-sm:text-heading-s">
-                                {bankReady
-                                    ? t('titleBankReady', { count: readyCurrencies.length, accounts })
-                                    : t('title')}
+                                {bankReady ? t('titleBankReady', { count: readyCurrencies.length }) : t('title')}
                             </h1>
                             {username && (
                                 <NameChip username={username} verified={isProviderVerified(report)} className="mt-3" />

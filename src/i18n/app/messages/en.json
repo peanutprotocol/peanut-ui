@@ -2444,7 +2444,7 @@
         "bankNotAvailableNote": "Bank transfers aren't available in your country. You can still add and withdraw crypto.",
         "verified": {
             "title": "ID verified",
-            "titleBankReady": "{count, plural, one {{accounts} account available} other {{accounts} accounts available}}",
+            "titleBankReady": "{count, plural, one {Account available} other {Accounts available}}",
             "sub": "{variant, select, bankReady {{count, plural, one {Your {accounts} account is open.} other {Your {accounts} accounts are open.}} Add money.} other {Add money to start paying with Peanut.}}"
         }
     },

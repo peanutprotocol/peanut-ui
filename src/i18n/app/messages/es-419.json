@@ -2444,7 +2444,7 @@
         "bankNotAvailableNote": "Las transferencias bancarias no están disponibles en tu país. Todavía puedes ingresar y retirar cripto.",
         "verified": {
             "title": "Identidad verificada",
-            "titleBankReady": "{count, plural, one {Cuenta en {accounts} disponible} other {Cuentas en {accounts} disponibles}}",
+            "titleBankReady": "{count, plural, one {Cuenta disponible} other {Cuentas disponibles}}",
             "sub": "{variant, select, bankReady {{count, plural, one {Tu cuenta en {accounts} está abierta.} other {Tus cuentas en {accounts} están abiertas.}} Agrega dinero.} other {Agrega dinero para empezar a pagar con Peanut.}}"
         }
     },

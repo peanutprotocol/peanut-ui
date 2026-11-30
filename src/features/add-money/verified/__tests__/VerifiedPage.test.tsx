@@ -182,7 +182,8 @@ describe('VerifiedPage, after the ID check', () => {
 describe('VerifiedPage, bank-ready variant', () => {
     it('names the open accounts that have a row: Your USD, EUR, and ARS accounts are open', () => {
         renderWithIntl(<VerifiedPage variant="bank-ready" returnTo={null} />)
-        expect(screen.getByText('USD, EUR, and ARS accounts available')).toBeTruthy()
+        // the title stays one line whatever the accounts are; the sentence under it names them
+        expect(screen.getByText('Accounts available')).toBeTruthy()
         expect(screen.getByText(/Your USD, EUR, and ARS accounts are open\. Add money\./)).toBeTruthy()
     })
 

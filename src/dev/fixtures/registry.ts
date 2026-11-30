@@ -3213,7 +3213,7 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/verified?variant=bank-ready',
         geoCountry: 'AR',
         balance: '0',
-        about: 'Re-shown once an account opens: "USD account available" and the accounts by name, every row opens, the name chip has its check.',
+        about: 'Re-shown once an account opens: "Accounts available" and the accounts by name, every row opens, the name chip has its check.',
         responses: {
             'GET /users/me': {
                 ...verifiedUser('AR', { ARS: { state: 'on' } }, { state: 'on' }),
