@@ -124,10 +124,13 @@ export function RatesAndFeesScreen() {
 
     const sourceForRouting = activeDirection === 'add' ? activeCurrency : 'USD'
     const destinationForRouting = activeDirection === 'add' ? 'USD' : activeCurrency
+    // USD→USD carries no direction, so the helper picks add or withdraw by balance alone.
+    // Adding money never depends on the balance: a zero balance keeps the add direction.
+    const balanceForRouting = activeDirection === 'add' ? 0 : formattedBalance
     const destination = getExchangeRateWidgetRedirectRoute(
         sourceForRouting,
         destinationForRouting,
-        formattedBalance,
+        balanceForRouting,
         unlockedRegionPaths,
         native.isCapacitor
     )
@@ -135,17 +138,11 @@ export function RatesAndFeesScreen() {
 
     const handleCtaClick = () => {
         if (balancePending) return
-        const redirectRoute = getExchangeRateWidgetRedirectRoute(
-            sourceForRouting,
-            destinationForRouting,
-            formattedBalance,
-            unlockedRegionPaths
-        )
         const currentUrl =
             typeof window !== 'undefined'
                 ? `${window.location.pathname}${window.location.search}`
                 : '/profile/exchange-rate'
-        router.push(withReturnTo(redirectRoute, currentUrl))
+        router.push(withReturnTo(destination, currentUrl))
     }
 
     const handleBack = () => {
