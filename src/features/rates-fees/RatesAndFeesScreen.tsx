@@ -231,24 +231,32 @@ export function RatesAndFeesScreen() {
                 {subView === 'compare' && (
                     <div className="flex flex-col gap-4">
                         <Card className="divide-y divide-dashed divide-border-default px-4">
-                            <DataRow
-                                label={t('direction.addShort')}
-                                value={
-                                    rateEntry
-                                        ? `1 USD = ${formatAmountNumber(rateEntry.buyRate, dec, dec, locale)} ${activeCurrency}`
-                                        : ''
-                                }
-                                loading={ratesLoading && !rateEntry}
-                            />
-                            <DataRow
-                                label={t('direction.withdrawQrShort')}
-                                value={
-                                    rateEntry
-                                        ? `1 USD = ${formatAmountNumber(rateEntry.sellRate, dec, dec, locale)} ${activeCurrency}`
-                                        : ''
-                                }
-                                loading={ratesLoading && !rateEntry}
-                            />
+                            {!ratesLoading && !rateEntry ? (
+                                <p className="py-3 text-body-s text-foreground-secondary">
+                                    {t('widget.rateUnavailable')}
+                                </p>
+                            ) : (
+                                <>
+                                    <DataRow
+                                        label={t('direction.addShort')}
+                                        value={
+                                            rateEntry
+                                                ? `1 USD = ${formatAmountNumber(rateEntry.buyRate, dec, dec, locale)} ${activeCurrency}`
+                                                : ''
+                                        }
+                                        loading={ratesLoading && !rateEntry}
+                                    />
+                                    <DataRow
+                                        label={t('direction.withdrawQrShort')}
+                                        value={
+                                            rateEntry
+                                                ? `1 USD = ${formatAmountNumber(rateEntry.sellRate, dec, dec, locale)} ${activeCurrency}`
+                                                : ''
+                                        }
+                                        loading={ratesLoading && !rateEntry}
+                                    />
+                                </>
+                            )}
                         </Card>
 
                         <div className="flex flex-col gap-2">

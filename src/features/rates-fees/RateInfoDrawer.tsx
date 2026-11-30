@@ -69,7 +69,8 @@ export function RateInfoDrawer({
     const formatRate = (value: number | undefined) =>
         value && Number.isFinite(value)
             ? `1 USD = ${formatAmountNumber(value, decimals, decimals, locale)} ${code}`
-            : ''
+            : '—'
+    const ratesUnavailable = !ratesLoading && !buyRate && !sellRate
 
     return (
         <Drawer open={open} onOpenChange={(next) => !next && onClose()} nested={nested}>
@@ -98,16 +99,22 @@ export function RateInfoDrawer({
 
                 <div className="flex flex-col gap-3">
                     <Card className="divide-y divide-dashed divide-border-default px-4">
-                        <DataRow
-                            label={t('direction.addShort')}
-                            value={formatRate(buyRate)}
-                            loading={ratesLoading && !buyRate}
-                        />
-                        <DataRow
-                            label={hasQr ? t('direction.withdrawQrShort') : t('direction.withdrawShort')}
-                            value={formatRate(sellRate)}
-                            loading={ratesLoading && !sellRate}
-                        />
+                        {ratesUnavailable ? (
+                            <p className="py-3 text-body-s text-foreground-secondary">{t('widget.rateUnavailable')}</p>
+                        ) : (
+                            <>
+                                <DataRow
+                                    label={t('direction.addShort')}
+                                    value={formatRate(buyRate)}
+                                    loading={ratesLoading && !buyRate}
+                                />
+                                <DataRow
+                                    label={hasQr ? t('direction.withdrawQrShort') : t('direction.withdrawShort')}
+                                    value={formatRate(sellRate)}
+                                    loading={ratesLoading && !sellRate}
+                                />
+                            </>
+                        )}
                     </Card>
 
                     {hasBenchmarks && (
