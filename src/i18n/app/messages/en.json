@@ -836,6 +836,7 @@
             "youReceiveUsd": "You receive in balance",
             "youReceiveLocal": "You receive in bank ({currency})",
             "amountAria": "Amount",
+            "changeCurrencyAria": "Change currency, {currency}",
             "usdSubline": "Same currency · ACH: $0 · Outgoing Wire: $20",
             "updatedAt": "Updated {time}",
             "providerFee": "Provider fee",

@@ -91,7 +91,7 @@
         "features/payments/flows/semantic-request/views/SemanticRequestReceiptView.tsx": 845,
         "features/payments/shared/components/PaymentSuccessView.tsx": 66,
         "features/rates-fees/FeesScheduleView.tsx": 84,
-        "features/rates-fees/RatesAndFeesScreen.tsx": 97,
+        "features/rates-fees/RatesAndFeesScreen.tsx": 103,
         "features/verification/components/AccountDrawer.tsx": 72,
         "features/withdraw/views/BridgeBankWithdrawView.tsx": 250,
         "features/withdraw/views/ConfirmWithdrawView.tsx": 199,

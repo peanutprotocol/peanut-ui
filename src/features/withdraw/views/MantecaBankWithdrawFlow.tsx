@@ -119,8 +119,8 @@ import {
     isAmbiguousMantecaSubmitResult,
     resolveMantecaReadDestination,
     type BookedMantecaWithdrawal,
-    type MantecaHistoryRow,
 } from '@/features/withdraw/manteca-withdraw-recovery'
+import { parseHistoryPage } from '@/services/history-response'
 import {
     forgetUnsavedWithdrawDestination,
     recallUnsavedWithdrawDestination,
@@ -171,8 +171,11 @@ async function readBookedWithdrawal(
     const query = new URLSearchParams({ from: new Date(send.startedAt).toISOString(), limit: '20' })
     const response = await serverFetch(`/users/history?${query.toString()}`, { method: 'GET', cache: 'no-store' })
     if (!response.ok) throw new Error(`Failed to read the withdrawal: ${response.status}`)
-    const { entries } = (await response.json()) as { entries: MantecaHistoryRow[] }
-    return classifyMantecaHistoryEntries(entries, destination, showBooked)
+    // a body that is not a history page throws like a failed read, so the send stays held (PEANUT-UI-V2T);
+    // it threw before too, on `entries`, which keeps MantecaWithdrawRecovery.tla's ownHistory = "none"
+    const page = parseHistoryPage(await response.json())
+    if (!page) throw new Error('The withdrawal read has the wrong shape.')
+    return classifyMantecaHistoryEntries(page.entries, destination, showBooked)
 }
 
 /**

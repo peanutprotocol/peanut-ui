@@ -10,6 +10,7 @@ import type { HistoryEntry } from '@/hooks/useTransactionHistory'
 import { EHistoryUserRole } from '@/utils/history.utils'
 import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/transactionTransformer'
 import type { ReactNode } from 'react'
+import * as Sentry from '@/utils/sentry-lazy'
 
 // Mock the network — these tests assert hook-order behaviour, not fetching.
 jest.mock('@/utils/api-fetch', () => ({
@@ -21,6 +22,8 @@ jest.mock('@/utils/api-fetch', () => ({
         })
     ),
 }))
+
+jest.mock('@/utils/sentry-lazy', () => ({ captureMessage: jest.fn(), captureException: jest.fn() }))
 
 function makeWrapper() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
@@ -100,6 +103,27 @@ describe('useTransactionHistory', () => {
         // pagination stops instead of looping.
         await waitFor(() => expect(result.current.hasNextPage).toBe(false))
         expect(result.current.data?.pages).toHaveLength(2)
+    })
+
+    // PEANUT-UI-V2T: `entries` as an object crashed the query on `entries.map`.
+    it.each([
+        ['an empty body', {}],
+        ['entries that are not an array', { entries: {}, hasMore: false }],
+    ])('a history read with %s is a failed read the screens show as an error', async (_, body) => {
+        const { serverFetch } = jest.requireMock('@/utils/api-fetch')
+        serverFetch.mockImplementation(() => Promise.resolve({ ok: true, statusText: 'OK', json: async () => body }))
+
+        const wrapper = makeWrapper()
+        const latest = renderHook(() => useTransactionHistory({ mode: 'latest', limit: 5 }), { wrapper })
+        const infinite = renderHook(() => useTransactionHistory({ mode: 'infinite', limit: 20 }), { wrapper })
+
+        await waitFor(() => expect(latest.result.current.isError).toBe(true))
+        await waitFor(() => expect(infinite.result.current.isError).toBe(true))
+        expect(latest.result.current.error).toEqual(new Error('The history has the wrong shape.'))
+        expect(Sentry.captureMessage).toHaveBeenCalledWith('History page has the wrong shape', {
+            level: 'warning',
+            extra: { route: '/users/history', method: 'GET' },
+        })
     })
 })
 

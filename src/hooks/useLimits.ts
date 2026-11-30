@@ -7,6 +7,8 @@ import type { UserLimitsResponse } from '@/interfaces/interfaces'
 import { LIMITS } from '@/constants/query.consts'
 import { serverFetch } from '@/utils/api-fetch'
 import { isDemoMode } from '@/utils/demo'
+import { parseUserLimits } from '@/services/user-limits'
+import * as Sentry from '@/utils/sentry-lazy'
 
 interface UseLimitsOptions {
     enabled?: boolean
@@ -41,7 +43,16 @@ export function useLimits(options: UseLimitsOptions = {}) {
             throw new Error(`Failed to fetch limits: ${response.statusText}`)
         }
 
-        return await response.json()
+        // a failed read checks no limit here (the API still refuses over one); the limits pages show their error
+        const limits = parseUserLimits(await response.json())
+        if (!limits) {
+            Sentry.captureMessage('User limits have the wrong shape', {
+                level: 'warning',
+                extra: { route: '/users/limits', method: 'GET' },
+            })
+            throw new Error('The limits have the wrong shape.')
+        }
+        return limits
     }
 
     const { data, isLoading, error, refetch, isRefetching } = useQuery({
