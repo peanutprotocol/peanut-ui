@@ -58,9 +58,9 @@ describe('PointsTierCard', () => {
                 tierInfo={tierInfo({
                     totalPoints: 12_400,
                     currentTier: 2,
-                    // what GET /points sends at the top tier; TierInfo still types these as numbers
-                    nextTierThreshold: null as unknown as number,
-                    pointsToNextTier: null as unknown as number,
+                    // what GET /points sends at the top tier
+                    nextTierThreshold: null,
+                    pointsToNextTier: null,
                 })}
             />
         )

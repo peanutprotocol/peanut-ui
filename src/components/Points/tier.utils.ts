@@ -20,11 +20,7 @@ export const getNextTier = ({
     currentTier,
     nextTierThreshold,
     pointsToNextTier,
-}: Pick<TierInfo, 'currentTier'> & {
-    // TierInfo types these as numbers; the api sends null at the top tier
-    nextTierThreshold: number | null
-    pointsToNextTier: number | null
-}) =>
+}: Pick<TierInfo, 'currentTier' | 'nextTierThreshold' | 'pointsToNextTier'>) =>
     currentTier >= TOP_TIER || nextTierThreshold === null || pointsToNextTier === null
         ? null
         : { tier: currentTier + 1, threshold: nextTierThreshold, pointsToGo: pointsToNextTier }
