@@ -1371,6 +1371,8 @@ function PaperworkVerificationSteps({
                 startAtStep={startAtStep}
                 startFromEnd={enterLastPage.current === current.id}
                 onBack={backThroughQuestions}
+                // Back walks the questions one by one; the close leaves from any of them, as on the ID screen
+                onExit={exit}
                 onSubmitted={(values, seconds) => submitAnswers(shown, values, seconds)}
                 returned={returned && shown.some((s) => s.id === returned.step) ? returned : undefined}
                 onConflict={onConflict}

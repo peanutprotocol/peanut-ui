@@ -49,11 +49,14 @@ function BackButton({ onBack, screenId }: { onBack: () => void; screenId?: strin
 export function VerifyQuestionLayout({
     progress,
     onBack,
+    close,
     children,
     footer,
 }: {
     progress?: { current: number; total: number }
     onBack?: () => void
+    /** the top bar's right corner: the page's close (ExitButton), when the flow gives one */
+    close?: ReactNode
     children: ReactNode
     footer: ReactNode
 }) {
@@ -75,7 +78,7 @@ export function VerifyQuestionLayout({
                         className="justify-center"
                     />
                 )}
-                <span />
+                {close ?? <span />}
             </div>
             <div className={PANEL}>
                 <div className="flex flex-col gap-6 compact:gap-4">{children}</div>

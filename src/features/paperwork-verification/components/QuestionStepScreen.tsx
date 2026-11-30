@@ -35,6 +35,7 @@ import {
 } from '../paperworkVerification.utils'
 import { isZeroTaxId, taxIdOutcome, taxIdVerdict, useTaxIdChecker } from '../taxIdChecks'
 import { isSentenceField, QuestionFields } from './QuestionFields'
+import { ExitButton } from './ExitButton'
 import { VerifyFooter, VerifyQuestionLayout } from './VerifyLayout'
 import { WhyWeAskSheet } from './WhyWeAskSheet'
 
@@ -163,6 +164,7 @@ export function QuestionStepScreen({
     description,
     continueLabel,
     onBack,
+    onExit,
     onSaved,
     onSubmitted,
     returned,
@@ -181,6 +183,8 @@ export function QuestionStepScreen({
     description?: ReactNode
     continueLabel?: string
     onBack?: () => void
+    /** The top-right close: leaves the flow from this screen after "Exit for now?". */
+    onExit?: () => void
     onSaved?: (next: PaperworkVerificationStepId | null, values: Record<string, string>) => void
     /** Continue hands the answers over and moves on; the caller saves them behind the next screen. */
     onSubmitted?: (values: Record<string, string>, secondsOnStep: number) => void | Promise<void>
@@ -422,6 +426,7 @@ export function QuestionStepScreen({
                 <VerifyQuestionLayout
                     progress={pageProgress}
                     onBack={back}
+                    close={onExit && <ExitButton onExit={onExit} />}
                     footer={
                         <VerifyFooter
                             actions={

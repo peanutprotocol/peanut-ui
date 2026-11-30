@@ -659,6 +659,37 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
         expect(mockSave).not.toHaveBeenCalled()
     })
 
+    // Smoke test 30 Nov: Back from the ID choice led to questions with no close, so the only way out was forward.
+    it('leaves from a question reached by Back from the ID choice, after "Exit for now?", without saving', async () => {
+        const saved = build({ money: true, tax: true }, null)
+        saved.steps[2].fields[0].value = '•••• 0198'
+        mockQuestions.mockResolvedValue(saved)
+        renderFlow('?step=id')
+        expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('verify-back'))
+        expect(await screen.findByTestId('verify-input-taxId')).toHaveValue('•••• 0198')
+        await settleStepUrl()
+
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        expect(mockExit).toHaveBeenCalledTimes(1)
+        expect(mockSave).not.toHaveBeenCalled()
+    })
+
+    it('leaves from the first question too, and Continue in "Exit for now?" stays on it', async () => {
+        await startFlow()
+        await screen.findByTestId('verify-pick-annualSalary')
+
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-stay'))
+        expect(mockExit).not.toHaveBeenCalled()
+        expect(screen.getByTestId('verify-pick-annualSalary')).toBeInTheDocument()
+
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        expect(mockExit).toHaveBeenCalledTimes(1)
+    })
+
     it('does not move a user reviewing an earlier question when an old checkpoint read resolves', async () => {
         const client = new QueryClient()
         let finishRead!: (questions: PaperworkVerificationQuestions) => void
