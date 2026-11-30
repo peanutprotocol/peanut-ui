@@ -208,5 +208,8 @@ export function useCapNudge() {
         </KycControlFlowProvider>
     )
 
-    return { nudge, showsCta, isStarting, error, start, sdk }
+    // a failed start's message belongs to that visit: the host outlives the drawers
+    const clearError = useCallback(() => setError(null), [])
+
+    return { nudge, showsCta, isStarting, error, start, clearError, sdk }
 }

@@ -253,6 +253,8 @@ function VerificationDrawers() {
                             content: <CapNudgeNotice flow={capNudge} onVerify={() => void capNudge.start(close)} />,
                             // "Verify income" is then the one primary; "Got it" the tertiary link
                             hasAction: !!capNudge.nudge && capNudge.showsCta,
+                            // a failed start's message does not wait for the next visit
+                            onSheetChange: capNudge.clearError,
                         }}
                     />
                 )

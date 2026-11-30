@@ -68,6 +68,7 @@ function Harness({ beforeOpen }: { beforeOpen: () => Promise<void> }) {
                     providerId: flow.nudge ? providerIdFor('manteca', flow.nudge.currency) : null,
                     content: <CapNudgeNotice flow={flow} onVerify={() => void flow.start(beforeOpen)} />,
                     hasAction: !!flow.nudge && flow.showsCta,
+                    onSheetChange: flow.clearError,
                 }}
             />
             {flow.sdk}
@@ -112,6 +113,20 @@ describe("Manteca's info drawer in Providers and limits", () => {
         const sheet = screen.getByRole('dialog', { name: 'Manteca' })
         expect(isLink(within(sheet).getByRole('button', { name: 'Verify income' }))).toBe(false)
         expect(isLink(within(sheet).getByRole('button', { name: 'Got it' }))).toBe(true)
+    })
+
+    it("a failed start's message is gone once the sheet closes and opens again", async () => {
+        mockRails = [{ ...mantecaRail, hintActions: [raiseAction.key] }]
+        mockNextActions = [raiseAction]
+        mockStartKycAction.mockResolvedValue({ error: 'The check could not start.' })
+        renderWithIntl(<Harness beforeOpen={jest.fn()} />)
+        openInfo('manteca-ar')
+        fireEvent.click(screen.getByRole('button', { name: 'Verify income' }))
+        expect(await screen.findByText('The check could not start.')).toBeInTheDocument()
+
+        fireEvent.click(within(screen.getByRole('dialog', { name: 'Manteca' })).getByRole('button', { name: 'Got it' }))
+        openInfo('manteca-ar')
+        expect(screen.queryByText('The check could not start.')).not.toBeInTheDocument()
     })
 
     it('below the limit, shows no nudge, and "Got it" stays the one primary', () => {
