@@ -1,7 +1,6 @@
 'use client'
 
 import { Button } from '@/components/0_Bruddle/Button'
-import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Card from '@/components/Global/Card'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { ProviderRow } from '@/components/Provider/ProviderRow'
@@ -10,19 +9,17 @@ import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
 import { DrawerStatusHeader } from './DrawerStatusHeader'
 
-/** QR payments (spec 5.2): what they pay, who provides them, and the limits. */
+/** QR payments (spec 5.2): what they pay and who provides them. */
 export function QrPaymentsDrawer({
     open,
     onClose,
     word,
     providerId,
-    onLimits,
 }: {
     open: boolean
     onClose: () => void
     word: StatusWord | null
     providerId: ProviderId
-    onLimits: () => void
 }) {
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
@@ -36,9 +33,6 @@ export function QrPaymentsDrawer({
                     <Card position="solo" className="px-4 py-0">
                         <ProviderRow providerId={providerId} nested />
                     </Card>
-                    <div>
-                        <LinkButton onClick={onLimits}>{t('limits')}</LinkButton>
-                    </div>
                     <Button variant="primary" className="w-full" onClick={onClose}>
                         {tCommon('gotIt')}
                     </Button>

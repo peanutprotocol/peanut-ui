@@ -78,7 +78,6 @@ export const PAGE_CAPTURES: PageCapture[] = [
         name: 'Accounts — additional verification',
         route: '/profile/accounts/additional',
     },
-    { id: 'p13-limits', name: 'Limits', route: '/limits' },
 
     { id: 'p14-withdraw', name: 'Withdraw', route: '/withdraw' },
     { id: 'p15-withdraw-crypto', name: 'Withdraw — crypto', route: '/withdraw/crypto?amount=50' },

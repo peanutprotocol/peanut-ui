@@ -185,32 +185,6 @@ export default function PointsInvitesRedirect() {
 `,
     },
     {
-        path: '(mobile-ui)/limits/[provider]/page.tsx',
-        // replace notFound() with generateStaticParams listing all valid providers.
-        // providers are a known finite set — generate static HTML for each.
-        replacement: `import PageContainer from '@/components/0_Bruddle/PageContainer'
-import BridgeLimitsView from '@/features/limits/views/BridgeLimitsView'
-import MantecaLimitsView from '@/features/limits/views/MantecaLimitsView'
-
-export const dynamicParams = false
-
-export function generateStaticParams() {
-    return [{ provider: 'bridge' }, { provider: 'manteca' }]
-}
-
-export default async function ProviderLimitsPage({ params }: { params: Promise<{ provider: string }> }) {
-    const { provider } = await params
-
-    return (
-        <PageContainer>
-            {provider === 'bridge' && <BridgeLimitsView />}
-            {provider === 'manteca' && <MantecaLimitsView />}
-        </PageContainer>
-    )
-}
-`,
-    },
-    {
         path: '(mobile-ui)/request/page.tsx',
         // strip generateMetadata, add client-side routing for ?recipient= query param.
         // when recipient is present, render DirectRequestInitialView (direct request to user).

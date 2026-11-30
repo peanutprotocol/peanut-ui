@@ -21,7 +21,6 @@ const criticalAppRoutes = [
     '/invite',
     '/card',
     '/badges',
-    '/limits',
     '/notifications',
     '/recover-funds',
     '/card-recovery',

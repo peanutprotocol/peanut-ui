@@ -412,15 +412,6 @@
         "capNudge": {
             "description": "Alcanzaste tu límite mensual. Verificá tus ingresos para solicitar uno más alto."
         },
-        "pageDescription": "Los límites de pago controlan cuánto podés enviar y recibir. Varían según la región y se reinician cada mes o cada año.",
-        "fiatLocked": {
-            "title": "Desbloqueá pagos fiat",
-            "description": "Confirmá tu identidad para desbloquear pagos fiat y ver tus límites."
-        },
-        "error": {
-            "title": "No pudimos cargar los límites",
-            "description": "Revisá tu conexión e intentá de nuevo."
-        },
         "needHigherLimits": "¿Necesitás límites más altos? Contactá soporte.",
         "warningCard": {
             "addUpTo": "Podés agregar hasta {amount}.",

@@ -220,7 +220,6 @@ describe('normalizeSupportRoute', () => {
 
     it('keeps routes whose segments name a thing, not a person', () => {
         expect(normalizeSupportRoute('/withdraw/manteca')).toBe('/withdraw/manteca')
-        expect(normalizeSupportRoute('/limits/bridge')).toBe('/limits/bridge')
         expect(normalizeSupportRoute('/home')).toBe('/home')
     })
 

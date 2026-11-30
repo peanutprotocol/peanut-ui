@@ -54,19 +54,6 @@
         "next": "Avançar",
         "notFound": "Não encontrado",
         "countryNotFound": "País não encontrado",
-        "regions": {
-            "europe": "Europa",
-            "north-america": "América do Norte",
-            "latam": "América Latina",
-            "rest-of-the-world": "Resto do mundo",
-            "argentina": "Argentina",
-            "brazil": "Brasil",
-            "mexico": "México",
-            "descriptions": {
-                "argentina": "Só pagamentos com QR do Mercado Pago",
-                "brazil": "Só pagamentos Pix por QR ou chave"
-            }
-        },
         "tryDifferentCountry": "Tente outro país.",
         "status": {
             "completed": "Concluído",
@@ -732,47 +719,11 @@
         }
     },
     "limits": {
-        "title": "Limites de pagamento",
-        "pageDescription": "Os limites de pagamento controlam quanto você pode enviar e receber. Variam por região e são renovados todo mês ou ano.",
-        "unlockedRegions": "Regiões desbloqueadas",
-        "lockedRegions": "Regiões bloqueadas",
-        "otherRegions": "Outras regiões",
-        "cardLimits": {
-            "title": "Limites do cartão",
-            "manage": "Gerenciar limites do cartão",
-            "description": "Teto por transação do seu Peanut Card."
-        },
-        "fiatLocked": {
-            "title": "Desbloqueie pagamentos fiat",
-            "locked": "Bloqueado",
-            "description": "Confirme sua identidade para desbloquear pagamentos fiat e ver seus limites.",
-            "cta": "Desbloquear agora"
-        },
-        "crypto": {
-            "title": "Limites cripto",
-            "noLimits": "Sem limites",
-            "tooltip": "Transações cripto são globais e não dependem de regiões."
-        },
         "provider": {
-            "title": "Limites",
-            "fiatLimits": "Limites fiat:",
-            "addMoneyLimit": "<medium>Adicionar dinheiro:</medium> até {amount} por transação",
-            "withdrawLimit": "<medium>Saques:</medium> até {amount} por transação",
-            "qrPaymentLimits": "Limites de pagamento QR:",
-            "qrPayLimit": "Pagando com QR: até {amount} por transação",
-            "noData": "Dados de limites indisponíveis",
-            "totalAllowed": "{asset} total permitido",
-            "remaining": "{period, select, monthly {Restante neste mês} other {Restante neste ano}}",
-            "appliesTo": "Vale para adicionar dinheiro, saques e pagamentos QR",
             "leftThisMonth": "{asset} disponível neste mês",
             "roomDeposit": "Adicionar dinheiro",
             "roomPayout": "{operations, select, withdraw {Sacar} pay {Pagar} other {Sacar e pagar}}",
             "roomAll": "Adicionar dinheiro, sacar e pagar"
-        },
-        "period": {
-            "monthly": "Mensal",
-            "yearly": "Anual",
-            "selectAriaLabel": "Selecionar período"
         },
         "capNudge": {
             "description": "Você atingiu seu limite mensal. Verifique sua renda para solicitar um limite maior.",
@@ -783,11 +734,6 @@
             "cta": "Aumentar limites",
             "submitted": "Documento enviado para análise."
         },
-        "error": {
-            "title": "Não foi possível carregar os limites",
-            "description": "Verifique sua conexão e tente de novo."
-        },
-        "docsLink": "Saiba mais sobre limites",
         "needHigherLimits": "Precisa de limites maiores? Fale com o suporte.",
         "warningCard": {
             "blockingTitle": "Esse valor ultrapassa o limite",
@@ -798,8 +744,7 @@
             "withdrawUpToPerTransaction": "Você pode sacar até {amount} por transação.",
             "payUpTo": "Você pode pagar até {amount}.",
             "payUpToPerTransaction": "Você pode pagar até {amount} por transação.",
-            "resetsInDays": "Seu limite será redefinido em {days, plural, one {# dia} other {# dias}}.",
-            "checkLimits": "Ver limites"
+            "resetsInDays": "Seu limite será redefinido em {days, plural, one {# dia} other {# dias}}."
         }
     },
     "exchangeRate": {
@@ -5645,7 +5590,6 @@
             "pix": "Pix",
             "providersAndLimits": "Provedores e limites",
             "otherWays": "Outras formas de adicionar dinheiro",
-            "limits": "Limites",
             "notNow": "Agora não",
             "limitBody": "Todos têm duas contas. O suporte pode abrir mais.",
             "providerAccounts": "Contas",

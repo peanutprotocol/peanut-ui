@@ -304,7 +304,6 @@ export const NATIVE_EXPORT_ROOTS: ReadonlySet<string> = new Set([
     'fix-card-signature',
     'history',
     'home',
-    'limits',
     // full maintenance sends every user here (TASK-24130)
     'maintenance',
     'pay-request',

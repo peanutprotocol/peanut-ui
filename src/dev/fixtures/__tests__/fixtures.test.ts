@@ -6,7 +6,7 @@ const names = Object.keys(FIXTURES)
 
 const APP_DIR = join(process.cwd(), 'src', 'app', '(mobile-ui)')
 
-// A dynamic segment is a real route: /limits/manteca is served by limits/[provider].
+// A dynamic segment is a real route: /add-money/argentina is served by add-money/[country].
 // A fixture route may carry a query string (deep-linked flow steps) — only the
 // pathname resolves against the filesystem.
 function routeExists(route: string): boolean {

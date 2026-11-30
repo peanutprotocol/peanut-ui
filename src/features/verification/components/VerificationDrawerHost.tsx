@@ -50,7 +50,6 @@ import { QrPaymentsDrawer } from './QrPaymentsDrawer'
 const CLAIM_HREF = (corridor: string) => `/add-money?method=bank&step=claim&corridor=${corridor}`
 const ADD_MONEY_HREF = '/add-money'
 const CRYPTO_DEPOSIT_HREF = '/add-money/crypto'
-const LIMITS_HREF = '/limits'
 
 const isAccountCurrency = (subject: DrawerSubject | null): subject is AccountCurrency =>
     !!subject && (ACCOUNT_CURRENCIES as readonly string[]).includes(subject)
@@ -165,7 +164,6 @@ function VerificationDrawers() {
                         onClose={close}
                         word={word}
                         providerId={entryProviderId(report.qr, { feature: 'qr', residenceIso2 })}
-                        onLimits={() => go(LIMITS_HREF)}
                     />
                 )
             }
@@ -178,7 +176,6 @@ function VerificationDrawers() {
                         onClose={close}
                         word={word}
                         providerId={entryProviderId(report.card, { feature: 'card' })}
-                        onLimits={() => go(LIMITS_HREF)}
                         onContactSupport={() => support('card not approved')}
                     />
                 )
