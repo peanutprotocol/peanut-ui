@@ -63,3 +63,23 @@ export function nextIdCheckStep(
     if (plan.needs?.length || !questions?.available || resumeStep(questions) !== null) return 'questions'
     return 'photo'
 }
+
+/**
+ * What a "verify first" gate offers for the ID check (TASK-25514): `start` a check never begun,
+ * `resume` one left before the scan was sent, `wait` while the sent check is reviewed. Null for every
+ * other stage: a retake, a refusal or a verified identity keeps the gate's own answer.
+ */
+export type IdCheckGate = 'start' | 'resume' | 'wait'
+
+export function idCheckGate(identity: IdentityVerification, terminal: boolean): IdCheckGate | null {
+    switch (idCheckStage(identity, terminal)) {
+        case 'not_started':
+            return 'start'
+        case 'part_way':
+            return 'resume'
+        case 'in_review':
+            return 'wait'
+        default:
+            return null
+    }
+}

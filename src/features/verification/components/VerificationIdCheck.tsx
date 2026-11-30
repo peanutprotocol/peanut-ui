@@ -15,6 +15,7 @@ import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { ID_CHECK_STEPS, idCheckStage, nextIdCheckStep } from '../idCheckStage'
 import { useIdCheckProgress } from '../useIdCheckProgress'
+import { waitIsLate } from '../waitIsLate'
 
 /**
  * The top of the Verification screen (spec 4.3): the ID check's notice while it waits or needs the
@@ -38,7 +39,19 @@ export function VerificationIdCheck() {
     const notice = () => {
         switch (stage) {
             case 'in_review':
-                return (
+                // a week after the documents were sent, the wait is late: offer support, as production did
+                return waitIsLate(identity.submittedAt) ? (
+                    <Callout
+                        priority="info"
+                        data-testid="verification-id-notice"
+                        title={tRoot('verification.late.idCheck')}
+                        ctas={[
+                            { label: tRoot('verification.late.messageUs'), onClick: () => setIsSupportModalOpen(true) },
+                        ]}
+                    >
+                        {tRoot('verification.late.body')}
+                    </Callout>
+                ) : (
                     <Callout priority="info" data-testid="verification-id-notice">
                         {t('inReview')}
                     </Callout>

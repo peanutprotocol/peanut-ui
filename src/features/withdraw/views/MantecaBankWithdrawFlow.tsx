@@ -1684,10 +1684,11 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                             label={
                                 <span className="flex items-center gap-1">
                                     {t('manteca.exchangeRate')}
+                                    {/* the review rate is this withdrawal's price lock, not a QR payment's */}
                                     <RateHelpTrigger
                                         currency={currencyCode!}
                                         lockedRate={Number(priceLock?.price ?? currencyPrice!.sell)}
-                                        lockMode="qr"
+                                        lockMode={priceLock ? 'withdraw' : 'indicative'}
                                     />
                                 </span>
                             }

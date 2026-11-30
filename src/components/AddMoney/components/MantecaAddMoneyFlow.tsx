@@ -571,9 +571,14 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             <MantecaDepositShareDetails
                 depositDetails={depositDetails}
                 arsStatus={arsDeposit ? arsDepositStatus : undefined}
+                // the new order starts from the old one's amount, in its currency, so one tap makes it again
                 onStartOver={() => {
                     setDepositDetails(undefined)
-                    void setUrlState({ step: 'inputAmount' })
+                    void setUrlState({
+                        step: 'inputAmount',
+                        amount: depositDetails.stages['1'].thresholdAmount,
+                        currency: depositDetails.stages['1'].asset as CurrencyDenomination,
+                    })
                 }}
                 // Settled screen: the deposit is already created. Leave the flow the
                 // way the input step does, not back to `inputAmount` (which would let

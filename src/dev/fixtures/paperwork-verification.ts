@@ -740,7 +740,7 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-review': {
         route: '/verify',
-        about: 'ID and selfie submitted (mock case documents-in-review): the four steps done, nothing to do for now.',
+        about: 'ID and selfie submitted (mock case documents-in-review): the four steps done, the review in progress, and how long it takes.',
         isLoadingState: true,
         waitFor: '[data-testid="verify-steps"][data-phase="review"]',
         responses: {

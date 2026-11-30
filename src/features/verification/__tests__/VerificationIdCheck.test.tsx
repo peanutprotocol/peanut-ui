@@ -176,13 +176,32 @@ describe('VerificationIdCheck', () => {
         expect(mockStart).toHaveBeenCalledTimes(1)
     })
 
+    const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+
     it('in review: the notice and nothing to tap, no date and no time promise', () => {
-        mockIdentity = { status: 'processing', submittedAt: '2026-11-01T00:00:00Z' }
+        mockIdentity = { status: 'processing', submittedAt: daysAgo(6) }
         render()
         const notice = screen.getByTestId('verification-id-notice')
         expect(notice).toHaveTextContent('Documents in review. Nothing to do for now.')
-        expect(notice).not.toHaveTextContent(/Nov|day|minute/)
+        expect(notice).not.toHaveTextContent(/Nov|day|minute|longer than usual/)
         expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('in review for over a week: says it is late, and "Message us" opens support (Release 171 UX audit R3)', () => {
+        mockIdentity = { status: 'processing', submittedAt: daysAgo(8) }
+        render()
+        const notice = screen.getByTestId('verification-id-notice')
+        expect(notice).toHaveTextContent('ID check in review')
+        expect(notice).toHaveTextContent('This is taking longer than usual.')
+        expect(notice).not.toHaveTextContent('Nothing to do for now.')
+        fireEvent.click(screen.getByRole('button', { name: "Message us and we'll chase it" }))
+        expect(mockOpenSupport).toHaveBeenCalledWith(true)
+    })
+
+    it('in review with no submission time: never late', () => {
+        mockIdentity = { status: 'processing' }
+        render()
+        expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('Nothing to do for now.')
     })
 
     it('a retake: the notice and Retake selfie, which opens the identity status drawer', () => {

@@ -8,6 +8,7 @@ import { ProviderRow } from '@/components/Provider/ProviderRow'
 import type { StatusWord } from '@/features/kyc-features/report'
 import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
+import { waitIsLate } from '../waitIsLate'
 import { DrawerStatusHeader } from './DrawerStatusHeader'
 
 /** The words the one-account drawer has a body for (spec 5.2); the others open their own screens. */
@@ -38,6 +39,7 @@ export function AccountDrawer({
     providerId,
     addressStep,
     postalStep = false,
+    since,
     onStep,
     onOtherWays,
     onContactSupport,
@@ -51,6 +53,8 @@ export function AccountDrawer({
     addressStep: boolean
     /** the step is the Bridge postal code correction */
     postalStep?: boolean
+    /** the report's `since`: when the wait last changed; a week without change offers support */
+    since?: string
     onStep: () => void
     onOtherWays: () => void
     onContactSupport: () => void
@@ -58,11 +62,13 @@ export function AccountDrawer({
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
+    const late = (word === 'getting_ready' || word === 'under_review') && waitIsLate(since)
+    const wait = late ? tRoot('verification.late.body') : t('nothingToDo')
     // another step needs no sentence of its own: the pill and the step's button say it. That holds for the
     // postal code too ("Correct postal code"): its sentence would put the drawer over the screen's word budget
     const body = {
-        getting_ready: `${t('settingUp')} ${t('nothingToDo')}`,
-        under_review: `${t('reviewing')} ${t('nothingToDo')}`,
+        getting_ready: `${t('settingUp')} ${wait}`,
+        under_review: `${t('reviewing')} ${wait}`,
         action_needed: addressStep ? t('proofOfAddressBody') : null,
         not_approved: t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
@@ -81,6 +87,11 @@ export function AccountDrawer({
                     {word === 'not_approved' && (
                         <div>
                             <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>
+                        </div>
+                    )}
+                    {late && (
+                        <div>
+                            <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
                         </div>
                     )}
                     {word === 'action_needed' ? (

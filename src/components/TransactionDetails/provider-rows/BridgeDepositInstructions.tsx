@@ -24,7 +24,10 @@ import { useTranslations } from 'next-intl'
  */
 export function BridgeDepositInstructions({ transaction }: { transaction: TransactionDetails }) {
     const t = useTranslations('transaction')
-    const [openSection, setOpenSection] = useState('')
+    // money not sent yet: the details to send to are the point of the receipt, so they start open
+    const [openSection, setOpenSection] = useState(
+        transaction.extraDataForDrawer?.awaitingTransfer ? 'bank-details' : ''
+    )
     const instructions = transaction.extraDataForDrawer?.depositInstructions
     if (!instructions) return null
 

@@ -494,6 +494,11 @@ export interface TransactionDetails {
             remainingCapUsd?: number
         }
         depositInstructions?: DrawerDepositInstructions
+        /**
+         * A bank top-up the person started whose money the provider has not received: Bridge's
+         * `awaiting_funds` only. A transfer the provider holds (in review, received, submitted) never sets it.
+         */
+        awaitingTransfer?: boolean
         receipt?: DrawerReceipt
         /** A settled Avenia Pix entry's fees in reais, beside `receipt.exchange_rate` (both or neither). */
         providerFeeBrl?: string
@@ -945,6 +950,11 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
                 entry.extraData?.fulfillmentType === 'bridge'
                     ? (entry.extraData?.depositInstructions as DrawerDepositInstructions | undefined)
                     : undefined,
+            awaitingTransfer:
+                intentKindOf(entry) === 'ONRAMP' &&
+                entry.extraData?.provider === 'BRIDGE' &&
+                entry.status?.toUpperCase() === 'AWAITING_FUNDS' &&
+                uiStatus === 'pending',
             receipt: entry.extraData?.receipt as DrawerReceipt | undefined,
             providerFeeBrl: (entry.extraData?.receipt && entry.extraData.providerFeeBrl) || undefined,
         },

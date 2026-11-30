@@ -20,6 +20,10 @@ import type { DepositCorridor, UnavailableCause, ClaimableCorridor } from './typ
  */
 type DepositGateAction =
     | 'verify'
+    /** `verify` for an ID check left before the scan was sent: the button continues it (TASK-25514) */
+    | 'resume-id'
+    /** `verify` while the sent ID check is reviewed: nothing to press, the drawer says so */
+    | 'id-in-review'
     | 'accept-tos'
     | 'provide-email'
     | 'support'

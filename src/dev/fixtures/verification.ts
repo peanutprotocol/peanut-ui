@@ -19,6 +19,9 @@ const READY: Entry = { state: 'ready' }
 const NOT_HERE: Entry = { state: 'refused', reason: 'local_residence_unsupported', offered: false }
 const SETTING_UP: Entry = { state: 'setting_up' }
 const IN_REVIEW: Entry = { state: 'setting_up', inReview: true }
+/** a week and more ago: a wait that started then is late, and its screen offers support */
+const LONG_AGO = '2026-01-05T00:00:00.000Z'
+const SETTING_UP_LATE: Entry = { ...SETTING_UP, since: LONG_AGO }
 const REFUSED: Entry = { state: 'refused', reason: 'provider_rejected' }
 const ADDRESS: Entry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 const VERIFY: Entry = { state: 'action_required', action: 'verify' }
@@ -89,12 +92,13 @@ export interface State {
 }
 
 /** The ID check as the mock's cases have it; a retake comes after approved documents. */
-type Identity = 'verified' | 'not_started' | 'part_way' | 'processing' | 'retake' | 'failed'
+type Identity = 'verified' | 'not_started' | 'part_way' | 'processing' | 'processing_late' | 'retake' | 'failed'
 const IDENTITY: Record<Identity, Record<string, unknown>> = {
     verified: { status: 'verified' },
     not_started: { status: 'not_started' },
     part_way: { status: 'action_required', notSubmitted: true },
     processing: { status: 'processing', reviewPending: true },
+    processing_late: { status: 'processing', reviewPending: true, submittedAt: LONG_AGO },
     retake: { status: 'action_required', rejectLabels: ['SELFIE_MISMATCH'], rejectType: 'RETRY' },
     failed: { status: 'failed', canRetry: false },
 }
@@ -272,6 +276,12 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'account',
         'One account, waiting, on an API without inReview: "Our provider is setting this up."',
         { residence: 'DE', bank: { USD: SETTING_UP, EUR: SETTING_UP } },
+        'USD'
+    ),
+    'verification-account-getting-ready-late': fixture(
+        'account',
+        'One account waiting for over a week: "This is taking longer than usual." and the link to support.',
+        { residence: 'DE', bank: { USD: SETTING_UP_LATE, EUR: SETTING_UP } },
         'USD'
     ),
     'verification-account-under-review': fixture(
@@ -531,6 +541,10 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
         residence: 'DE',
         identity: 'processing',
     }),
+    'verification-documents-in-review-late': screen(
+        'Documents in review for over a week: "This is taking longer than usual." and Message us.',
+        { residence: 'DE', identity: 'processing_late' }
+    ),
     'verification-no-card-access': {
         ...screen('Spec 9.5: a resident the card is not offered to. The bottom bar still shows Card; /card explains.', {
             residence: 'DE',
