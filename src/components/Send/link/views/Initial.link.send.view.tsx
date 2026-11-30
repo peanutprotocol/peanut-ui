@@ -146,9 +146,14 @@ const LinkSendInitialView = () => {
     // The double-send guard (usePendingChargeSend): a deposit whose answer was
     // lost is read back from the chain and its link shown, never deposited again.
     const readLinkDeposit = useCallback(async () => ({ state: 'unbooked' as const }), [])
+    // Resolves with the show step, which the recovery runs only while this
+    // screen is open: a screen left meanwhile registers nothing, and the next
+    // visit shows and registers the link once.
     const showFoundLink = useCallback(
-        async ({ chargeId: pubKey }: PendingChargeSend, txHash: Hash) =>
-            showCreatedLink(await sendLinkFromFoundDeposit({ pubKey, txHash, sender: walletAddress as Address })),
+        async ({ chargeId: pubKey }: PendingChargeSend, txHash: Hash) => {
+            const created = await sendLinkFromFoundDeposit({ pubKey, txHash, sender: walletAddress as Address })
+            return () => showCreatedLink(created)
+        },
         [showCreatedLink, walletAddress]
     )
     const showUnknownOutcome = useCallback(

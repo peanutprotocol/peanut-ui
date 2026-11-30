@@ -633,6 +633,33 @@ describe('LinkSendInitialView — a lost answer is read back, never deposited ag
         }
     })
 
+    // Release 171 review (ui-money#8): the found link was shown and POSTed to
+    // /send-links even when the screen was left while its receipt was read; the
+    // marker stayed, so the next visit registered the same link again.
+    test('a screen left while the deposit is read back registers nothing; the next visit registers it once', async () => {
+        mockUseWallet.mockReturnValue(walletState(100))
+        depositLosesItsAnswer()
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        let resolveFound: (link: typeof FOUND_LINK) => void = () => {}
+        mockSendLinkFromFoundDeposit.mockImplementationOnce(() => new Promise((resolve) => (resolveFound = resolve)))
+
+        const view = renderView('20')
+        fireEvent.click(screen.getByText('Create link'))
+        await waitFor(() => expect(mockSendLinkFromFoundDeposit).toHaveBeenCalledTimes(1))
+        view.unmount()
+        await act(async () => {
+            resolveFound(FOUND_LINK)
+            await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+        expect(sendLinksApi.create).not.toHaveBeenCalled()
+
+        // the next visit reads the kept marker back and registers the link once
+        mockSendLinkFromFoundDeposit.mockResolvedValue(FOUND_LINK)
+        render(viewTree('20'))
+        await waitFor(() => expect(sendLinksApi.create).toHaveBeenCalledTimes(1))
+        expect(mockCreateLink).toHaveBeenCalledTimes(1)
+    })
+
     test('two taps in one tick make one deposit', async () => {
         mockUseWallet.mockReturnValue(walletState(100))
         mockCreateLink.mockImplementation(() => new Promise(() => {}))
