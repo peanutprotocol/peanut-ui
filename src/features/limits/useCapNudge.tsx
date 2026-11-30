@@ -61,7 +61,8 @@ export function useCapNudge() {
     const router = useRouter()
     const { rails, nextActions } = useCapabilities()
     const { user, fetchUser } = useAuth()
-    const { refetch: refetchLimits } = useLimits()
+    // only to read them again after a submit: the drawers that show the limits fetch them while open
+    const { refetch: refetchLimits } = useLimits({ enabled: false })
 
     const [token, setToken] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
