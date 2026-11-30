@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/0_Bruddle/Button'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
+import { Section } from '@/components/0_Bruddle/Section'
 import Card from '@/components/Global/Card'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { ProviderHelp } from '@/components/Provider/ProviderHelp'
@@ -14,8 +15,9 @@ import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
 
 /**
- * Who provides the accounts and the transfers (spec 5.1), each with its limits under it. The old
- * "Payment limits" page is out of date, so the limits live here (Aleks, 30 Nov 2026).
+ * Who provides the accounts and the transfers (spec 5.1), then their limits in one Limits section, as the
+ * QR payments drawer on production has them. The old "Payment limits" page is out of date, so the limits
+ * live here (Aleks, 30 Nov 2026: layout A).
  */
 export function ProvidersLimitsDrawer({
     open,
@@ -36,14 +38,9 @@ export function ProvidersLimitsDrawer({
     const providers = [
         { label: t('providerAccounts'), providerId: accountsProvider },
         ...transferProviders.map((providerId) => ({ label: t('providerTransfers'), providerId })),
-    ].map((provider) => ({ ...provider, limits: providerLimits(provider.providerId, limits, capabilities.routes) }))
-    // a provider with limits stands in its own card, its limits under it; the others share one card
-    const groups = providers.reduce<(typeof providers)[]>((all, provider) => {
-        const last = all[all.length - 1]
-        if (provider.limits.length === 0 && last?.[last.length - 1].limits.length === 0) last.push(provider)
-        else all.push([provider])
-        return all
-    }, [])
+    ]
+    // in the order of the providers; a provider with no limits read adds nothing
+    const boxes = providers.flatMap(({ providerId }) => providerLimits(providerId, limits, capabilities.routes))
     return (
         <Drawer nested open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent className="py-4">
@@ -51,25 +48,23 @@ export function ProvidersLimitsDrawer({
                     <DrawerHeader className="p-0 text-left">
                         <DrawerTitle>{t('providersAndLimits')}</DrawerTitle>
                     </DrawerHeader>
-                    {groups.map((group) => (
-                        <div key={group[0].providerId} className="flex flex-col gap-2">
-                            <Card position="solo" className="divide-y divide-dashed divide-border-default px-4 py-0">
-                                {group.map(({ label, providerId }) => (
-                                    <DataRow
-                                        key={`${label}-${providerId}`}
-                                        label={label}
-                                        value={PROVIDERS[providerId].brand}
-                                        trailing={<ProviderHelp providerId={providerId} nested />}
-                                    />
-                                ))}
-                            </Card>
-                            {group
-                                .flatMap((provider) => provider.limits)
-                                .map((limit) => (
-                                    <ProviderLimitCard key={limit.currency} limit={limit} />
-                                ))}
-                        </div>
-                    ))}
+                    <Card position="solo" className="divide-y divide-dashed divide-border-default px-4 py-0">
+                        {providers.map(({ label, providerId }) => (
+                            <DataRow
+                                key={`${label}-${providerId}`}
+                                label={label}
+                                value={PROVIDERS[providerId].brand}
+                                trailing={<ProviderHelp providerId={providerId} nested />}
+                            />
+                        ))}
+                    </Card>
+                    {boxes.length > 0 && (
+                        <Section title={t('limits')}>
+                            {boxes.map((limit) => (
+                                <ProviderLimitCard key={`${limit.kind}-${limit.currency}`} limit={limit} />
+                            ))}
+                        </Section>
+                    )}
                     <Button variant="primary" className="w-full" onClick={onClose}>
                         {tCommon('gotIt')}
                     </Button>

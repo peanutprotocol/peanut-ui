@@ -1,6 +1,6 @@
 /**
- * "Providers and limits" (smoke test, 30 Nov 2026): the limits sit under the provider that sets them,
- * and nothing links to the old "Payment limits" page any more.
+ * "Providers and limits" (smoke test, 30 Nov 2026): the providers, then their limits in one Limits section
+ * (Aleks: layout A), and nothing links to the old "Payment limits" page any more.
  */
 import { screen, within } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -72,14 +72,18 @@ describe('Providers and limits', () => {
         expect(within(brl).getByText('R$ 104,200')).toBeInTheDocument()
     })
 
-    it('puts each box under its own provider, in the order of the providers', () => {
+    it('lists the providers first, then one Limits section with the boxes in the order of the providers', () => {
         render()
-        const text = screen.getByTestId('verification-providers-drawer').textContent ?? ''
+        const drawer = screen.getByTestId('verification-providers-drawer')
+        const section = within(drawer).getByRole('heading', { name: 'Limits' }).closest('section') as HTMLElement
+        expect(within(section).queryByText('Avenia')).not.toBeInTheDocument()
+        const text = drawer.textContent ?? ''
         const at = (s: string) => text.indexOf(s)
         expect(at('Bridge')).toBeLessThan(at('Manteca'))
-        expect(at('Manteca')).toBeLessThan(at('ARS left this month'))
-        expect(at('ARS left this month')).toBeLessThan(at('Avenia'))
-        expect(at('Avenia')).toBeLessThan(at('BRL left this month'))
+        expect(at('Manteca')).toBeLessThan(at('Avenia'))
+        expect(at('Avenia')).toBeLessThan(at('Limits'))
+        expect(at('Limits')).toBeLessThan(at('ARS left this month'))
+        expect(at('ARS left this month')).toBeLessThan(at('BRL left this month'))
     })
 
     it('has no link to the old Payment limits page', () => {
@@ -88,13 +92,13 @@ describe('Providers and limits', () => {
         expect(screen.queryByRole('link', { name: 'Limits' })).not.toBeInTheDocument()
     })
 
-    it('shows no box for Bridge, and none at all before the limits are read', () => {
+    it('shows no Limits section with Bridge alone, and none before the limits are read', () => {
         mockLimits = { ...ALL, manteca: null, avenia: null }
         render()
-        expect(screen.queryByText(/left this month/)).not.toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: 'Limits' })).not.toBeInTheDocument()
         expect(screen.queryByText('$100,000')).not.toBeInTheDocument()
         mockLimits = null
         render()
-        expect(screen.queryByText(/left this month/)).not.toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: 'Limits' })).not.toBeInTheDocument()
     })
 })
