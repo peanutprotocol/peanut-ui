@@ -434,6 +434,9 @@ export function useContributePotFlow() {
                 return
             }
             shortDeposit = booked !== null && isPartialContribution(booked)
+            // paid in full: the URL drops the amount, so a refresh never offers it again. A short or
+            // unconfirmed deposit keeps it.
+            if (outcome === 'completed' && !shortDeposit) setAmount('')
         }
         void refetchRequestPot()
         setIsExternalWalletPayment(true)
@@ -449,6 +452,7 @@ export function useContributePotFlow() {
         refetchRequestPot,
         setIsExternalWalletPayment,
         setCurrentView,
+        setAmount,
     ])
 
     return {
