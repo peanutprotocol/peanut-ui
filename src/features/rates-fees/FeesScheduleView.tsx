@@ -102,11 +102,10 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                 <p className="px-0.5 text-body-xs text-foreground-secondary">{t('notes.cardVisa')}</p>
             </div>
 
-            {/* Crypto (deposits & withdrawals) */}
+            {/* Crypto withdrawals: a deposit fee depends on the network, so it has no flat row */}
             <div className="flex flex-col gap-2">
                 <h2 className="px-0.5 text-label-l text-foreground-primary">{t('sections.crypto')}</h2>
                 <Card className="divide-y divide-dashed divide-border-default px-4">
-                    <DataRow label={t('rows.cryptoDeposits')} value="$0" />
                     <DataRow label="Arbitrum" value="$0" />
                     <DataRow label={t('rows.cryptoL2Withdrawals')} value={t('rows.cryptoL2Quoted')} />
                     {schedule.crypto.networkFeeWithdrawals.map((row) => (
