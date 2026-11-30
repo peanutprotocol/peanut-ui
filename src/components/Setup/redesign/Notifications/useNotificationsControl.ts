@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
-import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
+import { isUntouchedNotificationChoices, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import { useNotifications } from '@/hooks/useNotifications'
 import { type SessionFence, useSessionFence } from '@/hooks/useSessionFence'
@@ -25,9 +25,9 @@ const trackPromptAnswer = (answer: PushPermission) =>
  * for a person who had said yes (Release 171 QA). Push only: the step never writes `marketingPush` or
  * `emailUpdates` (App Store Review Guideline 4.5.4).
  */
-export function useNotificationsControl() {
+export function useNotificationsControl(entryDirection?: number) {
     const { notificationChoices, setNotificationChoices, setIsLoading: setSetupLoading } = useSetupFlowContext()
-    const { handleNext, direction } = useSetupFlow()
+    const { handleNext } = useSetupFlow()
     const { requestPermission, afterPermissionAttempt, permissionState } = useNotifications()
     const [requesting, setRequesting] = useState(false)
     const [saving, setSaving] = useState(false)
@@ -53,12 +53,15 @@ export function useNotificationsControl() {
             })
     }
 
-    // a step reached by Back shows, so the person can still say "Not now"
-    const arrivedForward = useRef(direction !== -1)
+    // A step reached by Back shows, so the person can still say "Not now". The page resolves the arrival, browser
+    // history included; the flow context's own direction is still the previous step's when this step mounts.
+    const arrivedForward = useRef(entryDirection !== -1)
     const skipped = useRef(false)
     useEffect(() => {
         if (permissionState !== 'granted' || !arrivedForward.current || skipped.current) return
         if (requestingRef.current || savingRef.current) return
+        // an earlier "Not now" on this signup stands: the OS grant is not this account's yes
+        if (!isUntouchedNotificationChoices(notificationChoices) && !notificationChoices.push) return
         skipped.current = true
         savingRef.current = true
         const session = captureSession()
