@@ -102,7 +102,9 @@ export const BadgeStatusDrawer = ({ isOpen, onClose, badge }: BadgeStatusDrawerP
                         <div className="pb-4">
                             <ShareButton
                                 title=""
-                                onSuccess={() => captureBadgeShare(REFERRAL_SOURCES.BADGE_UNLOCK, username)}
+                                onSuccess={(channel) =>
+                                    captureBadgeShare(REFERRAL_SOURCES.BADGE_UNLOCK, username, channel)
+                                }
                                 generateText={() =>
                                     Promise.resolve(
                                         getBadgeShareText(badge.code, displayName, shareLink, {

@@ -60,9 +60,9 @@ export function useReceiptReferralAction(
 
     const share = useShareAction({
         url: inviteLink,
-        onSuccess: () => {
-            posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, referralNudgeProps())
-            posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, referralNudgeProps())
+        onSuccess: (channel) => {
+            posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, { ...referralNudgeProps(), channel })
+            posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { ...referralNudgeProps(), channel })
         },
     })
 

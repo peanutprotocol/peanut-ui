@@ -6,11 +6,13 @@ import { useTranslations } from 'next-intl'
 import { useCallback } from 'react'
 import { beginClipboardCopy, copyTextToClipboard } from '@/utils/clipboard.utils'
 import { isNativeBridge } from '@/utils/capacitor'
+import { SHARE_CHANNELS, type ShareChannel } from '@/constants/analytics.consts'
 
 export type ShareActionOptions = {
     title?: string
     text?: string
-    onSuccess?: () => void
+    /** `channel` says how the content left: the share sheet, or only the clipboard. */
+    onSuccess?: (channel: ShareChannel) => void
     onError?: (error: Error) => void
 } & (
     | { url: string; generateUrl?: undefined; generateText?: undefined }
@@ -112,13 +114,13 @@ export function useShareAction({
                 return
             }
 
-            onSuccess?.()
+            onSuccess?.(sharing ? SHARE_CHANNELS.NATIVE_SHARE : SHARE_CHANNELS.COPY_LINK)
         } catch (error) {
             const err = error instanceof Error ? error : new Error(String(error))
             // a cancelled share sheet is still a success when the copy above
             // already landed and toasted — the content is on the clipboard.
             if (err.name === 'AbortError') {
-                if (copied) onSuccess?.()
+                if (copied) onSuccess?.(SHARE_CHANNELS.COPY_LINK)
                 else pendingCopy.cancel()
                 return
             }

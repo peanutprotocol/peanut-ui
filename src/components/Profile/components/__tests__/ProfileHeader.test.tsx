@@ -32,9 +32,10 @@ jest.mock('@/utils/clipboard.utils', () => ({
 // ShareButton's own suite; here only the url + onSuccess wiring is under test.
 jest.mock('@/components/Global/ShareButton', () => ({
     __esModule: true,
-    default: (props: { children?: ReactNode; onSuccess?: () => void }) => {
+    // the share sheet completed: the channel the real hook reports for it
+    default: (props: { children?: ReactNode; onSuccess?: (channel: string) => void }) => {
         mockShareButton(props)
-        return <button onClick={props.onSuccess}>{props.children}</button>
+        return <button onClick={() => props.onSuccess?.('native_share')}>{props.children}</button>
     },
 }))
 jest.mock('@/components/Global/Icons/Icon', () => ({ Icon: () => null }))
@@ -147,10 +148,9 @@ describe('ProfileHeader share pill', () => {
 
         await waitFor(() => expect(mockToast.info).toHaveBeenCalledWith('Link copied'))
         expect(mockCopyToClipboard).toHaveBeenCalledWith(`${ORIGIN}/satoshi`)
-        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.PROFILE_LINK_COPIED, {
-            source: REFERRAL_SOURCES.PROFILE_HEADER,
-            link_type: 'profile',
-        })
+        const copied = { source: REFERRAL_SOURCES.PROFILE_HEADER, link_type: 'profile', channel: 'copy_link' }
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.PROFILE_LINK_COPIED, copied)
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.INVITE_LINK_SHARED, copied)
     })
 
     // A clipboard the browser refused is not a copy: it says so and reports nothing.
@@ -163,6 +163,7 @@ describe('ProfileHeader share pill', () => {
         await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith('Copy failed'))
         expect(mockToast.info).not.toHaveBeenCalled()
         expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.PROFILE_LINK_COPIED, expect.anything())
+        expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.INVITE_LINK_SHARED, expect.anything())
     })
 
     it('shares the profile url from the icon segment, capturing the click only on a successful share', () => {
@@ -173,10 +174,9 @@ describe('ProfileHeader share pill', () => {
 
         fireEvent.click(shareSegment()!)
 
-        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, {
-            source: REFERRAL_SOURCES.PROFILE_HEADER,
-            link_type: 'profile',
-        })
+        const shared = { source: REFERRAL_SOURCES.PROFILE_HEADER, link_type: 'profile', channel: 'native_share' }
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, shared)
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.INVITE_LINK_SHARED, shared)
         // sharing is not copying: the handle segment owns that event
         expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.PROFILE_LINK_COPIED, expect.anything())
     })

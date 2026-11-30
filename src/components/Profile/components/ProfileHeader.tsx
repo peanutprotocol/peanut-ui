@@ -3,7 +3,7 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import ShareButton from '@/components/Global/ShareButton'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { useToast } from '@/components/0_Bruddle/Toast'
-import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
+import { ANALYTICS_EVENTS, REFERRAL_SOURCES, SHARE_CHANNELS, type ShareChannel } from '@/constants/analytics.consts'
 import { copyTextToClipboard } from '@/utils/clipboard.utils'
 import { shareableUrl } from '@/utils/url.utils'
 import posthog from 'posthog-js'
@@ -18,6 +18,11 @@ import { useAuth } from '@/context/authContext'
 import { useVerification } from '@/hooks/useVerification'
 
 const REFERRAL_PILL_PROPS = { source: REFERRAL_SOURCES.PROFILE_HEADER, link_type: 'profile' } as const
+// INVITE_LINK_SHARED beside the pill's own event, so that one event counts every invite share
+const captureProfileShare = (event: string, channel: ShareChannel) => {
+    posthog.capture(event, { ...REFERRAL_PILL_PROPS, channel })
+    posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { ...REFERRAL_PILL_PROPS, channel })
+}
 // Either segment presses the whole pill.
 const PILL_FRAME =
     'flex h-10 max-w-full items-center rounded-full border border-border-default bg-background-default pr-4 pl-6 shadow-4 transition-all duration-instant active:translate-x-1 active:translate-y-1 active:bg-action-primary active:shadow-none'
@@ -75,7 +80,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         }
         toast.info(tGlobal('shareButton.linkCopied'))
         // success only, same as the share segment's REFERRAL_CTA_CLICKED
-        posthog.capture(ANALYTICS_EVENTS.PROFILE_LINK_COPIED, REFERRAL_PILL_PROPS)
+        captureProfileShare(ANALYTICS_EVENTS.PROFILE_LINK_COPIED, SHARE_CHANNELS.COPY_LINK)
     }
 
     // Once per continuous visibility, re-armed when the pill hides: the
@@ -160,9 +165,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                             title=""
                             variant="ghost"
                             showIcon={false}
-                            onSuccess={() =>
-                                posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, REFERRAL_PILL_PROPS)
-                            }
+                            onSuccess={(channel) => captureProfileShare(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, channel)}
                             className="relative ml-4 h-auto w-auto shrink-0 p-0 shadow-none after:absolute after:-inset-3.5"
                         >
                             <span className="sr-only">{tGlobal('shareButton.share')}</span>

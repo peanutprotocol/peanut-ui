@@ -650,13 +650,28 @@ export const REFERRAL_SOURCES = {
     BADGE_DETAIL: 'badge_detail',
     BADGE_UNLOCK: 'badge_unlock',
     QR_PAY_SUCCESS: 'qr_pay_success',
-    // Early-user announcement drawer's share button (utm_content only, no
-    // referral CTA event).
+    // Early-user announcement drawer's share button: INVITE_LINK_SHARED only,
+    // no referral CTA events.
     EARLY_USER_DRAWER: 'early_user_drawer',
     // Pre-existing wire value — the receipt used this as an inline literal
     // before it was registered here. Do not rename.
     TRANSACTION_RECEIPT: 'transaction_receipt',
 } as const
 
+/**
+ * Valid `channel` values on INVITE_LINK_SHARED, REFERRAL_CTA_CLICKED and
+ * PROFILE_LINK_COPIED, and on REFERRAL_CTA_SHOWN when the prompt shows a QR.
+ * Only what the code can know: the web and native share sheets never say
+ * which app the user picked.
+ */
+export const SHARE_CHANNELS = {
+    NATIVE_SHARE: 'native_share',
+    COPY_LINK: 'copy_link',
+    // a scan is never confirmed, so a shown QR rides on REFERRAL_CTA_SHOWN only
+    // and never counts as INVITE_LINK_SHARED
+    QR_SHOWN: 'qr_shown',
+} as const
+
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[keyof typeof ANALYTICS_EVENTS]
+export type ShareChannel = (typeof SHARE_CHANNELS)[keyof typeof SHARE_CHANNELS]
 export type ReferralSource = (typeof REFERRAL_SOURCES)[keyof typeof REFERRAL_SOURCES]

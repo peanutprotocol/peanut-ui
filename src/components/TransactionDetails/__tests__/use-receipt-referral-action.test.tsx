@@ -124,14 +124,14 @@ describe('useReceiptReferralAction', () => {
         expect(mockShare).toHaveBeenCalledTimes(1)
         expect(mockCapture).not.toHaveBeenCalled()
 
-        lastShareOptions?.onSuccess?.()
+        lastShareOptions?.onSuccess?.('copy_link')
         expect(mockCapture).toHaveBeenCalledWith(
             'referral_cta_clicked',
-            expect.objectContaining({ variant: 'drawer_row' })
+            expect.objectContaining({ variant: 'drawer_row', channel: 'copy_link' })
         )
         expect(mockCapture).toHaveBeenCalledWith(
             'invite_link_shared',
-            expect.objectContaining({ variant: 'drawer_row' })
+            expect.objectContaining({ variant: 'drawer_row', channel: 'copy_link' })
         )
     })
 })

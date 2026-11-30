@@ -145,8 +145,29 @@ describe('ShareButton', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Share badge' }))
 
         await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+        // no share sheet in this browser: only the clipboard carried it
+        expect(onSuccess).toHaveBeenCalledWith('copy_link')
         expect(mockToastInfo).toHaveBeenCalledTimes(1)
         expect(mockToastError).not.toHaveBeenCalled()
+    })
+
+    it('reports the native_share channel when the web share sheet completes', async () => {
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: jest.fn().mockResolvedValue(undefined) },
+        })
+        Object.defineProperty(navigator, 'share', { configurable: true, value: jest.fn().mockResolvedValue(undefined) })
+        const onSuccess = jest.fn()
+
+        renderWithIntl(
+            <ShareButton url="https://peanut.me/invite?code=satoshi" onSuccess={onSuccess}>
+                Share invite
+            </ShareButton>
+        )
+        fireEvent.click(screen.getByRole('button', { name: 'Share invite' }))
+
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+        expect(onSuccess).toHaveBeenCalledWith('native_share')
     })
 
     // A cancelled share sheet after a successful copy is still an outcome: the
@@ -178,6 +199,8 @@ describe('ShareButton', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Share badge' }))
 
         await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+        // the sheet was dismissed, so the copy is the only way it left
+        expect(onSuccess).toHaveBeenCalledWith('copy_link')
         expect(onError).not.toHaveBeenCalled()
         expect(mockToastError).not.toHaveBeenCalled()
     })
@@ -301,6 +324,7 @@ describe('ShareButton share sheet', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Share badge' }))
 
         await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+        expect(onSuccess).toHaveBeenCalledWith('native_share')
         expect(mockNativeShare).toHaveBeenCalledWith({ title: '', text: 'Badge share text' })
         expect(mockNativeClipboardWrite).toHaveBeenCalledWith({ string: 'Badge share text' })
     })
@@ -325,7 +349,7 @@ describe('ShareButton share sheet', () => {
         )
         fireEvent.click(screen.getByRole('button', { name: 'Share badge' }))
 
-        await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('copy_link'))
         expect(mockNativeShare).toHaveBeenCalledTimes(1)
         expect(onError).not.toHaveBeenCalled()
         expect(mockToastError).not.toHaveBeenCalled()

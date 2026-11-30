@@ -1,7 +1,8 @@
 'use client'
 import { useState } from 'react'
 import { useAppOrigin } from '@/hooks/useAppOrigin'
-import { REFERRAL_SOURCES } from '@/constants/analytics.consts'
+import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
+import posthog from 'posthog-js'
 import { useTranslations } from 'next-intl'
 import * as Sentry from '@sentry/nextjs'
 import { AskShell } from '@/features/attention/AskShell'
@@ -57,7 +58,18 @@ const EarlyUserDrawer = ({ onDismissed, presentation }: AskSurfaceProps) => {
                 <div data-testid="early-user-content" className="flex w-full flex-col items-center gap-4">
                     <p className="text-body-s text-foreground-secondary">{t('earlyUserModal.description')}</p>
 
-                    <ShareButton url={inviteLink} title={t('earlyUserModal.shareSheetTitle')}>
+                    <ShareButton
+                        url={inviteLink}
+                        title={t('earlyUserModal.shareSheetTitle')}
+                        onSuccess={(channel) =>
+                            posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, {
+                                source: REFERRAL_SOURCES.EARLY_USER_DRAWER,
+                                // without a handle the link carries an empty code that credits nobody
+                                link_type: user?.user.username ? 'invite_code' : 'none',
+                                channel,
+                            })
+                        }
+                    >
                         {t('earlyUserModal.shareCta')}
                     </ShareButton>
                     {/* DocsLink keeps the locale + native behavior; the chrome is LinkButton's. */}

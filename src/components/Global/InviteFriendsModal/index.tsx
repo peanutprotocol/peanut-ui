@@ -4,7 +4,7 @@ import { useAppOrigin } from '@/hooks/useAppOrigin'
 import ActionModal from '@/components/Global/ActionModal'
 import ShareButton from '@/components/Global/ShareButton'
 import { generateInviteCodeLink } from '@/utils/general.utils'
-import { ANALYTICS_EVENTS, MODAL_TYPES, REFERRAL_SOURCES } from '@/constants/analytics.consts'
+import { ANALYTICS_EVENTS, MODAL_TYPES, REFERRAL_SOURCES, SHARE_CHANNELS } from '@/constants/analytics.consts'
 import posthog from 'posthog-js'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useEffect, useRef } from 'react'
@@ -39,6 +39,7 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
                 source: source ?? REFERRAL_SOURCES.INVITE_MODAL,
                 // this modal always shares generateInviteCodeLink's URL
                 link_type: 'invite_code',
+                channel: SHARE_CHANNELS.QR_SHOWN,
             })
         }
     }, [visible, source])
@@ -75,12 +76,14 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
                     <ShareButton
                         url={inviteLink}
                         title={t('inviteFriendsModal.shareSheetTitle')}
-                        onSuccess={() => {
-                            posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { source, link_type: 'invite_code' })
-                            posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, {
+                        onSuccess={(channel) => {
+                            const properties = {
                                 source: source ?? REFERRAL_SOURCES.INVITE_MODAL,
                                 link_type: 'invite_code',
-                            })
+                                channel,
+                            }
+                            posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, properties)
+                            posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, properties)
                         }}
                     >
                         {t('inviteFriendsModal.shareCta')}
