@@ -64,9 +64,8 @@ function SetupLayoutContent({ children }: { children?: React.ReactNode }) {
             .catch(() => {})
     }, [])
 
-    // An invite link keeps the step: it shows the inviter and the offer. An inviter
-    // settled at registration removes it, and fixing the sell-screen country on the first
-    // step after registration rebuilds the list before the person can leave that step.
+    // only an inviter settled at registration removes the invite step. fixing the sell-screen
+    // country on the first step after registration rebuilds the list before the person can leave it.
     useEffect(() => {
         const countrySteps =
             featureScreenIds === null

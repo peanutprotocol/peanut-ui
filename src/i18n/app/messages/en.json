@@ -1438,7 +1438,7 @@
         },
         "iosCopy": {
             "invite": {
-                "offer": "Pay with the card or QR and earn points on your payments. Offer ends {end}."
+                "offer": "Pay with the card or QR and earn points on your payments."
             }
         }
     },

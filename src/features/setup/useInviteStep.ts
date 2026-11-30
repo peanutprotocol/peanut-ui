@@ -11,6 +11,7 @@ import { useStashedInviteCode } from '@/features/setup/useStashedInviteCode'
 import { useSetupFlow } from '@/hooks/useSetupFlow'
 import { invitesApi } from '@/services/invites'
 import { toInviteCode } from '@/utils/invite-code.utils'
+import { readInviteIntent } from '@/utils/invite-stash'
 
 /** The lookup waits this long after the last edit (dev's ValidatedInput default). */
 export const INVITE_CHECK_DEBOUNCE_MS = 750
@@ -24,11 +25,12 @@ export const shouldCheckInviter = (value: string): boolean => toInviteCode(value
  */
 export type InviteStatus = 'default' | 'typing' | 'checking' | 'found' | 'not-found' | 'self' | 'check-failed'
 
+const MISS_STATUSES: readonly InviteStatus[] = ['not-found', 'self', 'check-failed']
+
 /**
  * The optional inviter step (step `invite`), before the account exists. Continue only stores the chosen code in
  * `inviteSelection`; the invite is accepted after the passkey (`settlePendingInviteAttribution` in
  * useSignupPasskey). Skip clears only this choice, never an invite-link or tracked-link stash.
- * An invite link prefills the field with its inviter and checks it at once (referral v3, TASK-25479).
  * Contract: mono _temp/signup-redesign/r2/r9/build/contract/P2.md § 4, § 6, § 9.
  */
 export function useInviteStep() {
@@ -45,7 +47,9 @@ export function useInviteStep() {
     const requestRef = useRef(0)
 
     const ownUsername = toInviteCode(user?.user.username ?? username)
-    const invitedCode = toInviteCode(useStashedInviteCode())
+    const stashedCode = useStashedInviteCode()
+    // only an explicit invite link names the inviter; a tracked creator link keeps the empty, optional step
+    const invitedCode = stashedCode && readInviteIntent() === 'explicit' ? toInviteCode(stashedCode) : ''
     const prefilledRef = useRef(false)
 
     const check = (value: string) => {
@@ -80,18 +84,28 @@ export function useInviteStep() {
         return () => clearTimeout(timerRef.current)
     }, [])
 
-    // the stash is read after mount, so the prefill waits for it; a value already chosen or restored wins
+    // the stash is read after mount, so the prefill waits for it. the link inviter replaces any typed value
+    // because attribution accepts the stashed code, not the field
     useEffect(() => {
-        if (!invitedCode || prefilledRef.current || valueRef.current) return
+        if (!invitedCode || prefilledRef.current) return
         prefilledRef.current = true
+        if (valueRef.current === invitedCode) return
         valueRef.current = invitedCode
+        requestRef.current++
         setDraft(invitedCode)
         setStatus('typing')
         checkRef.current(invitedCode)
     }, [invitedCode])
 
+    const code = toInviteCode(draft)
+    // a link inviter the lookup cannot confirm unlocks the step, so the person is never stuck
+    const locked = !!invitedCode && code === invitedCode && !MISS_STATUSES.includes(status)
+    const lockedRef = useRef(locked)
+    lockedRef.current = locked
+
     const onChange = useCallback(
         (value: string) => {
+            if (lockedRef.current) return
             valueRef.current = value
             requestRef.current++
             setDraft(value)
@@ -106,6 +120,7 @@ export function useInviteStep() {
     )
 
     const onClear = useCallback(() => {
+        if (lockedRef.current) return
         valueRef.current = ''
         requestRef.current++
         setDraft('')
@@ -116,7 +131,6 @@ export function useInviteStep() {
         track('inviter_username_clear', 'tap')
     }, [track, trackError])
 
-    const code = toInviteCode(draft)
     const canContinue = status === 'found' && !isLoading && !!code
 
     const onContinue = async () => {
@@ -127,7 +141,7 @@ export function useInviteStep() {
     }
 
     const onSkip = () => {
-        if (isLoading) return
+        if (isLoading || locked) return
         track('skip', 'tap')
         setInviteSelection('')
         posthog.capture(ANALYTICS_EVENTS.SIGNUP_INVITE_SKIPPED)
@@ -137,7 +151,7 @@ export function useInviteStep() {
     return {
         draft,
         code,
-        invitedCode,
+        locked,
         status,
         missConfirmed: status === 'not-found' && missConfirmed,
         canContinue,

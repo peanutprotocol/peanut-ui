@@ -37,16 +37,14 @@ const ERROR_KEY = { 'not-found': 'notFound', self: 'isSelf', 'check-failed': 'ch
 
 /**
  * 04 Invite (step `invite`): who invited you, before the account exists. Optional: Continue only after the
- * lookup finds the person; Skip works unless the field shows the inviter from the invite link. An invite link
- * prefills the field, names the inviter in the title and, where the offer runs, says the friend's offer
- * (referral v3, TASK-25479). Mock: scaffold screens/04-invite; contract: mono
+ * lookup finds the person; Skip works unless an invite link names the inviter. Mock: scaffold screens/04-invite; contract: mono
  * _temp/signup-redesign/r2/r9/build/contract/P2.md. Behaviour lives in useInviteStep.
  */
 export function InviteScreen(_props: StepComponentProps) {
-    const t = useTranslations('setupRedesign')
-    // ios shows points, not dollars (guess, konrad q4), unless the config says the money line may show there
-    const tAppCopy = useAppTranslations('setupRedesign')
-    const tOffer = REFERRAL_V3_IOS_SHOWS_MONEY ? t : tAppCopy
+    const t = useAppTranslations('setupRedesign')
+    // ios shows points, not dollars (guess, konrad q4), unless the config allows the money line there
+    const tMoney = useTranslations('setupRedesign')
+    const tOffer = REFERRAL_V3_IOS_SHOWS_MONEY ? tMoney : t
     const format = useFormatter()
     const { reducedMotion } = useSetupShell()
     const device = useShellDevice()
@@ -54,28 +52,17 @@ export function InviteScreen(_props: StepComponentProps) {
     const suggestedCountry = setupCountrySuggestion(useSetupCountrySignals())?.country ?? null
     const { track } = useSignupControl()
     const errorId = useId()
-    const {
-        draft,
-        code,
-        invitedCode,
-        status,
-        missConfirmed,
-        canContinue,
-        busy,
-        onChange,
-        onClear,
-        onContinue,
-        onSkip,
-    } = useInviteStep()
+    const { draft, code, locked, status, missConfirmed, canContinue, busy, onChange, onClear, onContinue, onSkip } =
+        useInviteStep()
     const suggestions = useInviterSuggestions(code, missConfirmed)
     const [foundBeat, setFoundBeat] = useState(0)
     const [missBeat, setMissBeat] = useState(0)
 
     const found = status === 'found'
     const missed = MISS.includes(status)
-    const showsInviter = found && !!invitedCode && code === invitedCode
+    const showsInviter = locked && found
     // the residence answered earlier in sign-up comes first; the ip suggestion covers a skipped residence
-    const showsOffer = !!invitedCode && showsReferralOfferLine(residenceCountry || suggestedCountry)
+    const showsOffer = showsInviter && showsReferralOfferLine(residenceCountry || suggestedCountry, new Date())
 
     // Found and miss are events: one beat each time the answer arrives, with its haptic.
     useEffect(() => {
@@ -122,7 +109,7 @@ export function InviteScreen(_props: StepComponentProps) {
                     loading: busy,
                     onClick: () => void onContinue(),
                 },
-                slot: showsInviter ? undefined : (
+                slot: locked ? undefined : (
                     <LinkButton onClick={onSkip} disabled={busy}>
                         {t('common.skip')}
                     </LinkButton>
@@ -153,6 +140,7 @@ export function InviteScreen(_props: StepComponentProps) {
                 missBeat={missBeat}
                 foundBeat={foundBeat}
                 reducedMotion={reducedMotion}
+                readOnly={locked}
                 onChange={onChange}
                 onClear={onClear}
                 // as the Continue button: only while it is on (review R2-10)

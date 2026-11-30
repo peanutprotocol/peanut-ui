@@ -896,7 +896,7 @@
         },
         "iosCopy": {
             "invite": {
-                "offer": "Pagá con la tarjeta o con QR y ganá puntos con tus pagos. Oferta válida hasta el {end}."
+                "offer": "Pagá con la tarjeta o con QR y ganá puntos con tus pagos."
             }
         }
     },

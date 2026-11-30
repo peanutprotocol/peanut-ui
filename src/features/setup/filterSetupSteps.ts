@@ -33,11 +33,7 @@ export function filterSetupStepsForCountry(
     return steps.filter((step) => !SETUP_FEATURE_SCREENS.includes(step.screenId) || selected.includes(step.screenId))
 }
 
-/**
- * Every sign-up keeps the invite step, an invited one too: it shows the inviter from the
- * invite link and the friend's offer (referral v3, TASK-25479). Only an inviter already on
- * the account removes it.
- */
+// an invited sign-up keeps the step to confirm the inviter and see the offer (TASK-25479)
 export function filterSetupStepsForInvite(steps: ISetupStep[], inviterOnAccount: boolean) {
     return inviterOnAccount ? steps.filter((step) => step.screenId !== 'invite') : steps
 }

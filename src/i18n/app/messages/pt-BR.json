@@ -1438,7 +1438,7 @@
         },
         "iosCopy": {
             "invite": {
-                "offer": "Pague com o cartão ou com QR e ganhe pontos nos seus pagamentos. Oferta válida até {end}."
+                "offer": "Pague com o cartão ou com QR e ganhe pontos nos seus pagamentos."
             }
         }
     },

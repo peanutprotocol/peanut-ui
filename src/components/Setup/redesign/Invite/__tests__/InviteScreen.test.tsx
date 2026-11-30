@@ -16,6 +16,7 @@ import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFl
 import { EInviteType } from '@/services/services.types'
 import { disableDemoMode, isDemoMode } from '@/utils/demo'
 import { readInviteCode, stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
+import { settlePendingInviteAttribution } from '@/services/pending-invite-attribution'
 import {
     controlsOf,
     eventsOf,
@@ -69,6 +70,17 @@ jest.mock('posthog-js', () => ({
     },
 }))
 let mockIOSNative = false
+// undefined keeps the config's value; one test turns the stop switch on
+let mockOfferStopped: boolean | undefined
+jest.mock('@/constants/referral-v3.consts', () => {
+    const actual = jest.requireActual('@/constants/referral-v3.consts')
+    return {
+        ...actual,
+        get REFERRAL_V3_OFFER_STOPPED() {
+            return mockOfferStopped ?? actual.REFERRAL_V3_OFFER_STOPPED
+        },
+    }
+})
 jest.mock('@/utils/native-platform', () => {
     const actual = jest.requireActual('@/utils/native-platform')
     return {
@@ -177,6 +189,7 @@ beforeEach(() => {
     disableDemoMode()
     mockIsLoading = false
     mockIOSNative = false
+    mockOfferStopped = undefined
     for (const key of Object.keys(mockFlags)) delete mockFlags[key]
     mockValidateInviter.mockResolvedValue(FOUND)
     mockApiFetch.mockResolvedValue(suggestAnswer(200, { suggestions: [] }))
@@ -479,10 +492,10 @@ describe('04 Invite: Continue and Skip', () => {
         expect(mockAcceptInvite).not.toHaveBeenCalled()
     })
 
-    it('P2-27 Skip never clears an invite-link stash or a tracked-link stash', async () => {
+    it('P2-27 Skip never clears a tracked-link stash; an invite link shows no Skip (TASK-25479)', async () => {
         stashInvite('bob', EInviteType.PAYMENT_LINK)
         const first = renderInvite()
-        await tap(skip())
+        expect(within(footer()).queryByRole('button', { name: k('common.skip') })).toBeNull()
         expect(readInviteCode()).toBe('bob')
         first.unmount()
 
@@ -694,19 +707,24 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
     }
     const offer = (locale: TestLocale = 'en') =>
         k('invite.offer', { spend: 100, reward: 10, end: rawEnd[locale] }, locale)
+    const title = () => screen.getByRole('heading', { level: 1 })
+
+    beforeEach(() => {
+        // inside the offer window, in local time
+        jest.setSystemTime(new Date(2026, 11, 15, 12))
+    })
 
     it.each(['en', 'es-AR'] as const)(
-        '(%s) prefills the inviter from the invite link, shows it found and offers one tap on Continue',
+        '(%s) an invite link prefills the inviter read-only, found, with no Skip and one tap on Continue',
         async (locale) => {
             stashInvite('Mike', EInviteType.DIRECT)
             renderInvite({ residence: 'AR', locale })
             await advance(0)
             expect(field(locale)).toHaveValue('mike')
+            expect(field(locale)).toHaveAttribute('readonly')
             expect(mockValidateInviter.mock.calls).toEqual([['mike']])
             expect(setupState()).toBe('found')
-            expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-                loose(k('invite.titleInvited', { name: 'mike' }, locale))
-            )
+            expect(title()).toHaveTextContent(loose(k('invite.titleInvited', { name: 'mike' }, locale)))
             expect(screen.getByText(loose(offer(locale)))).toBeInTheDocument()
             expect(screen.queryByText(loose(k('invite.desc', {}, locale)))).not.toBeInTheDocument()
             expect(within(footer()).queryByRole('button', { name: k('common.skip', {}, locale) })).toBeNull()
@@ -716,7 +734,55 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         }
     )
 
-    it('says the offer in dollars with the amounts from the config', async () => {
+    it('Continue confirms the link inviter: the field cannot change it, and attribution accepts it', async () => {
+        mockAcceptInvite.mockResolvedValue({
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            claims: [],
+        })
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        fireEvent.change(field(), { target: { value: 'alice' } })
+        await advance(750)
+        expect(field()).toHaveValue('mike')
+        expect(mockValidateInviter.mock.calls).toEqual([['mike']])
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('mike')
+        await act(async () => {
+            await settlePendingInviteAttribution('u1', 'registration')
+        })
+        expect(mockAcceptInvite).toHaveBeenCalledTimes(1)
+        expect(mockAcceptInvite).toHaveBeenCalledWith('mike', EInviteType.DIRECT)
+    })
+
+    it('a link inviter the lookup cannot find unlocks the field and brings Skip back, with no offer', async () => {
+        mockValidateInviter.mockResolvedValue(NOT_FOUND)
+        stashInvite('ghost', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('not-found')
+        expect(field()).not.toHaveAttribute('readonly')
+        expect(skip()).toBeInTheDocument()
+        expect(title()).toHaveTextContent(loose(k('invite.title')))
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+    })
+
+    it('shows the offer line only once the inviter is found', async () => {
+        const answer = deferred<typeof FOUND>()
+        mockValidateInviter.mockReturnValue(answer.promise)
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('checking')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        await act(async () => answer.resolve(FOUND))
+        await advance(0)
+        expect(screen.getByText(loose(offer()))).toBeInTheDocument()
+    })
+
+    it('says the offer in dollars with the amounts and end date from the config', async () => {
         stashInvite('mike', EInviteType.DIRECT)
         renderInvite({ residence: 'BR' })
         await advance(0)
@@ -726,14 +792,14 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
     })
 
     it.each(['en', 'es-419', 'es-AR', 'pt-BR'] as const)(
-        '(%s) on iOS says points for the person’s own card or QR payments, never dollars or friends',
+        '(%s) on iOS says points for the person’s own card or QR payments, with no dollars, friends or end date',
         async (locale) => {
             mockIOSNative = true
             stashInvite('mike', EInviteType.DIRECT)
             renderInvite({ residence: 'AR', locale })
             await advance(0)
-            const line = screen.getByText(loose(k('iosCopy.invite.offer', { end: rawEnd[locale] }, locale)))
-            expect(line.textContent).not.toMatch(/\$|amig|friend/i)
+            const line = screen.getByText(loose(k('iosCopy.invite.offer', {}, locale)))
+            expect(line.textContent).not.toMatch(/\$|amig|friend|enero|janeiro|january/i)
             expect(screen.queryByText(loose(offer(locale)))).not.toBeInTheDocument()
         }
     )
@@ -747,22 +813,51 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
     })
 
+    it('hides the offer line when the stop switch is on', async () => {
+        mockOfferStopped = true
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('found')
+        expect(title()).toHaveTextContent(loose(k('invite.titleInvited', { name: 'mike' })))
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
+    })
+
+    it('hides the offer line after the offer ends', async () => {
+        jest.setSystemTime(new Date(2027, 0, 8, 9))
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('found')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+    })
+
+    it('a tracked creator link keeps today’s step: empty, editable, Skip, usual title and no offer', async () => {
+        stashAcquisitionInvite('creator')
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(field()).toHaveValue('')
+        expect(field()).not.toHaveAttribute('readonly')
+        expect(mockValidateInviter).not.toHaveBeenCalled()
+        expect(title()).toHaveTextContent(loose(k('invite.title')))
+        expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
+        expect(skip()).toBeInTheDocument()
+        await typeAndSettle('mike')
+        expect(setupState()).toBe('found')
+        expect(title()).toHaveTextContent(loose(k('invite.title')))
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+    })
+
     it('a sign-up without an invite keeps the usual title, line and Skip, with no offer', async () => {
         renderInvite({ residence: 'AR' })
         await advance(0)
         expect(field()).toHaveValue('')
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(loose(k('invite.title')))
+        expect(title()).toHaveTextContent(loose(k('invite.title')))
         expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
         expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
         expect(skip()).toBeInTheDocument()
-    })
-
-    it('a changed inviter brings Skip and the usual title back', async () => {
-        stashInvite('mike', EInviteType.DIRECT)
-        renderInvite({ residence: 'AR' })
-        await advance(0)
-        await typeAndSettle('alice')
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(loose(k('invite.title')))
-        expect(skip()).toBeInTheDocument()
+        await typeAndSettle('mike')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
     })
 })
