@@ -63,6 +63,19 @@ describe('statusWord: the table "a method or an account" of design.md', () => {
         )
     })
 
+    it('reads the Bridge postal code refusal as Action needed: the user corrects it without support', () => {
+        const postal = { reason: 'invalid_bank_postal_code', action: 'contact-support' }
+        expect(statusWord(entry('refused', postal))).toBe('action_needed')
+        expect(statusWord(entry('refused', { ...postal, provider: 'bridge' }))).toBe('action_needed')
+        // only Bridge sends the reason; another provider's refusal stays a refusal
+        expect(statusWord(entry('refused', { ...postal, provider: 'manteca' }))).toBe('not_approved')
+        // any other refusal still reads Not approved
+        expect(statusWord(entry('refused', { reason: 'submission_failed', action: 'contact-support' }))).toBe(
+            'not_approved'
+        )
+        expect(statusWord(entry('refused', { reason: 'provider_rejected', provider: 'bridge' }))).toBe('not_approved')
+    })
+
     it('has no word without an answer: no entry, pending, or a state a newer API added', () => {
         expect(statusWord(undefined)).toBeNull()
         expect(statusWord(entry('pending'))).toBeNull()

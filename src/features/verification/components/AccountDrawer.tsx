@@ -37,6 +37,7 @@ export function AccountDrawer({
     word,
     providerId,
     addressStep,
+    postalStep = false,
     onStep,
     onOtherWays,
     onContactSupport,
@@ -48,6 +49,8 @@ export function AccountDrawer({
     providerId: ProviderId
     /** the step is the proof of address */
     addressStep: boolean
+    /** the step is the Bridge postal code correction */
+    postalStep?: boolean
     onStep: () => void
     onOtherWays: () => void
     onContactSupport: () => void
@@ -59,7 +62,11 @@ export function AccountDrawer({
     const body = {
         getting_ready: `${t('settingUp')} ${t('nothingToDo')}`,
         under_review: `${t('reviewing')} ${t('nothingToDo')}`,
-        action_needed: addressStep ? t('proofOfAddressBody') : null,
+        action_needed: addressStep
+            ? t('proofOfAddressBody')
+            : postalStep
+              ? tRoot('identity.reasons.invalid_bank_postal_code')
+              : null,
         not_approved: t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
         closed: null,
@@ -82,7 +89,11 @@ export function AccountDrawer({
                     {word === 'action_needed' ? (
                         <>
                             <Button variant="primary" className="w-full" onClick={onStep}>
-                                {addressStep ? tRoot('kyc.supplement.proofOfAddressCta') : t('stepCta')}
+                                {addressStep
+                                    ? tRoot('kyc.supplement.proofOfAddressCta')
+                                    : postalStep
+                                      ? tRoot('depositAccounts.postalCorrection.title')
+                                      : t('stepCta')}
                             </Button>
                             <div className="mt-2 flex justify-center">
                                 <LinkButton onClick={onClose}>{t('notNow')}</LinkButton>

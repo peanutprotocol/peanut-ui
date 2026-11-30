@@ -4,6 +4,7 @@
 // Dependency-free like registry.ts (Playwright loads it).
 
 import type { Fixture } from './types'
+import type { FeatureReportEntry } from '@/types/capabilities'
 
 // A slice of the 858 Peanut job codes (one list for Rain and Bridge): enough to search and to show the popular list.
 const OCCUPATIONS = [
@@ -73,6 +74,15 @@ const SOURCES = [
     'savings',
     'someone_elses_funds',
 ]
+
+/** A Bridge account refused over the postal code of the verified address (api resolver, `INVALID_BRIDGE_POSTAL_CODE`). */
+const BANK_POSTAL_REFUSED: FeatureReportEntry = {
+    state: 'refused',
+    reason: 'invalid_bank_postal_code',
+    action: 'contact-support',
+    provider: 'bridge',
+}
+const LOCAL_NOT_HERE: FeatureReportEntry = { state: 'refused', reason: 'local_residence_unsupported', offered: false }
 
 const ADD_BANK_MONEY = {
     id: 'money',
@@ -513,9 +523,10 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         route: '/home',
         geoCountry: 'PY',
         balance: '0',
-        about: 'A verified Paraguayan user is directed to support to correct their bank account postal code.',
+        about: 'A verified Paraguayan user whose Bridge bank setup failed on the postal code: every bank account reads Action needed, and Add money opens "Correct postal code".',
         responses: {
             'GET /card': { isEligible: false, geoProhibited: true },
+            'GET /users/deposit-accounts': { depositAccounts: [], claimable: [], accountLimit: 2 },
             'GET /users/me': {
                 user: {
                     badges: [],
@@ -524,7 +535,14 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                     firstPaymentAt: null,
                     activationCelebratedAt: '2026-09-01T00:00:00Z',
                 },
+                residence: {
+                    verified: { country: 'PY', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
                 identityVerification: { oneShot: true, status: 'verified' },
+                // the bank declared at signup: the checklist's Add money row names the USD account
+                signupIntents: { qr: true, local: false, bank: true, card: false },
                 capabilities: {
                     rails: [
                         {
@@ -539,10 +557,30 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                                 code: 'invalid_bank_postal_code',
                                 userMessage: 'The bank postal code needs correction.',
                             },
+                            blockingActions: ['contact-support'],
                         },
                     ],
-                    nextActions: [],
+                    nextActions: [{ key: 'contact-support', kind: 'contact-support', purpose: 'submission-failed' }],
                     restrictions: [],
+                    // the API's report for a Bridge customer whose submission failed on the postal code: every
+                    // Bridge account refused for it, with the support action the rail carries
+                    features: {
+                        qr: { state: 'on' },
+                        local: {
+                            ...LOCAL_NOT_HERE,
+                            accounts: { ARS: LOCAL_NOT_HERE, BRL: LOCAL_NOT_HERE },
+                        },
+                        bank: {
+                            ...BANK_POSTAL_REFUSED,
+                            accounts: {
+                                USD: BANK_POSTAL_REFUSED,
+                                EUR: BANK_POSTAL_REFUSED,
+                                GBP: BANK_POSTAL_REFUSED,
+                                MXN: BANK_POSTAL_REFUSED,
+                            },
+                        },
+                        card: { state: 'refused', reason: 'geo-blocked', offered: false },
+                    },
                 },
             },
         },

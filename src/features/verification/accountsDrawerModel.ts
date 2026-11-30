@@ -8,6 +8,7 @@ import {
 import {
     accountEntry,
     heldAccountWord,
+    isBankPostalCodeStep,
     offeredStatusWord,
     routeWord,
     type StatusWord,
@@ -36,6 +37,8 @@ export interface AccountRow {
     link?: AccountLink
     /** the step is the proof of address (its own label and sentence) */
     addressStep?: boolean
+    /** the step is the Bridge postal code correction (its own label and sentence) */
+    postalStep?: boolean
 }
 
 export interface AccountsDrawerModel {
@@ -83,8 +86,16 @@ function entryOf(report: FeatureReport, currency: string): FeatureReportEntry {
 }
 
 /** The step's link where the word asks for one. */
-function stepLink(word: StatusWord, entry: FeatureReportEntry): Pick<AccountRow, 'link' | 'addressStep'> {
-    if (word === 'action_needed') return { link: 'step', addressStep: entry.action === RESIDENCE_ADDRESS_ACTION_KEY }
+function stepLink(
+    word: StatusWord,
+    entry: FeatureReportEntry
+): Pick<AccountRow, 'link' | 'addressStep' | 'postalStep'> {
+    if (word === 'action_needed')
+        return {
+            link: 'step',
+            addressStep: entry.action === RESIDENCE_ADDRESS_ACTION_KEY,
+            ...(isBankPostalCodeStep(entry) && { postalStep: true }),
+        }
     // a closed account, like a refused one, reopens only through support
     if (word === 'not_approved' || word === 'closed') return { link: 'support' }
     return {}

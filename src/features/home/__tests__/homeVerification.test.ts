@@ -23,6 +23,8 @@ const IN_REVIEW: FeatureReportEntry = { state: 'setting_up', inReview: true }
 const REFUSED: FeatureReportEntry = { state: 'refused', reason: 'provider_rejected' }
 const ADDRESS: FeatureReportEntry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 const NOT_HERE: FeatureReportEntry = { state: 'refused', reason: 'local_residence_unsupported', offered: false }
+/** Bridge could not use the postal code: the user corrects it in the app. */
+const POSTAL: FeatureReportEntry = { state: 'refused', reason: 'invalid_bank_postal_code', action: 'contact-support' }
 
 /** A report for one residence: the local transfers, the bank currencies and the card. */
 function report(input: {
@@ -151,6 +153,14 @@ describe('the Add money row during onboarding (spec 6.1)', () => {
             word: 'getting_ready',
         })
     })
+    test("the Bridge postal code: Action needed, and the row is the correction's button", () => {
+        expect(row(report({ bank: { USD: POSTAL, EUR: POSTAL } }))).toEqual({
+            kind: 'account',
+            account: { currency: 'USD', transfer: false },
+            word: 'action_needed',
+            postalStep: true,
+        })
+    })
     test('before the ID check the row is the default line', () => {
         expect(row(report({ bank: { USD: ADDRESS } }), BANK, false)).toEqual({ kind: 'default' })
     })
@@ -204,6 +214,16 @@ describe('the Activity rows after onboarding (spec 6.2 rule 1)', () => {
         })
         expect(rows).toEqual([])
     })
+    test('the Bridge postal code keeps its row: no card after onboarding offers the correction', () => {
+        const rows = activityStatusRows({
+            report: report({ bank: { USD: POSTAL, EUR: POSTAL } }),
+            identityVerified: true,
+        })
+        expect(rows).toEqual([
+            { kind: 'account', account: { currency: 'USD', transfer: false }, word: 'action_needed' },
+            { kind: 'account', account: { currency: 'EUR', transfer: false }, word: 'action_needed' },
+        ])
+    })
     test('the other bank currencies stay in the Accounts drawer', () => {
         const rows = activityStatusRows({ report: report({ bank: { GBP: IN_REVIEW } }), identityVerified: true })
         expect(rows).toEqual([])
@@ -228,6 +248,12 @@ describe('the one card after onboarding (spec 6.2 rule 2)', () => {
             account: { currency: 'EUR', transfer: false },
             addressStep: false,
         })
+    })
+    test('the Bridge postal code is no document task: the card names the account that has one', () => {
+        expect(
+            accountStepCard({ report: report({ bank: { USD: POSTAL, EUR: ADDRESS } }), identityVerified: true })
+        ).toEqual({ account: { currency: 'EUR', transfer: false }, addressStep: true })
+        expect(accountStepCard({ report: report({ bank: { USD: POSTAL } }), identityVerified: true })).toBeNull()
     })
     test('no card while an account works', () => {
         const r = report({ local: { ARS: ON }, bank: { EUR: ADDRESS } })

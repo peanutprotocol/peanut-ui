@@ -43,6 +43,8 @@ interface ChecklistItem {
     /** done and still tappable: the ID check opens its status, which names any follow-up a feature asks for */
     opensWhenDone?: boolean
     onTap?: () => void
+    /** replaces `checklist-<id>` where the row is one named step's button */
+    testId?: string
 }
 
 /** card or QR open: the row draws what the user said at signup they would pay with (older accounts never said) */
@@ -209,6 +211,8 @@ const GettingStartedChecklist = ({
                           ? t('addMoneyStandingAccounts')
                           : t('addMoneyRoutes'),
                 done: addMoneyDone,
+                // the Bridge postal correction keeps the test id of the card that offered it before (Screen Library)
+                ...(accountNeedsAction && addMoney.postalStep && { testId: 'home-correct-bank-postal-code' }),
                 // a request opens its step; every other state opens Add money
                 onTap: tap('add-money', () =>
                     addMoney.kind === 'account' && accountNeedsAction
@@ -322,7 +326,7 @@ const GettingStartedChecklist = ({
                     return (
                         <ListItem
                             key={item.id}
-                            data-testid={`checklist-${item.id}`}
+                            data-testid={item.testId ?? `checklist-${item.id}`}
                             leading={<IconBubble {...item.bubble} size="s" />}
                             title={item.label}
                             truncate

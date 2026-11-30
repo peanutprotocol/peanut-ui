@@ -34,3 +34,26 @@ it('a closed account reads Closed and offers Contact support', () => {
     fireEvent.click(screen.getByRole('button', { name: messages.common.contactSupport }))
     expect(onContactSupport).toHaveBeenCalled()
 })
+
+it('the Bridge postal code reads Action needed, says why, and its button is the correction', () => {
+    const onStep = jest.fn()
+    renderWithIntl(
+        <AccountDrawer
+            open
+            onClose={jest.fn()}
+            title="USD account"
+            word="action_needed"
+            providerId="bridge"
+            addressStep={false}
+            postalStep
+            onStep={onStep}
+            onOtherWays={jest.fn()}
+            onContactSupport={jest.fn()}
+        />
+    )
+    const drawer = screen.getByTestId('verification-account-drawer')
+    expect(drawer).toHaveTextContent(messages.kyc.actionNeeded)
+    expect(drawer).toHaveTextContent(messages.identity.reasons.invalid_bank_postal_code)
+    fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.postalCorrection.title }))
+    expect(onStep).toHaveBeenCalled()
+})

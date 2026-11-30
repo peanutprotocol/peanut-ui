@@ -1,5 +1,5 @@
 import { MAIN_BANK_CURRENCIES, OTHER_BANK_CURRENCIES, TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
-import { accountEntry, offeredStatusWord, type StatusWord } from '@/features/kyc-features/report'
+import { accountEntry, isBankPostalCodeStep, offeredStatusWord, type StatusWord } from '@/features/kyc-features/report'
 import { idCheckLeftPartWay } from '@/features/kyc-features/reportFields'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import type { FeatureReport, IdentityVerification, NextAction, SignupIntents } from '@/types/capabilities'
@@ -62,6 +62,8 @@ export interface HomeAccount {
 
 interface AccountWord extends HomeAccount {
     word: StatusWord
+    /** the account's step is the Bridge postal code correction */
+    postalStep?: true
 }
 
 const isTransfer = (currency: string) => (TRANSFER_CURRENCIES as readonly string[]).includes(currency)
@@ -69,8 +71,10 @@ const BANK_CURRENCIES: readonly string[] = [...MAIN_BANK_CURRENCIES, ...OTHER_BA
 
 function wordOf(report: FeatureReport, currency: string): AccountWord | null {
     const transfer = isTransfer(currency)
-    const word = offeredStatusWord(accountEntry(report, transfer ? 'local' : 'bank', currency))
-    return word ? { currency, transfer, word } : null
+    const entry = accountEntry(report, transfer ? 'local' : 'bank', currency)
+    const word = offeredStatusWord(entry)
+    if (!word) return null
+    return isBankPostalCodeStep(entry) ? { currency, transfer, word, postalStep: true } : { currency, transfer, word }
 }
 
 const present = <T>(items: (T | null)[]): T[] => items.filter((item): item is T => item !== null)
@@ -106,7 +110,13 @@ const ADD_MONEY_ORDER: readonly Exclude<StatusWord, 'available'>[] = [
 /** The "Add money" row: today's line, or one declared account and its word. */
 export type AddMoneyRow =
     | { kind: 'default' }
-    | { kind: 'account'; account: HomeAccount; word: Exclude<StatusWord, 'available'> }
+    | {
+          kind: 'account'
+          account: HomeAccount
+          word: Exclude<StatusWord, 'available'>
+          /** the step is the Bridge postal code correction: the row is its button (`home-correct-bank-postal-code`) */
+          postalStep?: true
+      }
 
 /**
  * The "Add money" row during onboarding (spec 6.1). Before the ID check it is today's line: the
@@ -124,7 +134,13 @@ export function addMoneyRow(input: {
     if (declared.some((account) => account.word === 'available')) return { kind: 'default' }
     for (const word of ADD_MONEY_ORDER) {
         const hit = declared.find((account) => account.word === word)
-        if (hit) return { kind: 'account', account: { currency: hit.currency, transfer: hit.transfer }, word }
+        if (hit)
+            return {
+                kind: 'account',
+                account: { currency: hit.currency, transfer: hit.transfer },
+                word,
+                ...(hit.postalStep && { postalStep: true }),
+            }
     }
     return { kind: 'default' }
 }
@@ -143,9 +159,16 @@ export function firstPaymentCardWord(input: {
     return word === 'under_review' || word === 'not_approved' ? word : null
 }
 
-/** One Activity row after onboarding: an account or the card that waits or was refused (spec 6.2 rule 1). */
+/**
+ * One Activity row after onboarding: an account or the card that waits or was refused (spec 6.2 rule 1),
+ * or an account whose step no Home card offers (the Bridge postal code).
+ */
 export type ActivityStatusRow =
-    | { kind: 'account'; account: HomeAccount; word: 'getting_ready' | 'under_review' | 'not_approved' }
+    | {
+          kind: 'account'
+          account: HomeAccount
+          word: 'getting_ready' | 'under_review' | 'not_approved' | 'action_needed'
+      }
     | { kind: 'card'; word: 'getting_ready' | 'under_review' | 'not_approved' }
 
 const isWaitOrRefusal = (word: StatusWord | null): word is 'getting_ready' | 'under_review' | 'not_approved' =>
@@ -161,17 +184,13 @@ export function activityStatusRows(input: { report: FeatureReport; identityVerif
     if (!input.identityVerified) return []
     const accounts = present(
         [...TRANSFER_CURRENCIES, ...MAIN_BANK_CURRENCIES].map((currency) => wordOf(input.report, currency))
-    ).flatMap((account): ActivityStatusRow[] =>
-        isWaitOrRefusal(account.word)
-            ? [
-                  {
-                      kind: 'account',
-                      account: { currency: account.currency, transfer: account.transfer },
-                      word: account.word,
-                  },
-              ]
-            : []
-    )
+    ).flatMap((account): ActivityStatusRow[] => {
+        // Home's card after onboarding is a due task's, and the postal correction is no task: the row keeps
+        // the account on Home, and its drawer offers "Correct postal code"
+        const word = isWaitOrRefusal(account.word) ? account.word : account.postalStep ? 'action_needed' : null
+        if (!word) return []
+        return [{ kind: 'account', account: { currency: account.currency, transfer: account.transfer }, word }]
+    })
     const cardWord = offeredStatusWord(input.report.card)
     return isWaitOrRefusal(cardWord) ? [...accounts, { kind: 'card', word: cardWord }] : accounts
 }
@@ -199,7 +218,8 @@ export function accountStepCard(input: { report: FeatureReport; identityVerified
     if (!identityVerified || anyAccountWorks(report)) return null
     for (const currency of [...TRANSFER_CURRENCIES, ...BANK_CURRENCIES]) {
         const account = wordOf(report, currency)
-        if (account?.word !== 'action_needed') continue
+        // the card opens a document task; the postal correction keeps its Activity row instead
+        if (account?.word !== 'action_needed' || account.postalStep) continue
         const entry = accountEntry(report, account.transfer ? 'local' : 'bank', currency)
         return {
             account: { currency, transfer: account.transfer },

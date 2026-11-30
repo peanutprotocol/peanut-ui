@@ -168,6 +168,23 @@ export function isOffered(entry: FeatureReportEntry): boolean {
     return entry.offered ?? !(entry.state === 'refused' && isLocalResidenceRefusal(entry.reason))
 }
 
+/** Bridge could not use the postal code of the verified address (api resolver, `INVALID_BRIDGE_POSTAL_CODE`). */
+const BANK_POSTAL_CODE_REASON = 'invalid_bank_postal_code'
+
+/**
+ * A bank account Bridge refused over the postal code of the verified address. The user corrects the
+ * code without support (`BridgePostalCorrectionModal`, reached through the account's deposit gate), so
+ * the account is a step to take, not a refusal. Only Bridge sends this reason; an entry that names
+ * another provider is not this step. An older API names no provider: the bank accounts are Bridge's.
+ */
+export function isBankPostalCodeStep(entry: FeatureReportEntry | undefined): boolean {
+    return (
+        entry?.state === 'refused' &&
+        entry.reason === BANK_POSTAL_CODE_REASON &&
+        (entry.provider ?? 'bridge') === 'bridge'
+    )
+}
+
 /** A `setting_up` entry a provider or the address review is reviewing. Absent on an older API: not in review. */
 export function isInReview(entry: FeatureReportEntry): boolean {
     return entry.state === 'setting_up' && entry.inReview === true
@@ -195,7 +212,9 @@ export type StatusWord = (typeof STATUS_WORDS)[number]
  * state a newer API added). An entry not offered where the user lives reads Not available
  * ({@link isOffered}); Verification and its drawers leave that row out, and a list that keeps every
  * account or method shows it. An entry the identity check holds (`action: 'verify'`) is not set up
- * yet: the "after the ID check" drawer says why, so it never reads "Action needed".
+ * yet: the "after the ID check" drawer says why, so it never reads "Action needed". A refusal the user
+ * repairs alone, the Bridge postal code ({@link isBankPostalCodeStep}), reads "Action needed": its
+ * link names the step ("Correct postal code"), as every other step's does.
  */
 export function statusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
     if (!entry) return null
@@ -208,7 +227,7 @@ export function statusWord(entry: FeatureReportEntry | undefined): StatusWord | 
         case 'action_required':
             return entry.action === VERIFY_ACTION ? 'not_set_up' : 'action_needed'
         case 'refused':
-            return 'not_approved'
+            return isBankPostalCodeStep(entry) ? 'action_needed' : 'not_approved'
         case 'ready':
             return 'not_set_up'
         default:

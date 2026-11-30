@@ -148,6 +148,22 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(m.otherWays).toBe(false)
     })
 
+    it('the Bridge postal code: Action needed with its own step, and no other ways to add money', () => {
+        const postal = e('refused', { reason: 'invalid_bank_postal_code', action: 'contact-support' })
+        const m = model({ report: report({ USD: postal, EUR: postal, GBP: postal, MXN: postal }) })
+        expect(m.word).toBe('action_needed')
+        expect(m.mine.find((row) => row.currency === 'USD')).toEqual({
+            corridor: 'ACH_US',
+            currency: 'USD',
+            word: 'action_needed',
+            link: 'step',
+            addressStep: false,
+            postalStep: true,
+        })
+        expect(m.other.filter((row) => row.postalStep).map((row) => row.currency)).toEqual(['GBP', 'MXN'])
+        expect(m.otherWays).toBe(false)
+    })
+
     it('a held account the provider still asks about keeps its step', () => {
         const m = model({
             report: report({ EUR: ADDRESS }),

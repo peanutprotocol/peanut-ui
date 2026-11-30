@@ -10,6 +10,7 @@ import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
 import {
     accountEntry,
     heldAccountWord,
+    isBankPostalCodeStep,
     offeredStatusWord,
     UNKNOWN_REPORT,
     type StatusWord,
@@ -176,6 +177,7 @@ function VerificationDrawers() {
                         word={word}
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
+                        postalStep={isBankPostalCodeStep(entry)}
                         onStep={() => step(subject)}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() =>

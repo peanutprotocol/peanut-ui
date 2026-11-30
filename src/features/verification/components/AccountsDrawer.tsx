@@ -56,7 +56,8 @@ export function AccountsDrawer({
             case 'hub':
                 return tRoot('depositAccounts.list.badgeSetUp')
             case 'step':
-                return row.addressStep ? tRoot('kyc.supplement.proofOfAddressCta') : t('stepCta')
+                if (row.addressStep) return tRoot('kyc.supplement.proofOfAddressCta')
+                return row.postalStep ? tRoot('depositAccounts.postalCorrection.title') : t('stepCta')
             case 'support':
             case 'ask-support':
                 return tCommon('contactSupport')
