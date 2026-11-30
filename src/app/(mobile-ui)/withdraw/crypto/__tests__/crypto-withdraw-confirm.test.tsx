@@ -1316,7 +1316,8 @@ describe('crypto withdraw — a lost answer is read back, never sent again (TASK
                 'This payment did not go through, and no money left your wallet. You can try again.'
             )
         )
-        expect(mockStepperGoTo).toHaveBeenLastCalledWith('review')
+        // the review of this charge stays, with Confirm back on
+        expect(mockStepperGoTo).not.toHaveBeenCalled()
         expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
         expect(screen.getByTestId('confirm-processing')).toHaveTextContent('false')
     })
@@ -1339,6 +1340,139 @@ describe('crypto withdraw — a lost answer is read back, never sent again (TASK
 
         // No spend happened on attempt 1, so attempt 2 legitimately broadcasts.
         expect(mockSendMoney).toHaveBeenCalledTimes(2)
+    })
+})
+
+/*
+ * Release 171 review (ui-money#3): a withdrawal to an address ended in flight
+ * (marker kept). On a later visit the flow had no withdrawData on the amount
+ * step, so Continue created a new charge; the review then resumed the old
+ * withdrawal's recovery, which swapped the old charge in under the new amount.
+ */
+describe('crypto withdraw — a revisit while an earlier withdrawal to the address is pending', () => {
+    const OP = { userOpHash: `0x${'cd'.repeat(32)}`, nonce: '3' }
+    const MARKER_KEY = `peanut:pendingChargeSend:u1:withdraw-crypto:42161:${RECIPIENT}`
+    const OLD_CHARGE = { ...chargeDetails, uuid: 'charge-old', tokenAmount: '100', currencyAmount: '100' }
+    const { chargesApi: charges } = jest.requireMock('@/services/charges') as {
+        chargesApi: { create: jest.Mock; get: jest.Mock }
+    }
+
+    // a new visit: the flow holds no charge and no prepared withdrawal; the
+    // user picks the same address and lands on the amount step
+    const revisit = () => {
+        window.localStorage.setItem(
+            MARKER_KEY,
+            JSON.stringify({ chargeId: 'charge-old', startedAt: Date.now(), userOps: [OP], backendBroadcast: false })
+        )
+        Object.assign(mockWithdrawFlow, { withdrawData: null, chargeDetails: null })
+        mockStepper.step = 'recipient'
+        mockUrlAmount = '20'
+        charges.create.mockResolvedValue({ data: { id: 'charge-new' } })
+        const view = render(<WithdrawCryptoPage />)
+        fireEvent.click(screen.getByTestId('destination-cta'))
+        view.rerender(<WithdrawCryptoPage />)
+        return view
+    }
+    afterEach(() => {
+        Object.assign(mockWithdrawFlow, { withdrawData, chargeDetails })
+    })
+
+    it('holds Continue and creates no charge while the earlier withdrawal may still land', async () => {
+        jest.useFakeTimers()
+        try {
+            charges.get.mockResolvedValue({ ...OLD_CHARGE, status: 'PENDING' })
+            const view = revisit()
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(0)
+            })
+
+            expect(charges.get).toHaveBeenCalledWith('charge-old')
+            expect(screen.getByTestId('review-cta')).toHaveAttribute('data-continue-disabled', 'true')
+            fireEvent.click(screen.getByTestId('review-cta'))
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(0)
+            })
+            expect(charges.create).not.toHaveBeenCalled()
+            view.unmount()
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(5_000)
+            })
+        } finally {
+            jest.clearAllTimers()
+            jest.useRealTimers()
+        }
+    })
+
+    it('an earlier withdrawal found booked shows its own success, not the amount typed since', async () => {
+        charges.get.mockResolvedValue({ ...OLD_CHARGE, status: 'COMPLETED' })
+        revisit()
+
+        await waitFor(() => expect(mockStepperGoTo).toHaveBeenCalledWith('success'))
+        expect(mockWithdrawFlow.setChargeDetails).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'charge-old' }))
+        expect(mockWithdrawFlow.setWithdrawData).toHaveBeenCalledWith(
+            expect.objectContaining({ address: RECIPIENT, chain: withdrawData.chain, amount: '100' })
+        )
+        expect(charges.create).not.toHaveBeenCalled()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('an earlier withdrawal proven not sent frees the address: Continue creates the new charge', async () => {
+        mockReadUserOpOutcome.mockResolvedValue('reverted')
+        charges.get.mockImplementation(async (id: string) =>
+            id === 'charge-old' ? { ...OLD_CHARGE, status: 'PENDING' } : { ...chargeDetails, uuid: id }
+        )
+        const view = revisit()
+
+        await waitFor(() => expect(window.localStorage.getItem(MARKER_KEY)).toBeNull())
+        // the amount step stays, with the not-sent message, and never opens the old charge's review
+        expect(mockStepperGoTo).toHaveBeenLastCalledWith('amount')
+        expect(mockSetPaymentError).toHaveBeenCalledWith(
+            'This payment did not go through, and no money left your wallet. You can try again.'
+        )
+        view.rerender(<WithdrawCryptoPage />)
+        expect(screen.getByTestId('review-cta')).toHaveAttribute('data-continue-disabled', 'false')
+        fireEvent.click(screen.getByTestId('review-cta'))
+        await waitFor(() => expect(charges.create).toHaveBeenCalledTimes(1))
+        expect(charges.create).toHaveBeenCalledWith(
+            expect.objectContaining({ local_price: { amount: '20', currency: 'USD' } })
+        )
+    })
+
+    it('the pay screen of a scanned address creates no charge while a withdrawal to it is pending', async () => {
+        jest.useFakeTimers()
+        try {
+            window.localStorage.setItem(
+                MARKER_KEY,
+                JSON.stringify({
+                    chargeId: 'charge-old',
+                    startedAt: Date.now(),
+                    userOps: [OP],
+                    backendBroadcast: false,
+                })
+            )
+            charges.get.mockResolvedValue({ ...OLD_CHARGE, status: 'PENDING' })
+            Object.assign(mockWithdrawFlow, { withdrawData: null, chargeDetails: null })
+            mockWithdrawFlow.scannedRecipient = { addressFamily: 'evm' }
+            mockStepper.step = 'recipient'
+            mockUrlAmount = '20'
+            const view = render(<WithdrawCryptoPage />)
+
+            fireEvent.click(screen.getByTestId('pay-cta'))
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(0)
+            })
+            expect(charges.create).not.toHaveBeenCalled()
+            // the tap picked the destination: its pending withdrawal is read back here
+            expect(charges.get).toHaveBeenCalledWith('charge-old')
+            expect(screen.getByTestId('pay-cta')).toHaveAttribute('data-continue-disabled', 'true')
+            view.unmount()
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(5_000)
+            })
+        } finally {
+            jest.clearAllTimers()
+            jest.useRealTimers()
+        }
     })
 })
 
