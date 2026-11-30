@@ -29,7 +29,7 @@ jest.mock('@/hooks/useCapabilities', () => ({
         capabilities: { features: mockReport, routes: [], rails: [], nextActions: mockNextActions },
     }),
 }))
-const ROWS = {
+const ROWS: { bank: { kind: string; word?: string }; ars: object; pix: object } = {
     bank: { kind: 'works' },
     ars: { word: 'available', beforeIdCheck: false },
     pix: { word: null, beforeIdCheck: false },
@@ -167,7 +167,7 @@ describe('VerifiedPage, after the ID check', () => {
         mockFollowUps = [
             { label: 'cardAddress', note: 'home.pendingTasks.cardAddressDescription', href: '/card' },
             // the bank's document is the bank row's "Action needed", not a row of its own
-            { label: 'bankDocument', note: 'kyc.setup.documentDescription', href: '/home' },
+            { label: 'bankDocument', note: 'kyc.setup.documentDescription' },
         ]
         const view = renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
         const followUp = screen.queryByTestId('verify-follow-up-cardAddress')
@@ -176,6 +176,30 @@ describe('VerifiedPage, after the ID check', () => {
         renderWithIntl(<VerifiedPage variant="verified" returnTo="/card?step=funding" />)
         expect(screen.queryByTestId('verify-follow-up-cardAddress')).toBeNull()
         expect(followUp).not.toBeNull()
+    })
+})
+
+// Release 171 UX audit F6: the terms row sent the user Home, where no terms card shows during onboarding
+describe('VerifiedPage, the bank terms', () => {
+    const terms: FollowUpStep = { label: 'bankTerms', note: 'home.pendingTasks.tosDescription' }
+
+    it('while another bank account works, the terms row starts the terms here, never on Home', () => {
+        mockReport = report({ USD: { state: 'action_required', action: 'bridge-tos' }, EUR: on })
+        mockFollowUps = [terms]
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+        fireEvent.click(screen.getByTestId('verify-follow-up-bankTerms'))
+        expect(mockStart).toHaveBeenCalledWith('USD')
+        expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it('asks once: no terms row while the bank row reads "Action needed" and starts them itself', () => {
+        mockReport = report({ USD: { state: 'action_required', action: 'bridge-tos' } })
+        mockReadiness = { ...mockReadiness, rows: { ...ROWS, bank: { kind: 'status', word: 'action_needed' } } }
+        mockFollowUps = [terms]
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+        expect(screen.queryByTestId('verify-follow-up-bankTerms')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'bank step' }))
+        expect(mockStart).toHaveBeenCalledWith('USD')
     })
 })
 

@@ -67,17 +67,19 @@ describe('followUpStep', () => {
         })
     })
 
-    it("a bank's asks are done from Home's task card", () => {
-        expect(followUpStep({ key: 'accept-tos:sepa', kind: 'accept-tos', purpose: 'unlock-bridge' })).toMatchObject({
+    // Release 171 UX audit F6: Home hides its terms card during onboarding, so a link there led nowhere
+    it("a bank's asks start in place, never on Home", () => {
+        expect(followUpStep({ key: 'accept-tos:sepa', kind: 'accept-tos', purpose: 'unlock-bridge' })).toEqual({
             label: 'bankTerms',
-            href: '/home',
+            note: 'home.pendingTasks.tosDescription',
+        })
+        expect(followUpStep({ key: 'bridge-document:sumsub:poa', kind: 'sumsub', purpose: 'unlock-bridge' })).toEqual({
+            label: 'bankDocument',
+            note: 'kyc.setup.documentDescription',
         })
         expect(
-            followUpStep({ key: 'bridge-document:sumsub:poa', kind: 'sumsub', purpose: 'unlock-bridge' })
-        ).toMatchObject({ label: 'bankDocument', note: 'kyc.setup.documentDescription', href: '/home' })
-        expect(
             followUpStep({ key: 'bridge-hosted', kind: 'bridge-hosted', purpose: 'unlock-bridge', currency: 'EUR' })
-        ).toMatchObject({ label: 'bankCheck', href: '/home' })
+        ).toEqual({ label: 'bankCheck', note: 'home.pendingTasks.verifyDescription' })
     })
 })
 
@@ -112,7 +114,7 @@ describe('verifiedFollowUps', () => {
     it('the same request once its feature waits on it is a step', () => {
         expect(
             verifiedFollowUps([terms], report({ state: 'action_required', action: terms.key, accounts: {} }))
-        ).toEqual([{ label: 'bankTerms', note: 'home.pendingTasks.tosDescription', href: '/home' }])
+        ).toEqual([{ label: 'bankTerms', note: 'home.pendingTasks.tosDescription' }])
     })
 
     it("the card's proof of address is a step", () => {

@@ -47,7 +47,8 @@ const CONTROL_CONTEXT: PaperworkVerificationTrackingContext = { flow: 'paperwork
 
 /**
  * A bank document or the bank's own check makes the bank row read "Action needed", and the row opens the step
- * (spec 9.4 default), so it is not a row of its own here. The card's steps and the bank's terms stay above the rows.
+ * (spec 9.4 default), so it is not a row of its own here. The card's steps stay above the rows, and so do the
+ * bank's terms while the bank row does not ask for them (another bank account works).
  */
 const ON_THE_BANK_ROW: ReadonlySet<FollowUpLabel> = new Set(['bankDocument', 'bankCheck'])
 
@@ -92,10 +93,12 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     const rows = rowStates(methods, readiness.rows)
     const resolved = !readiness.isLoading && (settled || rowsSettled(rows))
     const stateProps = verifiedEventStates(rows, settled)
+    // the bank row that reads "Action needed" starts the terms itself: the page asks for them once
+    const bankRowAsks = readiness.rows.bank.kind === 'status' && readiness.rows.bank.word === 'action_needed'
     const followUps =
         variant === 'verified' && !returnTo
             ? verifiedFollowUps(capabilities.nextActions, report).filter(
-                  (followUp) => !ON_THE_BANK_ROW.has(followUp.label)
+                  (followUp) => !ON_THE_BANK_ROW.has(followUp.label) && !(followUp.label === 'bankTerms' && bankRowAsks)
               )
             : []
     const control = (name: string, value?: string) => {
@@ -213,7 +216,8 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
                                         data-testid={`verify-follow-up-${followUp.label}`}
                                         onClick={() => {
                                             control('follow_up', followUp.label)
-                                            router.push(followUp.href)
+                                            if (followUp.href) router.push(followUp.href)
+                                            else startStep('bank')
                                         }}
                                     />
                                 ))}

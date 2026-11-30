@@ -3623,7 +3623,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-not-ready': {
         route: '/verified',
         geoCountry: 'AR',
-        about: 'Verified page: ARS waits on its provider, the bank row reads Action needed and opens the terms, crypto works.',
+        about: 'Verified page: ARS waits on its provider, the bank row reads Action needed and opens the terms (no second terms row), crypto works.',
         responses: {
             ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
