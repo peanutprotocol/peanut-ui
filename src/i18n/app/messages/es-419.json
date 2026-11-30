@@ -4214,6 +4214,7 @@
             "failed": {
                 "title": "Necesitamos revisar tu documento otra vez",
                 "terminalTitle": "No pudimos verificar tu documento",
+                "duplicateDescription": "Este documento ya está vinculado a otra cuenta de Peanut, y cada persona puede tener solo una. Inicia sesión en esa cuenta. Si perdiste el acceso, escríbele a soporte y te ayudamos a resolverlo.",
                 "cta": "Ir al inicio",
                 "retry": "Intentar de nuevo"
             },

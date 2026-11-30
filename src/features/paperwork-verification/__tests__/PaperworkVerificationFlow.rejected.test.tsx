@@ -94,7 +94,9 @@ const renderFlow = () =>
     )
 
 const DUPLICATE_COPY =
-    'This ID is already linked to another Peanut account. Log in to that account, or message support and we’ll help you sort it out.'
+    'This ID is already linked to another Peanut account, and each person can have only one. Log in to that account. If you lost access to it, message support and we’ll help you sort it out.'
+const NOT_AVAILABLE_COPY =
+    'We can’t verify you for Peanut right now, and trying again won’t change that. If you think this is a mistake, message support.'
 
 beforeEach(() => {
     jest.clearAllMocks()
@@ -152,6 +154,36 @@ describe('a rejected identity on /verify', () => {
         expect(await screen.findByText(DUPLICATE_COPY)).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
         expect(mockReplace).not.toHaveBeenCalled()
+    })
+
+    // Sumsub files most duplicates under REGULATIONS_VIOLATIONS too (TASK-25133 smoke test, 30 Nov).
+    it('a duplicate that also carries the regulations label says one account per person, without the restriction box', async () => {
+        mockIdentity = rejected({
+            rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+            rejectType: 'FINAL',
+            reason: { code: 'duplicate_account', userMessage: 'Your documents are on another account.' },
+        })
+        renderFlow()
+        expect(await screen.findByText(DUPLICATE_COPY)).toBeInTheDocument()
+        expect(screen.getByText('We couldn’t verify your ID')).toBeInTheDocument()
+        expect(screen.queryByText('Regulatory restriction')).toBeNull()
+        expect(screen.queryByText(NOT_AVAILABLE_COPY)).toBeNull()
+        expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+            'Contact support',
+            'Log in to another account',
+            'Go to Home',
+        ])
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockSupport.mock.calls[0][0]).toContain('my documents are already on another Peanut account')
+    })
+
+    it('the regulations label alone keeps today’s screen', async () => {
+        mockIdentity = rejected({ rejectLabels: ['REGULATIONS_VIOLATIONS'], rejectType: 'FINAL' })
+        renderFlow()
+        expect(await screen.findByText(NOT_AVAILABLE_COPY)).toBeInTheDocument()
+        expect(screen.getByText('Regulatory restriction')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Log in to another account' })).toBeNull()
+        expect(screen.getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
     })
 
     it('a decision it cannot name gets the support ending without the label', async () => {

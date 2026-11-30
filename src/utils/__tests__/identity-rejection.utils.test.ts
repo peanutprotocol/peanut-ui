@@ -10,7 +10,12 @@ import {
     TERMINAL_REJECT_LABELS,
     type RejectLabelDisplayCode,
 } from '@/constants/sumsub-reject-labels.consts'
-import { identityRejection, profileIdentityRejection, rejectActionOf } from '@/utils/identity-rejection.utils'
+import {
+    finalScreenRejection,
+    identityRejection,
+    profileIdentityRejection,
+    rejectActionOf,
+} from '@/utils/identity-rejection.utils'
 import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
@@ -210,5 +215,49 @@ describe('identityRejection', () => {
             profileIdentityRejection({ status: 'action_required', rejectType: 'FINAL', rejectLabels: ['BAD_SELFIE'] })
                 .action
         ).toBe('contact_support')
+    })
+})
+
+describe('finalScreenRejection', () => {
+    const duplicate = { code: 'duplicate_account' }
+
+    it('names a duplicate over the regulations label Sumsub files it under, and lists no label', () => {
+        const rejection = finalScreenRejection({
+            rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+            reason: duplicate,
+        })
+        expect(rejection).toMatchObject({
+            action: 'other_account',
+            descriptionKey: 'kyc.paperworkVerification.failed.duplicateDescription',
+            ctaKey: 'kyc.rejectActions.other_account.cta',
+            labels: [],
+            support: { code: 'duplicate_account', messageKey: 'kyc.rejectActions.other_account.supportMessage' },
+        })
+    })
+
+    it('a duplicate alone gets the same line', () => {
+        expect(finalScreenRejection({ rejectLabels: ['DUPLICATE'], reason: duplicate }).descriptionKey).toBe(
+            'kyc.paperworkVerification.failed.duplicateDescription'
+        )
+    })
+
+    it.each([
+        [['REGULATIONS_VIOLATIONS']],
+        [['DUPLICATE', 'AGE_BELOW_ACCEPTED_LIMIT']],
+        [['DUPLICATE', 'REGULATIONS_VIOLATIONS', 'AGE_BELOW_ACCEPTED_LIMIT']],
+        [['DUPLICATE', 'FORGERY']],
+        [['DUPLICATE_EMAIL']],
+        [['NOT_DOCUMENT']],
+        [[]],
+    ])('%j keeps the reading every other surface gives', (rejectLabels) => {
+        expect(finalScreenRejection({ rejectLabels })).toEqual(identityRejection({ rejectLabels, retryable: false }))
+    })
+
+    it.each([
+        ['en', en],
+        ['es-419', es419],
+        ['pt-BR', ptBR],
+    ] as const)('%s has the duplicate line', (_, messages) => {
+        expect(messages.kyc.paperworkVerification.failed.duplicateDescription).toBeTruthy()
     })
 })

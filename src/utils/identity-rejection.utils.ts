@@ -141,6 +141,28 @@ export function identityRejection({
     }
 }
 
+/**
+ * A decided rejection as the ID check's final screen explains it. Sumsub's DUPLICATE (this person already has a
+ * Peanut account) often comes with REGULATIONS_VIOLATIONS, its umbrella label, which alone reads "not available"
+ * and hid the duplicate (TASK-25133 smoke test). On a duplicate that label is dropped, and the line says one
+ * account per person. The other surfaces keep `identityRejection`.
+ */
+export function finalScreenRejection({
+    rejectLabels,
+    reason,
+}: {
+    rejectLabels?: readonly string[] | null
+    reason?: Partial<CapabilityReason> | null
+}): IdentityRejection {
+    if (rejectLabels?.some((label) => rejectLabelCode(label) === 'DUPLICATE')) {
+        const labels = rejectLabels.filter((label) => label !== 'REGULATIONS_VIOLATIONS')
+        const duplicate = identityRejection({ rejectLabels: labels, reason, retryable: false })
+        if (duplicate.action === 'other_account')
+            return { ...duplicate, descriptionKey: 'kyc.paperworkVerification.failed.duplicateDescription' }
+    }
+    return identityRejection({ rejectLabels, reason, retryable: false })
+}
+
 /** A failed identity read off the profile: final unless the API says a new attempt can pass. */
 export function profileIdentityRejection(identity: IdentityVerification): IdentityRejection {
     return identityRejection({

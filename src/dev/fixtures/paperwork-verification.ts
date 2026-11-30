@@ -475,6 +475,26 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/profile': profile('REJECTED'),
         },
     },
+    'paperwork-verification-rejected-duplicate': {
+        capture: { expectSelector: '[data-testid="verify-review-home"]' },
+        route: '/verify',
+        about: 'A final rejection because the ID is on another Peanut account: one account per person, with support for a lost account.',
+        responses: {
+            ...asking('US', answered(US_STEPS)),
+            'GET /users/me': {
+                identityVerification: {
+                    oneShot: true,
+                    status: 'failed',
+                    canRetry: false,
+                    rejectType: 'FINAL',
+                    // Sumsub files most duplicates under its umbrella label too
+                    rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+                    reason: { code: 'duplicate_account' },
+                },
+            },
+            'GET /users/kyc/profile': profile('REJECTED'),
+        },
+    },
     'paperwork-verification-ars-setting-up': {
         capture: { expectSelector: '[data-testid="verify-feature-done"]' },
         route: '/add-money/argentina/manteca',
