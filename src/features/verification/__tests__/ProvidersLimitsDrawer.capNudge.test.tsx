@@ -10,6 +10,7 @@ import { renderWithIntl } from '@/test-utils/intl'
 import type { NextAction, RailCapability } from '@/types/capabilities'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
 import { useCapNudge } from '@/features/limits/useCapNudge'
+import { providerIdFor } from '@/utils/provider.utils'
 import { ProvidersLimitsDrawer } from '../components/ProvidersLimitsDrawer'
 
 let mockRails: RailCapability[] = []
@@ -62,8 +63,9 @@ function Harness({ beforeOpen }: { beforeOpen: () => Promise<void> }) {
                 open
                 onClose={jest.fn()}
                 accountsProvider="bridge-eea"
-                transferProviders={['manteca-ar', 'avenia-br']}
+                transferProviders={['manteca-ar', 'manteca-br', 'avenia-br']}
                 mantecaHelp={{
+                    providerId: flow.nudge ? providerIdFor('manteca', flow.nudge.currency) : null,
                     content: <CapNudgeNotice flow={flow} onVerify={() => void flow.start(beforeOpen)} />,
                     hasAction: !!flow.nudge && flow.showsCta,
                 }}
@@ -122,6 +124,17 @@ describe("Manteca's info drawer in Providers and limits", () => {
         expect(screen.queryByRole('button', { name: 'Verify income' })).not.toBeInTheDocument()
         const sheet = screen.getByRole('dialog', { name: 'Manteca' })
         expect(isLink(within(sheet).getByRole('button', { name: 'Got it' }))).toBe(false)
+    })
+
+    it('shows the nudge only on the sheet of the Manteca entity whose rail hit the limit (ARS here, not BRL)', () => {
+        mockRails = [{ ...mantecaRail, hintActions: [raiseAction.key] }]
+        mockNextActions = [raiseAction]
+        renderWithIntl(<Harness beforeOpen={jest.fn()} />)
+        openInfo('manteca-br')
+
+        const sheet = screen.getAllByRole('dialog').at(-1) as HTMLElement
+        expect(within(sheet).queryByRole('button', { name: 'Verify income' })).not.toBeInTheDocument()
+        expect(screen.queryByText(/hit your monthly limit/i)).not.toBeInTheDocument()
     })
 
     it("at the limit, another provider's info drawer shows no nudge", () => {

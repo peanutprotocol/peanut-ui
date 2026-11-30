@@ -32,8 +32,11 @@ export function ProvidersLimitsDrawer({
     accountsProvider: ProviderId
     /** each provider of a transfer the drawer lists, once */
     transferProviders: ProviderId[]
-    /** added to Manteca's info drawer: the "Verify income" nudge at its monthly limit (Aleks, 30 Nov 2026) */
-    mantecaHelp?: { content: ReactNode; hasAction: boolean }
+    /**
+     * added to the info drawer of the Manteca entity (ARS or BRL) whose rail hit its monthly limit: the
+     * "Verify income" nudge (Aleks, 30 Nov 2026)
+     */
+    mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean }
 }) {
     const t = useTranslations('verification.drawers')
     const tCommon = useTranslations('common')
@@ -62,9 +65,9 @@ export function ProvidersLimitsDrawer({
                                     <ProviderHelp
                                         providerId={providerId}
                                         nested
-                                        dismissAsLink={providerId.startsWith('manteca-') && mantecaHelp?.hasAction}
+                                        dismissAsLink={providerId === mantecaHelp?.providerId && mantecaHelp.hasAction}
                                     >
-                                        {providerId.startsWith('manteca-') && mantecaHelp?.content}
+                                        {providerId === mantecaHelp?.providerId && mantecaHelp.content}
                                     </ProviderHelp>
                                 }
                             />

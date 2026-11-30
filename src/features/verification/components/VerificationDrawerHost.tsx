@@ -248,6 +248,8 @@ function VerificationDrawers() {
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
                         mantecaHelp={{
+                            // the Manteca entity whose rail hit its monthly limit: ARS or BRL
+                            providerId: capNudge.nudge ? providerIdFor('manteca', capNudge.nudge.currency) : null,
                             content: <CapNudgeNotice flow={capNudge} onVerify={() => void capNudge.start(close)} />,
                             // "Verify income" is then the one primary; "Got it" the tertiary link
                             hasAction: !!capNudge.nudge && capNudge.showsCta,
