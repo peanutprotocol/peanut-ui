@@ -284,6 +284,7 @@ beforeEach(() => {
     jest.useFakeTimers()
     jest.clearAllMocks()
     window.localStorage.clear()
+    window.sessionStorage.clear()
     mockUserId = 'u1'
     mockStepper.step = 'amount'
     mockStepper.goTo.mockImplementation((step: string) => {
@@ -609,9 +610,39 @@ it('an unsaved destination is held under no name, and a later visit through a sa
     })
 })
 
-it('an unsaved destination hold stays unsettled and does not match an uncorrelated Manteca history row', async () => {
+it('an unsaved destination hold is released in the tab that sent it, once its booked row completes', async () => {
     const typed = new URLSearchParams({ country: 'argentina' })
     await loseTheAnswerAndLeave(typed, NEW_DESTINATION_KEY, 'otra.cuenta.peanut')
+    // local storage never names the typed account; only this tab's session storage does
+    expect(storageNames('otra.cuenta.peanut')).toBe(false)
+
+    // another account's completed row is not this send's: the read keeps waiting
+    mockHistory.mockReturnValue([withdrawalTo(DESTINATION, 'COMPLETED')])
+    const reloaded = render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    await flush()
+    reloaded.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    expect(mockStepper.step).not.toBe('success')
+    expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+
+    // Manteca pays the typed account: the next read finds its row, and the hold is released
+    mockHistory.mockReturnValue([
+        withdrawalTo('otra.cuenta.peanut', 'COMPLETED', { amount: '50', currency: { amount: '50000', code: 'ARS' } }),
+    ])
+    await act(async () => {
+        await jest.advanceTimersByTimeAsync(3_000)
+    })
+    reloaded.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    expect(mockStepper.step).toBe('success')
+    expect(window.localStorage.getItem(NEW_DESTINATION_KEY)).toBeNull()
+    // nothing is held any more: the typed account leaves session storage too
+    expect(Object.values({ ...window.sessionStorage }).join()).not.toContain('otra.cuenta.peanut')
+})
+
+it('an unsaved destination hold stays unsettled in another tab, which never saw the destination', async () => {
+    const typed = new URLSearchParams({ country: 'argentina' })
+    await loseTheAnswerAndLeave(typed, NEW_DESTINATION_KEY, 'otra.cuenta.peanut')
+    // a new tab: its session storage is empty
+    window.sessionStorage.clear()
 
     // Another device's completed Manteca withdrawal cannot be correlated without a saved destination
     // or server-issued opaque id: keep recovery unsettled and retain the guard.
