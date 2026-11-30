@@ -92,19 +92,33 @@ export function VerificationIdCheck() {
                 )
             case 'not_started':
             case 'part_way': {
-                const next = ID_CHECK_STEPS.indexOf(nextIdCheckStep(stage, progress.plan, progress.questions))
-                const started = next > 0
+                // Until the plan and questions are read, and when a read fails, no step is marked done or next: a
+                // guess would claim a step. The start reads them again, so /verify still opens at the right step;
+                // a failed read keeps the label the identity gives, as the "verify first" gates do (idCheckGate).
+                const known = progress.read === 'read'
+                const next = known
+                    ? ID_CHECK_STEPS.indexOf(nextIdCheckStep(stage, progress.plan, progress.questions))
+                    : -1
+                const started = known ? next > 0 : stage === 'part_way'
                 const rows: StepTimelineRow[] = ID_CHECK_STEPS.map((key, index) => ({
                     key,
                     label: tRoot(`kyc.paperworkVerification.steps.${key}`),
                     state: index < next ? 'done' : index === next ? 'current' : 'next',
                 }))
+                const loading = progress.read === 'loading'
                 return (
                     <Section title={t('idCheckTitle')}>
                         <Card position="solo" className="flex flex-col gap-4 p-4" data-testid="verification-id-check">
                             <StepTimeline rows={rows} doneLabel={tRoot('kyc.paperworkVerification.steps.done')} />
-                            <Button variant="primary" className="w-full" onClick={() => void identityCheck.start()}>
-                                {started ? tRoot('common.continue') : t('start')}
+                            <Button
+                                variant="primary"
+                                className="w-full"
+                                loading={loading}
+                                disabled={loading}
+                                aria-label={loading ? tRoot('loadingStates.loading') : undefined}
+                                onClick={() => void identityCheck.start()}
+                            >
+                                {loading ? null : started ? tRoot('common.continue') : t('start')}
                             </Button>
                         </Card>
                     </Section>

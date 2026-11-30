@@ -17,6 +17,13 @@ let mockTerminal = false
 // the server's plan and questions; no plan is a user on today's flow
 let mockPlan: KycDocumentPlan | null = null
 let mockQuestions: PaperworkVerificationQuestions
+// how the reads answer: with the values above, never (still loading), or with an error
+let mockPlanRead: () => Promise<KycDocumentPlan | null>
+let mockQuestionsRead: () => Promise<PaperworkVerificationQuestions>
+const never = () => new Promise<never>(() => {})
+const fails = async (): Promise<never> => {
+    throw new Error('read failed')
+}
 const mockStart = jest.fn()
 const mockOpenSupport = jest.fn()
 jest.mock('@/context/authContext', () => ({
@@ -24,10 +31,10 @@ jest.mock('@/context/authContext', () => ({
     useAuth: () => ({ user: { user: { userId: 'user-a' } } }),
 }))
 jest.mock('@/app/actions/kyc-workflow', () => ({
-    findKycDocumentPlan: async () => mockPlan,
+    findKycDocumentPlan: () => mockPlanRead(),
     getKycDocumentStatus: async () => undefined,
 }))
-jest.mock('@/app/actions/kyc-paperwork-verification', () => ({ getKycQuestions: async () => mockQuestions }))
+jest.mock('@/app/actions/kyc-paperwork-verification', () => ({ getKycQuestions: () => mockQuestionsRead() }))
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({ identity: mockIdentity, isTerminalFailure: mockTerminal }),
 }))
@@ -83,6 +90,8 @@ beforeEach(() => {
     mockTerminal = false
     mockPlan = null
     mockQuestions = questionsWith(false)
+    mockPlanRead = async () => mockPlan
+    mockQuestionsRead = async () => mockQuestions
     mockStart.mockReset()
     mockOpenSupport.mockReset()
 })
@@ -145,7 +154,7 @@ describe('idCheckStage', () => {
 })
 
 describe('VerificationIdCheck', () => {
-    it('before the check: the four steps and Start, which starts the ID check', () => {
+    it('before the check: the four steps and Start, which starts the ID check', async () => {
         render()
         expect(screen.getByText('ID check')).toBeInTheDocument()
         for (const step of [
@@ -155,14 +164,14 @@ describe('VerificationIdCheck', () => {
             'Take a quick selfie',
         ])
             expect(screen.getByText(step)).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
         expect(mockStart).toHaveBeenCalledTimes(1)
     })
 
-    it('left part way: Continue, with the residence step done', () => {
+    it('left part way: Continue, with the residence step done', async () => {
         mockIdentity = { status: 'action_required', notSubmitted: true }
         render()
-        expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+        expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument()
         expect(stepRow('Set your country of residence')).not.toHaveAttribute('aria-current')
         expect(stepRow('Answer a few questions')).toHaveAttribute('aria-current', 'step')
@@ -178,6 +187,48 @@ describe('VerificationIdCheck', () => {
         expect(stepRow('Take a quick selfie')).not.toHaveAttribute('aria-current')
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
         expect(mockStart).toHaveBeenCalledTimes(1)
+    })
+
+    // Review of ui#4349 (C3): a cold load flashed Start and step 1, and a failed read kept a passed step as next.
+    const noStepNamed = () => {
+        for (const label of ['Set your country of residence', 'Answer a few questions', 'Take a photo of your ID']) {
+            expect(stepRow(label)).not.toHaveAttribute('aria-current')
+            expect(stepRow(label)).not.toHaveTextContent('Done')
+        }
+    }
+
+    it('while the plan loads: the four steps with none marked, and a waiting button with no label', () => {
+        mockPlanRead = never
+        render()
+        noStepNamed()
+        expect(screen.getByRole('button', { name: 'Loading' })).toBeDisabled()
+        expect(screen.queryByText('Start')).not.toBeInTheDocument()
+        expect(screen.queryByText('Continue')).not.toBeInTheDocument()
+    })
+
+    it('while the questions load: no step is named either', async () => {
+        mockPlan = onFlow()
+        mockQuestionsRead = never
+        render()
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Loading' })).toBeDisabled())
+        noStepNamed()
+    })
+
+    it('the questions read fails: no step is marked, and the button the identity gives starts the check', async () => {
+        mockPlan = onFlow()
+        mockQuestionsRead = fails
+        render()
+        fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
+        noStepNamed()
+        expect(mockStart).toHaveBeenCalledTimes(1)
+    })
+
+    it('the plan read fails for a check left part way: no step is marked, and Continue', async () => {
+        mockIdentity = { status: 'action_required', notSubmitted: true }
+        mockPlanRead = fails
+        render()
+        expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+        noStepNamed()
     })
 
     const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()

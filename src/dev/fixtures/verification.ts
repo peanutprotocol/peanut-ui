@@ -563,6 +563,41 @@ export const VERIFICATION_HUB_FIXTURES: Record<string, Fixture> = {
     })(),
 }
 
+/** Questions answered, left at the ID photo (smoke test of 30 Nov, TASK-25133). */
+const questionsAnswered: Fixture = {
+    ...screen('Questions answered, left at the ID photo: two steps done, the photo next, Continue.', {
+        residence: 'DE',
+        identity: 'not_started',
+    }),
+    responses: {
+        ...responses({ residence: 'DE', identity: 'not_started' }),
+        'GET /users/kyc/plan': {
+            available: true,
+            activeAttemptId: 'fixture-verification-attempt',
+            flow: 'verify-once',
+            needs: [],
+        },
+        // nothing sent yet, so the tap resumes /verify at the ID photo
+        'GET /users/kyc/profile': {
+            identity: {
+                verificationId: 'fixture-verification-identity',
+                applicantId: null,
+                canonicalStatus: 'NOT_STARTED',
+                status: 'pending',
+            },
+            attempts: [],
+        },
+        'GET /users/kyc/questions': {
+            available: true,
+            attemptId: 'fixture-verification-attempt',
+            residence: 'DE',
+            steps: [{ id: 'birth', features: ['base'], fields: [], answered: true }],
+            firstUnanswered: null,
+            progress: { done: 1, total: 1 },
+        },
+    },
+}
+
 /** The Verification screen in each of the mock's 16 cases, named `verification-<case>`. */
 export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
     'verification-all-working': screen('Mock "Everything works": every payment method Available.', {
@@ -635,38 +670,11 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
         residence: 'DE',
         identity: 'part_way',
     }),
-    'verification-questions-answered': {
-        ...screen('Questions answered, left at the ID photo: two steps done, the photo next, Continue.', {
-            residence: 'DE',
-            identity: 'not_started',
-        }),
-        responses: {
-            ...responses({ residence: 'DE', identity: 'not_started' }),
-            'GET /users/kyc/plan': {
-                available: true,
-                activeAttemptId: 'fixture-verification-attempt',
-                flow: 'verify-once',
-                needs: [],
-            },
-            // nothing sent yet, so the tap resumes /verify at the ID photo
-            'GET /users/kyc/profile': {
-                identity: {
-                    verificationId: 'fixture-verification-identity',
-                    applicantId: null,
-                    canonicalStatus: 'NOT_STARTED',
-                    status: 'pending',
-                },
-                attempts: [],
-            },
-            'GET /users/kyc/questions': {
-                available: true,
-                attemptId: 'fixture-verification-attempt',
-                residence: 'DE',
-                steps: [{ id: 'birth', features: ['base'], fields: [], answered: true }],
-                firstUnanswered: null,
-                progress: { done: 1, total: 1 },
-            },
-        },
+    'verification-questions-answered': questionsAnswered,
+    'verification-questions-read-failed': {
+        ...questionsAnswered,
+        about: 'The questions read fails: the four steps with none marked, and the button the identity gives.',
+        fails: ['GET /users/kyc/questions'],
     },
     'verification-documents-in-review': screen('Mock "Documents in review": the review notice; nothing set up yet.', {
         residence: 'DE',
