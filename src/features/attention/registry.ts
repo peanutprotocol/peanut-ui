@@ -338,13 +338,16 @@ export const addEmail = defineAsk('add-email', {
     },
 }) // N17
 
+/** Below this many dollars waiting, "You have rewards waiting" oversells a few cents (Release 171 QA: $0.01). */
+const REWARDS_CTA_MIN_USD = 0.5
+
 export const rewards = defineAsk('rewards', {
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
         if (!s.activated) return 'ineligible'
         if (s.rewardsPendingUsd === undefined) return 'unknown'
-        return s.rewardsPendingUsd > 0 ? 'show' : 'ineligible'
+        return s.rewardsPendingUsd >= REWARDS_CTA_MIN_USD ? 'show' : 'ineligible'
     },
     version: (s) => (s.rewardsPendingUsd === undefined ? undefined : String(s.rewardsPendingUsd)),
 }) // N20
