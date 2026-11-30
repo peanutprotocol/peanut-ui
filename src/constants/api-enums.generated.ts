@@ -97,6 +97,13 @@ export const BridgeKycStatus = {
 } as const
 export type BridgeKycStatus = (typeof BridgeKycStatus)[keyof typeof BridgeKycStatus]
 
+export const InvitedFriendStatus = {
+    SIGNED_UP: 'SIGNED_UP',
+    ACTIVE: 'ACTIVE',
+    DORMANT: 'DORMANT',
+} as const
+export type InvitedFriendStatus = (typeof InvitedFriendStatus)[keyof typeof InvitedFriendStatus]
+
 export const RailStatus = {
     PENDING: 'PENDING',
     ENABLED: 'ENABLED',
@@ -134,6 +141,26 @@ export const RequestPaymentStatus = {
 } as const
 export type RequestPaymentStatus = (typeof RequestPaymentStatus)[keyof typeof RequestPaymentStatus]
 
+export const RewardDisplayState = {
+    LOCKED: 'LOCKED',
+    AVAILABLE: 'AVAILABLE',
+    EXPIRING: 'EXPIRING',
+    IN_REVIEW: 'IN_REVIEW',
+    SPENT: 'SPENT',
+    EXPIRED: 'EXPIRED',
+    FORFEITED: 'FORFEITED',
+} as const
+export type RewardDisplayState = (typeof RewardDisplayState)[keyof typeof RewardDisplayState]
+
+export const RewardReason = {
+    REFERRAL_INVITER: 'REFERRAL_INVITER',
+    REFERRAL_FRIEND: 'REFERRAL_FRIEND',
+    BUG_BOUNTY: 'BUG_BOUNTY',
+    APOLOGY: 'APOLOGY',
+    WIN_BACK: 'WIN_BACK',
+} as const
+export type RewardReason = (typeof RewardReason)[keyof typeof RewardReason]
+
 export const SendLinkStatus = {
     creating: 'creating',
     completed: 'completed',
@@ -143,6 +170,13 @@ export const SendLinkStatus = {
     FAILED: 'FAILED',
 } as const
 export type SendLinkStatus = (typeof SendLinkStatus)[keyof typeof SendLinkStatus]
+
+export const SpendBand = {
+    UNDER_100: 'UNDER_100',
+    FROM_100_TO_10K: 'FROM_100_TO_10K',
+    FROM_10K: 'FROM_10K',
+} as const
+export type SpendBand = (typeof SpendBand)[keyof typeof SpendBand]
 
 export const TransactionIntentStatus = {
     PENDING: 'PENDING',

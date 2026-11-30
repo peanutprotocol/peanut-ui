@@ -6914,6 +6914,8 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
+                            /** @description True when the inviter's residence country is in the referral offer markets. */
+                            referralOfferEligible: boolean;
                             username: string;
                         };
                     };
@@ -15414,6 +15416,320 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "balance": {
+                         *         "availableUsd": 30,
+                         *         "inReviewUsd": 20,
+                         *         "lockedUsd": 30,
+                         *         "nextExpiry": {
+                         *           "amountUsd": 20,
+                         *           "expiresAt": "2027-03-05T12:00:00.000Z"
+                         *         }
+                         *       },
+                         *       "friends": [
+                         *         {
+                         *           "avatarKey": null,
+                         *           "earnedUsd": 20,
+                         *           "handle": "sam",
+                         *           "id": "00000000-0000-4000-8000-000000000201",
+                         *           "inReview": false,
+                         *           "nextStep": {
+                         *             "inviterRewardUsd": 10,
+                         *             "spendUsd": 250
+                         *           },
+                         *           "spendBand": "FROM_100_TO_10K",
+                         *           "status": "ACTIVE"
+                         *         },
+                         *         {
+                         *           "avatarKey": null,
+                         *           "earnedUsd": 50,
+                         *           "handle": "mia",
+                         *           "id": "00000000-0000-4000-8000-000000000202",
+                         *           "inReview": true,
+                         *           "nextStep": {
+                         *             "inviterRewardUsd": 1000,
+                         *             "spendUsd": 100000
+                         *           },
+                         *           "spendBand": "FROM_100_TO_10K",
+                         *           "status": "ACTIVE"
+                         *         },
+                         *         {
+                         *           "avatarKey": null,
+                         *           "earnedUsd": 0,
+                         *           "handle": "tom",
+                         *           "id": "00000000-0000-4000-8000-000000000203",
+                         *           "inReview": false,
+                         *           "nextStep": {
+                         *             "inviterRewardUsd": 20,
+                         *             "spendUsd": 100
+                         *           },
+                         *           "spendBand": "UNDER_100",
+                         *           "status": "SIGNED_UP"
+                         *         },
+                         *         {
+                         *           "avatarKey": null,
+                         *           "earnedUsd": 1050,
+                         *           "handle": "ben",
+                         *           "id": "00000000-0000-4000-8000-000000000204",
+                         *           "inReview": false,
+                         *           "nextStep": null,
+                         *           "spendBand": "FROM_10K",
+                         *           "status": "DORMANT"
+                         *         }
+                         *       ],
+                         *       "legacyEarnedUsd": 23.18,
+                         *       "offerStopped": false,
+                         *       "rewards": [
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "closedAt": null,
+                         *           "earnedAt": "2026-12-14T10:00:00.000Z",
+                         *           "expiresAt": null,
+                         *           "friendId": "00000000-0000-4000-8000-000000000202",
+                         *           "id": "00000000-0000-4000-8000-000000000101",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "navidad-2026",
+                         *           "state": "IN_REVIEW",
+                         *           "unlocksAt": "2026-12-17T10:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "closedAt": null,
+                         *           "earnedAt": "2026-12-13T09:00:00.000Z",
+                         *           "expiresAt": null,
+                         *           "friendId": "00000000-0000-4000-8000-000000000201",
+                         *           "id": "00000000-0000-4000-8000-000000000102",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "navidad-2026",
+                         *           "state": "LOCKED",
+                         *           "unlocksAt": "2026-12-16T09:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 10,
+                         *           "closedAt": null,
+                         *           "earnedAt": "2026-12-13T18:30:00.000Z",
+                         *           "expiresAt": null,
+                         *           "friendId": "00000000-0000-4000-8000-000000000202",
+                         *           "id": "00000000-0000-4000-8000-000000000103",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "navidad-2026",
+                         *           "state": "LOCKED",
+                         *           "unlocksAt": "2026-12-16T18:30:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 10,
+                         *           "closedAt": null,
+                         *           "earnedAt": "2026-12-10T15:00:00.000Z",
+                         *           "expiresAt": null,
+                         *           "friendId": null,
+                         *           "id": "00000000-0000-4000-8000-000000000104",
+                         *           "reason": "BUG_BOUNTY",
+                         *           "seasonId": null,
+                         *           "state": "AVAILABLE",
+                         *           "unlocksAt": "2026-12-10T15:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "closedAt": null,
+                         *           "earnedAt": "2026-12-02T12:00:00.000Z",
+                         *           "expiresAt": "2027-03-05T12:00:00.000Z",
+                         *           "friendId": "00000000-0000-4000-8000-000000000204",
+                         *           "id": "00000000-0000-4000-8000-000000000105",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "navidad-2026",
+                         *           "state": "AVAILABLE",
+                         *           "unlocksAt": "2026-12-05T12:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 1000,
+                         *           "closedAt": "2026-12-12T20:15:00.000Z",
+                         *           "earnedAt": "2026-12-08T08:00:00.000Z",
+                         *           "expiresAt": "2027-03-11T08:00:00.000Z",
+                         *           "friendId": "00000000-0000-4000-8000-000000000204",
+                         *           "id": "00000000-0000-4000-8000-000000000106",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "navidad-2026",
+                         *           "state": "SPENT",
+                         *           "unlocksAt": "2026-12-11T08:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "closedAt": "2026-12-09T13:40:00.000Z",
+                         *           "earnedAt": "2026-12-03T11:00:00.000Z",
+                         *           "expiresAt": "2027-03-06T11:00:00.000Z",
+                         *           "friendId": "00000000-0000-4000-8000-000000000202",
+                         *           "id": "00000000-0000-4000-8000-000000000107",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "navidad-2026",
+                         *           "state": "SPENT",
+                         *           "unlocksAt": "2026-12-06T11:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 10,
+                         *           "closedAt": "2026-12-07T09:30:00.000Z",
+                         *           "earnedAt": "2026-12-01T16:00:00.000Z",
+                         *           "expiresAt": "2027-03-04T16:00:00.000Z",
+                         *           "friendId": "00000000-0000-4000-8000-000000000204",
+                         *           "id": "00000000-0000-4000-8000-000000000108",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "navidad-2026",
+                         *           "state": "SPENT",
+                         *           "unlocksAt": "2026-12-04T16:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "closedAt": "2026-12-04T10:00:00.000Z",
+                         *           "earnedAt": "2026-11-30T19:00:00.000Z",
+                         *           "expiresAt": "2027-03-03T19:00:00.000Z",
+                         *           "friendId": "00000000-0000-4000-8000-000000000204",
+                         *           "id": "00000000-0000-4000-8000-000000000109",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "navidad-2026",
+                         *           "state": "SPENT",
+                         *           "unlocksAt": "2026-12-03T19:00:00.000Z"
+                         *         }
+                         *       ],
+                         *       "season": {
+                         *         "endDate": "2027-01-07",
+                         *         "id": "navidad-2026",
+                         *         "name": "Navidad"
+                         *       }
+                         *     }
+                         */
+                        "application/json": {
+                            balance: {
+                                /** @description Spendable now on card or QR: AVAILABLE and EXPIRING Rewards. */
+                                availableUsd: number;
+                                /** @description Rewards held for review (IN_REVIEW). */
+                                inReviewUsd: number;
+                                /** @description On the way: LOCKED Rewards that unlock after the delay. */
+                                lockedUsd: number;
+                                /** @description The spendable Rewards with the earliest expiry, whether or not they are EXPIRING yet. Null when none expires. */
+                                nextExpiry: {
+                                    /** @description Total of the spendable Rewards that expire first. */
+                                    amountUsd: number;
+                                    /**
+                                     * Format: date-time
+                                     * @description When they expire.
+                                     */
+                                    expiresAt: string;
+                                } | null;
+                            };
+                            /** @description Friends the user invited directly. */
+                            friends: {
+                                /** @description The friend's picked avatar, or null when they picked none. */
+                                avatarKey: string | null;
+                                /** @description What the inviter has earned from this friend, in every state but FORFEITED. */
+                                earnedUsd: number;
+                                /** @description The friend's username. */
+                                handle: string;
+                                /** @description Stable id of the friend. Rewards point at it, and so will graph edges. */
+                                id: string;
+                                /** @description True while a Reward from this friend is IN_REVIEW. */
+                                inReview: boolean;
+                                /** @description The friend's next step. Null when every step is done or the friend's spend no longer counts. */
+                                nextStep: {
+                                    /** @description What the inviter gets at that step. */
+                                    inviterRewardUsd: number;
+                                    /** @description The friend's lifetime card and QR spend that reaches the step. */
+                                    spendUsd: number;
+                                } | null;
+                                /** @enum {string} */
+                                spendBand: "UNDER_100" | "FROM_100_TO_10K" | "FROM_10K";
+                                /** @enum {string} */
+                                status: "SIGNED_UP" | "ACTIVE" | "DORMANT";
+                            }[];
+                            /** @description Lifetime earnings from the old referral programme, for the grey line. 0 when none. */
+                            legacyEarnedUsd: number;
+                            /** @description True when Peanut stopped the referral offer by hand. */
+                            offerStopped: boolean;
+                            /** @description Open Rewards first, then history; newest first in each. */
+                            rewards: {
+                                /** @description The Reward amount. */
+                                amountUsd: number;
+                                /** @description When it became SPENT, EXPIRED or FORFEITED. Null while it is open. */
+                                closedAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description When the Reward was given.
+                                 */
+                                earnedAt: string;
+                                /** @description When the Reward expires. Null: it never expires, or it has not unlocked yet. */
+                                expiresAt: string | null;
+                                /** @description The invited friend this Reward came from (friends[].id). Null for a Reward not tied to a friend. */
+                                friendId: string | null;
+                                id: string;
+                                /** @enum {string} */
+                                reason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK";
+                                /** @description The season this Reward belongs to. Null for a Reward outside the seasons. */
+                                seasonId: string | null;
+                                /** @enum {string} */
+                                state: "LOCKED" | "AVAILABLE" | "EXPIRING" | "IN_REVIEW" | "SPENT" | "EXPIRED" | "FORFEITED";
+                                /**
+                                 * Format: date-time
+                                 * @description When a LOCKED Reward becomes spendable. In the past once it unlocked.
+                                 */
+                                unlocksAt: string;
+                            }[];
+                            /** @description The running season. Null between seasons. */
+                            season: {
+                                /**
+                                 * Format: date
+                                 * @description The last day a friend can sign up (UTC), inclusive.
+                                 */
+                                endDate: string;
+                                id: string;
+                                /** @description For example "Navidad". */
+                                name: string;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                501: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rhino/bridge/chains": {
         parameters: {
             query?: never;
@@ -22966,6 +23282,8 @@ export interface components {
         /** @enum {string} */
         BridgeKycStatus: "not_started" | "under_review" | "incomplete" | "approved" | "rejected";
         /** @enum {string} */
+        InvitedFriendStatus: "SIGNED_UP" | "ACTIVE" | "DORMANT";
+        /** @enum {string} */
         RailStatus: "PENDING" | "ENABLED" | "REQUIRES_INFORMATION" | "REQUIRES_EXTRA_INFORMATION" | "REQUIRES_SUPPORT" | "REJECTED" | "FAILED";
         /** @enum {string} */
         RainCardStatus: "NOT_ACTIVATED" | "ACTIVE" | "LOCKED" | "CANCELED";
@@ -22974,7 +23292,13 @@ export interface components {
         /** @enum {string} */
         RequestPaymentStatus: "PENDING" | "SUCCESSFUL" | "FAILED";
         /** @enum {string} */
+        RewardDisplayState: "LOCKED" | "AVAILABLE" | "EXPIRING" | "IN_REVIEW" | "SPENT" | "EXPIRED" | "FORFEITED";
+        /** @enum {string} */
+        RewardReason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK";
+        /** @enum {string} */
         SendLinkStatus: "creating" | "completed" | "CLAIMING" | "CLAIMED" | "CANCELLED" | "FAILED";
+        /** @enum {string} */
+        SpendBand: "UNDER_100" | "FROM_100_TO_10K" | "FROM_10K";
         /** @enum {string} */
         TransactionIntentStatus: "PENDING" | "AWAITING_USER_ACTION" | "AWAITING_SETTLEMENT" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED" | "REFUNDED";
     };
