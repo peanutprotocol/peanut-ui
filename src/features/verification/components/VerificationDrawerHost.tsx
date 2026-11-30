@@ -46,6 +46,7 @@ import { CryptoDrawer } from './CryptoDrawer'
 import { QrPaymentsDrawer } from './QrPaymentsDrawer'
 
 const CLAIM_HREF = (corridor: string) => `/add-money?method=bank&step=claim&corridor=${corridor}`
+const DETAILS_HREF = (corridor: string) => `/add-money?method=bank&step=details&corridor=${corridor}`
 const ADD_MONEY_HREF = '/add-money'
 const CRYPTO_DEPOSIT_HREF = '/add-money/crypto'
 const LIMITS_HREF = '/limits'
@@ -79,7 +80,7 @@ function VerificationDrawers() {
     const router = useRouter()
     const { openSupportWithMessage } = useModalsContext()
     const { capabilities } = useCapabilities()
-    const { isTerminalFailure } = useIdentityVerification()
+    const { identity, isTerminalFailure } = useIdentityVerification()
     const { identityVerified: isVerified } = useVerification()
     const residenceIso2s = useResidenceIso2s()
     const { model: accountsModel, deposit } = useAccountsDrawerModel(drawer === 'accounts' || drawer === 'account')
@@ -127,8 +128,11 @@ function VerificationDrawers() {
             onClose={close}
             title={lockedTitle(what)}
             documentsRefused={isTerminalFailure}
-            onContactSupport={() => support('documents not accepted')}
+            onContactSupport={() =>
+                support(isTerminalFailure ? 'documents not accepted' : 'ID check in review for over a week')
+            }
             idCheck={idCheck.gate}
+            submittedAt={identity.submittedAt}
             // the start navigates: it waits for the drawer's own URL write, as `go` does
             onIdCheck={() => void close().then(idCheck.open)}
         />
@@ -164,8 +168,11 @@ function VerificationDrawers() {
                         onClose={close}
                         word={word}
                         providerId={entryProviderId(report.card, { feature: 'card' })}
+                        since={report.card.since}
                         onLimits={() => go(LIMITS_HREF)}
-                        onContactSupport={() => support('card not approved')}
+                        onContactSupport={() =>
+                            support(word === 'not_approved' ? 'card not approved' : 'card waiting for over a week')
+                        }
                     />
                 )
             }
@@ -227,6 +234,7 @@ function VerificationDrawers() {
                         }}
                         onLink={(link, row) => {
                             if (link === 'set-up') go(CLAIM_HREF(row.corridor))
+                            else if (link === 'details') go(DETAILS_HREF(row.corridor))
                             else if (link === 'hub') go(BANK_HUB_PATH)
                             else if (link === 'step') step(row.currency)
                             else support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
@@ -234,6 +242,7 @@ function VerificationDrawers() {
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onLimits={() => go(LIMITS_HREF)}
                         onContactSupport={() => support('more accounts')}
+                        onLateWait={() => support('account waiting for over a week')}
                     />
                 )
             }

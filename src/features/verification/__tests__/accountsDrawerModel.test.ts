@@ -77,8 +77,8 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         const m = model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 })
         expect(m.word).toBe('available')
         expect(main(m).map((row) => [row.currency, row.word, row.link])).toEqual([
-            ['USD', 'available', undefined],
-            ['EUR', 'available', undefined],
+            ['USD', 'available', 'details'],
+            ['EUR', 'available', 'details'],
         ])
         expect(rest(m).map((row) => [row.currency, row.word, row.link])).toEqual([
             ['GBP', 'available', 'ask-support'],
@@ -90,7 +90,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
     it('below the limit: My bank accounts lists USD held and EUR to open with Set up', () => {
         const m = model({ ...holding('ACH_US'), accountLimit: 2 })
         expect(main(m)).toEqual([
-            { corridor: 'ACH_US', currency: 'USD', word: 'available' },
+            { corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'details' },
             { corridor: 'SEPA_EU', currency: 'EUR', word: 'available', link: 'set-up' },
         ])
         expect(rest(m).map((row) => [row.currency, row.word, row.link])).toEqual([
@@ -141,8 +141,8 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             ['EUR', 'not_set_up', 'ask-support'],
         ])
         expect(rest(m).map((row) => [row.currency, row.word, row.link])).toEqual([
-            ['GBP', 'available', undefined],
-            ['MXN', 'available', undefined],
+            ['GBP', 'available', 'details'],
+            ['MXN', 'available', 'details'],
             ['COP', 'not_set_up', 'ask-support'],
         ])
     })
@@ -318,4 +318,60 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         const m = model({ report: report({}, { ARS: e('pending') }), residenceIso2s: ['AR'] })
         expect(m.transfers).toEqual([])
     })
+})
+
+// Release 171 review round 2 (finding 5): a wait of over a week escalates here too, as the one-account drawer does
+describe('accountsDrawerModel: a wait of over a week', () => {
+    const NOW = Date.parse('2026-11-30T12:00:00Z')
+    const daysAgo = (days: number) => new Date(NOW - days * 24 * 60 * 60 * 1000).toISOString()
+    const waiting = (days: number, more: Partial<FeatureReportEntry> = {}) =>
+        e('setting_up', { since: daysAgo(days), ...more })
+
+    it('a held account getting ready for 8 days is late; for 6 days it is not', () => {
+        const held = (days: number) =>
+            model({
+                now: NOW,
+                report: report({ USD: waiting(days) }),
+                held: ['ACH_US'],
+                accounts: { ACH_US: { status: 'provisioning' } as DepositAccountView },
+                slotsHeld: 1,
+            })
+        expect(held(8).mine[0]).toMatchObject({ currency: 'USD', word: 'getting_ready' })
+        expect(held(8).lateWait).toBe(true)
+        expect(held(6).lateWait).toBe(false)
+    })
+
+    it('an account under review for 8 days is late', () => {
+        const m = model({ now: NOW, report: report({ EUR: waiting(8, { inReview: true }) }) })
+        expect(main(m)[1]).toMatchObject({ currency: 'EUR', word: 'under_review' })
+        expect(m.lateWait).toBe(true)
+    })
+
+    it('a transfer getting ready for 8 days is late', () => {
+        const m = model({ now: NOW, report: report({}, { ARS: waiting(8) }), residenceIso2s: ['AR'] })
+        expect(m.transfers[0]).toMatchObject({ currency: 'ARS', word: 'getting_ready' })
+        expect(m.lateWait).toBe(true)
+    })
+
+    it('an old since on a row that does not wait, or a wait with no since, is never late', () => {
+        expect(model({ now: NOW, report: report({ USD: e('on', { since: daysAgo(30) }) }) }).lateWait).toBe(false)
+        expect(model({ now: NOW, report: report({ USD: e('setting_up') }) }).lateWait).toBe(false)
+    })
+})
+
+// Release 171 review round 2 (finding 6): Settings and /profile/accounts land here, so a held account opens its details
+it('a held account that takes money opens its details; one still getting ready or closed does not', () => {
+    const m = model({
+        held: ['ACH_US', 'SEPA_EU', 'SPEI_MX'],
+        accounts: {
+            ACH_US: active,
+            SEPA_EU: { status: 'provisioning' } as DepositAccountView,
+            SPEI_MX: { status: 'revoked' } as DepositAccountView,
+        },
+        slotsHeld: 3,
+        accountLimit: 4,
+    })
+    expect(m.mine.filter((row) => row.link === 'details').map((row) => row.currency)).toEqual(['USD'])
+    expect(m.mine.find((row) => row.currency === 'EUR')).toMatchObject({ word: 'getting_ready' })
+    expect(m.mine.find((row) => row.currency === 'MXN')).toMatchObject({ word: 'closed', link: 'support' })
 })
