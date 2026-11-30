@@ -8,7 +8,9 @@ import { DEPOSIT_RAIL_ORDER } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import type { GateState } from '@/utils/capability-gate'
 import type { AddMoneyPickerMethod } from '@/features/add-money/addMoneyMethods'
+import { readStoredValue, writeStoredValue } from '@/utils/safe-storage'
 import { CardAcquisitionScreen } from '../components/CardAcquisitionScreen'
+import { cardOpenBankKey } from '../cardAddMoney'
 
 const mockCapture = jest.fn()
 jest.mock('posthog-js', () => ({
@@ -181,11 +183,11 @@ const props = {
     onPrev: jest.fn(),
 }
 
-function renderFunding(overrides: Partial<typeof props> = {}) {
+function renderFunding(overrides: Partial<typeof props> = {}, searchParams = '?card_step=funding') {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const urlUpdates: UrlUpdateEvent[] = []
     const Nuqs = withNuqsTestingAdapter({
-        searchParams: '?card_step=funding',
+        searchParams,
         hasMemory: true,
         onUrlUpdate: (event) => urlUpdates.push(event),
     })
@@ -276,6 +278,66 @@ describe('funding step', () => {
         expect(drawerEvents()).toEqual([
             ['card_gate_add_money_rail_picked', { corridor: 'BANK_TRANSFER_AR', kind: 'page' }],
         ])
+    })
+})
+
+// Release 171 journey (card-add-10-links-to-deposit): "Add money" on the step before the $10 step lands
+// on the deposit details, not on a choice of methods
+describe('"Add money" before the $10 step', () => {
+    const tappedAddMoney = () => writeStoredValue(cardOpenBankKey(props.userId), '1', 'sessionStorage')
+
+    it('opens the one held account details from the milestone tap, reported once', () => {
+        readiness = { ...readiness, ready: { ...noneReady, account: ['USD'] } }
+        renderFunding({}, '?card_step=available')
+        fireEvent.click(screen.getByText('addFunds'))
+        expect(within(drawer()).getByTestId('card-add-money-bank-details')).toHaveTextContent('900123456789')
+        expect(mockCapture.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.CARD_GATE_ADD_FUNDS_TAPPED)).toEqual(
+            [[ANALYTICS_EVENTS.CARD_GATE_ADD_FUNDS_TAPPED, { step: 'available', funded: false, method: null }]]
+        )
+        expect(readStoredValue(cardOpenBankKey(props.userId), 'sessionStorage')).toBeNull()
+    })
+
+    it('goes straight to the one bank page with the gap', () => {
+        readiness = {
+            ...readiness,
+            residenceIso2s: ['AR'],
+            ready: { ...noneReady, ars: ['ARS'] },
+            pickerMethods: ['ars', 'bank', 'crypto'],
+        }
+        tappedAddMoney()
+        renderFunding()
+        expect(mockPush).toHaveBeenCalledWith(
+            '/add-money/argentina/manteca?step=inputAmount&amount=7.50&currency=USD&returnTo=%2Fcard%3Fcard_step%3Dfunding'
+        )
+    })
+
+    it('opens once: coming back to the step shows the step itself', () => {
+        readiness = { ...readiness, ready: { ...noneReady, account: ['USD'] } }
+        tappedAddMoney()
+        const first = renderFunding()
+        expect(drawer()).toBeInTheDocument()
+        first.unmount()
+        renderFunding()
+        expect(screen.queryByTestId('card-add-money-drawer')).not.toBeInTheDocument()
+        expect(screen.getByTestId('card-add-money-bank')).toBeInTheDocument()
+    })
+
+    it('waits for the bank plan, then opens it', () => {
+        readiness = { ...readiness, isLoading: true, ready: { ...noneReady, account: ['USD'] } }
+        tappedAddMoney()
+        const { rerenderWith } = renderFunding()
+        expect(screen.queryByTestId('card-add-money-drawer')).not.toBeInTheDocument()
+        readiness = { ...readiness, isLoading: false }
+        rerenderWith({})
+        expect(within(drawer()).getByTestId('card-add-money-bank-details')).toBeInTheDocument()
+    })
+
+    it('leaves the step to show a bank the user cannot use yet', () => {
+        readiness = { ...readiness, topUpGates: gates('blocked-rejection', { ACH_US: { kind: 'needs-identity' } }) }
+        tappedAddMoney()
+        renderFunding()
+        expect(screen.queryByTestId('card-add-money-drawer')).not.toBeInTheDocument()
+        expect(screen.getByTestId('card-add-money-gap')).toBeInTheDocument()
     })
 })
 
