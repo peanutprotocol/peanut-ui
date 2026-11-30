@@ -2551,7 +2551,7 @@
         "amountToWithdraw": "Valor a sacar",
         "amountToSend": "Valor a enviar",
         "withdrawBalance": "Sacar {amount}",
-        "sendBalance": "Enviar {amount}",
+        "sendBalance": "Envie {amount}",
         "chooseWithdrawingMethod": "Escolha o método de saque",
         "addAccount": "Adicionar conta",
         "selectNewMethod": "Escolher outro método",

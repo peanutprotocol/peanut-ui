@@ -1387,6 +1387,7 @@
         }
     },
     "withdraw": {
+        "sendBalance": "Enviá {amount}",
         "reviewUpdatedQuote": "Revisá la cotización actualizada para continuar.",
         "chooseWithdrawingMethod": "Elegí el método de retiro",
         "currencyList": {
