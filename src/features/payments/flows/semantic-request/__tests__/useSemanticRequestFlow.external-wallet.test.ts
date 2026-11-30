@@ -93,6 +93,11 @@ const route = {
 jest.mock('@/features/payments/shared/hooks/useCrossChainTransfer', () => ({ useCrossChainTransfer: () => route }))
 
 const mockHasSufficientBalance = jest.fn(() => true)
+// the live total (6 decimals) and whether both of its reads have answered
+const mockLiveBalance: { availableSpendableBalance?: bigint; isSpendableBalanceReady: boolean } = {
+    availableSpendableBalance: 100_000_000n,
+    isSpendableBalanceReady: true,
+}
 const mockSendMoney = jest.fn()
 const mockSendTransactions = jest.fn()
 jest.mock('@/hooks/wallet/useWallet', () => ({
@@ -103,6 +108,7 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
         formattedSpendableBalance: '100',
         hasSufficientSpendableBalance: mockHasSufficientBalance,
         isFetchingSpendableBalance: false,
+        ...mockLiveBalance,
     }),
 }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
@@ -210,5 +216,61 @@ describe('useSemanticRequestFlow — external-wallet read-back', () => {
 
         expect(ctx.setCurrentView).not.toHaveBeenCalled()
         expect(ctx.setIsLoading).toHaveBeenLastCalledWith(false)
+    })
+})
+
+// TASK-25467: ?amount= keeps a typed amount across an add-money trip; it never prices a fixed request
+describe('useSemanticRequestFlow — a ?chargeId= link with ?amount= in the URL', () => {
+    const load = async (charge: object) => {
+        Object.assign(ctx, { charge: null, chargeIdFromUrl: 'charge-1', currentView: 'INITIAL', amount: '1' })
+        mockFetchCharge.mockResolvedValue(charge)
+        renderHookWithIntl(() => useSemanticRequestFlow())
+        await act(async () => {})
+    }
+    beforeEach(() => jest.clearAllMocks())
+    afterEach(() =>
+        Object.assign(ctx, {
+            charge: originalCharge,
+            chargeIdFromUrl: null,
+            currentView: 'EXTERNAL_WALLET',
+            amount: '10',
+        })
+    )
+
+    it('a fixed request takes its own amount over the URL one', async () => {
+        await load({ ...originalCharge, openAmount: false })
+        expect(ctx.setAmount).toHaveBeenCalledWith('10')
+    })
+
+    it('an open-amount request keeps the amount the requestee typed', async () => {
+        await load({ ...originalCharge, openAmount: true })
+        expect(ctx.setAmount).not.toHaveBeenCalled()
+    })
+})
+
+// TASK-25467 review: the short gate and the "Add $X" gap read the same live total
+describe('useSemanticRequestFlow — short balance and the live total', () => {
+    const render = () => renderHookWithIntl(() => useSemanticRequestFlow()).result.current
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockHasSufficientBalance.mockReturnValue(false)
+    })
+    afterEach(() => {
+        mockHasSufficientBalance.mockReturnValue(true)
+        Object.assign(mockLiveBalance, { availableSpendableBalance: 100_000_000n, isSpendableBalanceReady: true })
+    })
+
+    it('is short, with a gap, once the live total is read', () => {
+        Object.assign(mockLiveBalance, { availableSpendableBalance: 3_200_000n, isSpendableBalanceReady: true })
+        const flow = render()
+        expect(flow.isInsufficientBalance).toBe(true)
+        expect(flow.liveSpendableUsd).toBe(3.2)
+    })
+
+    it('is not short while the live total is not read, even when the partial sum falls short', () => {
+        Object.assign(mockLiveBalance, { availableSpendableBalance: 3_200_000n, isSpendableBalanceReady: false })
+        const flow = render()
+        expect(flow.liveSpendableUsd).toBeUndefined()
+        expect(flow.isInsufficientBalance).toBe(false)
     })
 })

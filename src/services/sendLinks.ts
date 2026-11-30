@@ -6,8 +6,7 @@ import { ApiError, apiErrorFromResponse } from '@/services/api-error'
 import { retryAsync } from '@/utils/retry.utils'
 import { sendLinkReadProof } from '@/utils/send-link-proof.utils'
 
-export { ESendLinkStatus } from '@/services/services.types'
-export type { SendLinkStatus, SendLink } from '@/services/services.types'
+export type { SendLink } from '@/services/services.types'
 export { getParamsFromLink } from '@/utils/peanut-link.utils'
 
 export type ClaimLinkData = SendLink & { link: string; password: string }

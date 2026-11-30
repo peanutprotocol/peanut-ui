@@ -33,6 +33,7 @@ export const FUNNEL_STATES: FunnelState[] = [
         // finish_verify's nudge is kyc.reminder, listed under the push reminders
         specStages: ['start_verify', 'finish_verify'],
         includesWelcome: true,
+        includesReminder: true,
         includesPushReminder: true,
     },
     {
@@ -205,7 +206,7 @@ export const IN_APP_SURFACES: InAppSurface[] = [
         name: 'WelcomeUnlockDrawer',
         copy: '"🎉 You\'re unlocked" + channel bullets',
         cta: { label: 'Start sending money', dest: 'closes modal (once)' },
-        condition: 'home; isKycApproved && !activationCelebratedAt',
+        condition: 'home; hasAnyEnabledRail && !activationCelebratedAt',
         sourceFile: 'src/components/Home/WelcomeUnlockDrawer/index.tsx',
         states: ['kycd-no-card'],
     },

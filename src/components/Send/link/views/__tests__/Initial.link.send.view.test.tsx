@@ -10,12 +10,14 @@
  * (PostHog session 019f8f8c-d4d5-775c-97ab-3e47c532a694, 2026-07-23.)
  */
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import { IntlWrapper } from '@/test-utils/intl'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LinkSendFlowProvider, useLinkSendFlow } from '@/context/LinkSendFlowContext'
 import en from '@/i18n/app/messages/en.json'
 import { CLAIM_RAIL_MINIMUMS } from '@/constants/payment.consts'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 
 const COOLDOWN_MESSAGE = 'A previous withdrawal signature is still active. Try again in about 2 min.'
 
@@ -33,9 +35,16 @@ jest.mock('@/context/loadingStates.context', () => {
 })
 
 const mockCreateLink = jest.fn()
-const mockRecoverPendingLink = jest.fn()
+const mockSendLinkFromFoundDeposit = jest.fn()
 jest.mock('@/components/Create/useCreateLink', () => ({
-    useCreateLink: () => ({ createLink: mockCreateLink, recoverPendingLink: mockRecoverPendingLink }),
+    useCreateLink: () => ({ createLink: mockCreateLink }),
+    sendLinkFromFoundDeposit: (...args: unknown[]) => mockSendLinkFromFoundDeposit(...args),
+}))
+jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
+// where the link's deposit stands on chain, as the double-send recovery reads it
+const mockReadUserOpOutcome = jest.fn()
+jest.mock('@/utils/userop-outcome', () => ({
+    readUserOpOutcome: (...args: unknown[]) => mockReadUserOpOutcome(...args),
 }))
 
 const mockUseWallet = jest.fn()
@@ -47,9 +56,39 @@ jest.mock('@/hooks/wallet/usePendingTransactions', () => ({
     usePendingTransactions: () => ({ hasPendingTransactions: false, pendingCount: 0 }),
 }))
 
+jest.mock('@/services/sendLinks', () => ({
+    sendLinksApi: { persist: jest.fn().mockResolvedValue(undefined) },
+}))
+
+const mockCapture = jest.fn()
 jest.mock('posthog-js', () => ({
     __esModule: true,
-    default: { capture: jest.fn() },
+    default: { capture: (...args: unknown[]) => mockCapture(...args) },
+}))
+
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({ isFetchingUser: false, user: { user: { userId: 'u1' } } }),
+}))
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
+// the drawer's own views have their own tests; these check what the link hands it and gets back
+type DrawerProps = {
+    open: boolean
+    targetUsd: number
+    gapUsd?: number
+    funded: boolean
+    returnTo: () => string
+    place: string
+    onShow: (method: 'bank' | 'crypto' | null, view: string) => void
+    onBankSent: (inDollars: boolean) => void
+}
+let drawerProps: DrawerProps | undefined
+jest.mock('@/features/add-money/drawer/AddMoneyDrawer', () => ({
+    AddMoneyDrawer: (props: DrawerProps) => {
+        drawerProps = props
+        return props.open ? <div data-testid="drawer" /> : null
+    },
 }))
 
 jest.mock('@sentry/nextjs', () => ({
@@ -104,18 +143,36 @@ jest.mock('@/components/0_Bruddle/Button', () => ({
 // Callout with data-testid="error-alert" / "info-card"
 import LinkSendInitialView from '../Initial.link.send.view'
 import { SpendRecoveryAbortedError } from '@/hooks/wallet/signSpendRetry'
-import { LinkDepositUnconfirmedError } from '@/utils/send-link-deposit.utils'
+import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
+import { sendLinksApi } from '@/services/sendLinks'
+import { captureException } from '@sentry/nextjs'
 
 // ---------- helpers ----------
 
 const usdc = (dollars: number) => BigInt(Math.round(dollars * 1e6))
 
-const walletState = (spendableDollars: number | undefined) => ({
-    fetchBalance: jest.fn(),
-    spendableBalance: spendableDollars === undefined ? undefined : usdc(spendableDollars),
-    formattedSpendableBalance: spendableDollars === undefined ? '0.00' : spendableDollars.toFixed(2),
-    spendableBalanceDecimal: spendableDollars,
-})
+// the displayed total (held while a refetch settles, or the persisted cache before the first read) and
+// the raw live sum the gates read: the same unless a test splits them, null while the live one is not
+// read yet. `settled` false is a refetch in flight.
+const walletState = (spendableDollars: number | undefined, live?: number | null, settled = true) => {
+    const liveDollars = live === undefined ? spendableDollars : (live ?? undefined)
+    return {
+        address: '0x2222222222222222222222222222222222222222',
+        fetchBalance: jest.fn(),
+        spendableBalance: spendableDollars === undefined ? undefined : usdc(spendableDollars),
+        formattedSpendableBalance: spendableDollars === undefined ? '0.00' : spendableDollars.toFixed(2),
+        spendableBalanceDecimal: spendableDollars,
+        availableSpendableBalance: liveDollars === undefined ? undefined : usdc(liveDollars),
+        isSpendableBalanceReady: liveDollars !== undefined,
+        isSpendableBalanceSettled: liveDollars !== undefined && settled,
+    }
+}
+
+/** The flow's view and link, as the success screen would read them. */
+const FlowView = () => {
+    const { view, link } = useLinkSendFlow()
+    return <div data-testid="flow-view">{`${view} ${link ?? ''}`.trim()}</div>
+}
 
 /** Drives the flow context from inside the provider (AmountInput is mocked out). */
 const SetAmount = ({ amount }: { amount: string }) => {
@@ -129,14 +186,21 @@ const SetAmount = ({ amount }: { amount: string }) => {
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
+// the URL the flow reads at mount, and every write it makes to it
+let searchParams = '?view=link'
+let urlUpdates: UrlUpdateEvent[] = []
+
 const viewTree = (amount: string) => (
     <IntlWrapper>
-        <QueryClientProvider client={queryClient}>
-            <LinkSendFlowProvider>
-                <SetAmount amount={amount} />
-                <LinkSendInitialView />
-            </LinkSendFlowProvider>
-        </QueryClientProvider>
+        <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={(e) => urlUpdates.push(e)}>
+            <QueryClientProvider client={queryClient}>
+                <LinkSendFlowProvider>
+                    <SetAmount amount={amount} />
+                    <LinkSendInitialView />
+                    <FlowView />
+                </LinkSendFlowProvider>
+            </QueryClientProvider>
+        </NuqsTestingAdapter>
     </IntlWrapper>
 )
 
@@ -152,7 +216,13 @@ const rerenderView = (utils: ReturnType<typeof render>, amount: string) => {
 
 beforeEach(() => {
     jest.clearAllMocks()
-    mockRecoverPendingLink.mockResolvedValue(null)
+    sessionStorage.clear()
+    drawerProps = undefined
+    searchParams = '?view=link'
+    urlUpdates = []
+    window.history.replaceState({}, '', '/send?view=link&amount=20')
+    window.localStorage.clear()
+    mockReadUserOpOutcome.mockReset().mockResolvedValue('unknown')
 })
 
 // ---------- tests ----------
@@ -263,14 +333,15 @@ describe('LinkSendInitialView sub-minimum fiat-claim warning', () => {
 // the amount input and leave the primary CTA intact. Only submit-time (flow)
 // failures may flip the CTA to Retry.
 describe('LinkSendInitialView validation errors keep the primary CTA', () => {
-    test('balance shortfall shows the field error without flipping Create link to Retry', async () => {
+    // TASK-25467: the shortfall's primary button is "Add $X", never Retry
+    test('balance shortfall shows the field error without flipping the CTA to Retry', async () => {
         mockUseWallet.mockReturnValue(walletState(10))
 
         renderView('20')
         await waitFor(() =>
             expect(screen.getByTestId('error-alert')).toHaveTextContent(en.errors.notEnoughBalanceAddFunds)
         )
-        expect(screen.getByText('Create link')).toBeInTheDocument()
+        expect(screen.getByText('Add $10')).toBeInTheDocument()
         expect(screen.queryByText('Retry')).not.toBeInTheDocument()
     })
 
@@ -356,161 +427,296 @@ describe('LinkSendInitialView balance fill', () => {
     })
 })
 
-// TASK-24270: the view no longer records the link itself in the background;
-// it hands the note to createLink, which records the link before it resolves.
-describe('LinkSendInitialView link creation', () => {
-    test('passes the note to createLink and shows success only after it resolves', async () => {
-        mockUseWallet.mockReturnValue(walletState(100))
-        let resolveCreate: (value: unknown) => void = () => {}
-        mockCreateLink.mockReturnValue(new Promise((resolve) => (resolveCreate = resolve)))
-        const ViewProbe = () => {
-            const { view, setAttachmentOptions } = useLinkSendFlow()
-            return (
-                <>
-                    <span data-testid="view">{view}</span>
-                    <button
-                        data-testid="set-note"
-                        onClick={() =>
-                            setAttachmentOptions({ message: 'dinner', fileUrl: undefined, rawFile: undefined })
-                        }
-                    />
-                </>
-            )
-        }
+// TASK-25467: a short balance adds the gap in place, as on Send, and never creates the link by itself
+describe('LinkSendInitialView add money', () => {
+    test('a shortfall keeps the error and offers "Add $X" for the gap; it opens the drawer with a way back here', async () => {
+        mockUseWallet.mockReturnValue(walletState(10))
 
-        render(
-            <IntlWrapper>
-                <QueryClientProvider client={queryClient}>
-                    <LinkSendFlowProvider>
-                        <SetAmount amount="20" />
-                        <ViewProbe />
-                        <LinkSendInitialView />
-                    </LinkSendFlowProvider>
-                </QueryClientProvider>
-            </IntlWrapper>
-        )
-        fireEvent.click(screen.getByTestId('set-amount'))
-        fireEvent.click(screen.getByTestId('set-note'))
-        fireEvent.click(screen.getByText('Create link'))
-
-        await waitFor(() =>
-            expect(mockCreateLink).toHaveBeenCalledWith(usdc(20), { message: 'dinner', attachment: undefined })
-        )
-        expect(screen.getByTestId('view')).not.toHaveTextContent('SUCCESS')
-
-        resolveCreate({
-            link: 'https://peanut.me/claim?c=42161&v=v4.4&i=589#p=x',
-            chainId: '42161',
-            tokenAddress: '0x',
-            amount: usdc(20),
-        })
-        await waitFor(() => expect(screen.getByTestId('view')).toHaveTextContent('SUCCESS'))
+        renderView('20')
+        fireEvent.click(await screen.findByText('Add $10'))
+        expect(screen.getByTestId('error-alert')).toHaveTextContent(en.errors.notEnoughBalanceAddFunds)
+        expect(screen.queryByText('Create link')).not.toBeInTheDocument()
+        expect(screen.getByTestId('drawer')).toBeInTheDocument()
+        expect(drawerProps).toMatchObject({ place: 'send_link', targetUsd: 20, gapUsd: 10 })
+        expect(drawerProps!.returnTo()).toBe('/send?view=link&amount=20')
     })
 
-    // A Retry can bring back an earlier link that landed late (Chip on
-    // ui#4296): the success screen shows that link's own amount.
-    test('a recovered earlier link shows its own amount and note', async () => {
-        mockUseWallet.mockReturnValue(walletState(100))
-        mockCreateLink.mockResolvedValue({
-            link: 'https://peanut.me/claim?c=42161&v=v4.4&i=589#p=x',
-            chainId: '42161',
-            tokenAddress: '0x',
-            amount: usdc(5),
-            recovered: { message: 'dinner' },
-        })
-        const Probe = () => {
-            const { view, tokenValue, attachmentOptions } = useLinkSendFlow()
-            return <span data-testid="probe">{`${view}:${tokenValue}:${attachmentOptions.message}`}</span>
-        }
+    // Chip on ui#4320: an amount edited after the tap must be the one a bank page or /verify comes back to
+    test('the way back carries the form amount, even before its URL write lands', async () => {
+        mockUseWallet.mockReturnValue(walletState(10))
+        renderView('20')
+        fireEvent.click(await screen.findByText('Add $10'))
 
-        render(
-            <IntlWrapper>
-                <QueryClientProvider client={queryClient}>
-                    <LinkSendFlowProvider>
-                        <SetAmount amount="20" />
-                        <Probe />
-                        <LinkSendInitialView />
-                    </LinkSendFlowProvider>
-                </QueryClientProvider>
-            </IntlWrapper>
+        // the route opens before nuqs writes the edit: the URL still says 20
+        fireEvent.change(screen.getByTestId('amount-input'), { target: { value: '30' } })
+        expect(window.location.search).toBe('?view=link&amount=20')
+        expect(drawerProps!.returnTo()).toBe('/send?view=link&amount=30')
+    })
+
+    // the display cache can read high while the live total is short or not read yet
+    test('a cached balance that covers the amount never reads as funded in the drawer', async () => {
+        mockUseWallet.mockReturnValue(walletState(10))
+        const utils = renderView('20')
+        fireEvent.click(await screen.findByText('Add $10'))
+        act(() => drawerProps!.onShow('crypto', 'address'))
+
+        // the persisted display cache while the live total is not read yet
+        mockUseWallet.mockReturnValue(walletState(100, null))
+        rerenderView(utils, '20')
+        expect(screen.getByTestId('drawer')).toBeInTheDocument()
+        expect(drawerProps!.gapUsd).toBeUndefined()
+        // Chip on ui#4320: money moving from Rain to the wallet can count twice for a moment in the raw
+        // sum; nothing reads as funded until both reads settle
+        mockUseWallet.mockReturnValue(walletState(10, 20, false))
+        rerenderView(utils, '20')
+        expect(screen.getByTestId('drawer')).toBeInTheDocument()
+        expect(drawerProps!.funded).toBe(false)
+        expect(mockCapture).not.toHaveBeenCalledWith(
+            ANALYTICS_EVENTS.SEND_LINK_ADD_MONEY_CAME_BACK_FUNDED,
+            expect.anything()
         )
-        fireEvent.click(screen.getByTestId('set-amount'))
-        fireEvent.click(screen.getByText('Create link'))
+    })
 
-        await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('SUCCESS:5:dinner'))
+    // Kush, 2026-11-28: the gate follows the live balance as the user types, not the display cache
+    test('a live shortfall shows "Add $X" as the user types, even when the cached total covers it', async () => {
+        mockUseWallet.mockReturnValue(walletState(100, 10))
+        renderView('20')
+        expect(await screen.findByText('Add $10')).toBeInTheDocument()
+        expect(screen.getByTestId('error-alert')).toHaveTextContent(en.errors.notEnoughBalanceAddFunds)
+    })
+
+    test('no shortfall is shown before the live balance reads', async () => {
+        mockUseWallet.mockReturnValue(walletState(5, null))
+        renderView('20')
+        await waitFor(() => expect(screen.getByText('Create link')).toBeInTheDocument())
+        expect(screen.queryByTestId('error-alert')).not.toBeInTheDocument()
+    })
+
+    test('rounds the gap up to the cent', async () => {
+        mockUseWallet.mockReturnValue(walletState(3.205))
+
+        renderView('10')
+        expect(await screen.findByText('Add $6.80')).toBeInTheDocument()
+    })
+
+    test('once funded, the drawer closes and Create link turns on without creating the link', async () => {
+        mockUseWallet.mockReturnValue(walletState(10))
+        const utils = renderView('20')
+        fireEvent.click(await screen.findByText('Add $10'))
+        act(() => drawerProps!.onShow('crypto', 'address'))
+
+        mockUseWallet.mockReturnValue(walletState(25))
+        rerenderView(utils, '20')
+        await waitFor(() => expect(screen.getByText('Create link')).toBeEnabled())
+        expect(screen.queryByTestId('drawer')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('error-alert')).not.toBeInTheDocument()
+        expect(mockCreateLink).not.toHaveBeenCalled()
+        expect(mockCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.SEND_LINK_ADD_MONEY_CAME_BACK_FUNDED, {
+            in_drawer: true,
+            method: 'crypto',
+        })
+    })
+
+    test('"I\'ve sent the transfer": the note and a waiting Create link replace the error and "Add $X" until it lands', async () => {
+        mockUseWallet.mockReturnValue(walletState(10))
+        const utils = renderView('20')
+        fireEvent.click(await screen.findByText('Add $10'))
+        act(() => drawerProps!.onBankSent(true))
+
+        expect(screen.queryByTestId('drawer')).not.toBeInTheDocument()
+        expect(screen.getByTestId('send-link-add-money-bank-sent')).toHaveTextContent('$10 transfer')
+        expect(screen.queryByTestId('error-alert')).not.toBeInTheDocument()
+        expect(screen.queryByText('Add $10')).not.toBeInTheDocument()
+        expect(screen.getByText('Create link')).toBeDisabled()
+
+        // another way reopens the drawer on this step
+        fireEvent.click(screen.getByText('Add money another way'))
+        expect(screen.getByTestId('drawer')).toBeInTheDocument()
+
+        mockUseWallet.mockReturnValue(walletState(25))
+        rerenderView(utils, '20')
+        await waitFor(() => expect(screen.getByText('Create link')).toBeEnabled())
+        expect(screen.queryByTestId('send-link-add-money-bank-sent')).not.toBeInTheDocument()
+    })
+
+    // review on ui#4320: `5e3` is not an amount the field holds; parseFloat would read 5000
+    test.each(['5e3', 'abc'])('a URL amount the field would not hold is ignored: %s', async (bad) => {
+        searchParams = `?view=link&amount=${bad}`
+        mockUseWallet.mockReturnValue(walletState(10))
+        render(viewTree(''))
+        await waitFor(() => expect(screen.getByText('Create link')).toBeInTheDocument())
+        expect(screen.queryByTestId('error-alert')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('send-link-add-money')).not.toBeInTheDocument()
+    })
+
+    test('the amount comes back from the URL, and the URL drops it once the link is created', async () => {
+        searchParams = '?view=link&amount=20'
+        mockUseWallet.mockReturnValue(walletState(10))
+        const utils = render(viewTree('20'))
+        // no amount typed: the shortfall on $20 comes from the URL alone
+        expect(await screen.findByText('Add $10')).toBeInTheDocument()
+
+        fireEvent.change(screen.getByTestId('amount-input'), { target: { value: '5' } })
+        await waitFor(() => expect(urlUpdates.at(-1)?.queryString).toBe('?view=link&amount=5'))
+
+        mockCreateLink.mockResolvedValue({ link: 'https://peanut.me/claim#x', amount: '5000000' })
+        rerenderView(utils, '5')
+        fireEvent.click(await screen.findByText('Create link'))
+        await waitFor(() => expect(urlUpdates.at(-1)?.searchParams.has('amount')).toBe(false))
+        expect(urlUpdates.at(-1)?.searchParams.get('view')).toBe('link')
     })
 })
 
-// TASK-24270: the op may still land, so the copy asks the user to check their
-// balance, and the balance on screen must be fresh when they do.
-describe('LinkSendInitialView unconfirmed deposit', () => {
-    test('shows the check-your-balance copy and refreshes the balance', async () => {
-        const wallet = walletState(100)
-        mockUseWallet.mockReturnValue(wallet)
-        mockCreateLink.mockRejectedValue(
-            new LinkDepositUnconfirmedError('0x899B65fd3660F09D1504392A705a9f003316edDe', `0x${'ab'.repeat(32)}`)
+/** TASK-24270: success showed before the save, and a failed save left a funded link out of history. */
+describe('LinkSendInitialView — the link is saved before success', () => {
+    const CREATED = {
+        link: 'https://peanut.test/claim?c=42161&v=v4.4&i=589#p=secret',
+        pubKey: '0xlinkkey',
+        chainId: '42161',
+        contractVersion: 'v4.4',
+        depositIdx: 589,
+        txHash: '0xdeposit',
+        amount: usdc(5),
+        tokenAddress: '0xusdc',
+        preparationId: 'prep-1',
+    }
+
+    test('success shows only once the save resolves', async () => {
+        mockUseWallet.mockReturnValue(walletState(100))
+        mockCreateLink.mockResolvedValue(CREATED)
+        let saved!: () => void
+        jest.mocked(sendLinksApi.persist).mockImplementationOnce(
+            () => new Promise<void>((resolve) => (saved = resolve))
         )
+
+        renderView('5')
+        fireEvent.click(screen.getByText('Create link'))
+
+        await waitFor(() =>
+            expect(sendLinksApi.persist).toHaveBeenCalledWith(
+                expect.objectContaining({ pubKey: '0xlinkkey', depositIdx: 589, preparationId: 'prep-1' })
+            )
+        )
+        expect(screen.getByTestId('flow-view')).toHaveTextContent('INITIAL')
+
+        await act(async () => saved())
+        expect(screen.getByTestId('flow-view')).toHaveTextContent(`SUCCESS ${CREATED.link}`)
+    })
+
+    test('a failed save still shows the link and reports every deposit field', async () => {
+        mockUseWallet.mockReturnValue(walletState(100))
+        mockCreateLink.mockResolvedValue(CREATED)
+        const failure = new Error('Failed to create send link')
+        jest.mocked(sendLinksApi.persist).mockRejectedValueOnce(failure)
+
+        renderView('5')
+        fireEvent.click(screen.getByText('Create link'))
+
+        await waitFor(() => expect(screen.getByTestId('flow-view')).toHaveTextContent(`SUCCESS ${CREATED.link}`))
+        expect(screen.queryByText('Retry')).toBeNull()
+        expect(mockCreateLink).toHaveBeenCalledTimes(1)
+        await waitFor(() =>
+            expect(captureException).toHaveBeenCalledWith(failure, {
+                tags: expect.objectContaining({ send_link_step: 'persist' }),
+                extra: expect.objectContaining({
+                    pubKey: '0xlinkkey',
+                    chainId: '42161',
+                    txHash: '0xdeposit',
+                    contractVersion: 'v4.4',
+                    depositIdx: 589,
+                    amount: '5000000',
+                    tokenAddress: '0xusdc',
+                    preparationId: 'prep-1',
+                }),
+            })
+        )
+    })
+})
+
+/**
+ * Replays the ChargeSendFlow.tla counterexamples on the send link
+ * (verification/tla/ChargeSendFlow.tla). Before the shared guard,
+ * a failure after the deposit left showed Retry, and Retry deposited again.
+ */
+describe('LinkSendInitialView — a lost answer is read back, never deposited again', () => {
+    const OP = { userOpHash: `0x${'ab'.repeat(32)}`, nonce: '7' }
+    const FOUND_LINK = {
+        link: 'https://peanut.test/claim?c=42161&v=v4.4&i=12#p=secret',
+        pubKey: '0xlinkkey',
+        chainId: '42161',
+        contractVersion: 'v4.4',
+        depositIdx: 12,
+        txHash: '0xfound',
+        amount: usdc(20),
+        tokenAddress: '0xusdc',
+    }
+    const depositLosesItsAnswer = () =>
+        mockCreateLink.mockImplementation(
+            async (_amount: bigint, opts: { onBegin: (pubKey: string) => void; onBroadcast: (b: unknown) => void }) => {
+                opts.onBegin('0xlinkkey')
+                opts.onBroadcast({ via: 'wallet', userOp: OP })
+                throw markSpendMayHaveBroadcast(new Error('bundler request timed out'))
+            }
+        )
+
+    test('a deposit whose answer was lost is found on chain and its link shown: one deposit', async () => {
+        mockUseWallet.mockReturnValue(walletState(100))
+        depositLosesItsAnswer()
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        mockSendLinkFromFoundDeposit.mockResolvedValue(FOUND_LINK)
 
         renderView('20')
         fireEvent.click(screen.getByText('Create link'))
 
-        await waitFor(() => expect(screen.getByTestId('error-alert')).toHaveTextContent(en.errors.sendLinkUnconfirmed))
-        expect(wallet.fetchBalance).toHaveBeenCalled()
-    })
-})
-
-// Chip on ui#4296: an earlier link that landed late must come back even when
-// its deposit spent the balance the amount checks ask for.
-describe('LinkSendInitialView settles an earlier link first', () => {
-    const recoveredLink = {
-        link: 'https://peanut.me/claim?c=42161&v=v4.4&i=589#p=x',
-        chainId: '42161',
-        tokenAddress: '0x',
-        amount: usdc(5),
-        recovered: { message: undefined },
-    }
-    const ViewProbe = () => <span data-testid="view">{useLinkSendFlow().view}</span>
-    const tree = (amount: string) => (
-        <IntlWrapper>
-            <QueryClientProvider client={queryClient}>
-                <LinkSendFlowProvider>
-                    <SetAmount amount={amount} />
-                    <ViewProbe />
-                    <LinkSendInitialView />
-                </LinkSendFlowProvider>
-            </QueryClientProvider>
-        </IntlWrapper>
-    )
-
-    test('Retry with a fully spent balance still brings back the landed link', async () => {
-        // the unconfirmed error first, so the Retry button shows
-        mockUseWallet.mockReturnValue(walletState(5))
-        mockCreateLink.mockRejectedValueOnce(
-            new LinkDepositUnconfirmedError('0x899B65fd3660F09D1504392A705a9f003316edDe', `0x${'ab'.repeat(32)}`)
+        await waitFor(() =>
+            expect(mockSendLinkFromFoundDeposit).toHaveBeenCalledWith(
+                expect.objectContaining({ pubKey: '0xlinkkey', txHash: '0xfound' })
+            )
         )
-        const utils = render(tree('5'))
-        fireEvent.click(screen.getByTestId('set-amount'))
-        fireEvent.click(screen.getByText('Create link'))
-        await waitFor(() => expect(screen.getByText('Retry')).toBeInTheDocument())
-
-        // the late deposit spent it all; the retry settles before the balance check
-        mockUseWallet.mockReturnValue(walletState(0))
-        utils.rerender(tree('5'))
-        mockRecoverPendingLink.mockResolvedValueOnce(recoveredLink)
-        fireEvent.click(screen.getByText('Retry'))
-
-        await waitFor(() => expect(screen.getByTestId('view')).toHaveTextContent('SUCCESS'))
+        await waitFor(() =>
+            expect(sendLinksApi.persist).toHaveBeenCalledWith(
+                expect.objectContaining({ pubKey: '0xlinkkey', depositIdx: 12, txHash: '0xfound' })
+            )
+        )
+        expect(screen.queryByText('Retry')).toBeNull()
         expect(mockCreateLink).toHaveBeenCalledTimes(1)
     })
 
-    test('opening the screen brings back a landed link without a tap', async () => {
-        mockUseWallet.mockReturnValue({ ...walletState(0), address: '0x48F3bad83D0Aa198852e52834389Ac48154e64f5' })
-        mockRecoverPendingLink.mockResolvedValueOnce(recoveredLink)
+    test('while the deposit may still land, Retry stays off and deposits nothing', async () => {
+        jest.useFakeTimers()
+        try {
+            mockUseWallet.mockReturnValue(walletState(100))
+            depositLosesItsAnswer()
+            renderView('20')
+            fireEvent.click(screen.getByText('Create link'))
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(65_000)
+            })
 
-        render(tree(''))
+            expect(screen.getByTestId('error-alert')).toHaveTextContent(en.payment.confirmingPayment.description)
+            const retry = screen.getByText('Retry')
+            expect(retry).toBeDisabled()
+            fireEvent.click(retry)
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(0)
+            })
+            expect(mockCreateLink).toHaveBeenCalledTimes(1)
+        } finally {
+            jest.clearAllTimers()
+            jest.useRealTimers()
+        }
+    })
 
-        await waitFor(() => expect(screen.getByTestId('view')).toHaveTextContent('SUCCESS'))
-        expect(mockRecoverPendingLink).toHaveBeenCalledTimes(1)
-        expect(mockCreateLink).not.toHaveBeenCalled()
+    test('two taps in one tick make one deposit', async () => {
+        mockUseWallet.mockReturnValue(walletState(100))
+        mockCreateLink.mockImplementation(() => new Promise(() => {}))
+        renderView('20')
+
+        act(() => {
+            fireEvent.click(screen.getByText('Create link'))
+            fireEvent.click(screen.getByText('Create link'))
+        })
+
+        expect(mockCreateLink).toHaveBeenCalledTimes(1)
     })
 })

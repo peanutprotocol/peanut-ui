@@ -1,63 +1,101 @@
 'use client'
+import { PUBLIC_CLIENTS_BY_CHAIN } from '@/app/actions/clients'
 import { BASE_URL } from '@/constants/general.consts'
 import { loadingStateContext } from '@/context/loadingStates.context'
-import { saveToLocalStorage } from '@/utils/general.utils'
-import { generateKeysFromString, getLinkFromParams, sendLinkPasswordKey } from '@/utils/peanut-link.utils'
+import { keepSendLinkPassword, readSendLinkPassword } from '@/utils/send-link-password'
+import { generateKeysFromString, getLinkFromParams } from '@/utils/peanut-link.utils'
 import {
+    getContractAbi,
     getContractAddress,
     getLatestContractVersion,
     getRandomString,
-    peanutVaultAbi,
 } from '@/utils/peanut-claim.utils'
 import { useCallback, useContext } from 'react'
-import type { Address, Hash } from 'viem'
-import { encodeFunctionData, parseAbi } from 'viem'
+import type { Hash, Address, TransactionReceipt } from 'viem'
+import { encodeFunctionData, isAddressEqual, parseAbi, parseEventLogs } from 'viem'
 
-import { useKernelClient } from '@/context/kernelClient.context'
-import { useZeroDev } from '@/hooks/useZeroDev'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
 import { useWallet } from '@/hooks/wallet/useWallet'
-import { sendLinksApi } from '@/services/sendLinks'
-import { captureNetworkTriagedFailure } from '@/utils/network-triage'
-import { criticalFlowTags } from '@/utils/sentry-critical-flow'
-import {
-    LinkDepositUnconfirmedError,
-    LinkStorageUnavailableError,
-    parseLinkDeposit,
-    readUserOpFate,
-    resolveLinkDeposit,
-    UNCONFIRMED_LINK_BLOCK_MS,
-    unconfirmedLinkStore,
-} from '@/utils/send-link-deposit.utils'
+import { markSpendMayHaveBroadcast, type SpendBroadcast } from '@/hooks/wallet/spendBroadcast'
 import { withCeremonyFlow } from '@/utils/webauthn-ceremony-telemetry'
 
-/** What the sender attaches to a link. */
-interface SendLinkDetails {
-    message?: string
-    attachment?: File
-}
+const chainId = PEANUT_WALLET_CHAIN.id.toString()
+const tokenAddress = PEANUT_WALLET_TOKEN as Hash
 
-/** A link whose deposit the chain proved. */
-interface FundedLink {
+export interface CreatedSendLink {
     link: string
-    pubKey: Address
+    pubKey: string
     chainId: string
     contractVersion: string
     depositIdx: number
     txHash: Hash
-    tokenAddress: Address
     amount: bigint
+    tokenAddress: Hash
+    /** Present only for collateral-funded ("mixed") links — the Rain prepare intent id. */
     preparationId?: string
-    /** Set when this is an earlier link that landed late, not a new deposit. */
-    recovered?: { message?: string }
+}
+
+/**
+ * The link a deposit made, read from its receipt. The receipt is the only
+ * source of the deposit index: another link can take the next index between a
+ * read and this deposit. A bundle can carry other senders' deposits, so only
+ * this wallet's deposit on the vault counts.
+ */
+function sendLinkFromReceipt(
+    receipt: TransactionReceipt,
+    { password, sender }: { password: string; sender: Address }
+): Omit<CreatedSendLink, 'preparationId'> {
+    const contractVersion = getLatestContractVersion({ chainId, type: 'normal' })
+    const contractAddress = getContractAddress(chainId, contractVersion) as Address
+    const deposit = parseEventLogs({
+        abi: getContractAbi(contractVersion),
+        eventName: 'DepositEvent',
+        logs: receipt.logs,
+    })
+        .map(
+            (log) =>
+                log as unknown as {
+                    address: Address
+                    args: { _index: bigint; _amount: bigint; _senderAddress: Address }
+                }
+        )
+        .find((log) => isAddressEqual(log.address, contractAddress) && isAddressEqual(log.args._senderAddress, sender))
+    if (!deposit) throw new Error('The send link deposit is not in its receipt')
+    const depositIdx = Number(deposit.args._index)
+    return {
+        link: getLinkFromParams(chainId, contractVersion, depositIdx, password, `${BASE_URL}/claim`, undefined),
+        pubKey: generateKeysFromString(password).address,
+        chainId,
+        contractVersion,
+        depositIdx,
+        txHash: receipt.transactionHash,
+        amount: deposit.args._amount,
+        tokenAddress,
+    }
+}
+
+/**
+ * The link of a deposit the recovery found on chain, after its answer was
+ * lost. The password was kept before signing, under the link's key.
+ */
+export async function sendLinkFromFoundDeposit({
+    pubKey,
+    txHash,
+    sender,
+}: {
+    pubKey: string
+    txHash: Hash
+    sender: Address
+}): Promise<CreatedSendLink> {
+    const password = readSendLinkPassword(pubKey)
+    if (!password) throw new Error('The send link password is not on this device')
+    const receipt = await PUBLIC_CLIENTS_BY_CHAIN[PEANUT_WALLET_CHAIN.id].client.getTransactionReceipt({ hash: txHash })
+    return sendLinkFromReceipt(receipt, { password, sender })
 }
 
 export const useCreateLink = () => {
     const { setLoadingState } = useContext(loadingStateContext)
-    const { sendTransactions } = useWallet()
-    // The kernel account: the vault records it as the deposit's sender.
-    const sender = useZeroDev().address as Address | undefined
-    const { getClientForChain } = useKernelClient()
+    const { address, sendTransactions } = useWallet()
 
     const generatePassword = async () => {
         try {
@@ -69,168 +107,57 @@ export const useCreateLink = () => {
         }
     }
 
+    // @dev TODO: Fix edge case - balance validation should also check loadingState.isLoading
+    // Current: NOT tracked by usePendingTransactions + validation doesn't check isLoading
+    // Edge case: If user rapidly creates links, insufficient balance error could briefly show
+    // Fix: Add isLoading check to Initial.link.send.view.tsx useEffect (line 98)
+    // Better: Wrap in useMutation with mutationKey: [BALANCE_DECREASE, SEND_LINK]
+    // Priority: Low (rare edge case in less common flow)
     /**
-     * Settles the last link the app could not confirm, before it funds another
-     * (Chip on ui#4296). A landed op comes back as that link, and its record is
-     * cleared once the link is recorded. A reverted op clears the record. With
-     * no receipt the op may still land, so it blocks a second deposit until
-     * UNCONFIRMED_LINK_BLOCK_MS has passed.
-     */
-    const settleUnconfirmedLink = useCallback(
-        async (owner: Address): Promise<FundedLink | null> => {
-            const pending = unconfirmedLinkStore.read(owner)
-            if (!pending) return null
-            const fate = await readUserOpFate(getClientForChain(pending.chainId), pending.userOpHash)
-            if (fate.state === 'unknown') {
-                if (Date.now() - pending.savedAt < UNCONFIRMED_LINK_BLOCK_MS)
-                    throw new LinkDepositUnconfirmedError(pending.pubKey, pending.userOpHash)
-                unconfirmedLinkStore.clear(owner)
-                return null
-            }
-            if (fate.state === 'reverted') {
-                unconfirmedLinkStore.clear(owner)
-                return null
-            }
-
-            const vault = getContractAddress(pending.chainId, pending.contractVersion)
-            const { depositIdx, txHash } = parseLinkDeposit(fate.receipt, { vault, sender: owner })
-            // Saved before the first send, so it is here whenever the record is.
-            const password = unconfirmedLinkStore.password(pending) as string
-            return {
-                link: getLinkFromParams(
-                    pending.chainId,
-                    pending.contractVersion,
-                    depositIdx,
-                    password,
-                    `${BASE_URL}/claim`
-                ),
-                pubKey: pending.pubKey,
-                chainId: pending.chainId,
-                contractVersion: pending.contractVersion,
-                depositIdx,
-                txHash,
-                tokenAddress: pending.tokenAddress,
-                amount: BigInt(pending.amount),
-                preparationId: pending.preparationId,
-                recovered: { message: pending.message },
-            }
-        },
-        [getClientForChain]
-    )
-
-    /**
-     * Records a proven link with the backend, then clears its unconfirmed
-     * record. A recovered link keeps its own note; its attachment was never saved.
-     */
-    const recordLink = useCallback(
-        async (funded: FundedLink, { message, attachment }: SendLinkDetails) => {
-            setLoadingState('Creating link')
-            const { link, recovered, ...deposit } = funded
-            const details: SendLinkDetails = recovered ? { message: recovered.message } : { message, attachment }
-            try {
-                await sendLinksApi.persist({
-                    ...deposit,
-                    reference: details.message,
-                    attachment: details.attachment,
-                    filename: details.attachment?.name,
-                    mimetype: details.attachment?.type,
-                })
-            } catch (error) {
-                // The money is in the vault and the link still claims: the API
-                // rebuilds a missing row from chain when the link is opened.
-                // Hiding the link would hide the only claim URL, so show it and
-                // report: the sender's history misses it until support restores it.
-                console.error(error)
-                void captureNetworkTriagedFailure(error, {
-                    tags: { ...criticalFlowTags('send-link'), send_link_step: 'persist' },
-                    // Everything support needs to restore the row, preparationId
-                    // included: without it a mixed link's Rain intent is not adopted.
-                    extra: deposit,
-                })
-            }
-            // Cleared only now: a closed app before this point settles the same
-            // link again on the next attempt, and the replayed record is a 409.
-            if (sender) unconfirmedLinkStore.clear(sender)
-            return {
-                link,
-                chainId: deposit.chainId,
-                tokenAddress: deposit.tokenAddress,
-                amount: deposit.amount,
-                /** Set when an earlier link came back instead of a new one: its own note. */
-                recovered: recovered ? { message: recovered.message } : undefined,
-            }
-        },
-        [sender, setLoadingState]
-    )
-
-    /**
-     * Brings back an earlier link that landed late, without a new amount or a
-     * balance check: run it before them (Chip on ui#4296), because a late
-     * deposit can leave too little balance for the amount on screen. Null when
-     * there is nothing to settle; throws LinkDepositUnconfirmedError while the
-     * earlier op may still land.
-     */
-    const recoverPendingLink = useCallback(async () => {
-        if (!sender || !unconfirmedLinkStore.read(sender)) return null
-        setLoadingState('Loading')
-        try {
-            const funded = await settleUnconfirmedLink(sender)
-            return funded ? await recordLink(funded, {}) : null
-        } finally {
-            setLoadingState('Idle')
-        }
-    }, [recordLink, sender, setLoadingState, settleUnconfirmedLink])
-
-    /**
-     * Funds a link in the vault and records it with the backend before it
-     * returns (TASK-24270). The success screen used to show first, so a failed
-     * record went unseen. The loading state stays busy the whole time, which
-     * is what keeps the view's balance gate and its button quiet.
-     *
-     * When an earlier link landed late, it returns that link (`recovered`)
-     * instead of funding a new one.
+     * `onBegin` gets the link's key before anything is signed, and `onBroadcast`
+     * each send before it leaves this device: the caller's pending marker
+     * (usePendingChargeSend), so a lost answer is read back, never deposited again.
      */
     const createLink = useCallback(
-        async (amount: bigint, { message, attachment }: SendLinkDetails = {}) => {
+        async (
+            amount: bigint,
+            {
+                onBegin,
+                onBroadcast,
+            }: { onBegin: (pubKey: string) => void; onBroadcast: (broadcast: SpendBroadcast) => void }
+        ): Promise<CreatedSendLink> => {
             let strategy: string | undefined
-            const funded = await withCeremonyFlow(
+            return withCeremonyFlow(
                 'link_create',
-                async (): Promise<FundedLink> => {
-                    // Checked before any signing: the deposit is matched to its sender.
-                    if (!sender) throw new Error('Wallet is not ready')
-                    setLoadingState('Loading')
-                    const recovered = await settleUnconfirmedLink(sender)
-                    if (recovered) return recovered
-
+                async () => {
+                    if (!address) throw new Error('Log in to create a link.')
                     setLoadingState('Generating details')
                     const password = await generatePassword()
-                    const { address: pubKey } = generateKeysFromString(password)
-                    // Fail closed before signing: see LinkStorageUnavailableError.
-                    if (!saveToLocalStorage(sendLinkPasswordKey(pubKey), password))
-                        throw new LinkStorageUnavailableError()
+                    const generatedKeys = generateKeysFromString(password)
+                    keepSendLinkPassword(generatedKeys.address, password)
 
-                    const chainId = PEANUT_WALLET_CHAIN.id.toString()
                     const contractVersion = getLatestContractVersion({ chainId, type: 'normal' })
-                    const tokenAddress = PEANUT_WALLET_TOKEN as Address
-                    const vault = getContractAddress(chainId, contractVersion)
+                    const contractAbi = getContractAbi(contractVersion)
+                    const contractAddress = getContractAddress(chainId, contractVersion) as Address
 
                     const approveData = encodeFunctionData({
                         abi: parseAbi(['function approve(address _spender, uint256 _amount) external returns (bool)']),
                         functionName: 'approve',
-                        args: [vault, amount],
+                        args: [contractAddress, amount],
                     })
                     const makeDepositData = encodeFunctionData({
-                        abi: peanutVaultAbi,
+                        abi: contractAbi,
                         functionName: 'makeDeposit',
-                        args: [tokenAddress, 1, amount, 0n, pubKey],
+                        args: [tokenAddress, 1, amount, 0, generatedKeys.address as Hash],
                     })
+                    onBegin(generatedKeys.address)
                     // Route through sendTransactions with `requiredUsdcAmount` so a Rain
                     // collateral withdraw is prepended to the UserOp when the smart
                     // account is short. Covers the mixed (smart + collateral) case.
-                    const { receipt, userOpHash, intentId } = await sendTransactions(
+                    const { receipt, intentId } = await sendTransactions(
                         [
                             { to: tokenAddress, value: 0n, data: approveData },
-                            { to: vault, value: 0n, data: makeDepositData },
+                            { to: contractAddress, value: 0n, data: makeDepositData },
                         ],
                         {
                             chainId,
@@ -241,79 +168,31 @@ export const useCreateLink = () => {
                             onStrategyDecided: (decided) => {
                                 strategy = decided
                             },
+                            onBroadcast,
                         }
                     )
-                    // No receipt yet: put the op on record before the extra wait,
-                    // so a retry, or the app after a restart, settles it first.
-                    // A send that throws after its broadcast leaves no record
-                    // (TASK-25443).
-                    if (!receipt && userOpHash) {
-                        unconfirmedLinkStore.save(
-                            {
-                                userOpHash,
-                                pubKey,
-                                sender,
-                                chainId,
-                                contractVersion,
-                                tokenAddress,
-                                amount: amount.toString(),
-                                preparationId: intentId,
-                                message,
-                                savedAt: Date.now(),
-                            },
-                            password
-                        )
-                    }
-                    // The send is over but a timed-out receipt means one more
-                    // wait: keep the screen busy so the link cannot be created twice.
-                    setLoadingState('Executing transaction')
-                    let deposit: Awaited<ReturnType<typeof resolveLinkDeposit>>
+                    // The deposit left this device but its receipt did not come
+                    // back: the recovery reads it from the chain.
+                    if (receipt === null) throw markSpendMayHaveBroadcast(new Error('The deposit has no receipt yet'))
                     try {
-                        deposit = await resolveLinkDeposit({
-                            receipt,
-                            userOpHash,
-                            // The bundler finds any op by hash, the session-key one included.
-                            receiptWaiter: () => getClientForChain(chainId),
-                            vault,
-                            sender,
-                            pubKey,
-                        })
+                        return {
+                            ...sendLinkFromReceipt(receipt, { password, sender: address as Address }),
+                            // threaded to /send-links so the backend adopts it instead of
+                            // minting a duplicate SEND_LINK
+                            preparationId: intentId,
+                        }
                     } catch (error) {
-                        // Only an op that can still land stays on record.
-                        if (!(error instanceof LinkDepositUnconfirmedError)) unconfirmedLinkStore.clear(sender)
-                        throw error
-                    }
-
-                    return {
-                        link: getLinkFromParams(
-                            chainId,
-                            contractVersion,
-                            deposit.depositIdx,
-                            password,
-                            `${BASE_URL}/claim`
-                        ),
-                        pubKey,
-                        chainId,
-                        contractVersion,
-                        ...deposit,
-                        tokenAddress,
-                        amount,
-                        // Present only for collateral-funded ("mixed") links — the Rain
-                        // prepare intent id, threaded to /send-links so the backend
-                        // adopts it instead of minting a duplicate SEND_LINK.
-                        preparationId: intentId,
+                        // the deposit landed: never offer it again
+                        throw markSpendMayHaveBroadcast(error)
                     }
                 },
                 () => ({ strategy })
             )
-
-            return recordLink(funded, { message, attachment })
         },
-        [getClientForChain, recordLink, sendTransactions, sender, setLoadingState, settleUnconfirmedLink]
+        [sendTransactions, setLoadingState, address]
     )
 
     return {
         createLink,
-        recoverPendingLink,
     }
 }

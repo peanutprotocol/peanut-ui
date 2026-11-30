@@ -833,15 +833,19 @@ describe('General Utilities', () => {
         })
     })
 
-    // Sentry keeps console logs as breadcrumbs; a send-link password logged here
-    // would let anyone with Sentry access claim the link (TASK-24270).
     describe('saveToLocalStorage', () => {
-        it('logs the key but never the value', () => {
+        it('logs the key but never the stored value', () => {
+            // a send link carries its password in the fragment: a bearer secret
+            const link = 'https://peanut.me/claim?c=42161&v=v4.3&i=7#p=s3cr3tPassw0rd'
             const log = jest.spyOn(console, 'log').mockImplementation(() => {})
-            saveToLocalStorage('sendLink::password::0xabc', 'fakeLinkSecret0123')
-            expect(localStorage.getItem('sendLink::password::0xabc')).toContain('fakeLinkSecret0123')
-            expect(JSON.stringify(log.mock.calls)).not.toContain('fakeLinkSecret0123')
-            log.mockRestore()
+            try {
+                expect(saveToLocalStorage('claim-link-slot::42161:v4.3:7', link)).toBe(true)
+                const logged = JSON.stringify(log.mock.calls)
+                expect(logged).toContain('claim-link-slot::42161:v4.3:7')
+                expect(logged).not.toContain('s3cr3tPassw0rd')
+            } finally {
+                log.mockRestore()
+            }
         })
     })
 
