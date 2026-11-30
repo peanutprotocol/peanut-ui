@@ -2550,6 +2550,8 @@
         "reviewUpdatedQuote": "Revise a cotação atualizada para continuar.",
         "amountToWithdraw": "Valor a sacar",
         "amountToSend": "Valor a enviar",
+        "withdrawBalance": "Sacar {amount}",
+        "sendBalance": "Enviar {amount}",
         "chooseWithdrawingMethod": "Escolha o método de saque",
         "addAccount": "Adicionar conta",
         "selectNewMethod": "Escolher outro método",

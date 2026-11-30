@@ -21,6 +21,24 @@ import { loadMessages } from '@/i18n/app/messages'
 
 // ---------- module-level mocks ----------
 
+// the add-money drawer has its own tests; these check what the page hands it (TASK-25467)
+const mockOpenAddMoney = jest.fn()
+let mockAddMoneyArgs: { place: string; targetUsd: number; urlState: Record<string, string | undefined> } | undefined
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: (args: typeof mockAddMoneyArgs) => {
+        mockAddMoneyArgs = args
+        return { gapUsd: 10, openAddMoney: mockOpenAddMoney, bankSent: undefined, drawer: null }
+    },
+}))
+// the views' shortfall actions, as plain buttons
+const mockShortfallButtons = (shortfall?: { onAdd: () => void; onWithdrawBalance: () => void }) =>
+    shortfall ? (
+        <>
+            <button data-testid="withdraw-add-money" onClick={shortfall.onAdd} />
+            <button data-testid="withdraw-balance" onClick={shortfall.onWithdrawBalance} />
+        </>
+    ) : null
+
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }),
     useSearchParams: () => ({ get: () => null }),
@@ -160,8 +178,10 @@ jest.mock('@/features/withdraw/views/ConfirmWithdrawView', () => ({
         showHighFeeWarning?: boolean
         belowMinimumMessage?: string | null
         isProcessing?: boolean
+        shortfall?: { onAdd: () => void; onWithdrawBalance: () => void }
     }) => (
         <>
+            {mockShortfallButtons(props.shortfall)}
             <button data-testid="back-review" onClick={props.onBack}>
                 Back
             </button>
@@ -203,8 +223,10 @@ jest.mock('@/features/withdraw/views/ScannedDestinationPayView', () => ({
         amountError?: string
         continueDisabled: boolean
         error: { errorMessage: string }
+        shortfall?: { onAdd: () => void; onWithdrawBalance: () => void }
     }) => (
         <>
+            {mockShortfallButtons(props.shortfall)}
             <span data-testid="pay-family">{props.addressFamily}</span>
             {props.amountError && <p role="alert">{props.amountError}</p>}
             {props.error.errorMessage && <p role="alert">{props.error.errorMessage}</p>}
@@ -229,8 +251,10 @@ jest.mock('@/features/withdraw/views/WithdrawAmountView', () => ({
         onBack: () => void
         continueDisabled: boolean
         error: { errorMessage: string }
+        shortfall?: { onAdd: () => void; onWithdrawBalance: () => void }
     }) => (
         <>
+            {mockShortfallButtons(props.shortfall)}
             <span data-testid="balance-label">{props.walletBalance}</span>
             {props.error.errorMessage && <p role="alert">{props.error.errorMessage}</p>}
             <button data-testid="back-amount" onClick={props.onBack}>
@@ -312,8 +336,9 @@ jest.mock('@/hooks/useFlowStepper', () => ({
 }))
 // mutable so tests can hand the page a tampered ?amount= (Chip round 4)
 let mockUrlAmount = '50'
+const mockSetUrlAmount = jest.fn()
 jest.mock('@/features/withdraw/useWithdrawAmount', () => ({
-    useWithdrawAmount: () => [mockUrlAmount, jest.fn()],
+    useWithdrawAmount: () => [mockUrlAmount, mockSetUrlAmount],
 }))
 const mockSetPaymentDetails = jest.fn()
 const mockSetTransactionHash = jest.fn()
@@ -2132,5 +2157,87 @@ describe('crypto withdraw — unknown payment-recording outcome', () => {
         expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
         expect(screen.queryByTestId('payment-success')).toBeNull()
         expectSingleSpendAndRecord()
+    })
+})
+
+// TASK-25467: a short balance adds the gap in place; nothing submits by itself
+describe('crypto withdraw — add money in place', () => {
+    beforeEach(() => {
+        sessionStorage.clear()
+        mockAddMoneyArgs = undefined
+        mockIsAmountWithinBalance.mockImplementation(() => false)
+    })
+
+    test('the amount step: "Add $X" asks for the gap to the amount and keeps the destination out of the URL', () => {
+        mockUrlAmount = '150'
+        mockStepper.step = 'recipient'
+        render(<WithdrawCryptoPage />)
+        fireEvent.click(screen.getByTestId('destination-cta'))
+
+        expect(mockAddMoneyArgs).toMatchObject({
+            place: 'withdraw_crypto',
+            targetUsd: 150,
+            urlState: { step: 'amount', amount: '150', addMoneyReturn: '1' },
+        })
+        fireEvent.click(screen.getByTestId('withdraw-add-money'))
+        expect(mockOpenAddMoney).toHaveBeenCalledTimes(1)
+        // a bank page or /verify leaves /withdraw: the destination waits in session storage
+        const kept = JSON.parse(sessionStorage.getItem('withdraw-add-money-return')!)
+        expect(kept.destination.address).toBe(withdrawData.address)
+        expect(JSON.stringify(mockAddMoneyArgs!.urlState)).not.toContain(withdrawData.address)
+        expect(chargesApi.create).not.toHaveBeenCalled()
+    })
+
+    test('the scanned pay screen comes back to itself, with the scan kept', () => {
+        mockUrlAmount = '150'
+        mockStepper.step = 'recipient'
+        mockWithdrawFlow.scannedRecipient = { addressFamily: 'evm' }
+        render(<WithdrawCryptoPage />)
+
+        expect(mockAddMoneyArgs!.urlState.step).toBeUndefined()
+        fireEvent.click(screen.getByTestId('withdraw-add-money'))
+        const kept = JSON.parse(sessionStorage.getItem('withdraw-add-money-return')!)
+        expect(kept).toMatchObject({ destination: null, scannedRecipient: { addressFamily: 'evm' } })
+    })
+
+    test('the review across chains asks for what the quote spends plus 1% (Kush, 2026-11-27)', () => {
+        Object.assign(mockCrossChainTransfer, { isXChain: true, payAmount: '50.5', feeUsd: 0.5 })
+        render(<WithdrawCryptoPage />)
+
+        expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
+        expect(mockAddMoneyArgs!.targetUsd).toBeCloseTo(50.5 * 1.01, 6)
+        // the review's charge does not survive leaving: the way back is the amount step
+        expect(mockAddMoneyArgs!.urlState.step).toBe('amount')
+    })
+
+    test('"Withdraw $<balance>" on the review goes back to the amount, filled with the balance, without sending', () => {
+        render(<WithdrawCryptoPage />)
+        fireEvent.click(screen.getByTestId('withdraw-balance'))
+
+        expect(mockSetUrlAmount).toHaveBeenCalledWith('100')
+        expect(mockWithdrawFlow.setIsMaxWithdrawal).toHaveBeenCalledWith(true)
+        expect(mockStepperGoTo).toHaveBeenCalledWith('amount')
+        expect(mockSendMoney).not.toHaveBeenCalled()
+        expect(mockSendTransactions).not.toHaveBeenCalled()
+    })
+
+    test('back from a bank page or /verify, the kept destination reopens the amount step', () => {
+        mockStepper.step = 'amount'
+        Object.assign(mockWithdrawFlow, { addMoneyReturn: { destination: { ...withdrawData } } })
+        try {
+            render(<WithdrawCryptoPage />)
+            expect(screen.getByTestId('review-cta')).toBeInTheDocument()
+            expect(mockStepperOptions).toHaveBeenLastCalledWith(
+                expect.objectContaining({ guards: expect.objectContaining({ amount: { ok: true } }) })
+            )
+        } finally {
+            Object.assign(mockWithdrawFlow, { addMoneyReturn: null })
+        }
+    })
+
+    test('a balance that covers the amount offers no add money', () => {
+        mockIsAmountWithinBalance.mockImplementation(() => true)
+        render(<WithdrawCryptoPage />)
+        expect(screen.queryByTestId('withdraw-add-money')).not.toBeInTheDocument()
     })
 })

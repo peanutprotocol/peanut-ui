@@ -2550,6 +2550,8 @@
         "reviewUpdatedQuote": "Review the updated quote to continue.",
         "amountToWithdraw": "Amount to withdraw",
         "amountToSend": "Amount to send",
+        "withdrawBalance": "Withdraw {amount}",
+        "sendBalance": "Send {amount}",
         "chooseWithdrawingMethod": "Choose a withdrawal method",
         "addAccount": "Add account",
         "selectNewMethod": "Select new method",

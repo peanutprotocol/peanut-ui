@@ -40,6 +40,8 @@ interface AmountInputProps {
     balanceFillAmount?: number
     /** Called with the amount actually filled when the balance row is tapped. */
     onBalanceFilled?: (value: string) => void
+    /** A new value fills the balance as a tap on the balance row does (withdraw's "Withdraw $X", TASK-25467). */
+    fillBalanceRequest?: number
     /** Called with the denomination symbol the user types in; a balance fill,
      *  a currency toggle or an `initialAmount` sync does not call it. */
     onAmountTyped?: (denomination: string) => void
@@ -71,6 +73,7 @@ const AmountInput = ({
     walletBalance,
     balanceFillAmount,
     onBalanceFilled,
+    fillBalanceRequest,
     onAmountTyped,
     hideCurrencyToggle,
     hideBalance,
@@ -366,6 +369,15 @@ const AmountInput = ({
         // to know the user asked for "everything".
         onBalanceFilled?.(fillValue)
     }, [fillValue, onBalanceFilled, displaySymbol])
+    // keyed on the request alone: a fill runs once per tap, never again when the balance moves, and a
+    // field mounted after a tap (back from the review) keeps the amount it is given
+    const handledFillRequest = useRef(fillBalanceRequest)
+    useEffect(() => {
+        if (fillBalanceRequest === handledFillRequest.current) return
+        handledFillRequest.current = fillBalanceRequest
+        fillBalance()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [fillBalanceRequest])
 
     const inputRef = useRef<HTMLInputElement>(null)
     // set input width based on display value length

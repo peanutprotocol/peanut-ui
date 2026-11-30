@@ -19,7 +19,7 @@
         "app/(mobile-ui)/verify/page.tsx": 435,
         "app/(mobile-ui)/withdraw/[country]/bank/page.tsx": 217,
         "app/(mobile-ui)/withdraw/[country]/page.tsx": 425,
-        "app/(mobile-ui)/withdraw/crypto/page.tsx": 132,
+        "app/(mobile-ui)/withdraw/crypto/page.tsx": 138,
         "app/(mobile-ui)/withdraw/manteca/page.tsx": 568,
         "app/(mobile-ui)/withdraw/pix/page.tsx": 159,
         "app/[...recipient]/page.tsx": 177,
@@ -94,8 +94,9 @@
         "features/rates-fees/FeesScheduleView.tsx": 88,
         "features/rates-fees/RatesAndFeesScreen.tsx": 97,
         "features/withdraw/views/BridgeBankWithdrawView.tsx": 250,
-        "features/withdraw/views/ConfirmWithdrawView.tsx": 135,
-        "features/withdraw/views/WithdrawAmountView.tsx": 74,
+        "features/withdraw/views/ConfirmWithdrawView.tsx": 199,
+        "features/withdraw/views/ScannedDestinationPayView.tsx": 121,
+        "features/withdraw/views/WithdrawAmountView.tsx": 138,
         "features/withdraw/views/WithdrawBankReviewView.tsx": 177,
         "features/withdraw/views/WithdrawMethodView.tsx": 99
     }

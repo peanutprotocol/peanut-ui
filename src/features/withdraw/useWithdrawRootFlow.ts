@@ -28,6 +28,9 @@ import { useWithdrawAmount, useWithdrawDestinationAmount } from './useWithdrawAm
 import { bankAmountCurrency, normalizeBankAmount } from './bank-amount'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
 import { WITHDRAW_ROOT_STEPS } from './types'
+import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
+import { ADD_MONEY_RETURN_PARAM, keepWithdrawAddMoneyReturn } from './add-money-return'
+import type { WithdrawShortfall } from './components/WithdrawShortfallActions'
 
 /**
  * Flow hook for the root /withdraw page: the method → amount stepper (step in
@@ -159,7 +162,13 @@ export function useWithdrawRootFlow() {
     // flag to know if the user has manually entered something
     const userTypedRef = useRef<boolean>(false)
 
-    const { spendableBalance: balance, formattedSpendableBalance } = useWallet()
+    const {
+        spendableBalance: balance,
+        formattedSpendableBalance,
+        availableSpendableBalance,
+        isSpendableBalanceReady,
+        isSpendableBalanceSettled,
+    } = useWallet()
 
     // Spend ceiling = the displayed total spendable. We gate on display (not an
     // available-now subset) so we never block funds the live withdraw could route;
@@ -536,8 +545,53 @@ export function useWithdrawRootFlow() {
         limitsValidation.isBlocking,
     ])
 
+    // A short balance adds the gap in place (TASK-25467), as on Send. `isShort` is validateAmount's
+    // balance check without its typing delay; the gate and its error stay on the displayed balance. The
+    // gap reads the live one, which never reads higher, so "funded" also clears the error. A bank amount
+    // in its own currency asks 1% more for the rate to move (Kush, 2026-11-27).
+    const amountUsd = Number(rawTokenAmount) || 0
+    const isShort =
+        balance !== undefined && amountUsd > maxDecimalAmount && amountUsd >= minUsdAmount && !belowBankMinimum
+    const liveSpendableUsd =
+        isSpendableBalanceReady && availableSpendableBalance !== undefined
+            ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
+            : undefined
+    const addMoney = useAddMoneyAction({
+        place: 'withdraw',
+        targetUsd: bankCurrency && !isBankFieldInUsd ? amountUsd * 1.01 : amountUsd,
+        spendableUsd: liveSpendableUsd,
+        balanceSettled: isSpendableBalanceSettled,
+        step: `amount:${selectedMethod?.type ?? ''}:${rawTokenAmount}`,
+        urlState: {
+            step: 'amount',
+            // a bank amount in its currency rides in destinationAmount
+            amount: bankCurrency && !isBankFieldInUsd ? undefined : rawTokenAmount,
+            destinationAmount: destinationAmount || undefined,
+            [ADD_MONEY_RETURN_PARAM]: '1',
+        },
+    })
+    const [fillBalanceRequest, setFillBalanceRequest] = useState(0)
+    const shortfall: WithdrawShortfall | undefined = isShort
+        ? {
+              gapUsd: addMoney.gapUsd,
+              onAdd: () => {
+                  // a bank page or /verify leaves /withdraw: the method and account come back from here
+                  keepWithdrawAddMoneyReturn({ method: selectedMethod, account: selectedBankAccount })
+                  addMoney.openAddMoney()
+              },
+              // the field fills the balance in the currency it shows; a bank field toggled to USD cannot
+              balanceUsd: isBankFieldInUsd ? 0 : maxDecimalAmount,
+              onWithdrawBalance: () => setFillBalanceRequest((n) => n + 1),
+              bankSent: addMoney.bankSent,
+              isFromSendFlow,
+              drawer: addMoney.drawer,
+          }
+        : undefined
+
     return {
         forwardsToCrypto,
+        shortfall,
+        fillBalanceRequest,
         stepper,
         rawTokenAmount,
         walletBalance,
