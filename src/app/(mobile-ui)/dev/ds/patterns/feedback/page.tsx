@@ -273,23 +273,20 @@ export default function FeedbackPage() {
                 </ProductUsage.Example>
 
                 <ProductUsage.Example
-                    title="Limits — a row that is not ready yet"
-                    path="src/features/limits/views/LimitsPageView.tsx"
-                    description="status=soon in a ListItem trailing slot. The row is disabled, and the badge is the reason."
+                    title="Add money — a method that is not ready yet"
+                    path="src/components/AddWithdraw/AddWithdrawCountriesList.tsx"
+                    description="status=soon in a ListItem trailing slot, with no chevron: the badge is the reason the row leads nowhere yet."
                     code={`<ListItem
-  position="solo"
-  title={restOfWorldName}
-  onClick={() => {}}
-  disabled={true}
-  trailing={<Badge status="soon" customText={tCommon('comingSoon')} />}
+  title={method.title}
+  trailing={method.isSoon ? <Badge status="soon" size="small" /> : null}
+  chevron={!method.isSoon}
 />`}
                 >
                     <ListItem
                         position="solo"
-                        title="Rest of the world"
-                        onClick={() => {}}
-                        disabled
-                        trailing={<Badge status="soon" customText="Coming soon" />}
+                        title="Bank transfer"
+                        trailing={<Badge status="soon" size="small" />}
+                        chevron={false}
                     />
                 </ProductUsage.Example>
 
