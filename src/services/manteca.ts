@@ -185,6 +185,17 @@ const isTransportOrGatewayFailure = (error: unknown) =>
     (error instanceof Error &&
         (error.name === 'MutationResponseTimeoutError' || error.name === 'AbortError' || error instanceof SyntaxError))
 
+/**
+ * POST /manteca/deposit answered 200 with a body that is not an order. The API may have opened
+ * the order, so the caller looks it up before it offers another one: a new order cancels the open one.
+ */
+export class MantecaDepositOutcomeUnknownError extends Error {
+    constructor() {
+        super('The deposit order answer has the wrong shape; the order may exist.')
+        this.name = 'MantecaDepositOutcomeUnknownError'
+    }
+}
+
 export const mantecaApi = {
     initiateQrPayment: async (data: QrPaymentRequest, options?: { timeoutMs?: number }): Promise<QrPaymentLock> => {
         const response = await serverFetch('/manteca/qr-payment/init', {
@@ -311,48 +322,26 @@ export const mantecaApi = {
 
         return validateNumericResponse(await response.json())
     },
-    deposit: async (
-        params: CreateMantecaOnrampParams
-    ): Promise<{ data?: MantecaDepositResponseData; error?: string; code?: string; outcomeUnknown?: true }> => {
-        try {
-            const response = await serverFetch('/manteca/deposit', {
-                method: 'POST',
-                body: jsonStringify({
-                    amount: params.amount,
-                    isUsdDenominated: params.isUsdDenominated,
-                    currency: params.currency,
-                    chargeId: params.chargeId,
-                }),
-            })
-
-            const data = await response.json()
-
-            if (!response.ok) {
-                console.log('error', response)
-                // A refusal's `error` is the generic "Unexpected error"; what
-                // it means is in `code` (PROVIDER_REJECTED).
-                return {
-                    error: data.error || 'Failed to create on-ramp transfer for guest.',
-                    ...(typeof data.code === 'string' ? { code: data.code } : {}),
-                }
-            }
-
-            // A 200 the app cannot read is not a failed create: the API may have opened the order.
-            // The caller looks the order up before it offers another one.
-            const order = parseMantecaDeposit(data)
-            if (!order.ok) {
-                reportApiContractError('/manteca/deposit', 'POST', pointerFragment(order.pointer), response.status)
-                return { outcomeUnknown: true }
-            }
-            return { data: order.value }
-        } catch (error) {
-            console.log('error', error)
-            console.error('Error calling create manteca on-ramp API:', error)
-            if (error instanceof Error) {
-                return { error: error.message }
-            }
-            return { error: 'An unexpected error occurred.' }
+    deposit: async (params: CreateMantecaOnrampParams): Promise<MantecaDepositResponseData> => {
+        const response = await serverFetch('/manteca/deposit', {
+            method: 'POST',
+            body: jsonStringify({
+                amount: params.amount,
+                isUsdDenominated: params.isUsdDenominated,
+                currency: params.currency,
+                chargeId: params.chargeId,
+            }),
+        })
+        // A refusal's text is the generic "Unexpected error"; what it means is in `code`
+        // (PROVIDER_REJECTED, MANTECA_ACCOUNT_REJECTED). The status tells a server error from a refusal.
+        if (!response.ok) throw await apiErrorFromResponse(response, 'Failed to create the Manteca deposit order.')
+        // A 200 the app cannot read is not a failed create: the API may have opened the order.
+        const order = parseMantecaDeposit(await response.json())
+        if (!order.ok) {
+            reportApiContractError('/manteca/deposit', 'POST', pointerFragment(order.pointer), response.status)
+            throw new MantecaDepositOutcomeUnknownError()
         }
+        return order.value
     },
 
     // the user's newest unpaid deposit order in this currency, so the app shows it

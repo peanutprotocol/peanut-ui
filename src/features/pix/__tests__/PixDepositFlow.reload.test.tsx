@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import type { CapabilityRoute } from '@/types/capabilities'
 import { pixDepositQueryKey } from '../pixDepositCode'
@@ -23,6 +23,7 @@ jest.mock('@/features/pix/usePixQuoteCurrency', () => ({
     }),
 }))
 jest.mock('@/components/Provider/ProviderFinePrint', () => ({ ProviderFinePrint: () => null }))
+let mockLastSubmit: () => Promise<void> = async () => {}
 jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
     __esModule: true,
     default: ({
@@ -37,15 +38,18 @@ jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
         validationError?: string | null
         error?: string | null
         details?: import('react').ReactNode
-    }) => (
-        <div data-testid="amount-step">
-            {details}
-            <button onClick={() => setCurrencyAmount('100')}>type</button>
-            <button onClick={onSubmit}>submit</button>
-            {validationError && <p>{validationError}</p>}
-            {error && <p>{error}</p>}
-        </div>
-    ),
+    }) => {
+        mockLastSubmit = onSubmit as () => Promise<void>
+        return (
+            <div data-testid="amount-step">
+                {details}
+                <button onClick={() => setCurrencyAmount('100')}>type</button>
+                <button onClick={onSubmit}>submit</button>
+                {validationError && <p>{validationError}</p>}
+                {error && <p>{error}</p>}
+            </div>
+        )
+    },
 }))
 jest.mock('@/features/pix/components/PixQrDeposit', () => ({
     PixQrDeposit: ({ intentId, onNewDeposit }: { intentId: string; onNewDeposit: () => void }) => (
@@ -164,6 +168,27 @@ describe('PixDepositFlow and the URL', () => {
             brCode: 'code-d2',
             codePayable: true,
         })
+    })
+
+    // Release 171 chaos test (found on ARS, same guard here): taps inside one frame read the
+    // same render, and each one created a deposit
+    it('a burst of taps creates one deposit', async () => {
+        let answer: (value: unknown) => void = () => {}
+        mockCreate.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+        renderAt('')
+        fireEvent.click(screen.getByText('type'))
+
+        const submit = mockLastSubmit
+        let taps: Promise<void>[] = []
+        act(() => {
+            taps = Array.from({ length: 5 }, () => submit())
+        })
+        await act(async () => {
+            answer({ intentId: 'd3', provider: 'avenia' })
+            await Promise.all(taps)
+        })
+
+        expect(mockCreate).toHaveBeenCalledTimes(1)
     })
 
     // Aleks, 2026-11-12: Add money never resumes a code. A live one is reached from Activity ("Show code").

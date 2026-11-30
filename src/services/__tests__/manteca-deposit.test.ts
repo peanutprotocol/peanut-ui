@@ -1,5 +1,5 @@
 import { parseMantecaDeposit } from '../manteca-deposit'
-import { mantecaApi } from '../manteca'
+import { MantecaDepositOutcomeUnknownError, mantecaApi } from '../manteca'
 import { serverFetch } from '@/utils/api-fetch'
 import { captureMessage } from '@/utils/sentry-lazy'
 
@@ -66,9 +66,9 @@ describe('mantecaApi over a 200 that is not an order', () => {
     // a POST the API may have acted on: never a plain failure the screen would retry
     it('deposit reports an unknown outcome and the field that broke, never the body', async () => {
         jest.mocked(serverFetch).mockResolvedValue(ok({ id: 'dep-1', details: {} }))
-        await expect(mantecaApi.deposit({ amount: '100', currency: 'ARS', isUsdDenominated: false })).resolves.toEqual({
-            outcomeUnknown: true,
-        })
+        await expect(
+            mantecaApi.deposit({ amount: '100', currency: 'ARS', isUsdDenominated: false })
+        ).rejects.toBeInstanceOf(MantecaDepositOutcomeUnknownError)
         expect(captureMessage).toHaveBeenCalledWith(
             'API contract error',
             expect.objectContaining({
@@ -86,9 +86,9 @@ describe('mantecaApi over a 200 that is not an order', () => {
 
     it('deposit returns a valid order', async () => {
         jest.mocked(serverFetch).mockResolvedValue(ok(ORDER))
-        await expect(mantecaApi.deposit({ amount: '100', currency: 'ARS', isUsdDenominated: false })).resolves.toEqual({
-            data: ORDER,
-        })
+        await expect(mantecaApi.deposit({ amount: '100', currency: 'ARS', isUsdDenominated: false })).resolves.toEqual(
+            ORDER
+        )
     })
 
     it('getOpenDeposit offers no order for a malformed one and keeps "no open order" as null', async () => {

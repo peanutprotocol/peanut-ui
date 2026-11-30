@@ -116,7 +116,7 @@ beforeEach(() => {
     mockResidence = 'AR'
     Object.keys(queryState).forEach((k) => delete queryState[k])
     Object.assign(queryState, { amount: '250', currency: 'ARS' })
-    mockDeposit.mockResolvedValue({ data: { id: 'syn-1', details: {}, stages: {} } })
+    mockDeposit.mockResolvedValue({ id: 'syn-1', details: {}, stages: {} })
 })
 
 describe('MantecaAddMoney — ARS/CVU exit', () => {
