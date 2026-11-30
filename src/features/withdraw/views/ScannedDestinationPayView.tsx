@@ -150,7 +150,7 @@ export default function ScannedDestinationPayView({
                 )}
 
                 <div className="space-y-4">
-                    <WithdrawShortfallActions shortfall={shortfall}>
+                    <WithdrawShortfallActions shortfall={shortfall} onContinue={handleContinue}>
                         <SendWithPeanutCta
                             onClick={handleContinue}
                             disabled={!canContinue || continueDisabled || isLoading}

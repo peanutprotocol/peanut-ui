@@ -1221,6 +1221,13 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     const bankSent = isBalanceShort ? addMoney.bankSent : undefined
     // "Withdraw $<balance>" fills the field again from the balance: the field reads its amount only at mount
     const [amountFieldKey, setAmountFieldKey] = useState(0)
+    const continueDisabled =
+        !Number(usdAmount) ||
+        !!balanceErrorMessage ||
+        limitsValidation.isLoading ||
+        limitsValidation.isBlocking ||
+        isLockingPrice ||
+        pendingSend.isPending
     const withdrawBalance = (usd: number) => {
         setUsdAmount(usd.toFixed(2))
         if (currencyPrice) setCurrencyAmount((usd * currencyPrice.sell).toFixed(2))
@@ -1529,6 +1536,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                             MIN_MANTECA_WITHDRAW_AMOUNT
                         )}
                         onSpendBalance={withdrawBalance}
+                        onContinue={() => {
+                            if (!continueDisabled) void handlePrepareReview()
+                        }}
                         fromSendFlow={isFromSendFlow}
                         testId="withdraw-manteca-add-money"
                     >
@@ -1537,14 +1547,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                             shadowSize="4"
                             onClick={handlePrepareReview}
                             loading={isLockingPrice}
-                            disabled={
-                                !Number(usdAmount) ||
-                                !!balanceErrorMessage ||
-                                limitsValidation.isLoading ||
-                                limitsValidation.isBlocking ||
-                                isLockingPrice ||
-                                pendingSend.isPending
-                            }
+                            disabled={continueDisabled}
                             className="w-full"
                         >
                             {tCommon('continue')}

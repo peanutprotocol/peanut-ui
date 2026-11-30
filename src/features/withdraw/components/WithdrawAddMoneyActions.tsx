@@ -7,12 +7,14 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import type { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { formatBankAmount } from '@/utils/currency'
+import { useContinueAfterBalance } from './useContinueAfterBalance'
 
 /**
  * A withdrawal the balance cannot cover (TASK-25467): "Add $X" for the gap leads and "Withdraw $<balance>"
  * follows (Kush, 2026-11-27). After "I've sent the transfer": the "on its way" note, the step's own button
  * (off until the money lands) and a link to add money another way. Not short: the step's own button alone.
- * Nothing here submits a withdrawal.
+ * Nothing here submits a withdrawal: on an amount step the secondary runs the step's own continue, which
+ * leads to a review; on a review it only changes the amount and the review re-quotes it.
  */
 export function WithdrawAddMoneyActions({
     short,
@@ -20,6 +22,7 @@ export function WithdrawAddMoneyActions({
     balanceUsd,
     onSpendBalance,
     fromSendFlow = false,
+    onContinue,
     testId,
     children,
 }: {
@@ -30,6 +33,8 @@ export function WithdrawAddMoneyActions({
     balanceUsd?: number
     onSpendBalance?: (usd: number) => void
     fromSendFlow?: boolean
+    /** an amount step's own continue: the secondary fills and runs it in one tap. Left out on a review. */
+    onContinue?: () => void
     testId: string
     /** the step's own button */
     children: ReactNode
@@ -37,6 +42,7 @@ export function WithdrawAddMoneyActions({
     const tAdd = useTranslations('addMoney')
     const tCard = useTranslations('card.addMoney')
     const bankSent = short ? addMoney.bankSent : undefined
+    const continueAfterFill = useContinueAfterBalance(short, onContinue)
 
     return (
         <>
@@ -66,7 +72,10 @@ export function WithdrawAddMoneyActions({
                             <Button
                                 variant="secondary"
                                 className="w-full"
-                                onClick={() => onSpendBalance(balanceUsd)}
+                                onClick={() => {
+                                    onSpendBalance(balanceUsd)
+                                    continueAfterFill()
+                                }}
                                 data-testid={`${testId}-spend-balance`}
                             >
                                 {tAdd('spendBalance', {
