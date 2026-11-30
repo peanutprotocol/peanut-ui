@@ -86,6 +86,9 @@ export const API_ERROR_CODES = {
     LINK_ALREADY_CLAIMED: WireCode.LINK_ALREADY_CLAIMED,
     BELOW_MIN_BRIDGE_AMOUNT: WireCode.BELOW_MIN_BRIDGE_AMOUNT,
     DEPOSIT_ACCOUNTS_NOT_AVAILABLE: WireCode.DEPOSIT_ACCOUNTS_NOT_AVAILABLE,
+    /** The rail is paused for everyone (the API's kill switch, 409): no account opens on it and its
+     *  existing accounts are hidden until it reopens. A retry is refused the same way. */
+    RAIL_PAUSED: WireCode.RAIL_PAUSED,
     /** POST /charges on a request that is no longer OPEN. Sent with 409. */
     REQUEST_CLOSED: WireCode.REQUEST_CLOSED,
     /** The provider is down, paused or not set up on this deployment (503). Retry later. */
