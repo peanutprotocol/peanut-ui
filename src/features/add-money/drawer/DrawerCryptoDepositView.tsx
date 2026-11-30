@@ -549,9 +549,10 @@ export function DrawerCryptoDepositView({
         )
     }
 
-    // the ask comes from the fresh read: the live gap, or the network minimum when that is higher
+    // the ask comes from the fresh read: the live gap, raised to the network minimum or capped at its
+    // maximum (the rest is asked for once that deposit lands, as after any short deposit)
     const gapUsd = live === undefined ? undefined : addMoneyGapUsd(targetUsd, live)
-    const ask = gapUsd ? cryptoAskUsd(gapUsd, data.minDepositLimitUsd) : undefined
+    const ask = gapUsd ? cryptoAskUsd(gapUsd, data.minDepositLimitUsd, data.maxDepositLimitUsd) : undefined
     return (
         <div className="flex flex-col items-center gap-4" data-testid="card-add-money-address">
             {/* what is missing, never what to send: the ask below names that, raised to the minimum */}
@@ -578,12 +579,6 @@ export function DrawerCryptoDepositView({
                                 minimum: usd(ask.askUsd),
                                 extra: usd(cents(ask.askUsd - gapUsd)),
                             })}
-                        </p>
-                    )}
-                    {/* one deposit above the network maximum is not bridged whole: name the cap, as /add-money/crypto does */}
-                    {ask.askUsd > data.maxDepositLimitUsd && (
-                        <p className="text-body-s text-foreground-secondary" data-testid="card-add-money-max">
-                            {tCrypto('maxDepositForLabel', { network: familyLabel })}: {usd(data.maxDepositLimitUsd)}
                         </p>
                     )}
                     <p className="text-body-s text-foreground-secondary">{tCrypto('sendExtraForFees')}</p>

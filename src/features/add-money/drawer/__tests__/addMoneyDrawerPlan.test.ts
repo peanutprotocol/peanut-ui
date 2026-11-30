@@ -49,6 +49,18 @@ describe('cryptoAskUsd', () => {
     it('treats an equal gap and minimum as the gap', () => {
         expect(cryptoAskUsd(10, 10)).toEqual({ askUsd: 10, raisedToMinimum: false })
     })
+
+    it('caps the ask at the network maximum, rounded down to the cent', () => {
+        expect(cryptoAskUsd(15_000, 5, 10_000)).toEqual({ askUsd: 10_000, raisedToMinimum: false })
+        expect(cryptoAskUsd(15_000, 5, 9_999.999)).toEqual({ askUsd: 9_999.99, raisedToMinimum: false })
+        expect(cryptoAskUsd(6.8, 1, 10_000)).toEqual({ askUsd: 6.8, raisedToMinimum: false })
+    })
+
+    it('ignores a missing maximum, or one below the minimum', () => {
+        expect(cryptoAskUsd(15_000, 5)).toEqual({ askUsd: 15_000, raisedToMinimum: false })
+        expect(cryptoAskUsd(15_000, 5, 0)).toEqual({ askUsd: 15_000, raisedToMinimum: false })
+        expect(cryptoAskUsd(15_000, 5, 2)).toEqual({ askUsd: 15_000, raisedToMinimum: false })
+    })
 })
 
 describe('drawerBankPlan', () => {

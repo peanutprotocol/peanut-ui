@@ -709,22 +709,15 @@ describe('the address view', () => {
         expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('raisedToMinimum(evmNetworks|$5|$3)')
     })
 
-    it('names the network maximum only when the ask is above it', async () => {
+    it('asks for one deposit no larger than the network maximum', async () => {
         mockCreateDepositAddress.mockResolvedValue({
             depositAddress: ADDRESS,
             minDepositLimitUsd: 1,
             maxDepositLimitUsd: 5,
         })
         renderView('EVM')
-        const ask = await screen.findByTestId('card-add-money-ask')
-        expect(ask).toHaveTextContent('sendAsk($7.50)')
-        expect(screen.getByTestId('card-add-money-max')).toHaveTextContent('maxDepositForLabel(evmNetworks): $5')
-    })
-
-    it('names no maximum when the ask is within it', async () => {
-        renderView()
-        await screen.findByTestId('card-add-money-ask')
-        expect(screen.queryByTestId('card-add-money-max')).not.toBeInTheDocument()
+        // the gap is $7.50: one deposit is asked up to the $5 maximum, the rest after it lands
+        expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('sendAsk($5)')
     })
 
     it('names a state in body text, not a second heading', async () => {
