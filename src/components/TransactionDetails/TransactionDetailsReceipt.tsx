@@ -228,6 +228,7 @@ export const TransactionDetailsReceipt = ({
                 fullName={transaction.fullName}
                 countryCode={getBankAccountCountryCode(transaction.bankAccountDetails, transaction.currency?.code)}
                 statusNote={statusNote}
+                awaitingTransfer={transaction.extraDataForDrawer?.awaitingTransfer}
                 isVerificationDeposit={depositKind === 'verification'}
             />
 

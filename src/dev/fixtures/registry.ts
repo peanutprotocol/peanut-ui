@@ -1090,6 +1090,24 @@ const PENDING_EUR_DEPOSIT_ENTRY = {
     extraData: { kind: 'ONRAMP', provider: 'BRIDGE', usdAmount: '24.32' },
 }
 
+// Release 171 journey: a EUR top-up the person started and never sent. Bridge's awaiting_funds is the
+// wire status; the receipt reads "Not received yet" with the bank details open.
+const NOT_RECEIVED_EUR_DEPOSIT_ENTRY = {
+    ...PENDING_EUR_DEPOSIT_ENTRY,
+    uuid: 'fixture-not-received-eur-deposit',
+    status: 'AWAITING_FUNDS',
+    extraData: {
+        ...PENDING_EUR_DEPOSIT_ENTRY.extraData,
+        depositInstructions: {
+            deposit_message: 'BRGFIXTURE1234567890',
+            bank_name: 'Banking Circle',
+            account_holder_name: 'Peanut Protocol S.A.',
+            iban: 'LU89 4080 0000 4140 3511',
+            bic: 'BCIRLULL',
+        },
+    },
+}
+
 // A PIX-key payment the payer looked up first (TASK-23198): the API sends the
 // owner as fullName beside the key, to the payer only.
 const PIX_KEY_PAYMENT_ENTRY = {
@@ -5884,6 +5902,14 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             'GET /users/history': { entries: [PENDING_EUR_DEPOSIT_ENTRY], hasMore: false },
             'GET /history/fixture-pending-eur-deposit': PENDING_EUR_DEPOSIT_ENTRY,
+        },
+    },
+    'history-bank-deposit-not-received': {
+        route: '/history?tx=fixture-not-received-eur-deposit',
+        about: 'A EUR top-up the provider has not received: the receipt reads "Not received yet", bank details open.',
+        responses: {
+            'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
         },
     },
     'history-expired-ars-deposit': {

@@ -1450,7 +1450,7 @@
             "usdAbroadDescription": "Te cobraron en dólares. Cuando una terminal ofrezca cobrar en dólares, elegí la moneda local. El tipo de cambio de Peanut suele ser mejor."
         },
         "bridge": {
-            "depositMessageInfo": "Asegurate de ingresar este mensaje exacto como concepto o descripción de la transferencia. Si no se incluye, el depósito no se puede procesar."
+            "depositMessageInfo": "Ingresá este mensaje exacto como concepto o descripción de la transferencia. Sin él, el depósito no se puede procesar."
         },
         "enjoyPeanut": "¡Disfrutá Peanut!",
         "cardRows": {
