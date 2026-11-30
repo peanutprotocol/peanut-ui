@@ -2355,6 +2355,7 @@
         "title": "Agregar dinero",
         "addAmount": "Agregar {amount}",
         "anotherWay": "Agregar dinero de otra forma",
+        "spendBalance": "{action, select, send {Enviar} other {Retirar}} {amount}",
         "transferDetails": "Datos de la transferencia",
         "selectYourCountry": "Selecciona el país",
         "addMoneyVia": "Agregar dinero con",

@@ -3010,10 +3010,67 @@ const SEND_LINK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
     ),
 }
 
+/**
+ * TASK-25467: the same drawer on a bank withdrawal's review. $10 to the saved US account with $3.20
+ * spendable: "Add $6.80" leads and "Withdraw $3.20" follows. The account rides by id (`?account=`), as on
+ * the way back from a bank page.
+ */
+const WITHDRAW_BANK_ADD_MONEY_ROUTE = '/withdraw/us/bank?step=review&amount=10&account=fixture-us-1'
+const WITHDRAW_BANK_USER = { ...CARD_US_USER, accounts: [BANK_ACCOUNTS[1]] }
+const withdrawBankAddMoney = (
+    about: string,
+    depositAccounts: Record<string, unknown>,
+    extra: Partial<Fixture> = {}
+) => ({
+    ...cardAddMoney(about, WITHDRAW_BANK_USER, depositAccounts, extra),
+    route: WITHDRAW_BANK_ADD_MONEY_ROUTE,
+})
+const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'withdraw-bank-add-money': withdrawBankAddMoney(
+        'Withdraw $10 to a US bank with $3.20 spendable: the error stays, "Add $6.80" leads and "Withdraw $3.20" follows; Add opens the add-money drawer on this step.',
+        {},
+        {
+            capture: { expectSelector: '[data-testid="withdraw-bank-add-money"]' },
+            views: [
+                {
+                    id: 'withdraw-bank-add-money-methods',
+                    name: 'Bank withdraw: the drawer lists the ready bank way and crypto',
+                    flow: 'Withdraw',
+                    route: WITHDRAW_BANK_ADD_MONEY_ROUTE,
+                    clickTestIds: ['withdraw-bank-add-money'],
+                    expectSelector: `${OPEN_DRAWER} [data-testid="add-money-method-crypto"]`,
+                },
+            ],
+        }
+    ),
+    'withdraw-bank-add-money-bank-sent': withdrawBankAddMoney(
+        'Withdraw $10 to a US bank with $3.20 spendable: after "I\'ve sent the transfer" from the held USD account, the note replaces the error and Add $6.80; Withdraw waits off.',
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                {
+                    id: 'withdraw-bank-add-money-bank-sent-view',
+                    name: 'Bank withdraw: the bank transfer on its way, back on the review',
+                    flow: 'Withdraw',
+                    route: WITHDRAW_BANK_ADD_MONEY_ROUTE,
+                    clickTestIds: ['withdraw-bank-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    expectSelector: '[data-testid="withdraw-bank-add-money-bank-sent"]',
+                },
+            ],
+        }
+    ),
+    'withdraw-bank-add-money-funded': withdrawBankAddMoney(
+        'Withdraw $10 to a US bank with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Withdraw turns on, not withdrawn (wait ~15 s).',
+        {},
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
 export const FIXTURES: Record<string, Fixture> = {
     ...SETUP_REDESIGN_FIXTURES,
     ...SEND_ADD_MONEY_FIXTURES,
     ...SEND_LINK_ADD_MONEY_FIXTURES,
+    ...WITHDRAW_BANK_ADD_MONEY_FIXTURES,
     'setup-signup-reserved': {
         capture: {
             actions: [

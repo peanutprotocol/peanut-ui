@@ -21,6 +21,12 @@ import RateGateScreen from '@/components/Global/RateUnavailable/RateGateScreen'
 import { payoutAmounts } from '@/features/withdraw/bank-amount'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { providerForRegionIntent } from '@/utils/regions.utils'
+import { formatUnits } from 'viem'
+import { useWallet } from '@/hooks/wallet/useWallet'
+import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
+import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
+import { estimatedTargetUsd } from '@/features/add-money/drawer/addMoneyDrawerPlan'
+import { BRIDGE_OFFRAMP_MIN_USD, spendableBalanceOffer } from '@/features/withdraw/amount-validation'
 
 /**
  * Bridge bank-withdraw review page. Steps live in the URL
@@ -54,6 +60,24 @@ export default function BridgeBankWithdrawView() {
     } = flow
     const gateActions = useGateActions(sumsubFlow)
     const verifyEntry = { intent: bankRegionIntent(countryFromPath), targetCountry: getCountryFromPath(country)?.id }
+
+    // A short balance adds the gap in place (TASK-25467), against the live balance as on Send. A bank amount
+    // typed in its currency leaves today's USD estimate, so it asks for that plus 1%. The account rides back
+    // by id (`?account=`) from a page the drawer opens; the amount is already in the URL.
+    const { availableSpendableBalance, isSpendableBalanceReady, isSpendableBalanceSettled } = useWallet()
+    const liveSpendableUsd =
+        isSpendableBalanceReady && availableSpendableBalance !== undefined
+            ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
+            : undefined
+    const amountUsd = Number(amountToWithdraw) || 0
+    const addMoney = useAddMoneyAction({
+        place: 'withdraw_bank',
+        targetUsd: bankAmount ? estimatedTargetUsd(amountUsd) : amountUsd,
+        spendableUsd: liveSpendableUsd,
+        balanceSettled: isSpendableBalanceSettled,
+        step: `bridge:${bankAccount?.id ?? ''}:${bankAmount ? `${bankAmount.destinationAmount}${bankAmount.currency}` : amountToWithdraw}`,
+        urlState: { account: bankAccount?.id },
+    })
 
     if (!bankAccount || !flow.payout) {
         return null
@@ -129,6 +153,9 @@ export default function BridgeBankWithdrawView() {
                     onAddBankAccountAgain={flow.onAddBankAccountAgain}
                     usdSpeed={flow.usdSpeed}
                     providerId={providerId}
+                    addMoney={addMoney}
+                    spendBalanceUsd={spendableBalanceOffer(liveSpendableUsd, BRIDGE_OFFRAMP_MIN_USD)}
+                    onSpendBalance={(usd) => flow.setAmountUsd(usd.toFixed(2))}
                 />
             )}
 

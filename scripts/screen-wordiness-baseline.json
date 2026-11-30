@@ -96,7 +96,7 @@
         "features/withdraw/views/BridgeBankWithdrawView.tsx": 250,
         "features/withdraw/views/ConfirmWithdrawView.tsx": 135,
         "features/withdraw/views/WithdrawAmountView.tsx": 74,
-        "features/withdraw/views/WithdrawBankReviewView.tsx": 177,
+        "features/withdraw/views/WithdrawBankReviewView.tsx": 241,
         "features/withdraw/views/WithdrawMethodView.tsx": 99
     }
 }

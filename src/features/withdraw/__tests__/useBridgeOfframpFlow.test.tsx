@@ -58,6 +58,7 @@ jest.mock('@/utils/general.utils', () => ({
 
 jest.mock('@/utils/bridge-accounts.utils', () => ({
     getBridgeChainName: () => 'arbitrum',
+    isUsableSavedAccount: () => true,
 }))
 
 // mutable country so the GB/MX rail-minimum cases can flip the destination.
@@ -181,8 +182,13 @@ jest.mock('@/hooks/useEeaUpliftFunnel', () => ({
 }))
 
 const mockFetchUser = jest.fn()
+// the saved accounts a `?account=` id is looked up in; null is a user still loading
+let mockAccounts: Array<{ id: string; type: string }> | null = []
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ user: { user: { bridgeCustomerId: 'cust-1', userId: 'u1' } }, fetchUser: mockFetchUser }),
+    useAuth: () => ({
+        user: mockAccounts && { user: { bridgeCustomerId: 'cust-1', userId: 'u1' }, accounts: mockAccounts },
+        fetchUser: mockFetchUser,
+    }),
 }))
 
 // where a signed user op stands on chain, as the double-send recovery reads it
@@ -274,6 +280,7 @@ beforeEach(() => {
     mockSpeedsReady = true
     mockPointsCalls.length = 0
     mockBankAccount = bankAccount
+    mockAccounts = []
     mockIsBankFromSend = false
     mockQuote = null
     mockQuoteError = false
@@ -599,6 +606,37 @@ describe('useBridgeOfframpFlow — context-loss recovery preserves the URL amoun
         renderFlow({ amount: '50', step: 'review' })
 
         expect(mockRouterReplace).toHaveBeenCalledWith('/withdraw/us?method=bank&amount=50&step=form')
+    })
+
+    // TASK-25467: the way back from adding money on another page names the account by id
+    it('an account named by id in the URL is picked again, with no recovery redirect', () => {
+        mockBankAccount = null
+        mockAccounts = [{ id: 'acct-1', type: 'us' }]
+        renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
+
+        expect(mockSetSelectedBankAccount).toHaveBeenCalledWith(mockAccounts[0])
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+    })
+
+    it('waits for the user before giving up on the account the URL names', () => {
+        mockBankAccount = null
+        mockAccounts = null
+        renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+    })
+
+    it('an id that names no saved account recovers as before', () => {
+        mockBankAccount = null
+        renderFlow({ amount: '50', step: 'review', account: 'gone' })
+        expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
+        expect(mockRouterReplace).toHaveBeenCalledWith('/withdraw/us?amount=50&step=form')
+    })
+
+    it('"Withdraw $<balance>": the amount becomes the balance in USD and a typed bank amount goes', async () => {
+        const view = renderFlow({ destinationAmount: '50', step: 'review' })
+        act(() => view.result.current.setAmountUsd('64.10'))
+        expect(view.result.current.amountToWithdraw).toBe('64.10')
+        expect(view.result.current.bankAmount).toBeNull()
     })
 
     it('no amount at all: recovery to the flow entry keeps only the send marker', () => {

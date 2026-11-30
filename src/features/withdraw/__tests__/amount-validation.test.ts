@@ -5,6 +5,7 @@ import {
     bankPayoutMinimum,
     cryptoWithdrawMinUsd,
     meetsBankPayoutMinimum,
+    spendableBalanceOffer,
     validateBankOfframpAmount,
     validateCryptoWithdrawAmount,
 } from '../amount-validation'
@@ -150,5 +151,17 @@ describe('crypto withdraw route minimum', () => {
 
     it('accepts any positive amount when there is no minimum', () => {
         expect(validateCryptoWithdrawAmount('0.01', balance, 0)).toEqual({ ok: true, normalized: '0.01' })
+    })
+})
+
+// TASK-25467: "Withdraw $<balance>" on a short balance never offers more than the balance, nor under the minimum
+describe('spendableBalanceOffer', () => {
+    it('floors the balance to the cent', () => {
+        expect(spendableBalanceOffer(64.109, 1)).toBe(64.1)
+        expect(spendableBalanceOffer(64.1, 1)).toBe(64.1)
+    })
+    it('offers nothing under the minimum or while the balance loads', () => {
+        expect(spendableBalanceOffer(0.99, 1)).toBeUndefined()
+        expect(spendableBalanceOffer(undefined, 1)).toBeUndefined()
     })
 })

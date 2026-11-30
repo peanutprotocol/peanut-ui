@@ -120,3 +120,10 @@ export function validateCryptoWithdrawAmount(
 ): WithdrawAmountCheck {
     return checkWithdrawUsdAmount(amount, balance, minUsd)
 }
+
+/** The balance "Withdraw $<balance>" offers: floored to the cent, and only at or above the withdrawal's minimum. */
+export function spendableBalanceOffer(spendableUsd: number | undefined, minimumUsd: number): number | undefined {
+    if (spendableUsd === undefined) return undefined
+    const floored = Math.floor(Math.round(spendableUsd * 1e6) / 1e4) / 100
+    return floored >= minimumUsd ? floored : undefined
+}

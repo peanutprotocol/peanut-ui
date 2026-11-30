@@ -410,6 +410,14 @@ export const ANALYTICS_EVENTS = {
     SEND_LINK_ADD_MONEY_VERIFY_TAPPED: 'send_link_add_money_verify_tapped',
     SEND_LINK_ADD_MONEY_CAME_BACK_FUNDED: 'send_link_add_money_came_back_funded',
     SEND_LINK_ADD_MONEY_METHOD_PICKED: 'send_link_add_money_method_picked',
+    // the same on a bank withdrawal's short balance (TASK-25467): the Bridge review and the Manteca amount step
+    WITHDRAW_BANK_ADD_MONEY_DRAWER_OPENED: 'withdraw_bank_add_money_drawer_opened',
+    WITHDRAW_BANK_ADD_MONEY_DRAWER_CLOSED: 'withdraw_bank_add_money_drawer_closed',
+    WITHDRAW_BANK_ADD_MONEY_NETWORK_PICKED: 'withdraw_bank_add_money_network_picked',
+    WITHDRAW_BANK_ADD_MONEY_RAIL_PICKED: 'withdraw_bank_add_money_rail_picked',
+    WITHDRAW_BANK_ADD_MONEY_VERIFY_TAPPED: 'withdraw_bank_add_money_verify_tapped',
+    WITHDRAW_BANK_ADD_MONEY_CAME_BACK_FUNDED: 'withdraw_bank_add_money_came_back_funded',
+    WITHDRAW_BANK_ADD_MONEY_METHOD_PICKED: 'withdraw_bank_add_money_method_picked',
     // POST /rain/cards lifecycle. `outcome` ∈
     // pending|terms-required|incomplete|main-kyc-required|enabled|error|already-applied.
     CARD_APPLY_ATTEMPTED: 'card_apply_attempted',
