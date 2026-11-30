@@ -5658,6 +5658,11 @@
             "bankTitle": "Transferencia bancaria",
             "afterIdCheck": "Se habilita después de la verificación de identidad.",
             "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar."
+        },
+        "late": {
+            "idCheck": "Verificación en revisión",
+            "body": "Está tardando más de lo normal.",
+            "messageUs": "Escríbenos y lo revisamos"
         }
     }
 }

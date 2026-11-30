@@ -5658,6 +5658,11 @@
             "bankTitle": "Bank transfer",
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up."
+        },
+        "late": {
+            "idCheck": "ID check in review",
+            "body": "This is taking longer than usual.",
+            "messageUs": "Message us and we'll chase it"
         }
     }
 }
