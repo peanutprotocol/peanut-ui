@@ -126,7 +126,8 @@ function afterIdCheck(name: string, about: string, state: State): Fixture {
             ...PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-verified'].responses,
             ...responses(state),
         },
-        capture: { expectSelector: '[data-testid="verified-page"] [data-testid="verified-method-bank"]' },
+        // the rows sit beside the page's own element, not inside it, and not every case has a bank row
+        capture: { expectSelector: '[data-testid^="verified-method-"]' },
     }
 }
 
