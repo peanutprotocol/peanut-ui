@@ -5,7 +5,7 @@ import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { Section } from '@/components/0_Bruddle/Section'
 import Card from '@/components/Global/Card'
-import { Drawer, DrawerContent, DrawerDescription } from '@/components/Global/Drawer'
+import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
@@ -16,13 +16,14 @@ import { useTranslations } from 'next-intl'
 import { useState, type ReactNode } from 'react'
 import type { AccountLink, AccountRow, AccountsDrawerModel } from '../accountsDrawerModel'
 import { AccountLimitDrawer } from './AccountLimitDrawer'
-import { DrawerStatusHeader } from './DrawerStatusHeader'
 import { ProvidersLimitsDrawer } from './ProvidersLimitsDrawer'
 
 /**
  * The Accounts drawer (TASK-25133, spec 5.1): "My bank accounts" (USD and EUR, held or not), the
  * other currencies and the transfers. Each row is a name and one pill; a link beside it
- * names the one thing to do. Providers and limits sit behind one link.
+ * names the one thing to do. Providers and limits sit behind one link. It opens straight on
+ * "My bank accounts": no title row, group pill or subtitle of its own (Aleks, 29 Nov 2026), so
+ * its name is for screen readers only.
  */
 export function AccountsDrawer({
     open,
@@ -102,13 +103,8 @@ export function AccountsDrawer({
 
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-            <DrawerContent className="py-4">
+            <DrawerContent className="py-4" accessibleTitle={tRoot('depositAccounts.list.heldTitle')}>
                 <div className="flex flex-col gap-4" data-testid="verification-accounts-drawer">
-                    <DrawerStatusHeader title={tRoot('depositAccounts.list.heldTitle')} word={model.word} />
-                    <DrawerDescription className="text-body-m text-foreground-secondary">
-                        {t('accountsSubtitle')}
-                    </DrawerDescription>
-
                     {model.mine.length > 0 &&
                         group(
                             t('myAccountsTitle'),

@@ -5623,7 +5623,6 @@
         },
         "drawers": {
             "accountName": "Conta em {currency}",
-            "accountsSubtitle": "Receba e envie transferências bancárias.",
             "myAccountsTitle": "Minhas contas bancárias",
             "myAccountsBody": "Contas bancárias no seu nome, cada uma com seu próprio número de conta, para receber transferências bancárias.",
             "limitHelpLabel": "Sobre estas contas",
