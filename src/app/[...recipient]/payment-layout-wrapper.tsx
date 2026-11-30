@@ -36,7 +36,7 @@ export default function PaymentLayoutWrapper({ children }: { children: React.Rea
                         <SupportDrawer />
                         <QRScannerOverlay />
                         {/* the drawers of the own profile's Activity rows; the app layout mounts its own host (TASK-25133).
-                            Suspense: nuqs reads useSearchParams. */}
+                            The host reads ?verification= through nuqs, which needs a Suspense boundary to render. */}
                         {isUserLoggedIn && (
                             <Suspense fallback={null}>
                                 <VerificationDrawerHost />
