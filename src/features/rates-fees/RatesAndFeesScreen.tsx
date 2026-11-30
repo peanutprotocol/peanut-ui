@@ -148,6 +148,16 @@ export function RatesAndFeesScreen() {
         router.push(withReturnTo(redirectRoute, currentUrl))
     }
 
+    // one path for the converter's picker and the all-currencies list
+    const handleSelectCurrency = (selected: SupportedExchangeCurrency) =>
+        void setQuery({
+            cur: selected,
+            view: 'main',
+            tab: 'rates',
+            from: '',
+            to: '',
+        })
+
     const handleBack = () => {
         if (subView !== 'main') {
             void setQuery({ view: 'main' })
@@ -199,6 +209,7 @@ export function RatesAndFeesScreen() {
                                     rateLoading={ratesLoading}
                                     feeSchedule={feeSchedule}
                                     userCountryCode={userCountryCode}
+                                    onSelectCurrency={handleSelectCurrency}
                                     ctaLabel={goesToAddMoney ? t('addMoneyCta') : t('tryIt')}
                                     ctaDisabled={balancePending}
                                     onCtaClick={handleCtaClick}
@@ -272,15 +283,7 @@ export function RatesAndFeesScreen() {
                         rates={ratesSnapshot?.rates}
                         userCountryCode={userCountryCode}
                         loading={ratesLoading}
-                        onSelectCurrency={(selected) =>
-                            void setQuery({
-                                cur: selected,
-                                view: 'main',
-                                tab: 'rates',
-                                from: '',
-                                to: '',
-                            })
-                        }
+                        onSelectCurrency={handleSelectCurrency}
                     />
                 )}
             </PageStack>
