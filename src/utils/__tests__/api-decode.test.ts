@@ -1,8 +1,10 @@
 const mockApiFetch = jest.fn()
+const mockReportApiContractError = jest.fn()
 jest.mock('@/utils/api-fetch', () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }))
-jest.mock('@/utils/sentry-lazy', () => ({ captureMessage: jest.fn() }))
+jest.mock('@/utils/api-contracts', () => ({
+    reportApiContractError: (...args: unknown[]) => mockReportApiContractError(...args),
+}))
 
-import * as Sentry from '@/utils/sentry-lazy'
 import { ApiError } from '@/services/api-error'
 import {
     INVALID_RESPONSE_SHAPE_CODE,
@@ -21,11 +23,15 @@ function makeResponse(opts: { ok: boolean; status?: number; body?: unknown; json
               throw new SyntaxError('Unexpected token < in JSON')
           })
         : jest.fn(async () => opts.body)
+    const text = opts.jsonThrows
+        ? jest.fn(async () => '<html>502</html>')
+        : jest.fn(async () => JSON.stringify(opts.body))
     return {
         ok: opts.ok,
         status,
         json,
-        clone: () => ({ json }),
+        text,
+        clone: () => ({ json, text }),
     } as unknown as Response
 }
 
@@ -34,7 +40,7 @@ beforeEach(() => {
 })
 
 describe('validateJsonSchema', () => {
-    it('enforces required properties, nested types, arrays, enums, nullable, and finite numbers', () => {
+    it('enforces required properties, nested types, arrays, enums, nullable, finite numbers, and JSON Pointers', () => {
         const schema = {
             type: 'object',
             required: ['id', 'items', 'count'],
@@ -55,24 +61,32 @@ describe('validateJsonSchema', () => {
 
         expect(validateJsonSchema(schema, {})).toEqual({
             ok: false,
-            reason: '$.id: missing required property',
+            pointer: '/id',
+            reason: '/id: missing required property',
         })
         expect(validateJsonSchema(schema, { id: '1', items: 'not-array', count: 1 })).toEqual({
             ok: false,
-            reason: '$.items: expected array, got string',
+            pointer: '/items',
+            reason: '/items: expected array, got string',
         })
         expect(validateJsonSchema(schema, { id: '1', items: [123], count: 1 })).toEqual({
             ok: false,
-            reason: '$.items[0]: expected string, got number',
+            pointer: '/items/0',
+            reason: '/items/0: expected string, got number',
         })
         expect(validateJsonSchema(schema, { id: '1', items: [], count: Number.NaN })).toEqual({
             ok: false,
-            reason: '$.count: expected number, got non-finite number',
+            pointer: '/count',
+            reason: '/count: expected number, got non-finite number',
         })
-        expect(validateJsonSchema(schema, { id: '1', items: [], count: 1, status: 'BOGUS' })).toEqual({
+        // Never leak raw payload values in reason strings (PII-safe telemetry).
+        const badEnum = validateJsonSchema(schema, { id: '1', items: [], count: 1, status: 'SECRET_PII_VALUE' })
+        expect(badEnum).toEqual({
             ok: false,
-            reason: '$.status: value is not in allowed enum',
+            pointer: '/status',
+            reason: '/status: value not in allowed enum (got string)',
         })
+        expect(JSON.stringify(badEnum)).not.toContain('SECRET_PII_VALUE')
     })
 })
 
@@ -105,7 +119,7 @@ describe('openApiDecoder (generated from src/types/api.openapi.json)', () => {
 })
 
 describe('decodeApiResponse & decodeApiResponseOrThrow', () => {
-    it('returns invalid_shape and logs Sentry warning on malformed 200 body', async () => {
+    it('returns invalid_shape and reports via reportApiContractError with route + JSON pointer', async () => {
         const decoder = openApiDecoder('GET /badge/catalog')
         const result = await decodeApiResponse(makeResponse({ ok: true, body: {} }), decoder, {
             route: '/badge/catalog',
@@ -113,27 +127,23 @@ describe('decodeApiResponse & decodeApiResponseOrThrow', () => {
             fallbackMessage: 'Failed to load badges',
         })
 
-        expect(result).toMatchObject({
+        expect(result).toEqual({
             ok: false,
             kind: 'invalid_shape',
             status: 200,
             error: 'Failed to load badges',
+            pointer: '/badges',
+            reason: '/badges: missing required property',
         })
-        expect(Sentry.captureMessage).toHaveBeenCalledWith(
-            'API response invalid_shape: /badge/catalog',
-            expect.objectContaining({
-                level: 'warning',
-                extra: expect.objectContaining({
-                    route: '/badge/catalog',
-                    method: 'GET',
-                    kind: 'invalid_shape',
-                    status: 200,
-                }),
-            })
+        expect(mockReportApiContractError).toHaveBeenCalledWith(
+            '/badge/catalog',
+            'GET',
+            '/badges: missing required property',
+            200
         )
     })
 
-    it('returns invalid_json and logs Sentry warning when 200 response is not JSON', async () => {
+    it('returns invalid_json and reports via reportApiContractError when 200 response is not JSON', async () => {
         const decoder = customDecoder('test', (v) => (typeof v === 'string' ? v : null))
         const result = await decodeApiResponse(makeResponse({ ok: true, jsonThrows: true }), decoder, {
             route: '/test',
@@ -147,13 +157,10 @@ describe('decodeApiResponse & decodeApiResponseOrThrow', () => {
             status: 200,
             error: 'Could not read response',
         })
-        expect(Sentry.captureMessage).toHaveBeenCalledWith(
-            'API response invalid_json: /test',
-            expect.objectContaining({ level: 'warning' })
-        )
+        expect(mockReportApiContractError).toHaveBeenCalledWith('/test', 'GET', 'invalid_json:/', 200)
     })
 
-    it('returns http error without Sentry shape warning when response is non-2xx', async () => {
+    it('returns http error without contract error report when response is non-2xx', async () => {
         const decoder = openApiDecoder('GET /badge/catalog')
         const result = await decodeApiResponse(
             makeResponse({ ok: false, status: 503, body: { error: 'Upstream unavailable' } }),
@@ -168,7 +175,7 @@ describe('decodeApiResponse & decodeApiResponseOrThrow', () => {
             error: 'Upstream unavailable',
             body: { error: 'Upstream unavailable' },
         })
-        expect(Sentry.captureMessage).not.toHaveBeenCalled()
+        expect(mockReportApiContractError).not.toHaveBeenCalled()
     })
 
     it('decodeApiResponseOrThrow throws ApiError(INVALID_RESPONSE_SHAPE) on malformed 200 body', async () => {
@@ -185,6 +192,12 @@ describe('decodeApiResponse & decodeApiResponseOrThrow', () => {
             code: INVALID_RESPONSE_SHAPE_CODE,
             message: 'Failed to load badge catalog',
         })
+        expect(mockReportApiContractError).toHaveBeenCalledWith(
+            '/badge/catalog',
+            'GET',
+            '/badges: expected array, got null',
+            200
+        )
     })
 
     it('decodeApiResponseOrThrow preserves backend ApiError code on non-2xx', async () => {
@@ -196,6 +209,7 @@ describe('decodeApiResponse & decodeApiResponseOrThrow', () => {
                 { route: '/badge/catalog', method: 'GET', fallbackMessage: 'Fallback' }
             )
         ).rejects.toBeInstanceOf(ApiError)
+        expect(mockReportApiContractError).not.toHaveBeenCalled()
     })
 
     it('apiFetchJson fetches and decodes in one call', async () => {

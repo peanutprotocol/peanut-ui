@@ -3,18 +3,24 @@
  *
  * Every fetch/API response must cross this module (or a typed parser called through it)
  * so malformed wire bodies (`{}`, missing arrays, wrong field types, non-JSON error pages)
- * become handled errors with structured Sentry telemetry instead of crashing render code.
+ * become handled errors with structured contract telemetry instead of crashing render code.
  *
  * - Prefer `openApiDecoder('GET /path')` for the 172+ operations with an OpenAPI 200/201
  *   schema in `src/types/api.openapi.json` (types + runtime validators generated together
  *   by `pnpm gen:api` and drift-checked in CI by `pnpm check:api`).
  * - Use `customDecoder(name, parse)` for legacy endpoints that do not publish an OpenAPI
  *   200 schema yet.
+ * - Reports decode failures through the single existing `reportApiContractError` reporter
+ *   (`src/utils/api-contracts.ts`) with route + RFC 6901 JSON Pointer only — never raw values.
+ *
+ * NOTE for mutations (POST/PUT/PATCH/DELETE that move money): a decode failure on a 2xx
+ * mutation response must be treated as "outcome unknown" (like `MutationResponseTimeoutError`),
+ * never a plain retryable error, because funds may already have moved.
  */
 
 import { ApiError, apiErrorFromResponse } from '@/services/api-error'
+import { reportApiContractError } from '@/utils/api-contracts'
 import { apiFetch } from '@/utils/api-fetch'
-import * as Sentry from '@/utils/sentry-lazy'
 import {
     OPENAPI_COMPONENT_SCHEMAS,
     OPENAPI_RESPONSE_SCHEMAS,
@@ -27,21 +33,21 @@ export type { JsonSchemaNode, OpenApiResponseMap, OpenApiValidatedOperation }
 
 export type OpenApiOperationResponse<Op extends OpenApiValidatedOperation> = OpenApiResponseMap[Op]
 
-export type SchemaValidationResult = { ok: true } | { ok: false; reason: string }
+export type SchemaValidationResult = { ok: true } | { ok: false; pointer: string; reason: string }
 
 export interface ApiDecoder<T> {
     readonly name: string
-    decode(body: unknown): { ok: true; data: T } | { ok: false; reason: string }
+    decode(body: unknown): { ok: true; data: T } | { ok: false; pointer: string; reason: string }
 }
 
 export type DecodeApiResult<T> =
     | { ok: true; data: T; status: number }
     | { ok: false; kind: 'http'; status: number; error: string; body?: unknown }
     | { ok: false; kind: 'invalid_json'; status: number; error: string }
-    | { ok: false; kind: 'invalid_shape'; status: number; error: string; reason: string }
+    | { ok: false; kind: 'invalid_shape'; status: number; error: string; pointer: string; reason: string }
 
 export interface DecodeApiMeta {
-    /** Route template or OpenAPI operation key for Sentry diagnostics (never raw PII). */
+    /** Route template or OpenAPI path for contract telemetry (never raw PII). */
     route: string
     method?: string
     /** User-facing fallback message when the HTTP error body has no message or decoding fails. */
@@ -53,6 +59,14 @@ export interface DecodeApiMeta {
 export const INVALID_RESPONSE_SHAPE_CODE = 'INVALID_RESPONSE_SHAPE'
 
 const REF_PREFIX = '#/components/schemas/'
+
+function escapePointerSegment(segment: string | number): string {
+    return String(segment).replace(/~/g, '~0').replace(/\//g, '~1')
+}
+
+function joinPointer(base: string, segment: string | number): string {
+    return `${base}/${escapePointerSegment(segment)}`
+}
 
 function describeType(value: unknown): string {
     if (value === null) return 'null'
@@ -89,63 +103,87 @@ function resolveRef(ref: string, components: Readonly<Record<string, JsonSchemaN
 
 /**
  * Validate a parsed JSON value against a compact OpenAPI JSON Schema node.
- * Returns `{ ok: true }` or `{ ok: false, reason }` naming the first failing path.
+ * Unknown object keys are allowed (rolling deploys).
+ * Returns `{ ok: true }` or `{ ok: false, pointer, reason }` using an RFC 6901 JSON Pointer
+ * and never embedding raw payload values.
  */
 export function validateJsonSchema(
     schema: JsonSchemaNode,
     value: unknown,
     components: Readonly<Record<string, JsonSchemaNode>> = OPENAPI_COMPONENT_SCHEMAS,
-    path = '$'
+    pointer = ''
 ): SchemaValidationResult {
     if (schema.$ref) {
         const target = resolveRef(schema.$ref, components)
-        if (!target) return { ok: false, reason: `${path}: unresolved schema ref ${schema.$ref}` }
-        return validateJsonSchema(target, value, components, path)
+        if (!target) {
+            return { ok: false, pointer, reason: `${pointer || '/'}: unresolved schema ref` }
+        }
+        return validateJsonSchema(target, value, components, pointer)
     }
 
     if (value === null && schema.nullable) return { ok: true }
 
     if ('const' in schema && !Object.is(value, schema.const)) {
-        return { ok: false, reason: `${path}: expected ${JSON.stringify(schema.const)}, got ${describeType(value)}` }
+        return {
+            ok: false,
+            pointer,
+            reason: `${pointer || '/'}: const mismatch (got ${describeType(value)})`,
+        }
     }
 
     if (schema.enum && !schema.enum.some((allowed) => Object.is(value, allowed))) {
-        return { ok: false, reason: `${path}: value is not in allowed enum` }
+        return {
+            ok: false,
+            pointer,
+            reason: `${pointer || '/'}: value not in allowed enum (got ${describeType(value)})`,
+        }
     }
 
     if (schema.allOf) {
         for (const sub of schema.allOf) {
-            const res = validateJsonSchema(sub, value, components, path)
+            const res = validateJsonSchema(sub, value, components, pointer)
             if (!res.ok) return res
         }
     }
 
     if (schema.anyOf) {
-        const reasons: string[] = []
+        let firstFailure: { pointer: string; reason: string } | null = null
         let matched = false
         for (const branch of schema.anyOf) {
-            const res = validateJsonSchema(branch, value, components, path)
+            const res = validateJsonSchema(branch, value, components, pointer)
             if (res.ok) {
                 matched = true
                 break
             }
-            reasons.push(res.reason)
+            if (!firstFailure) firstFailure = { pointer: res.pointer, reason: res.reason }
         }
-        if (!matched) return { ok: false, reason: `${path}: matched none of anyOf (${reasons[0] ?? 'mismatch'})` }
+        if (!matched) {
+            return {
+                ok: false,
+                pointer: firstFailure?.pointer ?? pointer,
+                reason: `${pointer || '/'}: matched none of anyOf (${firstFailure?.reason ?? 'mismatch'})`,
+            }
+        }
     }
 
     if (schema.oneOf) {
-        const reasons: string[] = []
+        let firstFailure: { pointer: string; reason: string } | null = null
         let matched = false
         for (const branch of schema.oneOf) {
-            const res = validateJsonSchema(branch, value, components, path)
+            const res = validateJsonSchema(branch, value, components, pointer)
             if (res.ok) {
                 matched = true
                 break
             }
-            reasons.push(res.reason)
+            if (!firstFailure) firstFailure = { pointer: res.pointer, reason: res.reason }
         }
-        if (!matched) return { ok: false, reason: `${path}: matched none of oneOf (${reasons[0] ?? 'mismatch'})` }
+        if (!matched) {
+            return {
+                ok: false,
+                pointer: firstFailure?.pointer ?? pointer,
+                reason: `${pointer || '/'}: matched none of oneOf (${firstFailure?.reason ?? 'mismatch'})`,
+            }
+        }
     }
 
     if (schema.type !== undefined) {
@@ -153,7 +191,8 @@ export function validateJsonSchema(
         if (!allowedTypes.some((t) => matchesSingleType(t, value))) {
             return {
                 ok: false,
-                reason: `${path}: expected ${allowedTypes.join('|')}, got ${describeType(value)}`,
+                pointer,
+                reason: `${pointer || '/'}: expected ${allowedTypes.join('|')}, got ${describeType(value)}`,
             }
         }
     }
@@ -161,12 +200,12 @@ export function validateJsonSchema(
     if (Array.isArray(value) && schema.items) {
         if (Array.isArray(schema.items)) {
             for (let i = 0; i < schema.items.length; i++) {
-                const res = validateJsonSchema(schema.items[i], value[i], components, `${path}[${i}]`)
+                const res = validateJsonSchema(schema.items[i], value[i], components, joinPointer(pointer, i))
                 if (!res.ok) return res
             }
         } else {
             for (let i = 0; i < value.length; i++) {
-                const res = validateJsonSchema(schema.items, value[i], components, `${path}[${i}]`)
+                const res = validateJsonSchema(schema.items, value[i], components, joinPointer(pointer, i))
                 if (!res.ok) return res
             }
         }
@@ -177,14 +216,15 @@ export function validateJsonSchema(
         if (schema.required) {
             for (const key of schema.required) {
                 if (!(key in record) || record[key] === undefined) {
-                    return { ok: false, reason: `${path}.${key}: missing required property` }
+                    const keyPointer = joinPointer(pointer, key)
+                    return { ok: false, pointer: keyPointer, reason: `${keyPointer}: missing required property` }
                 }
             }
         }
         if (schema.properties) {
             for (const [key, propSchema] of Object.entries(schema.properties)) {
                 if (!(key in record) || record[key] === undefined) continue
-                const res = validateJsonSchema(propSchema, record[key], components, `${path}.${key}`)
+                const res = validateJsonSchema(propSchema, record[key], components, joinPointer(pointer, key))
                 if (!res.ok) return res
             }
         }
@@ -192,7 +232,12 @@ export function validateJsonSchema(
             const declared = schema.properties ? new Set(Object.keys(schema.properties)) : null
             for (const [key, propValue] of Object.entries(record)) {
                 if (declared?.has(key) || propValue === undefined) continue
-                const res = validateJsonSchema(schema.additionalProperties, propValue, components, `${path}.${key}`)
+                const res = validateJsonSchema(
+                    schema.additionalProperties,
+                    propValue,
+                    components,
+                    joinPointer(pointer, key)
+                )
                 if (!res.ok) return res
             }
         }
@@ -228,7 +273,7 @@ export function customDecoder<T>(name: string, parse: (body: unknown) => T | nul
         name,
         decode(body: unknown) {
             const parsed = parse(body)
-            if (parsed === null) return { ok: false, reason: `${name}: body failed parser` }
+            if (parsed === null) return { ok: false, pointer: '', reason: `${name}: body failed parser` }
             return { ok: true, data: parsed }
         },
     }
@@ -246,28 +291,9 @@ function extractHttpErrorMessage(body: unknown, fallbackMessage: string): string
     return fallbackMessage
 }
 
-function reportInvalidResponse(
-    meta: DecodeApiMeta,
-    decoderName: string,
-    kind: 'invalid_json' | 'invalid_shape',
-    status: number,
-    reason: string
-): void {
-    Sentry.captureMessage(`API response ${kind}: ${meta.route}`, {
-        level: 'warning',
-        extra: {
-            route: meta.route,
-            method: meta.method,
-            decoder: decoderName,
-            kind,
-            status,
-            reason,
-        },
-    })
-}
-
 /**
  * Decode an HTTP `Response` through a runtime validator. Never casts unchecked JSON.
+ * Reports failures through `reportApiContractError` (route + JSON pointer only, no values).
  */
 export async function decodeApiResponse<T>(
     response: Response,
@@ -292,8 +318,10 @@ export async function decodeApiResponse<T>(
         }
     }
 
+    const method = (meta.method ?? 'GET').toUpperCase()
+
     if (!jsonValid) {
-        reportInvalidResponse(meta, decoder.name, 'invalid_json', response.status, 'Response body is not valid JSON')
+        reportApiContractError(meta.route, method, 'invalid_json:/', response.status)
         return {
             ok: false,
             kind: 'invalid_json',
@@ -304,12 +332,13 @@ export async function decodeApiResponse<T>(
 
     const decoded = decoder.decode(parsed)
     if (!decoded.ok) {
-        reportInvalidResponse(meta, decoder.name, 'invalid_shape', response.status, decoded.reason)
+        reportApiContractError(meta.route, method, decoded.reason, response.status)
         return {
             ok: false,
             kind: 'invalid_shape',
             status: response.status,
             error: meta.invalidShapeMessage ?? meta.fallbackMessage,
+            pointer: decoded.pointer,
             reason: decoded.reason,
         }
     }
@@ -318,9 +347,9 @@ export async function decodeApiResponse<T>(
 }
 
 /**
- * Throw-style wrapper around `decodeApiResponse` for service modules that throw `ApiError`.
+ * Throw-style wrapper around `decodeApiResponse` for read (`GET`) service modules that throw `ApiError`.
  * Non-2xx responses preserve `apiErrorFromResponse` (including `code`, `retryAfterSec`, `minimum`, `intentId`).
- * Malformed 2xx responses log a structured Sentry warning and throw `ApiError` with code `INVALID_RESPONSE_SHAPE`.
+ * Malformed 2xx responses report via `reportApiContractError` and throw `ApiError` with `INVALID_RESPONSE_SHAPE`.
  */
 export async function decodeApiResponseOrThrow<T>(
     response: Response,

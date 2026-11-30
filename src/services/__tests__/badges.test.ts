@@ -1,8 +1,10 @@
 const mockApiFetch = jest.fn()
+const mockReportApiContractError = jest.fn()
 jest.mock('@/utils/api-fetch', () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }))
-jest.mock('@/utils/sentry-lazy', () => ({ captureMessage: jest.fn() }))
+jest.mock('@/utils/api-contracts', () => ({
+    reportApiContractError: (...args: unknown[]) => mockReportApiContractError(...args),
+}))
 
-import * as Sentry from '@/utils/sentry-lazy'
 import { INVALID_RESPONSE_SHAPE_CODE } from '@/utils/api-decode'
 import { getBadgeCatalog } from '../badges'
 
@@ -18,16 +20,16 @@ describe('getBadgeCatalog', () => {
             json: async () => ({ badges: [] }),
         })
         await expect(getBadgeCatalog('en')).resolves.toEqual([])
-        expect(Sentry.captureMessage).not.toHaveBeenCalled()
+        expect(mockReportApiContractError).not.toHaveBeenCalled()
     })
 
     it.each([
-        ['empty object', {}],
-        ['null badges', { badges: null }],
-        ['non-array badges', { badges: 'none' }],
+        ['empty object', {}, '/badges: missing required property'],
+        ['null badges', { badges: null }, '/badges: expected array, got null'],
+        ['non-array badges', { badges: 'none' }, '/badges: expected array, got string'],
     ])(
         'rejects malformed 200 body (%s) with INVALID_RESPONSE_SHAPE instead of returning undefined',
-        async (_, body) => {
+        async (_, body, expectedReason) => {
             mockApiFetch.mockResolvedValue({
                 ok: true,
                 status: 200,
@@ -38,10 +40,7 @@ describe('getBadgeCatalog', () => {
                 status: 200,
                 code: INVALID_RESPONSE_SHAPE_CODE,
             })
-            expect(Sentry.captureMessage).toHaveBeenCalledWith(
-                'API response invalid_shape: /badge/catalog',
-                expect.objectContaining({ level: 'warning' })
-            )
+            expect(mockReportApiContractError).toHaveBeenCalledWith('/badge/catalog', 'GET', expectedReason, 200)
         }
     )
 })

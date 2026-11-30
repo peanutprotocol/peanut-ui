@@ -24,10 +24,59 @@ export const SNAPSHOT = resolve(ROOT, 'src/types/api.openapi.json')
 const OUTPUT = resolve(ROOT, 'src/types/api-validators.generated.ts')
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete']
 
-/** Recursively keep only structural runtime-validation JSON Schema keywords. */
-export function compactSchema(node) {
+const KNOWN_STRUCTURAL_KEYS = new Set([
+    '$ref',
+    'type',
+    'nullable',
+    'const',
+    'enum',
+    'required',
+    'properties',
+    'items',
+    'additionalProperties',
+    'anyOf',
+    'oneOf',
+    'allOf',
+])
+
+// Prose metadata and scalar-constraint hints not enforced as structural shape checks.
+const IGNORED_SCHEMA_KEYS = new Set([
+    'description',
+    'title',
+    'summary',
+    'example',
+    'examples',
+    'default',
+    'deprecated',
+    'readOnly',
+    'writeOnly',
+    'format',
+    'pattern',
+    'minLength',
+    'maxLength',
+    'minimum',
+    'maximum',
+    'exclusiveMinimum',
+    'exclusiveMaximum',
+    'multipleOf',
+    'minItems',
+    'maxItems',
+    'uniqueItems',
+    'minProperties',
+    'maxProperties',
+    'patternProperties',
+])
+
+/** Recursively keep only structural runtime-validation JSON Schema keywords; fail on unknown ones. */
+export function compactSchema(node, where = '$') {
     if (node === null || typeof node !== 'object') return {}
-    if (Array.isArray(node)) return node.map(compactSchema)
+    if (Array.isArray(node)) return node.map((item, i) => compactSchema(item, `${where}[${i}]`))
+
+    for (const key of Object.keys(node)) {
+        if (!KNOWN_STRUCTURAL_KEYS.has(key) && !IGNORED_SCHEMA_KEYS.has(key)) {
+            throw new Error(`Unsupported OpenAPI schema keyword "${key}" at ${where}`)
+        }
+    }
 
     const out = {}
     if (typeof node.$ref === 'string') out.$ref = node.$ref
@@ -39,19 +88,22 @@ export function compactSchema(node) {
     if (node.properties && typeof node.properties === 'object' && !Array.isArray(node.properties)) {
         const props = {}
         for (const [k, v] of Object.entries(node.properties)) {
-            props[k] = compactSchema(v)
+            props[k] = compactSchema(v, `${where}.${k}`)
         }
         out.properties = props
     }
     if (node.items && typeof node.items === 'object') {
-        out.items = compactSchema(node.items)
+        out.items = compactSchema(node.items, `${where}[]`)
     }
     if (node.additionalProperties && typeof node.additionalProperties === 'object') {
-        out.additionalProperties = compactSchema(node.additionalProperties)
+        out.additionalProperties = compactSchema(node.additionalProperties, `${where}.*`)
     }
-    if (Array.isArray(node.anyOf) && node.anyOf.length > 0) out.anyOf = node.anyOf.map(compactSchema)
-    if (Array.isArray(node.oneOf) && node.oneOf.length > 0) out.oneOf = node.oneOf.map(compactSchema)
-    if (Array.isArray(node.allOf) && node.allOf.length > 0) out.allOf = node.allOf.map(compactSchema)
+    if (Array.isArray(node.anyOf) && node.anyOf.length > 0)
+        out.anyOf = node.anyOf.map((branch, i) => compactSchema(branch, `${where}.anyOf[${i}]`))
+    if (Array.isArray(node.oneOf) && node.oneOf.length > 0)
+        out.oneOf = node.oneOf.map((branch, i) => compactSchema(branch, `${where}.oneOf[${i}]`))
+    if (Array.isArray(node.allOf) && node.allOf.length > 0)
+        out.allOf = node.allOf.map((branch, i) => compactSchema(branch, `${where}.allOf[${i}]`))
     return out
 }
 

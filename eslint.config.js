@@ -775,6 +775,7 @@ module.exports = [
             'src/services/invites.ts',
             'src/services/manteca.ts',
             'src/services/notifications.ts',
+            'src/services/pix.ts',
             'src/services/points.ts',
             'src/services/rain.ts',
             'src/services/requests.ts',
