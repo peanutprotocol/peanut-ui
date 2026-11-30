@@ -10,7 +10,8 @@ import type { IdCheckGate } from '../idCheckStage'
 /**
  * What a user taps before the ID check (spec 5.2): it opens after the check. After a final refusal
  * of the documents nothing opens, and support is the one step. Its one button starts the ID check, or
- * continues one left part way; while the sent check is in review it says so (TASK-25514).
+ * continues one left part way or sent back for a retake or a fix; while the sent check is in review it
+ * says so (TASK-25514).
  */
 export function AfterIdCheckDrawer({
     open,
@@ -28,7 +29,7 @@ export function AfterIdCheckDrawer({
     onContactSupport: () => void
     /** where the ID check stands; null keeps "Got it" alone */
     idCheck: IdCheckGate | null
-    /** starts the ID check, or continues it at its step */
+    /** starts the ID check, or continues it at what it needs */
     onIdCheck: () => void
 }) {
     const t = useTranslations('verification.drawers')
