@@ -5274,6 +5274,7 @@
                 "ach": "ACH",
                 "ach_push": "ACH",
                 "fednow": "FedNow",
+                "rtp": "RTP",
                 "wire": "Transferência internacional",
                 "sepa": "SEPA",
                 "faster_payments": "Faster Payments",
@@ -5299,9 +5300,9 @@
                 "railName": "Faster Payments"
             },
             "ACH_US": {
-                "arrivalDetail": "O ACH chega em um a três dias úteis. Uma transferência wire chega no mesmo dia.",
-                "arrivalShort": "De 1 a 3 dias úteis por ACH, no mesmo dia por wire",
-                "railName": "ACH ou wire"
+                "arrivalDetail": "FedNow e RTP chegam em menos de um minuto, qualquer dia. O ACH chega em um a três dias úteis. Uma transferência wire chega no mesmo dia.",
+                "arrivalShort": "Em menos de um minuto por FedNow ou RTP, no mesmo dia por wire, de 1 a 3 dias úteis por ACH",
+                "railName": "ACH, FedNow, RTP ou wire"
             },
             "SPEI_MX": {
                 "arrivalDetail": "As transferências SPEI costumam chegar em minutos.",
