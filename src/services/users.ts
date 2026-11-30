@@ -92,7 +92,8 @@ export const usersApi = {
     },
 
     getByUsername: async (username: string): Promise<ApiUser> => {
-        const response = await serverFetch(`/users/username/${username}`, {
+        // a handle from a url must stay one path segment
+        const response = await serverFetch(`/users/username/${encodeURIComponent(username)}`, {
             method: 'GET',
         })
         // An unknown or deactivated handle 404s. Resolving with that body let the

@@ -7,7 +7,10 @@ import { InviteCardOG } from '@/components/og/InviteCardOG'
 // the card ImageResponse would rasterize; the test keeps the element it was given
 jest.mock('next/og', () => ({
     ImageResponse: class {
-        constructor(public element: ReactElement) {}
+        constructor(
+            public element: ReactElement,
+            public options: { headers?: Record<string, string> }
+        ) {}
     },
 }))
 // jsdom has no fetch Request, which next/server needs at import; the route uses it only on a font failure
@@ -19,11 +22,14 @@ jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn()
 
 const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: '/badges/beta_tester.svg' }
 
+type CapturedResponse = { element: ReactElement; options: { headers?: Record<string, string> } }
+
 async function renderInviteCard(query: string) {
     const response = (await GET({
         url: `https://peanut.me/api/og?isInvite=true&username=konrad&${query}`,
-    } as NextRequest)) as unknown as { element: ReactElement }
+    } as NextRequest)) as unknown as CapturedResponse
     render(response.element)
+    return response
 }
 
 describe('/api/og invite card with a shared badge (TASK-25435)', () => {
@@ -64,6 +70,44 @@ describe('/api/og invite card with a shared badge (TASK-25435)', () => {
         expect(screen.getByText('is inviting you to join')).toBeInTheDocument()
         expect(screen.getByAltText('Peanut icon')).toBeInTheDocument()
         expect(screen.queryByText(/earned/)).not.toBeInTheDocument()
+    })
+})
+
+describe('/api/og invite card caching (TASK-25435)', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockGetByUsername.mockResolvedValue({ username: 'konrad', badges: [betaTester] })
+    })
+
+    it('caches a badge card briefly, because it reads live profile data', async () => {
+        const response = await renderInviteCard('badge=BETA_TESTER')
+        expect(response.options.headers).toEqual({ 'Cache-Control': 'public, max-age=300, s-maxage=300' })
+    })
+
+    it.each([
+        ['a rejected code', 'badge=constructor'],
+        ['an unknown code', 'badge=NOT_A_BADGE'],
+    ])('does not cache %s', async (_case, query) => {
+        const response = await renderInviteCard(query)
+        expect(response.options.headers).toEqual({ 'Cache-Control': 'no-store' })
+    })
+
+    it('does not cache an ended badge', async () => {
+        mockGetByUsername.mockResolvedValue({ username: 'konrad', badges: [{ ...betaTester, isActive: false }] })
+        const response = await renderInviteCard('badge=BETA_TESTER')
+        expect(response.options.headers).toEqual({ 'Cache-Control': 'no-store' })
+    })
+
+    it('does not cache when the profile lookup fails', async () => {
+        mockGetByUsername.mockRejectedValue(new Error('down'))
+        const response = await renderInviteCard('badge=BETA_TESTER')
+        expect(response.options.headers).toEqual({ 'Cache-Control': 'no-store' })
+        expect(screen.getByText('is inviting you to join')).toBeInTheDocument()
+    })
+
+    it("keeps today's caching for the plain card", async () => {
+        const response = await renderInviteCard('')
+        expect(response.options.headers).toBeUndefined()
     })
 })
 

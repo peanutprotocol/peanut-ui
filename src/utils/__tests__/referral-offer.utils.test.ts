@@ -1,3 +1,6 @@
+import { createTranslator } from 'next-intl'
+import { APP_LOCALES, type AppLocale } from '@/i18n/app/config'
+import { loadMessages } from '@/i18n/app/messages'
 import { referralOfferValues, sharerSeesReferralOffer, showsReferralOffer } from '../referral-offer.utils'
 
 const IN_SEASON = new Date('2026-12-15T12:00:00Z')
@@ -67,9 +70,49 @@ describe('sharerSeesReferralOffer', () => {
 })
 
 describe('referralOfferValues', () => {
-    it('takes the amounts from the config and writes the end date day first', () => {
+    it('takes the amounts from the config', () => {
         expect(referralOfferValues('en')).toEqual({ reward: 10, spend: 100, inviterReward: 20, endDate: '7 Jan' })
-        expect(referralOfferValues('es-419').endDate).toMatch(/^7 ene/)
-        expect(referralOfferValues('pt-BR').endDate).toMatch(/^7 de jan/)
+    })
+
+    // the full sentences each locale renders, so a doubled period from a date format shows up here
+    const RENDERED: Record<AppLocale, { offerLine: string; shareTextOffer: string }> = {
+        en: {
+            offerLine: 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.',
+            shareTextOffer:
+                'Join me on Peanut. Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.',
+        },
+        'es-419': {
+            offerLine:
+                'Recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
+            shareTextOffer:
+                'Únete a mí en Peanut. Recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
+        },
+        'es-AR': {
+            offerLine:
+                'Recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
+            shareTextOffer:
+                'Sumate a Peanut conmigo. Recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
+        },
+        'pt-BR': {
+            offerLine:
+                'Receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR. A oferta termina em 7 de jan.',
+            shareTextOffer:
+                'Vem pro Peanut comigo. Receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR. A oferta termina em 7 de jan.',
+        },
+    }
+
+    it.each(APP_LOCALES)('renders the offer sentences in %s with one closing period', async (locale) => {
+        const messages = await loadMessages(locale)
+        const values = referralOfferValues(locale)
+        const tInvites = createTranslator({ locale, messages, namespace: 'invites' })
+        const tGlobal = createTranslator({ locale, messages, namespace: 'global' })
+
+        const offerLine = tInvites('offerLine', values)
+        const shareTextOffer = tGlobal('inviteFriendsModal.shareTextOffer', values)
+
+        expect({ offerLine, shareTextOffer }).toEqual(RENDERED[locale])
+        for (const sentence of [offerLine, shareTextOffer, tGlobal('inviteFriendsModal.descriptionOffer', values)]) {
+            expect(sentence).not.toMatch(/\.\./)
+        }
     })
 })

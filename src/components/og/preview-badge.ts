@@ -11,7 +11,8 @@ export async function fetchPreviewBadge(
 ): Promise<PreviewBadge | null> {
     const code = sharedBadgeCode(badgeParam)
     const artPath = sharedBadgeArt(code)
-    if (!username || !code || !artPath) return null
+    // encoding keeps a slash inside the segment, but a bare dot segment would still climb the api path
+    if (!username || username === '.' || username === '..' || !code || !artPath) return null
     try {
         const badge = findSharedBadge((await usersApi.getByUsername(username.toLowerCase())).badges, code)
         return badge ? { code, name: badge.name, artPath } : null

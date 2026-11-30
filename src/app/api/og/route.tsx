@@ -92,7 +92,13 @@ export async function GET(req: NextRequest) {
     }
 
     if (isInvite === 'true') {
-        const previewBadge = await fetchPreviewBadge(username, searchParams.get('badge'))
+        const badgeParam = searchParams.get('badge')
+        const previewBadge = await fetchPreviewBadge(username, badgeParam)
+        // a badge card reads live profile data, so it must not take next's year-long immutable cache;
+        // a rejected or failed lookup is not cached at all. the plain card keeps today's caching.
+        const badgeHeaders = badgeParam
+            ? { 'Cache-Control': previewBadge ? 'public, max-age=300, s-maxage=300' : 'no-store' }
+            : undefined
         return new ImageResponse(
             <InviteCardOG
                 username={username}
@@ -107,6 +113,7 @@ export async function GET(req: NextRequest) {
             {
                 width: 1200,
                 height: 630,
+                ...(badgeHeaders ? { headers: badgeHeaders } : {}),
                 fonts: [
                     { name: 'Montserrat Medium', data: montserratMedium, style: 'normal' },
                     { name: 'Montserrat SemiBold', data: montserratSemibold, style: 'normal' },
