@@ -102,7 +102,6 @@
         "peanutLogoAlt": "Peanut Logo",
         "receipt": "Receipt",
         "supportUnread": "New support reply",
-        "accounts": "Accounts",
         "card": "Card",
         "exchangeRates": "Exchange rates",
         "scanQr": "Scan QR"
@@ -110,27 +109,8 @@
     "home": {
         "rewards": "Points",
         "activation": {
-            "addEmail": {
-                "title": "Add email",
-                "description": "We need an email address to finish setting up your account.",
-                "cta": "Add email"
-            },
-            "completeSetup": {
-                "title": "Complete setup",
-                "description": "We need an updated document before you can add money.",
-                "cta": "Upload document"
-            },
-            "providerDeclined": {
-                "unavailableTitle": "Payment method unavailable",
-                "accountTitle": "Bank account declined",
-                "accountCurrencyTitle": "{currency} bank account declined",
-                "qrTitle": "QR payments declined",
-                "description": "Contact support for help with this payment method."
-            },
             "verificationIssue": {
-                "title": "Verification issue",
-                "description": "Contact support for help with your verification.",
-                "cta": "Contact support"
+                "title": "Verification issue"
             },
             "spendChooser": {
                 "title": "Choose how to spend",
@@ -149,7 +129,6 @@
             "addMoneyRoutesNoBank": "Crypto from any wallet",
             "verifyIdentity": "Verify identity",
             "verifyIdentityNote": "One-time ID check",
-            "inReview": "In review",
             "firstPaymentCardNote": "Get the card or pay a QR",
             "firstPaymentQrNote": "Pay a QR code",
             "firstPaymentCardOnlyNote": "Get the Peanut Card",
@@ -161,7 +140,11 @@
             "welcomeTitle": "Welcome to Peanut!",
             "welcomeBody": "{count, plural, one {# step} other {# steps}} left to pay, send and receive",
             "progress": "{done} of {total} done",
-            "welcomeTitleSpoken": "Welcome to Peanut!"
+            "welcomeTitleSpoken": "Welcome to Peanut!",
+            "documentsInReview": "Documents in review",
+            "continueIdCheck": "Continue the ID check",
+            "selfieRetake": "The selfie needs a retake",
+            "rowStatus": "{name} · {status}"
         },
         "fundingSetup": {
             "updateTitle": "Card payments update",
@@ -310,8 +293,8 @@
             "documentDueBy": "Due {deadline} to keep bank transfers running.",
             "documentCta": "Complete now",
             "cardDocumentTitle": "One more document for your card",
-            "cardAddressDescription": "Our card partner needs a proof of address to finish your application.",
-            "cardIdentityDescription": "Our card partner needs your identity document again to finish your application.",
+            "cardAddressDescription": "The card issuer needs a proof of address to finish your application.",
+            "cardIdentityDescription": "The card issuer needs your identity document again to finish your application.",
             "cardDocumentCta": "Continue",
             "completeBefore": "Complete before {deadline}",
             "dismiss": "Dismiss {task}",
@@ -322,7 +305,7 @@
             "verifyDescriptionCorridor": "Finish verifying to unlock {corridor}.",
             "verifyDescriptionCorridorAdvisory": "Finish verifying to keep {corridor} available.",
             "tosTitle": "Accept terms of service",
-            "tosDescription": "Accept our payment partner's terms to enable bank transfers.",
+            "tosDescription": "Accept our provider's terms to enable bank transfers.",
             "tosDescriptionAdvisory": "Accept our payment partner's terms to keep bank transfers available.",
             "tosSepaTitle": "Accept updated bank transfer provider terms",
             "tosSepaDescription": "Accept our bank transfer provider's updated Terms of Service to enable euro and British pound bank transfers.",
@@ -379,6 +362,15 @@
         },
         "attention": {
             "label": "Next steps"
+        },
+        "verification": {
+            "accountRequest": "Account request",
+            "cardRequest": "Card request",
+            "proofOfAddressFor": "We need a proof of address for the {currency} account.",
+            "documentsRefusedTitle": "The documents were not accepted",
+            "documentsRefusedBody": "The ID check cannot continue.",
+            "selfieRetakeBody": "The ID check needs a new selfie.",
+            "seeDetails": "See details"
         }
     },
     "appUpdateAttention": {
@@ -394,9 +386,7 @@
         "menu": {
             "inviteFriends": "Invite friends to Peanut",
             "yourCard": "Card",
-            "peanutCard": "Peanut Card",
             "newBadge": "New!",
-            "unlockBadge": "Unlock",
             "yourBadges": "Badges",
             "points": "Points",
             "personalDetails": "Edit profile",
@@ -411,7 +401,6 @@
             "help": "Help center",
             "about": "About Peanut",
             "updateAvailable": "Update available",
-            "profile": "Profile",
             "paymentMethods": "Payment methods",
             "notifications": "Notifications"
         },
@@ -455,22 +444,15 @@
             "lockedTitle": "Locked regions",
             "lockedDescription": "Where do you want to send and receive money?",
             "providerRejection": {
-                "fixableTitle": "We need an updated document",
                 "restartTitle": "Verify with a different document",
-                "fixableDescription": "Please upload a clearer photo of your ID to unlock this region.",
-                "restartDescription": "This region needs a document from a supported country. You can verify with a different ID.",
-                "uploadDocument": "Upload document"
+                "restartDescription": "This region needs a document from a supported country. You can verify with a different ID."
             },
             "initError": {
-                "retriableTitle": "Verification couldn't start",
-                "notAvailableTitle": "Not available yet"
+                "retriableTitle": "Verification couldn't start"
             }
         },
         "unlockPayments": {
             "titles": {
-                "accounts": "Accounts",
-                "payments": "Payments",
-                "methods": "Payment methods",
                 "bank": "Bank account"
             },
             "residence": {
@@ -482,33 +464,12 @@
                 "set": "Set",
                 "pendingReverify": "Change to {country} pending verification"
             },
-            "yourRegion": "Region",
-            "groups": {
-                "everywhere": "Peanut",
-                "southAmerica": "South America",
-                "northAmerica": "North America",
-                "europe": "Europe",
-                "spend": "Spend"
-            },
             "rows": {
-                "p2p": "Peanut to Peanut",
-                "card": "Peanut card",
-                "crypto": "Crypto",
                 "brl": "BRL · Pix",
                 "ars": "ARS · Bank transfer",
                 "usd": "USD · Bank transfer",
                 "mxn": "MXN · SPEI",
-                "sepa": "EUR · Bank transfer",
-                "qrPay": "QR payments",
-                "bankAccount": "Bank account"
-            },
-            "chips": {
-                "active": "Active",
-                "alwaysOn": "Active",
-                "unlock": "Set up",
-                "processing": "Pending",
-                "attention": "Action needed",
-                "notAvailable": "Not available"
+                "sepa": "EUR · Bank transfer"
             },
             "bankNotAvailableNote": "Bank transfers and card issuing aren't available for residents of your country.",
             "bankOnlyNotAvailableNote": "Bank transfers aren't available for residents of your country.",
@@ -542,63 +503,13 @@
                 "body": "You can't start or continue an ID check right now.",
                 "notifyMe": "Notify me when it works again"
             },
-            "review": {
-                "sinceDate": "ID check in review since {submittedDate}",
-                "since": "ID check in review",
-                "body": "Nothing to do now. We'll notify you of the decision.",
-                "escalation": "This is taking longer than usual.",
-                "messageUs": "Message us and we'll chase it"
-            },
-            "limits": {
-                "monthlyLeft": "{remaining} of {limit} left this month",
-                "p2pNoLimit": "No amount limits.",
-                "depositPerTransfer": "Per bank deposit",
-                "withdrawalPerTransfer": "Per bank withdrawal"
-            },
             "cooldown": {
                 "title": "Give it a little time",
                 "until": "Verification attempts are temporarily limited. You can try again after {until}.",
                 "short": "Verification attempts are temporarily limited. Please try again in a little while.",
                 "dismiss": "I'll try later"
             },
-            "details": {
-                "p2p": "Send and receive money with other Peanut users.",
-                "card": "Pay with the Peanut Card.",
-                "crypto": "Add or withdraw crypto from any wallet or exchange. No verification required.",
-                "brl": "Add and withdraw Brazilian reais with Pix.",
-                "ars": "Add and withdraw Argentine pesos through your bank.",
-                "usd": "Add and withdraw dollars using US bank transfers.",
-                "mxn": "Add and withdraw Mexican pesos over the SPEI network.",
-                "sepa": "Add or withdraw euros using SEPA bank transfers.",
-                "qrPay": "Pay in shops by scanning a QR code.",
-                "qrPayArgentina": "Scan a QR code to pay in Argentina. Pix payments in Brazil are unavailable.",
-                "bankAccount": "Add and withdraw money by bank transfer"
-            },
-            "valueProp": {
-                "p2p": "Split bills and pay friends in one tap.",
-                "card": "Spend your Peanut balance in the real world.",
-                "crypto": "Send and receive on-chain, no bank needed.",
-                "brl": "Move reais between your bank and Peanut.",
-                "ars": "Move Argentine pesos between your bank and Peanut.",
-                "usd": "Move dollars between your bank and Peanut.",
-                "mxn": "Move Mexican pesos between your bank and Peanut.",
-                "sepa": "Hold and move euros without a local bank.",
-                "qrPay": "Scan and pay where you live.",
-                "pixSend": "Send reais to any Pix key in Brazil.",
-                "bankAccount": "Add, hold and withdraw money in other currencies."
-            },
-            "detailsDrawer": {
-                "aboutTitle": "What it unlocks",
-                "limitsTitle": "Limits"
-            },
-            "qrPayNote": "Brazil and Argentina",
-            "pixSendNote": "Send to any Pix key",
-            "sections": {
-                "active": "Ready to use",
-                "notActive": "Not active yet",
-                "unavailable": "Unavailable"
-            },
-            "qrPayArgentinaNote": "Argentina"
+            "pixSendNote": "Send to a Pix key"
         },
         "backup": {
             "title": "Backup",
@@ -745,7 +656,6 @@
             }
         },
         "details": {
-            "title": "Profile",
             "notStored": "Not stored at Peanut",
             "yes": "Yes",
             "no": "No",
@@ -1423,13 +1333,13 @@
             "claimGoing": "Taking you back to your link…"
         },
         "verifyStart": {
-            "title": "Verify now",
+            "title": "Verify your identity",
             "sub": "This will unlock bank details.",
             "subCard": "Then apply for a card.",
             "stepQuestions": "A few questions we’re required to ask",
             "stepPhoto": "ID photo and selfie",
-            "verifyNow": "Verify now · 3 min",
-            "verifyNowIdOnly": "Verify now · 2 min",
+            "verifyNow": "Verify identity · 3 min",
+            "verifyNowIdOnly": "Verify identity · 2 min",
             "remindLater": "Remind me later",
             "remindSet": "We'll remind you tomorrow at {at, time, short}.",
             "remindFailed": "We couldn’t set the reminder. You can verify from Home any time."
@@ -2529,20 +2439,12 @@
             "bankAccountFailed": "Failed to process bank account. Please try again or contact support.",
             "bankAccountSettingUp": "Your bank account is still being set up. Please try again in a moment."
         },
-        "pixMaintenanceBadge": "Maintenance",
         "addCryptoTitle": "Add crypto",
         "bankNotAvailableNote": "Bank transfers aren't available in your country. You can still add and withdraw crypto.",
         "verified": {
             "title": "ID verified",
-            "titleBankReady": "Bank account ready",
-            "sub": "{variant, select, bankReady {{count, plural, one {Your {accounts} account is open.} other {Your {accounts} accounts are open.}} Add money.} other {Add money to start paying with Peanut.}}",
-            "underReview": "Under review by {provider}, we’ll notify you",
-            "notApproved": "Not approved by {provider}",
-            "actionTerms": "{provider}’s terms for {currencies}",
-            "actionTermsGeneric": "{provider}’s terms",
-            "actionAddress": "proof of address",
-            "cryptoWorksNow": "From wallets or exchanges, works now",
-            "actionNeeded": "Action needed"
+            "titleBankReady": "{count, plural, one {Account available} other {Accounts available}}",
+            "sub": "{variant, select, bankReady {{count, plural, one {Your {accounts} account is open.} other {Your {accounts} accounts are open.}} Add money.} other {Add money to start paying with Peanut.}}"
         }
     },
     "withdraw": {
@@ -3469,9 +3371,6 @@
         "doesntStoreDocumentsPeriod": "Peanut doesn't store any of your documents.",
         "verified": "Verified",
         "actionNeeded": "Action needed",
-        "statusProcessing": "Processing",
-        "statusFailed": "Failed",
-        "statusUnknown": "Unknown",
         "verifiedOn": "Verified on",
         "pointsEarned": "Points earned",
         "starAlt": "star",
@@ -3987,8 +3886,8 @@
         "supplement": {
             "proofOfAddressTitle": "Add a proof of address",
             "proofOfAddressDescription": "Your ID is verified. To open your bank accounts, our payment partner also needs a proof of address, such as a recent bank statement or utility bill.",
-            "proofOfAddressCta": "Add proof of address",
-            "later": "Do this later",
+            "proofOfAddressCta": "Add a proof of address",
+            "later": "Not now",
             "uncollectable": "{feature}: we can't finish setting this up in the app. Contact support and we'll complete it for you.",
             "identityDocumentInsufficient": "{feature}: this needs a different ID document than the one you verified with.",
             "unavailable": "{feature}: this feature isn’t available with the current verification.",
@@ -4306,23 +4205,14 @@
                 "frozenDocument": "Continue with the document you chose: {document} from {country}."
             },
             "review": {
-                "description": "Checks usually come back in a few minutes. If a reviewer needs to look, it takes 1 to 3 business days. You can leave this screen, and we’ll let you know when it’s done.",
-                "cta": "Go to Home",
-                "photos": "Photos received",
-                "reading": "Reading your ID and selfie",
-                "settingUp": "Setting up your {features}",
-                "unlocking": "Unlocking payments"
+                "description": "The documents are in review. Nothing to do for now.",
+                "cta": "Go to Home"
             },
             "failed": {
                 "title": "We need another look at your ID",
                 "terminalTitle": "We couldn’t verify your ID",
                 "cta": "Go to Home",
                 "retry": "Try again"
-            },
-            "verified": {
-                "description": "We’re setting up your {features}. It usually takes a few minutes, and we’ll let you know when everything is ready.",
-                "cta": "Go to Home",
-                "descriptionQrOnly": "You can start using Peanut."
             },
             "poa": {
                 "title": "Add a proof of address",
@@ -4335,7 +4225,7 @@
                 },
                 "recent": "From the last 3 months",
                 "upload": "Upload document",
-                "skip": "Skip for now"
+                "skip": "Not now"
             },
             "addLater": {
                 "title": {
@@ -4380,22 +4270,18 @@
             },
             "continueWithoutLocal": "Continue without local bank transfers",
             "steps": {
-                "title": "Your ID check",
+                "title": "ID check",
                 "residence": "Set your country of residence",
                 "questions": "Answer a few questions",
                 "photo": "Take a photo of your ID",
                 "selfie": "Take a quick selfie",
-                "review": "Get a secure review",
-                "unlock": "Unlock eligible payments",
                 "done": "Done",
-                "backHome": "Back to Home",
-                "setUpPayments": "Set up payments",
                 "verifiedNote": "Now choose how you want to pay and get paid.",
                 "followUp": {
                     "cardAddress": "Add a proof of address",
-                    "cardIdentity": "Send your ID again",
+                    "cardIdentity": "Send the ID again",
                     "bankDocument": "Add one more document",
-                    "bankTerms": "Accept the bank transfer terms",
+                    "bankTerms": "Bank transfer terms",
                     "bankCheck": "Finish the bank transfer check"
                 }
             },
@@ -4413,7 +4299,6 @@
                 "other": "Other document",
                 "otherHint": "Like a driver’s license",
                 "close": "Close",
-                "verifyNow": "Verify now",
                 "otherTitle": "Other documents",
                 "otherDescription": "You can also verify with one of these. You’ll take photos of it and a selfie.",
                 "notAccepted": "Issued by {country}. Can’t be used. Not accepted.",
@@ -5295,10 +5180,9 @@
         "list": {
             "addTitle": "Add money",
             "heldTitle": "Accounts",
-            "openTitle": "Open new account",
+            "openTitle": "Open an account",
             "otherWaysTitle": "Other ways to move money with Peanut",
             "otherWaysBody": "These also add and withdraw money. They are not accounts in your name.",
-            "badgeLimitReached": "Limit reached",
             "notOfferedBody": "We cannot open {currency} accounts for you. Support can check why.",
             "notOfferedHereBody": "This account may be unavailable where you live. Support can check.",
             "residenceRestrictedBody": "{currency} accounts are not available for residents of your country.",
@@ -5312,12 +5196,8 @@
             "uncheckedBody": "Try again in a moment.",
             "countriesTitle": "All countries",
             "countriesPitch": "Pick a country",
-            "badgeReady": "Ready",
-            "badgeActive": "Active",
             "badgeSetUp": "Set up",
-            "badgeVerifyId": "Verify ID",
             "badgeNotOffered": "Not available",
-            "badgeRevoked": "Revoked",
             "accountCounter": "{used} of {cap} used",
             "accountCounterOverCap": "{used} accounts",
             "accountLimitWhy": "Keeping each account open costs us money, and we don’t charge you for it.",
@@ -5325,8 +5205,6 @@
             "errorTitle": "We could not load the accounts",
             "errorBody": "Your accounts are fine. Check the connection and try again.",
             "errorRetry": "Try again",
-            "badgeActionNeeded": "Action needed",
-            "badgeSettingUp": "Setting up",
             "badgeUnderReview": "Under review"
         },
         "claim": {
@@ -5723,6 +5601,60 @@
                 "notePlaceholder": "Short note",
                 "submitCta": "Send to support"
             }
+        }
+    },
+    "verification": {
+        "screen": {
+            "title": "Verification",
+            "personalDetails": "Personal details",
+            "idCheckTitle": "ID check",
+            "start": "Start",
+            "inReview": "Documents in review. Nothing to do for now.",
+            "retake": "The selfie needs a retake.",
+            "notAccepted": "The documents were not accepted."
+        },
+        "status": {
+            "gettingReady": "Getting ready",
+            "notApproved": "Not approved",
+            "notSetUp": "Not set up",
+            "closed": "Closed",
+            "paused": "Paused"
+        },
+        "drawers": {
+            "accountName": "{currency} account",
+            "myAccountsTitle": "My bank accounts",
+            "myAccountsBody": "Accounts to receive bank transfers. Money sent to any of them lands in your Peanut balance.",
+            "holdersUser": "In your name: {accounts}.",
+            "holdersProvider": "Held for you in our provider’s name: {accounts}.",
+            "limitHelpLabel": "About these accounts",
+            "transfersTitle": "Transfers",
+            "depositAndWithdraw": "Deposit and withdraw",
+            "arsPayNote": "Pay a Mercado Pago QR",
+            "pix": "Pix",
+            "providersAndLimits": "Providers and limits",
+            "otherWays": "Other ways to add money",
+            "limits": "Limits",
+            "notNow": "Not now",
+            "limitBody": "Everyone gets two accounts. Support can open more.",
+            "providerAccounts": "Accounts",
+            "providerTransfers": "Transfers",
+            "settingUp": "Our provider is setting this up.",
+            "reviewing": "Our provider is reviewing the request.",
+            "nothingToDo": "Nothing to do for now.",
+            "proofOfAddressBody": "We need a proof of address to open this account.",
+            "stepBody": "We need one more step to open this account.",
+            "stepCta": "Continue",
+            "refusedBody": "Our provider did not approve this account.",
+            "qrBody": "Pay a Mercado Pago QR in Argentina or a Pix QR in Brazil.",
+            "cardBody": "Pay in shops and online with the card.",
+            "cardReviewing": "The card issuer is reviewing the request. Nothing to do for now.",
+            "cardRefused": "The card issuer did not approve this.",
+            "cryptoTitle": "Crypto",
+            "cryptoBody": "Deposit and withdraw crypto. It needs no ID check and no approval.",
+            "depositCrypto": "Deposit crypto",
+            "bankTitle": "Bank transfer",
+            "afterIdCheck": "This opens after the ID check.",
+            "afterIdRefused": "The documents were not accepted, so this cannot be set up."
         }
     }
 }

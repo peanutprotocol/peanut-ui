@@ -1,17 +1,7 @@
-import { generateMetadata } from '@/app/metadata'
-import PageContainer from '@/components/0_Bruddle/PageContainer'
-import { ProfileDetailsView } from '@/components/Profile/views/ProfileDetails.view'
+import RouteAlias from '@/components/Global/RouteAlias'
+import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 
-export const metadata = generateMetadata({
-    title: 'Profile details | Peanut',
-    description: 'What you shared with Peanut at sign-up and in verification',
-    image: '/metadata-img.png',
-})
-
-export default function SettingsDetailsPage() {
-    return (
-        <PageContainer>
-            <ProfileDetailsView />
-        </PageContainer>
-    )
+/** Retired with TASK-25133: Profile is the Personal details of Verification. `?open=residence` rides along. */
+export default function SettingsDetailsAlias() {
+    return <RouteAlias to={VERIFICATION_HREF} />
 }

@@ -178,7 +178,7 @@ export default function CardPage() {
                                 </div>
                             </div>
                             <Button variant="primary" className="w-full">
-                                Verify now
+                                Verify identity
                             </Button>
                         </Card>
                         <Card className="items-center gap-6 p-6 text-center">
@@ -224,7 +224,7 @@ export default function CardPage() {
       <Card.Description>Use bank accounts…</Card.Description>
     </div>
   </div>
-  <Button variant="primary" className="w-full">Verify now</Button>
+  <Button variant="primary" className="w-full">Verify identity</Button>
 </Card>`}
                     />
                 </DocSection.Code>

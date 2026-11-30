@@ -29,6 +29,7 @@ import { useDepositCountryRouting } from '../useDepositCountryRouting'
 import { useResidenceIso2s } from '../useResidenceIso2s'
 import { AccountsHubList } from './AccountsHubList'
 import { ClosedRowDrawer } from './ClosedRowDrawer'
+import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 
 /** the crypto entry point, reached from this screen and from the home Add drawer */
 const CRYPTO_HREF = '/add-money/crypto'
@@ -119,7 +120,7 @@ export function DepositAccountsListScreen({
     useEffect(() => {
         if (!argentinaUnavailable) setShowArgentinaRestriction(false)
     }, [argentinaUnavailable])
-    const openResidenceSettings = () => router.push(withReturnTo('/settings/details?open=residence', HUB_HREF))
+    const openResidenceSettings = () => router.push(withReturnTo(RESIDENCE_CHANGE_HREF, HUB_HREF))
     const [search, setSearch] = useState('')
     const term = bankAccount ? '' : search.trim().toLowerCase()
     const viewed = useRef(false)

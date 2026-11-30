@@ -13,7 +13,6 @@ export type StepTimelineRow = { key: string; label: string; state: StepTimelineS
 export function StepTimeline({
     rows,
     doneLabel,
-    spinCurrent = false,
     className,
     testId,
     phase,
@@ -21,8 +20,6 @@ export function StepTimeline({
     rows: readonly StepTimelineRow[]
     /** read after a done row's label by a screen reader */
     doneLabel: string
-    /** a spinner in the current circle instead of its number (the review wait) */
-    spinCurrent?: boolean
     className?: string
     testId?: string
     phase?: string
@@ -49,13 +46,7 @@ export function StepTimeline({
                                   : 'bg-background-icon-bubble-gray'
                         )}
                     >
-                        {row.state === 'done' ? (
-                            <Icon name="check" size={16} />
-                        ) : row.state === 'current' && spinCurrent ? (
-                            <span className="size-3.5 animate-spin rounded-full border-2 border-black border-r-transparent motion-reduce:animate-none" />
-                        ) : (
-                            index + 1
-                        )}
+                        {row.state === 'done' ? <Icon name="check" size={16} /> : index + 1}
                     </span>
                     {/* min-h, not h: a follow-up's label can take two lines on a narrow phone;
                         self-start keeps a one-line label on its circle instead of stretching to the row */}

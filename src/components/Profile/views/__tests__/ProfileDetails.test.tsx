@@ -1,8 +1,8 @@
 /**
- * Profile lists what sign-up and verification collected, read from Sumsub, the
- * address and the tax number included (Slava, 2026-11-05). Address and tax
- * rows appear only when the API returns their values. Residence is the
- * first action on Settings details.
+ * Verification (TASK-25133, spec 4.3): the ID check, the payment methods, then the personal details:
+ * what sign-up and verification collected, read from Sumsub, the address and the tax number included
+ * (Slava, 2026-11-05). Address and tax rows appear only when the API returns their values. Residence
+ * is the first action of the personal details. The two sections above have their own tests.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, screen, within } from '@testing-library/react'
@@ -10,12 +10,18 @@ import { renderWithIntl } from '@/test-utils/intl'
 import { getKycDetails } from '@/app/actions/kyc-paperwork-verification'
 import type { KycCollectedDetails } from '@/app/actions/types/kyc-paperwork-verification.types'
 import { normalizeResidence } from '@/utils/residence-profile'
-import { ProfileDetailsView } from '../ProfileDetails.view'
+import { VerificationView } from '../ProfileDetails.view'
 
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 jest.mock('@/components/Global/NavHeader', () => ({
     __esModule: true,
     default: ({ rightElement }: { rightElement?: React.ReactNode }) => rightElement ?? null,
+}))
+jest.mock('@/features/verification/components/VerificationIdCheck', () => ({
+    VerificationIdCheck: () => <p>id check section</p>,
+}))
+jest.mock('@/features/verification/components/VerificationPaymentMethods', () => ({
+    VerificationPaymentMethods: () => <p>payment methods section</p>,
 }))
 jest.mock('../../components/ResidenceMenuItem', () => ({
     __esModule: true,
@@ -58,7 +64,7 @@ const details = (overrides: Partial<KycCollectedDetails> = {}): KycCollectedDeta
 const render = () =>
     renderWithIntl(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-            <ProfileDetailsView />
+            <VerificationView />
         </QueryClientProvider>
     )
 
@@ -73,7 +79,7 @@ beforeEach(() => {
     mockUser.residence = normalizeResidence({ declared: 'PT', declaredSecond: null, verified: 'PT' })
 })
 
-describe('ProfileDetailsView', () => {
+describe('VerificationView', () => {
     it('shows returned records and omits unavailable address and tax values', async () => {
         render()
         expect(await screen.findByText('Nationality')).toBeInTheDocument()
@@ -191,6 +197,15 @@ describe('ProfileDetailsView', () => {
         expect(screen.getByText('123456789')).toHaveClass('ph-sensitive')
     })
 
+    it('reads top to bottom: the ID check, the payment methods, then the personal details', async () => {
+        render()
+        const order = ['id check section', 'payment methods section', 'Personal details', 'Residence']
+        expect(await screen.findByRole('button', { name: 'Residence' })).toBeInTheDocument()
+        const nodes = order.map((text) => screen.getByText(text))
+        for (let i = 1; i < nodes.length; i++)
+            expect(nodes[i - 1].compareDocumentPosition(nodes[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
     it('shows residence first and full-name visibility without a profile edit link', async () => {
         render()
         expect(await screen.findByRole('button', { name: 'Residence' })).toBeInTheDocument()
@@ -226,7 +241,7 @@ describe('account-scoped KYC details', () => {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
         const tree = () => (
             <QueryClientProvider client={client}>
-                <ProfileDetailsView />
+                <VerificationView />
             </QueryClientProvider>
         )
         const first = renderWithIntl(tree())
@@ -259,7 +274,7 @@ describe('account-scoped KYC details', () => {
         )
         const tree = () => (
             <QueryClientProvider client={client}>
-                <ProfileDetailsView />
+                <VerificationView />
             </QueryClientProvider>
         )
         const view = renderWithIntl(tree())

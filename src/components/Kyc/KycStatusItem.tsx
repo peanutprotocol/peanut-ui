@@ -3,7 +3,6 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { type CardPosition } from '@/components/Global/Card/card.utils'
 import { KycStatusDrawer } from './KycStatusDrawer'
 import { type HTMLAttributes } from 'react'
-import Badge from '../Global/Badges/Badge'
 import { KYCStatusIcon } from './KYCStatusIcon'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useTranslations } from 'next-intl'
@@ -33,7 +32,7 @@ export const KycStatusItem = ({
     className?: HTMLAttributes<HTMLDivElement>['className']
 }) => {
     const { track } = useKycControl('kyc-status', 'kyc_status')
-    const t = useTranslations('kyc')
+    const t = useTranslations()
     const { identity, status, isTerminalFailure } = useIdentityVerification()
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
     // keep drawer component mounted when SDK flow is active (so SumsubKycModals persists
@@ -45,7 +44,7 @@ export const KycStatusItem = ({
     }, [])
 
     // Align with GettingStartedChecklist & KycStatusDrawer on the same Home screen:
-    // a FINAL action_required is Failed (support-only), while a retryable failed check
+    // a FINAL action_required is not accepted (support-only), while a retryable failed check
     // is Action needed.
     const displayStatus =
         status === 'action_required' && isTerminalFailure
@@ -54,18 +53,19 @@ export const KycStatusItem = ({
               ? 'action_required'
               : status
 
+    // the ID check's own lines (design.md, the id check); it has no pill, and no line while the state is unknown
     const subtitle = useMemo(() => {
         switch (displayStatus) {
             case 'processing':
-                return t('statusProcessing')
+                return t('home.gettingStarted.documentsInReview')
             case 'verified':
-                return t('verified')
+                return t('home.gettingStarted.verifyIdentityDone')
             case 'action_required':
-                return t('actionNeeded')
+                return t('kyc.actionNeeded')
             case 'failed':
-                return t('statusFailed')
+                return t('home.verification.documentsRefusedTitle')
             default:
-                return t('statusUnknown')
+                return undefined
         }
     }, [displayStatus, t])
 
@@ -73,15 +73,6 @@ export const KycStatusItem = ({
     if (status === 'not_started') {
         return null
     }
-
-    const pill =
-        displayStatus === 'verified'
-            ? 'completed'
-            : displayStatus === 'failed'
-              ? 'cancelled'
-              : displayStatus === 'processing'
-                ? 'processing'
-                : 'pending'
 
     return (
         <>
@@ -93,13 +84,8 @@ export const KycStatusItem = ({
                 }}
                 className={className}
                 leading={<KYCStatusIcon />}
-                title={t('identityVerification')}
-                body={
-                    <div className="flex items-center gap-2">
-                        <span>{subtitle}</span>
-                        <Badge type="icon" status={pill} />
-                    </div>
-                }
+                title={t('verification.screen.idCheckTitle')}
+                body={subtitle}
             />
 
             {(isDrawerOpen || keepDrawerMounted) && (

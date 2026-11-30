@@ -12,6 +12,7 @@ import { SectionDivider } from '../../_components/SectionDivider'
 import { DocPage } from '../../_components/DocPage'
 import { CodeBlock } from '../../_components/CodeBlock'
 import { ProductUsage } from '../../_components/ProductUsage'
+import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 
 export default function NavigationPage() {
     const [flowStep, setFlowStep] = useState(1)
@@ -200,7 +201,7 @@ export default function NavigationPage() {
   rightElement={
     <Button
       variant="ghost"
-      href="/settings/details"
+      href="${VERIFICATION_HREF}"
       icon="edit"
       aria-label={t('menu.personalDetails')}
       className={NAV_CIRCLE_BUTTON_CLASSES}

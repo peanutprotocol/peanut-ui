@@ -411,6 +411,8 @@ describe('routeJourney segment-safe mapping', () => {
         expect(journeyForPath('/pay-request')).toBe('other')
         expect(journeyForPath('/pay/foo')).toBe('send')
         expect(journeyForPath('/send')).toBe('send')
+        expect(journeyForPath('/settings/verification')).toBe('account_setup')
+        expect(journeyForPath('/profile/accounts/additional')).toBe('account_setup')
         expect(parseDemoSurface('?stuck_demo=home_wave', true)).toBe('home_wave')
         expect(parseDemoSurface('?stuck_demo=home_wave', false)).toBeNull()
     })

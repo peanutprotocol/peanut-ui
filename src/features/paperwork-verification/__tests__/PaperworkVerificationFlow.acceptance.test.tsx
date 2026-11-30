@@ -462,7 +462,7 @@ describe('canonical identity recovery acceptance', () => {
             await act(async () => {
                 await jest.advanceTimersByTimeAsync(15_000)
             })
-            if (next === 'APPROVED') expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+            if (next === 'APPROVED') await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
             else {
                 const title =
                     next === 'ACTION_REQUIRED' ? 'We need another look at your ID' : 'We couldn’t verify your ID'
@@ -529,8 +529,10 @@ describe('canonical identity recovery acceptance', () => {
         mockStatus.mockResolvedValue('REVERIFYING')
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         renderFlow()
+        // a replaced identity is not a first approval: it keeps the verified step (ruling of 29 Nov)
         expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
         expect(screen.queryByTestId('verify-review-home')).not.toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
     })
 
     // The API takes a rejected attempt off the flow: questions unavailable, no plan flow.
@@ -719,6 +721,7 @@ describe('a submitted replacement waits for its own approval', () => {
         })
         expect(mockStatus.mock.calls.length).toBeGreaterThan(reads)
         expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
     })
 
     it('an SDK submission with stored REVERIFYING stays in review until APPROVED', async () => {
@@ -740,5 +743,6 @@ describe('a submitted replacement waits for its own approval', () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
         expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
     })
 })

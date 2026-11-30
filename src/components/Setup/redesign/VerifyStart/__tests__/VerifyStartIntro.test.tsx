@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-// One verify intro in the whole app (TASK-25063): outside sign-up, Verify start lists only the steps left, Verify now
+// One verify intro in the whole app (TASK-25063): outside sign-up, Verify start lists only the steps left, Verify identity
 // goes on and Remind me later goes back, and the shell's footer never draws over a full-screen overlay.
 import { StrictMode } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
@@ -72,7 +72,7 @@ describe('VerifyStartIntro', () => {
         expect(screen.queryByText(msg('setupRedesign.verifyStart.sub'))).toBeNull()
     })
 
-    it('goes on with Verify now, and back with Remind me later, which schedules the reminder', () => {
+    it('goes on with Verify identity, and back with Remind me later, which schedules the reminder', () => {
         const { onVerify, onLater } = renderIntro(true)
         fireEvent.click(screen.getByRole('button', { name: msg('setupRedesign.verifyStart.remindLater') }))
         expect(onLater).toHaveBeenCalledTimes(1)

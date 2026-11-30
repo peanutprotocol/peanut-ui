@@ -21,10 +21,11 @@ export type VerifyStartScreenProps = {
 }
 
 /**
- * The one verify intro (Kush, 2026-11-18): a pink band with "Verify now" and what it unlocks, the steps the person
- * still acts on (Konrad's wording; Hugo dropped Review, 2026-11-17), the pink primary "Verify now · 3 min" (2 min
- * once the questions are answered) and a "Remind me later" link. No art: Konrad drew none. Rendered in a shell of
- * its own by VerifyStartIntro.
+ * The one verify intro (Kush, 2026-11-18): a pink band with "Verify your identity" and what it unlocks, the steps the
+ * person still acts on (Konrad's wording; Hugo dropped Review, 2026-11-17), the pink primary "Verify identity · 3 min"
+ * (2 min once the questions are answered) and a "Remind me later" link. No art: Konrad drew none. Rendered in a shell
+ * of its own by VerifyStartIntro. The button carries the app's one label for starting the ID check (Aleks,
+ * 29 Nov 2026).
  */
 export function VerifyStartScreen({
     questions,

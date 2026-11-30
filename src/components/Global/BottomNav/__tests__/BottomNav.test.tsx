@@ -29,32 +29,6 @@ jest.mock('@/context/ModalsContext', () => ({
     }),
 }))
 
-let mockShowCardSurface = true
-let mockAccountsOn = true
-let mockDeposit: { accounts: { status: string }[]; claimable: unknown[] } | undefined
-let mockQueryEnabled: boolean | undefined
-jest.mock('@/features/deposit-accounts/useDepositAccountsEnabled', () => ({
-    useDepositAccountsEnabled: () => mockAccountsOn,
-}))
-jest.mock('@tanstack/react-query', () => ({
-    ...jest.requireActual('@tanstack/react-query'),
-    useQuery: (options: { enabled?: boolean }) => {
-        mockQueryEnabled = options.enabled
-        return { data: options.enabled ? mockDeposit : undefined }
-    },
-}))
-jest.mock('@/hooks/useCardSurfaceAccess', () => ({
-    // typed to the real contract so a hook change breaks this suite loudly
-    useCardSurfaceAccess: (): ReturnType<typeof import('@/hooks/useCardSurfaceAccess').useCardSurfaceAccess> => ({
-        hasIssuedCard: mockShowCardSurface,
-        hasCardRelationship: mockShowCardSurface,
-        holdsCardOrApplication: mockShowCardSurface,
-        showCardSurface: mockShowCardSurface,
-        canSpendPathViaCard: mockShowCardSurface,
-        cardHref: '/card',
-    }),
-}))
-
 /*
  * The pill's transform is written imperatively during a drag and handed back
  * to CSS on release. The regression these pin (chip P22): a NO-OP release —
@@ -68,7 +42,6 @@ jest.mock('@/hooks/useCardSurfaceAccess', () => ({
 describe('BottomNav pill release', () => {
     beforeEach(() => {
         mockPathname = '/home'
-        mockShowCardSurface = true
         mockPush.mockReset()
     })
 
@@ -146,10 +119,8 @@ describe('BottomNav pill release', () => {
 })
 
 /*
- * The middle slot is the card tab only while the card is attainable — a user
- * whose residence prohibits the card gets Accounts in that slot instead: their
- * bank accounts when they hold or can open one, payment methods otherwise.
- * Applications are public, so the card tab always links /card.
+ * Home, Card and Support for everyone (TASK-25133, spec 4.2 and 9.5): the Accounts tab is gone, and a
+ * user who cannot get the card still gets the Card tab, where /card explains why.
  */
 const stubRect = (el: HTMLElement, left: number) => {
     el.getBoundingClientRect = () => ({ left, width: 68, right: left + 68, top: 0, bottom: 52, height: 52 }) as DOMRect
@@ -167,93 +138,47 @@ const pointer = (type: string, clientX: number) => {
     return event
 }
 
-describe('BottomNav middle slot', () => {
+describe('BottomNav tabs', () => {
     beforeEach(() => {
         mockPathname = '/home'
-        mockShowCardSurface = true
-        mockAccountsOn = true
-        mockDeposit = { accounts: [{ status: 'active' }], claimable: [] }
-        mockQueryEnabled = undefined
         mockPush.mockReset()
     })
 
-    it('links the middle tab to /card and reads no accounts', () => {
+    it('shows Home, Card and Support, and no Accounts tab', () => {
         render(<BottomNav />)
+        expect(screen.getByLabelText('home')).toHaveAttribute('href', '/home')
         expect(screen.getByLabelText('card')).toHaveAttribute('href', '/card')
+        expect(screen.getByRole('button', { name: 'support' })).toBeInTheDocument()
         expect(screen.queryByLabelText('accounts')).not.toBeInTheDocument()
-        expect(mockQueryEnabled).toBe(false)
     })
 
-    it.each([
-        ['an account', { accounts: [{ status: 'active' }], claimable: [] }, '/profile/accounts'],
-        [
-            'an account still being set up',
-            { accounts: [{ status: 'provisioning' }], claimable: [] },
-            '/profile/accounts',
-        ],
-        ['an account they can open', { accounts: [], claimable: [{}] }, '/profile/accounts'],
-        ['no account', { accounts: [], claimable: [] }, '/profile/payments'],
-        ['only a closed account', { accounts: [{ status: 'revoked' }], claimable: [] }, '/profile/payments'],
-    ])('without the card, a user with %s gets Accounts linking %s', (_, deposit, href) => {
-        mockShowCardSurface = false
-        mockDeposit = deposit
-        render(<BottomNav />)
-        expect(screen.getByLabelText('accounts')).toHaveAttribute('href', href)
-        expect(screen.queryByLabelText('card')).not.toBeInTheDocument()
-    })
-
-    it('opens payment methods while the accounts are loading', () => {
-        mockShowCardSurface = false
-        mockDeposit = undefined
-        render(<BottomNav />)
-        expect(screen.getByLabelText('accounts')).toHaveAttribute('href', '/profile/payments')
-    })
-
-    it('opens payment methods, reading nothing, where deposit accounts are off', () => {
-        mockShowCardSurface = false
-        mockAccountsOn = false
-        render(<BottomNav />)
-        expect(screen.getByLabelText('accounts')).toHaveAttribute('href', '/profile/payments')
-        expect(mockQueryEnabled).toBe(false)
-    })
-
-    it.each(['/profile/accounts', '/profile/payments'])('lights the pill on %s', (pathname) => {
-        mockShowCardSurface = false
+    it.each(['/card', '/card/settings'])('lights the pill on %s', (pathname) => {
         mockPathname = pathname
         render(<BottomNav />)
         expect(screen.getByTestId('bottom-nav-pill')).toBeInTheDocument()
     })
 
-    it('keeps the pill lit on /card for a holder deep-linked there', () => {
-        mockShowCardSurface = true
-        mockPathname = '/card'
-        render(<BottomNav />)
-        expect(screen.getByTestId('bottom-nav-pill')).toBeInTheDocument()
-    })
-
-    it('does not light the pill on /card when the card slot is not shown', () => {
-        mockShowCardSurface = false
-        mockPathname = '/card'
+    it.each(['/profile/accounts', '/settings/verification'])('lights no tab on %s', (pathname) => {
+        mockPathname = pathname
         render(<BottomNav />)
         expect(screen.queryByTestId('bottom-nav-pill')).not.toBeInTheDocument()
     })
 
-    it('a drag release onto the middle tab navigates to its swapped href', () => {
-        mockShowCardSurface = false
+    it('a drag release onto the Card tab navigates to /card', () => {
         render(<BottomNav />)
         const pill = screen.getByTestId('bottom-nav-pill')
 
         // jsdom measures every box as {left: 0, width: 0}, so the release
         // would always snap to the first tab. Give the two tabs real centres
-        // so the nearest-centre search can actually resolve to the middle one.
+        // so the nearest-centre search can actually resolve to the Card tab.
         stubRect(screen.getByLabelText('home'), 0)
-        stubRect(screen.getByLabelText('accounts'), 150)
+        stubRect(screen.getByLabelText('card'), 150)
 
         fireEvent(pill, pointer('pointerdown', 10))
         fireEvent(pill, pointer('pointermove', 160))
         fireEvent(pill, pointer('pointerup', 160))
 
-        expect(mockPush).toHaveBeenCalledWith('/profile/accounts')
+        expect(mockPush).toHaveBeenCalledWith('/card')
     })
 })
 
@@ -261,7 +186,6 @@ describe('BottomNav support selection and container response', () => {
     beforeEach(() => {
         mockIsNative = false
         mockPathname = '/home'
-        mockShowCardSurface = true
         mockSupportOpen = false
         mockSetSupportOpen.mockReset()
         jest.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {

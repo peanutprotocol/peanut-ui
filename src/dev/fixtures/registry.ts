@@ -24,6 +24,10 @@ import {
 import type { DepositAccount } from '@/features/deposit-accounts/types'
 import { AVATAR_PICKER_PATH } from '@/components/Avatar/avatar.consts'
 import { PAPERWORK_VERIFICATION_FIXTURES } from './paperwork-verification'
+import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_HUB_FIXTURES, VERIFICATION_SCREEN_FIXTURES } from './verification'
+import { ADD_MONEY_VERIFICATION_FIXTURES } from './add-money-verification'
+import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
+import { HOME_VERIFICATION_FIXTURES } from './home-verification'
 import { DEMO_ADDRESS, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
 import {
     EMPTY_PIX_WITHDRAW_DRAFT,
@@ -1783,6 +1787,8 @@ const ARS_TOP_UP_RESIDENT = {
  * "ID verified" (/verified, add-money proposal): the report right after approval, by account. `wait` is a
  * provider review, `tos` Bridge's terms; the bank feature's USD and EUR accounts share one entry.
  */
+// the demo user holds an EUR account, which reads Available over every other bank state on the shared rows
+const NO_HELD_ACCOUNTS = { 'GET /users/deposit-accounts': { depositAccounts: [] } }
 const VERIFIED_WAIT = { key: 'provider-wait', kind: 'wait' }
 const VERIFIED_TOS = { key: 'bridge-tos', kind: 'accept-tos' }
 type VerifiedEntry = { state: string; action?: string }
@@ -1806,7 +1812,8 @@ const verifiedUser = (
         features: {
             qr: { state: 'on' },
             card: { state: 'ready' },
-            local: { ...Object.values(local)[0], accounts: local },
+            // the demo's working BRL account would otherwise stay in the report and turn the name's check on
+            local: { ...Object.values(local)[0], accounts: { BRL: { state: 'ready', action: 'enroll' }, ...local } },
             bank: { ...bank, accounts: { USD: bank, EUR: bank } },
         },
     },
@@ -2021,36 +2028,6 @@ const addressStepResponse = (step: 'required' | 'rejected' | 'in_review') => {
 }
 
 /**
- * A verified user whose payment partner asks for one more thing for EUR: the
- * rail's gate reads `fixable-rejection` while the backend still offers the
- * corridor. USD is the same review once the user has answered (the backend
- * says `endorsement-pending`), and COP still waits on the identity.
- */
-const PROVIDER_ASK_RESPONSE = {
-    'GET /users/me': {
-        capabilities: {
-            ...REVIEW_CAUSE_CAPABILITIES,
-            rails: REVIEW_CAUSE_CAPABILITIES.rails.slice(0, 2),
-        },
-        depositAccounts: { enabled: true },
-        residence: { declared: 'PT', verified: 'PT', pending: null, declaredSecond: null },
-    },
-    'GET /users/deposit-accounts': {
-        depositAccounts: [],
-        claimable: [CLAIMABLE_EUR, { ...CLAIMABLE_USD_PREVIEW, blockedBy: 'endorsement-pending' }],
-        unavailable: [
-            {
-                railId: 'bridge.bank_transfer_co',
-                method: 'BANK_TRANSFER_CO',
-                country: 'COL',
-                currency: 'COP',
-                reason: 'identity-required',
-            },
-        ],
-    },
-}
-
-/**
  * TASK-24909: Bridge reviews the customer. Every Bridge rail waits on the
  * provider, and the backend lists no corridor as offered or withheld. Those
  * rows read "Under review"; they used to read "We cannot open {currency}".
@@ -2074,30 +2051,6 @@ const BRIDGE_REVIEW_RESPONSE = {
     },
     'GET /users/deposit-accounts': { depositAccounts: [], claimable: [], unavailable: [] },
 }
-
-/**
- * TASK-24909: Bridge's terms, as the API asks for them. The terms page is a
- * same-origin file, so a capture can post the signature from inside it.
- */
-const BRIDGE_TERMS = { key: 'bridge-tos', kind: 'accept-tos', purpose: 'unlock-bridge' }
-const bridgeTermsResponse = (confirm: { accepted: boolean }) => ({
-    'GET /users/me': {
-        capabilities: {
-            rails: BRIDGE_BANK_RAILS.map((rail) => ({
-                ...rail,
-                status: 'requires-info',
-                blockingActions: [BRIDGE_TERMS.key],
-                resolved: { status: 'fixable', nextAction: BRIDGE_TERMS },
-            })),
-            nextActions: [BRIDGE_TERMS],
-            restrictions: [],
-        },
-        identityVerification: { status: 'verified' },
-        residence: { declared: 'US', verified: 'US', pending: null, declaredSecond: null },
-    },
-    'GET /users/bridge-tos-link': { tosLink: '/llms.txt' },
-    'POST /users/bridge-tos-confirm': confirm,
-})
 
 /** Every verified-user deposit-account fixture answers the gate the same way, rollout included. */
 const VA_READY_RESPONSE = {
@@ -3407,21 +3360,17 @@ export const FIXTURES: Record<string, Fixture> = {
                 expectSelector: '[data-testid="camera-permission-title"]',
             },
         ],
-        route: '/settings/details',
-        about: 'Account details with email settings.',
+        route: VERIFICATION_HREF,
+        about: 'Verification with the email settings: the demo user, everything set up.',
         responses: { 'GET /users/me': { profileNameLocked: true }, 'POST /users/email-change': { success: true } },
     },
     'profile-edit-unverified': {
-        route: '/settings/details',
-        about: 'Account details before identity verification.',
+        route: VERIFICATION_HREF,
+        about: 'Verification before the ID check: the ID check card, and the personal details.',
         responses: {
             'GET /users/me': { identityVerification: { status: 'not_started' }, profileNameLocked: false },
             'POST /users/email-change': { success: true },
         },
-    },
-    'identity-verification': {
-        route: '/profile/accounts',
-        about: 'Accounts page for a user whose ID check passed.',
     },
     'settings-language': { route: '/settings/language', about: 'Language picker, English selected.' },
     'settings-notifications': {
@@ -3466,14 +3415,18 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/verified',
         geoCountry: 'AR',
         isLoadingState: true,
-        about: 'Verified page right after approval: the ARS and bank rows load in place, crypto works.',
-        responses: { 'GET /users/me': verifiedUser('AR', { ARS: { state: 'pending' } }, { state: 'pending' }) },
+        about: 'Verified page right after approval, before the providers answer: the rows have no word yet, crypto works.',
+        responses: {
+            ...NO_HELD_ACCOUNTS,
+            'GET /users/me': verifiedUser('AR', { ARS: { state: 'pending' } }, { state: 'pending' }),
+        },
     },
     'verified-not-ready': {
         route: '/verified',
         geoCountry: 'AR',
-        about: "Verified page: ARS under review by Manteca, the bank row needs Bridge's terms, crypto works now.",
+        about: 'Verified page: ARS waits on its provider, the bank row reads Action needed and opens the terms, crypto works.',
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'AR',
                 { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
@@ -3484,8 +3437,9 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-after-terms': {
         route: '/verified',
         geoCountry: 'AR',
-        about: 'Verified page after the terms: both bank rows under review, crypto works now.',
+        about: 'Verified page after the terms: ARS and the bank row wait on their provider, crypto works.',
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'AR',
                 { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
@@ -3496,8 +3450,9 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-not-opened': {
         route: '/verified',
         geoCountry: 'AR',
-        about: 'Verified page when the API opened no account on approval (`ready`, `activate`): the rows open at once.',
+        about: 'Verified page when the API opened no account on approval (`ready`, `activate`): the rows show no pill and set up at once.',
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'AR',
                 { ARS: { state: 'ready', action: 'activate' } },
@@ -3517,7 +3472,7 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/verified?variant=bank-ready',
         geoCountry: 'AR',
         balance: '0',
-        about: 'Your bank is ready: the accounts that just opened by name, every row opens, the name chip has its check.',
+        about: 'Re-shown once an account opens: "Accounts available" and the accounts by name, every row opens, the name chip has its check.',
         responses: {
             'GET /users/me': {
                 ...verifiedUser('AR', { ARS: { state: 'on' } }, { state: 'on' }),
@@ -3528,8 +3483,9 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-brazil': {
         route: '/verified',
         geoCountry: 'BR',
-        about: "Verified page in Brazil: Pix leads on Avenia's route, the bank row under review by Bridge.",
+        about: "Verified page in Brazil: Pix leads on Avenia's route, the bank row reads Getting ready.",
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'BR',
                 { BRL: { state: 'on' } },
@@ -5819,48 +5775,6 @@ export const FIXTURES: Record<string, Fixture> = {
     // `identityVerification.status`. Override the rails or the screen shows a
     // fully unlocked user whatever the status says.
     // ---------------------------------------------------------------------
-    unverified: {
-        route: '/profile/accounts',
-        about: 'ID check never started: no region unlocked, all four locked.',
-        responses: {
-            'GET /users/me': {
-                identityVerification: { status: 'not_started' },
-                capabilities: { rails: [], nextActions: [], restrictions: [] },
-            },
-        },
-    },
-    'identity-awaiting-upload': {
-        route: '/profile/accounts',
-        about: 'ID upload still required: no in-review notice or support escalation.',
-        responses: {
-            'GET /users/me': {
-                // The demo baseline is verified; clear its prior decision and
-                // submission so this state really represents an unsubmitted upload.
-                identityVerification: {
-                    status: 'action_required',
-                    reviewPending: false,
-                    submittedAt: null,
-                    reviewedAt: null,
-                },
-                capabilities: { rails: [], nextActions: [], restrictions: [] },
-            },
-        },
-    },
-    'identity-review-overdue': {
-        route: '/profile/accounts',
-        about: 'ID submitted for review over seven days ago: overdue notice with support text link.',
-        responses: {
-            'GET /users/me': {
-                identityVerification: {
-                    status: 'processing',
-                    reviewPending: true,
-                    submittedAt: '2026-08-20T12:00:00.000Z',
-                    reviewedAt: null,
-                },
-                capabilities: { rails: [], nextActions: [], restrictions: [] },
-            },
-        },
-    },
     'identity-document-missing': {
         route: '/add-money/argentina/manteca',
         about: 'Approved with no identity document on file: the ARS top-up asks for an ID and a selfie and restarts the identity check, while the pool rail still pays.',
@@ -5951,40 +5865,9 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
-    'kyc-action-required': {
-        route: '/profile/accounts',
-        about: 'Bridge asks for more verification: the task card and its Complete verification button.',
-        responses: {
-            'GET /users/me': {
-                capabilities: {
-                    rails: [
-                        {
-                            id: 'bridge.ach_us',
-                            provider: 'bridge',
-                            method: 'ACH_US',
-                            channel: 'bank',
-                            country: 'US',
-                            currency: 'USD',
-                            status: 'requires-info',
-                            blockingActions: ['bridge-hosted:proof-of-address'],
-                        },
-                    ],
-                    nextActions: [
-                        {
-                            key: 'bridge-hosted:proof-of-address',
-                            kind: 'bridge-hosted',
-                            purpose: 'unlock-bridge-ach',
-                            requirementKey: 'proof_of_address',
-                        },
-                    ],
-                    restrictions: [],
-                },
-            },
-        },
-    },
 
     'bank-proof-of-address-supplement': {
-        route: '/profile/accounts',
+        route: VERIFICATION_HREF,
         about: 'Identity approved with bank accounts ticked: Bridge waits for a proof of address, collected on its supplement action after the identity.',
         responses: {
             'GET /users/me': {
@@ -6179,8 +6062,8 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: { ...VA_READY_RESPONSE, 'GET /users/deposit-accounts': { depositAccounts: [DEPOSIT_ACCOUNT_EUR] } },
     },
     'profile-details': {
-        route: '/settings/details',
-        about: 'Profile details for a verified Portuguese resident: the name and answers read live from Sumsub, the address and tax number kept only there.',
+        route: VERIFICATION_HREF,
+        about: 'Verification for a verified Portuguese resident: the personal details read live from Sumsub, the address and tax number kept only there.',
         responses: {
             'GET /users/me': PROFILE_ACCOUNTS_MIX['GET /users/me'],
             'GET /users/kyc/details': {
@@ -6212,104 +6095,11 @@ export const FIXTURES: Record<string, Fixture> = {
         },
     },
     'profile-accounts': {
-        route: '/profile/accounts',
-        about: 'Accounts page, a Portuguese resident: EUR held; in the fold USD opens, GBP is not offered where they live, MXN could not be checked (no verdict), COP needs verification.',
+        route: VERIFICATION_ACCOUNTS_HREF,
+        about: 'The Accounts drawer on Verification, a Portuguese resident: EUR held; USD to open, GBP not offered where they live, MXN unchecked, COP needs verification.',
         responses: PROFILE_ACCOUNTS_MIX,
     },
-    'profile-accounts-no-residence': {
-        route: '/profile/accounts',
-        about: 'The same mix with no residence set: GBP asks for a residence instead.',
-        responses: {
-            ...PROFILE_ACCOUNTS_MIX,
-            'GET /users/me': {
-                ...PROFILE_ACCOUNTS_MIX['GET /users/me'],
-                residence: { declared: null, verified: null, pending: null, declaredSecond: null },
-            },
-        },
-    },
-    'profile-accounts-two-held': {
-        route: '/profile/accounts',
-        about: 'Accounts page: euro and peso accounts held under a raised limit of three, the fold closing the card.',
-        responses: {
-            ...VA_READY_RESPONSE,
-            'GET /users/deposit-accounts': {
-                depositAccounts: [DEPOSIT_ACCOUNT_EUR, DEPOSIT_ACCOUNT_MXN],
-                accountLimit: 3,
-            },
-        },
-    },
-    'profile-accounts-at-limit': {
-        route: '/profile/accounts',
-        about: 'Accounts page at the limit: two of two held; the fold stays, and every row in it says the limit is reached.',
-        responses: {
-            'GET /users/me': PROFILE_ACCOUNTS_MIX['GET /users/me'],
-            'GET /users/deposit-accounts': {
-                depositAccounts: [DEPOSIT_ACCOUNT_EUR, DEPOSIT_ACCOUNT_MXN],
-                claimable: [{ ...CLAIMABLE_USD_PREVIEW, blockedBy: 'account-limit' }],
-                accountLimit: 2,
-            },
-        },
-    },
-    'profile-accounts-none-held': {
-        route: '/profile/accounts',
-        about: 'Accounts page with no account held: every account to open listed, nothing folded.',
-        responses: { ...VA_READY_RESPONSE, 'GET /users/deposit-accounts': { depositAccounts: [] } },
-    },
-    'profile-accounts-review-causes': {
-        route: '/profile/accounts',
-        about: 'A verified user whose own review holds EUR (action), USD (under review) and MXN (support); GBP is not open yet. No residence on file, and nothing asks for one.',
-        responses: REVIEW_CAUSE_RESPONSE,
-    },
-    'profile-accounts-provider-reviewing': {
-        route: '/profile/accounts',
-        about: 'Bridge reviews the customer: every Bridge account reads "Under review", and a tap opens the wait drawer (TASK-24909).',
-        responses: BRIDGE_REVIEW_RESPONSE,
-    },
     // Tap "Review terms", Continue, then post `{ signedAgreementId }` from the frame.
-    'profile-accounts-terms-unconfirmed': {
-        route: '/profile/accounts',
-        about: 'Bridge has the signature, the account still asks for terms: the step says "Terms sent" and offers no new page (TASK-24909).',
-        responses: bridgeTermsResponse({ accepted: true }),
-    },
-    'profile-accounts-terms-confirm-failed': {
-        route: '/profile/accounts',
-        about: 'The terms confirm request fails: the step says so and offers a retry (TASK-24909).',
-        responses: bridgeTermsResponse({ accepted: false }),
-        fails: ['POST /users/bridge-tos-confirm'],
-    },
-    'profile-accounts-provider-asks': {
-        route: '/profile/accounts',
-        about: 'A verified user whose payment partner asks for one more thing for EUR ("Action needed"), has answered for USD ("Under review"), and still has COP waiting on the ID ("Verify").',
-        responses: PROVIDER_ASK_RESPONSE,
-    },
-    'profile-accounts-residence-restricted': {
-        route: '/profile/accounts',
-        about: 'A resident of a country barred from banking: every account says so, with no support and no "or not yet".',
-        responses: {
-            'GET /users/me': {
-                capabilities: VA_READY_CAPABILITIES,
-                depositAccounts: { enabled: true },
-                residence: { declared: 'CN', verified: 'CN', pending: null, declaredSecond: null },
-                residenceRestrictions: { banking: true, card: true },
-            },
-            'GET /users/deposit-accounts': {
-                depositAccounts: [],
-                claimable: [],
-                unavailable: [
-                    withheldCorridor('ACH_US', 'US', 'USD', 'not-offered', 'residence-restricted'),
-                    withheldCorridor('SEPA_EU', 'EU', 'EUR', 'not-offered', 'residence-restricted'),
-                    withheldCorridor('FASTER_PAYMENTS_GB', 'GB', 'GBP', 'not-offered', 'residence-restricted'),
-                    withheldCorridor('SPEI_MX', 'MX', 'MXN', 'not-offered', 'residence-restricted'),
-                    withheldCorridor('BANK_TRANSFER_CO', 'CO', 'COP', 'not-offered', 'residence-restricted'),
-                ],
-            },
-        },
-    },
-    'profile-accounts-address-required': {
-        route: '/profile/accounts',
-        about: 'A verified user with no approved residence: USD, EUR, GBP and MXN say "Action needed" and ask for the home address; COP opens as usual.',
-        responses: addressStepResponse('required'),
-    },
     'add-money-ars-address-required': {
         route: '/add-money/argentina/manteca',
         about: 'An ARS user needs the home address before making a local deposit.',
@@ -6339,11 +6129,6 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
         about: 'The EUR row of a user whose own review waits on them: the extra check, never "Verify identity first".',
         responses: REVIEW_CAUSE_RESPONSE,
-    },
-    'profile-payments': {
-        route: '/profile/payments',
-        about: 'Payments page: residence, the card and QR payments, then the Peanut rows.',
-        responses: VA_READY_RESPONSE,
     },
     'profile-exchange-rate': {
         route: '/profile/exchange-rate',
@@ -6441,63 +6226,6 @@ export const FIXTURES: Record<string, Fixture> = {
     'profile-exchange-rate-fees': {
         route: '/profile/exchange-rate?tab=fees',
         about: 'Rates & fees page — bank rails, Peanut Card, and crypto fee schedule.',
-    },
-    'profile-accounts-br-resident': {
-        views: [
-            {
-                id: 'profile-brazil-qr-details',
-                name: 'Brazilian resident — Argentina QR payments remain available',
-                flow: 'Payments',
-                route: '/profile/payments',
-                clickTestIds: ['method-row-qr-pay'],
-                expectSelector: '[role="dialog"][data-state="open"] [data-testid="payment-method-details-title"]',
-            },
-        ],
-        route: '/profile/accounts',
-        about: "Accounts page, a Brazilian resident whose Pix deposit route is Avenia's: no BRL row, Pix leads Home's Add money drawer instead (Aleks, 2026-11-12 and 2026-11-14).",
-        responses: {
-            'GET /users/me': {
-                residence: {
-                    verified: { country: 'BR', status: 'VERIFIED', updatedAt: null },
-                    declared: null,
-                    secondaryDeclaredCountry: null,
-                },
-                capabilities: { routes: [...aveniaRoutes('enabled'), pixPayRoute('refused')] },
-            },
-        },
-    },
-    'profile-accounts-br-pix-refused': {
-        views: [
-            {
-                id: 'profile-brazil-bank-details',
-                name: "Brazilian resident — BRL row closed by its refused Pix route, the drawer says the route's reason",
-                flow: 'Payments',
-                route: '/profile/accounts',
-                clickTestIds: ['bank-row-brl'],
-                // the open drawer's own title; a bare [role="dialog"] can match a hidden one first
-                expectSelector: '[role="dialog"][data-state="open"] [data-testid="closed-row-title"]',
-            },
-        ],
-        route: '/profile/accounts',
-        about: "Accounts page, a Brazilian resident whose Pix deposit route is refused: the BRL row stays, closed, and its drawer says the route's reason.",
-        responses: (() => {
-            const refused = aveniaRouteResponses({
-                provider: null,
-                state: 'refused',
-                reason: { code: 'provider_unavailable', userMessage: 'This is not available right now.' },
-            })
-            // A resident of Brazil outside Avenia's QR gate: the pay route refuses the residence
-            // (API-CONTRACT-M4 §1), so the closed BRL row is not turned into the Pix key send.
-            return {
-                'GET /users/me': {
-                    ...refused['GET /users/me'],
-                    capabilities: {
-                        ...refused['GET /users/me'].capabilities,
-                        routes: [...refused['GET /users/me'].capabilities.routes, pixPayRoute('refused')],
-                    },
-                },
-            }
-        })(),
     },
     'get-paid-empty': {
         route: '/add-money?method=bank',
@@ -7558,6 +7286,11 @@ export const FIXTURES: Record<string, Fixture> = {
     },
 
     ...PAPERWORK_VERIFICATION_FIXTURES,
+    ...VERIFICATION_DRAWER_FIXTURES,
+    ...VERIFICATION_SCREEN_FIXTURES,
+    ...VERIFICATION_HUB_FIXTURES,
+    ...ADD_MONEY_VERIFICATION_FIXTURES,
+    ...HOME_VERIFICATION_FIXTURES,
     ...KYC_FEATURE_ACTIVATION_FIXTURES,
     // The local account refused because the residence's Pix comes from its route (M5): under the ARS title the
     // line names the residence, not Pix (a Brazil resident on the Argentina page).
@@ -7578,10 +7311,13 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-verified-bank-refused': {
         route: '/verify',
-        about: 'Approved, but Bridge refused the bank accounts as a duplicate customer: the verified screen says so.',
+        landsOn: '/verified',
+        about: 'Approved, but Bridge refused the bank accounts as a duplicate customer: the bank row reads Not approved.',
         responses: {
             ...PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-verified'].responses,
             'GET /users/me': BRIDGE_DUPLICATE_USER,
+            // the demo user's EUR account would read Available over the refusal
+            'GET /users/deposit-accounts': { depositAccounts: [] },
         },
     },
 }

@@ -4,7 +4,7 @@
  * underneath, the drawer keeps updating from the same polled read, and the
  * buttons that clear a block still start their flows.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import messages from '@/i18n/app/messages/en.json'
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
@@ -207,6 +207,14 @@ describe('the gate drawer', () => {
 
         rerenderFlow(flowProps())
         expect(screen.getByTestId('claim')).toBeInTheDocument()
+    })
+
+    // a provider reviews the request: the method's word, blue as elsewhere, never a payment's Pending
+    it('says Under review while a provider reviews the request', () => {
+        renderFlow(flowProps({ blockedBy: 'endorsement-pending' }))
+        const pill = within(drawer()).getByText(messages.depositAccounts.list.badgeUnderReview)
+        expect(pill).toHaveClass('bg-background-badge-info')
+        expect(drawer()).not.toHaveTextContent(messages.common.status.pending)
     })
 
     it('closes back to the list from the wait button, without leaving the flow', async () => {

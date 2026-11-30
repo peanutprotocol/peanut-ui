@@ -11,6 +11,7 @@ import type {
     PaperworkVerificationTaxFormat,
 } from '@/app/actions/types/kyc-paperwork-verification.types'
 import { callingCodeFor, isE164 } from './callingCodes'
+import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 
 /** Accounts with its residence drawer open: where a verified user's move and its new check happen. */
 /** ID document types → their names under `kyc.documents`. */
@@ -22,8 +23,8 @@ export const DOCUMENT_KEYS = {
     TEMPORARY_PROTECTION: 'temporaryProtection',
 } as const
 
-export const RESIDENCE_CHANGE_HREF = '/settings/details?open=residence'
-export const PAYMENT_METHODS_HREF = '/profile/payments'
+export const RESIDENCE_CHANGE_HREF = `${VERIFICATION_HREF}?open=residence`
+export const PAYMENT_METHODS_HREF = VERIFICATION_HREF
 
 /** The server's next step when it names one, else the first one still open. */
 export function resumeStep(questions: PaperworkVerificationQuestions): PaperworkVerificationStepId | null {

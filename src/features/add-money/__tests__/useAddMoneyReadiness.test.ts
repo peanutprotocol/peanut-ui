@@ -318,3 +318,38 @@ describe('useArsLeadsAddMoney', () => {
         expect(renderHook(() => useArsLeadsAddMoney()).result.current).toBe(true)
     })
 })
+
+// TASK-25133: the rows read the six words from the report and the held accounts
+describe('the row states', () => {
+    beforeEach(() => {
+        mockReport = {
+            bank: { state: 'setting_up', accounts: { USD: { state: 'setting_up' }, EUR: { state: 'setting_up' } } },
+            local: { state: 'ready', accounts: {} },
+            card: { state: 'ready' },
+            qr: { state: 'on' },
+        }
+    })
+
+    it('reads a held active account as working although its currency still sets up', () => {
+        mockQuery.mockReturnValue({
+            data: { accounts: [{ railId: 'bridge.sepa_eu', status: 'active', instructions: { iban: 'PT123' } }] },
+            isLoading: false,
+            isError: false,
+        })
+        const { result } = renderHook(() => useAddMoneyReadiness(false))
+        expect(result.current.rows.bank).toEqual({ kind: 'works' })
+    })
+
+    it('takes the ID check as passed where the screen says so, before the user is read again', () => {
+        mockReport = {
+            ...mockReport!,
+            bank: { state: 'action_required', action: 'verify', accounts: {} },
+        }
+        expect(renderHook(() => useAddMoneyReadiness(false)).result.current.rows.bank).toEqual({
+            kind: 'before-id-check',
+        })
+        expect(renderHook(() => useAddMoneyReadiness(false, true, true)).result.current.rows.bank).toEqual({
+            kind: 'not-asked',
+        })
+    })
+})

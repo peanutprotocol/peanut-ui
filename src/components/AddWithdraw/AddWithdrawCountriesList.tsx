@@ -62,7 +62,7 @@ import { KycReverificationPendingModal } from '@/components/Kyc/KycReverificatio
 import Loading from '@/components/Global/Loading'
 import ProvideEmailStep from '@/components/Kyc/ProvideEmailStep'
 import { useGateActions } from '@/hooks/useGateActions'
-import { PIX_BRAZIL_ONRAMP_MAINTENANCE } from '@/features/kill-switches/kill-switches.consts'
+import { StatusPill } from '@/features/kyc-features/StatusPill'
 import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { useLocale, useTranslations } from 'next-intl'
 import { localizedCountryTitle } from '@/utils/country-name.utils'
@@ -755,11 +755,8 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                                     ) : method.isSoon ? (
                                         <Badge status="soon" size="small" />
                                     ) : isPixOnrampUnderMaintenance ? (
-                                        <Badge
-                                            status="pending"
-                                            customText={tAddMoney(PIX_BRAZIL_ONRAMP_MAINTENANCE.badgeKey)}
-                                            size="small"
-                                        />
+                                        // the kill switch stops the method for now: the status word Paused
+                                        <StatusPill word="paused" />
                                     ) : null
                                 }
                                 chevron={!method.isSoon && !isPixOnrampUnderMaintenance && !isHeld}
