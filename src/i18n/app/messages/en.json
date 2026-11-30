@@ -840,6 +840,7 @@
             "updatedAt": "Updated {time}",
             "providerFee": "Provider fee",
             "flatFee": "Flat fee",
+            "wireFee": "Wire fee",
             "achZero": "ACH: $0"
         },
         "compare": {
@@ -848,9 +849,9 @@
             "pageTitle": "Other dollar rates today"
         },
         "allCurrencies": {
-            "title": "All currencies & rails",
+            "title": "All currencies",
             "subtitle": "ARS, EUR, BRL, USD, GBP, MXN & COP",
-            "pageTitle": "All currencies & rails",
+            "pageTitle": "All currencies",
             "currencyCol": "Currency (per 1 USD)",
             "buySellCol": "Add / Withdraw"
         },
@@ -876,6 +877,7 @@
             "title": "{currency} exchange rates",
             "subtitleCbu": "Locked for 30 min on this order.",
             "subtitleQr": "Locks when you confirm.",
+            "subtitleWithdraw": "Locked for this withdrawal.",
             "subtitleLive": "Live indicative rates.",
             "openAria": "View {currency} exchange rate details"
         },
@@ -887,14 +889,14 @@
             },
             "rows": {
                 "usdWireOut": "USD · Wire (out)",
-                "brlPixBr": "BRL · Pix (Brazil)",
+                "brlPixBr": "BRL · Pix (Brazil residents)",
                 "cardIssuance": "Issuance, monthly & top-up",
                 "cardPayments": "Card payments",
                 "cryptoL2Withdrawals": "Other L2s & networks",
                 "cryptoL2Quoted": "Shown in quote"
             },
             "notes": {
-                "bankTransfers": "USD Wire ({wireFee}) is a flat Peanut fee; Brazil Pix ({pixFee}) is a provider fee. Cross-currency transfers use the live exchange rate.",
+                "bankTransfers": "USD wire ({wireFee}) and Pix for residents of Brazil ({pixFee}) are provider fees.",
                 "cardVisa": "Visa may apply its own exchange rate and network fees on cross-currency or international payments.",
                 "cryptoNetworks": "{networks} & more. Other tokens convert at market rate."
             },

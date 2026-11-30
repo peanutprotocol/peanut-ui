@@ -45,4 +45,14 @@ describe('RateInfoDrawer', () => {
         expect(screen.getAllByText('Rate currently unavailable')).toHaveLength(1)
         expect(screen.queryByText('Add money')).not.toBeInTheDocument()
     })
+
+    it('says a locked withdrawal rate is locked for the withdrawal, not for a payment', () => {
+        mockRates.mockReturnValue({ data: undefined, isLoading: false })
+        renderWithIntl(
+            <RateInfoDrawer open onClose={jest.fn()} currency="ARS" lockedRate={1716.55} lockMode="withdraw" />
+        )
+
+        expect(screen.getByText('Locked for this withdrawal.')).toBeInTheDocument()
+        expect(screen.getByText('1 USD = 1,716.55 ARS')).toBeInTheDocument()
+    })
 })

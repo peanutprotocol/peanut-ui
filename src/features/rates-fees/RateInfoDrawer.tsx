@@ -16,7 +16,14 @@ import { MarketBenchmarksList } from './MarketBenchmarksList'
 import { BENCHMARK_CURRENCIES, QR_ENABLED_CURRENCIES, RATE_DECIMALS } from './rates-fees.utils'
 import { useAllDisplayRates, useReferenceBenchmarks } from './useRatesAndFees'
 
-export type RateLockMode = 'cbu' | 'qr' | 'indicative'
+export type RateLockMode = 'cbu' | 'qr' | 'withdraw' | 'indicative'
+
+const SUBTITLE_KEY = {
+    cbu: 'drawer.subtitleCbu',
+    qr: 'drawer.subtitleQr',
+    withdraw: 'drawer.subtitleWithdraw',
+    indicative: 'drawer.subtitleLive',
+} as const satisfies Record<RateLockMode, string>
 
 interface RateInfoDrawerProps {
     open: boolean
@@ -61,10 +68,7 @@ export function RateInfoDrawer({
 
     const entry = ratesSnapshot?.rates[code]
     const buyRate = lockMode === 'cbu' && lockedRate ? lockedRate : entry?.buyRate
-    const sellRate = lockMode === 'qr' && lockedRate ? lockedRate : entry?.sellRate
-
-    const subtitleKey =
-        lockMode === 'cbu' ? 'drawer.subtitleCbu' : lockMode === 'qr' ? 'drawer.subtitleQr' : 'drawer.subtitleLive'
+    const sellRate = (lockMode === 'qr' || lockMode === 'withdraw') && lockedRate ? lockedRate : entry?.sellRate
 
     const formatRate = (value: number | undefined) =>
         value && Number.isFinite(value)
@@ -91,7 +95,7 @@ export function RateInfoDrawer({
                                 {t('drawer.title', { currency: code })}
                             </DrawerTitle>
                             <DrawerDescription className="text-body-xs text-foreground-secondary">
-                                {t(subtitleKey)}
+                                {t(SUBTITLE_KEY[lockMode])}
                             </DrawerDescription>
                         </div>
                     </div>

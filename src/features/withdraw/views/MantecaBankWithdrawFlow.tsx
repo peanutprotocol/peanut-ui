@@ -1687,7 +1687,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                                     <RateHelpTrigger
                                         currency={currencyCode!}
                                         lockedRate={Number(priceLock?.price ?? currencyPrice!.sell)}
-                                        lockMode="qr"
+                                        lockMode={priceLock ? 'withdraw' : 'indicative'}
                                     />
                                 </span>
                             }

@@ -219,7 +219,7 @@ export function RateConverterCard({
                     <DataRow
                         label={
                             activeFlatFee.railHint === 'wire'
-                                ? 'Wire'
+                                ? t('converter.wireFee')
                                 : activeFlatFee.payer === 'provider'
                                   ? t('converter.providerFee')
                                   : t('converter.flatFee')
