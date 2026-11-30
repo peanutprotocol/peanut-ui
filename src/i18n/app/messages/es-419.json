@@ -5194,7 +5194,7 @@
             "notOpenTitle": "No disponible por ahora",
             "notOpenBody": "Por ahora no estamos abriendo cuentas en {currency}.",
             "copPausedTitle": "Cuentas en COP pausadas",
-            "copPausedBody": "Nuestro socio de pagos pausó las cuentas nuevas en COP por ahora.",
+            "copPausedBody": "Nuestro proveedor pausó las cuentas nuevas en COP por ahora.",
             "residenceMissingBody": "Las cuentas en {currency} dependen de dónde vives. Indica tu residencia para comprobarlo.",
             "uncheckedTitle": "No pudimos revisar la cuenta en {currency}",
             "uncheckedBody": "Vuelve a intentarlo en un momento.",
