@@ -5,6 +5,7 @@ import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Card from '@/components/Global/Card'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { ProviderRow } from '@/components/Provider/ProviderRow'
+import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import type { StatusWord } from '@/features/kyc-features/report'
 import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
@@ -38,6 +39,7 @@ export function AccountDrawer({
     providerId,
     addressStep,
     postalStep = false,
+    reasonCode,
     onStep,
     onOtherWays,
     onContactSupport,
@@ -51,6 +53,8 @@ export function AccountDrawer({
     addressStep: boolean
     /** the step is the Bridge postal code correction */
     postalStep?: boolean
+    /** the account's reason code: a step the provider names (a tax ID, a new ID) reads as its own line */
+    reasonCode?: string
     onStep: () => void
     onOtherWays: () => void
     onContactSupport: () => void
@@ -58,12 +62,16 @@ export function AccountDrawer({
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
-    // another step needs no sentence of its own: the pill and the step's button say it. That holds for the
-    // postal code too ("Correct postal code"): its sentence would put the drawer over the screen's word budget
+    const tIdentity = useTranslations('identity')
+    // A step the provider names gets its catalog line, so the person knows what to have ready (journey bet B5).
+    // The postal code needs no sentence: its button says it ("Correct postal code"). An unnamed step keeps the
+    // pill and Continue.
+    const reasonKey = reasonCodeKey(reasonCode)
+    const stepBody = addressStep ? t('proofOfAddressBody') : !postalStep && reasonKey ? tIdentity(reasonKey) : null
     const body = {
         getting_ready: `${t('settingUp')} ${t('nothingToDo')}`,
         under_review: `${t('reviewing')} ${t('nothingToDo')}`,
-        action_needed: addressStep ? t('proofOfAddressBody') : null,
+        action_needed: stepBody,
         not_approved: t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
         closed: null,
