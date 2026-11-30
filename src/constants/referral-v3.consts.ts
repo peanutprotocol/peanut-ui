@@ -37,3 +37,7 @@ export const REFERRAL_V3_OFFER_STOPPED = false
 
 // guess, konrad q4: ios copy shows points, not dollars
 export const REFERRAL_V3_IOS_SHOWS_MONEY = false
+
+// guess, konrad q6: money-on date
+// off until the rewards api answers; the fixture path renders the new rewards screen regardless
+export const REFERRAL_V3_REWARDS_SCREEN = false
