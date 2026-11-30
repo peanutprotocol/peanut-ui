@@ -25,7 +25,8 @@ import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
 import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { signupIntentsOf } from '@/features/kyc-features/reportFields'
-import { addMoneyRow, firstPaymentCardWord, idCheckRow } from '@/features/home/homeVerification'
+import { addMoneyRow, firstPaymentCardWord, idCheckRow, postalStepCard } from '@/features/home/homeVerification'
+import { PostalStepCard } from '@/features/home/components/PostalStepCard'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import { useIdentityRefusalSupport } from '@/features/home/useIdentityRefusalSupport'
 
@@ -85,8 +86,12 @@ export default function ActivationCTAs({
             cardWord: firstPaymentCardWord({ report, intents, identityVerified: isVerified }),
         }
     }, [capabilities.features, user, onboarding.verify, identity, isTerminalFailure, isVerified])
+    const postalAccount = useMemo(
+        () => postalStepCard({ report: capabilities.features ?? UNKNOWN_REPORT, identityVerified: isVerified }),
+        [capabilities.features, isVerified]
+    )
     const accountStep = useAccountStep(
-        verification.addMoney.kind === 'account' && verification.addMoney.word === 'action_needed'
+        !!postalAccount || (verification.addMoney.kind === 'account' && verification.addMoney.word === 'action_needed')
     )
 
     // Each onboarding step is reported once per session, not on every Home visit.
@@ -136,6 +141,13 @@ export default function ActivationCTAs({
     if (!step || !showBlockedCard)
         return (
             <>
+                {/* above the list: once money arrives its Add money row is done and no longer opens the step */}
+                {postalAccount && (
+                    <PostalStepCard
+                        account={postalAccount}
+                        onCorrect={() => accountStep.start(postalAccount.currency)}
+                    />
+                )}
                 <GettingStartedChecklist
                     onboarding={onboarding}
                     showWelcome={showWelcome}

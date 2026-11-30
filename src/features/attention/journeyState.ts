@@ -22,7 +22,7 @@ import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useVerification } from '@/hooks/useVerification'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useBlockedCard } from '@/hooks/useBlockedCard'
-import { homeDueTasks, identityCard } from '@/features/home/homeVerification'
+import { homeDueTasks, identityCard, postalStepCard } from '@/features/home/homeVerification'
 import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { useTransactionHistory } from '@/hooks/useTransactionHistory'
@@ -205,6 +205,7 @@ export interface JourneyInputs {
     blockedCardId: string | null
     dueTasks: number
     homeIdentityCard: JourneyState['homeIdentityCard']
+    homePostalStep: boolean
     cardLoaded: boolean
     cardNeedsSetup: boolean
     activeCardId: string | null
@@ -266,6 +267,7 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         blockedCardId: input.blockedCardId,
         dueTasks: input.dueTasks,
         homeIdentityCard: input.homeIdentityCard,
+        homePostalStep: input.homePostalStep,
         card: {
             loaded: input.cardLoaded,
             needsSetup: input.cardNeedsSetup,
@@ -441,6 +443,11 @@ export function useJourneyState(): JourneyState {
         () => identityCard({ identity, isTerminalFailure, isRegionRestricted }),
         null
     )
+    const homePostalStep = fact(
+        'homePostalStep',
+        () => !!postalStepCard({ report: capabilities.features ?? UNKNOWN_REPORT, identityVerified: isVerified }),
+        false
+    )
     const documentSlideKey = homeTasks.documentSlide?.key ?? null
 
     // the same gate the QR pay page reads, so the two never disagree
@@ -554,6 +561,7 @@ export function useJourneyState(): JourneyState {
                     blockedCardId: blockedCard?.ctaId ?? null,
                     dueTasks,
                     homeIdentityCard,
+                    homePostalStep,
                     cardLoaded: !overviewLoading,
                     cardNeedsSetup: fact('cardNeedsSetup', () => cardNeedsSetup(overview), false),
                     activeCardId: fact('activeCard', () => findActiveCard(overview)?.id ?? null, null),
@@ -614,6 +622,7 @@ export function useJourneyState(): JourneyState {
             blockedCard?.ctaId,
             dueTasks,
             homeIdentityCard,
+            homePostalStep,
             overview,
             overviewLoading,
             setupPath,

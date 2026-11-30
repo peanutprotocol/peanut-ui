@@ -33,6 +33,10 @@ describe('verification asks during onboarding', () => {
         expect(run({ homeIdentityCard: 'selfie_retake' }).zone).toEqual({ id: 'checklist', mode: 'ask' })
     })
 
+    test('the postal code card sits above the checklist, in its surface: the checklist keeps the zone', () => {
+        expect(run({ homePostalStep: true }).zone).toEqual({ id: 'checklist', mode: 'ask' })
+    })
+
     test('while the checklist inputs load, the verification asks are unknown', () => {
         expect(verdict('verification-due', { onboarding: null, dueTasks: 1 })).toBe('unknown')
         expect(verdict('verification-advisory', { onboarding: null, documentSlideKey: 'document' })).toBe('unknown')
@@ -62,6 +66,10 @@ describe('verification asks after onboarding', () => {
 
     test.each(['selfie_retake', 'documents_refused'] as const)("the ID check's card, %s, takes the zone", (card) => {
         expect(run({ ...after, homeIdentityCard: card }).zone).toEqual({ id: 'verification-due', mode: 'ask' })
+    })
+
+    test('the postal code card takes the zone', () => {
+        expect(run({ ...after, homePostalStep: true }).zone).toEqual({ id: 'verification-due', mode: 'ask' })
     })
 
     test('with nothing due no verification ask is live', () => {

@@ -473,22 +473,6 @@ describe('GettingStartedChecklist — welcome card and one done row', () => {
             expect(mockPush).not.toHaveBeenCalled()
         })
 
-        it("the Bridge postal code: the row is the correction's button, under the test id Home gave it before", () => {
-            render({ verify: 'done', step: 'add_money' }, true, undefined, {
-                addMoney: {
-                    kind: 'account',
-                    account: { currency: 'USD', transfer: false },
-                    word: 'action_needed',
-                    postalStep: true,
-                },
-            })
-            expect(screen.getByText('USD account · Action needed')).toBeInTheDocument()
-            expect(screen.queryByTestId('checklist-add-money')).not.toBeInTheDocument()
-            fireEvent.click(screen.getByTestId('home-correct-bank-postal-code'))
-            expect(mockAccountStep).toHaveBeenCalledWith('USD')
-            expect(mockPush).not.toHaveBeenCalled()
-        })
-
         it('a local transfer is named by its currency', () => {
             render({ verify: 'done', step: 'add_money' }, true, undefined, {
                 addMoney: { kind: 'account', account: { currency: 'ARS', transfer: true }, word: 'getting_ready' },

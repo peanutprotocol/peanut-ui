@@ -2,7 +2,9 @@
 
 import PendingVerificationTasks from '@/components/Home/PendingVerificationTasks'
 import { IdentityTaskCard } from '@/features/home/components/IdentityTaskCard'
-import { accountStepCard } from '@/features/home/homeVerification'
+import { PostalStepCard } from '@/features/home/components/PostalStepCard'
+import { accountStepCard, postalStepCard, type HomeAccount } from '@/features/home/homeVerification'
+import { useAccountStep } from '@/features/home/useAccountStep'
 import { accountStepDetailsHref } from '@/features/home/verificationLinks'
 import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { useCapabilities } from '@/hooks/useCapabilities'
@@ -12,9 +14,9 @@ import { useAttentionOptional } from '../../AttentionProvider'
 import type { ZoneSurfaceProps } from '../../types'
 
 /**
- * Home's verification card after onboarding (TASK-25133, spec 6.2): the ID check's card first, else
- * the due tasks, with a bank document request in the account's words. The tasks keep their per-task
- * dismissal fingerprints.
+ * Home's verification card after onboarding (TASK-25133, spec 6.2): the ID check's card first, then the
+ * postal code card, else the due tasks, with a bank document request in the account's words. The tasks
+ * keep their per-task dismissal fingerprints.
  */
 export default function VerificationDueSurface(_: ZoneSurfaceProps) {
     const t = useTranslations('home.verification')
@@ -22,8 +24,11 @@ export default function VerificationDueSurface(_: ZoneSurfaceProps) {
     const identityCard = useAttentionOptional()?.state.homeIdentityCard
     const { capabilities } = useCapabilities()
     const { identityVerified: isVerified } = useVerification()
+    const report = capabilities.features ?? UNKNOWN_REPORT
+    const postalAccount = postalStepCard({ report, identityVerified: isVerified })
     if (identityCard) return <IdentityTaskCard kind={identityCard} />
-    const step = accountStepCard({ report: capabilities.features ?? UNKNOWN_REPORT, identityVerified: isVerified })
+    if (postalAccount) return <PostalStepSurface account={postalAccount} />
+    const step = accountStepCard({ report, identityVerified: isVerified })
     return (
         <PendingVerificationTasks
             placement="home"
@@ -42,5 +47,16 @@ export default function VerificationDueSurface(_: ZoneSurfaceProps) {
                     : null
             }
         />
+    )
+}
+
+/** The postal code card with the account step that opens the correction; mounted only while it shows. */
+function PostalStepSurface({ account }: { account: HomeAccount }) {
+    const accountStep = useAccountStep(true)
+    return (
+        <>
+            <PostalStepCard account={account} onCorrect={() => accountStep.start(account.currency)} />
+            {accountStep.modals}
+        </>
     )
 }

@@ -188,6 +188,8 @@ export interface JourneyState {
     dueTasks: number
     /** the ID check's card after onboarding (homeVerification `identityCard`); UI only, absent on the server */
     homeIdentityCard?: 'selfie_retake' | 'documents_refused' | null
+    /** a bank account's Bridge postal code to correct (homeVerification `postalStepCard`); UI only, absent on the server */
+    homePostalStep?: boolean
     card: {
         loaded: boolean
         needsSetup: boolean

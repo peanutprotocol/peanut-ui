@@ -14,6 +14,7 @@ import {
     homeDueTasks,
     idCheckRow,
     identityCard,
+    postalStepCard,
 } from '../homeVerification'
 
 const ON: FeatureReportEntry = { state: 'on' }
@@ -153,12 +154,11 @@ describe('the Add money row during onboarding (spec 6.1)', () => {
             word: 'getting_ready',
         })
     })
-    test("the Bridge postal code: Action needed, and the row is the correction's button", () => {
+    test('the Bridge postal code reads Action needed', () => {
         expect(row(report({ bank: { USD: POSTAL, EUR: POSTAL } }))).toEqual({
             kind: 'account',
             account: { currency: 'USD', transfer: false },
             word: 'action_needed',
-            postalStep: true,
         })
     })
     test('before the ID check the row is the default line', () => {
@@ -214,15 +214,10 @@ describe('the Activity rows after onboarding (spec 6.2 rule 1)', () => {
         })
         expect(rows).toEqual([])
     })
-    test('the Bridge postal code keeps its row: no card after onboarding offers the correction', () => {
-        const rows = activityStatusRows({
-            report: report({ bank: { USD: POSTAL, EUR: POSTAL } }),
-            identityVerified: true,
-        })
-        expect(rows).toEqual([
-            { kind: 'account', account: { currency: 'USD', transfer: false }, word: 'action_needed' },
-            { kind: 'account', account: { currency: 'EUR', transfer: false }, word: 'action_needed' },
-        ])
+    test('the Bridge postal code has no row: its card offers the correction', () => {
+        expect(
+            activityStatusRows({ report: report({ bank: { USD: POSTAL, EUR: POSTAL } }), identityVerified: true })
+        ).toEqual([])
     })
     test('the other bank currencies stay in the Accounts drawer', () => {
         const rows = activityStatusRows({ report: report({ bank: { GBP: IN_REVIEW } }), identityVerified: true })
@@ -262,6 +257,34 @@ describe('the one card after onboarding (spec 6.2 rule 2)', () => {
     })
     test('no card before the ID check', () => {
         expect(accountStepCard({ report: report({ bank: { USD: ADDRESS } }), identityVerified: false })).toBeNull()
+    })
+})
+
+describe('the postal code card, in both Home stages', () => {
+    test('the first bank account Bridge refused over the postal code', () => {
+        expect(
+            postalStepCard({ report: report({ bank: { EUR: POSTAL, GBP: POSTAL } }), identityVerified: true })
+        ).toEqual({
+            currency: 'EUR',
+            transfer: false,
+        })
+    })
+    test('shows while another account works: the correction is the only way to this one', () => {
+        expect(
+            postalStepCard({ report: report({ local: { ARS: ON }, bank: { USD: POSTAL } }), identityVerified: true })
+        ).toEqual({ currency: 'USD', transfer: false })
+    })
+    test('no card for any other refusal, or another provider', () => {
+        expect(postalStepCard({ report: report({ bank: { USD: REFUSED } }), identityVerified: true })).toBeNull()
+        expect(
+            postalStepCard({
+                report: report({ bank: { USD: { ...POSTAL, provider: 'manteca' } } }),
+                identityVerified: true,
+            })
+        ).toBeNull()
+    })
+    test('no card before the ID check', () => {
+        expect(postalStepCard({ report: report({ bank: { USD: POSTAL } }), identityVerified: false })).toBeNull()
     })
 })
 

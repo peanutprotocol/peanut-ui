@@ -31,6 +31,7 @@ const base: JourneyInputs = {
     blockedCardId: null,
     dueTasks: 0,
     homeIdentityCard: null,
+    homePostalStep: false,
     cardLoaded: true,
     cardNeedsSetup: false,
     activeCardId: null,
