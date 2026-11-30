@@ -79,6 +79,13 @@ export default function BridgeBankWithdrawView() {
         urlState: { account: bankAccount?.id },
     })
 
+    // "Withdraw $<balance>" offers the balance the gate and the submit check read (the displayed total), never
+    // the live one: mid-refetch they differ, and the offer must pass the gate. Never more than the amount asked.
+    const spendableOfferUsd =
+        flow.spendableBalance === undefined
+            ? undefined
+            : Math.min(Number(formatUnits(flow.spendableBalance, PEANUT_WALLET_TOKEN_DECIMALS)), amountUsd)
+
     if (!bankAccount || !flow.payout) {
         return null
     }
@@ -154,7 +161,7 @@ export default function BridgeBankWithdrawView() {
                     usdSpeed={flow.usdSpeed}
                     providerId={providerId}
                     addMoney={addMoney}
-                    spendBalanceUsd={bankBalanceOffer(liveSpendableUsd, flow.payout.currency, flow.payout.rate)}
+                    spendBalanceUsd={bankBalanceOffer(spendableOfferUsd, flow.payout.currency, flow.payout.rate)}
                     onSpendBalance={(usd) => flow.setAmountUsd(usd.toFixed(2))}
                 />
             )}
