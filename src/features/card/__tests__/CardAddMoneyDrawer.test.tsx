@@ -332,6 +332,18 @@ describe('"Add money" before the $10 step', () => {
         expect(within(drawer()).getByTestId('card-add-money-bank-details')).toBeInTheDocument()
     })
 
+    // chip on ui#4359: a step left before the plan loads must not open the bank on a later visit
+    it('drops the tap with a step left before the plan loads', () => {
+        readiness = { ...readiness, isLoading: true, ready: { ...noneReady, account: ['USD'] } }
+        tappedAddMoney()
+        const first = renderFunding()
+        expect(readStoredValue(cardOpenBankKey(props.userId), 'sessionStorage')).toBeNull()
+        first.unmount()
+        readiness = { ...readiness, isLoading: false }
+        renderFunding()
+        expect(screen.queryByTestId('card-add-money-drawer')).not.toBeInTheDocument()
+    })
+
     it('leaves the step to show a bank the user cannot use yet', () => {
         readiness = { ...readiness, topUpGates: gates('blocked-rejection', { ACH_US: { kind: 'needs-identity' } }) }
         tappedAddMoney()

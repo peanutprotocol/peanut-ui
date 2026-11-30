@@ -155,11 +155,18 @@ export function CardFundingStep({
         dismiss()
     }, [open, bank.blocked, bank.unknown, dismiss])
     // "Add money" on the step before: once the bank plan is known, a bank way that is ready opens at once
-    // (its details, its page, or the list of them); any other plan leaves the step to show it
+    // (its details, its page, or the list of them); any other plan leaves the step to show it. The tap is
+    // taken off storage as the step mounts, so leaving before the plan loads drops it with the step.
     const openBankKey = cardOpenBankKey(userId)
+    const openBankPending = useRef(false)
     useEffect(() => {
-        if (bank.unknown || readStoredValue(openBankKey, 'sessionStorage') !== '1') return
+        if (readStoredValue(openBankKey, 'sessionStorage') !== '1') return
         removeStoredValue(openBankKey, 'sessionStorage')
+        openBankPending.current = true
+    }, [openBankKey])
+    useEffect(() => {
+        if (!openBankPending.current || bank.unknown) return
+        openBankPending.current = false
         if (!funded && plan.kind === 'rows') pickMethod('bank', false)
     })
     const bankRow = <BankMethodRow bank={bank} onClick={() => pickMethod('bank')} testId="card-add-money-bank" />
