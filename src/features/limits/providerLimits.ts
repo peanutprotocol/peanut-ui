@@ -3,12 +3,14 @@ import type { CapabilityRoute, RailOperation } from '@/types/capabilities'
 import type { ProviderId } from '@/types/provider.types'
 import { brlOperationsServedBy, mantecaBrlLimitApplies } from './utils'
 
+const ALL_OPERATIONS: RailOperation[] = ['deposit', 'withdraw', 'pay']
+
 /** One limit of a provider, as the Limits box shows it. */
 export type ProviderLimit =
     /** Avenia's monthly room, a row per operation it serves */
     | { kind: 'room'; currency: string; room: AveniaLimits; operations: RailOperation[] }
-    /** Manteca's monthly limit: one amount left for deposits, withdrawals and QR payments together */
-    | { kind: 'monthly'; currency: string; left: string }
+    /** Manteca's monthly limit: one amount left for every operation it serves for the user, together */
+    | { kind: 'monthly'; currency: string; left: string; operations: RailOperation[] }
 
 /** Manteca runs an entity per currency (`providerIdFor`); each has the limit of its own currency. */
 const MANTECA_CURRENCY: Partial<Record<ProviderId, string>> = { 'manteca-ar': 'ARS', 'manteca-br': 'BRL' }
@@ -33,7 +35,12 @@ export function providerLimits(
     // a Pix route that names Avenia moves BRL there: Manteca's BRL limit then covers nothing
     if (currency === 'BRL' && !mantecaBrlLimitApplies(routes)) return []
     const limit = limits?.manteca?.find((entry) => entry.asset === currency)
-    return limit ? [{ kind: 'monthly', currency, left: limit.availableMonthlyLimit }] : []
+    if (!limit) return []
+    // BRL: the Pix operations whose route names Manteca (no route names Avenia: Manteca serves them all).
+    // ARS has no route of its own: Manteca serves every ARS operation.
+    const served = currency === 'BRL' ? brlOperationsServedBy(routes, 'manteca') : []
+    const operations = served.length > 0 ? served : ALL_OPERATIONS
+    return [{ kind: 'monthly', currency, left: limit.availableMonthlyLimit, operations }]
 }
 
 /**

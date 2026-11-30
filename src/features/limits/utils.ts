@@ -62,6 +62,14 @@ export function limitsUnavailable(limits: UserLimitsResponse | null, provider: L
 
 const BRL_OPERATIONS: readonly RailOperation[] = ['deposit', 'withdraw', 'pay']
 
+/** Which of the payout operations (withdraw, pay) a provider serves, for a limit row's label. */
+export function payoutOperations(operations: readonly RailOperation[]): 'both' | 'withdraw' | 'pay' | null {
+    const withdraws = operations.includes('withdraw')
+    const pays = operations.includes('pay')
+    if (withdraws && pays) return 'both'
+    return withdraws ? 'withdraw' : pays ? 'pay' : null
+}
+
 /**
  * The BRL operations a provider serves for this user, each read from its own Pix route: inside Avenia's
  * Pix gate and outside its QR gate, Avenia serves the deposit and the withdrawal while Manteca still

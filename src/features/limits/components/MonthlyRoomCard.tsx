@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl'
 import type { MonthlyRoom } from '@/interfaces/interfaces'
 import type { RailOperation } from '@/types/capabilities'
-import { formatAmountWithCurrency } from '../utils'
+import { formatAmountWithCurrency, payoutOperations } from '../utils'
 import LimitsBox, { type LimitsBoxRow } from './LimitsBox'
 
 interface MonthlyRoomCardProps {
@@ -20,14 +20,6 @@ function roomAmount(room: MonthlyRoom, currency: string): string | null {
     if (room.brlLeft !== null) return formatAmountWithCurrency(parseFloat(room.brlLeft), currency)
     if (room.usdLeft !== null) return formatAmountWithCurrency(parseFloat(room.usdLeft), 'USD')
     return null
-}
-
-/** Which of the payout room's operations the provider serves, for its row's label. */
-function payoutOperations(operations: readonly RailOperation[]): 'both' | 'withdraw' | 'pay' | null {
-    const withdraws = operations.includes('withdraw')
-    const pays = operations.includes('pay')
-    if (withdraws && pays) return 'both'
-    return withdraws ? 'withdraw' : pays ? 'pay' : null
 }
 
 /**

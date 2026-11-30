@@ -40,10 +40,10 @@ describe('providerLimits', () => {
 
     it("gives each Manteca entity what is left of its own currency's monthly limit", () => {
         expect(providerLimits('manteca-ar', limits, [])).toEqual([
-            { kind: 'monthly', currency: 'ARS', left: '1840000' },
+            { kind: 'monthly', currency: 'ARS', left: '1840000', operations: ['deposit', 'withdraw', 'pay'] },
         ])
         expect(providerLimits('manteca-br', limits, pix('manteca', ['withdraw']))).toEqual([
-            { kind: 'monthly', currency: 'BRL', left: '800' },
+            { kind: 'monthly', currency: 'BRL', left: '800', operations: ['withdraw'] },
         ])
     })
 
@@ -71,7 +71,7 @@ describe('qrLimits', () => {
     it("shows Avenia's room for every Pix operation it serves, then Manteca's ARS limit", () => {
         expect(qrLimits(limits, pix('avenia', ['deposit', 'withdraw', 'pay']), false)).toEqual([
             { kind: 'room', currency: 'BRL', room, operations: ['deposit', 'withdraw', 'pay'] },
-            { kind: 'monthly', currency: 'ARS', left: '1840000' },
+            { kind: 'monthly', currency: 'ARS', left: '1840000', operations: ['deposit', 'withdraw', 'pay'] },
         ])
     })
 
@@ -79,19 +79,35 @@ describe('qrLimits', () => {
         const routes = [...pix('avenia', ['deposit', 'withdraw']), ...pix('manteca', ['pay'])]
         expect(qrLimits(limits, routes, false)).toEqual([
             { kind: 'room', currency: 'BRL', room, operations: ['deposit', 'withdraw'] },
-            { kind: 'monthly', currency: 'BRL', left: '800' },
-            { kind: 'monthly', currency: 'ARS', left: '1840000' },
+            { kind: 'monthly', currency: 'BRL', left: '800', operations: ['pay'] },
+            { kind: 'monthly', currency: 'ARS', left: '1840000', operations: ['deposit', 'withdraw', 'pay'] },
         ])
     })
 
     it('keeps ARS alone when the residence blocks Pix payments', () => {
         expect(qrLimits(limits, pix('avenia', ['deposit', 'withdraw', 'pay']), true)).toEqual([
-            { kind: 'monthly', currency: 'ARS', left: '1840000' },
+            { kind: 'monthly', currency: 'ARS', left: '1840000', operations: ['deposit', 'withdraw', 'pay'] },
         ])
     })
 
     it('shows nothing without a QR limit, and nothing before the limits are read', () => {
         expect(qrLimits({ ...limits, manteca: null, avenia: null }, [], false)).toEqual([])
         expect(qrLimits(null, pix('avenia', ['pay']), false)).toEqual([])
+    })
+})
+
+// review L4: Manteca's box names the operations Manteca serves for the user, not all three
+describe('the operations of a Manteca limit', () => {
+    it('Manteca serving only QR payments in Brazil: its BRL limit covers paying alone', () => {
+        const routes = [...pix('avenia', ['deposit', 'withdraw']), ...pix('manteca', ['pay'])]
+        expect(providerLimits('manteca-br', limits, routes)).toEqual([
+            { kind: 'monthly', currency: 'BRL', left: '800', operations: ['pay'] },
+        ])
+    })
+
+    it('no Pix route at all: Manteca serves every BRL operation', () => {
+        expect(providerLimits('manteca-br', limits, [])).toEqual([
+            { kind: 'monthly', currency: 'BRL', left: '800', operations: ['deposit', 'withdraw', 'pay'] },
+        ])
     })
 })

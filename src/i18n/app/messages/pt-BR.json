@@ -723,7 +723,7 @@
             "leftThisMonth": "{asset} disponível neste mês",
             "roomDeposit": "Adicionar dinheiro",
             "roomPayout": "{operations, select, withdraw {Sacar} pay {Pagar} other {Sacar e pagar}}",
-            "roomAll": "Adicionar dinheiro, sacar e pagar"
+            "roomAll": "{operations, select, withdraw {Adicionar dinheiro e sacar} pay {Adicionar dinheiro e pagar} other {Adicionar dinheiro, sacar e pagar}}"
         },
         "capNudge": {
             "description": "Você atingiu seu limite mensal. Verifique sua renda para solicitar um limite maior.",
