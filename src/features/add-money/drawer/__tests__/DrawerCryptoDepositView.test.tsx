@@ -324,6 +324,28 @@ describe('a deposit that lands before the provider says completed (Chip review o
         expect(await readsUntil('card-add-money-short')).toHaveTextContent('shortReceived($3)')
     })
 
+    it('covers the gap while loading, then a reopen after completed clears at once: no hold, no replay', async () => {
+        jest.useFakeTimers()
+        pollStatus = 'loading'
+        const first = renderView()
+        expect(await screen.findByTestId('card-add-money-processing')).toBeInTheDocument()
+        // the deposit covers the target while the provider still says loading; the drawer is closed
+        live = 10
+        const rose = () => JSON.parse(sessionStorage.getItem(landings()[0] ?? '') ?? 'null')?.rose
+        for (let i = 0; i < 60 && rose() !== 7.5; i++) await nextRead()
+        expect(rose()).toBe(7.5)
+        expect(mockResetStatus).not.toHaveBeenCalled()
+        first.unmount()
+        // the provider reports it completed; the next drawer clears it against what already rose
+        pollStatus = 'completed'
+        pollCompletedAmount = 7.5
+        live = 4
+        renderView()
+        await waitFor(() => expect(mockResetStatus).toHaveBeenCalledTimes(1))
+        expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('sendAsk($6)')
+        expect(landings()).toHaveLength(0)
+    })
+
     it('reopened after completed reports more than rose, holds for the rest', async () => {
         await roseWhileLoading()
         pollStatus = 'completed'

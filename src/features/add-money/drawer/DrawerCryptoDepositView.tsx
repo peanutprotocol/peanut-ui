@@ -299,7 +299,16 @@ export function DrawerCryptoDepositView({
             const gap = addMoneyGapUsd(targetUsd, value) ?? 0
             if (roseAbove(hold.from, value) || gap <= 0) {
                 // a short landing is forgotten (or kept as an early one) with its notice, below
-                if (gap <= 0 && depositAddressRef.current) forgetDepositLanding(userId, depositAddressRef.current)
+                const address = depositAddressRef.current
+                if (gap <= 0 && address) {
+                    // Rhino still says loading: what rose is that deposit, kept as an early landing so its
+                    // completion is cleared when it arrives, here or on a reopen, never held or replayed
+                    if (statusRef.current === 'loading' && roseAbove(hold.from, value)) {
+                        const rose = cents(value - hold.from)
+                        landedBeforeCompleted.current = rose
+                        rememberEarlyLanding(userId, address, { from: hold.from, rose })
+                    } else forgetDepositLanding(userId, address)
+                }
                 landedRef.current = value
                 setHold(undefined)
                 if (gap <= 0) {
