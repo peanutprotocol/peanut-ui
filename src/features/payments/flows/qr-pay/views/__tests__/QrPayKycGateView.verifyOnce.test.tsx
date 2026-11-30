@@ -14,11 +14,15 @@ const mockPush = jest.fn()
 const mockReplace = jest.fn()
 let mockScannedCountry: string
 let mockRefusal: string | null
+let mockIdentity: { status: string; notSubmitted?: boolean }
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockPush, replace: mockReplace }),
     usePathname: () => '/qr-pay',
 }))
 jest.mock('@/app/actions/kyc-workflow', () => ({ findKycDocumentPlan: jest.fn(), getKycDocumentStatus: jest.fn() }))
+jest.mock('@/hooks/useIdentityVerification', () => ({
+    useIdentityVerification: () => ({ identity: mockIdentity, isTerminalFailure: false }),
+}))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('@/components/Kyc/modals/KycRegionRestrictedModal', () => ({ KycRegionRestrictedModal: () => null }))
 jest.mock('../../QrPayFlowContext', () => ({
@@ -51,6 +55,7 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockScannedCountry = 'AR'
     mockRefusal = null
+    mockIdentity = { status: 'not_started' }
     jest.mocked(getKycDocumentStatus).mockResolvedValue('NOT_STARTED')
 })
 
@@ -104,4 +109,44 @@ it.each(['AR', 'BR'])('keeps the %s QR unlock independent of the local-account p
     expect(jest.mocked(findKycDocumentPlan).mock.calls.every(([, , feature]) => feature === 'qr')).toBe(true)
     expect(mockPush).not.toHaveBeenCalled()
     expect(mockReplace).not.toHaveBeenCalled()
+})
+
+// TASK-25514: the QR gate by where the ID check stands
+describe('the QR gate by where the ID check stands', () => {
+    beforeEach(() => {
+        jest.mocked(findKycDocumentPlan).mockResolvedValue(plan(null) as never)
+    })
+
+    it('never started: offers to verify', async () => {
+        renderView()
+        expect(await screen.findByText('Unlock QR payments')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Verify identity' })).toBeInTheDocument()
+    })
+
+    it('started, scan not sent: the one button continues the check', async () => {
+        mockIdentity = { status: 'action_required', notSubmitted: true }
+        renderView()
+        expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Verify identity' })).not.toBeInTheDocument()
+    })
+
+    it('started, scan not sent, on the verify-once flow: goes straight to /verify, which resumes it', async () => {
+        mockIdentity = { status: 'action_required', notSubmitted: true }
+        jest.mocked(getKycDocumentStatus).mockResolvedValue('ACTION_REQUIRED' as never)
+        jest.mocked(findKycDocumentPlan).mockResolvedValue(plan('verify-once') as never)
+        renderView()
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verify'))
+    })
+
+    it('sent, in review: says so, never sends the user to verify again', async () => {
+        mockIdentity = { status: 'processing' }
+        jest.mocked(findKycDocumentPlan).mockResolvedValue(plan('verify-once') as never)
+        renderView()
+        expect(screen.getByText('Documents in review')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
+        expect(screen.queryByText('Unlock QR payments')).not.toBeInTheDocument()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        expect(findKycDocumentPlan).not.toHaveBeenCalled()
+        expect(mockReplace).not.toHaveBeenCalled()
+    })
 })

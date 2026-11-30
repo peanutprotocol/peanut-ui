@@ -13,12 +13,15 @@ import { PeanutDoesntStoreAnyPersonalInformation } from '@/components/Kyc/Peanut
 import { QrKycState } from '@/constants/kyc.consts'
 import { useQrPayFlow } from '../QrPayFlowContext'
 import { usePaperworkVerificationRedirect } from '@/features/paperwork-verification/usePaperworkVerificationRedirect'
+import { idCheckGate } from '@/features/verification/idCheckStage'
+import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 
 // KYC screens come before any error screens - user needs to verify first.
 export function QrPayKycGateView() {
     const t = useAppTranslations('qrPay')
     const tNav = useTranslations('navigation')
     const tCommon = useTranslations('common')
+    const tRoot = useTranslations()
     const { gate, methodIcon, onBack } = useQrPayFlow()
     const { kycGateState, sumsubFlow, startVerification } = gate
     const refused = sumsubFlow.isQrUnlockRefused
@@ -26,8 +29,13 @@ export function QrPayKycGateView() {
     // SumsubKycModals below) is the one actionable surface, and dismissing it
     // leaves the flow rather than re-offering a verification that cannot start.
     const [kycPromptDismissed, setKycPromptDismissed] = useState(false)
-    const unlockOffered =
+    const { identity, isTerminalFailure } = useIdentityVerification()
+    const idCheck = idCheckGate(identity, isTerminalFailure)
+    const requiresIdentity =
         !kycPromptDismissed && !sumsubFlow.errorCooldown && kycGateState === QrKycState.REQUIRES_IDENTITY_VERIFICATION
+    // The sent ID check is in review: the gate says so, and never sends the user to verify again (TASK-25514).
+    const idInReview = requiresIdentity && idCheck === 'wait'
+    const unlockOffered = requiresIdentity && !idInReview
     // a Smart Paperwork Verification user starts on /verify, never on this offer.
     // this view is the whole page, so it replaces itself (TASK-25011)
     const redirecting = usePaperworkVerificationRedirect(unlockOffered && !refused, { feature: 'qr' }, undefined, true)
@@ -49,7 +57,12 @@ export function QrPayKycGateView() {
                     : { concept: 'qrPay' as const })}
                 ctas={[
                     {
-                        text: t(refused ? 'maintenance.goBack' : 'kyc.unlockCta'),
+                        // a check left part way continues on the same start, which picks it up where it stopped
+                        text: refused
+                            ? t('maintenance.goBack')
+                            : idCheck === 'resume'
+                              ? tCommon('continue')
+                              : t('kyc.unlockCta'),
                         disabled: !refused && (sumsubFlow.isLoading || sumsubFlow.isQrUnlockBlocked),
                         onClick: refused ? onBack : startVerification,
                         variant: 'primary',
@@ -62,6 +75,15 @@ export function QrPayKycGateView() {
             {/* Re-uploading cannot change a jurisdictional refusal, so this
                 surface owes the same one honest ending the drawer and
                 InitiateKycModal give — never the unlock offer above. */}
+            <ActionModal
+                visible={!refused && idInReview}
+                onClose={onBack}
+                title={tRoot('home.gettingStarted.documentsInReview')}
+                description={tRoot('kyc.processingStatusValue')}
+                tone="attention"
+                icon="clock"
+                ctas={[{ text: tCommon('gotIt'), onClick: onBack, variant: 'primary', shadowSize: '4' }]}
+            />
             <KycRegionRestrictedModal visible={kycGateState === QrKycState.REGION_RESTRICTED} onClose={onBack} />
             <ActionModal
                 visible={!refused && kycGateState === QrKycState.IDENTITY_VERIFICATION_IN_PROGRESS}
