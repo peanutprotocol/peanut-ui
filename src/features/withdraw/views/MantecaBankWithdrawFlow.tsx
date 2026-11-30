@@ -1221,6 +1221,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     const bankSent = isBalanceShort ? addMoney.bankSent : undefined
     // "Withdraw $<balance>" fills the field again from the balance: the field reads its amount only at mount
     const [amountFieldKey, setAmountFieldKey] = useState(0)
+    // one guard for Continue and the "Withdraw $<balance>" tap, so the tap can only lock a price when Continue could
     const continueDisabled =
         !Number(usdAmount) ||
         !!balanceErrorMessage ||
