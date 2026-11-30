@@ -1611,8 +1611,6 @@
             "pleaseLoginToContinue": "Please login to continue",
             "logInToContinue": "please log in to continue",
             "paymentDetailsLoadFailed": "failed to load payment details",
-            "noRequestId": "no request id provided",
-            "requestLoadFailed": "failed to load request. it may not exist or has been deleted.",
             "invalidUrlFormat": "Invalid URL format",
             "usernameArbitrumOnly": "Payments to Peanut usernames can only be made on Arbitrum",
             "userNotFoundTitle": "User not found",
