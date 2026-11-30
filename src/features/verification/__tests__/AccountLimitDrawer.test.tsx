@@ -17,7 +17,7 @@ describe('AccountLimitDrawer', () => {
         const drawer = screen.getByTestId('verification-limit-drawer')
         expect(drawer).toHaveTextContent(copy.myAccountsBody)
         expect(drawer).toHaveTextContent('In your name: USD, EUR, MXN, COP.')
-        expect(drawer).toHaveTextContent('Held for you in our payment partner’s name: GBP.')
+        expect(drawer).toHaveTextContent('Held for you in our provider’s name: GBP.')
         expect(drawer).toHaveTextContent(copy.limitBody)
     })
 

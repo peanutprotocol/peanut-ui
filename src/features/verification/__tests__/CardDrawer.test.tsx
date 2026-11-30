@@ -23,7 +23,7 @@ const render = (word: StatusWord | null) =>
 
 it.each([
     ['under_review', 'The card issuer is reviewing the request. Nothing to do for now.'],
-    ['getting_ready', 'Our payment partner is setting this up. Nothing to do for now.'],
+    ['getting_ready', 'Our provider is setting this up. Nothing to do for now.'],
     ['not_approved', 'The card issuer did not approve this.'],
     ['available', 'Pay in shops and online with the card.'],
 ] as const)('%s: %s', (word, body) => {
