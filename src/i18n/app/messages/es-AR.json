@@ -194,6 +194,9 @@
         },
         "attention": {
             "label": "Próximos pasos"
+        },
+        "verification": {
+            "documentsRefusedBody": "Si creés que es un error, escribile a soporte."
         }
     },
     "appUpdateAttention": {

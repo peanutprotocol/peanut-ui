@@ -298,7 +298,7 @@ describe('ActivationCTAs — an ID check that ended on a final decision', () => 
     it('replaces the checklist with the one card: the documents were not accepted', () => {
         render(<ActivationCTAs onboarding={FAILED} />)
         expect(screen.getByText('The documents were not accepted')).toBeInTheDocument()
-        expect(screen.getByText('The ID check cannot continue.')).toBeInTheDocument()
+        expect(screen.getByText('If you think this is a mistake, message support.')).toBeInTheDocument()
         expect(screen.queryByText('getting-started-checklist')).not.toBeInTheDocument()
     })
 
@@ -324,7 +324,7 @@ describe('ActivationCTAs — an ID check that ended on a final decision', () => 
     it('a cause only support can review is not named', () => {
         mockRejectLabels = ['FORGERY']
         render(<ActivationCTAs onboarding={FAILED} />)
-        expect(screen.getByText('The ID check cannot continue.')).toBeInTheDocument()
+        expect(screen.getByText('If you think this is a mistake, message support.')).toBeInTheDocument()
         expect(screen.queryByText(/forg|altered/i)).toBeNull()
     })
 

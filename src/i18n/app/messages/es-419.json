@@ -368,7 +368,7 @@
             "cardRequest": "Solicitud de tarjeta",
             "proofOfAddressFor": "Necesitamos un comprobante de domicilio para la cuenta en {currency}.",
             "documentsRefusedTitle": "No se aceptaron los documentos",
-            "documentsRefusedBody": "La verificación de identidad no puede continuar.",
+            "documentsRefusedBody": "Si crees que es un error, escríbele a soporte.",
             "selfieRetakeBody": "La verificación de identidad necesita una selfie nueva.",
             "seeDetails": "Ver detalles"
         }

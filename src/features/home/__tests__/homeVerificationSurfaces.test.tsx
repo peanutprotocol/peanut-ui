@@ -112,7 +112,7 @@ describe("the ID check's cards", () => {
         mockIdentity = { status: 'failed', canRetry: false }
         render(<IdentityTaskCard kind="documents_refused" />)
         expect(screen.getByText('The documents were not accepted')).toBeInTheDocument()
-        expect(screen.getByText('The ID check cannot continue.')).toBeInTheDocument()
+        expect(screen.getByText('If you think this is a mistake, message support.')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
         expect(mockOpenSupport).toHaveBeenCalledTimes(1)
     })

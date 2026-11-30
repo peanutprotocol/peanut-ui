@@ -368,7 +368,7 @@
             "cardRequest": "Card request",
             "proofOfAddressFor": "We need a proof of address for the {currency} account.",
             "documentsRefusedTitle": "The documents were not accepted",
-            "documentsRefusedBody": "The ID check cannot continue.",
+            "documentsRefusedBody": "If you think this is a mistake, message support.",
             "selfieRetakeBody": "The ID check needs a new selfie.",
             "seeDetails": "See details"
         }
