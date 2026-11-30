@@ -50,6 +50,7 @@ jest.mock('../verificationDrawerParams', () => ({
     ...jest.requireActual('../verificationDrawerParams'),
     useVerificationDrawer: () => ({ drawer: 'account', subject: mockSubject, open: jest.fn(), close: mockClose }),
 }))
+jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: null }) }))
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 // the closed-row drawer reads half the app; only whether it opens, and with which reason, matters here

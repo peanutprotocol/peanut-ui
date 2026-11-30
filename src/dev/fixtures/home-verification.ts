@@ -8,7 +8,7 @@
 
 import type { FeatureReportEntry, NextAction, SignupIntents } from '@/types/capabilities'
 import type { Fixture } from './types'
-import { eurAccount, responses, usdAccount, type State } from './verification'
+import { DUPLICATE_IDENTITY, eurAccount, responses, usdAccount, type State } from './verification'
 
 const ON: FeatureReportEntry = { state: 'on' }
 const READY: FeatureReportEntry = { state: 'ready' }
@@ -55,6 +55,7 @@ const IDENTITY = {
     review: { status: 'processing' },
     retake: { status: 'action_required', rejectLabels: ['BAD_SELFIE'] },
     refused: { status: 'failed', canRetry: false },
+    duplicate: DUPLICATE_IDENTITY,
 } as const
 
 interface Case {
@@ -173,6 +174,13 @@ const CASES: Record<string, Case> = {
         identity: IDENTITY.refused,
         after: 'the refusal card: "The documents were not accepted", Contact support.',
     },
+    'documents-refused-duplicate': {
+        about: 'The ID is on another Peanut account: the one card says the duplicate message every screen shows.',
+        state: { residence: 'DE', identity: 'failed' },
+        intent: 'bank',
+        identity: IDENTITY.duplicate,
+        after: 'the refusal card with the duplicate message, Contact support.',
+    },
 }
 
 function homeResponses(c: Case, activated: boolean): Record<string, unknown> {
@@ -215,10 +223,9 @@ export const HOME_VERIFICATION_FIXTURES: Record<string, Fixture> = Object.fromEn
                 about: `Home during onboarding, mock "${name}": ${c.about}`,
                 responses: homeResponses(c, false),
                 capture: {
-                    expectSelector:
-                        name === 'documents-refused'
-                            ? '[data-testid="home-attention"]'
-                            : '[data-testid="checklist-verify-identity"], [data-testid="checklist-add-money"]',
+                    expectSelector: name.startsWith('documents-refused')
+                        ? '[data-testid="home-attention"]'
+                        : '[data-testid="checklist-verify-identity"], [data-testid="checklist-add-money"]',
                 },
             },
         ],

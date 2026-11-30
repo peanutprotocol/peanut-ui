@@ -19,7 +19,10 @@ let mockPlan: KycDocumentPlan | null = null
 let mockQuestions: PaperworkVerificationQuestions
 const mockStart = jest.fn()
 const mockOpenSupport = jest.fn()
-jest.mock('@/context/authContext', () => ({ useOptionalAuth: () => ({ user: { user: { userId: 'user-a' } } }) }))
+jest.mock('@/context/authContext', () => ({
+    useOptionalAuth: () => ({ user: { user: { userId: 'user-a' } } }),
+    useAuth: () => ({ user: { user: { userId: 'user-a' } } }),
+}))
 jest.mock('@/app/actions/kyc-workflow', () => ({
     findKycDocumentPlan: async () => mockPlan,
     getKycDocumentStatus: async () => undefined,
@@ -29,7 +32,8 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({ identity: mockIdentity, isTerminalFailure: mockTerminal }),
 }))
 jest.mock('@/context/ModalsContext', () => ({
-    useModalsContext: () => ({ setIsSupportModalOpen: mockOpenSupport }),
+    // the late wait opens the support modal; a refusal opens it prefilled
+    useModalsContext: () => ({ setIsSupportModalOpen: mockOpenSupport, openSupportWithMessage: mockOpenSupport }),
     useModalsContextOptional: () => null,
 }))
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
@@ -212,13 +216,32 @@ describe('VerificationIdCheck', () => {
         expect(screen.getByText('identity status drawer')).toBeInTheDocument()
     })
 
-    it('documents not accepted: the notice and Contact support', () => {
-        mockIdentity = { status: 'failed', canRetry: false }
+    it('documents not accepted: the notice and Contact support, prefilled by the one rule', () => {
+        mockIdentity = { status: 'failed', canRetry: false, rejectLabels: ['FORGERY'] }
         mockTerminal = true
         render()
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('The documents were not accepted.')
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
-        expect(mockOpenSupport).toHaveBeenCalledWith(true)
+        expect(mockOpenSupport.mock.calls[0][0]).toContain('My ID check didn’t go through')
+        expect(mockOpenSupport.mock.calls[0][0]).not.toMatch(/FORGERY/)
+    })
+
+    it('a duplicate ID: the duplicate message, with no restriction, and support prefilled for it', () => {
+        mockIdentity = {
+            status: 'failed',
+            canRetry: false,
+            rejectType: 'FINAL',
+            rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+            reason: { code: 'duplicate_account', userMessage: 'On another account.' },
+        }
+        mockTerminal = true
+        render()
+        expect(screen.getByTestId('verification-id-notice')).toHaveTextContent(
+            'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+        )
+        expect(screen.queryByText(/regulatory|not accepted/i)).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockOpenSupport.mock.calls[0][0]).toContain('my documents are already on another Peanut account')
     })
 
     it('verified: nothing', () => {

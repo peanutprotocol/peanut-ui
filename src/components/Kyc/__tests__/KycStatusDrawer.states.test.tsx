@@ -125,6 +125,42 @@ describe('KycStatusDrawer — a rejected imported identity', () => {
     })
 })
 
+// TASK-25133 item 8: a final rejection reads the one rule, so the drawer says what every other screen says.
+describe('KycStatusDrawer — a final rejection', () => {
+    const failed = (identity: Partial<UseIdentityVerificationResult['identity']>) => {
+        mockIdentity = {
+            status: 'failed',
+            identity: { status: 'failed', canRetry: false, rejectType: 'FINAL', ...identity },
+            isRegionRestricted: false,
+            isTerminalFailure: true,
+            isEmailCollision: false,
+        }
+        render(<KycStatusDrawer isOpen onClose={jest.fn()} />)
+    }
+
+    it('a duplicate filed under regulations too says the duplicate message and prefills that case', () => {
+        failed({
+            rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+            reason: { code: 'duplicate_account', userMessage: 'On another account.' },
+        })
+        expect(
+            screen.getByText(
+                'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            )
+        ).toBeInTheDocument()
+        expect(screen.queryByText(/regulatory|can’t verify you/i)).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
+            expect.stringMatching(/documents are already on another Peanut account[\s\S]*reason: duplicate_account/)
+        )
+    })
+
+    it('the regulations label alone keeps its message', () => {
+        failed({ rejectLabels: ['REGULATIONS_VIOLATIONS'] })
+        expect(screen.getByText(/We can’t verify you for Peanut right now/)).toBeInTheDocument()
+    })
+})
+
 // api#1776: an approval with no identity document on file reads action_required.
 // The start route answers "already approved" for it and opens nothing, so the
 // button must restart the identity check.

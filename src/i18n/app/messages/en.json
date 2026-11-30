@@ -3803,7 +3803,7 @@
                 "description": "We couldn’t finish the check just now. Try again in a little while."
             },
             "other_account": {
-                "description": "This ID is already linked to another Peanut account. Log in to that account, or message support and we’ll help you sort it out.",
+                "description": "This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.",
                 "cta": "Log in to another account",
                 "supportMessage": "Hi! My ID check says my documents are already on another Peanut account. Can you help me sort it out?"
             },
@@ -4218,7 +4218,6 @@
             "failed": {
                 "title": "We need another look at your ID",
                 "terminalTitle": "We couldn’t verify your ID",
-                "duplicateDescription": "This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.",
                 "cta": "Go to Home",
                 "retry": "Try again"
             },

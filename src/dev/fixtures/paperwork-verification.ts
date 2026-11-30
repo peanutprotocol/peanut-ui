@@ -5,6 +5,7 @@
 
 import type { Fixture } from './types'
 import type { FeatureReportEntry } from '@/types/capabilities'
+import { DUPLICATE_IDENTITY } from './verification'
 
 // A slice of the 858 Peanut job codes (one list for Rain and Bridge): enough to search and to show the popular list.
 const OCCUPATIONS = [
@@ -481,17 +482,7 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         about: 'A final rejection because the ID is on another Peanut account: one account per person, with support for a lost account.',
         responses: {
             ...asking('US', answered(US_STEPS)),
-            'GET /users/me': {
-                identityVerification: {
-                    oneShot: true,
-                    status: 'failed',
-                    canRetry: false,
-                    rejectType: 'FINAL',
-                    // Sumsub files most duplicates under its umbrella label too
-                    rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
-                    reason: { code: 'duplicate_account' },
-                },
-            },
+            'GET /users/me': { identityVerification: { oneShot: true, ...DUPLICATE_IDENTITY } },
             'GET /users/kyc/profile': profile('REJECTED'),
         },
     },

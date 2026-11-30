@@ -35,14 +35,23 @@ const SUPPORT = (code: string, messageKey = 'kyc.rejectActions.contact_support.s
     code,
 })
 
-/** The action a set of labels calls for: the most severe one any label maps to. */
+/**
+ * The labels that decide a rejection. Sumsub files most duplicates under REGULATIONS_VIOLATIONS too: that umbrella
+ * label adds nothing, and its "not available" hid that another account holds the ID (TASK-25133 smoke test).
+ */
+function decidingLabels(rejectLabels: readonly string[]): RejectLabelDisplayCode[] {
+    const codes = [...new Set(rejectLabels.map(rejectLabelCode))]
+    return codes.includes('DUPLICATE') ? codes.filter((code) => code !== 'REGULATIONS_VIOLATIONS') : codes
+}
+
+/** The action a set of labels calls for: the most severe one any deciding label maps to. */
 export function rejectActionOf(labels: readonly string[]): RejectAction | null {
-    const actions = new Set(labels.map((label) => REJECT_LABEL_ACTIONS[rejectLabelCode(label)]))
+    const actions = new Set(decidingLabels(labels).map((label) => REJECT_LABEL_ACTIONS[label]))
     return REJECT_ACTION_SEVERITY.find((action) => actions.has(action)) ?? null
 }
 
 /**
- * How a rejected identity is explained and what it is offered, the same on
+ * How a rejected identity is explained and what it is offered: the one rule, the same on
  * every surface. A retry is offered only while `retryable`: a final decision
  * on a retry-type label goes to support. Causes only a person can review are
  * never named, so their labels are not listed.
@@ -56,7 +65,7 @@ export function identityRejection({
     reason?: Partial<CapabilityReason> | null
     retryable: boolean
 }): IdentityRejection {
-    const labels = [...new Set((rejectLabels ?? []).map(rejectLabelCode))]
+    const labels = decidingLabels(rejectLabels ?? [])
     const known = labels.filter((label) => label !== FALLBACK_REJECT_LABEL_CODE)
 
     if (reason?.code === IDENTITY_REGION_RESTRICTED_CODE)
@@ -142,26 +151,11 @@ export function identityRejection({
 }
 
 /**
- * A decided rejection as the ID check's final screen explains it. Sumsub's DUPLICATE (this person already has a
- * Peanut account) often comes with REGULATIONS_VIOLATIONS, its umbrella label, which alone reads "not available"
- * and hid the duplicate (TASK-25133 smoke test). On a duplicate that label is dropped, and the line says one
- * account per person. The other surfaces keep `identityRejection`.
+ * The line a short refusal surface shows (a Home card, the Verification screen's notice, a locked row's drawer):
+ * a duplicate's own message, which every screen repeats, or the surface's own line for any other decision.
  */
-export function finalScreenRejection({
-    rejectLabels,
-    reason,
-}: {
-    rejectLabels?: readonly string[] | null
-    reason?: Partial<CapabilityReason> | null
-}): IdentityRejection {
-    if (rejectLabels?.some((label) => rejectLabelCode(label) === 'DUPLICATE')) {
-        const labels = rejectLabels.filter((label) => label !== 'REGULATIONS_VIOLATIONS')
-        const duplicate = identityRejection({ rejectLabels: labels, reason, retryable: false })
-        if (duplicate.action === 'other_account')
-            return { ...duplicate, descriptionKey: 'kyc.paperworkVerification.failed.duplicateDescription' }
-    }
-    return identityRejection({ rejectLabels, reason, retryable: false })
-}
+export const refusalLineKey = (rejection: IdentityRejection, ownKey: string): string =>
+    rejection.action === 'other_account' ? rejection.descriptionKey : ownKey
 
 /** A failed identity read off the profile: final unless the API says a new attempt can pass. */
 export function profileIdentityRejection(identity: IdentityVerification): IdentityRejection {

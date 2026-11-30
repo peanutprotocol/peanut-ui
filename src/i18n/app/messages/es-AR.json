@@ -1753,7 +1753,7 @@
                 "description": "No pudimos terminar la verificación ahora. Intentalo de nuevo en un rato."
             },
             "other_account": {
-                "description": "Este documento ya está vinculado a otra cuenta de Peanut. Iniciá sesión en esa cuenta o escribile a soporte y te ayudamos a resolverlo."
+                "description": "Este documento está en otra cuenta de Peanut, y cada persona puede tener una. Iniciá sesión en ella. Si perdiste el acceso, escribile a soporte."
             },
             "contact_support": {
                 "description": "No pudimos terminar tu verificación en la app. Escribile a soporte y lo revisamos.",
@@ -1884,9 +1884,6 @@
                 "unavailable": "No podemos mostrar los documentos ahora. Intentá más tarde.",
                 "frozenChoice": "Continuá con el documento que elegiste.",
                 "frozenDocument": "Continuá con el documento que elegiste: {document} de {country}."
-            },
-            "failed": {
-                "duplicateDescription": "Este documento está en otra cuenta de Peanut, y cada persona puede tener una. Iniciá sesión en ella. Si perdiste el acceso, escribile a soporte."
             },
             "poa": {
                 "title": "Agregá un comprobante de domicilio"

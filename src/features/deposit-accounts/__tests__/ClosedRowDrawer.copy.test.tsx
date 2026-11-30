@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { FIXTURES } from '@/dev/fixtures/registry'
 import type { IUserProfile } from '@/interfaces/interfaces'
+import type { IdentityVerification } from '@/types/capabilities'
 import { loadMessages } from '@/i18n/app/messages'
 import type { AppLocale } from '@/i18n/app/config'
 import { ClosedRowDrawer } from '../components/ClosedRowDrawer'
@@ -10,8 +11,10 @@ import { buildBankRows } from '@/utils/unlock-payments.utils'
 
 let mockResidence: IUserProfile['residence']
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { residence: mockResidence } }) }))
-jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
-jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({ identity: undefined }) }))
+const mockOpenSupport = jest.fn()
+jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: mockOpenSupport }) }))
+let mockIdentity: IdentityVerification | undefined
+jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({ identity: mockIdentity }) }))
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => ({ banking: false, card: false }),
 }))
@@ -22,6 +25,8 @@ const fixtureProfile = FIXTURES['profile-accounts-card-state-blocked'].responses
 
 beforeEach(() => {
     mockResidence = fixtureProfile.residence
+    mockIdentity = undefined
+    mockOpenSupport.mockClear()
 })
 
 it.each<AppLocale>(['en', 'es-419', 'es-AR', 'pt-BR'])(
@@ -110,4 +115,45 @@ it('names only the refused account when Bridge does not offer it in the region',
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent(messages.depositAccounts.list.regionUnavailableBody.replace('{currency}', 'EUR'))
     expect(dialog).not.toHaveTextContent(messages.profile.unlockPayments.bankOnlyNotAvailableNote)
+})
+
+// TASK-25133 item 8: a row the ID refusal closed says what every other screen says for that refusal
+describe('a row closed by a final ID rejection', () => {
+    const open = async (identity: IdentityVerification) => {
+        mockIdentity = identity
+        const messages = await loadMessages('en')
+        render(
+            <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+                <ClosedRowDrawer
+                    closed={{ kind: 'identity-rejected' }}
+                    onClose={() => {}}
+                    onChangeResidence={() => {}}
+                />
+            </NextIntlClientProvider>
+        )
+        return screen.findByRole('dialog')
+    }
+
+    it('a duplicate filed under regulations too says the duplicate message and prefills that case', async () => {
+        const dialog = await open({
+            status: 'failed',
+            canRetry: false,
+            rejectType: 'FINAL',
+            rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+            reason: { code: 'duplicate_account', userMessage: 'On another account.' },
+        })
+        expect(dialog).toHaveTextContent(
+            'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+        )
+        expect(dialog).not.toHaveTextContent(/can’t verify you/)
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        // support opens once the drawer has closed
+        await waitFor(() => expect(mockOpenSupport).toHaveBeenCalledTimes(1))
+        expect(mockOpenSupport.mock.calls[0][0]).toContain('my documents are already on another Peanut account')
+    })
+
+    it('the regulations label alone keeps its message', async () => {
+        const dialog = await open({ status: 'failed', canRetry: false, rejectLabels: ['REGULATIONS_VIOLATIONS'] })
+        expect(dialog).toHaveTextContent('We can’t verify you for Peanut right now')
+    })
 })

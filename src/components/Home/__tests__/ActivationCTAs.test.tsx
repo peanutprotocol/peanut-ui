@@ -312,6 +312,23 @@ describe('ActivationCTAs — an ID check that ended on a final decision', () => 
         expect(mockInitiateKyc).not.toHaveBeenCalled()
     })
 
+    it('a duplicate filed under regulations too says the duplicate message, as every screen does', () => {
+        mockRejectLabels = ['DUPLICATE', 'REGULATIONS_VIOLATIONS']
+        mockIdentityReason = { code: 'duplicate_account', userMessage: 'On another account.' }
+        render(<ActivationCTAs onboarding={FAILED} />)
+        expect(screen.getByText('The documents were not accepted')).toBeInTheDocument()
+        expect(
+            screen.getByText(
+                'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            )
+        ).toBeInTheDocument()
+        expect(screen.queryByText('If you think this is a mistake, message support.')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockOpenSupport).toHaveBeenCalledWith(
+            expect.stringMatching(/documents are already on another Peanut account[\s\S]*reason: duplicate_account/)
+        )
+    })
+
     it('a duplicate prefills that case for support', () => {
         mockRejectLabels = ['DUPLICATE']
         render(<ActivationCTAs onboarding={FAILED} />)

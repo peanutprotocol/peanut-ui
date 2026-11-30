@@ -3803,7 +3803,7 @@
                 "description": "No pudimos terminar la verificación ahora. Inténtalo de nuevo en un rato."
             },
             "other_account": {
-                "description": "Este documento ya está vinculado a otra cuenta de Peanut. Inicia sesión en esa cuenta o escríbele a soporte y te ayudamos a resolverlo.",
+                "description": "Este documento está en otra cuenta de Peanut, y cada persona puede tener una. Inicia sesión en ella. Si perdiste el acceso, escríbele a soporte.",
                 "cta": "Iniciar sesión en otra cuenta",
                 "supportMessage": "¡Hola! Mi verificación dice que mis documentos ya están en otra cuenta de Peanut. ¿Me ayudan a resolverlo?"
             },
@@ -4218,7 +4218,6 @@
             "failed": {
                 "title": "Necesitamos revisar tu documento otra vez",
                 "terminalTitle": "No pudimos verificar tu documento",
-                "duplicateDescription": "Este documento está en otra cuenta de Peanut, y cada persona puede tener una. Inicia sesión en ella. Si perdiste el acceso, escríbele a soporte.",
                 "cta": "Ir al inicio",
                 "retry": "Intentar de nuevo"
             },

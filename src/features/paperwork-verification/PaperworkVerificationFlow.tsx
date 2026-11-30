@@ -13,12 +13,7 @@ import { useModalsContextOptional } from '@/context/ModalsContext'
 import { RETRY_ACTIONS } from '@/constants/sumsub-reject-actions.consts'
 import { isTerminalRejection } from '@/constants/sumsub-reject-labels.consts'
 import type { IdentityVerification } from '@/types/capabilities'
-import {
-    finalScreenRejection,
-    identityRejection,
-    rejectionSupportMessage,
-    type IdentityRejection,
-} from '@/utils/identity-rejection.utils'
+import { identityRejection, rejectionSupportMessage, type IdentityRejection } from '@/utils/identity-rejection.utils'
 import { useFlowStepper } from '@/hooks/useFlowStepper'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useSessionFence } from '@/hooks/useSessionFence'
@@ -241,7 +236,7 @@ function DecidedRejection({ status, onHome }: { status?: SumsubKycStatus; onHome
     const { user } = useAuth()
     const identity = user?.identityVerification
     const rejection = useMemo(
-        () => finalScreenRejection({ rejectLabels: identity?.rejectLabels, reason: identity?.reason }),
+        () => identityRejection({ rejectLabels: identity?.rejectLabels, reason: identity?.reason, retryable: false }),
         [identity?.rejectLabels, identity?.reason]
     )
     const exits = useRejectionExits(rejection)
@@ -711,10 +706,15 @@ function PaperworkVerificationSteps({
         (candidate
             ? status === 'ACTION_REQUIRED'
             : RETRYABLE_STATUSES.has(status) && identityVerification?.rejectType !== 'FINAL')
-    const rejection = useMemo(() => {
-        const read = { rejectLabels: identityVerification?.rejectLabels, reason: identityVerification?.reason }
-        return retryable ? identityRejection({ ...read, retryable }) : finalScreenRejection(read)
-    }, [identityVerification?.rejectLabels, identityVerification?.reason, retryable])
+    const rejection = useMemo(
+        () =>
+            identityRejection({
+                rejectLabels: identityVerification?.rejectLabels,
+                reason: identityVerification?.reason,
+                retryable,
+            }),
+        [identityVerification?.rejectLabels, identityVerification?.reason, retryable]
+    )
     const rejectionExits = useRejectionExits(rejection)
     const fetchUserRef = useRef(fetchUser)
     fetchUserRef.current = fetchUser

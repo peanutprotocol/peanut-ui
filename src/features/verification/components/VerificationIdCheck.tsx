@@ -7,10 +7,12 @@ import Card from '@/components/Global/Card'
 import { KycStatusDrawer } from '@/components/Kyc/KycStatusDrawer'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { StepTimeline, type StepTimelineRow } from '@/features/paperwork-verification/components/StepTimeline'
 import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { ID_CHECK_STEPS, idCheckStage, nextIdCheckStep } from '../idCheckStage'
@@ -29,6 +31,7 @@ export function VerificationIdCheck() {
     const stage = idCheckStage(identity, isTerminalFailure)
     const progress = useIdCheckProgress(stage === 'not_started' || stage === 'part_way')
     const { setIsSupportModalOpen } = useModalsContext()
+    const refusal = useIdentityRefusal()
     const kycFlow = useMultiPhaseKycFlow({})
     const identityCheck = useIdentityCheckStart(kycFlow, { source: 'payment_methods' })
     const [statusOpen, setStatusOpen] = useState(false)
@@ -81,9 +84,9 @@ export function VerificationIdCheck() {
                     <Callout
                         priority="error"
                         data-testid="verification-id-notice"
-                        ctas={[{ label: tRoot('common.contactSupport'), onClick: () => setIsSupportModalOpen(true) }]}
+                        ctas={[{ label: tRoot('common.contactSupport'), onClick: refusal.contactSupport }]}
                     >
-                        {t('notAccepted')}
+                        {tRoot(refusalLineKey(refusal.rejection, 'verification.screen.notAccepted') as never)}
                     </Callout>
                 )
             case 'not_started':

@@ -38,6 +38,7 @@ jest.mock('../verificationDrawerParams', () => ({
     ...jest.requireActual('../verificationDrawerParams'),
     useVerificationDrawer: () => ({ drawer: mockDrawer, subject: 'bank', open: jest.fn(), close: mockClose }),
 }))
+jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: null }) }))
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 // the closed-row drawer reads half the app and plays no part here

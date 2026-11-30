@@ -91,8 +91,25 @@ export interface State {
     pixPaused?: boolean
 }
 
+/** A final rejection because the ID is on another Peanut account; Sumsub files most of them under its umbrella label too. */
+export const DUPLICATE_IDENTITY = {
+    status: 'failed',
+    canRetry: false,
+    rejectType: 'FINAL',
+    rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+    reason: { code: 'duplicate_account' },
+}
+
 /** The ID check as the mock's cases have it; a retake comes after approved documents. */
-type Identity = 'verified' | 'not_started' | 'part_way' | 'processing' | 'processing_late' | 'retake' | 'failed'
+type Identity =
+    | 'verified'
+    | 'not_started'
+    | 'part_way'
+    | 'processing'
+    | 'processing_late'
+    | 'retake'
+    | 'failed'
+    | 'duplicate'
 const IDENTITY: Record<Identity, Record<string, unknown>> = {
     verified: { status: 'verified' },
     not_started: { status: 'not_started' },
@@ -101,6 +118,7 @@ const IDENTITY: Record<Identity, Record<string, unknown>> = {
     processing_late: { status: 'processing', reviewPending: true, submittedAt: LONG_AGO },
     retake: { status: 'action_required', rejectLabels: ['SELFIE_MISMATCH'], rejectType: 'RETRY' },
     failed: { status: 'failed', canRetry: false },
+    duplicate: DUPLICATE_IDENTITY,
 }
 
 /** The mock's three people. Invented: no name, address or document here is real. */
@@ -271,6 +289,11 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'accounts',
         'Mock "Documents not accepted": nothing can be set up; support is the one step.',
         { residence: 'DE', identity: 'failed' }
+    ),
+    'verification-accounts-documents-refused-duplicate': fixture(
+        'accounts',
+        'The ID is on another Peanut account: the duplicate message every screen shows, and support.',
+        { residence: 'DE', identity: 'duplicate' }
     ),
     'verification-account-getting-ready': fixture(
         'account',
@@ -563,5 +586,9 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
             residence: 'DE',
             identity: 'failed',
         }
+    ),
+    'verification-documents-refused-duplicate': screen(
+        'The ID is on another Peanut account: the notice says the duplicate message every screen shows, with Contact support.',
+        { residence: 'DE', identity: 'duplicate' }
     ),
 }

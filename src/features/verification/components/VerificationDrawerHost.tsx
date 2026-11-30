@@ -6,6 +6,7 @@ import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import { useAccountStep } from '@/features/home/useAccountStep'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
 import {
@@ -24,6 +25,7 @@ import { useVerification } from '@/hooks/useVerification'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import type { ProviderId } from '@/types/provider.types'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { providerIdFor } from '@/utils/provider.utils'
 import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { useTranslations } from 'next-intl'
@@ -80,6 +82,7 @@ function VerificationDrawers() {
     const { openSupportWithMessage } = useModalsContext()
     const { capabilities } = useCapabilities()
     const { isTerminalFailure } = useIdentityVerification()
+    const refusal = useIdentityRefusal()
     const { identityVerified: isVerified } = useVerification()
     const residenceIso2s = useResidenceIso2s()
     const { model: accountsModel, deposit } = useAccountsDrawerModel(drawer === 'accounts' || drawer === 'account')
@@ -126,8 +129,15 @@ function VerificationDrawers() {
             open
             onClose={close}
             title={lockedTitle(what)}
-            documentsRefused={isTerminalFailure}
-            onContactSupport={() => support('documents not accepted')}
+            refusedLine={
+                isTerminalFailure
+                    ? tRoot(refusalLineKey(refusal.rejection, 'verification.drawers.afterIdRefused') as never)
+                    : undefined
+            }
+            onContactSupport={() => {
+                close()
+                refusal.contactSupport()
+            }}
             idCheck={idCheck.gate}
             // the start navigates: it waits for the drawer's own URL write, as `go` does
             onIdCheck={() => void close().then(idCheck.open)}

@@ -1348,8 +1348,6 @@
         "kyc.rejectActions.check_details.description": "No capture state shows this copy yet",
         "kyc.rejectActions.contact_support.supportMessage": "No capture state shows this copy yet",
         "kyc.rejectActions.not_available.description": "No capture state shows this copy yet",
-        "kyc.rejectActions.other_account.cta": "No capture state shows this copy yet",
-        "kyc.rejectActions.other_account.description": "No capture state shows this copy yet",
         "kyc.rejectActions.other_account.supportMessage": "No capture state shows this copy yet",
         "kyc.rejectActions.retry_document.description": "No capture state shows this copy yet",
         "kyc.rejectActions.retry_selfie.description": "No capture state shows this copy yet",

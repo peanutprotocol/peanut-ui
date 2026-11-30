@@ -116,6 +116,25 @@ describe("the ID check's cards", () => {
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
         expect(mockOpenSupport).toHaveBeenCalledTimes(1)
     })
+
+    it('a duplicate ID says the duplicate message, as every screen does, and prefills that case', () => {
+        mockIdentity = {
+            status: 'failed',
+            canRetry: false,
+            rejectType: 'FINAL',
+            rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+            reason: { code: 'duplicate_account', userMessage: 'On another account.' },
+        }
+        render(<IdentityTaskCard kind="documents_refused" />)
+        expect(
+            screen.getByText(
+                'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            )
+        ).toBeInTheDocument()
+        expect(screen.queryByText('If you think this is a mistake, message support.')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockOpenSupport.mock.calls[0][0]).toContain('my documents are already on another Peanut account')
+    })
 })
 
 describe('the Activity row', () => {
