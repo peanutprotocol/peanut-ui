@@ -4958,7 +4958,6 @@
         "loginIncomplete": "Login didn’t complete. Please try again.",
         "rateUnavailable": "Exchange rates are temporarily unavailable. Please try again in a moment.",
         "transferTemporarilyUnavailable": "Transfers are temporarily unavailable. Please check Activity before trying again.",
-        "depositStatusUnknown": "We couldn't confirm your deposit order. Check Activity before trying again. If the status is unclear, contact support.",
         "userOpReverted": "This payment could not be completed. Please try again.",
         "passkeyAssociationUnavailable": "Passkey verification is temporarily unavailable. Wait a few seconds and try again.",
         "passkeyAssociationMismatch": "Passkeys aren’t available in this app right now. Update Peanut, or contact support if this continues.",

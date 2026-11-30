@@ -942,13 +942,13 @@ describe('a 200 answer that is not a deposit order', () => {
         expect(lastInputStepProps!.error).toBeFalsy()
     })
 
-    test('with no open order, says the status is unknown and points to Activity', async () => {
+    test('with no open order, says the order did not go through and offers support', async () => {
         mockGetOpenDeposit.mockResolvedValue({ data: null })
         render(<MantecaAddMoney />)
 
         await act(() => lastInputStepProps!.onSubmit())
 
-        expect(lastInputStepProps!.error).toBe(en.errors.depositStatusUnknown)
+        expect(lastInputStepProps!.error).toBe(en.addMoney.manteca.orderFailedDescription)
         expect(mockDeposit).toHaveBeenCalledTimes(1)
         expect(mockSetQueryState).not.toHaveBeenCalledWith({ step: 'depositDetails' })
     })
@@ -972,7 +972,7 @@ describe('a 200 answer that is not a deposit order', () => {
             await act(() => lastInputStepProps!.onSubmit())
 
             expect(mockDeposit).not.toHaveBeenCalled()
-            expect(lastInputStepProps!.error).toBe(en.errors.depositStatusUnknown)
+            expect(lastInputStepProps!.error).toBe(en.addMoney.manteca.orderFailedDescription)
         })
 
         test('shows the open order the second lookup finds', async () => {

@@ -324,7 +324,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                         country: selectedCountryPath,
                         error_message: 'open_order_unknown',
                     })
-                    setError(tErrors('depositStatusUnknown'))
+                    setError(t('manteca.orderFailedDescription'))
                     return
                 }
             }
@@ -365,7 +365,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                     country: selectedCountryPath,
                     error_message: 'order_status_unknown',
                 })
-                setError(tErrors('depositStatusUnknown'))
+                setError(t('manteca.orderFailedDescription'))
                 return
             }
             const code = wireErrorCode(error)

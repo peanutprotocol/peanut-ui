@@ -4958,7 +4958,6 @@
         "loginIncomplete": "O login não foi concluído. Tente novamente.",
         "rateUnavailable": "As taxas de câmbio estão indisponíveis no momento. Tente de novo em instantes.",
         "transferTemporarilyUnavailable": "As transferências estão temporariamente indisponíveis. Confira sua atividade antes de tentar novamente.",
-        "depositStatusUnknown": "Não foi possível confirmar seu pedido de depósito. Confira sua atividade antes de tentar novamente. Se o status não estiver claro, entre em contato com o suporte.",
         "userOpReverted": "Não foi possível concluir o pagamento. Tente novamente.",
         "passkeyAssociationUnavailable": "A verificação com passkey está indisponível no momento. Aguarde alguns segundos e tente de novo.",
         "passkeyAssociationMismatch": "As passkeys estão indisponíveis neste app no momento. Atualize o Peanut ou fale com o suporte se o problema continuar.",
