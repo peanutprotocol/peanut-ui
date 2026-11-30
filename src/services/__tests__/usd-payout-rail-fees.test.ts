@@ -34,6 +34,10 @@ describe('parseUsdPayoutRailFees (PEANUT-UI-V2F)', () => {
         ['a rail without a name', { ...TABLE, rails: [{ feeUsd: '20.00' }] }],
         ['a rail that is not an object', { ...TABLE, rails: ['wire'] }],
         ['a numeric minimum', { ...TABLE, minimumAfterFeeUsd: 1 }],
+        ['a fee that is not an amount', { ...TABLE, rails: [{ rail: 'wire', feeUsd: 'invalid' }] }],
+        ['a negative fee', { ...TABLE, rails: [{ rail: 'wire', feeUsd: '-20.00' }] }],
+        ['an empty fee', { ...TABLE, rails: [{ rail: 'wire', feeUsd: '' }] }],
+        ['a minimum that is not an amount', { ...TABLE, minimumAfterFeeUsd: 'NaN' }],
         ['another currency', { ...TABLE, currency: 'EUR' }],
     ])('rejects %s', (_, body) => {
         expect(parseUsdPayoutRailFees(body)).toBeNull()

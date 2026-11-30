@@ -7,6 +7,9 @@ const KNOWN_RAILS: Record<UsdPayoutRail, true> = { ach: true, ach_same_day: true
 
 const isKnownRail = (rail: string): rail is UsdPayoutRail => Object.hasOwn(KNOWN_RAILS, rail)
 
+// A non-negative decimal: `Number()` of anything else is NaN, which shows a wire as free and unblocked.
+const isUsdAmount = (value: unknown): value is string => typeof value === 'string' && /^\d+(\.\d+)?$/.test(value)
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -20,11 +23,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * then still offers the rails the app can show.
  */
 export function parseUsdPayoutRailFees(value: unknown): UsdPayoutRailFees | null {
-    if (!isRecord(value) || value.currency !== 'USD' || typeof value.minimumAfterFeeUsd !== 'string') return null
+    if (!isRecord(value) || value.currency !== 'USD' || !isUsdAmount(value.minimumAfterFeeUsd)) return null
     if (!Array.isArray(value.rails)) return null
     const rails: UsdPayoutRailFees['rails'] = []
     for (const entry of value.rails) {
-        if (!isRecord(entry) || typeof entry.rail !== 'string' || typeof entry.feeUsd !== 'string') return null
+        if (!isRecord(entry) || typeof entry.rail !== 'string' || !isUsdAmount(entry.feeUsd)) return null
         if (isKnownRail(entry.rail)) rails.push({ rail: entry.rail, feeUsd: entry.feeUsd })
     }
     return { currency: 'USD', minimumAfterFeeUsd: value.minimumAfterFeeUsd, rails }
