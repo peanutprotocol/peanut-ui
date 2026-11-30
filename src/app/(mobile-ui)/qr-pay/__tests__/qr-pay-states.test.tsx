@@ -152,7 +152,11 @@ jest.mock('@/assets/icons', () => ({
 const mockUseCapabilities = jest.fn()
 let mockIsRegionRestricted = false
 jest.mock('@/hooks/useIdentityVerification', () => ({
-    useIdentityVerification: () => ({ isRegionRestricted: mockIsRegionRestricted }),
+    useIdentityVerification: () => ({
+        isRegionRestricted: mockIsRegionRestricted,
+        identity: { status: 'not_started' },
+        isTerminalFailure: false,
+    }),
 }))
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => mockUseCapabilities(),

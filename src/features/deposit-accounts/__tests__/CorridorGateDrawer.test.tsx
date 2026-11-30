@@ -517,7 +517,8 @@ describe('the verify gate by where the ID check stands', () => {
     })
 
     it('leaves a verified user’s other gates alone', () => {
-        renderFlow({ ...flowProps({ gate: { kind: 'pending' }, withTerms: false }), idCheck: 'resume' as const })
+        const props = { ...flowProps({ gate: { kind: 'pending' }, withTerms: false }), idCheck: 'resume' as const }
+        renderFlow(props)
         expect(screen.queryByTestId('corridor-gate-resume-id')).not.toBeInTheDocument()
     })
 })

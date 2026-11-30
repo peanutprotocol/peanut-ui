@@ -20,8 +20,6 @@ const TITLES = {
     none: 'gate.waitTitle',
     verify: 'gate.verifyTitle',
     'resume-id': 'gate.verifyTitle',
-    // the app's ID-check words, not this namespace's: see `idInReview` below
-    'id-in-review': null,
     'account-limit': 'gate.limitTitle',
     'pending-review': 'gate.reviewTitle',
     'finish-review': 'gate.finishReviewTitle',
@@ -185,16 +183,18 @@ export function CorridorGateDrawer({
                   ? tIdentity(reasonKey)
                   : notice.message) ??
             (topUpLeads ? t('gate.limitBodyTopUp') : bodyKey ? t(bodyKey, { currency: rail.currency }) : undefined))
-    const title = idInReview
-        ? tRoot('home.gettingStarted.documentsInReview')
-        : notice.action === 'residence-restricted'
-          ? notice.ukResidence
-              ? tKyc('initiate.titleRegionUnavailable')
-              : t('gate.blockedTitle', { currency: rail.currency })
-          : t(refusalTitleKey(notice.reasonCode) ?? TITLES[notice.action], {
-                count: slotsHeld,
-                currency: rail.currency,
-            })
+    // the app's ID-check words, not this namespace's
+    const title =
+        notice.action === 'id-in-review'
+            ? tRoot('home.gettingStarted.documentsInReview')
+            : notice.action === 'residence-restricted'
+              ? notice.ukResidence
+                  ? tKyc('initiate.titleRegionUnavailable')
+                  : t('gate.blockedTitle', { currency: rail.currency })
+              : t(refusalTitleKey(notice.reasonCode) ?? TITLES[notice.action], {
+                    count: slotsHeld,
+                    currency: rail.currency,
+                })
     const labelKey = notice.action === 'residence-restricted' ? null : LABELS[notice.action]
     const label =
         notice.reasonCode === 'invalid_bank_postal_code' && rail.provider === 'bridge'
