@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@/components/0_Bruddle/Button'
-import { Callout } from '@/components/0_Bruddle/Callout'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
@@ -13,8 +13,8 @@ import { waitIsLate } from '../waitIsLate'
  * What a user taps before the ID check (spec 5.2): it opens after the check. After a final refusal
  * of the documents nothing opens, and support is the one step. Its one button starts the ID check, or
  * continues one left part way or sent back for a retake or a fix; while the sent check is in review it
- * says so (TASK-25514), and a week after the documents were sent it carries the Verification screen's late
- * notice, whose link asks support to chase it.
+ * says so (TASK-25514); a week after the documents were sent it says the review is late and links to support,
+ * as the account drawers do.
  */
 export function AfterIdCheckDrawer({
     open,
@@ -42,12 +42,13 @@ export function AfterIdCheckDrawer({
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
     const late = !documentsRefused && idCheck === 'wait' && waitIsLate(submittedAt)
-    // a late review drops "Nothing to do for now": the notice below says it is late
     const description = documentsRefused
         ? t('afterIdRefused')
-        : idCheck === 'wait' && !late
-          ? tRoot('verification.screen.inReview')
-          : t('afterIdCheck')
+        : late
+          ? `${tRoot('home.gettingStarted.documentsInReview')}. ${tRoot('verification.late.body')}`
+          : idCheck === 'wait'
+            ? tRoot('verification.screen.inReview')
+            : t('afterIdCheck')
     const idCheckLabel =
         idCheck === 'start'
             ? tRoot('home.gettingStarted.verifyIdentity')
@@ -64,15 +65,7 @@ export function AfterIdCheckDrawer({
                     <IconBubble icon="user-id" color="yellow" />
                     <TitleBlock align="center" title={title} description={description} />
                     {late && (
-                        <Callout
-                            priority="info"
-                            className="w-full text-left"
-                            data-testid="verification-after-id-late"
-                            title={tRoot('verification.late.idCheck')}
-                            ctas={[{ label: tRoot('verification.late.messageUs'), onClick: onContactSupport }]}
-                        >
-                            {tRoot('verification.late.body')}
-                        </Callout>
+                        <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
                     )}
                     {documentsRefused ? (
                         <Button variant="primary" className="w-full" onClick={onContactSupport}>
