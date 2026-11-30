@@ -240,7 +240,7 @@ describe('Rates & Fees tabs and sub-views', () => {
         expect(screen.getByText('€0')).toBeInTheDocument()
         expect(screen.getByText('R$ 0.75')).toBeInTheDocument()
         expect(screen.getByText('0%')).toBeInTheDocument()
-        expect(screen.getByText('USDC / USDT deposits')).toBeInTheDocument()
+        expect(screen.queryByText('USDC / USDT deposits')).not.toBeInTheDocument()
         expect(screen.getByText('Shown in quote')).toBeInTheDocument()
         expect(screen.getByText('$0.50 + 0.07%')).toBeInTheDocument()
     })
