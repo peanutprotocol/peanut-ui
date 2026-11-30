@@ -78,4 +78,20 @@ describe('rates-fees.utils', () => {
             railHint: undefined,
         })
     })
+
+    it("reads the schedule's 'deposit' rows for adding money, and never for withdrawing", () => {
+        const schedule = {
+            ...FALLBACK_FEE_SCHEDULE,
+            bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+                row.id === 'usd-deposit' ? { ...row, flatFee: '1.50', payer: 'provider' as const } : row
+            ),
+        }
+        expect(getActiveFlatFeeForCurrency(schedule, 'USD', 'add', 'US')).toEqual({
+            amount: 1.5,
+            currency: 'USD',
+            payer: 'provider',
+            railHint: undefined,
+        })
+        expect(getActiveFlatFeeForCurrency(schedule, 'USD', 'withdraw', 'US')?.railHint).toBe('wire')
+    })
 })

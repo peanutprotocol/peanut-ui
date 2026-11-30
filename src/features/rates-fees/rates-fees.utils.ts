@@ -234,9 +234,11 @@ export function getActiveFlatFeeForCurrency(
     userCountryCode?: string | null
 ): { amount: number; currency: string; payer: 'peanut' | 'provider'; railHint?: string } | null {
     const isBrResident = userCountryCode?.trim().toUpperCase() === 'BR'
+    // the schedule names adding money 'deposit'
+    const rowDirection = direction === 'add' ? 'deposit' : 'withdraw'
     for (const row of schedule.bankTransfers) {
         if (row.currency !== currency) continue
-        if (row.direction !== 'both' && row.direction !== direction) continue
+        if (row.direction !== 'both' && row.direction !== rowDirection) continue
         if (row.residency === 'BR' && !isBrResident) continue
         const amount = Number(row.flatFee)
         if (Number.isFinite(amount) && amount > 0) {
