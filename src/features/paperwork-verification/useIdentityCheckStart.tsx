@@ -10,6 +10,7 @@ import { usePaperworkVerificationStart } from '@/features/paperwork-verification
 import type { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import { buildContactSupportMessage } from '@/utils/contact-support.utils'
+import { withReturnTo } from '@/utils/return-to.utils'
 import { markVerifySource, type VerifySource } from './verifySource'
 
 /**
@@ -24,6 +25,7 @@ export function useIdentityCheckStart(
         replace = false,
         onClose,
         source = 'home',
+        returnTo,
     }: {
         /** /verify takes the caller's place (sign-up): Back from it must not reopen the caller */
         replace?: boolean
@@ -31,6 +33,8 @@ export function useIdentityCheckStart(
         source?: VerifySource
         /** after the start modal closes without starting the check (its Remind me later) */
         onClose?: () => void
+        /** where /verify ends, read as it opens: a place that holds a task (Add money's step) gets it back */
+        returnTo?: () => string | null
     } = {}
 ): {
     start: () => Promise<void>
@@ -57,9 +61,11 @@ export function useIdentityCheckStart(
             const path = await opensPaperworkVerification()
             if (currentOwner.current !== owner) return
             if (path) {
+                const back = path === '/verify' ? returnTo?.() : null
                 if (path === '/verify') markVerifySource(source)
-                if (replace) router.replace(path)
-                else router.push(path)
+                const target = back ? withReturnTo(path, back) : path
+                if (replace) router.replace(target)
+                else router.push(target)
             }
             // The legacy start is bank-shaped. Where bank rails are closed the
             // card is the door, and where the card is closed too, QR pay is

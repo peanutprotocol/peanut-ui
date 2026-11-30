@@ -48,6 +48,14 @@ jest.mock('@/context/authContext', () => ({
 // undefined: the wallet has not resolved its address yet
 let mockWalletAddress: string | undefined = '0xwallet'
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ address: mockWalletAddress }) }))
+// the ID check the drawer's Verify opens has its own test (useIdentityCheckStart.returnTo)
+let mockIdCheck: { source: string; returnTo: () => string } | undefined
+jest.mock('@/features/add-money/drawer/DrawerIdentityCheck', () => ({
+    DrawerIdentityCheck: (props: { source: string; returnTo: () => string }) => {
+        mockIdCheck = props
+        return null
+    },
+}))
 jest.mock('@/hooks/useBridgeProviderId', () => ({ useBridgeProviderId: () => null }))
 
 const mockCreateDepositAddress = jest.fn()
@@ -504,6 +512,7 @@ describe('bank views', () => {
     })
 
     it('sends an unverified user to verify, named as the card entry', () => {
+        mockIdCheck = undefined
         readiness = { ...readiness, topUpGates: gates('blocked-rejection', { ACH_US: { kind: 'needs-identity' } }) }
         renderFunding()
         fireEvent.click(screen.getByTestId('card-add-money-bank'))
@@ -511,12 +520,16 @@ describe('bank views', () => {
         expect(within(status).getByText('notVerifiedTitle')).toBeInTheDocument()
         expect(within(status).getByTestId('card-add-money-use-crypto')).toBeInTheDocument()
         fireEvent.click(within(status).getByTestId('card-add-money-verify'))
-        expect(sessionStorage.getItem('peanut:verify-source-pending')).toBe('card')
+        // the one ID-check start, not a straight /verify: outside its rollout /verify sends the user to /home
+        expect(mockPush).not.toHaveBeenCalled()
+        expect(mockIdCheck?.source).toBe('card')
         // option B: the check ends back on this step
-        expect(mockPush).toHaveBeenCalledWith('/verify?returnTo=%2Fcard%3Fcard_step%3Dfunding')
+        expect(mockIdCheck?.returnTo()).toBe('/card?card_step=funding')
+        // the drawer closes, so the start modal never opens under it
         expect(drawerEvents()).toEqual([
             ['card_gate_add_money_drawer_opened', { method: 'bank', view: 'not_verified' }],
             ['card_gate_add_money_verify_tapped', {}],
+            ['card_gate_add_money_drawer_closed', { method: 'bank', view: 'not_verified' }],
         ])
     })
 

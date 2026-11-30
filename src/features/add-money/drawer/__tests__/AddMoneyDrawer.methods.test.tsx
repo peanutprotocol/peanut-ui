@@ -42,12 +42,21 @@ jest.mock('@/features/deposit-accounts/useDepositAccountCopy', () => ({
 }))
 let region = { refused: false, known: true }
 jest.mock('@/features/card/useBankRegionRefusal', () => ({ useBankRegionRefusal: () => region }))
+// the ID check it opens has its own test (useIdentityCheckStart.returnTo)
+let mockIdCheck: { source: string; returnTo: () => string } | undefined
+jest.mock('../DrawerIdentityCheck', () => ({
+    DrawerIdentityCheck: (props: { source: string; returnTo: () => string }) => {
+        mockIdCheck = props
+        return null
+    },
+}))
 
 // the place's URL; a step edited after the drawer opened moves it
 let placeUrl = '/send/ana?amount=50'
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockIdCheck = undefined
     placeUrl = '/send/ana?amount=50'
     region = { refused: false, known: true }
 })
@@ -66,7 +75,11 @@ function renderDrawer(plan: DrawerBankPlan) {
         onBankSent: jest.fn(),
     }
     const view = render(<AddMoneyDrawer {...props} plan={plan} />)
-    return { ...view, rerender: (next: DrawerBankPlan) => view.rerender(<AddMoneyDrawer {...props} plan={next} />) }
+    return {
+        ...view,
+        props,
+        rerender: (next: DrawerBankPlan) => view.rerender(<AddMoneyDrawer {...props} plan={next} />),
+    }
 }
 
 const opened = () => mockCapture.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.SEND_ADD_MONEY_DRAWER_OPENED)
@@ -193,4 +206,22 @@ it('a page way returns to the step as it is when the page opens, not as it was a
     placeUrl = '/send/ana?amount=80'
     fireEvent.click(screen.getByTestId('card-add-money-rail-bank_transfer_ar'))
     expect(mockPush.mock.calls[0][0]).toContain(`returnTo=${encodeURIComponent('/send/ana?amount=80')}`)
+})
+
+/**
+ * R171 journey review: Verify sent everyone straight to /verify, which sends a user outside the
+ * kyc-paperwork-verification rollout to /home, and Home's "Add $X" back here: a loop. It takes the one
+ * ID-check start every gate uses, which opens today's check for them, and ends back on the step.
+ */
+it('Verify opens the one ID-check start, which ends back on the step as it is when the check opens', () => {
+    const { props } = renderDrawer({ kind: 'not-verified' })
+    fireEvent.click(screen.getByTestId('add-money-method-bank'))
+    expect(mockIdCheck).toBeUndefined()
+    fireEvent.click(screen.getByTestId('card-add-money-verify'))
+    expect(mockPush).not.toHaveBeenCalled()
+    // the start modal or the check must not open under the drawer
+    expect(props.onDismiss).toHaveBeenCalledTimes(1)
+    expect(mockIdCheck?.source).toBe('send')
+    placeUrl = '/send/ana?amount=80'
+    expect(mockIdCheck?.returnTo()).toBe('/send/ana?amount=80')
 })
