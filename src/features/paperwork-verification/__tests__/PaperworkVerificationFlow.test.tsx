@@ -672,8 +672,32 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
 
         fireEvent.click(screen.getByTestId('verify-id-exit'))
         fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
-        expect(mockExit).toHaveBeenCalledTimes(1)
+        await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
         expect(mockSave).not.toHaveBeenCalled()
+    })
+
+    // PR review (TASK-25133): Exit right after Continue unmounted the flow and dropped the queued save.
+    it('Exit right after Continue waits for the queued save, so the progress is saved', async () => {
+        let finishMoney!: (outcome: Awaited<ReturnType<typeof saveKycAnswers>>) => void
+        mockSave.mockReturnValueOnce(
+            new Promise((resolve) => {
+                finishMoney = resolve
+            })
+        )
+        await startFlow()
+        await screen.findByTestId('verify-pick-annualSalary')
+        fireEvent.click(continueButton())
+        await screen.findByTestId('verify-input-taxId')
+        await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1))
+
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+        expect(mockExit).not.toHaveBeenCalled()
+
+        await act(async () => finishMoney({ kind: 'saved', next: 'tax' }))
+        await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
+        expect(mockSave.mock.calls[0][0]).toBe('money')
     })
 
     it('leaves from the first question too, and Continue in "Exit for now?" stays on it', async () => {
@@ -687,7 +711,7 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
 
         fireEvent.click(screen.getByTestId('verify-id-exit'))
         fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
-        expect(mockExit).toHaveBeenCalledTimes(1)
+        await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
     })
 
     it('does not move a user reviewing an earlier question when an old checkpoint read resolves', async () => {
@@ -1147,7 +1171,7 @@ describe('PaperworkVerificationFlow', () => {
             const drawer = within(screen.getByTestId('verify-id-exit-drawer'))
             expect(drawer.getByText('You can pick up where you left off later. Your progress is saved.')).toBeVisible()
             fireEvent.click(drawer.getByTestId('verify-id-exit-confirm'))
-            expect(mockExit).toHaveBeenCalledTimes(1)
+            await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
             expect(mockUpdateUser).not.toHaveBeenCalled()
         })
 

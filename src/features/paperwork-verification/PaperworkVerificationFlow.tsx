@@ -768,6 +768,9 @@ function PaperworkVerificationSteps({
     const backRevision = useRef(0)
     // Screens save in order. Address and CUIT wait in place so a field refusal stays with its inputs.
     const saves = useRef<Promise<void>>(Promise.resolve())
+    // The close's Exit waits for the queued saves: leaving unmounts the flow, which drops a save not yet sent,
+    // and "Exit for now?" says the progress is saved.
+    const leave = () => void saves.current.then(exit, exit)
     const captureSession = useSessionFence()
     const queueGeneration = useRef(0)
     useEffect(
@@ -1332,7 +1335,7 @@ function PaperworkVerificationSteps({
     if (documentMismatch) {
         screen = (
             // Leaving here is what keeping the declared country does: the next visit opens the ID choice again.
-            <VerifyQuestionLayout close={<ExitButton screenId="document-mismatch" onExit={exit} />} footer={null}>
+            <VerifyQuestionLayout close={<ExitButton screenId="document-mismatch" onExit={leave} />} footer={null}>
                 <ResidenceCompare
                     residence={documentMismatch.declared}
                     nationality={documentMismatch.document}
@@ -1377,7 +1380,7 @@ function PaperworkVerificationSteps({
                 startFromEnd={enterLastPage.current === current.id}
                 onBack={backThroughQuestions}
                 // Back walks the questions one by one; the close leaves from any of them, as on the ID screen
-                onExit={exit}
+                onExit={leave}
                 onSubmitted={(values, seconds) => submitAnswers(shown, values, seconds)}
                 returned={returned && shown.some((s) => s.id === returned.step) ? returned : undefined}
                 onConflict={onConflict}
@@ -1404,7 +1407,7 @@ function PaperworkVerificationSteps({
                 error={idError}
                 progress={{ current: progressTotal, total: progressTotal }}
                 onBack={backThroughQuestions}
-                onExit={exit}
+                onExit={leave}
                 onContinue={(document) => void startIdentity(document)}
                 onChangeResidence={
                     candidate

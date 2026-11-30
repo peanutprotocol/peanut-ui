@@ -295,7 +295,7 @@ describe('feature re-verification candidate', () => {
         await screen.findByTestId('verify-pick-annualSalary')
         fireEvent.click(screen.getByTestId('verify-id-exit'))
         fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
-        expect(mockExit).toHaveBeenCalledTimes(1)
+        await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
         expect(mockSave).not.toHaveBeenCalled()
         expect(mockReplace).not.toHaveBeenCalledWith(returnTo)
     })
