@@ -212,3 +212,32 @@ describe('useSemanticRequestFlow — external-wallet read-back', () => {
         expect(ctx.setIsLoading).toHaveBeenLastCalledWith(false)
     })
 })
+
+// TASK-25467: ?amount= keeps a typed amount across an add-money trip; it never prices a fixed request
+describe('useSemanticRequestFlow — a ?chargeId= link with ?amount= in the URL', () => {
+    const load = async (charge: object) => {
+        Object.assign(ctx, { charge: null, chargeIdFromUrl: 'charge-1', currentView: 'INITIAL', amount: '1' })
+        mockFetchCharge.mockResolvedValue(charge)
+        renderHookWithIntl(() => useSemanticRequestFlow())
+        await act(async () => {})
+    }
+    beforeEach(() => jest.clearAllMocks())
+    afterEach(() =>
+        Object.assign(ctx, {
+            charge: originalCharge,
+            chargeIdFromUrl: null,
+            currentView: 'EXTERNAL_WALLET',
+            amount: '10',
+        })
+    )
+
+    it('a fixed request takes its own amount over the URL one', async () => {
+        await load({ ...originalCharge, openAmount: false })
+        expect(ctx.setAmount).toHaveBeenCalledWith('10')
+    })
+
+    it('an open-amount request keeps the amount the requestee typed', async () => {
+        await load({ ...originalCharge, openAmount: true })
+        expect(ctx.setAmount).not.toHaveBeenCalled()
+    })
+})

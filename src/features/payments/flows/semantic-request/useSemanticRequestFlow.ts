@@ -14,7 +14,7 @@
  */
 
 import { useCallback, useMemo, useEffect, useContext, useRef } from 'react'
-import { parseUnits, type Address, type Hash } from 'viem'
+import { formatUnits, parseUnits, type Address, type Hash } from 'viem'
 import { useSemanticRequestFlowContext } from './SemanticRequestFlowContext'
 import { useChargeManager } from '@/features/payments/shared/hooks/useChargeManager'
 import { readChargeUntilFinal } from '@/features/payments/shared/utils/charge-receipt.utils'
@@ -101,7 +101,20 @@ export function useSemanticRequestFlow() {
         spendableBalanceDecimal,
         hasSufficientSpendableBalance: hasSufficientBalance,
         isFetchingSpendableBalance,
+        availableSpendableBalance,
+        isSpendableBalanceReady,
+        isSpendableBalanceSettled,
     } = useWallet()
+
+    // the live spendable total in dollars, as Send reads it; undefined until both terms read, so a
+    // cached display balance never reads as funded (TASK-25467)
+    const liveSpendableUsd = useMemo(
+        () =>
+            isSpendableBalanceReady && availableSpendableBalance !== undefined
+                ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
+                : undefined,
+        [isSpendableBalanceReady, availableSpendableBalance]
+    )
 
     // Not a price reader (useReadsSelectedTokenPrice): a request is paid in
     // USDC or USDT at $1, so it never needs the context's price query.
@@ -511,8 +524,9 @@ export function useSemanticRequestFlow() {
                         setCurrentView('INITIAL')
                     }
 
-                    // set amount from charge if not already set
-                    if (!amount && fetchedCharge.tokenAmount) {
+                    // set amount from charge if not already set. A fixed charge always sets it: an
+                    // ?amount= in the URL is only for an amount the requestee chooses (TASK-25467)
+                    if ((!amount || !fetchedCharge.openAmount) && fetchedCharge.tokenAmount) {
                         setAmount(fetchedCharge.tokenAmount)
                         setUsdAmount(fetchedCharge.currencyAmount || '')
                     }
@@ -814,6 +828,8 @@ export function useSemanticRequestFlow() {
         walletAddress,
         formattedBalance: formattedSpendableBalance,
         balanceFillAmount: spendableBalanceDecimal,
+        liveSpendableUsd,
+        isSpendableBalanceSettled,
         isXChain,
         isDiffToken,
         needsRoute,

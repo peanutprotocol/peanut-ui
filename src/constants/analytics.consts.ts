@@ -410,6 +410,14 @@ export const ANALYTICS_EVENTS = {
     SEND_LINK_ADD_MONEY_VERIFY_TAPPED: 'send_link_add_money_verify_tapped',
     SEND_LINK_ADD_MONEY_CAME_BACK_FUNDED: 'send_link_add_money_came_back_funded',
     SEND_LINK_ADD_MONEY_METHOD_PICKED: 'send_link_add_money_method_picked',
+    // the same on Pay a request's short balance (TASK-25467): the amount is the request's, in USD
+    REQUEST_PAY_ADD_MONEY_DRAWER_OPENED: 'request_pay_add_money_drawer_opened',
+    REQUEST_PAY_ADD_MONEY_DRAWER_CLOSED: 'request_pay_add_money_drawer_closed',
+    REQUEST_PAY_ADD_MONEY_NETWORK_PICKED: 'request_pay_add_money_network_picked',
+    REQUEST_PAY_ADD_MONEY_RAIL_PICKED: 'request_pay_add_money_rail_picked',
+    REQUEST_PAY_ADD_MONEY_VERIFY_TAPPED: 'request_pay_add_money_verify_tapped',
+    REQUEST_PAY_ADD_MONEY_CAME_BACK_FUNDED: 'request_pay_add_money_came_back_funded',
+    REQUEST_PAY_ADD_MONEY_METHOD_PICKED: 'request_pay_add_money_method_picked',
     // POST /rain/cards lifecycle. `outcome` ∈
     // pending|terms-required|incomplete|main-kyc-required|enabled|error|already-applied.
     CARD_APPLY_ATTEMPTED: 'card_apply_attempted',
