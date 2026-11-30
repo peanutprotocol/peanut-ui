@@ -134,10 +134,11 @@ export const Profile = () => {
                             onClick={openInviteFriendsModal}
                         />
                         <ProfileMenuItem icon="user" label={t('menu.profile')} href="/settings/details" />
-                        <ProfileMenuItem icon="achievements" label={t('menu.yourBadges')} href="/badges" />
+                        <ProfileMenuItem icon="achievements" label={t('menu.badgesAndPoints')} href="/badges" />
+                        {/* the star marks rewards here and points on badges & points: konrad's open call, kept on both */}
                         <ProfileMenuItem
                             icon={<Image src={STAR_STRAIGHT_ICON} alt={t('menu.starAlt')} width={20} height={20} />}
-                            label={t('menu.points')}
+                            label={t('menu.rewards')}
                             href="/rewards"
                         />
                     </ListGroup>
