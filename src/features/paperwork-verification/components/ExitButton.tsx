@@ -14,7 +14,7 @@ export function ExitButton({
     screenId,
     progressSaved,
 }: {
-    onExit: () => void
+    onExit: () => void | Promise<void>
     screenId?: string
     progressSaved?: boolean
 }) {

@@ -768,10 +768,24 @@ function PaperworkVerificationSteps({
     const backRevision = useRef(0)
     // Screens save in order. Address and CUIT wait in place so a field refusal stays with its inputs.
     const saves = useRef<Promise<void>>(Promise.resolve())
-    // The close's Exit waits for the queued saves: leaving unmounts the flow, which drops a save not yet sent,
-    // and "Exit for now?" says the progress is saved.
-    const leave = () => void saves.current.then(exit, exit)
     const captureSession = useSessionFence()
+    // The close's Exit waits for the queued saves: leaving unmounts the flow, which drops a save not yet sent,
+    // and "Exit for now?" says the progress is saved. Once per visit: a second tap during a slow save, or a
+    // Back that already left before the save settled, must not move the user again.
+    const leaving = useRef<Promise<void> | null>(null)
+    const leave = () => {
+        if (!leaving.current) {
+            const session = captureSession()
+            const settledSaves = saves.current.then(
+                () => undefined,
+                () => undefined
+            )
+            leaving.current = settledSaves.then(() => {
+                if (session.current()) exit()
+            })
+        }
+        return leaving.current
+    }
     const queueGeneration = useRef(0)
     useEffect(
         () => () => {

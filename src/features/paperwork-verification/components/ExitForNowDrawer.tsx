@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/Global/Drawer'
@@ -15,7 +16,8 @@ export function ExitForNowDrawer({
 }: {
     open: boolean
     onOpenChange: (open: boolean) => void
-    onExit: () => void
+    /** a promise when the exit waits (a save on its way): Exit shows it loading until then */
+    onExit: () => void | Promise<void>
     /** the analytics id of the screen; inside a question screen its provider gives it */
     screenId?: string
     /** false where leaving drops this screen's answers (the setup prelude saves only at its end) */
@@ -24,9 +26,12 @@ export function ExitForNowDrawer({
     const tWrapper = useTranslations('kyc.wrapper')
     const tCommon = useTranslations('common')
     const controls = useKycControl(screenId)
+    const [leaving, setLeaving] = useState(false)
     return (
         <Drawer
             open={open}
+            // once Exit is chosen it stands: the drawer waits with it instead of closing on a swipe
+            dismissible={!leaving}
             onOpenChange={(next) => {
                 if (!next) controls.track('exit', 'dismiss')
                 onOpenChange(next)
@@ -45,6 +50,7 @@ export function ExitForNowDrawer({
                             controls.track('exit_verify_now', 'tap')
                             onOpenChange(false)
                         }}
+                        disabled={leaving}
                         data-testid="verify-id-exit-stay"
                     >
                         {tCommon('continue')}
@@ -54,10 +60,18 @@ export function ExitForNowDrawer({
                         shadowSize="4"
                         className="w-full"
                         onClick={() => {
+                            if (leaving) return
                             controls.track('exit_confirm', 'tap')
-                            onOpenChange(false)
-                            onExit()
+                            const waiting = onExit()
+                            if (!waiting) return onOpenChange(false)
+                            setLeaving(true)
+                            void waiting.finally(() => {
+                                setLeaving(false)
+                                onOpenChange(false)
+                            })
                         }}
+                        disabled={leaving}
+                        loading={leaving}
                         data-testid="verify-id-exit-confirm"
                     >
                         {tWrapper('exit')}

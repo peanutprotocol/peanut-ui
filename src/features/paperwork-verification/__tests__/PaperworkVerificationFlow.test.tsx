@@ -700,6 +700,50 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
         expect(mockSave.mock.calls[0][0]).toBe('money')
     })
 
+    // PR review (TASK-25133): the waiting Exit ran once per tap, and still ran after the user had left.
+    describe('Exit while the save settles', () => {
+        const continueWithSlowSave = async () => {
+            let finish!: (outcome: Awaited<ReturnType<typeof saveKycAnswers>>) => void
+            mockSave.mockReturnValueOnce(
+                new Promise((resolve) => {
+                    finish = resolve
+                })
+            )
+            const view = await startFlow()
+            await screen.findByTestId('verify-pick-annualSalary')
+            fireEvent.click(continueButton())
+            await screen.findByTestId('verify-input-taxId')
+            await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1))
+            return { view, finish: () => act(async () => finish({ kind: 'saved', next: 'tax' })) }
+        }
+        const tapExit = () => {
+            fireEvent.click(screen.getByTestId('verify-id-exit'))
+            fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        }
+        const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+
+        it('a second tap does nothing: Exit shows it is waiting, and the user leaves once', async () => {
+            const { finish } = await continueWithSlowSave()
+            tapExit()
+            expect(screen.getByTestId('verify-id-exit-confirm')).toBeDisabled()
+            expect(screen.getByTestId('verify-id-exit-stay')).toBeDisabled()
+            tapExit()
+            await finish()
+            await waitFor(() => expect(mockExit).toHaveBeenCalled())
+            await settle()
+            expect(mockExit).toHaveBeenCalledTimes(1)
+        })
+
+        it('a flow already left (browser Back) before the save settles does not move the user again', async () => {
+            const { view, finish } = await continueWithSlowSave()
+            tapExit()
+            view.unmount()
+            await finish()
+            await settle()
+            expect(mockExit).not.toHaveBeenCalled()
+        })
+    })
+
     it('leaves from the first question too, and Continue in "Exit for now?" stays on it', async () => {
         await startFlow()
         await screen.findByTestId('verify-pick-annualSalary')
