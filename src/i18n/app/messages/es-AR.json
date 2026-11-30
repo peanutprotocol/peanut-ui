@@ -112,12 +112,12 @@
             },
             "iosCopy": {
                 "invite": {
-                    "title": "Invitá amigos. Ganá puntos",
-                    "description": "Ganá puntos cada vez que tus amigos pagan con Peanut."
+                    "title": "Invitá amigos a Peanut",
+                    "description": "Sumás puntos por hacer cosas copadas en Peanut."
                 },
                 "latamInvite": {
                     "title": "Ganá <b>puntos</b> en pagos QR",
-                    "description": "Invitá amigos para <b>ganar más puntos</b>. ¡Cuanto más pagan, más ganás!"
+                    "description": "Sumás <b>puntos</b> por hacer cosas copadas en Peanut."
                 },
                 "qrPay": {
                     "description": "Obtené el mejor tipo de cambio, pagá como un <b>local</b> y ganá <b>puntos</b>."
@@ -1530,10 +1530,10 @@
         },
         "iosCopy": {
             "perk": {
-                "subtitle": "Ganá puntos cada vez que tus amigos pagan con Peanut."
+                "subtitle": "Sumás puntos por hacer cosas copadas en Peanut."
             },
             "actions": {
-                "inviteFriends": "Invitá amigos y ganá más puntos"
+                "inviteFriends": "Invitá amigos a Peanut"
             }
         }
     },
@@ -1569,8 +1569,8 @@
             "step4": "Hacé cualquier pago para reclamarlo."
         },
         "iosCopy": {
-            "earnWhenFriendsUse": "¡Ganás puntos cada vez que tus amigos pagan con Peanut!",
-            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para empezar a ganar más puntos",
+            "earnWhenFriendsUse": "Sumás puntos por hacer cosas copadas en Peanut.",
+            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para que tus amigos se unan.",
             "howItWorks": {
                 "step4": "Hacé cualquier pago para reclamarlas."
             }
@@ -1591,7 +1591,19 @@
         "emptyDescription": "Ganá insignias a medida que usás Peanut. Hacé pagos, invitá amigos y participá en eventos para desbloquearlas y mostrarlas en tu perfil.",
         "loadErrorDescription": "Revisá tu conexión e intentá de nuevo.",
         "shareText": "¡Gané la insignia {badge} en Peanut!\n\nUnite a Peanut y empezá a ganar puntos, desbloquear logros y mover dinero por todo el mundo\n\n{link}",
-        "shareJoin": "Unite a Peanut conmigo: {link}"
+        "shareJoin": "Unite a Peanut conmigo: {link}",
+        "points": {
+            "howItWorks": {
+                "sourceFriends": "Una parte de los puntos que ganan los amigos que invitás."
+            }
+        },
+        "iosCopy": {
+            "points": {
+                "howItWorks": {
+                    "sourceFriends": "Hacer otras cosas copadas en Peanut."
+                }
+            }
+        }
     },
     "kyc": {
         "clientUpdateRequired": "Actualizá la app de Peanut para continuar con la verificación.",
@@ -2148,7 +2160,8 @@
         "inviteFriendsModal": {
             "title": "¡Invitá a amigos!",
             "description": "Compartí tu enlace. Cada vez que un amigo que trajiste haga un pago, ganás recompensas.",
-            "shareSheetTitle": "Compartir enlace de invitación"
+            "shareSheetTitle": "Compartir enlace de invitación",
+            "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
         },
         "confirmInviteModal": {
             "description": "Registrate para recibir el dinero en Peanut o seguí con el método que elegiste.",
@@ -2237,7 +2250,7 @@
         },
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Compartí tu enlace. Cada vez que un amigo que trajiste haga un pago, ganás puntos."
+                "description": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
             }
         },
         "countryCombobox": {

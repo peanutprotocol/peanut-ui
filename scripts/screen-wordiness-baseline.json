@@ -5,7 +5,7 @@
         "app/(mobile-ui)/add-money/[country]/bank/page.tsx": 217,
         "app/(mobile-ui)/add-money/[country]/page.tsx": 425,
         "app/(mobile-ui)/add-money/pix/page.tsx": 186,
-        "app/(mobile-ui)/badges/page.tsx": 114,
+        "app/(mobile-ui)/badges/page.tsx": 127,
         "app/(mobile-ui)/card/page.tsx": 380,
         "app/(mobile-ui)/fix-card-signature/page.tsx": 110,
         "app/(mobile-ui)/pay-request/page.tsx": 74,

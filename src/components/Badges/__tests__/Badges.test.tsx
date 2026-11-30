@@ -32,6 +32,11 @@ const catalog: BadgeCatalogEntry[] = [
 const mockGetBadgeCatalog = jest.fn((_locale?: string) => Promise.resolve(catalog))
 jest.mock('@/services/badges', () => ({ getBadgeCatalog: (locale: string) => mockGetBadgeCatalog(locale) }))
 
+// the points card has its own suite (Badges.points.test.tsx); here GET /points answers nothing
+jest.mock('@/services/points', () => ({
+    pointsApi: { getTierInfo: () => Promise.resolve({ success: false, data: null }) },
+}))
+
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         user: { user: { badges: [{ code: 'OG_2025_10_12', name: 'OG', earnedAt: '2026-01-01T00:00:00Z' }] } },

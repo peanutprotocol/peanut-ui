@@ -350,7 +350,7 @@ export function ReceiptDetailsCard({
                                 <Image src={STAR_STRAIGHT_ICON} alt="star" width={14} height={14} />
                             </div>
                         }
-                        onClick={() => router.push('/rewards')}
+                        onClick={() => router.push('/badges')}
                     />
                 )}
 
