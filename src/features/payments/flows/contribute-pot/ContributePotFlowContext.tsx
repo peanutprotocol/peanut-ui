@@ -14,7 +14,9 @@
  */
 
 import { createContext, useContext, useState, useMemo, useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { useQueryStates } from 'nuqs'
 import { type Address, type Hash } from 'viem'
+import { parseAsAmount } from '@/utils/amount-param'
 import {
     type TRequestResponse,
     type TRequestChargeResponse,
@@ -146,10 +148,14 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
         previousView.current = currentView
     }, [currentView, refetchRequestPot])
 
-    // amount state
-    const [amount, setAmount] = useState<string>('')
+    // the amount rides in the URL, so a bank page or /verify opened to add money comes back to this pot
+    // with it (TASK-25467). Never the message: it is free text. `usdAmount` stays in memory, so the
+    // receipt keeps it after a finished contribution clears the URL.
+    const [{ amount: urlAmount }, setQuery] = useQueryStates({ amount: parseAsAmount })
+    const amount = urlAmount ?? ''
+    const setAmount = useCallback((value: string) => void setQuery({ amount: value || null }), [setQuery])
     const [lastSuggestedAmount, setLastSuggestedAmount] = useState<string>('')
-    const [usdAmount, setUsdAmount] = useState<string>('')
+    const [usdAmount, setUsdAmount] = useState<string>(amount)
 
     // attachment state
     const [attachment, setAttachment] = useState<ContributePotAttachment>({})
@@ -226,7 +232,7 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
         setIsSuccess(false)
         setIsPaymentStatusUnknown(false)
         setIsExternalWalletPayment(false)
-    }, [])
+    }, [setAmount])
 
     const value = useMemo<ContributePotFlowContextValue>(
         () => ({
@@ -270,6 +276,7 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
             refetchRequestPot,
             recipient,
             amount,
+            setAmount,
             lastSuggestedAmount,
             usdAmount,
             attachment,

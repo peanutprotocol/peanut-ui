@@ -26,6 +26,7 @@ const resetCtx = () =>
         setPayment: jest.fn(),
         setTxHash: jest.fn(),
         setIsSuccess: jest.fn(),
+        setAmount: jest.fn(),
         setCurrentView: jest.fn(),
         refetchRequestPot: jest.fn(),
         setIsExternalWalletPayment: jest.fn(),
@@ -170,6 +171,8 @@ describe('completeExternalWalletPayment', () => {
         expect(ctx.refetchRequestPot).toHaveBeenCalled()
         // the deposit card reads the short charge and states the rest: no screen change
         expect(ctx.setCurrentView).not.toHaveBeenCalled()
+        // the rest is still owed: the amount stays in the URL
+        expect(ctx.setAmount).not.toHaveBeenCalled()
     })
 
     test('a top-up on a charge that completed short reads until the settled amount moves', async () => {
@@ -212,6 +215,8 @@ describe('completeExternalWalletPayment', () => {
         expect(ctx.setIsExternalWalletPayment).toHaveBeenCalledWith(true)
         expect(ctx.setCurrentView).toHaveBeenCalledWith('STATUS')
         expect(ctx.refetchRequestPot).toHaveBeenCalled()
+        // Chip on ui#4337: paid in full, the URL drops the amount so a refresh never offers it again
+        expect(ctx.setAmount).toHaveBeenCalledWith('')
     })
 
     test('a failed charge goes back to the amount screen with an error', async () => {
@@ -264,6 +269,8 @@ describe('completeExternalWalletPayment', () => {
         expect(ctx.setCharge).toHaveBeenLastCalledWith(open)
         expect(ctx.setCurrentView).toHaveBeenCalledWith('STATUS')
         expect(ctx.setIsLoading).toHaveBeenLastCalledWith(false)
+        // not confirmed yet: the amount stays in the URL
+        expect(ctx.setAmount).not.toHaveBeenCalled()
     })
 })
 

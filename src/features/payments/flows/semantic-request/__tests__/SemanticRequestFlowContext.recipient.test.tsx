@@ -5,6 +5,7 @@
  */
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { personFrom } from '@/lib/person/person'
 import type { ParsedURL } from '@/lib/url-parser/types/payment'
 import type { TRequestChargeResponse } from '@/services/services.types'
@@ -31,7 +32,9 @@ const usernameUrl: ParsedURL = {
 const renderContext = (parsedUrl: ParsedURL) =>
     renderHook(() => useSemanticRequestFlowContext(), {
         wrapper: ({ children }: { children: ReactNode }) => (
-            <SemanticRequestFlowProvider initialParsedUrl={parsedUrl}>{children}</SemanticRequestFlowProvider>
+            <NuqsTestingAdapter>
+                <SemanticRequestFlowProvider initialParsedUrl={parsedUrl}>{children}</SemanticRequestFlowProvider>
+            </NuqsTestingAdapter>
         ),
     })
 
