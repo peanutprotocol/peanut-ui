@@ -426,6 +426,14 @@ export const ANALYTICS_EVENTS = {
     WITHDRAW_PIX_ADD_MONEY_VERIFY_TAPPED: 'withdraw_pix_add_money_verify_tapped',
     WITHDRAW_PIX_ADD_MONEY_CAME_BACK_FUNDED: 'withdraw_pix_add_money_came_back_funded',
     WITHDRAW_PIX_ADD_MONEY_METHOD_PICKED: 'withdraw_pix_add_money_method_picked',
+    // the same on Contribute to a pot's short balance (TASK-25467): the amount is the contribution
+    POT_ADD_MONEY_DRAWER_OPENED: 'pot_add_money_drawer_opened',
+    POT_ADD_MONEY_DRAWER_CLOSED: 'pot_add_money_drawer_closed',
+    POT_ADD_MONEY_NETWORK_PICKED: 'pot_add_money_network_picked',
+    POT_ADD_MONEY_RAIL_PICKED: 'pot_add_money_rail_picked',
+    POT_ADD_MONEY_VERIFY_TAPPED: 'pot_add_money_verify_tapped',
+    POT_ADD_MONEY_CAME_BACK_FUNDED: 'pot_add_money_came_back_funded',
+    POT_ADD_MONEY_METHOD_PICKED: 'pot_add_money_method_picked',
     // POST /rain/cards lifecycle. `outcome` ∈
     // pending|terms-required|incomplete|main-kyc-required|enabled|error|already-applied.
     CARD_APPLY_ATTEMPTED: 'card_apply_attempted',

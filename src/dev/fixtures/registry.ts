@@ -3088,11 +3088,96 @@ const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
     ),
 }
 
+/**
+ * TASK-25467: the same drawer on Contribute to a pot. $10 into ana's $30 dollar pot with $3.20 spendable,
+ * so the button reads "Add $6.80"; it and the pot's Bank row open the drawer on the choice of methods.
+ */
+const POT_ADD_MONEY_ROUTE = '/pay-request?id=demo-request&amount=10'
+const POT_ADD_MONEY_RESPONSES = {
+    'GET /requests/demo-request': {
+        ...PAYER_POT_REQUEST,
+        tokenAmount: '30',
+        currency: 'USD',
+        requestedAmount: '30',
+        charges: [],
+        totalCollectedAmount: 0,
+    },
+    'GET /requests/demo-request/pay-amounts': {
+        requestCurrency: 'USD',
+        requestAmount: '30.00',
+        remainingAmount: '30.00',
+        rails: [{ kind: 'peanut_balance', payerAmount: { ...REQUEST_PAY_USD, amount: '30.00' } }],
+    },
+}
+const potAddMoney = (
+    about: string,
+    depositAccounts: Record<string, unknown>,
+    extra: Partial<Fixture> = {}
+): Fixture => ({
+    ...cardAddMoney(about, CARD_US_USER, depositAccounts, {
+        ...extra,
+        responses: { ...POT_ADD_MONEY_RESPONSES, ...extra.responses },
+    }),
+    route: POT_ADD_MONEY_ROUTE,
+})
+const potView = (id: string, name: string, clickTestIds: string[], expectSelector: string) => ({
+    id,
+    name,
+    flow: 'Contribute to a pot',
+    route: POT_ADD_MONEY_ROUTE,
+    clickTestIds,
+    expectSelector,
+})
+
+const POT_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'pot-add-money': potAddMoney(
+        'Contribute $10 to a pot with $3.20 spendable: the error stays and the button reads "Add $6.80"; it opens the add-money drawer on this pot.',
+        {},
+        {
+            capture: { expectSelector: '[data-testid="pot-add-money"]' },
+            views: [
+                potView(
+                    'pot-add-money-methods',
+                    'Pot: the drawer lists the ready bank way and crypto',
+                    ['pot-add-money'],
+                    `${OPEN_DRAWER} [data-testid="add-money-method-crypto"]`
+                ),
+                potView(
+                    'pot-add-money-bank-row',
+                    "Pot: the pot's Bank row opens the same drawer",
+                    ['pot-method-bank'],
+                    `${OPEN_DRAWER} [data-testid="add-money-method-crypto"]`
+                ),
+            ],
+        }
+    ),
+    'pot-add-money-bank-sent': potAddMoney(
+        'Contribute $10 to a pot with $3.20 spendable: after "I\'ve sent the transfer" from the held USD account, the drawer closes; the error and Add $6.80 give way to the $6.80 transfer on its way, Add money another way, and Send waiting off.',
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                potView(
+                    'pot-add-money-bank-sent-view',
+                    'Pot: the bank transfer on its way, back on the pot',
+                    ['pot-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    '[data-testid="pot-add-money-bank-sent"]'
+                ),
+            ],
+        }
+    ),
+    'pot-add-money-funded': potAddMoney(
+        'Contribute $10 to a pot with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Send turns on, unsent (wait ~15 s).',
+        {},
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
 export const FIXTURES: Record<string, Fixture> = {
     ...SETUP_REDESIGN_FIXTURES,
     ...SEND_ADD_MONEY_FIXTURES,
     ...SEND_LINK_ADD_MONEY_FIXTURES,
     ...WITHDRAW_BANK_ADD_MONEY_FIXTURES,
+    ...POT_ADD_MONEY_FIXTURES,
     'setup-signup-reserved': {
         capture: {
             actions: [
