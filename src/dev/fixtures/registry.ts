@@ -3010,7 +3010,86 @@ const SEND_LINK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
     ),
 }
 
+/**
+ * TASK-25467: the same drawer on QR pay. A Pix code fixing R$55 ($10 at 5.5) with $3.20 spendable: the
+ * gap aims at the USD plus 1% ($10.10), so the button reads "Add $6.90". Funding never pays: the
+ * price is read again and Pay waits for a tap.
+ */
+const QR_ADD_MONEY_USER = {
+    ...CARD_US_USER,
+    capabilities: { ...CARD_US_USER.capabilities, routes: [PIX_PAY_READY_ROUTE] },
+}
+const QR_ADD_MONEY_LOCK = {
+    'POST /manteca/qr-payment/init': {
+        code: 'FIXTURE_QR_LOCK',
+        type: 'PIX',
+        paymentRecipientName: 'PADARIA CENTRAL',
+        paymentAsset: 'BRL',
+        paymentAssetAmount: '55',
+        paymentAgainst: 'USDC',
+        paymentAgainstAmount: '10',
+        paymentPrice: '5.5',
+    },
+}
+const qrAddMoney = (
+    about: string,
+    depositAccounts: Record<string, unknown>,
+    extra: Partial<Fixture> = {}
+): Fixture => ({
+    ...cardAddMoney(about, QR_ADD_MONEY_USER, depositAccounts, {
+        ...extra,
+        responses: { ...QR_ADD_MONEY_LOCK, ...extra.responses },
+    }),
+    route: PIX_QR_ROUTE,
+})
+const qrView = (id: string, name: string, clickTestIds: string[], expectSelector: string) => ({
+    id,
+    name,
+    flow: 'QR pay',
+    route: PIX_QR_ROUTE,
+    clickTestIds,
+    expectSelector,
+})
+
+const QR_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'qr-pay-add-money': qrAddMoney(
+        'Pay a R$55 ($10) Pix code with $3.20 spendable: the error stays and the button reads "Add $6.90" (the $10 plus 1%); it opens the add-money drawer on this payment.',
+        {},
+        {
+            capture: { expectSelector: '[data-testid="qr-pay-add-money"]' },
+            views: [
+                qrView(
+                    'qr-pay-add-money-methods',
+                    'QR pay: the drawer lists the ready bank way and crypto',
+                    ['qr-pay-add-money'],
+                    '[data-testid="add-money-method-crypto"]'
+                ),
+            ],
+        }
+    ),
+    'qr-pay-add-money-bank-sent': qrAddMoney(
+        'Pay a R$55 Pix code with $3.20 spendable: after "I\'ve sent the transfer" from the held USD account, the error and Add $6.90 give way to the transfer on its way, Add money another way, and Pay waiting off.',
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                qrView(
+                    'qr-pay-add-money-bank-sent-view',
+                    'QR pay: the bank transfer on its way, back on the payment',
+                    ['qr-pay-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    '[data-testid="qr-pay-add-money-bank-sent"]'
+                ),
+            ],
+        }
+    ),
+    'qr-pay-add-money-funded': qrAddMoney(
+        'Pay a R$55 Pix code with $3.20 spendable: tap Add $6.90, Crypto, EVM; a $10 deposit lands, the drawer closes and Pay turns on, not paid (wait ~15 s).',
+        {},
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
 export const FIXTURES: Record<string, Fixture> = {
+    ...QR_ADD_MONEY_FIXTURES,
     ...SETUP_REDESIGN_FIXTURES,
     ...SEND_ADD_MONEY_FIXTURES,
     ...SEND_LINK_ADD_MONEY_FIXTURES,

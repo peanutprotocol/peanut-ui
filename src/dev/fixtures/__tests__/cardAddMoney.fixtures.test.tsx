@@ -17,6 +17,7 @@ import {
     type DrawerBankPlan,
 } from '@/features/add-money/drawer/addMoneyDrawerPlan'
 import { CARD_MIN_BALANCE_USD } from '@/features/card/cardAddMoney'
+import { addMoneyTargetUsd } from '@/features/payments/flows/qr-pay/quote-gap'
 import { DEMO_ADDRESS } from '@/constants/demo-data'
 import { getDemoBalanceUnits } from '@/utils/demo-balance'
 
@@ -241,5 +242,26 @@ describe('send-link add-money drawer fixtures', () => {
         activate('send-link-add-money-funded')
         for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
         expect(addMoneyGapUsd(10, spendableUsd())).toBe(0)
+    })
+})
+
+// TASK-25467: the same drawer on QR pay, a $10 Pix code (R$55) with the card fixtures' $3.20
+describe('qr-pay add-money drawer fixtures', () => {
+    it.each([
+        ['qr-pay-add-money', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+        ['qr-pay-add-money-bank-sent', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
+        ['qr-pay-add-money-funded', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+    ])('%s: short by $6.90 (the $10 plus 1%), and the bank choice is %j', async (name, expected) => {
+        expect(FIXTURES[name].route).toMatch(/^\/qr-pay\?qrCode=/)
+        expect(await bankPlanOf(name)).toEqual(expected)
+        expect(addMoneyGapUsd(addMoneyTargetUsd('10'), spendableUsd())).toBe(6.9)
+        activate(name)
+        expect(await read('/manteca/qr-payment/init', 'POST')).toMatchObject({ paymentAgainstAmount: '10' })
+    })
+
+    it('funded: a $10 deposit lands and the balance then covers the $10.10 target', async () => {
+        activate('qr-pay-add-money-funded')
+        for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
+        expect(addMoneyGapUsd(addMoneyTargetUsd('10'), spendableUsd())).toBe(0)
     })
 })

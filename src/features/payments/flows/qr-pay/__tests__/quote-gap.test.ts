@@ -1,5 +1,5 @@
 import { parseUnits } from 'viem'
-import { largestLocalAmountWithinBalance, usdShortfall } from '../quote-gap'
+import { addMoneyTargetUsd, largestLocalAmountWithinBalance, usdShortfall } from '../quote-gap'
 
 // The lock's USDC for a local amount at a rate, as the provider quotes it
 // (8 decimals) and the spend parses it (6, rounded): the same path the payment takes.
@@ -68,5 +68,17 @@ describe('usdShortfall', () => {
         expect(usdShortfall(10_000_000n, 9_950_000n)).toBe('0.05')
         expect(usdShortfall(10_000_000n, 8_000_000n)).toBe('2')
         expect(usdShortfall(1_500_000_000n, 250_000_000n)).toBe('1,250')
+    })
+})
+
+// TASK-25467: the USD estimate plus 1%, up to the cent (Kush, 2026-11-27)
+describe('addMoneyTargetUsd', () => {
+    it.each([
+        ['10', 10.1],
+        ['18.52', 18.71],
+        ['0.99', 1],
+        ['1250.80', 1263.31],
+    ])('%s USD aims for %s', (usd, target) => {
+        expect(addMoneyTargetUsd(usd)).toBe(target)
     })
 })

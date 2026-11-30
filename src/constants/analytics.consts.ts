@@ -410,6 +410,14 @@ export const ANALYTICS_EVENTS = {
     SEND_LINK_ADD_MONEY_VERIFY_TAPPED: 'send_link_add_money_verify_tapped',
     SEND_LINK_ADD_MONEY_CAME_BACK_FUNDED: 'send_link_add_money_came_back_funded',
     SEND_LINK_ADD_MONEY_METHOD_PICKED: 'send_link_add_money_method_picked',
+    // the same on QR pay's short balance (TASK-25467): the gap is the local amount in USD plus 1%
+    QR_PAY_ADD_MONEY_DRAWER_OPENED: 'qr_pay_add_money_drawer_opened',
+    QR_PAY_ADD_MONEY_DRAWER_CLOSED: 'qr_pay_add_money_drawer_closed',
+    QR_PAY_ADD_MONEY_NETWORK_PICKED: 'qr_pay_add_money_network_picked',
+    QR_PAY_ADD_MONEY_RAIL_PICKED: 'qr_pay_add_money_rail_picked',
+    QR_PAY_ADD_MONEY_VERIFY_TAPPED: 'qr_pay_add_money_verify_tapped',
+    QR_PAY_ADD_MONEY_CAME_BACK_FUNDED: 'qr_pay_add_money_came_back_funded',
+    QR_PAY_ADD_MONEY_METHOD_PICKED: 'qr_pay_add_money_method_picked',
     // POST /rain/cards lifecycle. `outcome` ∈
     // pending|terms-required|incomplete|main-kyc-required|enabled|error|already-applied.
     CARD_APPLY_ATTEMPTED: 'card_apply_attempted',

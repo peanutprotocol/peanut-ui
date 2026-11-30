@@ -65,6 +65,17 @@ const mockRouterReplace = jest.fn()
 const mockSearchParams = new Map<string, string>()
 
 // these users are on today's flow: the unlock offer shows (the verify-once redirect has its own tests)
+// the add-money drawer has its own suites; these cover the page states
+const mockOpenAddMoney = jest.fn()
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: () => ({
+        gapUsd: undefined,
+        openAddMoney: mockOpenAddMoney,
+        isOpen: false,
+        bankSent: undefined,
+        drawer: null,
+    }),
+}))
 jest.mock('@/features/paperwork-verification/usePaperworkVerificationRedirect', () => ({
     usePaperworkVerificationRedirect: () => false,
 }))
@@ -1295,10 +1306,10 @@ describe('GROUP 2: Payment Form States', () => {
             expect(errorAlert).toBeInTheDocument()
             expect(errorAlert).toHaveTextContent('Your balance is $13.40 short. Add money to continue.')
         })
-        // TASK-25444: the balance is the one blocker, so the way on is Add money, back to this scan
+        // TASK-25444, then TASK-25467: the balance is the one blocker, so the way on is adding money in place
         expect(screen.queryByRole('button', { name: 'Pay' })).toBeNull()
-        fireEvent.click(screen.getByRole('button', { name: 'Add money' }))
-        expect(mockRouterPush).toHaveBeenCalledWith(expect.stringMatching(/^\/add-money\?returnTo=/))
+        fireEvent.click(screen.getByTestId('qr-pay-add-money'))
+        expect(mockOpenAddMoney).toHaveBeenCalledTimes(1)
     })
 
     test.skip('Below minimum amount shows ErrorAlert', async () => {
