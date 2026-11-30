@@ -335,3 +335,34 @@ it('"Add $X" waits while a payment may still land', async () => {
     rendered.rerender()
     expect(rendered.result.current.isInsufficientBalance).toBe(true)
 })
+
+// Release 171 review (ui-money#26): after a reload the selector holds its
+// default chain and token, and recovery booked the payment with them and no symbol
+it("a reload books a recovered payment with the charge's own chain, token and symbol", async () => {
+    ctx.currentView = 'INITIAL'
+    const USDT_BASE = '0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2'
+    mockFetchCharge.mockResolvedValue({
+        ...originalCharge,
+        chainId: '8453',
+        tokenAddress: USDT_BASE,
+        tokenSymbol: 'USDT',
+        status: 'PENDING',
+    })
+    mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+    window.localStorage.setItem(
+        MARKER_KEY,
+        JSON.stringify({ chargeId: 'charge-1', startedAt: Date.now(), userOps: [OP], backendBroadcast: false })
+    )
+    render()
+    await advance(0)
+
+    expect(mockRecordPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+            chargeId: 'charge-1',
+            txHash: '0xfound',
+            sourceChainId: '8453',
+            sourceTokenAddress: USDT_BASE,
+            sourceTokenSymbol: 'USDT',
+        })
+    )
+})
