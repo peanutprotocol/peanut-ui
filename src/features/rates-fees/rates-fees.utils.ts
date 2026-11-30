@@ -33,6 +33,17 @@ export const RATE_DECIMALS: Readonly<Record<SupportedExchangeCurrency, number>> 
     BRL: 2,
 }
 
+/** `exchangeRate` catalogue key for each currency's name (the currency list and the converter's picker). */
+export const CURRENCY_NAME_KEY = {
+    ARS: 'currencies.ARS',
+    EUR: 'currencies.EUR',
+    USD: 'currencies.USD',
+    GBP: 'currencies.GBP',
+    MXN: 'currencies.MXN',
+    COP: 'currencies.COP',
+    BRL: 'currencies.BRL',
+} as const satisfies Record<SupportedExchangeCurrency, string>
+
 export const DEFAULT_INPUT_AMOUNT: Readonly<Record<SupportedExchangeCurrency, string>> = {
     ARS: '100000',
     EUR: '500',

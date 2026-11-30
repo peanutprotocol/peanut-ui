@@ -14,6 +14,7 @@ import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { idCheckStage } from '../idCheckStage'
+import { waitIsLate } from '../waitIsLate'
 
 const STEPS = ['residence', 'questions', 'photo', 'selfie'] as const
 
@@ -38,7 +39,19 @@ export function VerificationIdCheck() {
     const notice = () => {
         switch (stage) {
             case 'in_review':
-                return (
+                // a week after the documents were sent, the wait is late: offer support, as production did
+                return waitIsLate(identity.submittedAt) ? (
+                    <Callout
+                        priority="info"
+                        data-testid="verification-id-notice"
+                        title={tRoot('verification.late.idCheck')}
+                        ctas={[
+                            { label: tRoot('verification.late.messageUs'), onClick: () => setIsSupportModalOpen(true) },
+                        ]}
+                    >
+                        {tRoot('verification.late.body')}
+                    </Callout>
+                ) : (
                     <Callout priority="info" data-testid="verification-id-notice">
                         {t('inReview')}
                     </Callout>

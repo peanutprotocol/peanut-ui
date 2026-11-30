@@ -108,3 +108,27 @@ describe('BridgeDepositInstructions bank details', () => {
         expect(screen.getByText('Frankfurt, Germany')).toBeInTheDocument()
     })
 })
+
+// Release 171 journey: a top-up not received yet opens on the details to send to
+describe('BridgeDepositInstructions for a transfer not received yet', () => {
+    it('starts with the bank details open', () => {
+        render(
+            <BridgeDepositInstructions
+                transaction={
+                    {
+                        ...transaction,
+                        extraDataForDrawer: { ...transaction.extraDataForDrawer, awaitingTransfer: true },
+                    } as typeof transaction
+                }
+            />
+        )
+        expect(screen.getByText('Hide bank details')).toBeInTheDocument()
+        expect(screen.getByText('Deutsche Bank')).toBeInTheDocument()
+    })
+
+    it('keeps them folded otherwise', () => {
+        render(<BridgeDepositInstructions transaction={transaction} />)
+        expect(screen.getByText('See bank details')).toBeInTheDocument()
+        expect(screen.queryByText('Deutsche Bank')).not.toBeInTheDocument()
+    })
+})

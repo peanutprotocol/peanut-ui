@@ -8,7 +8,9 @@ import { DEPOSIT_RAIL_ORDER } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import type { GateState } from '@/utils/capability-gate'
 import type { AddMoneyPickerMethod } from '@/features/add-money/addMoneyMethods'
+import { readStoredValue, writeStoredValue } from '@/utils/safe-storage'
 import { CardAcquisitionScreen } from '../components/CardAcquisitionScreen'
+import { cardOpenBankKey } from '../cardAddMoney'
 
 const mockCapture = jest.fn()
 jest.mock('posthog-js', () => ({
@@ -46,6 +48,15 @@ jest.mock('@/context/authContext', () => ({
 // undefined: the wallet has not resolved its address yet
 let mockWalletAddress: string | undefined = '0xwallet'
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ address: mockWalletAddress }) }))
+// the ID check the drawer's Verify opens has its own test (useIdentityCheckStart.returnTo)
+const mockIdCheck = jest.fn<void, [{ source: string; returnTo: () => string }]>()
+const idCheckOpened = () => mockIdCheck.mock.calls.at(-1)?.[0]
+jest.mock('@/features/add-money/drawer/DrawerIdentityCheck', () => ({
+    DrawerIdentityCheck: (props: { source: string; returnTo: () => string }) => {
+        mockIdCheck(props)
+        return null
+    },
+}))
 jest.mock('@/hooks/useBridgeProviderId', () => ({ useBridgeProviderId: () => null }))
 
 const mockCreateDepositAddress = jest.fn()
@@ -181,11 +192,11 @@ const props = {
     onPrev: jest.fn(),
 }
 
-function renderFunding(overrides: Partial<typeof props> = {}) {
+function renderFunding(overrides: Partial<typeof props> = {}, searchParams = '?card_step=funding') {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const urlUpdates: UrlUpdateEvent[] = []
     const Nuqs = withNuqsTestingAdapter({
-        searchParams: '?card_step=funding',
+        searchParams,
         hasMemory: true,
         onUrlUpdate: (event) => urlUpdates.push(event),
     })
@@ -276,6 +287,78 @@ describe('funding step', () => {
         expect(drawerEvents()).toEqual([
             ['card_gate_add_money_rail_picked', { corridor: 'BANK_TRANSFER_AR', kind: 'page' }],
         ])
+    })
+})
+
+// Release 171 journey (card-add-10-links-to-deposit): "Add money" on the step before the $10 step lands
+// on the deposit details, not on a choice of methods
+describe('"Add money" before the $10 step', () => {
+    const tappedAddMoney = () => writeStoredValue(cardOpenBankKey(props.userId), '1', 'sessionStorage')
+
+    it('opens the one held account details from the milestone tap, reported once', () => {
+        readiness = { ...readiness, ready: { ...noneReady, account: ['USD'] } }
+        renderFunding({}, '?card_step=available')
+        fireEvent.click(screen.getByText('addFunds'))
+        expect(within(drawer()).getByTestId('card-add-money-bank-details')).toHaveTextContent('900123456789')
+        expect(mockCapture.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.CARD_GATE_ADD_FUNDS_TAPPED)).toEqual(
+            [[ANALYTICS_EVENTS.CARD_GATE_ADD_FUNDS_TAPPED, { step: 'available', funded: false, method: null }]]
+        )
+        expect(readStoredValue(cardOpenBankKey(props.userId), 'sessionStorage')).toBeNull()
+    })
+
+    it('goes straight to the one bank page with the gap', () => {
+        readiness = {
+            ...readiness,
+            residenceIso2s: ['AR'],
+            ready: { ...noneReady, ars: ['ARS'] },
+            pickerMethods: ['ars', 'bank', 'crypto'],
+        }
+        tappedAddMoney()
+        renderFunding()
+        expect(mockPush).toHaveBeenCalledWith(
+            '/add-money/argentina/manteca?step=inputAmount&amount=7.50&currency=USD&returnTo=%2Fcard%3Fcard_step%3Dfunding'
+        )
+    })
+
+    it('opens once: coming back to the step shows the step itself', () => {
+        readiness = { ...readiness, ready: { ...noneReady, account: ['USD'] } }
+        tappedAddMoney()
+        const first = renderFunding()
+        expect(drawer()).toBeInTheDocument()
+        first.unmount()
+        renderFunding()
+        expect(screen.queryByTestId('card-add-money-drawer')).not.toBeInTheDocument()
+        expect(screen.getByTestId('card-add-money-bank')).toBeInTheDocument()
+    })
+
+    it('waits for the bank plan, then opens it', () => {
+        readiness = { ...readiness, isLoading: true, ready: { ...noneReady, account: ['USD'] } }
+        tappedAddMoney()
+        const { rerenderWith } = renderFunding()
+        expect(screen.queryByTestId('card-add-money-drawer')).not.toBeInTheDocument()
+        readiness = { ...readiness, isLoading: false }
+        rerenderWith({})
+        expect(within(drawer()).getByTestId('card-add-money-bank-details')).toBeInTheDocument()
+    })
+
+    // chip on ui#4359: a step left before the plan loads must not open the bank on a later visit
+    it('drops the tap with a step left before the plan loads', () => {
+        readiness = { ...readiness, isLoading: true, ready: { ...noneReady, account: ['USD'] } }
+        tappedAddMoney()
+        const first = renderFunding()
+        expect(readStoredValue(cardOpenBankKey(props.userId), 'sessionStorage')).toBeNull()
+        first.unmount()
+        readiness = { ...readiness, isLoading: false }
+        renderFunding()
+        expect(screen.queryByTestId('card-add-money-drawer')).not.toBeInTheDocument()
+    })
+
+    it('leaves the step to show a bank the user cannot use yet', () => {
+        readiness = { ...readiness, topUpGates: gates('blocked-rejection', { ACH_US: { kind: 'needs-identity' } }) }
+        tappedAddMoney()
+        renderFunding()
+        expect(screen.queryByTestId('card-add-money-drawer')).not.toBeInTheDocument()
+        expect(screen.getByTestId('card-add-money-gap')).toBeInTheDocument()
     })
 })
 
@@ -437,12 +520,16 @@ describe('bank views', () => {
         expect(within(status).getByText('notVerifiedTitle')).toBeInTheDocument()
         expect(within(status).getByTestId('card-add-money-use-crypto')).toBeInTheDocument()
         fireEvent.click(within(status).getByTestId('card-add-money-verify'))
-        expect(sessionStorage.getItem('peanut:verify-source-pending')).toBe('card')
+        // the one ID-check start, not a straight /verify: outside its rollout /verify sends the user to /home
+        expect(mockPush).not.toHaveBeenCalled()
+        expect(idCheckOpened()?.source).toBe('card')
         // option B: the check ends back on this step
-        expect(mockPush).toHaveBeenCalledWith('/verify?returnTo=%2Fcard%3Fcard_step%3Dfunding')
+        expect(idCheckOpened()?.returnTo()).toBe('/card?card_step=funding')
+        // the drawer closes, so the start modal never opens under it
         expect(drawerEvents()).toEqual([
             ['card_gate_add_money_drawer_opened', { method: 'bank', view: 'not_verified' }],
             ['card_gate_add_money_verify_tapped', {}],
+            ['card_gate_add_money_drawer_closed', { method: 'bank', view: 'not_verified' }],
         ])
     })
 

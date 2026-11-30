@@ -18,11 +18,12 @@ const AVAILABLE: LocalRowState = { word: 'available', beforeIdCheck: false }
 let mockPickerMethods: AddMoneyPickerMethod[]
 let mockRows: AddMoneyRowStates
 let mockStandingEnabled: boolean
+let mockResidence: string[]
 jest.mock('../useAddMoneyReadiness', () => ({
     useAddMoneyReadiness: () => ({
         pickerMethods: mockPickerMethods,
         isLoading: false,
-        residenceIso2s: [],
+        residenceIso2s: mockResidence,
         rows: mockRows,
         standingEnabled: mockStandingEnabled,
     }),
@@ -35,6 +36,7 @@ beforeEach(() => {
     mockPickerMethods = ['ars', 'bank', 'crypto']
     mockRows = { bank: { kind: 'not-asked' }, ars: AVAILABLE, pix: AVAILABLE }
     mockStandingEnabled = true
+    mockResidence = []
 })
 
 const render = (returnTo = '/add-money', bankReturnTo?: string | null) =>
@@ -56,28 +58,41 @@ describe('the bank row', () => {
         return row('bank')
     }
 
-    it('shows no pill when none is asked, and opens today’s claim screen', () => {
+    // Release 171 UX audit F5: the US dollar claim screen was the answer for every residence
+    it.each([
+        ['Spain', 'ES', 'SEPA_EU'],
+        ['Mexico', 'MX', 'SPEI_MX'],
+        ['the US', 'US', 'ACH_US'],
+    ])('shows no pill when none is asked; in %s it opens the claim screen of the home account', (_, iso2, corridor) => {
+        mockResidence = [iso2]
         const bank = withBank({ kind: 'not-asked' })
         expect(bank.textContent).toBe(BANK)
         fireEvent.click(bank)
-        expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=claim&corridor=ACH_US&returnTo=%2Fadd-money')
+        expect(mockPush).toHaveBeenCalledWith(
+            `/add-money?method=bank&step=claim&corridor=${corridor}&returnTo=%2Fadd-money`
+        )
     })
 
-    it('opens the bank hub when standing accounts are off, so there is nothing to claim', () => {
-        mockStandingEnabled = false
+    it.each([
+        ['Argentina, whose peso way in is a transfer, not an account', ['AR']],
+        ['Brazil, whose Pix is a transfer, not an account', ['BR']],
+        ['no residence on file', []],
+        ['a residence with no account of its own', ['NG']],
+    ])('opens the bank hub, with every currency, for %s', (_, residence) => {
+        mockResidence = residence
         fireEvent.click(withBank({ kind: 'not-asked' }))
         expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&returnTo=%2Fadd-money')
     })
 
-    it('says Getting ready as a pill and does nothing on a tap', () => {
-        const bank = withBank({ kind: 'status', word: 'getting_ready' })
-        expect(bank.textContent).toBe(`${BANK}Getting ready`)
-        fireEvent.click(bank)
-        expect(mockPush).not.toHaveBeenCalled()
-        expect(urlUpdates).toHaveLength(0)
+    it('opens the bank hub when standing accounts are off, so there is nothing to claim', () => {
+        mockStandingEnabled = false
+        mockResidence = ['ES']
+        fireEvent.click(withBank({ kind: 'not-asked' }))
+        expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&returnTo=%2Fadd-money')
     })
 
     it.each([
+        ['getting_ready', 'Getting ready'],
         ['under_review', 'Under review'],
         ['action_needed', 'Action needed'],
         ['not_approved', 'Not approved'],
@@ -125,14 +140,8 @@ describe('a local transfer row', () => {
         expect(mockPush).toHaveBeenCalledWith('/add-money/argentina/manteca?returnTo=%2Fadd-money')
     })
 
-    it('says Getting ready as a pill and does nothing on a tap', () => {
-        const ars = withArs({ word: 'getting_ready', beforeIdCheck: false })
-        expect(ars.textContent).toBe(`${ARS}Getting ready`)
-        fireEvent.click(ars)
-        expect(mockPush).not.toHaveBeenCalled()
-    })
-
     it.each([
+        ['getting_ready', 'Getting ready'],
         ['under_review', 'Under review'],
         ['action_needed', 'Action needed'],
         ['not_approved', 'Not approved'],

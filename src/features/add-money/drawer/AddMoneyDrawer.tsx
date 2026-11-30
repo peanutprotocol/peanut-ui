@@ -10,7 +10,6 @@ import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
 import type { AddMoneyPickerMethod } from '@/features/add-money/addMoneyMethods'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
-import { markVerifySource } from '@/features/paperwork-verification/verifySource'
 import type { RhinoChainType } from '@/services/services.types'
 import { withReturnTo } from '@/utils/return-to.utils'
 import { bankPageHref, type DrawerBankPlan, type DrawerBankRow } from './addMoneyDrawerPlan'
@@ -20,6 +19,7 @@ import { DrawerBankDetailsView } from './DrawerBankDetailsView'
 import { DrawerBankRowsView } from './DrawerBankRowsView'
 import { DrawerBankStatusView } from './DrawerBankStatusView'
 import { DrawerCryptoDepositView } from './DrawerCryptoDepositView'
+import { DrawerIdentityCheck } from './DrawerIdentityCheck'
 import {
     captureAddMoneyDrawerOpened,
     captureAddMoneyMethodPicked,
@@ -119,6 +119,7 @@ export function AddMoneyDrawer({
     })
     const [processing, setProcessing] = useState(false)
     const bank = useBankMethodState(plan)
+    const [idCheckOpened, setIdCheckOpened] = useState(false)
 
     // Kush (2026-11-27): the choice always shows the bank row, disabled with its badge when bank cannot
     // be used yet; there is always a bank row, so the choice is never skipped. Until bank is known the
@@ -247,9 +248,9 @@ export function AddMoneyDrawer({
                         onUseCrypto={toNetworks}
                         onVerify={() => {
                             captureAddMoneyVerifyTapped(place)
-                            markVerifySource(place)
-                            // option B (Kush): the check ends back on the place that opened the drawer
-                            router.push(withReturnTo('/verify', returnTo()))
+                            // the start modal or the check must not open under the drawer
+                            onDismiss()
+                            setIdCheckOpened(true)
                         }}
                         onFinishSetup={() => router.push(withReturnTo('/add-money?method=bank', returnTo()))}
                     />
@@ -266,28 +267,32 @@ export function AddMoneyDrawer({
         if (view.prev) setView(view.prev)
     }
     return (
-        <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onDismiss()}>
-            <DrawerContent
-                className="pb-4"
-                accessibleTitle={subView ? title : undefined}
-                data-testid="card-add-money-drawer"
-            >
-                <div className="flex flex-col gap-4">
-                    {subView ? (
-                        <NavHeader
-                            title={title}
-                            onPrev={back}
-                            hideBackBtn={view.kind === 'address' && processing}
-                            hideMaintenanceBanner
-                        />
-                    ) : (
-                        <DrawerTitle className="text-center text-heading-s text-foreground-primary">
-                            {title}
-                        </DrawerTitle>
-                    )}
-                    {body()}
-                </div>
-            </DrawerContent>
-        </Drawer>
+        <>
+            <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onDismiss()}>
+                <DrawerContent
+                    className="pb-4"
+                    accessibleTitle={subView ? title : undefined}
+                    data-testid="card-add-money-drawer"
+                >
+                    <div className="flex flex-col gap-4">
+                        {subView ? (
+                            <NavHeader
+                                title={title}
+                                onPrev={back}
+                                hideBackBtn={view.kind === 'address' && processing}
+                                hideMaintenanceBanner
+                            />
+                        ) : (
+                            <DrawerTitle className="text-center text-heading-s text-foreground-primary">
+                                {title}
+                            </DrawerTitle>
+                        )}
+                        {body()}
+                    </div>
+                </DrawerContent>
+            </Drawer>
+            {/* option B (Kush): the check ends back on the place that opened the drawer */}
+            {idCheckOpened && <DrawerIdentityCheck source={place} returnTo={returnTo} />}
+        </>
     )
 }

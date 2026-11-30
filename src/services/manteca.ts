@@ -9,6 +9,9 @@ import { serverFetch } from '@/utils/api-fetch'
 import { ApiError, apiErrorFromResponse } from '@/services/api-error'
 import { isNetworkLayerFailure } from '@/utils/network-triage'
 import { jsonStringify } from '@/utils/general.utils'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { pointerFragment } from '@/utils/json-shape'
+import { MantecaDepositOutcomeUnknownError, parseMantecaDeposit } from './manteca-deposit'
 import type { Address } from 'viem'
 import type { SignUserOperationReturnType } from '@zerodev/sdk/actions'
 import type { paths } from '@/types/api.generated'
@@ -308,41 +311,26 @@ export const mantecaApi = {
 
         return validateNumericResponse(await response.json())
     },
-    deposit: async (
-        params: CreateMantecaOnrampParams
-    ): Promise<{ data?: MantecaDepositResponseData; error?: string; code?: string }> => {
-        try {
-            const response = await serverFetch('/manteca/deposit', {
-                method: 'POST',
-                body: jsonStringify({
-                    amount: params.amount,
-                    isUsdDenominated: params.isUsdDenominated,
-                    currency: params.currency,
-                    chargeId: params.chargeId,
-                }),
-            })
-
-            const data = await response.json()
-
-            if (!response.ok) {
-                console.log('error', response)
-                // A refusal's `error` is the generic "Unexpected error"; what
-                // it means is in `code` (PROVIDER_REJECTED).
-                return {
-                    error: data.error || 'Failed to create on-ramp transfer for guest.',
-                    ...(typeof data.code === 'string' ? { code: data.code } : {}),
-                }
-            }
-
-            return { data }
-        } catch (error) {
-            console.log('error', error)
-            console.error('Error calling create manteca on-ramp API:', error)
-            if (error instanceof Error) {
-                return { error: error.message }
-            }
-            return { error: 'An unexpected error occurred.' }
+    deposit: async (params: CreateMantecaOnrampParams): Promise<MantecaDepositResponseData> => {
+        const response = await serverFetch('/manteca/deposit', {
+            method: 'POST',
+            body: jsonStringify({
+                amount: params.amount,
+                isUsdDenominated: params.isUsdDenominated,
+                currency: params.currency,
+                chargeId: params.chargeId,
+            }),
+        })
+        // A refusal's text is the generic "Unexpected error"; what it means is in `code`
+        // (PROVIDER_REJECTED, MANTECA_ACCOUNT_REJECTED). The status tells a server error from a refusal.
+        if (!response.ok) throw await apiErrorFromResponse(response, 'Failed to create the Manteca deposit order.')
+        // A 200 the app cannot read is not a failed create: the API may have opened the order.
+        const order = parseMantecaDeposit(await response.json())
+        if (!order.ok) {
+            reportApiContractError('/manteca/deposit', 'POST', pointerFragment(order.pointer), response.status)
+            throw new MantecaDepositOutcomeUnknownError()
         }
+        return order.value
     },
 
     // the user's newest unpaid deposit order in this currency, so the app shows it
@@ -354,7 +342,20 @@ export const mantecaApi = {
             if (!response.ok) {
                 return { error: data.error || 'Failed to fetch the open deposit order.' }
             }
-            return { data: data.data ?? null }
+            // only an explicit null means no open order; a body without `data` is no answer
+            if (data.data === null) return { data: null }
+            // a failed read: the amount step offers no open order and asks again before it creates one
+            const order = parseMantecaDeposit(data.data)
+            if (!order.ok) {
+                reportApiContractError(
+                    '/manteca/deposit/open',
+                    'GET',
+                    pointerFragment(`/data${order.pointer}`),
+                    response.status
+                )
+                return { error: 'The open deposit order has the wrong shape.' }
+            }
+            return { data: order.value }
         } catch (error) {
             return { error: error instanceof Error ? error.message : 'An unexpected error occurred.' }
         }

@@ -25,7 +25,7 @@ const fakeWs = {
 jest.mock('@/services/websocket', () => ({
     getWebSocketInstance: () => fakeWs,
 }))
-const ALICE = { user: { userId: 'user-1', username: 'alice' } }
+const ALICE = { user: { userId: 'user-1', username: 'alice' }, accounts: [], rails: [] }
 let mockAuthUser: typeof ALICE | null = ALICE
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({ user: mockAuthUser }),

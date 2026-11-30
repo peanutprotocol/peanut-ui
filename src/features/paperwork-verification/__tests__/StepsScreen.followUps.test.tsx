@@ -17,30 +17,33 @@ const rowTexts = () =>
             done: row.textContent?.includes(steps.done) ?? false,
         }))
 
-// TASK-25133: four steps, the ones the user acts on. "Get a secure review" and "Unlock eligible payments" are gone.
+// TASK-25133: the four steps the user acts on. In review, the review follows them as the step in progress
+// (Release 171 UX audit R4): the timeline no longer says every step is done while the note says "in review".
+const USER_STEPS = [steps.residence, steps.questions, steps.photo, steps.selfie]
+const done = (text: string) => ({ text, current: false, done: true })
+
 describe('the ID check timeline', () => {
-    it.each(['review', 'verified'] as const)('in %s lists the four steps, every one done', (phase) => {
-        renderWithIntl(<StepsScreen phase={phase} onBack={jest.fn()} onContinue={jest.fn()} />)
-        expect(rowTexts()).toEqual(
-            [steps.residence, steps.questions, steps.photo, steps.selfie].map((text) => ({
-                text,
-                current: false,
-                done: true,
-            }))
-        )
+    it('in review lists the four steps done, then the review in progress', () => {
+        renderWithIntl(<StepsScreen phase="review" onBack={jest.fn()} onContinue={jest.fn()} />)
+        expect(rowTexts()).toEqual([...USER_STEPS.map(done), { text: steps.review, current: true, done: false }])
     })
 
-    it('without questions lists three', () => {
+    it('verified lists the four steps, every one done', () => {
+        renderWithIntl(<StepsScreen phase="verified" onBack={jest.fn()} onContinue={jest.fn()} />)
+        expect(rowTexts()).toEqual(USER_STEPS.map(done))
+    })
+
+    it('without questions lists three, then the review', () => {
         renderWithIntl(<StepsScreen phase="review" hasQuestions={false} onBack={jest.fn()} onContinue={jest.fn()} />)
-        expect(rowTexts().map((row) => row.text)).toEqual([steps.residence, steps.photo, steps.selfie])
+        expect(rowTexts().map((row) => row.text)).toEqual([steps.residence, steps.photo, steps.selfie, steps.review])
     })
 
-    it('in review promises no time and leads Home', () => {
+    it('in review says how long it takes and that the user may leave, and leads Home', () => {
         renderWithIntl(<StepsScreen phase="review" onBack={jest.fn()} onContinue={jest.fn()} />)
         expect(screen.getByRole('heading', { name: 'ID check' })).toBeInTheDocument()
-        const note = screen.getByTestId('verify-steps-note')
-        expect(note).toHaveTextContent('The documents are in review. Nothing to do for now.')
-        expect(note).not.toHaveTextContent(/minute|day/i)
+        expect(screen.getByTestId('verify-steps-note')).toHaveTextContent(
+            'Checks usually come back in a few minutes. If a reviewer needs to look, it takes 1 to 3 business days. You can leave this screen, and we’ll let you know when it’s done.'
+        )
         expect(screen.getByTestId('verify-review-home')).toHaveTextContent('Go to Home')
     })
 })
@@ -67,17 +70,19 @@ describe('followUpStep', () => {
         })
     })
 
-    it("a bank's asks are done from Home's task card", () => {
-        expect(followUpStep({ key: 'accept-tos:sepa', kind: 'accept-tos', purpose: 'unlock-bridge' })).toMatchObject({
+    // Release 171 UX audit F6: Home hides its terms card during onboarding, so a link there led nowhere
+    it("a bank's asks start in place, never on Home", () => {
+        expect(followUpStep({ key: 'accept-tos:sepa', kind: 'accept-tos', purpose: 'unlock-bridge' })).toEqual({
             label: 'bankTerms',
-            href: '/home',
+            note: 'home.pendingTasks.tosDescription',
+        })
+        expect(followUpStep({ key: 'bridge-document:sumsub:poa', kind: 'sumsub', purpose: 'unlock-bridge' })).toEqual({
+            label: 'bankDocument',
+            note: 'kyc.setup.documentDescription',
         })
         expect(
-            followUpStep({ key: 'bridge-document:sumsub:poa', kind: 'sumsub', purpose: 'unlock-bridge' })
-        ).toMatchObject({ label: 'bankDocument', note: 'kyc.setup.documentDescription', href: '/home' })
-        expect(
             followUpStep({ key: 'bridge-hosted', kind: 'bridge-hosted', purpose: 'unlock-bridge', currency: 'EUR' })
-        ).toMatchObject({ label: 'bankCheck', href: '/home' })
+        ).toEqual({ label: 'bankCheck', note: 'home.pendingTasks.verifyDescription' })
     })
 })
 
@@ -112,7 +117,7 @@ describe('verifiedFollowUps', () => {
     it('the same request once its feature waits on it is a step', () => {
         expect(
             verifiedFollowUps([terms], report({ state: 'action_required', action: terms.key, accounts: {} }))
-        ).toEqual([{ label: 'bankTerms', note: 'home.pendingTasks.tosDescription', href: '/home' }])
+        ).toEqual([{ label: 'bankTerms', note: 'home.pendingTasks.tosDescription' }])
     })
 
     it("the card's proof of address is a step", () => {

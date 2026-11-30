@@ -62,7 +62,7 @@ export async function validateAndResolveRecipient(
         case 'USERNAME': {
             recipient = recipient.toLowerCase()
             // Single source of truth: getByUsername (GET /users/username/:username)
-            // is the same resource the old verifyPeanutUsername pre-check hit, and it
+            // is the same resource the lookUpPeanutUsername pre-check hits, and it
             // 404s for unknown AND deactivated (deletion-requested) usernames — so one
             // fetch validates and resolves, avoiding a duplicate round-trip. It goes
             // through the person cache, so the views read this same profile.
@@ -122,21 +122,26 @@ export const getRecipientType = (recipient: string, isWithdrawal: boolean = fals
     return 'USERNAME'
 }
 
+/** `unknown` is only the API's own "no such user"; a lookup that fails any other way is `failed`, never `unknown`. */
+export type UsernameLookup = 'found' | 'unknown' | 'failed'
+
 // utility function to check if a handle is a valid, reachable peanut username
 // (profile / send / request recipient validation). Uses GET, not HEAD: the GET
 // route filters out deactivated (deletion-requested) accounts and 404s for them,
 // whereas HEAD still reports them as existing to keep their username reserved
 // (prevents reuse). Signup's availability check is a separate HEAD call.
-export const verifyPeanutUsername = async (username: string): Promise<boolean> => {
+export const lookUpPeanutUsername = async (username: string): Promise<UsernameLookup> => {
     try {
         const res = await serverFetch(`/users/username/${encodeURIComponent(username)}`, {
             method: 'GET',
         })
-        const isValidPeanutUsername = res.status === 200
-        return isValidPeanutUsername
+        if (res.status === 200) return 'found'
+        // the API answers 404 for an unknown or deactivated user and 400 for a handle that is not a valid username
+        if (res.status === 404 || res.status === 400) return 'unknown'
+        return 'failed'
     } catch (err) {
         console.error('Error verifying peanut username:', err)
         Sentry.captureException(err)
-        return false
+        return 'failed'
     }
 }

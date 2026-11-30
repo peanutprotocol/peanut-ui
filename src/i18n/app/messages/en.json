@@ -836,10 +836,12 @@
             "youReceiveUsd": "You receive in balance",
             "youReceiveLocal": "You receive in bank ({currency})",
             "amountAria": "Amount",
+            "changeCurrencyAria": "Change currency, {currency}",
             "usdSubline": "Same currency · ACH: $0 · Outgoing Wire: $20",
             "updatedAt": "Updated {time}",
             "providerFee": "Provider fee",
             "flatFee": "Flat fee",
+            "wireFee": "Wire fee",
             "achZero": "ACH: $0"
         },
         "compare": {
@@ -848,9 +850,9 @@
             "pageTitle": "Other dollar rates today"
         },
         "allCurrencies": {
-            "title": "All currencies & rails",
+            "title": "All currencies",
             "subtitle": "ARS, EUR, BRL, USD, GBP, MXN & COP",
-            "pageTitle": "All currencies & rails",
+            "pageTitle": "All currencies",
             "currencyCol": "Currency (per 1 USD)",
             "buySellCol": "Add / Withdraw"
         },
@@ -876,6 +878,7 @@
             "title": "{currency} exchange rates",
             "subtitleCbu": "Locked for 30 min on this order.",
             "subtitleQr": "Locks when you confirm.",
+            "subtitleWithdraw": "Locked for this withdrawal.",
             "subtitleLive": "Live indicative rates.",
             "openAria": "View {currency} exchange rate details"
         },
@@ -887,14 +890,14 @@
             },
             "rows": {
                 "usdWireOut": "USD · Wire (out)",
-                "brlPixBr": "BRL · Pix (Brazil)",
+                "brlPixBr": "BRL · Pix (Brazil residents)",
                 "cardIssuance": "Issuance, monthly & top-up",
                 "cardPayments": "Card payments",
                 "cryptoL2Withdrawals": "Other L2s & networks",
                 "cryptoL2Quoted": "Shown in quote"
             },
             "notes": {
-                "bankTransfers": "USD Wire ({wireFee}) is a flat Peanut fee; Brazil Pix ({pixFee}) is a provider fee. Cross-currency transfers use the live exchange rate.",
+                "bankTransfers": "USD wire ({wireFee}) and Pix for residents of Brazil ({pixFee}) are provider fees.",
                 "cardVisa": "Visa may apply its own exchange rate and network fees on cross-currency or international payments.",
                 "cryptoNetworks": "{networks} & more. Other tokens convert at market rate."
             },
@@ -1609,8 +1612,6 @@
             "pleaseLoginToContinue": "Please login to continue",
             "logInToContinue": "please log in to continue",
             "paymentDetailsLoadFailed": "failed to load payment details",
-            "noRequestId": "no request id provided",
-            "requestLoadFailed": "failed to load request. it may not exist or has been deleted.",
             "invalidUrlFormat": "Invalid URL format",
             "usernameArbitrumOnly": "Payments to Peanut usernames can only be made on Arbitrum",
             "userNotFoundTitle": "User not found",
@@ -2251,7 +2252,7 @@
             "notVerifiedTitle": "No bank account ready yet",
             "notVerifiedBody": "Verify your identity once to get bank details.",
             "finishSetupTitle": "Bank transfer needs one more step",
-            "finishSetupBody": "Finish it on the bank page.",
+            "finishSetupBody": "Tap Continue to finish it in Add money.",
             "useCryptoInstead": "Add money with crypto instead",
             "bankSentPending": "Your {amount} transfer is on the way. We'll let you know when it lands.",
             "bankSentPendingNoAmount": "Your transfer is on the way. We'll let you know when it lands.",
@@ -2869,6 +2870,7 @@
         "returnedReasonTooManyRecent": "Too many deposits arrived in a short time. Wait before sending the next one, and talk to support if it happens again.",
         "returnedReasonNameMismatch": "The name on the transfer did not match this account. Send it again with the exact name in the bank details.",
         "returnedStatus": "Returned",
+        "notReceivedStatus": "Not received yet",
         "verificationDepositNote": "Used to confirm your account. Not added to your balance.",
         "belowMinimumNote": "This deposit was below the {min} minimum, so it can't be added or returned.",
         "perkBanner": {
@@ -2971,7 +2973,7 @@
         },
         "bridge": {
             "depositMessage": "Deposit Message",
-            "depositMessageInfo": "Make sure you enter this exact message as the transfer concept or description. If it's not included, the deposit can't be processed.",
+            "depositMessageInfo": "Enter this exact message as the transfer concept or description. Without it, the deposit can't be processed.",
             "seeBankDetails": "See bank details",
             "hideBankDetails": "Hide bank details",
             "accountHolderName": "Account holder name",
@@ -3354,7 +3356,7 @@
         "requesting": "Requesting...",
         "notNow": "Not now",
         "depositIntentTitle": "Know when money lands",
-        "depositIntentDescription": "Just one notification, when the deposit arrives.",
+        "depositIntentDescription": "We'll tell you when the deposit arrives.",
         "requestCreatedTitle": "Know when the request is paid",
         "requestCreatedDescription": "One notification when it's paid.",
         "cardReadyTitle": "Know every card payment",
@@ -4207,7 +4209,7 @@
                 "frozenDocument": "Continue with the document you chose: {document} from {country}."
             },
             "review": {
-                "description": "The documents are in review. Nothing to do for now.",
+                "description": "Checks usually come back in a few minutes. If a reviewer needs to look, it takes 1 to 3 business days. You can leave this screen, and we’ll let you know when it’s done.",
                 "cta": "Go to Home"
             },
             "failed": {
@@ -4277,6 +4279,7 @@
                 "questions": "Answer a few questions",
                 "photo": "Take a photo of your ID",
                 "selfie": "Take a quick selfie",
+                "review": "Get a secure review",
                 "done": "Done",
                 "verifiedNote": "Now choose how you want to pay and get paid.",
                 "followUp": {
@@ -5191,8 +5194,8 @@
             "regionUnavailableBody": "Our payment partner doesn't offer {currency} accounts where you live. Your other accounts and your funds on Peanut are not affected.",
             "notOpenTitle": "Unavailable right now",
             "notOpenBody": "We're not opening {currency} accounts right now.",
-            "copPausedTitle": "COP account opening paused",
-            "copPausedBody": "Our payment partner Bridge has paused new COP transfers for now.",
+            "copPausedTitle": "COP accounts paused",
+            "copPausedBody": "Our provider paused new COP accounts for now.",
             "residenceMissingBody": "{currency} accounts depend on where you live. Set a residence to check.",
             "uncheckedTitle": "We could not check the {currency} account",
             "uncheckedBody": "Try again in a moment.",
@@ -5349,6 +5352,7 @@
             "notYetBody": "We are opening this gradually.",
             "limitTitle": "{count, plural, one {# account} other {# accounts}} already open",
             "limitBody": "That is your current limit. If you need another, support can turn one on for you.",
+            "limitBodyHeld": "That is your current limit. Add money with one of them.",
             "reviewTitle": "We're creating the {currency} account",
             "reviewBody": "This usually takes a few minutes, but in some cases it can take longer. We'll let you know when it's ready.",
             "reviewCta": "Back to Add money",
@@ -5658,6 +5662,11 @@
             "bankTitle": "Bank transfer",
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up."
+        },
+        "late": {
+            "idCheck": "ID check in review",
+            "body": "This is taking longer than usual.",
+            "messageUs": "Message us and we'll chase it"
         }
     }
 }

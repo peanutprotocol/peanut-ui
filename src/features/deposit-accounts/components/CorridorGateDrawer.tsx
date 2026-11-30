@@ -19,6 +19,7 @@ const TITLES = {
     'provide-email': 'gate.emailTitle',
     none: 'gate.waitTitle',
     verify: 'gate.verifyTitle',
+    'resume-id': 'gate.verifyTitle',
     'account-limit': 'gate.limitTitle',
     'pending-review': 'gate.reviewTitle',
     'finish-review': 'gate.finishReviewTitle',
@@ -41,6 +42,8 @@ const BODIES = {
     // sentence is false for both.
     support: 'gate.blockedBody',
     verify: 'gate.verifyBody',
+    'resume-id': 'gate.verifyBody',
+    'id-in-review': null,
     'account-limit': 'gate.limitBody',
     'pending-review': 'gate.reviewBody',
     'finish-review': 'gate.finishReviewBody',
@@ -56,6 +59,9 @@ const LABELS = {
     'provide-email': 'gate.emailCta',
     support: 'gate.supportCta',
     verify: 'gate.verifyCta',
+    // "Continue", the Verification screen's word for an ID check left part way
+    'resume-id': null,
+    'id-in-review': null,
     none: 'details.unavailableCta',
     // The same shared support entry point, and the same label, as every other
     // screen that offers a person — never a second wording for one door.
@@ -74,6 +80,7 @@ const LABELS = {
 const ICONS = {
     none: 'clock',
     'pending-review': 'clock',
+    'id-in-review': 'clock',
     'account-limit': 'peanut-support',
     'finish-review': 'user-id',
     'finish-review-support': 'peanut-support',
@@ -84,7 +91,7 @@ const ICONS = {
 } as const
 
 /** Reasons with nothing to press: the button closes the drawer, and the drawer updates by itself. */
-const WAITS: ReadonlySet<string> = new Set(['none', 'pending-review', 'address-in-review'])
+const WAITS: ReadonlySet<string> = new Set(['none', 'pending-review', 'address-in-review', 'id-in-review'])
 
 /**
  * A corridor the user cannot open yet, and the one thing that changes it.
@@ -145,6 +152,9 @@ export function CorridorGateDrawer({
     const tCommon = useTranslations('common')
     const tIdentity = useTranslations('identity')
     const tKyc = useTranslations('kyc')
+    const tRoot = useTranslations()
+    // the sent ID check is reviewed: the words Home and the send gate use for that wait
+    const idInReview = notice.action === 'id-in-review'
     const waiting = WAITS.has(notice.action)
     // A residence rule: nothing clears it, so the one button closes the drawer.
     // The UK rule keeps its own words (TASK-20729); every other residence gets
@@ -161,32 +171,39 @@ export function CorridorGateDrawer({
     const topUpLeads = !!onTopUp && notice.action === 'account-limit'
     const bodyKey = notice.action === 'residence-restricted' ? undefined : BODIES[notice.action]
     const reasonKey = reasonCodeKey(notice.reasonCode)
-    const body = residence
-        ? notice.ukResidence
-            ? tIdentity('reasons.uk_resident_blocked')
-            : t('list.residenceRestrictedBody', { currency: rail.currency })
-        : ((notice.reasonCode === 'bridge_region_unavailable'
-              ? t('list.regionUnavailableBody', { currency: rail.currency })
-              : reasonKey
-                ? tIdentity(reasonKey)
-                : notice.message) ??
-          (topUpLeads ? t('gate.limitBodyTopUp') : bodyKey ? t(bodyKey, { currency: rail.currency }) : undefined))
+    const body = idInReview
+        ? tKyc('processingStatusValue')
+        : residence
+          ? notice.ukResidence
+              ? tIdentity('reasons.uk_resident_blocked')
+              : t('list.residenceRestrictedBody', { currency: rail.currency })
+          : ((notice.reasonCode === 'bridge_region_unavailable'
+                ? t('list.regionUnavailableBody', { currency: rail.currency })
+                : reasonKey
+                  ? tIdentity(reasonKey)
+                  : notice.message) ??
+            (topUpLeads ? t('gate.limitBodyTopUp') : bodyKey ? t(bodyKey, { currency: rail.currency }) : undefined))
+    // the app's ID-check words, not this namespace's
     const title =
-        notice.action === 'residence-restricted'
-            ? notice.ukResidence
-                ? tKyc('initiate.titleRegionUnavailable')
-                : t('gate.blockedTitle', { currency: rail.currency })
-            : t(refusalTitleKey(notice.reasonCode) ?? TITLES[notice.action], {
-                  count: slotsHeld,
-                  currency: rail.currency,
-              })
+        notice.action === 'id-in-review'
+            ? tRoot('home.gettingStarted.documentsInReview')
+            : notice.action === 'residence-restricted'
+              ? notice.ukResidence
+                  ? tKyc('initiate.titleRegionUnavailable')
+                  : t('gate.blockedTitle', { currency: rail.currency })
+              : t(refusalTitleKey(notice.reasonCode) ?? TITLES[notice.action], {
+                    count: slotsHeld,
+                    currency: rail.currency,
+                })
     const labelKey = notice.action === 'residence-restricted' ? null : LABELS[notice.action]
     const label =
         notice.reasonCode === 'invalid_bank_postal_code' && rail.provider === 'bridge'
             ? t('postalCorrection.title')
             : labelKey
               ? t(labelKey)
-              : tCommon('gotIt')
+              : notice.action === 'resume-id'
+                ? tCommon('continue')
+                : tCommon('gotIt')
 
     const actButton = (
         <Button

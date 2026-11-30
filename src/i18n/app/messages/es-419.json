@@ -836,10 +836,12 @@
             "youReceiveUsd": "Recibes en tu saldo",
             "youReceiveLocal": "Recibes en tu banco ({currency})",
             "amountAria": "Monto",
+            "changeCurrencyAria": "Cambiar moneda, {currency}",
             "usdSubline": "Misma moneda · ACH: $0 · Wire saliente: $20",
             "updatedAt": "Actualizado {time}",
             "providerFee": "Comisión del proveedor",
             "flatFee": "Comisión fija",
+            "wireFee": "Comisión por wire",
             "achZero": "ACH: $0"
         },
         "compare": {
@@ -848,9 +850,9 @@
             "pageTitle": "Otros dólares hoy"
         },
         "allCurrencies": {
-            "title": "Todas las monedas y medios",
+            "title": "Todas las monedas",
             "subtitle": "ARS, EUR, BRL, USD, GBP, MXN y COP",
-            "pageTitle": "Todas las monedas y medios",
+            "pageTitle": "Todas las monedas",
             "currencyCol": "Moneda (por 1 USD)",
             "buySellCol": "Ingresar / Retirar"
         },
@@ -876,6 +878,7 @@
             "title": "Cotizaciones {currency}",
             "subtitleCbu": "Precio fijado por 30 min en esta orden.",
             "subtitleQr": "Se fija al confirmar el pago.",
+            "subtitleWithdraw": "Fijado para este retiro.",
             "subtitleLive": "Cotizaciones indicativas en vivo.",
             "openAria": "Ver detalles del tipo de cambio de {currency}"
         },
@@ -887,14 +890,14 @@
             },
             "rows": {
                 "usdWireOut": "USD · Wire (saliente)",
-                "brlPixBr": "BRL · Pix (Brasil)",
+                "brlPixBr": "BRL · Pix (residentes en Brasil)",
                 "cardIssuance": "Emisión, mantenimiento y recarga",
                 "cardPayments": "Pagos con tarjeta",
                 "cryptoL2Withdrawals": "Otras L2 y redes",
                 "cryptoL2Quoted": "Según cotización"
             },
             "notes": {
-                "bankTransfers": "USD Wire ({wireFee}) es una comisión fija de Peanut; Pix en Brasil ({pixFee}) es una comisión del proveedor. Las conversiones usan el tipo de cambio en vivo.",
+                "bankTransfers": "USD wire ({wireFee}) y Pix para residentes en Brasil ({pixFee}) son comisiones del proveedor.",
                 "cardVisa": "Visa puede aplicar su tipo de cambio y comisiones de red en pagos internacionales o en otras monedas.",
                 "cryptoNetworks": "{networks} y más. Otros tokens se convierten a tasa de mercado."
             },
@@ -1609,8 +1612,6 @@
             "pleaseLoginToContinue": "Inicia sesión para continuar",
             "logInToContinue": "inicia sesión para continuar",
             "paymentDetailsLoadFailed": "no se pudieron cargar los detalles del pago",
-            "noRequestId": "no se proporcionó un id de solicitud",
-            "requestLoadFailed": "no se pudo cargar la solicitud. es posible que no exista o que haya sido eliminada.",
             "invalidUrlFormat": "Formato de URL no válido",
             "usernameArbitrumOnly": "Los pagos a nombres de usuario de Peanut solo se pueden hacer en Arbitrum",
             "userNotFoundTitle": "Usuario no encontrado",
@@ -2251,7 +2252,7 @@
             "notVerifiedTitle": "Todavía no hay una cuenta bancaria lista",
             "notVerifiedBody": "Verifica tu identidad una sola vez para obtener los datos bancarios.",
             "finishSetupTitle": "Falta un paso para la transferencia bancaria",
-            "finishSetupBody": "Termínalo en la página del banco.",
+            "finishSetupBody": "Toca Continuar para terminarlo en Agregar dinero.",
             "useCryptoInstead": "Mejor agregar dinero con cripto",
             "bankSentPending": "Tu transferencia de {amount} está en camino. Te avisamos cuando llegue.",
             "bankSentPendingNoAmount": "Tu transferencia está en camino. Te avisamos cuando llegue.",
@@ -2869,6 +2870,7 @@
         "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Espera antes de enviar el siguiente y escríbele a soporte si te vuelve a pasar.",
         "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Envíala de nuevo con el nombre exacto de los datos bancarios.",
         "returnedStatus": "Devuelto",
+        "notReceivedStatus": "Aún no recibido",
         "verificationDepositNote": "Se usa para confirmar tu cuenta. No se suma a tu saldo.",
         "belowMinimumNote": "Este depósito fue menor al mínimo de {min}, así que no se puede agregar ni devolver.",
         "perkBanner": {
@@ -2971,7 +2973,7 @@
         },
         "bridge": {
             "depositMessage": "Mensaje del depósito",
-            "depositMessageInfo": "Asegúrate de ingresar este mensaje exacto como concepto o descripción de la transferencia. Si no se incluye, el depósito no se puede procesar.",
+            "depositMessageInfo": "Ingresa este mensaje exacto como concepto o descripción de la transferencia. Sin él, el depósito no se puede procesar.",
             "seeBankDetails": "Ver datos bancarios",
             "hideBankDetails": "Ocultar datos bancarios",
             "accountHolderName": "Nombre del titular",
@@ -3354,7 +3356,7 @@
         "requesting": "Solicitando...",
         "notNow": "Ahora no",
         "depositIntentTitle": "Avisamos cuando llegue el depósito",
-        "depositIntentDescription": "Una sola notificación, cuando llegue el depósito.",
+        "depositIntentDescription": "Te avisamos cuando llegue el depósito.",
         "requestCreatedTitle": "Avisamos cuando paguen la solicitud",
         "requestCreatedDescription": "Una notificación apenas paguen tu solicitud.",
         "cardReadyTitle": "Avisamos de cada pago con tarjeta",
@@ -4207,7 +4209,7 @@
                 "frozenDocument": "Continúa con el documento que elegiste: {document} de {country}."
             },
             "review": {
-                "description": "Los documentos están en revisión. Por ahora no hay nada que hacer.",
+                "description": "La revisión suele tardar unos minutos. Si una persona necesita revisarlo, tarda de 1 a 3 días hábiles. Puedes salir de esta pantalla y te avisaremos cuando esté listo.",
                 "cta": "Ir al inicio"
             },
             "failed": {
@@ -4277,6 +4279,7 @@
                 "questions": "Responde unas preguntas",
                 "photo": "Toma una foto de tu documento",
                 "selfie": "Tómate una selfie rápida",
+                "review": "Recibe una revisión segura",
                 "done": "Listo",
                 "verifiedNote": "Ahora elige cómo quieres pagar y recibir pagos.",
                 "followUp": {
@@ -5191,8 +5194,8 @@
             "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vives. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
             "notOpenTitle": "No disponible por ahora",
             "notOpenBody": "Por ahora no estamos abriendo cuentas en {currency}.",
-            "copPausedTitle": "Apertura de cuentas en COP pausada",
-            "copPausedBody": "Bridge, nuestro socio de pagos, pausó las nuevas transferencias en COP por ahora.",
+            "copPausedTitle": "Cuentas en COP pausadas",
+            "copPausedBody": "Nuestro proveedor pausó las cuentas nuevas en COP por ahora.",
             "residenceMissingBody": "Las cuentas en {currency} dependen de dónde vives. Indica tu residencia para comprobarlo.",
             "uncheckedTitle": "No pudimos revisar la cuenta en {currency}",
             "uncheckedBody": "Vuelve a intentarlo en un momento.",
@@ -5349,6 +5352,7 @@
             "notYetBody": "Lo estamos abriendo de a poco.",
             "limitTitle": "{count, plural, one {# cuenta ya abierta} other {# cuentas ya abiertas}}",
             "limitBody": "Ese es tu límite actual. Si necesitas otra, soporte puede abrirla.",
+            "limitBodyHeld": "Ese es tu límite actual. Agrega dinero con una de ellas.",
             "reviewTitle": "Estamos creando la cuenta en {currency}",
             "reviewBody": "Suele tardar unos minutos, pero en algunos casos puede tardar más. Te avisamos cuando esté lista.",
             "reviewCta": "Volver a Agregar dinero",
@@ -5658,6 +5662,11 @@
             "bankTitle": "Transferencia bancaria",
             "afterIdCheck": "Se habilita después de la verificación de identidad.",
             "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar."
+        },
+        "late": {
+            "idCheck": "Verificación en revisión",
+            "body": "Está tardando más de lo normal.",
+            "messageUs": "Escríbenos y lo revisamos"
         }
     }
 }

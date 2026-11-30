@@ -1,5 +1,6 @@
 'use client'
 
+import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
@@ -21,6 +22,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useVerification } from '@/hooks/useVerification'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
+import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import type { ProviderId } from '@/types/provider.types'
 import { providerIdFor } from '@/utils/provider.utils'
 import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
@@ -29,6 +31,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { corridorOf } from '../accountsDrawerModel'
 import { useAccountsDrawerModel } from '../useAccountsDrawerModel'
+import { useIdCheckGate } from '../useIdCheckGate'
 import {
     ACCOUNT_CURRENCIES,
     useVerificationDrawer,
@@ -83,6 +86,8 @@ function VerificationDrawers() {
     const accountStep = useAccountStep(drawer === 'accounts' || drawer === 'account')
     const isKycDegraded = useKycDegraded()
     const [verificationDown, setVerificationDown] = useState(false)
+    const kycFlow = useMultiPhaseKycFlow({})
+    const idCheck = useIdCheckGate(kycFlow, 'unlock_payments')
 
     const report = capabilities.features ?? UNKNOWN_REPORT
     const residenceIso2 = residenceIso2s[0]
@@ -123,6 +128,9 @@ function VerificationDrawers() {
             title={lockedTitle(what)}
             documentsRefused={isTerminalFailure}
             onContactSupport={() => support('documents not accepted')}
+            idCheck={idCheck.gate}
+            // the start navigates: it waits for the drawer's own URL write, as `go` does
+            onIdCheck={() => void close().then(idCheck.open)}
         />
     )
     /** before the ID check, what has no state of its own yet opens the "after the ID check" drawer */
@@ -178,10 +186,14 @@ function VerificationDrawers() {
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         postalStep={isBankPostalCodeStep(entry)}
+                        reasonCode={entry.reason}
+                        since={entry.since}
                         onStep={() => step(subject)}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() =>
-                            support(`${subject} account ${word === 'closed' ? 'closed' : 'not approved'}`)
+                            support(
+                                `${subject} account ${word === 'closed' ? 'closed' : word === 'not_approved' ? 'not approved' : 'waiting for over a week'}`
+                            )
                         }
                     />
                 )
@@ -234,6 +246,8 @@ function VerificationDrawers() {
         <>
             {content()}
             {accountStep.modals}
+            {idCheck.modals}
+            <SumsubKycModals flow={kycFlow} />
             <ClosedRowDrawer
                 closed={verificationDown ? { kind: 'verification-down' } : null}
                 onClose={() => setVerificationDown(false)}

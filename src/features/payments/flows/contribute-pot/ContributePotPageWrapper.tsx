@@ -11,7 +11,9 @@
 
 import { ContributePotPage } from './ContributePotPage'
 import CenteredStatusCard from '@/components/Global/EmptyStates/CenteredStatusCard'
+import { Button } from '@/components/0_Bruddle/Button'
 import { requestsApi } from '@/services/requests'
+import { apiErrorStatus } from '@/services/api-error'
 import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
 import { useSafeBack } from '@/hooks/useSafeBack'
@@ -23,40 +25,49 @@ interface ContributePotPageWrapperProps {
     requestId: string
 }
 
+// what the read answered: only the API's 404 means the request does not exist
+type RequestRead =
+    | { kind: 'loading' }
+    | { kind: 'notFound' }
+    | { kind: 'failed' }
+    | { kind: 'loaded'; request: TRequestResponse }
+
 export function ContributePotPageWrapper({ requestId }: ContributePotPageWrapperProps) {
     const onBack = useSafeBack('/home')
     const t = useTranslations('payment')
-    const [request, setRequest] = useState<TRequestResponse | null>(null)
-    const [isLoading, setIsLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
+    const tCommon = useTranslations('common')
+    const [read, setRead] = useState<RequestRead>({ kind: 'loading' })
+    // a new attempt after a failed read; the effect re-runs on it
+    const [attempt, setAttempt] = useState(0)
 
     // fetch request details
     useEffect(() => {
         if (!requestId) {
-            setError(t('errors.noRequestId'))
-            setIsLoading(false)
+            setRead({ kind: 'notFound' })
             return
         }
 
-        setIsLoading(true)
-        setError(null)
+        let isCurrent = true
+        setRead({ kind: 'loading' })
 
         requestsApi
             .get(requestId)
-            .then((data) => {
-                setRequest(data)
+            .then((request) => {
+                if (!isCurrent) return
+                // a body without a status is a broken answer, not a closed request
+                setRead(typeof request?.status === 'string' ? { kind: 'loaded', request } : { kind: 'failed' })
             })
             .catch((err) => {
                 console.error('failed to fetch request:', err)
-                setError(t('errors.requestLoadFailed'))
+                if (isCurrent) setRead({ kind: apiErrorStatus(err) === 404 ? 'notFound' : 'failed' })
             })
-            .finally(() => {
-                setIsLoading(false)
-            })
-    }, [requestId, t])
+        return () => {
+            isCurrent = false
+        }
+    }, [requestId, attempt])
 
     // loading state
-    if (isLoading) {
+    if (read.kind === 'loading') {
         return (
             <div className="flex min-h-inherit w-full flex-col gap-4">
                 <NavHeader title={t('headers.pay')} onPrev={onBack} />
@@ -68,7 +79,7 @@ export function ContributePotPageWrapper({ requestId }: ContributePotPageWrapper
     }
 
     // error state — centered card (ruled 2026-09-03: no more lone top banner)
-    if (error || !request) {
+    if (read.kind === 'notFound') {
         return (
             <div className="flex min-h-inherit w-full flex-col gap-4">
                 <NavHeader title={t('headers.pay')} onPrev={onBack} />
@@ -77,12 +88,36 @@ export function ContributePotPageWrapper({ requestId }: ContributePotPageWrapper
                         tone="neutral"
                         pose="worried"
                         title={t('errors.requestNotFoundTitle')}
-                        description={error || t('errors.requestNotFoundDescription')}
+                        description={t('errors.requestNotFoundDescription')}
                     />
                 </div>
             </div>
         )
     }
+
+    // a failed read says nothing about the request: offer a retry
+    if (read.kind === 'failed') {
+        return (
+            <div className="flex min-h-inherit w-full flex-col gap-4">
+                <NavHeader title={t('headers.pay')} onPrev={onBack} />
+                <div className="flex flex-grow flex-col justify-center py-8">
+                    <CenteredStatusCard title={t('errorPage.title')}>
+                        <Button
+                            variant="primary"
+                            shadowSize="4"
+                            size="small"
+                            onClick={() => setAttempt((count) => count + 1)}
+                            data-testid="request-read-retry"
+                        >
+                            {tCommon('tryAgain')}
+                        </Button>
+                    </CenteredStatusCard>
+                </div>
+            </div>
+        )
+    }
+
+    const { request } = read
 
     // a closed request takes no more money: the requester closed it, or it was
     // paid. Without this the payer still got the amount field and every pay

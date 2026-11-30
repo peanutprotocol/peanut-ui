@@ -15,10 +15,10 @@ import { SETUP_LEAD_CLASS } from '@/components/Setup/redesign/shell/shell.consts
  * 10 Notifications (step `notification-permission`): "Turn on notifications" and "Not now"; an OS refusal shows
  * `denied`. Contract P4 § 3.
  */
-export function NotificationsScreen(_props: StepComponentProps) {
+export function NotificationsScreen({ entryDirection }: StepComponentProps) {
     const t = useTranslations('setupRedesign')
     const tNotifications = useTranslations('setup.notifications')
-    const control = useNotificationsControl()
+    const control = useNotificationsControl(entryDirection)
     const [ring, setRing] = useState(0)
     const busy = control.requesting || control.saving
     const denied = control.state === 'denied'

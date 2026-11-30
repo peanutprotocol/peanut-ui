@@ -161,7 +161,7 @@ describe('exchange-rate CTA & routing', () => {
             const destination = new URL(mockRouterPush.mock.calls[0][0], 'https://peanut.test')
             expect(destination.pathname.startsWith(funds > 0n ? '/withdraw' : '/add-money')).toBe(true)
             expect(destination.searchParams.get('returnTo')).toBe('/profile/exchange-rate')
-            expect(mockGetRedirectRoute).toHaveBeenLastCalledWith('USD', 'EUR', Number(funds) / 1_000_000, [])
+            expect(mockGetRedirectRoute).toHaveBeenLastCalledWith('USD', 'EUR', Number(funds) / 1_000_000, [], false)
         }
     )
 
@@ -217,6 +217,26 @@ describe('exchange-rate CTA & routing', () => {
             expect(from).toBe('EUR')
             expect(to).toBe('USD')
         }
+    })
+
+    it.each([
+        ['add', 'Add money', '/add-money'],
+        ['withdraw', 'Withdraw now', '/withdraw'],
+    ])('follows the %s direction for the USD converter with a positive balance', (dir, label, path) => {
+        mockQuery.from = ''
+        mockQuery.to = ''
+        mockQuery.cur = 'USD'
+        mockQuery.dir = dir
+        mockUseWallet.mockReturnValue({ spendableBalance: 50_000_000n, isFetchingSpendableBalance: false })
+        mockGetRedirectRoute.mockImplementation(
+            jest.requireActual('@/utils/exchangeRateWidget.utils').getExchangeRateWidgetRedirectRoute
+        )
+        renderPage()
+
+        expect(screen.getByTestId('widget-cta')).toHaveTextContent(label)
+        fireEvent.click(screen.getByTestId('widget-cta'))
+        const destination = new URL(mockRouterPush.mock.calls[0][0], 'https://peanut.test')
+        expect(destination.pathname.startsWith(path)).toBe(true)
     })
 })
 

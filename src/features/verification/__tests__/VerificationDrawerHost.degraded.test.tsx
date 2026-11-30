@@ -22,6 +22,9 @@ const usdGate = { kind: 'fixable-rejection', actionKey: RESIDENCE_ADDRESS_ACTION
 const pixGate = { kind: 'needs-enrollment' }
 const restart: NextAction = { key: 'restart-identity', kind: 'restart-identity', purpose: 'identity_tax_id_missing' }
 
+jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
+jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
+jest.mock('../useIdCheckGate', () => ({ useIdCheckGate: () => ({ gate: null, open: jest.fn(), modals: null }) }))
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => mockDegraded }))
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({ capabilities: { features: mockReport }, nextActions: mockNextActions }),

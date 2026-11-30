@@ -1090,6 +1090,24 @@ const PENDING_EUR_DEPOSIT_ENTRY = {
     extraData: { kind: 'ONRAMP', provider: 'BRIDGE', usdAmount: '24.32' },
 }
 
+// Release 171 journey: a EUR top-up the person started and never sent. Bridge's awaiting_funds is the
+// wire status; the receipt reads "Not received yet" with the bank details open.
+const NOT_RECEIVED_EUR_DEPOSIT_ENTRY = {
+    ...PENDING_EUR_DEPOSIT_ENTRY,
+    uuid: 'fixture-not-received-eur-deposit',
+    status: 'AWAITING_FUNDS',
+    extraData: {
+        ...PENDING_EUR_DEPOSIT_ENTRY.extraData,
+        depositInstructions: {
+            deposit_message: 'BRGFIXTURE1234567890',
+            bank_name: 'Banking Circle',
+            account_holder_name: 'Peanut Protocol S.A.',
+            iban: 'LU89 4080 0000 4140 3511',
+            bic: 'BCIRLULL',
+        },
+    },
+}
+
 // A PIX-key payment the payer looked up first (TASK-23198): the API sends the
 // owner as fullName beside the key, to the payer only.
 const PIX_KEY_PAYMENT_ENTRY = {
@@ -2730,6 +2748,16 @@ const CARD_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
         CARD_US_USER,
         { depositAccounts: [DEPOSIT_ACCOUNT_USD] }
     ),
+    // Release 171 journey: "Add money" on the step before lands on the deposit details, not on the choice
+    'card-add-money-bank-opened': cardAddMoney(
+        'Card $10 step reached from "Add money": the one held USD account details open at once.',
+        CARD_US_USER,
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            sessionStorage: { 'card_gate_open_bank_v1:demo-user': '1' },
+            capture: { expectSelector: '[data-testid="card-add-money-bank-details"]' },
+        }
+    ),
     'card-add-money-bank-two': cardAddMoney(
         'Card $10 step, bank: held EUR and USD accounts, a list of two before the details.',
         {
@@ -3623,7 +3651,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-not-ready': {
         route: '/verified',
         geoCountry: 'AR',
-        about: 'Verified page: ARS waits on its provider, the bank row reads Action needed and opens the terms, crypto works.',
+        about: 'Verified page: ARS waits on its provider, the bank row reads Action needed and opens the terms (no second terms row), crypto works.',
         responses: {
             ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
@@ -3644,6 +3672,23 @@ export const FIXTURES: Record<string, Fixture> = {
                 { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
                 { state: 'setting_up', action: VERIFIED_WAIT.key }
             ),
+        },
+    },
+    'verified-wait-drawer': {
+        route: '/verified',
+        geoCountry: 'AR',
+        about: 'Verified page: a tap on ARS, which reads Getting ready, opens its account drawer ("Our provider is setting this up").',
+        responses: {
+            ...NO_HELD_ACCOUNTS,
+            'GET /users/me': verifiedUser(
+                'AR',
+                { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
+                { state: 'setting_up', action: VERIFIED_WAIT.key }
+            ),
+        },
+        capture: {
+            actions: [{ clickSelector: '[data-testid="verified-method-ars"]' }],
+            expectSelector: '[data-testid="verification-account-drawer"]',
         },
     },
     'verified-not-opened': {
@@ -5807,6 +5852,8 @@ export const FIXTURES: Record<string, Fixture> = {
                         availableMonthlyLimit: '98765432109',
                     },
                 ],
+                // the API always names both providers; the limits read refuses a body without them
+                bridge: null,
                 unavailable: [],
             },
         },
@@ -5857,6 +5904,14 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             'GET /users/history': { entries: [PENDING_EUR_DEPOSIT_ENTRY], hasMore: false },
             'GET /history/fixture-pending-eur-deposit': PENDING_EUR_DEPOSIT_ENTRY,
+        },
+    },
+    'history-bank-deposit-not-received': {
+        route: '/history?tx=fixture-not-received-eur-deposit',
+        about: 'A EUR top-up the provider has not received: the receipt reads "Not received yet", bank details open.',
+        responses: {
+            'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
         },
     },
     'history-expired-ars-deposit': {
