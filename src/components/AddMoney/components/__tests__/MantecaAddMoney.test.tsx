@@ -863,7 +863,11 @@ describe('provider refusal', () => {
 
     // Release 171 chaos test: the screen showed the raw "Failed to create on-ramp transfer for guest."
     test.each([
-        ['a 500', new ApiError('Failed to create the Manteca deposit order.', { status: 500 }), en.errors.networkBusyTimeout],
+        [
+            'a 500',
+            new ApiError('Failed to create the Manteca deposit order.', { status: 500 }),
+            en.errors.networkBusyTimeout,
+        ],
         ['a 502', new ApiError('Bad Gateway', { status: 502 }), en.errors.networkBusyTimeout],
         ['a 401', new ApiError('Unauthorized', { status: 401 }), en.errors.sessionExpired],
         ['no connection', new TypeError('Failed to fetch'), en.errors.connectionLost],
@@ -917,7 +921,10 @@ describe('Continue leaves one deposit event per outcome', () => {
     test.each([
         [
             'an API answer',
-            () => mockDeposit.mockRejectedValue(new ApiError('closed', { status: 403, code: 'MANTECA_ACCOUNT_REJECTED' })),
+            () =>
+                mockDeposit.mockRejectedValue(
+                    new ApiError('closed', { status: 403, code: 'MANTECA_ACCOUNT_REJECTED' })
+                ),
         ],
         [
             'a plain error with the code',
