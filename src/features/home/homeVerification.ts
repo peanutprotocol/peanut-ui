@@ -155,8 +155,8 @@ export function firstPaymentCardWord(input: {
 
 /**
  * One Activity row after onboarding: an account or the card that waits or was refused (spec 6.2 rule 1).
- * `since` is the entry's own time, which places the row among the payments; the API sends it on a
- * wait only, so a refusal has none.
+ * `since` is the entry's own time, which places the row among the payments. The API sends it when a
+ * stored time records the state (peanut-api-ts #2352); an entry without one has no `since`.
  */
 export type ActivityStatusRow = (
     | { kind: 'account'; account: HomeAccount; word: 'getting_ready' | 'under_review' | 'not_approved' }
