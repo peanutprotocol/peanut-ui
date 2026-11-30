@@ -173,13 +173,23 @@ function refusedByIdentity(
 
 /**
  * A corridor the backend withholds: does the claim step still take the user somewhere? It does when the
- * user's own review or address step holds the corridor (the step's gate drawer names it and starts the
- * action that clears it). It does not for a plain "not offered": the residence, or a corridor not launched.
+ * user's own setup, review or address step holds the corridor (the step's gate drawer names it, waits
+ * on it or starts the action that clears it). It does not for a plain "not offered": the residence, or a
+ * corridor not launched.
  */
 export function withheldStillOpens(withheld: UnavailableCorridor): boolean {
     if (withheld.cause === 'not_started') return true
-    if (withheld.reason === 'not-offered') return reviewHolds(withheld.cause) || addressHolds(withheld.cause)
+    if (withheld.reason === 'not-offered')
+        return setupHolds(withheld.cause) || reviewHolds(withheld.cause) || addressHolds(withheld.cause)
     return true
+}
+
+/**
+ * the provider is still opening the rail after verification: the claim step's wait drawer says so and the
+ * accounts read polls until it lands. The "not offered" drawer read this as a refusal (30 Nov, ACH_US).
+ */
+function setupHolds(cause: UnavailableCause | undefined): boolean {
+    return cause === 'setup-pending'
 }
 
 /** a review the user can act on or wait for, which the claim step explains */
