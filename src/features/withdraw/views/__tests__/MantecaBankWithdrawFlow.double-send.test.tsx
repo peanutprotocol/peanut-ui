@@ -164,7 +164,10 @@ jest.mock('@/services/rain', () => ({ rainApi: { getWithdrawalStatus: jest.fn() 
 // the user's activity: the Manteca withdrawals booked since the send began
 const mockHistory = jest.fn()
 jest.mock('@/utils/api-fetch', () => ({
-    serverFetch: async (path: string) => ({ ok: true, json: async () => ({ entries: mockHistory(path) }) }),
+    serverFetch: async (path: string) => ({
+        ok: true,
+        json: async () => ({ entries: mockHistory(path), hasMore: false }),
+    }),
 }))
 
 // views: stubs that expose what the flow decides
@@ -312,6 +315,7 @@ async function openReview(params: URLSearchParams = searchParams, typedDestinati
 const withdrawButton = () => screen.getByText('navigation.withdraw')
 /** A Manteca withdrawal in the owner's activity: the API names its destination as sent. */
 const withdrawalTo = (destination: string, status: string, amounts: object = {}) => ({
+    uuid: `withdrawal-${destination}-${status}`,
     status,
     ...amounts,
     recipientAccount: { identifier: destination },

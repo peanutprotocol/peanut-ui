@@ -10,6 +10,8 @@ import { formatUnits, type Address } from 'viem'
 import { isDemoMode } from '@/utils/demo'
 import { DEMO_HISTORY_ENTRIES } from '@/constants/demo-data'
 import { getDemoTransactions } from '@/utils/demo-transactions'
+import { parseHistoryPage } from '@/services/history-response'
+import * as Sentry from '@/utils/sentry-lazy'
 
 //TODO: remove and import all from utils everywhere
 export { EHistoryUserRole } from '@/utils/history.utils'
@@ -298,11 +300,19 @@ export function useTransactionHistory({
             throw new Error(`Failed to fetch history: ${response.statusText}`)
         }
 
-        const data = await response.json()
+        const page = parseHistoryPage(await response.json())
+        if (!page) {
+            // the screens show their history error state for a thrown read
+            Sentry.captureMessage('History page has the wrong shape', {
+                level: 'warning',
+                extra: { route: '/users/history', method: 'GET' },
+            })
+            throw new Error('The history has the wrong shape.')
+        }
 
         return {
-            ...data,
-            entries: await Promise.all(data.entries.map(completeHistoryEntry)),
+            ...page,
+            entries: await Promise.all(page.entries.map(completeHistoryEntry)),
         }
     }
 
