@@ -128,16 +128,20 @@ export function useShareAction({
             console.error('Sharing error:', error)
             Sentry.captureException(error)
 
-            // if we didn't copy earlier, try now
-            if (!copied) {
-                pendingCopy.cancel()
-                const contentToCopy = shareUrl || shareText || ''
-                const fallbackCopied = await copyTextToClipboard(contentToCopy)
-                if (fallbackCopied) {
-                    toast.info(shareUrl ? t('shareButton.linkCopied') : t('shareButton.textCopied'))
-                } else {
-                    toast.error(t('shareButton.sharingFailed'))
-                }
+            // the copy already landed and toasted: the user has the link
+            if (copied) {
+                onSuccess?.(SHARE_CHANNELS.COPY_LINK)
+                return
+            }
+
+            // we didn't copy earlier, so try now
+            pendingCopy.cancel()
+            const contentToCopy = shareUrl || shareText || ''
+            const fallbackCopied = await copyTextToClipboard(contentToCopy)
+            if (fallbackCopied) {
+                toast.info(shareUrl ? t('shareButton.linkCopied') : t('shareButton.textCopied'))
+            } else {
+                toast.error(t('shareButton.sharingFailed'))
             }
 
             onError?.(err)

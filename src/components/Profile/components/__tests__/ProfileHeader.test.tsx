@@ -150,7 +150,8 @@ describe('ProfileHeader share pill', () => {
         expect(mockCopyToClipboard).toHaveBeenCalledWith(`${ORIGIN}/satoshi`)
         const copied = { source: REFERRAL_SOURCES.PROFILE_HEADER, link_type: 'profile', channel: 'copy_link' }
         expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.PROFILE_LINK_COPIED, copied)
-        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.INVITE_LINK_SHARED, copied)
+        // one event per share: the referral scripts add profile_link_copied and invite_link_shared
+        expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.INVITE_LINK_SHARED, expect.anything())
     })
 
     // A clipboard the browser refused is not a copy: it says so and reports nothing.
@@ -176,7 +177,7 @@ describe('ProfileHeader share pill', () => {
 
         const shared = { source: REFERRAL_SOURCES.PROFILE_HEADER, link_type: 'profile', channel: 'native_share' }
         expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, shared)
-        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.INVITE_LINK_SHARED, shared)
+        expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.INVITE_LINK_SHARED, expect.anything())
         // sharing is not copying: the handle segment owns that event
         expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.PROFILE_LINK_COPIED, expect.anything())
     })

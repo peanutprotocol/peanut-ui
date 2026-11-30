@@ -205,6 +205,51 @@ describe('ShareButton', () => {
         expect(mockToastError).not.toHaveBeenCalled()
     })
 
+    it('reports copy_link once when the copy landed and the sheet then fails', async () => {
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: jest.fn().mockResolvedValue(undefined) },
+        })
+        Object.defineProperty(navigator, 'share', {
+            configurable: true,
+            value: jest.fn().mockRejectedValue(new Error('share failed')),
+        })
+        const onSuccess = jest.fn()
+        const onError = jest.fn()
+
+        renderWithIntl(
+            <ShareButton url="https://peanut.me/invite?code=satoshi" onSuccess={onSuccess} onError={onError}>
+                Share invite
+            </ShareButton>
+        )
+        fireEvent.click(screen.getByRole('button', { name: 'Share invite' }))
+
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('copy_link'))
+        expect(onSuccess).toHaveBeenCalledTimes(1)
+        expect(onError).not.toHaveBeenCalled()
+        expect(mockToastError).not.toHaveBeenCalled()
+    })
+
+    it('reports native_share when the clipboard fails but the sheet completes', async () => {
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: jest.fn().mockRejectedValue(new Error('denied')) },
+        })
+        Object.defineProperty(document, 'execCommand', { configurable: true, value: jest.fn().mockReturnValue(false) })
+        Object.defineProperty(navigator, 'share', { configurable: true, value: jest.fn().mockResolvedValue(undefined) })
+        const onSuccess = jest.fn()
+
+        renderWithIntl(
+            <ShareButton url="https://peanut.me/invite?code=satoshi" onSuccess={onSuccess}>
+                Share invite
+            </ShareButton>
+        )
+        fireEvent.click(screen.getByRole('button', { name: 'Share invite' }))
+
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+        expect(onSuccess).toHaveBeenCalledWith('native_share')
+    })
+
     // the reservation is opened inside the click, so a failure before the text
     // exists must still settle it — WebKit holds a pending write otherwise
     it('settles the reserved clipboard write when the share url cannot be generated', async () => {

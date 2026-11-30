@@ -3,6 +3,7 @@ import { useAppOrigin } from '@/hooks/useAppOrigin'
 
 import { useEffect, useRef } from 'react'
 import posthog from 'posthog-js'
+import { captureShareEvent } from '@/utils/share-events.utils'
 import { useShareAction } from '@/components/Global/ShareButton/useShareAction'
 import { useActivationStatus } from '@/hooks/useActivationStatus'
 import { useAuth } from '@/context/authContext'
@@ -61,8 +62,8 @@ export function useReceiptReferralAction(
     const share = useShareAction({
         url: inviteLink,
         onSuccess: (channel) => {
-            posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, { ...referralNudgeProps(), channel })
-            posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { ...referralNudgeProps(), channel })
+            captureShareEvent(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, { ...referralNudgeProps(), channel })
+            captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { ...referralNudgeProps(), channel })
         },
     })
 

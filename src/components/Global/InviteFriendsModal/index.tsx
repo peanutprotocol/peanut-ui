@@ -6,6 +6,7 @@ import ShareButton from '@/components/Global/ShareButton'
 import { generateInviteCodeLink } from '@/utils/general.utils'
 import { ANALYTICS_EVENTS, MODAL_TYPES, REFERRAL_SOURCES, SHARE_CHANNELS } from '@/constants/analytics.consts'
 import posthog from 'posthog-js'
+import { captureShareEvent } from '@/utils/share-events.utils'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useEffect, useRef } from 'react'
 import QRCode from 'react-qr-code'
@@ -82,8 +83,8 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
                                 link_type: 'invite_code',
                                 channel,
                             }
-                            posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, properties)
-                            posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, properties)
+                            captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, properties)
+                            captureShareEvent(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, properties)
                         }}
                     >
                         {t('inviteFriendsModal.shareCta')}

@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useAppOrigin } from '@/hooks/useAppOrigin'
 import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
-import posthog from 'posthog-js'
+import { captureShareEvent } from '@/utils/share-events.utils'
 import { useTranslations } from 'next-intl'
 import * as Sentry from '@sentry/nextjs'
 import { AskShell } from '@/features/attention/AskShell'
@@ -62,7 +62,7 @@ const EarlyUserDrawer = ({ onDismissed, presentation }: AskSurfaceProps) => {
                         url={inviteLink}
                         title={t('earlyUserModal.shareSheetTitle')}
                         onSuccess={(channel) =>
-                            posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, {
+                            captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, {
                                 source: REFERRAL_SOURCES.EARLY_USER_DRAWER,
                                 // without a handle the link carries an empty code that credits nobody
                                 link_type: user?.user.username ? 'invite_code' : 'none',
