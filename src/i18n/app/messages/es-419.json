@@ -5195,7 +5195,7 @@
             "notOpenTitle": "No disponible por ahora",
             "notOpenBody": "Por ahora no estamos abriendo cuentas en {currency}.",
             "railPausedTitle": "Cuentas en {currency} pausadas",
-            "railPausedBody": "Nuestro socio de pagos pausó las cuentas en {currency} por ahora, también las que ya existen. Vuelven cuando las reabra. ¿Dudas? Escríbenos.",
+            "railPausedBody": "Nuestro proveedor pausó las cuentas en {currency} por ahora, también las que ya existen. Vuelven cuando las reabra. ¿Dudas? Escríbenos.",
             "residenceMissingBody": "Las cuentas en {currency} dependen de dónde vives. Indica tu residencia para comprobarlo.",
             "uncheckedTitle": "No pudimos revisar la cuenta en {currency}",
             "uncheckedBody": "Vuelve a intentarlo en un momento.",
