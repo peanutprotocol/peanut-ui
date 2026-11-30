@@ -49,6 +49,8 @@ jest.mock('next/navigation', () => ({
 // inviter profile) reads its data by the first part of its key
 let mockOtherQueryData: Record<string, unknown> = {}
 jest.mock('@tanstack/react-query', () => ({
+    // personQuery's module builds the app query client on import
+    QueryClient: class {},
     useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) =>
         queryKey[0] === 'validateInviteCode' ? mockQueryResult : { data: mockOtherQueryData[String(queryKey[0])] },
 }))
@@ -830,6 +832,82 @@ describe('invite and badge campaign routing boundaries', () => {
             renderGuestInvite(country)
             expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
             expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+        })
+    })
+
+    describe('shared badge (TASK-25435)', () => {
+        const renderBadgeInvite = (search: string, badges?: unknown[]) => {
+            mockAuth.user = null
+            mockSearch = search
+            mockQueryResult.data = {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'konrad',
+            }
+            mockOtherQueryData.person = badges ? { username: 'konrad', badges } : undefined
+            render(<InvitesPage />)
+        }
+        const betaTester = {
+            code: 'BETA_TESTER',
+            name: 'Beta Tester',
+            publicDescription: "They're in the lab with us.",
+            iconUrl: '/badges/beta_tester.svg',
+        }
+
+        it('shows the badge row above the title for a badge the inviter holds', async () => {
+            renderBadgeInvite('code=konrad&badge=beta_tester', [betaTester])
+
+            const row = await screen.findByTestId('shared-badge-row')
+            expect(row).toHaveTextContent('konrad earned Beta Tester')
+            expect(row).toHaveTextContent("They're in the lab with us.")
+            expect(screen.getByRole('heading', { name: 'konrad invited you to Peanut' })).toBeInTheDocument()
+            expect(row.compareDocumentPosition(screen.getByRole('heading'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        })
+
+        it.each([
+            ['an unknown code', 'code=konrad&badge=not_a_badge', [betaTester]],
+            ['a code the inviter does not show', 'code=konrad&badge=shhhhh', [betaTester]],
+            ['a malformed code', 'code=konrad&badge=../x', [betaTester]],
+            ['a missing profile', 'code=konrad&badge=beta_tester', undefined],
+        ])("keeps today's page for %s", async (_case, search, badges) => {
+            renderBadgeInvite(search, badges)
+            expect(await screen.findByRole('heading', { name: 'konrad invited you to Peanut' })).toBeInTheDocument()
+            expect(screen.queryByTestId('shared-badge-row')).not.toBeInTheDocument()
+        })
+
+        it('the page view and the sign-up tap carry the badge code, and the badge is never claimed', async () => {
+            const posthog = jest.requireMock('posthog-js') as { capture: jest.Mock }
+            renderBadgeInvite('code=konrad&badge=beta_tester', [betaTester])
+
+            fireEvent.click(await screen.findByRole('button', { name: 'Create your wallet' }))
+
+            expect(posthog.capture).toHaveBeenCalledWith('invite_page_viewed', {
+                invite_code: 'konrad',
+                inviter_username: 'konrad',
+                badge_code: 'BETA_TESTER',
+            })
+            expect(posthog.capture).toHaveBeenCalledWith('invite_claim_clicked', {
+                invite_code: 'konrad',
+                campaign_tags: [],
+                badge_code: 'BETA_TESTER',
+            })
+            expect(mockQueuePendingBadgeCampaigns).not.toHaveBeenCalled()
+            expect(mockClaimBadgeCampaigns).not.toHaveBeenCalled()
+            expect(mockStashInvite).toHaveBeenCalledWith('konrad', 'PAYMENT_LINK')
+        })
+
+        it('routes a logged-in visitor to the inviter profile as before, without claiming', async () => {
+            mockSearch = 'code=konrad&badge=beta_tester'
+            mockQueryResult.data = {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'konrad',
+            }
+            render(<InvitesPage />)
+            await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/profile/konrad'))
+            expect(mockClaimBadgeCampaigns).not.toHaveBeenCalled()
         })
     })
 

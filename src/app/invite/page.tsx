@@ -4,6 +4,8 @@ import { type Metadata } from 'next'
 import { validateInviteCode } from '../actions/invites'
 import { BASE_URL } from '@/constants/general.consts'
 import { buildOgImageUrl } from '@/utils/og.utils'
+import { findSharedBadge, SHARED_BADGE_PARAM, sharedBadgeCode, type SharedBadge } from '@/components/Badges/badge.utils'
+import { usersApi } from '@/services/users'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +21,16 @@ async function getInviteCodeData(inviteCode: string) {
     }
 
     return null
+}
+
+// a badge the inviter's public profile does not list gives today's preview, never an error
+async function getSharedBadge(username: string, code: string | null): Promise<SharedBadge | null> {
+    if (!code) return null
+    try {
+        return findSharedBadge((await usersApi.getByUsername(username)).badges, code)
+    } catch {
+        return null
+    }
 }
 
 export async function generateMetadata({
@@ -42,14 +54,28 @@ export async function generateMetadata({
     let description = 'Invalid invite link'
 
     if (inviteCodeData) {
-        title = `${inviteCodeData.username} invited you to join Peanut`
+        const badgeParam = resolvedSearchParams[SHARED_BADGE_PARAM]
+        const sharedBadge = await getSharedBadge(
+            inviteCodeData.username,
+            sharedBadgeCode(typeof badgeParam === 'string' ? badgeParam : null)
+        )
+        title = sharedBadge
+            ? `${inviteCodeData.username} earned the ${sharedBadge.name} badge on Peanut`
+            : `${inviteCodeData.username} invited you to join Peanut`
         description =
             'Join Peanut to send and receive money instantly, shop with merchants, and move funds across borders.'
 
         if (!siteUrl) {
             console.error('Error: Unable to determine site origin')
         } else {
-            ogImageUrl = buildOgImageUrl({ username: inviteCodeData.username, isInvite: true }, siteUrl)
+            ogImageUrl = buildOgImageUrl(
+                {
+                    username: inviteCodeData.username,
+                    isInvite: true,
+                    badge: sharedBadge ? { code: sharedBadge.code, name: sharedBadge.name } : undefined,
+                },
+                siteUrl
+            )
         }
     }
 

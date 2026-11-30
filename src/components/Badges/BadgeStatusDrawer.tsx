@@ -52,8 +52,8 @@ export const BadgeStatusDrawer = ({ isOpen, onClose, badge }: BadgeStatusDrawerP
     const displayIcon = getBadgeIcon(badge.code, badge.iconUrl)
 
     // the sharer's own invite link, so a guest signup credits them
-    const shareLink = getBadgeShareLink(username, REFERRAL_SOURCES.BADGE_UNLOCK, origin)
-    useBadgeShareImpression(isOpen, REFERRAL_SOURCES.BADGE_UNLOCK, username)
+    const shareLink = getBadgeShareLink(username, REFERRAL_SOURCES.BADGE_UNLOCK, origin, badge.code)
+    useBadgeShareImpression(isOpen, REFERRAL_SOURCES.BADGE_UNLOCK, username, badge.code)
 
     return (
         <>
@@ -102,7 +102,7 @@ export const BadgeStatusDrawer = ({ isOpen, onClose, badge }: BadgeStatusDrawerP
                         <div className="pb-4">
                             <ShareButton
                                 title=""
-                                onSuccess={() => captureBadgeShare(REFERRAL_SOURCES.BADGE_UNLOCK, username)}
+                                onSuccess={() => captureBadgeShare(REFERRAL_SOURCES.BADGE_UNLOCK, username, badge.code)}
                                 generateText={() =>
                                     Promise.resolve(
                                         getBadgeShareText(badge.code, displayName, shareLink, {

@@ -3205,7 +3205,8 @@
         "offerLine": "Recibe USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}.",
         "iosCopy": {
             "offerLine": "Gana puntos en tus primeros pagos con la Peanut Card o QR. La oferta termina el {endDate}."
-        }
+        },
+        "badgeRowTitle": "{username} obtuvo {badge}"
     },
     "badges": {
         "title": "Insignias",

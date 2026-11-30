@@ -6,7 +6,12 @@ import { captureBadgeShareShown } from './badge.utils'
  * handle can resolve mid-open (user-query hydration), and re-firing would count one
  * exposure twice, split across two link_type buckets.
  */
-export function useBadgeShareImpression(isOpen: boolean, source: string, username: string | null | undefined): void {
+export function useBadgeShareImpression(
+    isOpen: boolean,
+    source: string,
+    username: string | null | undefined,
+    badgeCode: string | undefined
+): void {
     const latched = useRef(false)
     useEffect(() => {
         if (!isOpen) {
@@ -15,6 +20,6 @@ export function useBadgeShareImpression(isOpen: boolean, source: string, usernam
         }
         if (latched.current) return
         latched.current = true
-        captureBadgeShareShown(source, username)
-    }, [isOpen, source, username])
+        captureBadgeShareShown(source, username, badgeCode)
+    }, [isOpen, source, username, badgeCode])
 }

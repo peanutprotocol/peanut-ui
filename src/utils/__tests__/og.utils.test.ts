@@ -58,4 +58,19 @@ describe('buildOgImageUrl', () => {
         const p = parse(buildOgImageUrl({ type: 'request', amount: 0 }, SITE_URL)).searchParams
         expect(p.get('amount')).toBe('0')
     })
+
+    it('carries the shared badge on the invite variant only when one is given (TASK-25435)', () => {
+        const withBadge = parse(
+            buildOgImageUrl(
+                { username: 'konrad', isInvite: true, badge: { code: 'BETA_TESTER', name: 'Beta Tester' } },
+                SITE_URL
+            )
+        ).searchParams
+        expect(withBadge.get('badge')).toBe('BETA_TESTER')
+        expect(withBadge.get('badgeName')).toBe('Beta Tester')
+
+        const plain = parse(buildOgImageUrl({ username: 'konrad', isInvite: true }, SITE_URL)).searchParams
+        expect(plain.has('badge')).toBe(false)
+        expect(plain.has('badgeName')).toBe(false)
+    })
 })

@@ -12,6 +12,7 @@ import { isAddress } from 'viem'
 import { ProfileCardOG } from '@/components/og/ProfileCardOG'
 import { InviteCardOG } from '@/components/og/InviteCardOG'
 import { BASE_URL } from '@/constants/general.consts'
+import badgeAssets from '@/types/badge-assets.json'
 
 export const runtime = 'nodejs' //node.js instead of edge!
 
@@ -91,9 +92,13 @@ export async function GET(req: NextRequest) {
     }
 
     if (isInvite === 'true') {
+        // only the local svg and png art renders here, so a badge without it keeps the plain invite card
+        const badgeArt = (badgeAssets.assets as Record<string, string>)[searchParams.get('badge') ?? '']
+        const badgeName = searchParams.get('badgeName')
         return new ImageResponse(
             <InviteCardOG
                 username={username}
+                badge={badgeArt && badgeName ? { name: badgeName, artSrc: `${origin}${badgeArt}` } : undefined}
                 scribbleSrc={`${origin}/scribble.svg`}
                 iconSrc={`${origin}/icons/peanut-icon.svg`}
                 logoSrc={wordmark}

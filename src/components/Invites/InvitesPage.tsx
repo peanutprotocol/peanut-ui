@@ -42,6 +42,10 @@ import { stashInvite } from '@/utils/invite-stash'
 import { fetchEdgeCountry } from '@/features/setup/country-signals'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { referralOfferValues, showsReferralOffer } from '@/utils/referral-offer.utils'
+import { findSharedBadge, SHARED_BADGE_PARAM, sharedBadgeCode } from '@/components/Badges/badge.utils'
+import { BadgeImage } from '@/components/Badges/BadgeImage'
+import { ListItem } from '@/components/0_Bruddle/ListItem'
+import { personQuery } from '@/lib/person/personQuery'
 
 function InvitePageContent() {
     const browserOrigin = useHydrationSnapshot<string | null>(
@@ -60,6 +64,8 @@ function InvitePageContent() {
     const inviteCode = searchParams.get('code')?.toLowerCase().replace(/\?+$/, '')
     const redirectUri = searchParams.get('redirect_uri')
     const safeRedirectUri = redirectUri ? getValidRedirectUrl(redirectUri, '', browserOrigin) : ''
+    // a label only: it shows which badge the inviter shared and never awards one
+    const badgeCode = sharedBadgeCode(searchParams.get(SHARED_BADGE_PARAM))
     const { user, isFetchingUser, fetchUser } = useAuth()
 
     // Badge campaign identities are opaque and backend-owned. The canonical
@@ -114,6 +120,13 @@ function InvitePageContent() {
         enabled: !!inviteCodeData?.onboardingResolved,
     })
 
+    // the inviter's public profile says whether they hold the shared badge, with its art and public copy
+    const inviterUsername = inviteCodeData?.onboardingResolved ? inviteCodeData.username : ''
+    const { data: inviterProfile } = useQuery({
+        ...personQuery(inviterUsername),
+        enabled: !!badgeCode && !!inviterUsername,
+    })
+
     // Invalid invite code (only reachable when an invite code was supplied).
     // A badge-campaign-only link has no inviter to validate. When a code is present,
     // it must validate independently; badge campaigns never make a bad inviter valid.
@@ -138,9 +151,10 @@ function InvitePageContent() {
             posthog.capture(ANALYTICS_EVENTS.INVITE_PAGE_VIEWED, {
                 invite_code: inviteCode,
                 inviter_username: inviteCodeData.username,
+                badge_code: badgeCode,
             })
         }
-    }, [shouldShowContent, inviteCodeData, inviteCode])
+    }, [shouldShowContent, inviteCodeData, inviteCode, badgeCode])
 
     // determine if we should show content based on user state
     useEffect(() => {
@@ -266,6 +280,7 @@ function InvitePageContent() {
         posthog.capture(ANALYTICS_EVENTS.INVITE_CLAIM_CLICKED, {
             invite_code: inviteCode,
             campaign_tags: acquisitionBadgeCampaigns,
+            badge_code: badgeCode,
         })
 
         const hasBackendLegacyAcceptance = !!inviteCode && !!inviteCodeData?.success && !!legacyAcquisition
@@ -353,6 +368,7 @@ function InvitePageContent() {
         ? t('vanityTitle')
         : t('inviterTitle', { username: inviteCodeData?.username ?? '' })
     const showsOffer = !isBadgeCampaignOnly && showsReferralOffer(visitorCountry)
+    const sharedBadge = isBadgeCampaignOnly ? null : findSharedBadge(inviterProfile?.badges, badgeCode)
     const description = isBadgeCampaignOnly
         ? t('vanityDescription')
         : showsOffer
@@ -376,6 +392,23 @@ function InvitePageContent() {
             <div className="flex flex-grow flex-col items-end justify-center gap-6 overflow-hidden bg-background-default px-6 pt-8 pb-8 md:h-dvh md:justify-center md:gap-4">
                 <div className="mx-auto w-full md:max-w-xs">
                     <div className="flex h-full flex-col justify-between gap-4 md:gap-6 md:pt-6">
+                        {sharedBadge && (
+                            <ListItem
+                                data-testid="shared-badge-row"
+                                leading={
+                                    <BadgeImage
+                                        src={sharedBadge.icon}
+                                        alt=""
+                                        width={80}
+                                        height={80}
+                                        className="size-10 shrink-0 object-contain"
+                                    />
+                                }
+                                title={t('badgeRowTitle', { username: inviterUsername, badge: sharedBadge.name })}
+                                body={sharedBadge.publicDescription ?? undefined}
+                                bodyWrap
+                            />
+                        )}
                         <h1 className="text-heading-xs break-words text-foreground-primary">{title}</h1>
                         <p className="text-body-m">{description}</p>
                         <Button onClick={handleClaim} shadowSize="4" icon={store ? storeIcon(store) : undefined}>
