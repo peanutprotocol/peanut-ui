@@ -31,11 +31,13 @@ jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
     },
 }))
 // the views' shortfall actions, as plain buttons
-const mockShortfallButtons = (shortfall?: { onAdd: () => void; onWithdrawBalance: () => void }) =>
+const mockShortfallButtons = (shortfall?: { onAdd: () => void; onWithdrawBalance: () => void; balanceUsd: number }) =>
     shortfall ? (
         <>
             <button data-testid="withdraw-add-money" onClick={shortfall.onAdd} />
-            <button data-testid="withdraw-balance" onClick={shortfall.onWithdrawBalance} />
+            {shortfall.balanceUsd > 0 && (
+                <button data-testid="withdraw-balance" onClick={shortfall.onWithdrawBalance} />
+            )}
         </>
     ) : null
 
@@ -178,7 +180,7 @@ jest.mock('@/features/withdraw/views/ConfirmWithdrawView', () => ({
         showHighFeeWarning?: boolean
         belowMinimumMessage?: string | null
         isProcessing?: boolean
-        shortfall?: { onAdd: () => void; onWithdrawBalance: () => void }
+        shortfall?: { onAdd: () => void; onWithdrawBalance: () => void; balanceUsd: number }
     }) => (
         <>
             {mockShortfallButtons(props.shortfall)}
@@ -223,7 +225,7 @@ jest.mock('@/features/withdraw/views/ScannedDestinationPayView', () => ({
         amountError?: string
         continueDisabled: boolean
         error: { errorMessage: string }
-        shortfall?: { onAdd: () => void; onWithdrawBalance: () => void }
+        shortfall?: { onAdd: () => void; onWithdrawBalance: () => void; balanceUsd: number }
     }) => (
         <>
             {mockShortfallButtons(props.shortfall)}
@@ -251,7 +253,7 @@ jest.mock('@/features/withdraw/views/WithdrawAmountView', () => ({
         onBack: () => void
         continueDisabled: boolean
         error: { errorMessage: string }
-        shortfall?: { onAdd: () => void; onWithdrawBalance: () => void }
+        shortfall?: { onAdd: () => void; onWithdrawBalance: () => void; balanceUsd: number }
     }) => (
         <>
             {mockShortfallButtons(props.shortfall)}
@@ -2233,6 +2235,27 @@ describe('crypto withdraw — add money in place', () => {
         } finally {
             Object.assign(mockWithdrawFlow, { addMoneyReturn: null })
         }
+    })
+
+    // Chip on ui#4340: the quote spends $50.50 for a $50 withdrawal from a $50 wallet; the full balance
+    // would come back short again
+    test('across chains "Withdraw $<balance>" offers the balance less the quote extra, not the whole balance', () => {
+        mockWalletState.spendableBalance = 50n * 10n ** 6n
+        Object.assign(mockCrossChainTransfer, { isXChain: true, payAmount: '50.5', feeUsd: 0.5 })
+        render(<WithdrawCryptoPage />)
+        fireEvent.click(screen.getByTestId('withdraw-balance'))
+
+        expect(mockSetUrlAmount).toHaveBeenCalledWith('49.5')
+        expect(mockWithdrawFlow.setIsMaxWithdrawal).toHaveBeenCalledWith(false)
+        expect(mockStepperGoTo).toHaveBeenCalledWith('amount')
+    })
+
+    test('no "Withdraw $<balance>" when the quote extra takes the whole balance', () => {
+        mockWalletState.spendableBalance = 3n * 10n ** 5n
+        Object.assign(mockCrossChainTransfer, { isXChain: true, payAmount: '50.5', feeUsd: 0.5 })
+        render(<WithdrawCryptoPage />)
+        expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
+        expect(screen.queryByTestId('withdraw-balance')).not.toBeInTheDocument()
     })
 
     test('a balance that covers the amount offers no add money', () => {

@@ -571,6 +571,18 @@ export function useWithdrawRootFlow() {
         },
     })
     const [fillBalanceRequest, setFillBalanceRequest] = useState(0)
+    // "Withdraw $<balance>" only when that amount can go: at or above the USD floor and the bank's own
+    // payout minimum (Chip on ui#4340). The field fills it in the currency it shows, so a bank field
+    // toggled to USD offers nothing.
+    const flooredBalanceUsd = Math.floor(maxDecimalAmount * 100) / 100
+    const balanceOfferUsd =
+        !isBankFieldInUsd &&
+        flooredBalanceUsd >= minUsdAmount &&
+        (!bankCurrency ||
+            (!!bankRate.quote?.rate &&
+                meetsBankPayoutMinimum(flooredBalanceUsd * Number(bankRate.quote.rate), bankCurrency)))
+            ? flooredBalanceUsd
+            : 0
     const shortfall: WithdrawShortfall | undefined = isShort
         ? {
               gapUsd: addMoney.gapUsd,
@@ -579,8 +591,7 @@ export function useWithdrawRootFlow() {
                   keepWithdrawAddMoneyReturn({ method: selectedMethod, account: selectedBankAccount })
                   addMoney.openAddMoney()
               },
-              // the field fills the balance in the currency it shows; a bank field toggled to USD cannot
-              balanceUsd: isBankFieldInUsd ? 0 : maxDecimalAmount,
+              balanceUsd: balanceOfferUsd,
               onWithdrawBalance: () => setFillBalanceRequest((n) => n + 1),
               bankSent: addMoney.bankSent,
               isFromSendFlow,

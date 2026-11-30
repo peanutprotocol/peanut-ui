@@ -1483,6 +1483,43 @@ describe('GROUP 8: add money on the amount step', () => {
         expect(screen.getByText('Continue')).not.toBeDisabled()
     })
 
+    // Chip on ui#4340: a balance under a payout minimum cannot be withdrawn, so it is not offered
+    test('no "Withdraw $<balance>" under the $1 bank minimum', () => {
+        mockUseWallet.mockReturnValue({
+            spendableBalance: parseUnits('0.5', 6),
+            formattedSpendableBalance: '0.50',
+            hasSufficientSpendableBalance: () => false,
+        })
+        renderWithdraw({ step: 'amount' })
+        fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '20' } })
+
+        expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
+        expect(screen.queryByTestId('withdraw-balance')).not.toBeInTheDocument()
+    })
+
+    test('no "Withdraw $<balance>" under the payout minimum in the bank currency: $3.50 is £2.77, under £3', () => {
+        const bridgeUtils = jest.requireMock('@/utils/bridge.utils')
+        bridgeUtils.getMinimumAmount.mockImplementation((iso2: string) => (iso2 === 'GB' ? 3 : 1))
+        try {
+            mockGetOfframpConfigFromAccount.mockReturnValue({ currency: 'gbp', paymentRail: 'faster_payments' })
+            mockGetCountryFromAccount.mockReturnValue({ iso2: 'GB', path: 'united-kingdom' })
+            mockBankRate = '0.79'
+            mockUseWallet.mockReturnValue({
+                spendableBalance: parseUnits('3.5', 6),
+                formattedSpendableBalance: '3.50',
+                hasSufficientSpendableBalance: () => false,
+            })
+            renderWithdraw({ step: 'amount' })
+            fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '20' } })
+
+            expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
+            expect(screen.queryByTestId('withdraw-balance')).not.toBeInTheDocument()
+        } finally {
+            bridgeUtils.getMinimumAmount.mockImplementation(() => 1)
+            mockBankRate = '0.9'
+        }
+    })
+
     test('a bank amount in EUR asks 1% more than the USD it converts to (Kush, 2026-11-27)', () => {
         mockGetOfframpConfigFromAccount.mockReturnValue({ currency: 'eur', paymentRail: 'sepa' })
         mockGetCountryFromAccount.mockReturnValue({ iso2: 'DE', path: 'germany' })

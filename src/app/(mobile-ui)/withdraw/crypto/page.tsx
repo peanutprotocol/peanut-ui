@@ -1017,6 +1017,14 @@ export default function WithdrawCryptoPage() {
     })
     const [fillBalanceRequest, setFillBalanceRequest] = useState(0)
     const balanceUsd = Number(formatUnits(spendableBalance ?? 0n, PEANUT_WALLET_TOKEN_DECIMALS))
+    // What "Withdraw $<balance>" offers. Across chains the quote can spend more than the amount (a fee
+    // on top): the full balance would come back short, so it offers the balance less that extra
+    // (Chip on ui#4340). Floored to the cent.
+    const quoteExtraUsd =
+        onReview && isCrossChainWithdrawal ? Math.max(Number(payAmount ?? 0) - Number(quoteAmount || 0), 0) : 0
+    const offerUsd = Math.floor((balanceUsd - quoteExtraUsd) * 100) / 100
+    // and nothing below the route minimum, which the amount would fail on
+    const balanceOfferUsd = offerUsd > 0 && offerUsd >= minWithdrawUsd ? offerUsd : 0
     const shortfall: WithdrawShortfall | undefined = isShort
         ? {
               gapUsd: addMoney.gapUsd,
@@ -1030,16 +1038,18 @@ export default function WithdrawCryptoPage() {
                   })
                   addMoney.openAddMoney()
               },
-              balanceUsd,
+              balanceUsd: balanceOfferUsd,
               onWithdrawBalance: () => {
                   if (!onReview) {
                       setFillBalanceRequest((n) => n + 1)
                       return
                   }
-                  // the review's charge is pinned to its amount: back to the amount, filled with the balance
-                  const value = String(Math.floor(balanceUsd * 100) / 100)
-                  filledFromBalance.current = value
-                  setIsMaxWithdrawal(true)
+                  // the review's charge is pinned to its amount: back to the amount, filled with the offer
+                  const value = String(balanceOfferUsd)
+                  // the whole balance only when no quote extra was taken off
+                  const isWholeBalance = quoteExtraUsd === 0
+                  filledFromBalance.current = isWholeBalance ? value : null
+                  setIsMaxWithdrawal(isWholeBalance)
                   void setAmountToWithdraw(value)
                   handleBackFromConfirm()
               },
