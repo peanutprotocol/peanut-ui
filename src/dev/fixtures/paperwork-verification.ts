@@ -360,6 +360,9 @@ const asking = (residence: string, steps: unknown[]) => ({
     'GET /users/kyc/profile': profile('NOT_STARTED'),
 })
 
+/** Rain asks for the identity document again, in its own portal (the card's second document task). */
+const CARD_IDENTITY_TASK = { key: 'rain-hosted:identity', kind: 'rain-hosted', purpose: 'rain-card' } as const
+
 export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     ...Object.fromEntries(
         (
@@ -779,6 +782,36 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                     ],
                     restrictions: [],
                     features: { card: { state: 'action_required', action: 'sumsub:proof_of_address' } },
+                },
+            },
+        },
+    },
+    'paperwork-verification-verified-card-identity-follow-up': {
+        route: '/verify',
+        landsOn: '/verified',
+        about: 'Approved, and the card application then asks for the identity document again: a row above the ways to add money.',
+        responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': approvedPlan(),
+            'GET /users/kyc/profile': profile('APPROVED'),
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: [CARD_IDENTITY_TASK.key],
+                        },
+                    ],
+                    nextActions: [CARD_IDENTITY_TASK],
+                    restrictions: [],
+                    features: { card: { state: 'action_required', action: CARD_IDENTITY_TASK.key } },
                 },
             },
         },

@@ -16,6 +16,15 @@ const IN_REVIEW: FeatureReportEntry = { state: 'setting_up', inReview: true }
 const REFUSED: FeatureReportEntry = { state: 'refused', reason: 'provider_rejected' }
 const ADDRESS: FeatureReportEntry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 
+/** A document the provider asks for that is not the proof of address: Home's card has no name for the step. */
+const OTHER_DOCUMENT_STEP: NextAction = {
+    key: 'sumsub:source_of_funds',
+    kind: 'sumsub',
+    purpose: 'unlock-bridge',
+    levelKey: 'source_of_funds',
+}
+const OTHER_DOCUMENT: FeatureReportEntry = { state: 'action_required', action: OTHER_DOCUMENT_STEP.key }
+
 /** The step the proof-of-address entries name; Home's card reads it from `nextActions`. */
 const ADDRESS_STEP: NextAction = {
     key: 'sumsub:address_of_residence',
@@ -47,6 +56,8 @@ interface Case {
     identity?: (typeof IDENTITY)[keyof typeof IDENTITY]
     /** after onboarding Home differs from a plain Home: the `home-activity-*` fixture and what it shows */
     after?: string
+    /** the step the account's entry names, when it is not the proof of address */
+    step?: NextAction
 }
 
 const CASES: Record<string, Case> = {
@@ -134,6 +145,19 @@ const CASES: Record<string, Case> = {
         intent: 'bank',
         identity: IDENTITY.review,
     },
+    'card-waiting': {
+        about: 'The card issuer reviews the card request: First payment reads "Peanut Card · Under review".',
+        state: { residence: 'DE', card: IN_REVIEW },
+        intent: 'bankcard',
+        after: 'an Activity row for the card: "Card request", Under review.',
+    },
+    'step-needed': {
+        about: 'An account asks for a document that is not the proof of address: Add money reads "USD account · Action needed".',
+        state: { residence: 'DE', bank: { USD: OTHER_DOCUMENT, EUR: OTHER_DOCUMENT } },
+        intent: 'bank',
+        step: OTHER_DOCUMENT_STEP,
+        after: 'the one card, for a document with no name of its own: "We need one more step to open this account."',
+    },
     'documents-refused': {
         about: 'Documents not accepted: the one card that replaces the list, with Contact support.',
         state: { residence: 'DE', identity: 'failed' },
@@ -153,7 +177,7 @@ function homeResponses(c: Case, activated: boolean): Record<string, unknown> {
             ...me,
             ...(c.identity && { identityVerification: c.identity }),
             // no demo rails: an enabled one reads as "already moves money", which ticks the Verify row
-            capabilities: { ...me.capabilities, rails: [], nextActions: [ADDRESS_STEP] },
+            capabilities: { ...me.capabilities, rails: [], nextActions: [c.step ?? ADDRESS_STEP] },
             signupIntents: INTENT[c.intent],
             user: activated
                 ? {

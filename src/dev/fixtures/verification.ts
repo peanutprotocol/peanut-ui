@@ -22,6 +22,8 @@ const IN_REVIEW: Entry = { state: 'setting_up', inReview: true }
 const REFUSED: Entry = { state: 'refused', reason: 'provider_rejected' }
 const ADDRESS: Entry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 const VERIFY: Entry = { state: 'action_required', action: 'verify' }
+/** A step the app names no screen for: the link reads "Continue". */
+export const OTHER_STEP: Entry = { state: 'action_required', action: 'bridge-hosted:usd' }
 
 const HOLDER = 'Lena Vogel'
 export const usdAccount = {
@@ -275,11 +277,16 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         residence: 'AR',
         local: READY,
     }),
-    'verification-card-approved': fixture('card', 'Mock "Card approved": the Peanut Card Available.', {
-        residence: 'AR',
-        local: ON,
-        card: ON,
-    }),
+    // not `-card-approved`: the Verification screen of that mock case has the name, and would replace this one
+    'verification-card-available': fixture(
+        'card',
+        'Mock "Card approved", the card drawer: the Peanut Card Available.',
+        {
+            residence: 'AR',
+            local: ON,
+            card: ON,
+        }
+    ),
     'verification-card-getting-ready': fixture('card', 'The card gets ready and nobody reviews: Getting ready.', {
         residence: 'DE',
         card: SETTING_UP,
@@ -292,6 +299,31 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         residence: 'DE',
         card: REFUSED,
     }),
+    'verification-accounts-limit-help': {
+        ...fixture('accounts', 'The "?" beside "My bank accounts": what the accounts are, and the limit of two.', {
+            residence: 'AR',
+            local: ON,
+            bank: { USD: ON, EUR: ON, GBP: ON, MXN: ON },
+            held: [usdAccount, eurAccount],
+            card: ON,
+        }),
+        capture: {
+            actions: [{ clickSelector: '[data-testid="verification-limit-help"]' }],
+            expectSelector: '[data-testid="verification-limit-drawer"]',
+        },
+    },
+    'verification-account-step': fixture(
+        'account',
+        'One account asks for a step that is not the proof of address: the button reads Continue.',
+        { residence: 'DE', bank: { USD: OTHER_STEP, EUR: OTHER_STEP } },
+        'USD'
+    ),
+    'verification-bank-before-id-check': fixture(
+        'after-id-check',
+        'Mock "New user": the bank row of Add money opens "Bank transfer", after the ID check.',
+        { residence: 'DE', identity: 'not_started' },
+        'bank'
+    ),
     'verification-accounts-usd-approved': fixture(
         'accounts',
         'The provider approved USD and no standing account exists yet: USD reads Available with Set up, and the Accounts pill reads Available.',
