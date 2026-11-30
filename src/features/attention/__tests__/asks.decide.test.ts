@@ -263,8 +263,11 @@ describe('each new card’s eligibility rule', () => {
         ['add-email', 'no email', { hasEmail: false }, 'show'],
         ['add-email', 'has email', { hasEmail: true }, 'not-show'],
 
-        // rewards: "activated and rewardsPendingUsd > 0 (undefined = unknown)"
+        // rewards: "activated and rewardsPendingUsd >= REWARDS_CTA_MIN_USD ($0.50) (undefined = unknown)"
         ['rewards', 'pending rewards', { rewardsPendingUsd: 5 }, 'show'],
+        ['rewards', 'exactly the minimum', { rewardsPendingUsd: 0.5 }, 'show'],
+        ['rewards', 'a cent pending (Release 171 QA)', { rewardsPendingUsd: 0.01 }, 'not-show'],
+        ['rewards', 'just under the minimum', { rewardsPendingUsd: 0.49 }, 'not-show'],
         ['rewards', 'nothing pending', { rewardsPendingUsd: 0 }, 'not-show'],
         ['rewards', 'rewards still loading', { rewardsPendingUsd: undefined }, 'unknown'],
         ['rewards', 'not activated', { rewardsPendingUsd: 5, ...NOT_ACTIVATED }, 'not-show'],

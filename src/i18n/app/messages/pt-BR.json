@@ -3952,7 +3952,7 @@
                 "occupation_future": "Meu futuro trabalho é mais parecido <nw>com <pill></pill></nw>",
                 "employmentStatus": "Minha situação profissional <nw>é <pill></pill></nw>",
                 "annualSalary": "<nw>Ganho <pill></pill></nw> <nw>por ano</nw>",
-                "expectedMonthlyVolume": "<nw>Vou gastar <pill></pill></nw> <nw>por mês</nw>",
+                "expectedMonthlyVolume": "<nw>Gasto <pill></pill></nw> <nw>por mês</nw>",
                 "sourceOfFunds": "Meu dinheiro vem <nw>de <pill></pill></nw>",
                 "countryOfBirth": "Nasci <nw>em <pill></pill></nw>",
                 "cityOfBirth": "na cidade <nw>de <pill></pill></nw>",
@@ -5656,7 +5656,7 @@
             "cryptoBody": "Deposite e saque cripto. Não precisa de verificação de identidade nem de aprovação.",
             "depositCrypto": "Depositar cripto",
             "bankTitle": "Transferência bancária",
-            "afterIdCheck": "Isso fica disponível depois da verificação de identidade.",
+            "afterIdCheck": "Fica disponível depois da verificação de identidade.",
             "afterIdRefused": "Os documentos não foram aceitos, então não dá para configurar isso."
         }
     }

@@ -5656,7 +5656,7 @@
             "cryptoBody": "Deposita y retira cripto. No necesita verificación de identidad ni aprobación.",
             "depositCrypto": "Depositar cripto",
             "bankTitle": "Transferencia bancaria",
-            "afterIdCheck": "Esto se habilita después de la verificación de identidad.",
+            "afterIdCheck": "Se habilita después de la verificación de identidad.",
             "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar."
         }
     }
