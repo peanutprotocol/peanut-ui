@@ -88,14 +88,16 @@ describe('manteca withdraw transport failures', () => {
         await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).resolves.toEqual({ error: 'CUIT_MISMATCH' })
     })
 
-    it('still returns the server error body on a non-ok response', async () => {
+    it('still returns the server error body on a non-ok response, with its status', async () => {
         mockServerFetch.mockResolvedValue({
             ok: false,
+            status: 500,
             json: async () => ({ error: 'TAX_ID_MISMATCH', message: 'nope' }),
         } as Response)
         await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).resolves.toEqual({
             error: 'TAX_ID_MISMATCH',
             message: 'nope',
+            status: 500,
         })
     })
 })

@@ -495,6 +495,39 @@ it('a refusal the provider names keeps its message and the review (no regression
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
 })
 
+// complete-with-signed-tx answers these 5xx after it broadcast the funding leg;
+// the Manteca order POST may still have landed, so a retry could pay twice.
+it.each(['Manteca withdraw failed', 'Withdraw cancelled'])(
+    'a 5xx "%s" after broadcast is read back, not offered as a retry',
+    async (error) => {
+        mockWithdrawWithSignedTx.mockResolvedValue({ error, status: 500 })
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        const view = await openReview()
+
+        fireEvent.click(withdrawButton())
+        await flush()
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+        expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+        expect(screen.queryByText('common.tryAgain')).toBeNull()
+        expect(mockStepper.step).not.toBe('failure')
+        expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
+    }
+)
+
+it('a 4xx refusal with the same label stays final and releases the hold', async () => {
+    mockWithdrawWithSignedTx.mockResolvedValue({ error: 'Manteca withdraw failed', status: 400 })
+    const view = await openReview()
+
+    fireEvent.click(withdrawButton())
+    await flush()
+    view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+    expect(screen.queryByTestId('payment-confirming')).toBeNull()
+    expect(mockReadUserOpOutcome).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+})
+
 it("another account's completed withdrawal is not this send's: the read keeps waiting", async () => {
     mockWithdrawWithSignedTx.mockResolvedValue({ error: 'Unexpected error' })
     mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })

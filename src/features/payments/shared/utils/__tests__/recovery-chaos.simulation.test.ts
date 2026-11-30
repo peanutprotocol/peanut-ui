@@ -223,4 +223,13 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.PROVIDER_REJECTED })).toBe(false)
         expect(isAmbiguousMantecaSubmitResult({})).toBe(false)
     })
+
+    it('a 5xx order failure after broadcast is ambiguous; the same label on a 4xx is final', () => {
+        for (const error of ['Manteca withdraw failed', 'Withdraw cancelled']) {
+            expect(isAmbiguousMantecaSubmitResult({ error, status: 500 })).toBe(true)
+            expect(isAmbiguousMantecaSubmitResult({ error, status: 400 })).toBe(false)
+            expect(isAmbiguousMantecaSubmitResult({ error })).toBe(false)
+        }
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Duplicate transaction', status: 400 })).toBe(false)
+    })
 })

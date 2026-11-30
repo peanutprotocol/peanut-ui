@@ -525,6 +525,7 @@ export const mantecaApi = {
                 return {
                     error: result.error || 'Failed to complete withdraw.',
                     message: result.message,
+                    status: response.status,
                     ...(typeof result.code === 'string' ? { code: result.code } : {}),
                 }
             }
