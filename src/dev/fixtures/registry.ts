@@ -1514,7 +1514,8 @@ const DEPOSIT_ACCOUNT_USD = {
         routingNumber: '101019644',
         beneficiaryName: HOLDER,
         beneficiaryAddress: '1000 Brannan St, San Francisco, CA 94103',
-        paymentRails: ['ach_push', 'wire', 'fednow'],
+        // the order Bridge returns them
+        paymentRails: ['ach_push', 'fednow', 'wire'],
     },
 } satisfies DepositAccount
 

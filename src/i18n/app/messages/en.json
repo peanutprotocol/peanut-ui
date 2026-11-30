@@ -5274,6 +5274,7 @@
                 "ach": "ACH",
                 "ach_push": "ACH",
                 "fednow": "FedNow",
+                "rtp": "RTP",
                 "wire": "Wire",
                 "sepa": "SEPA",
                 "faster_payments": "Faster Payments",
@@ -5299,9 +5300,9 @@
                 "railName": "Faster Payments"
             },
             "ACH_US": {
-                "arrivalDetail": "ACH arrives in one to three business days. A wire arrives the same day.",
-                "arrivalShort": "1 to 3 business days by ACH, same day by wire",
-                "railName": "ACH or wire"
+                "arrivalDetail": "FedNow and RTP arrive within a minute, any day. ACH arrives in one to three business days. A wire arrives the same day.",
+                "arrivalShort": "Within a minute by FedNow or RTP, same day by wire, 1 to 3 business days by ACH",
+                "railName": "ACH, FedNow, RTP or wire"
             },
             "SPEI_MX": {
                 "arrivalDetail": "SPEI transfers usually arrive within minutes.",
