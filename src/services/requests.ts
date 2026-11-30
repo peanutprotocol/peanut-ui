@@ -48,8 +48,9 @@ export const requestsApi = {
         const response = await serverFetch(`/requests/${uuid}`, {
             method: 'GET',
         })
+        // the status tells a request that does not exist (404) from a failed read
         if (!response.ok) {
-            throw new Error(`Failed to fetch request: ${response.statusText}`)
+            throw await apiErrorFromResponse(response, `Failed to fetch request: ${response.statusText}`)
         }
         return validateNumericResponse(await response.json())
     },

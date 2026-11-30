@@ -15,7 +15,7 @@ jest.mock('@/utils/sentry-lazy', () => ({ withScope: jest.fn(), captureException
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/AmountInput', () => ({ __esModule: true, default: () => <input aria-label="amount" /> }))
 
-const renderStep = (props: { submitLabel?: string } = {}) => {
+const renderStep = (props: { submitLabel?: string; error?: string | null } = {}) => {
     const onSubmit = jest.fn()
     render(
         <InputAmountStep
@@ -45,6 +45,18 @@ test('without a label the step keeps Continue', () => {
     renderStep()
 
     expect(screen.getByTestId('deposit-amount-continue')).toHaveTextContent(en.common.continue)
+})
+
+// Release 171 chaos test: a failed deposit request (500, 502, 401, offline, timeout) left the
+// button disabled for good, because only a new tap cleared the error the button was waiting on.
+test('a failed request shows its error and leaves the button on, so the tap is the retry', () => {
+    const onSubmit = renderStep({ error: en.errors.networkBusyTimeout })
+
+    expect(screen.getByTestId('error-alert')).toHaveTextContent(en.errors.networkBusyTimeout)
+    const button = screen.getByTestId('deposit-amount-continue')
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
 })
 
 // PEANUT-UI-V2X: a malformed /manteca/prices body is a handled "no rate": the

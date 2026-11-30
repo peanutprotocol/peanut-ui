@@ -308,41 +308,20 @@ export const mantecaApi = {
 
         return validateNumericResponse(await response.json())
     },
-    deposit: async (
-        params: CreateMantecaOnrampParams
-    ): Promise<{ data?: MantecaDepositResponseData; error?: string; code?: string }> => {
-        try {
-            const response = await serverFetch('/manteca/deposit', {
-                method: 'POST',
-                body: jsonStringify({
-                    amount: params.amount,
-                    isUsdDenominated: params.isUsdDenominated,
-                    currency: params.currency,
-                    chargeId: params.chargeId,
-                }),
-            })
-
-            const data = await response.json()
-
-            if (!response.ok) {
-                console.log('error', response)
-                // A refusal's `error` is the generic "Unexpected error"; what
-                // it means is in `code` (PROVIDER_REJECTED).
-                return {
-                    error: data.error || 'Failed to create on-ramp transfer for guest.',
-                    ...(typeof data.code === 'string' ? { code: data.code } : {}),
-                }
-            }
-
-            return { data }
-        } catch (error) {
-            console.log('error', error)
-            console.error('Error calling create manteca on-ramp API:', error)
-            if (error instanceof Error) {
-                return { error: error.message }
-            }
-            return { error: 'An unexpected error occurred.' }
-        }
+    deposit: async (params: CreateMantecaOnrampParams): Promise<MantecaDepositResponseData> => {
+        const response = await serverFetch('/manteca/deposit', {
+            method: 'POST',
+            body: jsonStringify({
+                amount: params.amount,
+                isUsdDenominated: params.isUsdDenominated,
+                currency: params.currency,
+                chargeId: params.chargeId,
+            }),
+        })
+        // A refusal's text is the generic "Unexpected error"; what it means is in `code`
+        // (PROVIDER_REJECTED, MANTECA_ACCOUNT_REJECTED). The status tells a server error from a refusal.
+        if (!response.ok) throw await apiErrorFromResponse(response, 'Failed to create the Manteca deposit order.')
+        return await response.json()
     },
 
     // the user's newest unpaid deposit order in this currency, so the app shows it

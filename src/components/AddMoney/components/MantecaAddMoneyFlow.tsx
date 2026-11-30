@@ -3,7 +3,7 @@
 // deposit-accounts hub flow (?corridor=&step=) so Bridge corridors and Manteca
 // share ONE residence gate and one back model. This interim patch adds the
 // residence gate and return-to-hub only. Deliberate, tracked.
-import { type FC, useEffect, useMemo, useState, useCallback } from 'react'
+import { type FC, useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import MantecaDepositShareDetails from '@/components/AddMoney/components/MantecaDepositShareDetails'
 import { useMantecaDepositPolling } from '@/components/AddMoney/hooks/useMantecaDepositPolling'
 import { useOpenMantecaDeposit } from '@/components/AddMoney/hooks/useOpenMantecaDeposit'
@@ -48,6 +48,7 @@ import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import NavHeader from '@/components/Global/NavHeader'
 import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
+import { useFriendlyError } from '@/hooks/useFriendlyError'
 
 // Step type for URL state
 type MantecaStep = 'inputAmount' | 'depositDetails'
@@ -61,6 +62,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     const t = useTranslations('addMoney')
     const locale = useLocale()
     const tErrors = useTranslations('errors')
+    const toFriendlyError = useFriendlyError()
     const tKyc = useTranslations('kyc')
     const tIdentity = useTranslations('identity')
     const { openSupportWithMessage, setIsSupportModalOpen } = useModalsContext()
@@ -90,6 +92,9 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
 
     // Other local UI state (not URL-appropriate - transient or API responses)
     const [isCreatingDeposit, setIsCreatingDeposit] = useState(false)
+    // Each POST makes a Manteca order. State updates only on the next render, so a burst of taps
+    // read it as false and each sent one; the ref holds from the first tap (Release 171 chaos test).
+    const depositInFlightRef = useRef(false)
     // flow-level failures (API/provider) — rendered in the Callout
     const [error, setError] = useState<string | null>(null)
     // client-side minimum-amount validation — rendered as the field's own error
@@ -279,7 +284,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
 
     const handleAmountSubmit = useCallback(async () => {
         if (!selectedCountry?.currency) return
-        if (isCreatingDeposit) return
+        if (depositInFlightRef.current) return
         if (accountRejected) return
 
         if (!isUserMantecaKycApprovedForCountry) {
@@ -292,6 +297,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             return
         }
 
+        depositInFlightRef.current = true
         try {
             setError(null)
             setIsCreatingDeposit(true)
@@ -311,48 +317,32 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                 isUsdDenominated,
                 currency: selectedCountry.currency,
             })
-            if (depositData.error) {
-                if (depositData.code === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
-                    captureAccountRejected()
-                    setShowKycModal(false)
-                    // The API's report now carries the closure; re-read it so this and every later visit say so.
-                    await fetchUser()
-                    return
-                }
-                posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
-                    method_type: 'manteca',
-                    country: selectedCountryPath,
-                    error_message: depositData.error,
-                })
-                setError(
-                    depositData.code === API_ERROR_CODES.PROVIDER_REJECTED
-                        ? tErrors('providerRejected')
-                        : depositData.error
-                )
-                return
-            }
             posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
                 amount_usd: usdAmount,
                 method_type: 'manteca',
                 country: selectedCountryPath,
             })
-            setDepositDetails(depositData.data)
+            setDepositDetails(depositData)
             setUrlState({ step: 'depositDetails' })
         } catch (error) {
-            if (wireErrorCode(error) === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
+            const code = wireErrorCode(error)
+            if (code === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
                 captureAccountRejected()
                 setShowKycModal(false)
+                // The API's report now carries the closure; re-read it so this and every later visit say so.
                 await fetchUser()
                 return
             }
-            console.log(error)
-            const errorMessage = error instanceof Error ? error.message : String(error)
+            // the raw text goes to the console (and Sentry) and analytics; the user reads friendly copy
+            console.error('Manteca deposit failed:', error)
             posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
                 method_type: 'manteca',
-                error_message: errorMessage,
+                country: selectedCountryPath,
+                error_message: error instanceof Error ? error.message : String(error),
             })
-            setError(errorMessage)
+            setError(code === API_ERROR_CODES.PROVIDER_REJECTED ? tErrors('providerRejected') : toFriendlyError(error))
         } finally {
+            depositInFlightRef.current = false
             setIsCreatingDeposit(false)
         }
     }, [
@@ -360,12 +350,12 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         selectedCountry,
         displayedAmount,
         isUserMantecaKycApprovedForCountry,
-        isCreatingDeposit,
         accountRejected,
         setUrlState,
         usdAmount,
         selectedCountryPath,
         tErrors,
+        toFriendlyError,
         fetchUser,
         captureAccountRejected,
     ])

@@ -1612,8 +1612,6 @@
             "pleaseLoginToContinue": "Faça login para continuar",
             "logInToContinue": "faça login para continuar",
             "paymentDetailsLoadFailed": "não foi possível carregar os detalhes do pagamento",
-            "noRequestId": "nenhum id de cobrança fornecido",
-            "requestLoadFailed": "não foi possível carregar a cobrança. ela pode não existir ou ter sido excluída.",
             "invalidUrlFormat": "Formato de URL inválido",
             "usernameArbitrumOnly": "Pagamentos para nomes de usuário do Peanut só podem ser feitos na Arbitrum",
             "userNotFoundTitle": "Usuário não encontrado",

@@ -30,6 +30,7 @@ import { LOCAL_SERVED_ELSEWHERE_REASON } from '@/features/kyc-features/report'
 // jest.mock calls are hoisted above this import, so the mocks below apply to it
 import MantecaAddMoney from '../MantecaAddMoney'
 import posthog from 'posthog-js'
+import { ApiError } from '@/services/api-error'
 
 const render = (ui: React.ReactElement, options?: Omit<Parameters<typeof rtlRender>[1], 'wrapper'>) =>
     rtlRender(ui, { wrapper: IntlWrapper, ...options })
@@ -302,12 +303,48 @@ describe('ARS amount screen button names the transfer details that come next', (
     test('the button still creates the order for the typed amount before any details show', async () => {
         setCountry('argentina')
         mockQueryState.amount = '10000'
-        mockDeposit.mockResolvedValue({ data: { id: 'ars-order' } })
+        mockDeposit.mockResolvedValue({ id: 'ars-order' })
         render(<MantecaAddMoney />)
 
         await act(() => lastInputStepProps!.onSubmit())
 
         expect(mockDeposit).toHaveBeenCalledWith({ amount: '10000', isUsdDenominated: false, currency: 'ARS' })
+        expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
+    })
+
+    // Release 171 chaos test: five instant taps sent five POST /manteca/deposit, five orders.
+    test('a burst of taps creates one order', async () => {
+        setCountry('argentina')
+        mockQueryState.amount = '10000'
+        let answer: (value: { id: string }) => void = () => {}
+        mockDeposit.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+        render(<MantecaAddMoney />)
+
+        // every tap reads the props of one render, as five taps inside one frame do
+        const submit = lastInputStepProps!.onSubmit
+        let taps: Promise<void>[] = []
+        act(() => {
+            taps = Array.from({ length: 5 }, () => submit())
+        })
+        await act(async () => {
+            answer({ id: 'ars-order' })
+            await Promise.all(taps)
+        })
+
+        expect(mockDeposit).toHaveBeenCalledTimes(1)
+    })
+
+    test('a tap after a failed order sends the request again', async () => {
+        setCountry('argentina')
+        mockQueryState.amount = '10000'
+        mockDeposit.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        mockDeposit.mockResolvedValueOnce({ id: 'ars-order' })
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(mockDeposit).toHaveBeenCalledTimes(2)
         expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
     })
 
@@ -662,13 +699,15 @@ describe('Manteca account rejection during deposit', () => {
         expect(mockOpenSupportWithMessage).toHaveBeenCalled()
     })
 
-    test('a resolved API error body with code gets the same rejection handling, and capability refresh cannot reopen KYC', async () => {
+    test('an API answer with the code gets the same rejection handling, and capability refresh cannot reopen KYC', async () => {
         setCountry('argentina')
         mockQueryState.amount = '100'
-        mockDeposit.mockResolvedValue({
-            error: 'KYC_REQUIRED: Manteca closed this account for deposits and withdrawals in this country',
-            code: 'MANTECA_ACCOUNT_REJECTED',
-        })
+        mockDeposit.mockRejectedValue(
+            new ApiError('KYC_REQUIRED: Manteca closed this account for deposits and withdrawals in this country', {
+                status: 403,
+                code: 'MANTECA_ACCOUNT_REJECTED',
+            })
+        )
         const view = render(<MantecaAddMoney />)
 
         await act(() => lastInputStepProps!.onSubmit())
@@ -689,10 +728,12 @@ describe('Manteca account rejection during deposit', () => {
     test('rejection guidance is scoped to the country that returned it', async () => {
         setCountry('argentina')
         mockQueryState.amount = '100'
-        mockDeposit.mockResolvedValue({
-            error: 'Manteca closed this account for deposits and withdrawals in this country',
-            code: 'MANTECA_ACCOUNT_REJECTED',
-        })
+        mockDeposit.mockRejectedValue(
+            new ApiError('Manteca closed this account for deposits and withdrawals in this country', {
+                status: 403,
+                code: 'MANTECA_ACCOUNT_REJECTED',
+            })
+        )
         const view = render(<MantecaAddMoney />)
         await act(() => lastInputStepProps!.onSubmit())
         expect(screen.getByText(/You can’t add or withdraw money in Argentina/i)).toBeInTheDocument()
@@ -812,7 +853,7 @@ describe('provider refusal', () => {
     test('a PROVIDER_REJECTED answer shows the refusal copy, not "Unexpected error"', async () => {
         setCountry('argentina')
         mockQueryState.amount = '10000'
-        mockDeposit.mockResolvedValue({ error: 'Unexpected error', code: 'PROVIDER_REJECTED' })
+        mockDeposit.mockRejectedValue(new ApiError('Unexpected error', { status: 422, code: 'PROVIDER_REJECTED' }))
         render(<MantecaAddMoney />)
 
         await act(() => lastInputStepProps!.onSubmit())
@@ -820,15 +861,37 @@ describe('provider refusal', () => {
         expect(lastInputStepProps!.error).toBe(en.errors.providerRejected)
     })
 
-    test('an untyped failure keeps the API text', async () => {
+    // Release 171 chaos test: the screen showed the raw "Failed to create on-ramp transfer for guest."
+    test.each([
+        [
+            'a 500',
+            new ApiError('Failed to create the Manteca deposit order.', { status: 500 }),
+            en.errors.networkBusyTimeout,
+        ],
+        ['a 502', new ApiError('Bad Gateway', { status: 502 }), en.errors.networkBusyTimeout],
+        ['a 401', new ApiError('Unauthorized', { status: 401 }), en.errors.sessionExpired],
+        ['no connection', new TypeError('Failed to fetch'), en.errors.connectionLost],
+        [
+            'a timeout',
+            Object.assign(new Error('Request to /manteca/deposit timed out after 30000ms'), {
+                name: 'ConnectionTimeoutError',
+            }),
+            en.errors.connectionTimeout,
+        ],
+        [
+            'an untyped 400 with only the fallback text',
+            new ApiError('Failed to create the Manteca deposit order.', { status: 400 }),
+            en.errors.genericSupport,
+        ],
+    ])('%s shows friendly copy, never the raw server text', async (_, failure, copy) => {
         setCountry('argentina')
         mockQueryState.amount = '10000'
-        mockDeposit.mockResolvedValue({ error: 'Failed to create on-ramp transfer for guest.' })
+        mockDeposit.mockRejectedValue(failure)
         render(<MantecaAddMoney />)
 
         await act(() => lastInputStepProps!.onSubmit())
 
-        expect(lastInputStepProps!.error).toBe('Failed to create on-ramp transfer for guest.')
+        expect(lastInputStepProps!.error).toBe(copy)
     })
 })
 
@@ -856,9 +919,15 @@ describe('Continue leaves one deposit event per outcome', () => {
     })
 
     test.each([
-        ['an error body', () => mockDeposit.mockResolvedValue({ error: 'closed', code: 'MANTECA_ACCOUNT_REJECTED' })],
         [
-            'a thrown error',
+            'an API answer',
+            () =>
+                mockDeposit.mockRejectedValue(
+                    new ApiError('closed', { status: 403, code: 'MANTECA_ACCOUNT_REJECTED' })
+                ),
+        ],
+        [
+            'a plain error with the code',
             () =>
                 mockDeposit.mockRejectedValue(
                     Object.assign(new Error('closed'), { code: 'MANTECA_ACCOUNT_REJECTED', status: 403 })
@@ -879,7 +948,7 @@ describe('Continue leaves one deposit event per outcome', () => {
     test('a failed deposit: deposit_failed', async () => {
         setCountry('argentina')
         mockQueryState.amount = '100'
-        mockDeposit.mockResolvedValue({ error: 'Unexpected error', code: 'PROVIDER_REJECTED' })
+        mockDeposit.mockRejectedValue(new ApiError('Unexpected error', { status: 422, code: 'PROVIDER_REJECTED' }))
         render(<MantecaAddMoney />)
         await act(() => lastInputStepProps!.onSubmit())
         expect(events()).toEqual([
@@ -891,7 +960,7 @@ describe('Continue leaves one deposit event per outcome', () => {
     test('a created deposit: deposit_confirmed and the bank details step', async () => {
         setCountry('argentina')
         mockQueryState.amount = '100'
-        mockDeposit.mockResolvedValue({ data: { id: 'dep-1', details: {}, stages: {} } })
+        mockDeposit.mockResolvedValue({ id: 'dep-1', details: {}, stages: {} })
         render(<MantecaAddMoney />)
         await act(() => lastInputStepProps!.onSubmit())
         expect(events()).toEqual([
@@ -908,7 +977,9 @@ describe('an expired peso order is offered again in one tap', () => {
         mockQueryState.amount = '20'
         mockQueryState.currency = 'USD'
         mockDeposit.mockResolvedValue({
-            data: { id: 'dep-1', details: {}, stages: { '1': { asset: 'ARS', thresholdAmount: '15000.00' } } },
+            id: 'dep-1',
+            details: {},
+            stages: { '1': { asset: 'ARS', thresholdAmount: '15000.00' } },
         })
         render(<MantecaAddMoney />)
         await act(() => lastInputStepProps!.onSubmit())
