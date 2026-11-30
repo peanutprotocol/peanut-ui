@@ -1,8 +1,10 @@
+import fs from 'fs'
+import path from 'path'
 import { screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import type { TierInfo } from '@/services/services.types'
 import { PointsTierCard } from '../PointsTierCard'
-import { TIER_THRESHOLDS, getTierProgressPercent, getTierSticker } from '../tier.utils'
+import { TIER_THRESHOLDS, getNextTier, getTierProgressPercent } from '../tier.utils'
 
 const tierInfo = (overrides: Partial<TierInfo>): TierInfo => ({
     userId: 'u1',
@@ -56,8 +58,9 @@ describe('PointsTierCard', () => {
                 tierInfo={tierInfo({
                     totalPoints: 12_400,
                     currentTier: 2,
-                    nextTierThreshold: 10_000,
-                    pointsToNextTier: 0,
+                    // what GET /points sends at the top tier; TierInfo still types these as numbers
+                    nextTierThreshold: null as unknown as number,
+                    pointsToNextTier: null as unknown as number,
                 })}
             />
         )
@@ -77,9 +80,27 @@ describe('PointsTierCard', () => {
 })
 
 describe('tier.utils', () => {
-    it('keeps three tiers at 0, 1,000 and 10,000 points: tier 3 does not ship', () => {
+    it('keeps three tiers at 0, 1,000 and 10,000 points', () => {
         expect(TIER_THRESHOLDS).toEqual([0, 1_000, 10_000])
-        expect(getTierSticker(3)).toBeDefined()
+    })
+
+    it('ships no tier 3 sticker: no file, and no import in the tier module', () => {
+        const badgesDir = path.join(__dirname, '../../../assets/badges')
+        expect(fs.existsSync(path.join(badgesDir, 'tier-2.webp'))).toBe(true)
+        expect(fs.existsSync(path.join(badgesDir, 'tier-3.webp'))).toBe(false)
+        const source = fs.readFileSync(path.join(__dirname, '../tier.utils.ts'), 'utf8')
+        expect(source).toMatch(/tier-2\.webp/)
+        expect(source).not.toMatch(/tier-?3/)
+    })
+
+    it('has no next tier at the top, or when the api sends none', () => {
+        expect(getNextTier({ currentTier: 2, nextTierThreshold: null, pointsToNextTier: null })).toBeNull()
+        expect(getNextTier({ currentTier: 1, nextTierThreshold: null, pointsToNextTier: null })).toBeNull()
+        expect(getNextTier({ currentTier: 1, nextTierThreshold: 10_000, pointsToNextTier: 800 })).toEqual({
+            tier: 2,
+            threshold: 10_000,
+            pointsToGo: 800,
+        })
     })
 
     it('fills the bar from 0 to 100', () => {

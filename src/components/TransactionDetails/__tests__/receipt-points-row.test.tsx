@@ -1,4 +1,4 @@
-// The receipt's "Points earned" row opens Badges & Points, where points live since TASK-25403.
+// the receipt's "points earned" row opens badges & points, where points live since TASK-25403.
 import React from 'react'
 import { fireEvent, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'

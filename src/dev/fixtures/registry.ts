@@ -982,8 +982,8 @@ const POINTS_TIER_2 = {
     transitivePoints: 2_300,
     totalPoints: 12_400,
     currentTier: 2,
-    nextTierThreshold: 10_000,
-    pointsToNextTier: 0,
+    nextTierThreshold: null,
+    pointsToNextTier: null,
 }
 
 const CASH_STATUS_EARNED = {

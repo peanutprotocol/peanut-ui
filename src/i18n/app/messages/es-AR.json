@@ -1133,7 +1133,7 @@
             "success": {
                 "earnedHoldToClaim": "¡Ganaste ${amount}! Mantené presionado para abrir.",
                 "holdToClaim": "¡Recibiste una sorpresa! Mantené presionado para abrirla.",
-                "inviteFriends": "Invitá amigos para ganar aún más."
+                "inviteFriendsCta": "Invitá amigos"
             },
             "claim": {
                 "inviteQrDescription": "Compartilo donde sea. Cualquiera que lo escanee puede unirse a Peanut con vos."
@@ -2251,6 +2251,10 @@
         "iosCopy": {
             "inviteFriendsModal": {
                 "description": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+            },
+            "earlyUserModal": {
+                "title": "Invitá amigos a Peanut",
+                "description": "A partir de ahora, Peanut está abierto a cualquiera. Podés seguir invitando a tus amigos."
             }
         },
         "countryCombobox": {

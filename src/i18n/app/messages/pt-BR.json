@@ -1995,8 +1995,10 @@
                 "earnedRewardTitle": "Você recebeu uma surpresa!",
                 "earnedHoldToClaim": "Você ganhou ${amount}! Segure para abrir.",
                 "holdToClaim": "Você recebeu uma surpresa! Segure para abrir.",
-                "inviteFriends": "Convide amigos para ganhar ainda mais.",
-                "claimReward": "Abrir"
+                "inviteFriends": "O Peanut é melhor com amigos.",
+                "claimReward": "Abrir",
+                "earnedInviteFriends": "Você recebeu uma surpresa do Peanut!",
+                "inviteFriendsCta": "Convide amigos"
             },
             "claim": {
                 "inviteQrDescription": "Compartilhe onde quiser. Quem escanear pode entrar no Peanut com você."
@@ -5028,6 +5030,10 @@
         "iosCopy": {
             "inviteFriendsModal": {
                 "description": "Compartilhe seu link para que seus amigos entrem no Peanut com você."
+            },
+            "earlyUserModal": {
+                "title": "Convide amigos para o Peanut",
+                "description": "A partir de agora, o Peanut está aberto a qualquer pessoa. Você ainda pode convidar seus amigos."
             }
         },
         "countryCombobox": {
