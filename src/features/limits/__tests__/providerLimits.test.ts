@@ -1,6 +1,6 @@
 import type { UserLimitsResponse } from '@/interfaces/interfaces'
 import type { CapabilityRoute } from '@/types/capabilities'
-import { providerLimits } from '../providerLimits'
+import { providerLimits, qrLimits } from '../providerLimits'
 
 const ars = {
     exchangeCountry: 'ARG',
@@ -63,5 +63,35 @@ describe('providerLimits', () => {
     it('gives nothing before the limits are read', () => {
         expect(providerLimits('avenia-br', null, pix('avenia', ['withdraw']))).toEqual([])
         expect(providerLimits('manteca-ar', null, [])).toEqual([])
+    })
+})
+
+// the QR payments drawer shows what production's shows there: BRL, then ARS
+describe('qrLimits', () => {
+    it("shows Avenia's room for every Pix operation it serves, then Manteca's ARS limit", () => {
+        expect(qrLimits(limits, pix('avenia', ['deposit', 'withdraw', 'pay']), false)).toEqual([
+            { kind: 'room', currency: 'BRL', room, operations: ['deposit', 'withdraw', 'pay'] },
+            { kind: 'monthly', currency: 'ARS', left: '1840000' },
+        ])
+    })
+
+    it("keeps Manteca's BRL limit while a QR payment still runs through Manteca", () => {
+        const routes = [...pix('avenia', ['deposit', 'withdraw']), ...pix('manteca', ['pay'])]
+        expect(qrLimits(limits, routes, false)).toEqual([
+            { kind: 'room', currency: 'BRL', room, operations: ['deposit', 'withdraw'] },
+            { kind: 'monthly', currency: 'BRL', left: '800' },
+            { kind: 'monthly', currency: 'ARS', left: '1840000' },
+        ])
+    })
+
+    it('keeps ARS alone when the residence blocks Pix payments', () => {
+        expect(qrLimits(limits, pix('avenia', ['deposit', 'withdraw', 'pay']), true)).toEqual([
+            { kind: 'monthly', currency: 'ARS', left: '1840000' },
+        ])
+    })
+
+    it('shows nothing without a QR limit, and nothing before the limits are read', () => {
+        expect(qrLimits({ ...limits, manteca: null, avenia: null }, [], false)).toEqual([])
+        expect(qrLimits(null, pix('avenia', ['pay']), false)).toEqual([])
     })
 })

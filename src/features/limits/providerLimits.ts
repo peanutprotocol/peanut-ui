@@ -35,3 +35,19 @@ export function providerLimits(
     const limit = limits?.manteca?.find((entry) => entry.asset === currency)
     return limit ? [{ kind: 'monthly', currency, left: limit.availableMonthlyLimit }] : []
 }
+
+/**
+ * The limits of QR payments, as production's QR payments drawer shows them (`MethodLimits`, refs BRL then
+ * ARS): Avenia's room and Manteca's BRL limit where it still applies, then Manteca's ARS limit. A residence
+ * that blocks Pix payments keeps ARS alone.
+ */
+export function qrLimits(
+    limits: UserLimitsResponse | null,
+    routes: CapabilityRoute[] | undefined,
+    pixBlocked: boolean
+): ProviderLimit[] {
+    const brl = pixBlocked
+        ? []
+        : [...providerLimits('avenia-br', limits, routes), ...providerLimits('manteca-br', limits, routes)]
+    return [...brl, ...providerLimits('manteca-ar', limits, routes)]
+}

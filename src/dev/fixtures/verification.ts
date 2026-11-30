@@ -384,6 +384,16 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         { residence: 'DE', bank: { USD: REFUSED, EUR: REFUSED } },
         'USD'
     ),
+    'verification-qr-brazil': fixture(
+        'qr',
+        'QR payments for a resident of Brazil: the Limits section, BRL left this month for Pix in and out.',
+        { residence: 'BR', local: ON }
+    ),
+    'verification-qr-argentina': fixture(
+        'qr',
+        'QR payments for a resident of Argentina: the Limits section, ARS left this month for everything at once.',
+        { residence: 'AR', local: ON }
+    ),
     'verification-qr': fixture('qr', 'Mock "Approved, QR only": QR payments Available.', {
         residence: 'AR',
         local: READY,
