@@ -1443,15 +1443,17 @@ describe('GROUP 8: add money on the amount step', () => {
         expect(JSON.stringify(mockAddMoneyArgs!.urlState)).not.toContain('acc-1')
     })
 
-    test('"Withdraw $<balance>" fills the balance as the balance row does, and nothing submits', async () => {
+    test('"Withdraw $<balance>" fills the balance and continues to the review in one tap, with that amount', async () => {
         mockUseRealAmountInput = true
         try {
             renderWithdraw({ step: 'amount', amount: '120' })
             fireEvent.click(await screen.findByTestId('withdraw-balance'))
 
-            await waitFor(() => expect(screen.getByText('Continue')).not.toBeDisabled())
+            // Continue's own route, with the balance and never the $120 asked
+            await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1))
+            expect(mockRouterPush.mock.calls[0][0]).toContain('amount=100')
+            expect(mockRouterPush.mock.calls[0][0]).not.toContain('120')
             expect(mockSetIsMaxWithdrawal).toHaveBeenLastCalledWith(true)
-            expect(mockRouterPush).not.toHaveBeenCalled()
         } finally {
             mockUseRealAmountInput = false
         }

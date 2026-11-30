@@ -143,10 +143,17 @@ it('"Add $X" opens the drawer for the gap, with the way back naming the account 
     expect(drawerProps!.returnTo()).toBe('/withdraw/us/bank?step=review&amount=100&account=acct-1')
 })
 
-it('"Withdraw $<balance>" changes the amount to the balance and withdraws nothing', () => {
-    renderView()
+// Kush on TASK-25467: a review moves money, so the tap re-quotes it in place and the user's Withdraw sends
+it('"Withdraw $<balance>" refreshes the review for the balance, Withdraw ready, and withdraws nothing', () => {
+    const { rerender } = renderView()
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw $64.10' }))
     expect(setAmountUsd).toHaveBeenCalledWith('64.10')
+
+    // the URL commits the amount: the same review, quoted for the balance
+    mockFlow = flow({ ...funded, amountToWithdraw: '64.10' })
+    rerender()
+    expect(screen.queryByRole('button', { name: 'Withdraw $64.10' })).not.toBeInTheDocument()
+    expect(withdrawButton()).toBeEnabled()
     expect(onSubmit).not.toHaveBeenCalled()
 })
 

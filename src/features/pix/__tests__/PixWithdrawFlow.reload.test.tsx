@@ -870,12 +870,18 @@ describe('PixWithdrawFlow short balance', () => {
         expect(mockInit).not.toHaveBeenCalled()
     })
 
-    it('"Withdraw $<balance>" quotes the whole balance, as the balance tap does, and opens nothing', async () => {
+    // Kush on TASK-25467: Pix's screen is its review, so the tap re-quotes in place and Confirm waits for the user
+    it('"Withdraw $<balance>" quotes the whole balance in place, Confirm ready, and opens nothing', async () => {
+        // the provider quotes the balance: R$219.80 debits $40.50
+        mockPreview.mockImplementation(async ({ spendUsd }: { spendUsd?: string }) =>
+            spendUsd === '40.5' ? { ...SHORT_QUOTE, amountBrl: '219.80', withdrawUsd: '40.500000' } : SHORT_QUOTE
+        )
         withForm(REVIEW_FORM)
         renderAt('?step=review')
         fireEvent.click(await screen.findByRole('button', { name: 'Withdraw $40.50' }))
         await waitFor(() => expect(mockPreview).toHaveBeenCalledWith({ pixKey: KEY, spendUsd: '40.5' }))
         expect(storedForm().spendUsd).toBe('40.5')
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled())
         expect(mockInit).not.toHaveBeenCalled()
     })
 

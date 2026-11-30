@@ -2424,15 +2424,57 @@ describe('crypto withdraw — add money in place', () => {
         expect(mockAddMoneyArgs!.urlState.step).toBe('amount')
     })
 
-    test('"Withdraw $<balance>" on the review goes back to the amount, filled with the balance, without sending', () => {
-        render(<WithdrawCryptoPage />)
+    test('"Withdraw $<balance>" on the review re-quotes the balance and lands on the new review, without sending', async () => {
+        jest.mocked(chargesApi.create).mockResolvedValue({ data: { id: 'charge-2' } } as never)
+        jest.mocked(chargesApi.get).mockResolvedValue({ ...chargeDetails, uuid: 'charge-2' } as never)
+        const view = render(<WithdrawCryptoPage />)
         fireEvent.click(screen.getByTestId('withdraw-balance'))
 
         expect(mockSetUrlAmount).toHaveBeenCalledWith('100')
         expect(mockWithdrawFlow.setIsMaxWithdrawal).toHaveBeenCalledWith(true)
-        expect(mockStepperGoTo).toHaveBeenCalledWith('amount')
+        expect(mockStepperGoTo).toHaveBeenLastCalledWith('amount')
+
+        // the URL commits the amount and the step: the amount step's own setup runs for the balance
+        mockUrlAmount = '100'
+        mockStepper.step = 'amount'
+        mockIsAmountWithinBalance.mockImplementation(() => true)
+        // the context state the setup sets, read back on the next render as React would
+        mockWithdrawFlow.setIsPreparingReview.mockImplementation((value: boolean) => {
+            mockWithdrawFlow.isPreparingReview = value
+        })
+        try {
+            view.rerender(<WithdrawCryptoPage />)
+            await waitFor(() => expect(mockWithdrawFlow.setShowCompatibilityModal).toHaveBeenCalledWith(true))
+            expect(chargesApi.create).toHaveBeenCalledTimes(1)
+            expect(jest.mocked(chargesApi.create).mock.calls[0][0]).toMatchObject({
+                local_price: { amount: '100', currency: 'USD' },
+                requestProps: { recipientAddress: RECIPIENT },
+            })
+
+            // the charge is ready: straight back to the review, where Confirm waits for the user
+            mockWithdrawFlow.showCompatibilityModal = true
+            view.rerender(<WithdrawCryptoPage />)
+            expect(mockWithdrawFlow.setShowCompatibilityModal).toHaveBeenLastCalledWith(false)
+            expect(mockStepperGoTo).toHaveBeenLastCalledWith('review')
+            expect(mockSendMoney).not.toHaveBeenCalled()
+            expect(mockSendTransactions).not.toHaveBeenCalled()
+        } finally {
+            mockWithdrawFlow.showCompatibilityModal = false
+            mockWithdrawFlow.setIsPreparingReview.mockImplementation(() => {})
+            mockWithdrawFlow.isPreparingReview = false
+        }
+    })
+
+    test('a re-quote whose amount fails its check stays on the amount step and creates nothing', () => {
+        const view = render(<WithdrawCryptoPage />)
+        fireEvent.click(screen.getByTestId('withdraw-balance'))
+        mockUrlAmount = '100'
+        mockStepper.step = 'amount'
+        view.rerender(<WithdrawCryptoPage />)
+
+        expect(chargesApi.create).not.toHaveBeenCalled()
+        expect(mockStepperGoTo).toHaveBeenLastCalledWith('amount')
         expect(mockSendMoney).not.toHaveBeenCalled()
-        expect(mockSendTransactions).not.toHaveBeenCalled()
     })
 
     test('back from a bank page or /verify, the kept destination reopens the amount step', () => {

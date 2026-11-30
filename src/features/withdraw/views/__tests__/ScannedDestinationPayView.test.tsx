@@ -6,6 +6,7 @@ import { tokenSelectorContext } from '@/context/tokenSelector.context'
 import { WithdrawFlowProvider, useWithdrawFlow, type ScannedRecipient } from '@/features/withdraw/WithdrawFlowContext'
 import { validateAndResolveRecipient } from '@/lib/validation/recipient'
 import ScannedDestinationPayView from '../ScannedDestinationPayView'
+import type { WithdrawShortfall } from '../../components/WithdrawShortfallActions'
 
 jest.mock('@/lib/validation/recipient', () => ({
     validateAndResolveRecipient: jest.fn(),
@@ -144,6 +145,7 @@ function renderView({
     addressFamily = 'evm' as const,
     scanned,
     chains = CHAINS,
+    shortfall,
 }: {
     chainId?: string
     tokenAddress?: string
@@ -157,6 +159,8 @@ function renderView({
     /** What the hand-off recorded about the scan: its family, and the chain and asset it named. */
     scanned?: ScannedRecipient
     chains?: Record<string, unknown>
+    /** "Withdraw $<balance>" clears it, as the filled balance does on the page */
+    shortfall?: WithdrawShortfall
 } = {}) {
     const token =
         CHAINS['8453'].tokens.find((candidate) => candidate.address.toLowerCase() === tokenAddress.toLowerCase()) ??
@@ -164,6 +168,7 @@ function renderView({
     function Harness() {
         const [selectedChainID, setSelectedChainID] = useState(chainId)
         const [selectedTokenAddress, setSelectedTokenAddress] = useState(tokenAddress)
+        const [short, setShort] = useState(shortfall)
         return (
             <tokenSelectorContext.Provider
                 value={
@@ -209,6 +214,15 @@ function renderView({
                         continueDisabled={continueDisabled}
                         amountError={amountError}
                         error={error}
+                        shortfall={
+                            short && {
+                                ...short,
+                                onWithdrawBalance: () => {
+                                    short.onWithdrawBalance()
+                                    setShort(undefined)
+                                },
+                            }
+                        }
                     />
                     <Probe />
                 </Seeded>
@@ -537,6 +551,26 @@ describe('ScannedDestinationPayView (TASK-23974)', () => {
             expect(mockResolve).not.toHaveBeenCalled()
             expect(cta()).toBeEnabled()
         })
+    })
+
+    // Kush on TASK-25467: one tap fills the balance and runs "Send with Peanut", which prepares the review
+    it('"Withdraw $<balance>" fills the balance and continues with the picked network and token in one tap', async () => {
+        const onWithdrawBalance = jest.fn()
+        const { onContinue, token } = renderView({
+            shortfall: {
+                gapUsd: 25,
+                onAdd: jest.fn(),
+                balanceUsd: 100,
+                onWithdrawBalance,
+                bankSent: undefined,
+                isFromSendFlow: false,
+                drawer: null,
+            },
+        })
+        fireEvent.click(await screen.findByTestId('withdraw-balance'))
+        expect(onWithdrawBalance).toHaveBeenCalledTimes(1)
+        await waitFor(() => expect(onContinue).toHaveBeenCalledTimes(1))
+        expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ token, address: ADDRESS }))
     })
 
     it('Back leaves through the header', async () => {

@@ -1092,13 +1092,17 @@ export default function WithdrawCryptoPage() {
                       setFillBalanceRequest((n) => n + 1)
                       return
                   }
-                  // the review's charge is pinned to its amount: back to the amount, filled with the offer
+                  // the review's charge is pinned to its amount: the offer gets a new one, below
                   const value = String(balanceOfferUsd)
                   // the whole balance only when no quote extra was taken off
                   const isWholeBalance = quoteExtraUsd === 0
                   filledFromBalance.current = isWholeBalance ? value : null
                   setIsMaxWithdrawal(isWholeBalance)
                   void setAmountToWithdraw(value)
+                  if (withdrawData) {
+                      const { token, chain, address } = withdrawData
+                      setRequote({ amount: value, data: { token, chain, address } })
+                  }
                   handleBackFromConfirm()
               },
               bankSent: addMoney.bankSent,
@@ -1106,6 +1110,46 @@ export default function WithdrawCryptoPage() {
               drawer: addMoney.drawer,
           }
         : undefined
+
+    // "Withdraw $<balance>" on the review (TASK-25467): once the step it went back to holds the offer, the
+    // amount step's own setup makes a new charge and quote, and the review comes back with Confirm for the user
+    // to tap. A setup that fails or stops leaves the user on that step, with its error.
+    const [requote, setRequote] = useState<{
+        amount: string
+        data: Omit<WithdrawData, 'amount'>
+        started?: boolean
+    } | null>(null)
+    useEffect(() => {
+        if (!requote) return
+        if (!requote.started) {
+            if (stepper.step === 'review' || amountToWithdraw !== requote.amount) return
+            if (!amountCheck.ok || isPreparingReview) {
+                setRequote(null)
+                return
+            }
+            setRequote({ ...requote, started: true })
+            void handleSetupReview(requote.data)
+            return
+        }
+        // the destination was confirmed on the way to the review just left: no second compatibility prompt
+        if (showCompatibilityModal && chargeDetails && withdrawData) {
+            setRequote(null)
+            handleCompatibilityProceed()
+        } else if (!isPreparingReview) {
+            setRequote(null)
+        }
+    }, [
+        requote,
+        stepper.step,
+        amountToWithdraw,
+        amountCheck.ok,
+        isPreparingReview,
+        handleSetupReview,
+        showCompatibilityModal,
+        chargeDetails,
+        withdrawData,
+        handleCompatibilityProceed,
+    ])
 
     // the amount field, on the amount step and on the pay screen alike
     const amountField = {
