@@ -266,7 +266,7 @@ describe('useUserQuery — demo mode', () => {
 
 describe('useUserQuery transient failures', () => {
     it.each([400, 403, 408, 429, 503])('keeps the cached session after HTTP %s', async (status) => {
-        const profile = { user: { userId: 'u1', username: 'alice' } }
+        const profile = { user: { userId: 'u1', username: 'alice' }, accounts: [], rails: [] }
         mockApiFetch.mockReset()
         mockClearAuthToken.mockClear()
         mockApiFetch.mockResolvedValueOnce(mockResponse(200, profile))

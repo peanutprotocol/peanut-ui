@@ -8,6 +8,12 @@ const ACCOUNT = {
     status: 'active',
     isPrimary: true,
     matching: { nameOnAccount: 'user', sender: 'anyone' },
+    rules: {
+        ownAccount: { allowed: true, max: { amount: '1000000', currency: 'MXN' } },
+        thirdPartyBusiness: 'unlimited',
+        thirdPartyIndividual: { policy: 'capped', volumeLimit: { amount: '15000', currency: 'MXN' } },
+        min: { amount: '50', currency: 'MXN' },
+    },
     instructions: { accountHolderName: 'Alice', iban: 'PT50000201231234567890154', paymentRails: ['sepa'] },
 }
 const CLAIMABLE = {
@@ -32,7 +38,9 @@ describe('parseDepositAccounts (Release 171 chaos test)', () => {
     })
 
     it('accepts an API before claimable, unavailable and the account cap, and a provisioning account', () => {
-        const body = { depositAccounts: [{ ...ACCOUNT, status: 'provisioning', instructions: undefined }] }
+        const body = {
+            depositAccounts: [{ ...ACCOUNT, status: 'provisioning', instructions: undefined, rules: undefined }],
+        }
         expect(parseDepositAccounts(body)).toEqual({ ok: true, value: body })
     })
 
@@ -55,6 +63,30 @@ describe('parseDepositAccounts (Release 171 chaos test)', () => {
             'instructions without payment rails',
             { ...BODY, depositAccounts: [{ ...ACCOUNT, instructions: { accountHolderName: 'Alice' } }] },
             '/depositAccounts/0/instructions/paymentRails',
+        ],
+        // Chip on #4375: `rules: {}` crashed the account screens on `rules.ownAccount.allowed`
+        [
+            'an account with empty rules',
+            { ...BODY, depositAccounts: [{ ...ACCOUNT, rules: {} }] },
+            '/depositAccounts/0/rules/ownAccount',
+        ],
+        [
+            'a claimable corridor with empty rules',
+            { ...BODY, claimable: [{ ...CLAIMABLE, rules: {} }] },
+            '/claimable/0/rules/ownAccount',
+        ],
+        [
+            'a rule amount that is a number',
+            {
+                ...BODY,
+                depositAccounts: [{ ...ACCOUNT, rules: { ...ACCOUNT.rules, min: { amount: 50, currency: 'MXN' } } }],
+            },
+            '/depositAccounts/0/rules/min/amount',
+        ],
+        [
+            'a matching without a sender',
+            { ...BODY, depositAccounts: [{ ...ACCOUNT, matching: {} }] },
+            '/depositAccounts/0/matching/sender',
         ],
         ['claimable that is not a list', { ...BODY, claimable: {} }, '/claimable'],
         [

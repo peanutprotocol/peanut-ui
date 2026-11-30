@@ -1,5 +1,5 @@
 import type { paths } from '@/types/api.generated'
-import { anyRecord, list, narrow, nullable, optional, record, text, type Narrowed } from '@/utils/json-shape'
+import { bool, list, narrow, nullable, optional, record, text, type Narrowed } from '@/utils/json-shape'
 
 type DepositAccountsResponse = paths['/users/deposit-accounts']['get']['responses'][200]['content']['application/json']
 
@@ -18,6 +18,26 @@ export type DepositAccountsBody = Omit<
     accountsHeld?: unknown
 }
 
+const MONEY = record({ amount: text, currency: text })
+
+// absent on an API before rules; when present, every rule the rule lines read
+const RULES = optional(
+    record({
+        min: optional(MONEY),
+        max: optional(MONEY),
+        monthlyLimit: optional(MONEY),
+        ownAccount: record({ allowed: bool, max: optional(MONEY) }),
+        reason: optional(text),
+        thirdPartyBusiness: text,
+        thirdPartyIndividual: record({
+            policy: text,
+            capBelow: optional(MONEY),
+            volumeLimit: optional(MONEY),
+            familySameSurnameExempt: optional(bool),
+        }),
+    })
+)
+
 const BODY = record({
     depositAccounts: list(
         record({
@@ -26,12 +46,24 @@ const BODY = record({
             country: text,
             currency: text,
             status: text,
-            matching: anyRecord,
+            matching: record({ sender: text, nameOnAccount: optional(text) }),
             instructions: optional(record({ paymentRails: list(text) })),
+            rules: RULES,
         })
     ),
     claimable: optional(
-        nullable(list(record({ railId: text, country: text, currency: text, method: text, matching: anyRecord })))
+        nullable(
+            list(
+                record({
+                    railId: text,
+                    country: text,
+                    currency: text,
+                    method: text,
+                    matching: record({ sender: text }),
+                    rules: RULES,
+                })
+            )
+        )
     ),
     unavailable: optional(nullable(list(record({ railId: text, reason: text })))),
 })

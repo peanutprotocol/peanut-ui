@@ -17,7 +17,8 @@ import { parseMantecaDeposit } from '@/services/manteca-deposit'
 import type { Narrowed } from '@/utils/json-shape'
 
 const GUARDS: [string, string, (body: unknown) => Narrowed<unknown>][] = [
-    ['GET', '/users/me', parseUserProfile],
+    // null is the logged-out answer, which the user query reads as no user
+    ['GET', '/users/me', (body) => (body === null ? { ok: true, value: null } : parseUserProfile(body))],
     ['GET', '/rain/cards', parseRainCardOverview],
     ['GET', '/rain/cards/funding', parseRainCardFunding],
     ['GET', '/users/deposit-accounts', parseDepositAccounts],
@@ -29,7 +30,7 @@ const GUARDS: [string, string, (body: unknown) => Narrowed<unknown>][] = [
         '/manteca/deposit/open',
         (body) => {
             const order = (body as { data?: unknown }).data
-            return order == null ? { ok: true, value: null } : parseMantecaDeposit(order)
+            return order === null ? { ok: true, value: null } : parseMantecaDeposit(order)
         },
     ],
 ]

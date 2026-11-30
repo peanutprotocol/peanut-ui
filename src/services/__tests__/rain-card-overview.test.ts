@@ -31,6 +31,15 @@ describe('parseRainCardOverview (Release 171 chaos test)', () => {
         expect(parseRainCardOverview(body)).toEqual({ ok: true, value: body })
     })
 
+    it('accepts a null rail status and a balance with only the spending power', () => {
+        const body = {
+            status: { hasApplication: true, railStatus: null, applicationStatus: null },
+            balance: { spendingPower: 2500 },
+            cards: [],
+        }
+        expect(parseRainCardOverview(body)).toEqual({ ok: true, value: body })
+    })
+
     it.each([
         ['an empty object', {}, '/status'],
         ['null', null, ''],
