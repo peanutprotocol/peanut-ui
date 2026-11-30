@@ -34,8 +34,9 @@ describe('Stuck intervention DRY Bruddle drawers', () => {
         expect(onClose).toHaveBeenCalledTimes(1)
     })
 
-    it('HomeFundedDrawer gates QR Pay and Peanut Card CTAs by regional eligibility', () => {
+    it('HomeFundedDrawer gates QR Pay and Peanut Card CTAs by regional eligibility and opens the QR scanner', () => {
         const onNavigate = jest.fn()
+        const onOpenQrScanner = jest.fn()
         const onContactSupport = jest.fn()
 
         // US/EU user: card available, QR pay unavailable -> Card + Send (never QR).
@@ -45,6 +46,7 @@ describe('Stuck intervention DRY Bruddle drawers', () => {
                 canUseQrPay={false}
                 canUseCard={true}
                 onClose={jest.fn()}
+                onOpenQrScanner={onOpenQrScanner}
                 onNavigate={onNavigate}
                 onContactSupport={onContactSupport}
             />
@@ -54,19 +56,26 @@ describe('Stuck intervention DRY Bruddle drawers', () => {
         expect(screen.getByTestId('stuck-drawer-send')).toBeTruthy()
         unmount()
 
-        // LATAM user with both enabled -> QR + Card.
+        // LATAM user with both enabled -> QR opens scanner (never bare /qr-pay) + Card.
+        const onClose = jest.fn()
         renderWithIntl(
             <HomeFundedDrawer
                 open
                 canUseQrPay={true}
                 canUseCard={true}
-                onClose={jest.fn()}
+                onClose={onClose}
+                onOpenQrScanner={onOpenQrScanner}
                 onNavigate={onNavigate}
                 onContactSupport={onContactSupport}
             />
         )
         expect(screen.getByTestId('stuck-drawer-qr')).toBeTruthy()
         expect(screen.getByTestId('stuck-drawer-card')).toBeTruthy()
+
+        fireEvent.click(screen.getByTestId('stuck-drawer-qr'))
+        expect(onClose).toHaveBeenCalledTimes(1)
+        expect(onOpenQrScanner).toHaveBeenCalledTimes(1)
+        expect(onNavigate).not.toHaveBeenCalled()
     })
 
     it('ActiveIssueDrawer submits category, label, and note to route into in-app support and closes cleanly', () => {
