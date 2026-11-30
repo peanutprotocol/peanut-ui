@@ -343,6 +343,14 @@ export default function WithdrawCryptoPage() {
         setError: showRecoveryError,
     })
 
+    // The scanned pay screen holds Continue only while its live pick is the
+    // destination the guard holds: another network of the address has its own hold.
+    const holdsScannedPick =
+        pendingSend.isPending &&
+        !!destination &&
+        String(destination.chain.chainId) === selectedChainID &&
+        destination.address.toLowerCase() === recipient.address.toLowerCase()
+
     // combined processing state: a send that may still land keeps Confirm off
     const isProcessing = isSendingTx || isRecording || pendingSend.isPending || pendingSend.isRecovering
 
@@ -416,11 +424,12 @@ export default function WithdrawCryptoPage() {
 
     const handleSetupReview = useCallback(
         async (data: Omit<WithdrawData, 'amount'>) => {
-            if (setupInFlightRef.current || pendingSend.isPending) return
-            // Read here too: the pay screen picks its destination at this tap,
-            // before the guard's intent follows it. A new charge while an
-            // earlier withdrawal to the same destination is unresolved would
-            // let its recovery swap that charge in under the new amount.
+            if (setupInFlightRef.current) return
+            // Read for the tapped destination, not the guard's intent: the pay
+            // screen picks its network at this tap, so the intent may still name
+            // another one. A new charge while an earlier withdrawal to the same
+            // destination is unresolved would let its recovery swap that charge
+            // in under the new amount.
             const held = userId ? readPendingChargeSend(pendingChargeSendKey(userId, withdrawIntent(data))) : null
             if (held && !isAbandonedClaim(held)) return
             // fresh review → fresh save prompt (a previous destination's nickname must not carry over)
@@ -539,7 +548,6 @@ export default function WithdrawCryptoPage() {
             }
         },
         [
-            pendingSend.isPending,
             userId,
             amountToWithdraw,
             liveResolvedAmount,
@@ -1130,8 +1138,8 @@ export default function WithdrawCryptoPage() {
                         clearErrors()
                         void handleSetupReview(data)
                     }}
-                    continueDisabled={!amountCheck.ok || isPreparingReview || pendingSend.isPending}
-                    isLoading={isPreparingReview || pendingSend.isRecovering}
+                    continueDisabled={!amountCheck.ok || isPreparingReview || holdsScannedPick}
+                    isLoading={isPreparingReview || (holdsScannedPick && pendingSend.isRecovering)}
                     shortfall={shortfall}
                     fillBalanceRequest={fillBalanceRequest}
                     amountError={amountError || undefined}

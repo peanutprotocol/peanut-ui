@@ -1376,6 +1376,56 @@ describe('crypto withdraw — a revisit while an earlier withdrawal to the addre
     afterEach(() => {
         Object.assign(mockWithdrawFlow, { withdrawData, chargeDetails })
     })
+    // the scanned pay screen, with its network picker on a chain
+    const payScreenOn = (selectedChainID: string) => (
+        <tokenSelectorContext.Provider
+            value={{ resetTokenContextProvider: jest.fn(), selectedChainID, selectedTokenAddress: '' } as never}
+        >
+            <WithdrawCryptoPage />
+        </tokenSelectorContext.Provider>
+    )
+
+    // Chip on ui#4346: a refused tap for one network left Pay off for every other network of the address
+    it('a hold on one network of a scanned address leaves Pay on for another network', async () => {
+        window.localStorage.setItem(
+            MARKER_KEY,
+            JSON.stringify({
+                chargeId: '',
+                owner: 'other-tab',
+                startedAt: Date.now(),
+                userOps: [],
+                backendBroadcast: false,
+            })
+        )
+        charges.create.mockResolvedValue({ data: { id: 'charge-base' } })
+        charges.get.mockResolvedValue({ ...chargeDetails, uuid: 'charge-base', chainId: '8453' })
+        Object.assign(mockWithdrawFlow, { withdrawData: null, chargeDetails: null })
+        mockWithdrawFlow.scannedRecipient = { addressFamily: 'evm' }
+        mockStepper.step = 'recipient'
+        mockUrlAmount = '20'
+        const view = render(payScreenOn('42161'))
+
+        // Arbitrum is held by the other tab's claim: the tap creates nothing, and Pay goes off there
+        fireEvent.click(screen.getByTestId('pay-cta'))
+        await act(async () => {})
+        expect(charges.create).not.toHaveBeenCalled()
+        expect(screen.getByTestId('pay-cta')).toHaveAttribute('data-continue-disabled', 'true')
+
+        // the picker moves to Base, which has no hold: Pay is on and the tap creates the charge
+        view.rerender(payScreenOn('8453'))
+        expect(screen.getByTestId('pay-cta')).toHaveAttribute('data-continue-disabled', 'false')
+        const arbitrum = withdrawData.chain
+        Object.assign(withdrawData, { chain: { chainId: 8453, name: 'Base' } })
+        try {
+            fireEvent.click(screen.getByTestId('pay-cta'))
+            await waitFor(() => expect(charges.create).toHaveBeenCalledTimes(1))
+            expect(charges.create).toHaveBeenCalledWith(
+                expect.objectContaining({ requestProps: expect.objectContaining({ chainId: '8453' }) })
+            )
+        } finally {
+            Object.assign(withdrawData, { chain: arbitrum })
+        }
+    })
 
     it('holds Continue and creates no charge while the earlier withdrawal may still land', async () => {
         jest.useFakeTimers()
@@ -1455,7 +1505,7 @@ describe('crypto withdraw — a revisit while an earlier withdrawal to the addre
             mockWithdrawFlow.scannedRecipient = { addressFamily: 'evm' }
             mockStepper.step = 'recipient'
             mockUrlAmount = '20'
-            const view = render(<WithdrawCryptoPage />)
+            const view = render(payScreenOn('42161'))
 
             fireEvent.click(screen.getByTestId('pay-cta'))
             await act(async () => {
