@@ -60,7 +60,7 @@ export const phonePartner = (steps: PaperworkVerificationStep[]): 'card' | 'loca
 
 function useStepHeading(
     step: PaperworkVerificationStep
-): { title: string; description: string; namesTaxId?: boolean } | null {
+): { title: string; description?: string; namesTaxId?: boolean } | null {
     const t = useTranslations('kyc.paperworkVerification')
     if (step.fields.some(isSentenceField)) return null
     if (step.id === 'phone')
@@ -70,8 +70,8 @@ function useStepHeading(
         const kind = format === 'ssn' || format === 'cpf' ? format : 'other'
         return {
             title: t(`tax.title.${kind}`),
-            description: t(kind === 'ssn' ? 'tax.description.ssn' : 'tax.description.other'),
-            // "What's your CPF?" above a field labelled "CPF" says it twice (smoke test, 30 Nov)
+            // "What's your CPF?" says it all: no line under it and no label repeating it (Aleks, smoke test 30 Nov)
+            description: kind === 'cpf' ? undefined : t(`tax.description.${kind}`),
             namesTaxId: kind === 'cpf',
         }
     }
