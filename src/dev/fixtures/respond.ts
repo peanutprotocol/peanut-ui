@@ -12,6 +12,7 @@ import { parseUnits } from 'viem'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
 import type { IUserProfile } from '@/interfaces/interfaces'
 import { withFixtureFeatureReport, withFixtureRoutes } from './featureReport'
+import { mergeFixtureAnswer } from './merge'
 
 const JSON_HEADERS = { 'content-type': 'application/json' }
 
@@ -22,17 +23,6 @@ const creditedFixtures = new Set<string>()
 const statusReads = new Map<string, number>()
 /** fixtures whose landed deposit was cleared: the address waits for the next one, as Rhino's would */
 const clearedFixtures = new Set<string>()
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** Objects merge key by key. Arrays and primitives replace, so `[]` empties a list. */
-function merge(base: unknown, patch: unknown): unknown {
-    if (!isPlainObject(base) || !isPlainObject(patch)) return patch
-    const out: Record<string, unknown> = { ...base }
-    for (const [key, value] of Object.entries(patch)) out[key] = merge(out[key], value)
-    return out
-}
 
 export async function fixtureRespond(path: string, options?: RequestInit): Promise<Response> {
     const name = ensureActiveFixture()
@@ -98,12 +88,13 @@ export async function fixtureRespond(path: string, options?: RequestInit): Promi
     if (override === undefined && !stress && key !== 'GET /users/me') return base
 
     const data = await base.json().catch(() => ({}))
-    let merged = override === undefined ? data : merge(data, override)
+    let merged = override === undefined ? data : mergeFixtureAnswer(data, override)
     if (key === 'GET /users/me') {
         const paperworkBase = await demoRespond('/users/kyc/paperwork', undefined, { offline: true })
         const paperworkData = await paperworkBase.json().catch(() => ({}))
         const paperworkOverride = fixture.responses?.['GET /users/kyc/paperwork']
-        const paperwork = paperworkOverride === undefined ? paperworkData : merge(paperworkData, paperworkOverride)
+        const paperwork =
+            paperworkOverride === undefined ? paperworkData : mergeFixtureAnswer(paperworkData, paperworkOverride)
         merged = withFixtureRoutes(
             withFixtureFeatureReport(
                 merged as IUserProfile | null,
