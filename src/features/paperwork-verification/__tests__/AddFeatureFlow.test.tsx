@@ -1,6 +1,6 @@
 jest.mock('@/components/0_Bruddle/Toast', () => ({ useToast: () => ({ error: jest.fn() }) }))
 import { setAuthToken } from '@/utils/auth-token'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import type { PaperworkVerificationQuestions } from '@/app/actions/types/kyc-paperwork-verification.types'
 import {
@@ -534,6 +534,33 @@ describe('AddFeatureFlow', () => {
         expect(onExit).toHaveBeenCalledTimes(1)
         expect(mockSave).toHaveBeenCalledTimes(saves)
         expect(mockSaveFeatures).not.toHaveBeenCalled()
+    })
+
+    // PR review (TASK-25133): an Exit during the last save left the page, and the save's outcome still pushed on.
+    it('the close does not leave while a save runs, as Back does not', async () => {
+        mockQuestions.mockResolvedValue(cardQuestions())
+        let finishPhone!: (outcome: Awaited<ReturnType<typeof saveKycAnswers>>) => void
+        mockSave.mockImplementation(async (step) =>
+            step === 'phone'
+                ? new Promise((resolve) => {
+                      finishPhone = resolve
+                  })
+                : { kind: 'saved', next: 'phone' }
+        )
+        const onExit = jest.fn()
+        renderWithIntl(<AddFeatureFlow feature="card" onExit={onExit} />)
+        fireEvent.click(await screen.findByTestId('verify-continue'))
+        fireEvent.change(await screen.findByTestId('verify-input-phone'), { target: { value: '+1 415 555 0132' } })
+        fireEvent.click(screen.getByTestId('verify-continue'))
+        await waitFor(() => expect(mockSave.mock.calls.map(([step]) => step)).toContain('phone'))
+
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        expect(onExit).not.toHaveBeenCalled()
+
+        await act(async () => finishPhone({ kind: 'saved', next: null }))
+        await waitFor(() => expect(mockSaveFeatures).toHaveBeenCalled())
+        expect(onExit).not.toHaveBeenCalled()
     })
 
     it('returns to the feature entry for ready without claiming onboarding is running', async () => {

@@ -419,6 +419,12 @@ export function QuestionStepScreen({
               onChangeResidence()
           }
         : undefined
+    // as Back: a save on its way finishes first, or its answer would land on a flow the user has left
+    const exit = onExit
+        ? () => {
+              if (!submitting.current) onExit()
+          }
+        : undefined
 
     return (
         <PaperworkVerificationTrackingProvider value={tracking}>
@@ -426,7 +432,7 @@ export function QuestionStepScreen({
                 <VerifyQuestionLayout
                     progress={pageProgress}
                     onBack={back}
-                    close={onExit && <ExitButton onExit={onExit} />}
+                    close={exit && <ExitButton onExit={exit} />}
                     footer={
                         <VerifyFooter
                             actions={
