@@ -1886,7 +1886,7 @@
                 "frozenDocument": "Continuá con el documento que elegiste: {document} de {country}."
             },
             "failed": {
-                "duplicateDescription": "Este documento ya está vinculado a otra cuenta de Peanut, y cada persona puede tener solo una. Iniciá sesión en esa cuenta. Si perdiste el acceso, escribile a soporte y te ayudamos a resolverlo."
+                "duplicateDescription": "Este documento está en otra cuenta de Peanut, y cada persona puede tener una. Iniciá sesión en ella. Si perdiste el acceso, escribile a soporte."
             },
             "poa": {
                 "title": "Agregá un comprobante de domicilio"

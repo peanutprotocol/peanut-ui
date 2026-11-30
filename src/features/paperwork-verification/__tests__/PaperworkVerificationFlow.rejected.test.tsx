@@ -94,7 +94,7 @@ const renderFlow = () =>
     )
 
 const DUPLICATE_COPY =
-    'This ID is already linked to another Peanut account, and each person can have only one. Log in to that account. If you lost access to it, message support and we’ll help you sort it out.'
+    'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
 const NOT_AVAILABLE_COPY =
     'We can’t verify you for Peanut right now, and trying again won’t change that. If you think this is a mistake, message support.'
 

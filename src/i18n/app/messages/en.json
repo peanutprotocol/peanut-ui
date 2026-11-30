@@ -4218,7 +4218,7 @@
             "failed": {
                 "title": "We need another look at your ID",
                 "terminalTitle": "We couldn’t verify your ID",
-                "duplicateDescription": "This ID is already linked to another Peanut account, and each person can have only one. Log in to that account. If you lost access to it, message support and we’ll help you sort it out.",
+                "duplicateDescription": "This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.",
                 "cta": "Go to Home",
                 "retry": "Try again"
             },
