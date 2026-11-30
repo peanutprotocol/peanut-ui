@@ -11,7 +11,7 @@ import { isNetworkLayerFailure } from '@/utils/network-triage'
 import { jsonStringify } from '@/utils/general.utils'
 import { reportApiContractError } from '@/utils/api-contracts'
 import { pointerFragment } from '@/utils/json-shape'
-import { parseMantecaDeposit } from './manteca-deposit'
+import { MantecaDepositOutcomeUnknownError, parseMantecaDeposit } from './manteca-deposit'
 import type { Address } from 'viem'
 import type { SignUserOperationReturnType } from '@zerodev/sdk/actions'
 import type { paths } from '@/types/api.generated'
@@ -184,17 +184,6 @@ const isTransportOrGatewayFailure = (error: unknown) =>
     isNetworkLayerFailure(error) ||
     (error instanceof Error &&
         (error.name === 'MutationResponseTimeoutError' || error.name === 'AbortError' || error instanceof SyntaxError))
-
-/**
- * POST /manteca/deposit answered 200 with a body that is not an order. The API may have opened
- * the order, so the caller looks it up before it offers another one: a new order cancels the open one.
- */
-export class MantecaDepositOutcomeUnknownError extends Error {
-    constructor() {
-        super('The deposit order answer has the wrong shape; the order may exist.')
-        this.name = 'MantecaDepositOutcomeUnknownError'
-    }
-}
 
 export const mantecaApi = {
     initiateQrPayment: async (data: QrPaymentRequest, options?: { timeoutMs?: number }): Promise<QrPaymentLock> => {

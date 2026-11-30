@@ -31,20 +31,20 @@ describe('useOpenMantecaDeposit', () => {
         mockGetOpenDeposit.mockResolvedValue({ data: order })
         const { result } = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
 
-        await waitFor(() => expect(result.current).toEqual({ order, failed: false }))
+        await waitFor(() => expect(result.current).toEqual({ order, unsettled: false }))
         expect(mockGetOpenDeposit).toHaveBeenCalledWith('ARS')
     })
 
     it('returns no order when there is none, and says so when the lookup fails', async () => {
         mockGetOpenDeposit.mockResolvedValueOnce({ data: null })
         const { result } = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
-        await waitFor(() => expect(mockGetOpenDeposit).toHaveBeenCalled())
+        await waitFor(() => expect(result.current.unsettled).toBe(false))
         expect(result.current.order).toBeNull()
 
         queryClient.clear()
         mockGetOpenDeposit.mockResolvedValueOnce({ error: 'Failed' })
         const failed = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
-        await waitFor(() => expect(failed.result.current.failed).toBe(true))
+        await waitFor(() => expect(failed.result.current.unsettled).toBe(true))
         expect(failed.result.current.order).toBeNull()
     })
 
@@ -74,8 +74,20 @@ describe('useOpenMantecaDeposit', () => {
         expect(result.current.order).toBeNull()
     })
 
+    // a pending lookup is not "no open order": the amount step must not create one on it
+    it('reads a pending lookup as unsettled, apart from an explicit none', async () => {
+        let settle: (value: { data: null }) => void = () => {}
+        mockGetOpenDeposit.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)))
+        const { result } = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
+        expect(result.current).toEqual({ order: null, unsettled: true })
+
+        settle({ data: null })
+        await waitFor(() => expect(result.current).toEqual({ order: null, unsettled: false }))
+    })
+
     it('does not ask while disabled', () => {
-        renderHook(() => useOpenMantecaDeposit('ARS', false), { wrapper })
+        const { result } = renderHook(() => useOpenMantecaDeposit('ARS', false), { wrapper })
         expect(mockGetOpenDeposit).not.toHaveBeenCalled()
+        expect(result.current).toEqual({ order: null, unsettled: false })
     })
 })

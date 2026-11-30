@@ -1,5 +1,5 @@
-import { parseMantecaDeposit } from '../manteca-deposit'
-import { MantecaDepositOutcomeUnknownError, mantecaApi } from '../manteca'
+import { MantecaDepositOutcomeUnknownError, isDepositOutcomeUnknown, parseMantecaDeposit } from '../manteca-deposit'
+import { mantecaApi } from '../manteca'
 import { serverFetch } from '@/utils/api-fetch'
 import { captureMessage } from '@/utils/sentry-lazy'
 
@@ -109,5 +109,26 @@ describe('mantecaApi over a 200 that is not an order', () => {
         })
         jest.mocked(serverFetch).mockResolvedValue(ok({ data: ORDER }))
         await expect(mantecaApi.getOpenDeposit('ARS')).resolves.toEqual({ data: ORDER })
+    })
+})
+
+describe('isDepositOutcomeUnknown', () => {
+    it.each([
+        ['an unreadable 200', new MantecaDepositOutcomeUnknownError()],
+        ['a body that is not JSON', new SyntaxError('Unexpected token')],
+        ['a response timeout', Object.assign(new Error('x'), { name: 'MutationResponseTimeoutError' })],
+        ['a request timeout', Object.assign(new Error('x'), { name: 'ConnectionTimeoutError' })],
+        ['a transport failure', new TypeError('Failed to fetch')],
+        ['a 500', Object.assign(new Error('x'), { name: 'ApiError', status: 500 })],
+    ])('reads %s as unknown', (_, error) => {
+        expect(isDepositOutcomeUnknown(error)).toBe(true)
+    })
+
+    it.each([
+        ['a 400', Object.assign(new Error('x'), { name: 'ApiError', status: 400 })],
+        ['a 422 refusal', Object.assign(new Error('x'), { name: 'ApiError', status: 422 })],
+        ['a 401', Object.assign(new Error('x'), { name: 'ApiError', status: 401 })],
+    ])('reads %s as a refusal', (_, error) => {
+        expect(isDepositOutcomeUnknown(error)).toBe(false)
     })
 })
