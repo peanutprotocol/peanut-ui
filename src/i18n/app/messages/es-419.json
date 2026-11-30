@@ -2869,6 +2869,7 @@
         "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Espera antes de enviar el siguiente y escríbele a soporte si te vuelve a pasar.",
         "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Envíala de nuevo con el nombre exacto de los datos bancarios.",
         "returnedStatus": "Devuelto",
+        "notReceivedStatus": "Aún no recibido",
         "verificationDepositNote": "Se usa para confirmar tu cuenta. No se suma a tu saldo.",
         "belowMinimumNote": "Este depósito fue menor al mínimo de {min}, así que no se puede agregar ni devolver.",
         "perkBanner": {
@@ -2971,7 +2972,7 @@
         },
         "bridge": {
             "depositMessage": "Mensaje del depósito",
-            "depositMessageInfo": "Asegúrate de ingresar este mensaje exacto como concepto o descripción de la transferencia. Si no se incluye, el depósito no se puede procesar.",
+            "depositMessageInfo": "Ingresa este mensaje exacto como concepto o descripción de la transferencia. Sin él, el depósito no se puede procesar.",
             "seeBankDetails": "Ver datos bancarios",
             "hideBankDetails": "Ocultar datos bancarios",
             "accountHolderName": "Nombre del titular",

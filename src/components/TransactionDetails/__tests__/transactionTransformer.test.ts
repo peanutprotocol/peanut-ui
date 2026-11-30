@@ -701,6 +701,42 @@ describe('mapTransactionDataForDrawer', () => {
     })
 
     /**
+     * Release 171 journey (transfer-request-not-received): a bank top-up the person started reads
+     * "Pending" for days while the provider has received nothing. Only Bridge's `awaiting_funds`
+     * means that; a transfer the provider holds is in flight and keeps its status.
+     */
+    describe('a bank top-up the provider has not received', () => {
+        const topUp = (status: EHistoryStatus, provider = 'BRIDGE') =>
+            mapTransactionDataForDrawer(
+                baseEntry({
+                    userRole: EHistoryUserRole.RECIPIENT,
+                    recipientAccount: aliceUser,
+                    status,
+                    extraData: { kind: 'ONRAMP', provider },
+                })
+            ).transactionDetails
+
+        it('marks awaiting_funds as not received', () => {
+            const result = topUp(EHistoryStatus.AWAITING_FUNDS)
+            expect(result.status).toBe('pending')
+            expect(result.extraDataForDrawer?.awaitingTransfer).toBe(true)
+        })
+
+        it.each([EHistoryStatus.IN_REVIEW, EHistoryStatus.FUNDS_RECEIVED, EHistoryStatus.PAYMENT_SUBMITTED])(
+            'never marks %s, which the provider already holds',
+            (status) => {
+                const result = topUp(status)
+                expect(result.status).toBe('processing')
+                expect(result.extraDataForDrawer?.awaitingTransfer).toBe(false)
+            }
+        )
+
+        it('never marks another provider, whose pending says nothing about receipt', () => {
+            expect(topUp(EHistoryStatus.PENDING, 'MANTECA').extraDataForDrawer?.awaitingTransfer).toBe(false)
+        })
+    })
+
+    /**
      * A deposit on a standing account whose refund is on its way back to the
      * payer. The intent stays non-terminal, so its status alone reads as an
      * ordinary deposit still in progress — `extraData.refundInFlight` is the

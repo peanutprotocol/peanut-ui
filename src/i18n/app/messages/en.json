@@ -2869,6 +2869,7 @@
         "returnedReasonTooManyRecent": "Too many deposits arrived in a short time. Wait before sending the next one, and talk to support if it happens again.",
         "returnedReasonNameMismatch": "The name on the transfer did not match this account. Send it again with the exact name in the bank details.",
         "returnedStatus": "Returned",
+        "notReceivedStatus": "Not received yet",
         "verificationDepositNote": "Used to confirm your account. Not added to your balance.",
         "belowMinimumNote": "This deposit was below the {min} minimum, so it can't be added or returned.",
         "perkBanner": {
@@ -2971,7 +2972,7 @@
         },
         "bridge": {
             "depositMessage": "Deposit Message",
-            "depositMessageInfo": "Make sure you enter this exact message as the transfer concept or description. If it's not included, the deposit can't be processed.",
+            "depositMessageInfo": "Enter this exact message as the transfer concept or description. Without it, the deposit can't be processed.",
             "seeBankDetails": "See bank details",
             "hideBankDetails": "Hide bank details",
             "accountHolderName": "Account holder name",
