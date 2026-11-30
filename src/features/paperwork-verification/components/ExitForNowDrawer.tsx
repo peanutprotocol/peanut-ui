@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/Global/Drawer'
@@ -16,8 +16,9 @@ export function ExitForNowDrawer({
 }: {
     open: boolean
     onOpenChange: (open: boolean) => void
-    /** a promise when the exit waits (a save on its way): Exit shows it loading until then */
-    onExit: () => void | Promise<void>
+    /** a promise when the exit waits (a save on its way): Exit shows it loading until then, and closing the
+     * drawer meanwhile aborts `cancelled`, so the user stays */
+    onExit: (cancelled?: AbortSignal) => void | Promise<void>
     /** the analytics id of the screen; inside a question screen its provider gives it */
     screenId?: string
     /** false where leaving drops this screen's answers (the setup prelude saves only at its end) */
@@ -27,14 +28,21 @@ export function ExitForNowDrawer({
     const tCommon = useTranslations('common')
     const controls = useKycControl(screenId)
     const [leaving, setLeaving] = useState(false)
+    const pending = useRef<AbortController | null>(null)
+    // Continue, a tap outside, a swipe or Back: the user stays, and an exit still waiting is called off
+    const close = () => {
+        pending.current?.abort()
+        pending.current = null
+        setLeaving(false)
+        onOpenChange(false)
+    }
     return (
         <Drawer
             open={open}
-            // once Exit is chosen it stands: the drawer waits with it instead of closing on a swipe
-            dismissible={!leaving}
             onOpenChange={(next) => {
-                if (!next) controls.track('exit', 'dismiss')
-                onOpenChange(next)
+                if (next) return onOpenChange(true)
+                controls.track('exit', 'dismiss')
+                close()
             }}
         >
             <DrawerContent>
@@ -48,9 +56,8 @@ export function ExitForNowDrawer({
                         className="w-full"
                         onClick={() => {
                             controls.track('exit_verify_now', 'tap')
-                            onOpenChange(false)
+                            close()
                         }}
-                        disabled={leaving}
                         data-testid="verify-id-exit-stay"
                     >
                         {tCommon('continue')}
@@ -60,12 +67,16 @@ export function ExitForNowDrawer({
                         shadowSize="4"
                         className="w-full"
                         onClick={() => {
-                            if (leaving) return
+                            if (pending.current) return
                             controls.track('exit_confirm', 'tap')
-                            const waiting = onExit()
+                            const controller = new AbortController()
+                            const waiting = onExit(controller.signal)
                             if (!waiting) return onOpenChange(false)
+                            pending.current = controller
                             setLeaving(true)
                             void waiting.finally(() => {
+                                if (pending.current !== controller) return
+                                pending.current = null
                                 setLeaving(false)
                                 onOpenChange(false)
                             })

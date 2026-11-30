@@ -14,7 +14,7 @@ export function ExitButton({
     screenId,
     progressSaved,
 }: {
-    onExit: () => void | Promise<void>
+    onExit: (cancelled?: AbortSignal) => void | Promise<void>
     screenId?: string
     progressSaved?: boolean
 }) {

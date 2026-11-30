@@ -100,6 +100,8 @@ import { useVerificationOpening } from './useVerificationOpening'
 const STATUS_POLL_MS = 15_000
 const REFRESH_EVERY_POLLS = 4
 const SAVE_RETRY_DELAYS_MS = [1_000, 3_000]
+/** How long Exit waits for the queued saves: a working network saves well within it */
+const EXIT_SAVE_WAIT_MS = 5_000
 
 type Candidate = FeatureReverificationEntry & { attemptId: string }
 type CandidateProps = { candidate?: Candidate; startedStatus?: SumsubKycStatus; returnTo?: string | null }
@@ -770,21 +772,22 @@ function PaperworkVerificationSteps({
     const saves = useRef<Promise<void>>(Promise.resolve())
     const captureSession = useSessionFence()
     // The close's Exit waits for the queued saves: leaving unmounts the flow, which drops a save not yet sent,
-    // and "Exit for now?" says the progress is saved. Once per visit: a second tap during a slow save, or a
-    // Back that already left before the save settled, must not move the user again.
-    const leaving = useRef<Promise<void> | null>(null)
-    const leave = () => {
-        if (!leaving.current) {
-            const session = captureSession()
-            const settledSaves = saves.current.then(
-                () => undefined,
-                () => undefined
-            )
-            leaving.current = settledSaves.then(() => {
-                if (session.current()) exit()
-            })
-        }
-        return leaving.current
+    // and "Exit for now?" says the progress is saved. At most EXIT_SAVE_WAIT_MS: a dead network's retries take a
+    // minute, and the answers stay in the session draft. Once, and only while the flow is open: a second tap,
+    // or a Back that already left, must not move the user again. Dismissing the drawer cancels it.
+    const leaving = useRef(false)
+    const leave = async (cancelled?: AbortSignal) => {
+        if (leaving.current) return
+        leaving.current = true
+        cancelled?.addEventListener('abort', () => {
+            leaving.current = false
+        })
+        const session = captureSession()
+        await Promise.race([
+            saves.current.catch(() => undefined),
+            new Promise((resolve) => setTimeout(resolve, EXIT_SAVE_WAIT_MS)),
+        ])
+        if (!cancelled?.aborted && session.current()) exit()
     }
     const queueGeneration = useRef(0)
     useEffect(

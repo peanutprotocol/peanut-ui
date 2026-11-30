@@ -93,7 +93,7 @@ export function IdentityDocumentScreen({
     progress?: { current: number; total: number }
     onBack: () => void
     /** Leaves the flow; everything up to the ID is already saved. */
-    onExit?: () => void | Promise<void>
+    onExit?: (cancelled?: AbortSignal) => void | Promise<void>
     onContinue: (document: PaperworkVerificationDocument) => void
     onChangeResidence?: () => void
 }) {

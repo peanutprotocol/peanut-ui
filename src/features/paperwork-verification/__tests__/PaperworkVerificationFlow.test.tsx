@@ -722,16 +722,48 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
         }
         const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
 
-        it('a second tap does nothing: Exit shows it is waiting, and the user leaves once', async () => {
+        it('a second tap does nothing: Exit shows it is waiting, and a save that lands leaves at once, once', async () => {
             const { finish } = await continueWithSlowSave()
             tapExit()
             expect(screen.getByTestId('verify-id-exit-confirm')).toBeDisabled()
-            expect(screen.getByTestId('verify-id-exit-stay')).toBeDisabled()
+            // the user can still change their mind while Exit waits
+            expect(screen.getByTestId('verify-id-exit-stay')).toBeEnabled()
             tapExit()
             await finish()
+            // well inside the bound: waitFor gives up after 1 s
             await waitFor(() => expect(mockExit).toHaveBeenCalled())
             await settle()
             expect(mockExit).toHaveBeenCalledTimes(1)
+        })
+
+        // PR review (TASK-25133): on a dead network the retries held the user up to a minute per queued save.
+        it('a save that never settles lets Exit leave after the bound', async () => {
+            await continueWithSlowSave()
+            jest.useFakeTimers()
+            try {
+                tapExit()
+                await act(async () => jest.advanceTimersByTime(4_000))
+                expect(mockExit).not.toHaveBeenCalled()
+                await act(async () => jest.advanceTimersByTime(1_500))
+                expect(mockExit).toHaveBeenCalledTimes(1)
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('closing the drawer while Exit waits calls the exit off, and the user stays', async () => {
+            const { finish } = await continueWithSlowSave()
+            tapExit()
+            const dialog = screen.getByRole('dialog')
+            fireEvent.keyDown(dialog, { key: 'Escape' })
+            await waitFor(() => expect(dialog).toHaveAttribute('data-state', 'closed'))
+            await finish()
+            await settle()
+            expect(mockExit).not.toHaveBeenCalled()
+            expect(screen.getByTestId('verify-input-taxId')).toBeInTheDocument()
+            // a later Exit still leaves
+            tapExit()
+            await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
         })
 
         it('a flow already left (browser Back) before the save settles does not move the user again', async () => {
