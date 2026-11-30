@@ -9,7 +9,7 @@ import posthog from 'posthog-js'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { useAuth } from '@/context/authContext'
-import { referralOfferValues, sharerOfferCountry, showsReferralOffer } from '@/utils/referral-offer.utils'
+import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
 import { useLocale } from 'next-intl'
 import { useEffect, useRef } from 'react'
 import QRCode from 'react-qr-code'
@@ -35,8 +35,7 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
     const locale = useLocale()
     const { user } = useAuth()
     const { inviteLink } = generateInviteCodeLink(username, REFERRAL_SOURCES.INVITE_MODAL, origin)
-    // the friend's country is unknown here, so the sharer's own residence decides (guess, konrad q5)
-    const offer = showsReferralOffer(sharerOfferCountry(user?.residence)) ? referralOfferValues(locale) : null
+    const offer = sharerSeesReferralOffer(user?.residence) ? referralOfferValues(locale) : null
 
     const hasTrackedShow = useRef(false)
 

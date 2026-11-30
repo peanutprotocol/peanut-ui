@@ -20,8 +20,7 @@ export type OgImageParams = {
     isPeanutUsername?: boolean
     /** Render the invite variant. */
     isInvite?: boolean
-    /** On the invite variant: the badge the inviter shared, already checked against their public profile. */
-    badge?: { code: string; name: string }
+    badgeCode?: string
 }
 
 /** Build an absolute `/api/og` image URL from the given params and site origin. */
@@ -37,10 +36,8 @@ export function buildOgImageUrl(params: OgImageParams, siteUrl: string): string 
     if (params.isReceipt) url.searchParams.set('isReceipt', 'true')
     if (params.isPeanutUsername) url.searchParams.set('isPeanutUsername', 'true')
     if (params.isInvite) url.searchParams.set('isInvite', 'true')
-    if (params.badge) {
-        url.searchParams.set('badge', params.badge.code)
-        url.searchParams.set('badgeName', params.badge.name)
-    }
+    // the image route looks the badge up again, so the url never carries its name
+    if (params.badgeCode) url.searchParams.set('badge', params.badgeCode)
 
     return url.toString()
 }

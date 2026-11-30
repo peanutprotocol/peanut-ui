@@ -1,4 +1,4 @@
-import { referralOfferValues, sharerOfferCountry, showsReferralOffer } from '../referral-offer.utils'
+import { referralOfferValues, sharerSeesReferralOffer, showsReferralOffer } from '../referral-offer.utils'
 
 const IN_SEASON = new Date('2026-12-15T12:00:00Z')
 
@@ -38,15 +38,31 @@ describe('showsReferralOffer', () => {
     })
 })
 
-describe('sharerOfferCountry', () => {
-    it('prefers the verified residence, then the declared one, and never guesses', () => {
-        const declared = { country: 'BR', status: 'UNVERIFIED' as const, updatedAt: null, secondCountry: null }
-        expect(sharerOfferCountry({ verified: { country: 'AR', status: 'VERIFIED', updatedAt: null }, declared })).toBe(
-            'AR'
+describe('sharerSeesReferralOffer', () => {
+    const declared = (country: string | null) => ({
+        country,
+        status: 'UNVERIFIED' as const,
+        updatedAt: null,
+        secondCountry: null,
+    })
+
+    it('decides by the verified residence first, then the declared one', () => {
+        const verifiedAR = { country: 'AR', status: 'VERIFIED' as const, updatedAt: null }
+        expect(sharerSeesReferralOffer({ verified: verifiedAR, declared: declared('US') }, IN_SEASON)).toBe(true)
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared('BR') }, IN_SEASON)).toBe(true)
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared('US') }, IN_SEASON)).toBe(false)
+    })
+
+    it('leaves the offer out when the sharer has no residence', () => {
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared(null) }, IN_SEASON)).toBe(false)
+        expect(sharerSeesReferralOffer({ verified: null, declared: null }, IN_SEASON)).toBe(false)
+        expect(sharerSeesReferralOffer(undefined, IN_SEASON)).toBe(false)
+    })
+
+    it('follows the same season window as the invite page', () => {
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared('AR') }, new Date('2027-01-08'))).toBe(
+            false
         )
-        expect(sharerOfferCountry({ verified: null, declared })).toBe('BR')
-        expect(sharerOfferCountry({ verified: null, declared: null })).toBeNull()
-        expect(sharerOfferCountry(undefined)).toBeNull()
     })
 })
 

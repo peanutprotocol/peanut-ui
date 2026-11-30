@@ -1,0 +1,21 @@
+import { findSharedBadge, sharedBadgeArt, sharedBadgeCode } from '@/components/Badges/badge.utils'
+import { usersApi } from '@/services/users'
+
+export type PreviewBadge = { code: string; name: string; artPath: string }
+
+// the title and the image must agree, so a badge without local art keeps today's preview;
+// any failed lookup keeps it too, because a chat app's crawler must never see an error
+export async function fetchPreviewBadge(
+    username: string | null | undefined,
+    badgeParam: string | null | undefined
+): Promise<PreviewBadge | null> {
+    const code = sharedBadgeCode(badgeParam)
+    const artPath = sharedBadgeArt(code)
+    if (!username || !code || !artPath) return null
+    try {
+        const badge = findSharedBadge((await usersApi.getByUsername(username.toLowerCase())).badges, code)
+        return badge ? { code, name: badge.name, artPath } : null
+    } catch {
+        return null
+    }
+}

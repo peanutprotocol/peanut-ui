@@ -46,6 +46,7 @@ export type ApiUser = {
         iconUrl: string | null
         color?: string | null
         earnedAt?: string
+        isActive?: boolean
     }>
 }
 

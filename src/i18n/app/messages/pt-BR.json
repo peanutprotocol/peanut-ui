@@ -3203,9 +3203,6 @@
         "alreadyHaveAccount": "Já tem uma conta? Faça login!",
         "logIn": "Faça login",
         "offerLine": "Receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR. A oferta termina em {endDate}.",
-        "iosCopy": {
-            "offerLine": "Ganhe pontos nos seus primeiros pagamentos com o Peanut Card ou QR. A oferta termina em {endDate}."
-        },
         "badgeRowTitle": "{username} conquistou {badge}"
     },
     "badges": {

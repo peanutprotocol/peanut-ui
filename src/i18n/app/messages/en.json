@@ -3203,9 +3203,6 @@
         "alreadyHaveAccount": "Already have an account? Log in!",
         "logIn": "Log in",
         "offerLine": "Get ${reward} back on your first ${spend} spent with the Peanut Card or QR. Offer ends {endDate}.",
-        "iosCopy": {
-            "offerLine": "Earn points on your first payments with the Peanut Card or QR. Offer ends {endDate}."
-        },
         "badgeRowTitle": "{username} earned {badge}"
     },
     "badges": {

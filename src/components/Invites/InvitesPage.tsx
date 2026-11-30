@@ -40,7 +40,6 @@ import {
 import { getPasskeyErrorCode, getPasskeyErrorSetupKey } from '@/utils/webauthn.utils'
 import { stashInvite } from '@/utils/invite-stash'
 import { fetchEdgeCountry } from '@/features/setup/country-signals'
-import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { referralOfferValues, showsReferralOffer } from '@/utils/referral-offer.utils'
 import { findSharedBadge, SHARED_BADGE_PARAM, sharedBadgeCode } from '@/components/Badges/badge.utils'
 import { BadgeImage } from '@/components/Badges/BadgeImage'
@@ -54,7 +53,6 @@ function InvitePageContent() {
     )
     const isInAppBrowser = useHydrationSnapshot(isLikelyWebview, () => true)
     const t = useTranslations('invites')
-    const tOffer = useReferralOfferTranslations('invites')
     const locale = useLocale()
     const tSetup = useTranslations('setup')
     const tMigration = useTranslations('migration')
@@ -120,7 +118,7 @@ function InvitePageContent() {
         enabled: !!inviteCodeData?.onboardingResolved,
     })
 
-    // the inviter's public profile says whether they hold the shared badge, with its art and public copy
+    // the public profile is the only sessionless source of the badge's name, art and public copy
     const inviterUsername = inviteCodeData?.onboardingResolved ? inviteCodeData.username : ''
     const { data: inviterProfile } = useQuery({
         ...personQuery(inviterUsername),
@@ -372,7 +370,7 @@ function InvitePageContent() {
     const description = isBadgeCampaignOnly
         ? t('vanityDescription')
         : showsOffer
-          ? tOffer('offerLine', referralOfferValues(locale))
+          ? t('offerLine', referralOfferValues(locale))
           : t('inviterDescription')
     // A web guest's tap opens the store, so the buttons match the web landing: the phone's
     // store leads and Log in is a text link. A computer gets the QR modal behind Download.
@@ -399,9 +397,9 @@ function InvitePageContent() {
                                     <BadgeImage
                                         src={sharedBadge.icon}
                                         alt=""
-                                        width={80}
-                                        height={80}
-                                        className="size-10 shrink-0 object-contain"
+                                        width={32}
+                                        height={32}
+                                        className="size-8 shrink-0 object-contain"
                                     />
                                 }
                                 title={t('badgeRowTitle', { username: inviterUsername, badge: sharedBadge.name })}

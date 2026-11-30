@@ -6,10 +6,7 @@ import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 
 type Namespace = NonNullable<Parameters<typeof useTranslations>[0]>
 
-/**
- * Translations for the referral offer strings. iOS reads their `iosCopy`
- * (points) twin until the store allows money copy there (guess, konrad q4).
- */
+// ios shows the points twin until the store allows money copy there (guess, konrad q4)
 export function useReferralOfferTranslations<N extends Namespace>(namespace: N) {
     const web = useTranslations(namespace)
     const app = useAppTranslations(namespace)

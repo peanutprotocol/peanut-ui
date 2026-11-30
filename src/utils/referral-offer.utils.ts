@@ -9,10 +9,7 @@ import {
 } from '@/constants/referral-v3.consts'
 import type { ResidenceProfile } from '@/interfaces/interfaces'
 
-/**
- * Whether the friend's offer line shows for a person in `country`. An unknown
- * country hides it: the offer is paid only in the listed markets (guess, konrad q5).
- */
+// the offer is paid only in the listed markets, so an unknown country hides it (guess, konrad q5)
 export function showsReferralOffer(country: string | null | undefined, now: Date = new Date()): boolean {
     if (REFERRAL_V3_OFFER_STOPPED || !country) return false
     const today = now.toISOString().slice(0, 10)
@@ -20,15 +17,16 @@ export function showsReferralOffer(country: string | null | undefined, now: Date
     return REFERRAL_V3_OFFER_COUNTRIES.includes(country.trim().toUpperCase())
 }
 
-/**
- * The sharer's own country, for share text that the friend reads without a
- * country of their own. Geo observations never count as residence.
- */
-export function sharerOfferCountry(residence: ResidenceProfile | null | undefined): string | null {
-    return residence?.verified?.country || residence?.declared?.country || null
+// share text reaches a friend whose country is unknown, so the sharer's own residence decides;
+// geo observations never count as residence (guess, konrad q5)
+export function sharerSeesReferralOffer(
+    residence: ResidenceProfile | null | undefined,
+    now: Date = new Date()
+): boolean {
+    return showsReferralOffer(residence?.verified?.country || residence?.declared?.country || null, now)
 }
 
-/** Values for the offer strings; the end date reads day first, as the offer copy does. */
+// the offer copy writes the end date day first
 export function referralOfferValues(locale: string) {
     const endDate = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, {
         day: 'numeric',

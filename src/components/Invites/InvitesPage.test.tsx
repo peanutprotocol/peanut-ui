@@ -870,6 +870,7 @@ describe('invite and badge campaign routing boundaries', () => {
             ['a code the inviter does not show', 'code=konrad&badge=shhhhh', [betaTester]],
             ['a malformed code', 'code=konrad&badge=../x', [betaTester]],
             ['a missing profile', 'code=konrad&badge=beta_tester', undefined],
+            ['an ended badge', 'code=konrad&badge=beta_tester', [{ ...betaTester, isActive: false }]],
         ])("keeps today's page for %s", async (_case, search, badges) => {
             renderBadgeInvite(search, badges)
             expect(await screen.findByRole('heading', { name: 'konrad invited you to Peanut' })).toBeInTheDocument()

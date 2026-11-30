@@ -118,35 +118,44 @@ export function getBadgeDescription(description?: string | null): string | null 
     return description?.trim() || null
 }
 
-/** Query parameter that names the shared badge on an invite link. A label only: it never awards a badge. */
+// a label only: nothing awards a badge from this parameter
 export const SHARED_BADGE_PARAM = 'badge'
 
 const BADGE_CODE = /^[A-Z][A-Z0-9_]{0,49}$/
 
-/** The badge code a link names, or null when the value cannot be a badge code. */
 export function sharedBadgeCode(value: string | null | undefined): string | null {
     const code = value?.trim().toUpperCase()
     return code && BADGE_CODE.test(code) ? code : null
 }
 
-type PublicBadge = { code: string; name: string; publicDescription?: string | null; iconUrl: string | null }
+type PublicBadge = {
+    code: string
+    name: string
+    publicDescription?: string | null
+    iconUrl: string | null
+    isActive?: boolean
+}
 export type SharedBadge = { code: string; name: string; publicDescription: string | null; icon: string }
 
-/**
- * The shared badge, only when the inviter's public profile lists it. An unknown,
- * hidden or no longer listed code gives null, and the invite stays as it is.
- */
+// a badge shows only when the inviter's public profile lists it and it has not ended, so a
+// link cannot claim a badge the inviter does not hold; the api leaves hidden badges out.
+// a missing isActive counts as active, for profiles served before the api sends it.
 export function findSharedBadge(badges: readonly PublicBadge[] | undefined, code: string | null): SharedBadge | null {
     if (!code) return null
     const badge = badges?.find((held) => held.code === code)
     const name = badge?.name?.trim()
-    if (!badge || !name) return null
+    if (!badge || !name || badge.isActive === false) return null
     return {
         code,
         name,
         publicDescription: badge.publicDescription?.trim() || null,
         icon: getBadgeIcon(code, badge.iconUrl),
     }
+}
+
+// the link preview renders only local svg and png art; hasOwn keeps prototype keys out
+export function sharedBadgeArt(code: string | null): string | null {
+    return code && Object.hasOwn(BADGE_ASSET_FALLBACKS, code) ? BADGE_ASSET_FALLBACKS[code] : null
 }
 
 // The sharer's own invite link, so a guest signup credits them.

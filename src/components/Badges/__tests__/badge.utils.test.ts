@@ -13,6 +13,7 @@ import {
     getBadgeIcon,
     getBadgeShareLink,
     getBadgeShareText,
+    sharedBadgeArt,
     sharedBadgeCode,
 } from '../badge.utils'
 
@@ -218,6 +219,11 @@ describe('badge artwork geometry', () => {
     })
 })
 
+const profileBadgesForActive = [
+    { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: null },
+    { code: 'FIRST_INVITE', name: 'First Invite', iconUrl: null, isActive: true },
+]
+
 describe('shared badge on the invite link (TASK-25435)', () => {
     const origin = 'https://peanut.me'
 
@@ -256,6 +262,8 @@ describe('shared badge on the invite link (TASK-25435)', () => {
                 iconUrl: '/badges/beta_tester.svg',
             },
             { code: 'NO_NAME', name: '  ', publicDescription: null, iconUrl: null },
+            { code: 'DEVCONNECT_BA_2025', name: 'Devconnect BA', iconUrl: null, isActive: false },
+            { code: 'FIRST_INVITE', name: 'First Invite', iconUrl: null, isActive: true },
         ]
 
         it('shows a badge the inviter public profile lists, with its public copy and art', () => {
@@ -271,9 +279,23 @@ describe('shared badge on the invite link (TASK-25435)', () => {
             // the api leaves hidden badges out of the public profile, so they read as unknown here
             expect(findSharedBadge(profileBadges, 'SHHHHH')).toBeNull()
             expect(findSharedBadge(profileBadges, 'NO_NAME')).toBeNull()
+            expect(findSharedBadge(profileBadges, 'DEVCONNECT_BA_2025')).toBeNull()
             expect(findSharedBadge(profileBadges, null)).toBeNull()
             expect(findSharedBadge(undefined, 'BETA_TESTER')).toBeNull()
         })
+    })
+
+    it('counts a badge as active when the profile says so or predates the field', () => {
+        expect(findSharedBadge(profileBadgesForActive, 'FIRST_INVITE')?.name).toBe('First Invite')
+        expect(findSharedBadge(profileBadgesForActive, 'BETA_TESTER')?.name).toBe('Beta Tester')
+    })
+
+    it('finds preview art only for a known code, never a prototype key', () => {
+        expect(sharedBadgeArt('BETA_TESTER')).toBe('/badges/beta_tester.svg')
+        expect(sharedBadgeArt('NOT_A_BADGE')).toBeNull()
+        expect(sharedBadgeArt('constructor')).toBeNull()
+        expect(sharedBadgeArt('__proto__')).toBeNull()
+        expect(sharedBadgeArt(null)).toBeNull()
     })
 
     describe('share event payloads', () => {
