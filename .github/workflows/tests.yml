@@ -1162,7 +1162,14 @@ jobs:
                   NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/scripts/next-font-google/mock.cjs
                   # The typecheck job already runs this check; see next.config.js.
                   NEXT_BUILD_SKIP_TYPECHECK: '1'
-              run: pnpm build
+              # A restored .next/cache from another commit can crash webpack's WasmHash
+              # ("reading 'length'"), which failed four PRs on 30 Nov 2026. Retry once cold.
+              run: |
+                  pnpm build || {
+                      echo "::warning::build failed with the restored .next/cache; retrying with a cold cache"
+                      rm -rf .next/cache
+                      pnpm build
+                  }
 
             - name: Run the press-physics spec
               run: npx playwright test e2e/flows/button-press-physics.spec.ts --config=playwright.regression.config.ts
