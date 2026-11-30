@@ -1855,7 +1855,6 @@
     },
     "qrPay": {
         "youArePaying": "Pagando",
-        "addMoney": "Adicionar dinheiro",
         "reviewUpdatedQuote": "Revise a cotação atualizada para continuar.",
         "paymentMethodAlt": "Método de pagamento",
         "peanutManAlt": "Peanut Man",
@@ -2551,6 +2550,8 @@
         "reviewUpdatedQuote": "Revise a cotação atualizada para continuar.",
         "amountToWithdraw": "Valor a sacar",
         "amountToSend": "Valor a enviar",
+        "withdrawBalance": "Sacar {amount}",
+        "sendBalance": "Envie {amount}",
         "chooseWithdrawingMethod": "Escolha o método de saque",
         "addAccount": "Adicionar conta",
         "selectNewMethod": "Escolher outro método",

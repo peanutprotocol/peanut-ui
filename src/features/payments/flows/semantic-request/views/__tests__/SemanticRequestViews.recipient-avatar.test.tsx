@@ -8,6 +8,7 @@
 import React, { useEffect, type ReactNode } from 'react'
 import { waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { queryClient } from '@/config/queryClient'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
 import { AccountType } from '@/interfaces/interfaces'
@@ -19,6 +20,10 @@ import { SemanticRequestFlowProvider, useSemanticRequestFlowContext } from '../.
 import { SemanticRequestInputView } from '../SemanticRequestInputView'
 import { SemanticRequestConfirmView } from '../SemanticRequestConfirmView'
 
+// the add-money drawer has its own tests (SemanticRequestInputView.add-money.test.tsx)
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: () => ({ openAddMoney: jest.fn(), drawer: null }),
+}))
 jest.mock('@/services/users', () => ({
     ...jest.requireActual('@/services/users'),
     usersApi: { getByUsername: jest.fn() },
@@ -136,9 +141,11 @@ describe('/alice/25 shows the avatar alice picked', () => {
         const parsedUrl = await parseAliceUrl()
 
         const { container } = renderWithIntl(
-            <SemanticRequestFlowProvider initialParsedUrl={parsedUrl}>
-                <SemanticRequestInputView />
-            </SemanticRequestFlowProvider>
+            <NuqsTestingAdapter>
+                <SemanticRequestFlowProvider initialParsedUrl={parsedUrl}>
+                    <SemanticRequestInputView />
+                </SemanticRequestFlowProvider>
+            </NuqsTestingAdapter>
         )
 
         expect(container.querySelector(CLOUD)).toBeInTheDocument()
@@ -150,11 +157,13 @@ describe('/alice/25 shows the avatar alice picked', () => {
         const parsedUrl = await parseAliceUrl()
 
         const { container } = renderWithIntl(
-            <SemanticRequestFlowProvider initialParsedUrl={parsedUrl}>
-                <WithCharge>
-                    <SemanticRequestConfirmView />
-                </WithCharge>
-            </SemanticRequestFlowProvider>
+            <NuqsTestingAdapter>
+                <SemanticRequestFlowProvider initialParsedUrl={parsedUrl}>
+                    <WithCharge>
+                        <SemanticRequestConfirmView />
+                    </WithCharge>
+                </SemanticRequestFlowProvider>
+            </NuqsTestingAdapter>
         )
 
         await waitFor(() => expect(container.querySelector(CLOUD)).toBeInTheDocument())

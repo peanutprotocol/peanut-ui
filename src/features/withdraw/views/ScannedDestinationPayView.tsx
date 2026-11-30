@@ -29,6 +29,7 @@ import { withdrawChainRecord, withdrawTokenRecord } from '../chain-record'
 import { useEnsRecipientForChain } from '../useEnsRecipientForChain'
 import { useWithdrawFlow } from '../WithdrawFlowContext'
 import type { WithdrawData } from '../types'
+import { WithdrawShortfallActions, type WithdrawShortfall } from '../components/WithdrawShortfallActions'
 
 interface ScannedDestinationPayViewProps {
     /** The scanned address's family: the pickers offer only its networks. */
@@ -47,6 +48,10 @@ interface ScannedDestinationPayViewProps {
     amountError?: string
     /** Why the review could not be prepared, under the button. */
     error: FlowErrorState
+    /** The amount is above the balance: "Add $X" and "Withdraw $<balance>" replace the button (TASK-25467). */
+    shortfall?: WithdrawShortfall
+    /** A new value fills the balance into the field, as a tap on the balance row does. */
+    fillBalanceRequest?: number
 }
 
 /** Pay screen for a scanned destination — the recipient lives in the flow context, the amount in the URL. */
@@ -63,6 +68,8 @@ export default function ScannedDestinationPayView({
     isLoading = false,
     amountError,
     error,
+    shortfall,
+    fillBalanceRequest,
 }: ScannedDestinationPayViewProps) {
     const t = useTranslations('payment')
     const { recipient, scannedRecipient } = useWithdrawFlow()
@@ -126,9 +133,11 @@ export default function ScannedDestinationPayView({
                         walletBalance={walletBalance}
                         balanceFillAmount={balanceFillAmount}
                         onBalanceFilled={onBalanceFilled}
+                        fillBalanceRequest={fillBalanceRequest}
                         hideCurrencyToggle
                     />
-                    {amountError && <FieldError>{amountError}</FieldError>}
+                    {/* a bank transfer on its way replaces the low-balance error with its note */}
+                    {amountError && !shortfall?.bankSent && <FieldError>{amountError}</FieldError>}
                 </div>
 
                 {/* a payment request's asset is the request: nothing to pick */}
@@ -141,11 +150,13 @@ export default function ScannedDestinationPayView({
                 )}
 
                 <div className="space-y-4">
-                    <SendWithPeanutCta
-                        onClick={handleContinue}
-                        disabled={!canContinue || continueDisabled || isLoading}
-                        loading={isLoading}
-                    />
+                    <WithdrawShortfallActions shortfall={shortfall}>
+                        <SendWithPeanutCta
+                            onClick={handleContinue}
+                            disabled={!canContinue || continueDisabled || isLoading}
+                            loading={isLoading}
+                        />
+                    </WithdrawShortfallActions>
                     {error.showError && !!error.errorMessage && (
                         <Callout priority="error">
                             <CooldownErrorText message={error.errorMessage} />

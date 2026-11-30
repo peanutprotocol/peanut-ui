@@ -56,6 +56,9 @@ import { toError } from '@/utils/to-error'
 import { useSavedAddresses } from '@/hooks/useSavedAddresses'
 import SaveAddressPrompt from '@/features/withdraw/components/AddressBook/SaveAddressPrompt'
 import { savedAddressLabel } from '@/utils/saved-address.utils'
+import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
+import { ADD_MONEY_RETURN_PARAM, keepWithdrawAddMoneyReturn } from '@/features/withdraw/add-money-return'
+import type { WithdrawShortfall } from '@/features/withdraw/components/WithdrawShortfallActions'
 
 export default function WithdrawCryptoPage() {
     const t = useTranslations('withdraw')
@@ -65,8 +68,23 @@ export default function WithdrawCryptoPage() {
     const toFriendlyError = useFriendlyError()
     const { isFromSendFlow } = useSendFlowOrigin()
     const onBack = useSafeBack(isFromSendFlow ? '/send' : WITHDRAW_BACK_FALLBACK_URL)
-    const { address, sendTransactions, sendMoney, spendableBalance, formattedSpendableBalance } = useWallet()
-    const { resetTokenContextProvider, selectedChainID, selectedTokenAddress } = useContext(tokenSelectorContext)
+    const {
+        address,
+        sendTransactions,
+        sendMoney,
+        spendableBalance,
+        formattedSpendableBalance,
+        availableSpendableBalance,
+        isSpendableBalanceReady,
+        isSpendableBalanceSettled,
+    } = useWallet()
+    const {
+        resetTokenContextProvider,
+        selectedChainID,
+        selectedTokenAddress,
+        setSelectedChainID,
+        setSelectedTokenAddress,
+    } = useContext(tokenSelectorContext)
     const {
         isMaxWithdrawal,
         setIsMaxWithdrawal,
@@ -91,6 +109,7 @@ export default function WithdrawCryptoPage() {
         recipient,
         scannedRecipient,
         setScannedRecipient,
+        addMoneyReturn,
     } = useWithdrawFlow()
 
     // A scanned destination opens on the pay screen (address, amount and
@@ -104,7 +123,16 @@ export default function WithdrawCryptoPage() {
 
     // the one typed amount (USD), carried in the URL from the shared amount step
     const [amountToWithdraw, setAmountToWithdraw] = useWithdrawAmount()
-    const [destination, setDestination] = useState<Omit<WithdrawData, 'amount'> | null>(null)
+    // back from a bank page or /verify opened by "Add $X" (TASK-25467): the destination comes back with it
+    const [destination, setDestination] = useState<Omit<WithdrawData, 'amount'> | null>(
+        () => addMoneyReturn?.destination ?? null
+    )
+    // and the scanned pay screen's network and token
+    useEffect(() => {
+        if (!addMoneyReturn?.pick) return
+        setSelectedChainID(addMoneyReturn.pick.chainId)
+        setSelectedTokenAddress(addMoneyReturn.pick.tokenAddress)
+    }, [addMoneyReturn, setSelectedChainID, setSelectedTokenAddress])
     const filledFromBalance = useRef<string | null>(null)
     const usdAmount = amountToWithdraw
 
@@ -962,6 +990,75 @@ export default function WithdrawCryptoPage() {
                     : t('errors.invalidAmount')
             : ''
 
+    // A short balance adds the gap in place (TASK-25467), as on Send, on the amount step, the scanned pay
+    // screen and the review. The gates and their errors stay; the gap reads the live balance. A
+    // cross-chain review asks for what the quote spends plus 1% for the quote to move (Kush, 2026-11-27).
+    const onReview = stepper.step === 'review'
+    const isShort = onReview
+        ? insufficientBalance && !isProcessing && !displayError
+        : !!amountToWithdraw && !amountCheck.ok && amountCheck.reason === 'insufficientBalance'
+    const liveSpendableUsd =
+        isSpendableBalanceReady && availableSpendableBalance !== undefined
+            ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
+            : undefined
+    const spendUsd = Number(onReview ? kernelSpend : liveResolvedAmount) || 0
+    const addMoney = useAddMoneyAction({
+        place: 'withdraw_crypto',
+        targetUsd: onReview && isCrossChainWithdrawal ? spendUsd * 1.01 : spendUsd,
+        spendableUsd: liveSpendableUsd,
+        balanceSettled: isSpendableBalanceSettled,
+        step: `${stepper.step}:${amountToWithdraw}`,
+        // the review's charge does not survive leaving: the way back is the amount step, or the pay screen
+        urlState: {
+            step: scannedEntry ? undefined : 'amount',
+            amount: amountToWithdraw,
+            [ADD_MONEY_RETURN_PARAM]: '1',
+        },
+    })
+    const [fillBalanceRequest, setFillBalanceRequest] = useState(0)
+    const balanceUsd = Number(formatUnits(spendableBalance ?? 0n, PEANUT_WALLET_TOKEN_DECIMALS))
+    // What "Withdraw $<balance>" offers. Across chains the quote can spend more than the amount (a fee
+    // on top): the full balance would come back short, so it offers the balance less that extra
+    // (Chip on ui#4340). Floored to the cent.
+    const quoteExtraUsd =
+        onReview && isCrossChainWithdrawal ? Math.max(Number(payAmount ?? 0) - Number(quoteAmount || 0), 0) : 0
+    const offerUsd = Math.floor((balanceUsd - quoteExtraUsd) * 100) / 100
+    // and nothing below the route minimum, which the amount would fail on
+    const balanceOfferUsd = offerUsd > 0 && offerUsd >= minWithdrawUsd ? offerUsd : 0
+    const shortfall: WithdrawShortfall | undefined = isShort
+        ? {
+              gapUsd: addMoney.gapUsd,
+              onAdd: () => {
+                  // a bank page or /verify leaves /withdraw: the destination comes back from here
+                  keepWithdrawAddMoneyReturn({
+                      destination: scannedEntry ? null : destination,
+                      recipient,
+                      scannedRecipient,
+                      pick: scannedEntry ? { chainId: selectedChainID, tokenAddress: selectedTokenAddress } : undefined,
+                  })
+                  addMoney.openAddMoney()
+              },
+              balanceUsd: balanceOfferUsd,
+              onWithdrawBalance: () => {
+                  if (!onReview) {
+                      setFillBalanceRequest((n) => n + 1)
+                      return
+                  }
+                  // the review's charge is pinned to its amount: back to the amount, filled with the offer
+                  const value = String(balanceOfferUsd)
+                  // the whole balance only when no quote extra was taken off
+                  const isWholeBalance = quoteExtraUsd === 0
+                  filledFromBalance.current = isWholeBalance ? value : null
+                  setIsMaxWithdrawal(isWholeBalance)
+                  void setAmountToWithdraw(value)
+                  handleBackFromConfirm()
+              },
+              bankSent: addMoney.bankSent,
+              isFromSendFlow,
+              drawer: addMoney.drawer,
+          }
+        : undefined
+
     // the amount field, on the amount step and on the pay screen alike
     const amountField = {
         initialAmount: amountToWithdraw,
@@ -995,6 +1092,8 @@ export default function WithdrawCryptoPage() {
                     }}
                     continueDisabled={!amountCheck.ok || isPreparingReview}
                     isLoading={isPreparingReview}
+                    shortfall={shortfall}
+                    fillBalanceRequest={fillBalanceRequest}
                     amountError={amountError || undefined}
                     // the flow error carries the ENS re-resolution miss; paymentError the preparation failures
                     error={{
@@ -1036,6 +1135,8 @@ export default function WithdrawCryptoPage() {
                         errorMessage: amountError || paymentError || '',
                     }}
                     isCryptoWithdraw
+                    shortfall={shortfall}
+                    fillBalanceRequest={fillBalanceRequest}
                 />
             )}
 
@@ -1057,6 +1158,7 @@ export default function WithdrawCryptoPage() {
                     payAmount={payAmount}
                     showHighFeeWarning={showHighFeeWarning}
                     insufficientBalance={insufficientBalance}
+                    shortfall={shortfall}
                     belowMinimumMessage={belowMinimumMessage}
                     isFromSendFlow={isFromSendFlow}
                     toNickname={existingSaved?.nickname}

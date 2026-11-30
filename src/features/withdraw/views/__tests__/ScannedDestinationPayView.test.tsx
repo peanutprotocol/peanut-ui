@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { tokenSelectorContext } from '@/context/tokenSelector.context'
@@ -216,9 +217,11 @@ function renderView({
     }
     render(
         <IntlWrapper>
-            <WithdrawFlowProvider>
-                <Harness />
-            </WithdrawFlowProvider>
+            <NuqsTestingAdapter>
+                <WithdrawFlowProvider>
+                    <Harness />
+                </WithdrawFlowProvider>
+            </NuqsTestingAdapter>
         </IntlWrapper>
     )
     return { token, onContinue, onBack }

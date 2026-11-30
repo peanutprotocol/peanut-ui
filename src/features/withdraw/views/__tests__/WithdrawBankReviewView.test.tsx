@@ -82,7 +82,7 @@ const Harness = ({
 
 // TASK-25467: the short-balance actions have their own test (BridgeBankWithdrawView.add-money)
 const noAddMoney = {
-    addMoney: { gapUsd: undefined, openAddMoney: jest.fn(), bankSent: undefined, drawer: null },
+    addMoney: { gapUsd: undefined, openAddMoney: jest.fn(), isOpen: false, bankSent: undefined, drawer: null },
     onSpendBalance: jest.fn(),
 }
 
