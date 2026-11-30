@@ -311,6 +311,42 @@ describe('ARS amount screen button names the transfer details that come next', (
         expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
     })
 
+    // Release 171 chaos test: five instant taps sent five POST /manteca/deposit, five orders.
+    test('a burst of taps creates one order', async () => {
+        setCountry('argentina')
+        mockQueryState.amount = '10000'
+        let answer: (value: { data: { id: string } }) => void = () => {}
+        mockDeposit.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+        render(<MantecaAddMoney />)
+
+        // every tap reads the props of one render, as five taps inside one frame do
+        const submit = lastInputStepProps!.onSubmit
+        let taps: Promise<void>[] = []
+        act(() => {
+            taps = Array.from({ length: 5 }, () => submit())
+        })
+        await act(async () => {
+            answer({ data: { id: 'ars-order' } })
+            await Promise.all(taps)
+        })
+
+        expect(mockDeposit).toHaveBeenCalledTimes(1)
+    })
+
+    test('a tap after a failed order sends the request again', async () => {
+        setCountry('argentina')
+        mockQueryState.amount = '10000'
+        mockDeposit.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        mockDeposit.mockResolvedValueOnce({ data: { id: 'ars-order' } })
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(mockDeposit).toHaveBeenCalledTimes(2)
+        expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
+    })
+
     test('Brazil keeps the plain Continue', () => {
         setCountry('brazil')
         render(<MantecaAddMoney />)

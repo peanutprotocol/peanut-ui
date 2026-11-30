@@ -3,7 +3,7 @@
 // deposit-accounts hub flow (?corridor=&step=) so Bridge corridors and Manteca
 // share ONE residence gate and one back model. This interim patch adds the
 // residence gate and return-to-hub only. Deliberate, tracked.
-import { type FC, useEffect, useMemo, useState, useCallback } from 'react'
+import { type FC, useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import MantecaDepositShareDetails from '@/components/AddMoney/components/MantecaDepositShareDetails'
 import { useMantecaDepositPolling } from '@/components/AddMoney/hooks/useMantecaDepositPolling'
 import { useOpenMantecaDeposit } from '@/components/AddMoney/hooks/useOpenMantecaDeposit'
@@ -90,6 +90,9 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
 
     // Other local UI state (not URL-appropriate - transient or API responses)
     const [isCreatingDeposit, setIsCreatingDeposit] = useState(false)
+    // Each POST makes a Manteca order. State updates only on the next render, so a burst of taps
+    // read it as false and each sent one; the ref holds from the first tap (Release 171 chaos test).
+    const depositInFlightRef = useRef(false)
     // flow-level failures (API/provider) — rendered in the Callout
     const [error, setError] = useState<string | null>(null)
     // client-side minimum-amount validation — rendered as the field's own error
@@ -279,7 +282,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
 
     const handleAmountSubmit = useCallback(async () => {
         if (!selectedCountry?.currency) return
-        if (isCreatingDeposit) return
+        if (depositInFlightRef.current) return
         if (accountRejected) return
 
         if (!isUserMantecaKycApprovedForCountry) {
@@ -292,6 +295,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             return
         }
 
+        depositInFlightRef.current = true
         try {
             setError(null)
             setIsCreatingDeposit(true)
@@ -353,6 +357,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             })
             setError(errorMessage)
         } finally {
+            depositInFlightRef.current = false
             setIsCreatingDeposit(false)
         }
     }, [
@@ -360,7 +365,6 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         selectedCountry,
         displayedAmount,
         isUserMantecaKycApprovedForCountry,
-        isCreatingDeposit,
         accountRejected,
         setUrlState,
         usdAmount,
