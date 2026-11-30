@@ -63,6 +63,15 @@ jest.mock('@/components/Kyc/KycStatusItem', () => ({
 jest.mock('@/components/Badges/BadgeStatusItem', () => ({
     BadgeStatusItem: ({ entry }: { entry: { code: string } }) => <div data-testid="row">{`badge:${entry.code}`}</div>,
 }))
+let mockVerificationRows: unknown[] = []
+jest.mock('@/features/home/useVerificationActivityRows', () => ({
+    useVerificationActivityRows: () => mockVerificationRows,
+}))
+jest.mock('@/features/home/components/VerificationActivityRow', () => ({
+    VerificationActivityRow: ({ row }: { row: { kind: string; account?: { currency: string } } }) => (
+        <div data-testid="row">{`verification:${row.account?.currency ?? row.kind}`}</div>
+    ),
+}))
 jest.mock('@/components/Global/NavHeader', () => () => null)
 jest.mock('@/components/Global/Loading', () => () => null)
 jest.mock('@/components/Global/EmptyStates/EmptyState', () => () => null)
@@ -126,6 +135,7 @@ describe('HistoryPage badge and kyc rows during pagination', () => {
         mockPages = []
         mockHasNextPage = false
         mockIsFetchingNextPage = false
+        mockVerificationRows = []
         setUser({
             badges: [
                 { code: 'RECENT', earnedAt: RECENT },
@@ -236,5 +246,38 @@ describe('HistoryPage badge and kyc rows during pagination', () => {
         mockHasNextPage = false
         rerender(<HistoryPage />)
         expect(rows()).toEqual(['badge:RECENT', 'tx-1', 'tx-2', 'badge:OG', 'kyc'])
+    })
+})
+
+// TASK-25133 smoke: the account and card rows Home shows stay in Activity for good, at their own time
+describe('HistoryPage account and card rows during pagination', () => {
+    beforeEach(() => {
+        mockIsFetchingNextPage = false
+        setUser({})
+        mockVerificationRows = [
+            {
+                kind: 'account',
+                account: { currency: 'USD', transfer: false },
+                word: 'under_review',
+                since: '2024-02-10T00:00:00.000Z',
+            },
+            { kind: 'card', word: 'not_approved' },
+        ]
+    })
+
+    it('places a row at its time once its page loads, and a row without a time after the last page', () => {
+        mockPages = [page1]
+        mockHasNextPage = true
+        const { rerender } = render(<HistoryPage />)
+        expect(rows()).toEqual(['tx-1', 'tx-2'])
+
+        mockPages = [page1, page2]
+        rerender(<HistoryPage />)
+        expect(rows()).toEqual(['tx-1', 'tx-2', 'tx-3', 'verification:USD', 'tx-4'])
+
+        mockPages = [page1, page2, page3]
+        mockHasNextPage = false
+        rerender(<HistoryPage />)
+        expect(rows()).toEqual(['tx-1', 'tx-2', 'tx-3', 'verification:USD', 'tx-4', 'tx-5', 'verification:card'])
     })
 })

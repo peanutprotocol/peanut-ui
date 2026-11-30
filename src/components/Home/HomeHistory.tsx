@@ -25,12 +25,7 @@ import { BadgeStatusItem } from '@/components/Badges/BadgeStatusItem'
 import { isBadgeHistoryItem, type BadgeHistoryEntry } from '@/components/Badges/badge.types'
 import { useUserInteractions } from '@/hooks/useUserInteractions'
 import { completeHistoryEntry } from '@/utils/history.utils'
-import {
-    RECENT_ACTIVITY_FETCH_LIMIT,
-    RECENT_ACTIVITY_LIMIT,
-    selectRecentEntries,
-    upsertEntryByUuid,
-} from './homeHistory.utils'
+import { RECENT_ACTIVITY_FETCH_LIMIT, RECENT_ACTIVITY_LIMIT, upsertEntryByUuid } from './homeHistory.utils'
 import { formatUnits } from 'viem'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
@@ -40,7 +35,7 @@ import { VerificationActivityRow } from '@/features/home/components/Verification
 import { useVerificationActivityRows } from '@/features/home/useVerificationActivityRows'
 import {
     isVerificationActivityEntry,
-    verificationActivityEntry,
+    mergeVerificationRows,
     type VerificationActivityEntry,
 } from '@/features/home/verificationActivityEntry'
 
@@ -273,12 +268,10 @@ const HomeHistory = ({
                     if (kycEntry) entries.push(kycEntry)
                 }
 
-                entries.push(...verificationRows.map(verificationActivityEntry))
-
                 // Check cancellation before setting state
                 if (cancelled) return
 
-                setCombinedEntries(selectRecentEntries(entries, RECENT_ACTIVITY_LIMIT))
+                setCombinedEntries(mergeVerificationRows(entries, verificationRows, { limit: RECENT_ACTIVITY_LIMIT }))
             }
 
             processEntries()
