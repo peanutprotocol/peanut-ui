@@ -1474,6 +1474,8 @@ export const SURFACES: Record<string, Surface> = {
                     usdAmount="25"
                     recipientUserId="demo-ana"
                     person={personFrom({ username: 'ana' })}
+                    balance={{ hasSufficientBalance: true, isInsufficientBalance: false, isBalancePending: false }}
+                    addMoney={{ gapUsd: undefined, openAddMoney: noop }}
                     onPayWithPeanut={noop}
                     onPayWithExternalWallet={noop}
                 />
