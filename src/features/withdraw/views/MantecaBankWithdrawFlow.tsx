@@ -49,7 +49,7 @@ import { useAuth } from '@/context/authContext'
 import { AccountType } from '@/interfaces/interfaces'
 import { useReturnTo, useSafeBack } from '@/hooks/useSafeBack'
 import { WITHDRAW_BACK_FALLBACK_URL } from '@/features/withdraw/routes'
-import { useSavedAccountParam } from '@/features/withdraw/useSavedAccountParam'
+import { SAVED_ACCOUNT_PARAM, useSavedAccountParam } from '@/features/withdraw/useSavedAccountParam'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
@@ -67,7 +67,7 @@ import { formatCurrency } from '@/utils/general.utils'
 import { validateCbuCvuAlias } from '@/utils/withdraw.utils'
 import ValidatedInput from '@/components/Global/ValidatedInput'
 import AmountInput from '@/components/Global/AmountInput'
-import { parseUnits, type Address } from 'viem'
+import { formatUnits, parseUnits, type Address } from 'viem'
 import { PaymentInfoRow } from '@/components/Payment/PaymentInfoRow'
 import { useModalsContext } from '@/context/ModalsContext'
 import BaseSelect from '@/components/0_Bruddle/BaseSelect'
@@ -128,6 +128,10 @@ import { loadingStateKey } from '@/i18n/app/loading-states'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { KycControlFlowProvider } from '@/features/paperwork-verification/analytics'
 import { RateHelpTrigger } from '@/features/rates-fees/RateInfoDrawer'
+import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
+import { estimatedTargetUsd } from '@/features/add-money/drawer/addMoneyDrawerPlan'
+import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
+import { spendableBalanceOffer } from '@/features/withdraw/amount-validation'
 
 /** The order a signed withdrawal pays: the card preparation when it has one, else the price lock. */
 const withdrawalOrderId = (artifact: SignedSpendArtifact, priceLockCode: string) =>
@@ -290,6 +294,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         spendableBalance: balance,
         formattedSpendableBalance,
         spendableBalanceDecimal,
+        availableSpendableBalance,
+        isSpendableBalanceReady,
+        isSpendableBalanceSettled,
     } = useWallet()
     const { signSpend } = useSignSpendBundle()
     const repairRainController = useRainControllerRepair()
@@ -1172,6 +1179,35 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         tErrors,
     ])
 
+    // A short balance adds the gap in place (TASK-25467), against the live balance as on Send. A local
+    // amount leaves today's USD estimate, and a lock can need more than it, so those ask for the larger
+    // plus 1%. The way back carries the USD amount; a saved account is already named by id in the URL.
+    const liveSpendableUsd =
+        isSpendableBalanceReady && availableSpendableBalance !== undefined
+            ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
+            : undefined
+    const neededUsd = Math.max(Number(usdAmount) || 0, Number(unaffordableQuote?.usdAmount) || 0)
+    const addMoney = useAddMoneyAction({
+        place: 'withdraw_bank',
+        targetUsd: amountEnteredIn === 'usd' && !unaffordableQuote ? neededUsd : estimatedTargetUsd(neededUsd),
+        spendableUsd: liveSpendableUsd,
+        balanceSettled: isSpendableBalanceSettled,
+        step: `manteca:${countryPath}:${searchParams.get(SAVED_ACCOUNT_PARAM) ?? ''}:${usdAmount ?? ''}`,
+        urlState: { amount: usdAmount },
+    })
+    // the effect below sets this message in this render's locale, so the comparison is exact
+    const isBalanceShort = step === 'amount' && balanceErrorMessage === tErrors('notEnoughBalanceAddFunds')
+    const bankSent = isBalanceShort ? addMoney.bankSent : undefined
+    // "Withdraw $<balance>" fills the field again from the balance: the field reads its amount only at mount
+    const [amountFieldKey, setAmountFieldKey] = useState(0)
+    const withdrawBalance = (usd: number) => {
+        setUsdAmount(usd.toFixed(2))
+        if (currencyPrice) setCurrencyAmount((usd * currencyPrice.sell).toFixed(2))
+        setAmountEnteredIn('usd')
+        setIsAmountTypedInUsd(false)
+        setAmountFieldKey((key) => key + 1)
+    }
+
     // Fetch points early to avoid latency penalty - fetch as soon as we have usdAmount
     // Use flowId as uniqueId to prevent cache collisions between different withdrawal flows
     const { pointsData, pointsDivRef } = usePointsCalculation(PointsAction.MANTECA_TRANSFER, usdAmount, true, flowId)
@@ -1411,8 +1447,10 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                 <div className="my-auto space-y-4 flex h-full flex-col justify-center">
                     <div className="text-heading-xs text-foreground-primary">{t('amountToWithdraw')}</div>
                     {/* the balance error yields to the limits card only when that card renders */}
-                    <Field {...amountField} error={amountError}>
+                    {/* a bank transfer on its way replaces the low-balance error with its note */}
+                    <Field {...amountField} error={bankSent ? undefined : amountError}>
                         <AmountInput
+                            key={amountFieldKey}
                             initialAmount={currencyAmount}
                             setPrimaryAmount={setCurrencyAmount}
                             setSecondaryAmount={setUsdAmount}
@@ -1458,23 +1496,32 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                         />
                     )}
 
-                    <Button
-                        variant="primary"
-                        shadowSize="4"
-                        onClick={handlePrepareReview}
-                        loading={isLockingPrice}
-                        disabled={
-                            !Number(usdAmount) ||
-                            !!balanceErrorMessage ||
-                            limitsValidation.isLoading ||
-                            limitsValidation.isBlocking ||
-                            isLockingPrice ||
-                            pendingSend.isPending
-                        }
-                        className="w-full"
+                    <WithdrawAddMoneyActions
+                        short={isBalanceShort}
+                        addMoney={addMoney}
+                        balanceUsd={spendableBalanceOffer(liveSpendableUsd, MIN_MANTECA_WITHDRAW_AMOUNT)}
+                        onSpendBalance={withdrawBalance}
+                        fromSendFlow={isFromSendFlow}
+                        testId="withdraw-manteca-add-money"
                     >
-                        {tCommon('continue')}
-                    </Button>
+                        <Button
+                            variant="primary"
+                            shadowSize="4"
+                            onClick={handlePrepareReview}
+                            loading={isLockingPrice}
+                            disabled={
+                                !Number(usdAmount) ||
+                                !!balanceErrorMessage ||
+                                limitsValidation.isLoading ||
+                                limitsValidation.isBlocking ||
+                                isLockingPrice ||
+                                pendingSend.isPending
+                            }
+                            className="w-full"
+                        >
+                            {tCommon('continue')}
+                        </Button>
+                    </WithdrawAddMoneyActions>
                     {/* The price lock runs from this step, so its failure shows here.
                         An amount error already shows under the input. */}
                     {(errorMessage || sumsubFlow.error) && !amountError && (

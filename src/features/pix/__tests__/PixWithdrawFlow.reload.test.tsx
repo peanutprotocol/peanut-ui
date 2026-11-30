@@ -72,13 +72,40 @@ jest.mock('@/features/pix/usePixQuoteCurrency', () => ({
     usePixQuoteCurrency: (...args: unknown[]) => mockQuote(...args),
 }))
 const mockSendTransactions = jest.fn()
+// the spendable balance, displayed and live alike; the add-money cases (TASK-25467) lower it
+let mockBalanceUsd = 100
 jest.mock('@/hooks/wallet/useWallet', () => ({
-    useWallet: () => ({
-        spendableBalance: 100_000_000n,
-        formattedSpendableBalance: '100',
-        spendableBalanceDecimal: 100,
-        sendTransactions: (...args: unknown[]) => mockSendTransactions(...args),
-    }),
+    useWallet: () => {
+        const units = BigInt(Math.round(mockBalanceUsd * 1e6))
+        return {
+            spendableBalance: units,
+            formattedSpendableBalance: String(mockBalanceUsd),
+            spendableBalanceDecimal: mockBalanceUsd,
+            availableSpendableBalance: units,
+            isSpendableBalanceReady: true,
+            isSpendableBalanceSettled: true,
+            sendTransactions: (...args: unknown[]) => mockSendTransactions(...args),
+        }
+    },
+}))
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
+// the drawer's own views have their own tests; the add-money cases check what the form hands it
+type DrawerProps = {
+    open: boolean
+    targetUsd: number
+    gapUsd?: number
+    place: string
+    returnTo: () => string
+    onBankSent: (inDollars: boolean) => void
+}
+let drawerProps: DrawerProps | undefined
+jest.mock('@/features/add-money/drawer/AddMoneyDrawer', () => ({
+    AddMoneyDrawer: (props: DrawerProps) => {
+        drawerProps = props
+        return props.open ? <div data-testid="drawer" /> : null
+    },
 }))
 const mockPreview = jest.fn()
 const mockInit = jest.fn()
@@ -163,6 +190,8 @@ beforeEach(() => {
     window.sessionStorage.clear()
     forgetPixWithdrawDraft('u1')
     mockFromSend = false
+    mockBalanceUsd = 100
+    drawerProps = undefined
 })
 
 // Send and Withdraw fill the same form: a friend's key typed in Send must never wait, Continue
@@ -795,6 +824,66 @@ describe('PixWithdrawFlow form', () => {
 
         expect(await screen.findByText(en.pix.withdraw.processingTitle)).toBeInTheDocument()
         await waitFor(() => expect(mockSavePixKey).toHaveBeenCalledWith(KEY, 'Ana Souza'))
+    })
+})
+
+// TASK-25467: a short balance adds the gap in place; nothing opens or signs a withdrawal by itself
+describe('PixWithdrawFlow short balance', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockBalanceUsd = 40.5
+        // the quote: R$503 debits $92.50
+        mockPreview.mockResolvedValue({
+            amountBrl: '503.00',
+            pixKey: KEY,
+            ownAccount: true,
+            holderName: 'Ana Souza',
+            bankName: 'Banco Inter',
+            withdrawUsd: '92.504310',
+            rate: '5.445692',
+            fixedFeeBrl: '0.75',
+            exchangeRate: '5.445692',
+            providerFeeBrl: '0.75',
+            arrivalEstimateSeconds: 60,
+            provider: 'Avenia',
+        })
+        window.history.replaceState({}, '', '/withdraw/pix?step=review')
+    })
+
+    it('"Add $X" for the quote\'s debit plus 1% leads and "Withdraw $<balance>" follows, in place of Confirm', async () => {
+        withForm(REVIEW_FORM)
+        renderAt('?step=review')
+        // $92.504310 × 1.01 = $93.43, less $40.50
+        fireEvent.click(await screen.findByRole('button', { name: 'Add $52.93' }))
+        expect(screen.getByRole('button', { name: 'Withdraw $40.50' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: en.common.confirm })).toBeNull()
+        expect(screen.getByText(en.errors.insufficientBalance)).toBeInTheDocument()
+        expect(screen.getByTestId('drawer')).toBeInTheDocument()
+        expect(drawerProps).toMatchObject({ place: 'withdraw_pix', targetUsd: 93.43, gapUsd: 52.93 })
+        // the key stays in the session draft, never the way back
+        expect(drawerProps!.returnTo()).toBe('/withdraw/pix?step=review')
+        expect(mockInit).not.toHaveBeenCalled()
+    })
+
+    it('"Withdraw $<balance>" quotes the whole balance, as the balance tap does, and opens nothing', async () => {
+        withForm(REVIEW_FORM)
+        renderAt('?step=review')
+        fireEvent.click(await screen.findByRole('button', { name: 'Withdraw $40.50' }))
+        await waitFor(() => expect(mockPreview).toHaveBeenCalledWith({ pixKey: KEY, spendUsd: '40.5' }))
+        expect(storedForm().spendUsd).toBe('40.5')
+        expect(mockInit).not.toHaveBeenCalled()
+    })
+
+    it('"I\'ve sent the transfer": the note and a waiting Confirm replace the error and "Add $X"', async () => {
+        withForm(REVIEW_FORM)
+        renderAt('?step=review')
+        fireEvent.click(await screen.findByRole('button', { name: 'Add $52.93' }))
+        act(() => drawerProps!.onBankSent(true))
+
+        expect(screen.getByTestId('withdraw-pix-add-money-bank-sent')).toHaveTextContent('$52.93 transfer')
+        expect(screen.queryByText(en.errors.insufficientBalance)).toBeNull()
+        expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
+        expect(screen.getByText(en.addMoney.anotherWay)).toBeInTheDocument()
     })
 })
 
