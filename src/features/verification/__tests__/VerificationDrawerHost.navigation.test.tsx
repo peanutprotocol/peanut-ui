@@ -14,6 +14,17 @@ let mockDrawer = 'crypto'
 let mockIdCheck: 'start' | 'resume' | 'wait' | null = null
 const mockOpenIdCheck = jest.fn()
 
+// the cap-nudge flow reads the limits and the user; it plays no part here
+jest.mock('@/features/limits/useCapNudge', () => ({
+    useCapNudge: () => ({
+        nudge: undefined,
+        showsCta: false,
+        isStarting: false,
+        error: null,
+        start: jest.fn(),
+        sdk: null,
+    }),
+}))
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('../useIdCheckGate', () => ({

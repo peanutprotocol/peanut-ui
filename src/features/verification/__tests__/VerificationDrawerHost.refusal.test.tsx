@@ -10,6 +10,17 @@ import { VerificationDrawerHost } from '../components/VerificationDrawerHost'
 let mockIdentity: IdentityVerification
 const mockOpenSupport = jest.fn()
 
+// the cap-nudge flow reads the limits and the user; it plays no part here
+jest.mock('@/features/limits/useCapNudge', () => ({
+    useCapNudge: () => ({
+        nudge: undefined,
+        showsCta: false,
+        isStarting: false,
+        error: null,
+        start: jest.fn(),
+        sdk: null,
+    }),
+}))
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))

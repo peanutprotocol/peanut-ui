@@ -13,6 +13,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useLimits } from '@/hooks/useLimits'
 import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
+import type { ReactNode } from 'react'
 
 /**
  * Who provides the accounts and the transfers (spec 5.1), then their limits in one Limits section, as the
@@ -24,12 +25,15 @@ export function ProvidersLimitsDrawer({
     onClose,
     accountsProvider,
     transferProviders,
+    mantecaHelp,
 }: {
     open: boolean
     onClose: () => void
     accountsProvider: ProviderId
     /** each provider of a transfer the drawer lists, once */
     transferProviders: ProviderId[]
+    /** added to Manteca's info drawer: the "Verify income" nudge at its monthly limit (Aleks, 30 Nov 2026) */
+    mantecaHelp?: ReactNode
 }) {
     const t = useTranslations('verification.drawers')
     const tCommon = useTranslations('common')
@@ -54,7 +58,11 @@ export function ProvidersLimitsDrawer({
                                 key={`${label}-${providerId}`}
                                 label={label}
                                 value={PROVIDERS[providerId].brand}
-                                trailing={<ProviderHelp providerId={providerId} nested />}
+                                trailing={
+                                    <ProviderHelp providerId={providerId} nested>
+                                        {providerId.startsWith('manteca-') && mantecaHelp}
+                                    </ProviderHelp>
+                                }
                             />
                         ))}
                     </Card>

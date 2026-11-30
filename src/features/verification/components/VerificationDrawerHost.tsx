@@ -6,6 +6,8 @@ import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import { useAccountStep } from '@/features/home/useAccountStep'
+import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
+import { useCapNudge } from '@/features/limits/useCapNudge'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
@@ -90,6 +92,9 @@ function VerificationDrawers() {
     const [verificationDown, setVerificationDown] = useState(false)
     const kycFlow = useMultiPhaseKycFlow({})
     const idCheck = useIdCheckGate(kycFlow, 'unlock_payments')
+    // At Manteca's monthly limit, Manteca's info drawer offers "Verify income" (it was on the old limits page).
+    // The SDK opens here, after the drawers close: a modal under an open drawer can be neither seen nor tapped.
+    const capNudge = useCapNudge()
 
     const report = capabilities.features ?? UNKNOWN_REPORT
     const residenceIso2 = residenceIso2s[0]
@@ -243,6 +248,7 @@ function VerificationDrawers() {
                         }}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
+                        mantecaHelp={<CapNudgeNotice flow={capNudge} onVerify={() => void capNudge.start(close)} />}
                     />
                 )
             }
@@ -256,6 +262,7 @@ function VerificationDrawers() {
             {content()}
             {accountStep.modals}
             {idCheck.modals}
+            {capNudge.sdk}
             <SumsubKycModals flow={kycFlow} />
             <ClosedRowDrawer
                 closed={verificationDown ? { kind: 'verification-down' } : null}

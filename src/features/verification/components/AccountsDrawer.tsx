@@ -33,6 +33,7 @@ export function AccountsDrawer({
     onLink,
     onOtherWays,
     onContactSupport,
+    mantecaHelp,
 }: {
     open: boolean
     onClose: () => void
@@ -42,6 +43,8 @@ export function AccountsDrawer({
     onLink: (link: Exclude<AccountLink, 'ask-support'>, row: AccountRow) => void
     onOtherWays: () => void
     onContactSupport: () => void
+    /** added to Manteca's info drawer in "Providers and limits" */
+    mantecaHelp?: ReactNode
 }) {
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
@@ -164,6 +167,7 @@ export function AccountsDrawer({
                     onClose={() => setNested(null)}
                     accountsProvider={providers.accounts}
                     transferProviders={providers.transfers}
+                    mantecaHelp={mantecaHelp}
                 />
             </DrawerContent>
         </Drawer>

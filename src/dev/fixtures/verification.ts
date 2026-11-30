@@ -91,6 +91,26 @@ export interface State {
     pixPaused?: boolean
     /** an Avenia sub-account from an earlier Pix send; a resident of Brazil with BRL on has one anyway */
     aveniaAccount?: boolean
+    /** at Manteca's monthly limit: the Manteca rail asks for proof of income (the cap nudge) */
+    mantecaAtLimit?: boolean
+}
+
+/** Manteca's ask at its monthly limit: a source-of-funds document, on the user's Manteca rail. */
+const RAISE_MANTECA_LIMIT = {
+    key: 'sumsub:source_of_funds',
+    kind: 'sumsub',
+    purpose: 'raise-manteca-limit',
+    levelKey: 'source_of_funds',
+}
+const MANTECA_RAIL_AT_LIMIT = {
+    id: 'manteca.bank_transfer_ar',
+    provider: 'manteca',
+    method: 'BANK_TRANSFER_AR',
+    channel: 'bank',
+    country: 'AR',
+    currency: 'ARS',
+    status: 'enabled',
+    hintActions: [RAISE_MANTECA_LIMIT.key],
 }
 
 /** What `GET /users/limits` reads for each provider the user holds an account with. Invented amounts. */
@@ -192,6 +212,7 @@ export function responses(state: State): Record<string, unknown> {
             identityVerification: IDENTITY[identity],
             capabilities: {
                 routes: pixRoutes(residence, verified, state.pixPaused),
+                ...(state.mantecaAtLimit && { rails: [MANTECA_RAIL_AT_LIMIT], nextActions: [RAISE_MANTECA_LIMIT] }),
                 features: {
                     qr: state.qr ?? (verified ? ON : VERIFY),
                     local: {
@@ -210,7 +231,10 @@ export function responses(state: State): Record<string, unknown> {
         // a provider shows limits only where the user holds an account
         'GET /users/limits': {
             bridge: Object.values(bank).some((entry) => entry.state === 'on') ? BRIDGE_LIMITS : null,
-            manteca: ars.state === 'on' ? [MANTECA_ARS_LIMIT] : null,
+            manteca:
+                ars.state === 'on'
+                    ? [state.mantecaAtLimit ? { ...MANTECA_ARS_LIMIT, availableMonthlyLimit: '0' } : MANTECA_ARS_LIMIT]
+                    : null,
             avenia: state.aveniaAccount || brl.state === 'on' ? AVENIA_ROOM : null,
             unavailable: [],
         },
@@ -432,6 +456,23 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'Providers and limits for a resident of Argentina: ARS left this month under Manteca, for everything at once.',
         { residence: 'AR', local: ON }
     ),
+    'verification-providers-manteca-at-limit': {
+        ...providers(
+            'At Manteca\'s monthly limit: Manteca\'s info drawer offers "Verify income", as the old limits page did.',
+            {
+                residence: 'AR',
+                local: ON,
+                mantecaAtLimit: true,
+            }
+        ),
+        capture: {
+            actions: [
+                { clickSelector: '[data-testid="verification-providers-link"]' },
+                { clickSelector: '[data-testid="verification-providers-drawer"] [data-provider="manteca-ar"]' },
+            ],
+            expectSelector: '[data-testid="cap-nudge-verify"]',
+        },
+    },
     'verification-providers-all': providers(
         'Providers and limits with Bridge accounts, the ARS transfer and an earlier Pix send: Manteca and Avenia each show their box.',
         {

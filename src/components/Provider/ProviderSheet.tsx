@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
@@ -20,6 +21,8 @@ interface ProviderSheetProps {
     /** shown before the user accepts the provider's terms: the relationship line speaks of it as ahead */
     prospective?: boolean
     onDocumentClick?: (document: 'terms' | 'privacy') => void
+    /** what the screen that opens the sheet adds about this provider, above "Got it" */
+    children?: ReactNode
 }
 
 /**
@@ -34,6 +37,7 @@ export const ProviderSheet = ({
     nested,
     prospective,
     onDocumentClick,
+    children,
 }: ProviderSheetProps) => {
     const t = useTranslations('provider')
     const tCommon = useTranslations('common')
@@ -121,6 +125,7 @@ export const ProviderSheet = ({
                         {relationshipKey && (
                             <p className="text-body-s text-foreground-primary">{t(relationshipKey, { brand })}</p>
                         )}
+                        {children}
                         <Button variant="primary" className="w-full justify-center" onClick={onClose}>
                             {tCommon('gotIt')}
                         </Button>

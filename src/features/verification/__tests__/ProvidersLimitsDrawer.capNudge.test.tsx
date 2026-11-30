@@ -1,0 +1,117 @@
+jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
+
+/**
+ * "Verify income" at Manteca's monthly limit (Aleks, 30 Nov 2026): it was on the old limits page and now
+ * shows in Manteca's info drawer, the (?) beside Manteca in "Providers and limits". Below the limit it
+ * does not show, and no other provider's info drawer carries it.
+ */
+import { fireEvent, screen, within } from '@testing-library/react'
+import { renderWithIntl } from '@/test-utils/intl'
+import type { NextAction, RailCapability } from '@/types/capabilities'
+import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
+import { useCapNudge } from '@/features/limits/useCapNudge'
+import { ProvidersLimitsDrawer } from '../components/ProvidersLimitsDrawer'
+
+let mockRails: RailCapability[] = []
+let mockNextActions: NextAction[] = []
+const mockStartKycAction = jest.fn()
+jest.mock('@/hooks/useCapabilities', () => ({
+    useCapabilities: () => ({
+        capabilities: { routes: [], rails: mockRails, nextActions: mockNextActions },
+        rails: mockRails,
+        nextActions: mockNextActions,
+    }),
+}))
+jest.mock('@/hooks/useLimits', () => ({ useLimits: () => ({ limits: null, refetch: jest.fn() }) }))
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({ user: { user: { userId: 'user-1' } }, fetchUser: jest.fn() }),
+}))
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+jest.mock('@/app/actions/sumsub', () => ({ startKycAction: (key: string) => mockStartKycAction(key) }))
+jest.mock('@/components/Kyc/SumsubKycWrapper', () => ({
+    SumsubKycWrapper: (props: { visible: boolean }) => (props.visible ? <div data-testid="sumsub-sdk" /> : null),
+}))
+jest.mock('@/utils/general.utils', () => ({
+    ...jest.requireActual('@/utils/general.utils'),
+    getUserPreferences: () => ({}),
+    updateUserPreferences: jest.fn(),
+}))
+
+const mantecaRail: RailCapability = {
+    id: 'manteca.bank_transfer_ar',
+    provider: 'manteca',
+    method: 'BANK_TRANSFER_AR',
+    channel: 'bank',
+    country: 'AR',
+    currency: 'ARS',
+    status: 'enabled',
+}
+const raiseAction: NextAction = {
+    key: 'sumsub:source_of_funds',
+    kind: 'sumsub',
+    purpose: 'raise-manteca-limit',
+    levelKey: 'source_of_funds',
+}
+
+/** What the verification host passes: the notice of its own cap-nudge flow, the SDK beside it. */
+function Harness({ beforeOpen }: { beforeOpen: () => Promise<void> }) {
+    const flow = useCapNudge()
+    return (
+        <>
+            <ProvidersLimitsDrawer
+                open
+                onClose={jest.fn()}
+                accountsProvider="bridge-eea"
+                transferProviders={['manteca-ar', 'avenia-br']}
+                mantecaHelp={<CapNudgeNotice flow={flow} onVerify={() => void flow.start(beforeOpen)} />}
+            />
+            {flow.sdk}
+        </>
+    )
+}
+
+const openInfo = (providerId: string) => {
+    const drawer = screen.getByTestId('verification-providers-drawer')
+    fireEvent.click(drawer.querySelector(`[data-provider="${providerId}"]`) as HTMLElement)
+}
+
+describe("Manteca's info drawer in Providers and limits", () => {
+    beforeEach(() => {
+        mockStartKycAction.mockReset()
+        mockStartKycAction.mockResolvedValue({ data: { token: 'tok-1' } })
+    })
+
+    it('at the monthly limit, offers "Verify income" and opens the SDK after the drawers close', async () => {
+        mockRails = [{ ...mantecaRail, hintActions: [raiseAction.key] }]
+        mockNextActions = [raiseAction]
+        const beforeOpen = jest.fn(() => Promise.resolve())
+        renderWithIntl(<Harness beforeOpen={beforeOpen} />)
+        openInfo('manteca-ar')
+
+        expect(screen.getByText(/hit your monthly limit/i)).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Verify income' }))
+        expect(await screen.findByTestId('sumsub-sdk')).toBeInTheDocument()
+        expect(mockStartKycAction).toHaveBeenCalledWith('sumsub:source_of_funds')
+        expect(beforeOpen).toHaveBeenCalledTimes(1)
+    })
+
+    it('below the limit, shows no nudge', () => {
+        mockRails = [mantecaRail]
+        mockNextActions = []
+        renderWithIntl(<Harness beforeOpen={jest.fn()} />)
+        openInfo('manteca-ar')
+
+        expect(screen.queryByText(/hit your monthly limit/i)).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Verify income' })).not.toBeInTheDocument()
+    })
+
+    it("at the limit, another provider's info drawer shows no nudge", () => {
+        mockRails = [{ ...mantecaRail, hintActions: [raiseAction.key] }]
+        mockNextActions = [raiseAction]
+        renderWithIntl(<Harness beforeOpen={jest.fn()} />)
+        openInfo('avenia-br')
+
+        const sheet = screen.getByRole('dialog', { name: 'Avenia' })
+        expect(within(sheet).queryByRole('button', { name: 'Verify income' })).not.toBeInTheDocument()
+    })
+})
