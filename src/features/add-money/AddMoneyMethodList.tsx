@@ -10,6 +10,8 @@ import { addMoneyMethodHref, type AddMoneyPickerMethod, type BankRowState, type 
 import { splitLastUsed } from './lastUsedAddMethod'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
+import { residenceAccountCorridor } from '@/features/deposit-accounts/countryCorridor'
+import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import type { StatusWord } from '@/features/kyc-features/report'
 import {
@@ -23,8 +25,8 @@ import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 
 const ARS_RAIL = DEPOSIT_RAILS.BANK_TRANSFER_AR
-/** today's claim screen for the US dollar account the bank row offers (spec 5.2: no new consent drawer) */
-const USD_CLAIM_PATH = `/add-money?method=bank&step=claim&corridor=${DEPOSIT_RAILS.ACH_US.corridor}`
+/** the claim screen of an account the bank row offers (spec 5.2: no new consent drawer) */
+const claimPath = (corridor: DepositCorridor) => `/add-money?method=bank&step=claim&corridor=${corridor}`
 
 /** A row whose account asks for a step: a local transfer by its currency, or the bank row. */
 export type StepSubject = 'ARS' | 'BRL' | 'bank'
@@ -138,9 +140,13 @@ export function AddMoneyMethodList({
         switch (state.kind) {
             case 'before-id-check':
                 return { tap: { drawer: 'after-id-check', subject: 'bank' } }
-            case 'not-asked':
-                // without standing accounts there is no account to claim: the hub's one-time transfer is today's flow
-                return { tap: { href: standingEnabled ? back(USD_CLAIM_PATH, bankReturnTo) : hub } }
+            case 'not-asked': {
+                // the account of the user's own country when the residence has exactly one (euro in Spain, peso
+                // in Mexico); else the hub, which lists every currency (Release 171 UX audit F5). Without
+                // standing accounts there is no account to claim: the hub's one-time transfer is today's flow.
+                const home = standingEnabled ? residenceAccountCorridor(residenceIso2s) : undefined
+                return { tap: { href: home ? back(claimPath(home), bankReturnTo) : hub } }
+            }
             case 'status':
                 return {
                     word: state.word,

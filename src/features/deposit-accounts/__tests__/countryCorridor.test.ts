@@ -1,4 +1,4 @@
-import { corridorForCountry, corridorsForCountry } from '../countryCorridor'
+import { corridorForCountry, corridorsForCountry, residenceAccountCorridor } from '../countryCorridor'
 import { DEPOSIT_RAILS } from '../rails'
 
 const country = (iso2: string, currency: string) => ({ type: 'country' as const, iso2, currency })
@@ -42,5 +42,21 @@ describe('corridorForCountry', () => {
     it('resolves only corridors the rail catalogue actually holds', () => {
         const resolved = corridorForCountry(country('US', 'USD'))
         expect(resolved && DEPOSIT_RAILS[resolved].currency).toBe('USD')
+    })
+})
+
+describe('residenceAccountCorridor', () => {
+    it("names the one account in the user's name that the residence opens at home", () => {
+        expect(residenceAccountCorridor(['ES'])).toBe('SEPA_EU')
+        expect(residenceAccountCorridor(['mx'])).toBe('SPEI_MX')
+        expect(residenceAccountCorridor(['US'])).toBe('ACH_US')
+        expect(residenceAccountCorridor(['GB'])).toBe('FASTER_PAYMENTS_GB')
+    })
+
+    it('names none for a local transfer, a residence with no account, or no residence', () => {
+        expect(residenceAccountCorridor(['AR'])).toBeUndefined()
+        expect(residenceAccountCorridor(['BR'])).toBeUndefined()
+        expect(residenceAccountCorridor(['NG'])).toBeUndefined()
+        expect(residenceAccountCorridor([])).toBeUndefined()
     })
 })
