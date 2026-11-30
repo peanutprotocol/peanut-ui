@@ -3,16 +3,28 @@
  * "ID check" card before anything is sent. The mapping is `idCheckStage`; this pins what each stage
  * shows and what its one action does.
  */
-import { fireEvent, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import type { PaperworkVerificationQuestions } from '@/app/actions/types/kyc-paperwork-verification.types'
+import type { KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
 import { renderWithIntl } from '@/test-utils/intl'
 import type { IdentityVerification } from '@/types/capabilities'
 import { VerificationIdCheck } from '../components/VerificationIdCheck'
-import { idCheckStage } from '../idCheckStage'
+import { idCheckStage, nextIdCheckStep } from '../idCheckStage'
 
 let mockIdentity: IdentityVerification = { status: 'not_started' }
 let mockTerminal = false
+// the server's plan and questions; no plan is a user on today's flow
+let mockPlan: KycDocumentPlan | null = null
+let mockQuestions: PaperworkVerificationQuestions
 const mockStart = jest.fn()
 const mockOpenSupport = jest.fn()
+jest.mock('@/context/authContext', () => ({ useOptionalAuth: () => ({ user: { user: { userId: 'user-a' } } }) }))
+jest.mock('@/app/actions/kyc-workflow', () => ({
+    findKycDocumentPlan: async () => mockPlan,
+    getKycDocumentStatus: async () => undefined,
+}))
+jest.mock('@/app/actions/kyc-paperwork-verification', () => ({ getKycQuestions: async () => mockQuestions }))
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({ identity: mockIdentity, isTerminalFailure: mockTerminal }),
 }))
@@ -29,11 +41,72 @@ jest.mock('@/components/Kyc/KycStatusDrawer', () => ({
     KycStatusDrawer: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <p>identity status drawer</p> : null),
 }))
 
+/** A plan on Smart Paperwork Verification; `needs` is what it asks before the questions. */
+const onFlow = (needs: NonNullable<KycDocumentPlan['needs']> = []): KycDocumentPlan => ({
+    available: true,
+    activeAttemptId: null,
+    policyVersion: null,
+    features: { qr: true, bank: true, local: false, card: false },
+    routes: [],
+    flow: 'verify-once',
+    needs,
+})
+
+/** The questions as the server holds them: the address answered or still open. */
+const questionsWith = (addressAnswered: boolean): PaperworkVerificationQuestions => ({
+    available: true,
+    attemptId: 'attempt-a',
+    residence: 'DE',
+    steps: [
+        { id: 'birth', features: ['base'], fields: [], answered: true },
+        { id: 'address', features: ['base'], fields: [], answered: addressAnswered },
+    ],
+    firstUnanswered: addressAnswered ? null : 'address',
+    progress: { done: addressAnswered ? 2 : 1, total: 2 },
+})
+
+const render = () =>
+    renderWithIntl(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <VerificationIdCheck />
+        </QueryClientProvider>
+    )
+
+const stepRow = (label: string) => screen.getByText(label).closest('li')
+
 beforeEach(() => {
     mockIdentity = { status: 'not_started' }
     mockTerminal = false
+    mockPlan = null
+    mockQuestions = questionsWith(false)
     mockStart.mockReset()
     mockOpenSupport.mockReset()
+})
+
+// Smoke test of 30 Nov (TASK-25133): a user who answered the questions and left at the ID photo saw the residence
+// step next. The card now follows what the server holds, as /verify resumes from it.
+describe('nextIdCheckStep', () => {
+    it.each<[string, KycDocumentPlan | null, PaperworkVerificationQuestions | undefined, string]>([
+        ['nothing done: the residence', onFlow(['residence', 'features']), undefined, 'residence'],
+        ['residence set, features not picked: the questions', onFlow(['features']), undefined, 'questions'],
+        ['residence set, questions open: the questions', onFlow(), questionsWith(false), 'questions'],
+        ['questions answered, document not sent: the ID photo', onFlow(), questionsWith(true), 'photo'],
+        ['the questions not read yet: the questions', onFlow(), undefined, 'questions'],
+        ['a user on today’s flow: the residence', null, undefined, 'residence'],
+    ])('%s', (_, plan, questions, step) => {
+        expect(nextIdCheckStep('not_started', plan, questions)).toBe(step)
+    })
+
+    it('left part way: the questions without a plan, else what the server holds', () => {
+        expect(nextIdCheckStep('part_way', null, undefined)).toBe('questions')
+        expect(nextIdCheckStep('part_way', onFlow(), questionsWith(true))).toBe('photo')
+    })
+
+    it('a residence the check does not support is not progress', () => {
+        expect(
+            nextIdCheckStep('not_started', { ...onFlow(), unavailableReason: 'residence_not_supported' }, undefined)
+        ).toBe('residence')
+    })
 })
 
 describe('idCheckStage', () => {
@@ -69,7 +142,7 @@ describe('idCheckStage', () => {
 
 describe('VerificationIdCheck', () => {
     it('before the check: the four steps and Start, which starts the ID check', () => {
-        renderWithIntl(<VerificationIdCheck />)
+        render()
         expect(screen.getByText('ID check')).toBeInTheDocument()
         for (const step of [
             'Set your country of residence',
@@ -84,16 +157,28 @@ describe('VerificationIdCheck', () => {
 
     it('left part way: Continue, with the residence step done', () => {
         mockIdentity = { status: 'action_required', notSubmitted: true }
-        renderWithIntl(<VerificationIdCheck />)
+        render()
         expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument()
-        expect(screen.getByText('Set your country of residence').closest('li')).not.toHaveAttribute('aria-current')
-        expect(screen.getByText('Answer a few questions').closest('li')).toHaveAttribute('aria-current', 'step')
+        expect(stepRow('Set your country of residence')).not.toHaveAttribute('aria-current')
+        expect(stepRow('Answer a few questions')).toHaveAttribute('aria-current', 'step')
+    })
+
+    it('questions answered, document not sent: residence and questions done, the ID photo next, Continue', async () => {
+        mockPlan = onFlow()
+        mockQuestions = questionsWith(true)
+        render()
+        await waitFor(() => expect(stepRow('Take a photo of your ID')).toHaveAttribute('aria-current', 'step'))
+        for (const done of ['Set your country of residence', 'Answer a few questions'])
+            expect(stepRow(done)).toHaveTextContent('Done')
+        expect(stepRow('Take a quick selfie')).not.toHaveAttribute('aria-current')
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+        expect(mockStart).toHaveBeenCalledTimes(1)
     })
 
     it('in review: the notice and nothing to tap, no date and no time promise', () => {
         mockIdentity = { status: 'processing', submittedAt: '2026-11-01T00:00:00Z' }
-        renderWithIntl(<VerificationIdCheck />)
+        render()
         const notice = screen.getByTestId('verification-id-notice')
         expect(notice).toHaveTextContent('Documents in review. Nothing to do for now.')
         expect(notice).not.toHaveTextContent(/Nov|day|minute/)
@@ -102,7 +187,7 @@ describe('VerificationIdCheck', () => {
 
     it('a retake: the notice and Retake selfie, which opens the identity status drawer', () => {
         mockIdentity = { status: 'action_required', rejectLabels: ['SELFIE_MISMATCH'] }
-        renderWithIntl(<VerificationIdCheck />)
+        render()
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('The selfie needs a retake.')
         fireEvent.click(screen.getByRole('button', { name: 'Retake selfie' }))
         expect(screen.getByText('identity status drawer')).toBeInTheDocument()
@@ -111,7 +196,7 @@ describe('VerificationIdCheck', () => {
     it('documents not accepted: the notice and Contact support', () => {
         mockIdentity = { status: 'failed', canRetry: false }
         mockTerminal = true
-        renderWithIntl(<VerificationIdCheck />)
+        render()
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('The documents were not accepted.')
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
         expect(mockOpenSupport).toHaveBeenCalledWith(true)
@@ -119,7 +204,7 @@ describe('VerificationIdCheck', () => {
 
     it('verified: nothing', () => {
         mockIdentity = { status: 'verified' }
-        const { container } = renderWithIntl(<VerificationIdCheck />)
+        const { container } = render()
         expect(container).toBeEmptyDOMElement()
     })
 })

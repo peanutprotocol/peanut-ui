@@ -13,9 +13,8 @@ import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
-import { idCheckStage } from '../idCheckStage'
-
-const STEPS = ['residence', 'questions', 'photo', 'selfie'] as const
+import { ID_CHECK_STEPS, idCheckStage, nextIdCheckStep } from '../idCheckStage'
+import { useIdCheckProgress } from '../useIdCheckProgress'
 
 /**
  * The top of the Verification screen (spec 4.3): the ID check's notice while it waits or needs the
@@ -27,6 +26,7 @@ export function VerificationIdCheck() {
     const tRoot = useTranslations()
     const { identity, isTerminalFailure } = useIdentityVerification()
     const stage = idCheckStage(identity, isTerminalFailure)
+    const progress = useIdCheckProgress(stage === 'not_started' || stage === 'part_way')
     const { setIsSupportModalOpen } = useModalsContext()
     const kycFlow = useMultiPhaseKycFlow({})
     const identityCheck = useIdentityCheckStart(kycFlow, { source: 'payment_methods' })
@@ -75,12 +75,12 @@ export function VerificationIdCheck() {
                 )
             case 'not_started':
             case 'part_way': {
-                // A check left part way has its residence set; which later step it stopped at is not sent.
-                const started = stage === 'part_way'
-                const rows: StepTimelineRow[] = STEPS.map((key, index) => ({
+                const next = ID_CHECK_STEPS.indexOf(nextIdCheckStep(stage, progress.plan, progress.questions))
+                const started = next > 0
+                const rows: StepTimelineRow[] = ID_CHECK_STEPS.map((key, index) => ({
                     key,
                     label: tRoot(`kyc.paperworkVerification.steps.${key}`),
-                    state: started && index === 0 ? 'done' : index === (started ? 1 : 0) ? 'current' : 'next',
+                    state: index < next ? 'done' : index === next ? 'current' : 'next',
                 }))
                 return (
                     <Section title={t('idCheckTitle')}>
