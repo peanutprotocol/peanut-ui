@@ -46,10 +46,13 @@ it.each([
     jest.mocked(apiFetch).mockResolvedValue(jsonResponse(body))
     const { result } = renderReadiness()
     await waitFor(() =>
-        expect(captureMessage).toHaveBeenCalledWith('Deposit account list has the wrong shape', {
-            level: 'warning',
-            extra: { route: '/users/deposit-accounts', method: 'GET' },
-        })
+        expect(captureMessage).toHaveBeenCalledWith(
+            'API contract error',
+            expect.objectContaining({
+                level: 'warning',
+                extra: expect.objectContaining({ route: '/users/deposit-accounts', method: 'GET' }),
+            })
+        )
     )
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     expect(result.current.entry).toBe('picker')

@@ -44,10 +44,13 @@ it.each([
         // the person query retries a failed read twice before it settles
         expect(await screen.findByText('User not found', {}, { timeout: 6000 })).toBeInTheDocument()
         expect(screen.queryByText('send-flow')).not.toBeInTheDocument()
-        expect(captureMessage).toHaveBeenCalledWith('Public profile has the wrong shape', {
-            level: 'warning',
-            extra: { route: '/users/username/:username', method: 'GET' },
-        })
+        expect(captureMessage).toHaveBeenCalledWith(
+            'API contract error',
+            expect.objectContaining({
+                level: 'warning',
+                extra: expect.objectContaining({ route: '/users/username/{username}', method: 'GET' }),
+            })
+        )
     },
     10_000
 )

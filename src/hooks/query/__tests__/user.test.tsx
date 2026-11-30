@@ -79,10 +79,13 @@ describe('useUserQuery — a malformed profile', () => {
         expect(result.current.error).toBeInstanceOf(BackendError)
         expect(result.current.data).toBeUndefined()
         expect(mockSetAuthToken).not.toHaveBeenCalled()
-        expect(captureMessage).toHaveBeenCalledWith('User profile has the wrong shape', {
-            level: 'warning',
-            extra: { route: '/users/me', method: 'GET' },
-        })
+        expect(captureMessage).toHaveBeenCalledWith(
+            'API contract error',
+            expect.objectContaining({
+                level: 'warning',
+                extra: expect.objectContaining({ route: '/users/me', method: 'GET' }),
+            })
+        )
     })
 })
 

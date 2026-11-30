@@ -12,7 +12,8 @@ import { chargesApi } from './charges'
 import { type CreateChargeRequest, type TCharge } from './services.types'
 import { BASE_URL } from '@/constants/general.consts'
 import { ApiError, apiErrorFromResponse } from '@/services/api-error'
-import { reportMalformedResponse } from '@/utils/malformed-response'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { pointerFragment } from '@/utils/json-shape'
 import { parsePublicProfile } from './public-profile'
 
 type ApiAccount = {
@@ -101,11 +102,16 @@ export const usersApi = {
         if (!response.ok) throw await apiErrorFromResponse(response, 'Failed to fetch user')
         // a failed read: the send screen shows "user not found", and the URL parser resolves no wallet
         const profile = parsePublicProfile(await response.json())
-        if (!profile) {
-            reportMalformedResponse('Public profile', '/users/username/:username', 'GET')
+        if (!profile.ok) {
+            reportApiContractError(
+                '/users/username/{username}',
+                'GET',
+                pointerFragment(profile.pointer),
+                response.status
+            )
             throw new Error('The profile has the wrong shape.')
         }
-        return profile
+        return profile.value
     },
 
     getInteractionStatus: async (userIds: string[]): Promise<Record<string, boolean>> => {

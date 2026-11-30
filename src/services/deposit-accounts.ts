@@ -14,7 +14,8 @@ import { validateNumericResponse } from '@/lib/numeric-response'
 
 import { apiErrorFromResponse } from '@/services/api-error'
 import { parseDepositAccounts } from '@/services/deposit-accounts-response'
-import { reportMalformedResponse } from '@/utils/malformed-response'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { pointerFragment } from '@/utils/json-shape'
 import type { FeatureReverificationConflict } from '@/app/actions/types/kyc-reverification.types'
 import { apiFetch } from '@/utils/api-fetch'
 import { kycClientHeaders } from '@/utils/kyc-client-headers'
@@ -52,11 +53,12 @@ export async function fetchDepositAccounts(): Promise<DepositAccountsSnapshot> {
     const response = await apiFetch('/users/deposit-accounts', { method: 'GET' })
     if (!response.ok) throw await apiErrorFromResponse(response, 'Could not load accounts')
     // a failed read: the add-money lists offer no held account, and the accounts screen shows its error
-    const body = parseDepositAccounts(await response.json())
-    if (!body) {
-        reportMalformedResponse('Deposit account list', '/users/deposit-accounts', 'GET')
+    const parsed = parseDepositAccounts(await response.json())
+    if (!parsed.ok) {
+        reportApiContractError('/users/deposit-accounts', 'GET', pointerFragment(parsed.pointer), response.status)
         throw new Error('The deposit accounts have the wrong shape.')
     }
+    const body = parsed.value
     // An API that predates the preview sends no `claimable` at all. The claim
     // step then states no terms, which is what it did before this field
     // existed — never a row of defaults the screen would read as promises.

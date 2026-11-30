@@ -39,10 +39,13 @@ describe('useRainCardOverview over a malformed GET /rain/cards', () => {
         const { result, client } = renderOverview()
         await waitFor(() => expect(result.current.error).toBeTruthy())
         expect(result.current.overview).toBeUndefined()
-        expect(captureMessage).toHaveBeenCalledWith('Card overview has the wrong shape', {
-            level: 'warning',
-            extra: { route: '/rain/cards', method: 'GET' },
-        })
+        expect(captureMessage).toHaveBeenCalledWith(
+            'API contract error',
+            expect.objectContaining({
+                level: 'warning',
+                extra: expect.objectContaining({ route: '/rain/cards', method: 'GET' }),
+            })
+        )
         client.clear()
     })
 

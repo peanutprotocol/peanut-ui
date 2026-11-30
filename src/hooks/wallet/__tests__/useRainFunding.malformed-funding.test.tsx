@@ -73,9 +73,12 @@ describe('useRainFunding over a malformed GET /rain/cards/funding', () => {
         expect(result.current.funding).toBeUndefined()
         expect(result.current.status).toBeUndefined()
         expect(result.current.needsGrant).toBeUndefined()
-        expect(captureMessage).toHaveBeenCalledWith('Card funding state has the wrong shape', {
-            level: 'warning',
-            extra: { route: '/rain/cards/funding', method: 'GET' },
-        })
+        expect(captureMessage).toHaveBeenCalledWith(
+            'API contract error',
+            expect.objectContaining({
+                level: 'warning',
+                extra: expect.objectContaining({ route: '/rain/cards/funding', method: 'GET' }),
+            })
+        )
     })
 })

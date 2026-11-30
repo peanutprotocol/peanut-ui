@@ -28,30 +28,47 @@ const BODY = {
 
 describe('parseDepositAccounts (Release 171 chaos test)', () => {
     it('accepts a deposit account list', () => {
-        expect(parseDepositAccounts(BODY)).toEqual(BODY)
+        expect(parseDepositAccounts(BODY)).toEqual({ ok: true, value: BODY })
     })
 
     it('accepts an API before claimable, unavailable and the account cap, and a provisioning account', () => {
         const body = { depositAccounts: [{ ...ACCOUNT, status: 'provisioning', instructions: undefined }] }
-        expect(parseDepositAccounts(body)).toEqual(body)
+        expect(parseDepositAccounts(body)).toEqual({ ok: true, value: body })
     })
 
     it.each([
-        ['an empty object', {}],
-        ['null', null],
-        ['an array', [ACCOUNT]],
-        ['accounts that are not a list', { ...BODY, depositAccounts: {} }],
-        ['an account with a numeric rail', { ...BODY, depositAccounts: [{ ...ACCOUNT, railId: 12345 }] }],
-        ['an account without matching', { ...BODY, depositAccounts: [{ ...ACCOUNT, matching: undefined }] }],
+        ['an empty object', {}, '/depositAccounts'],
+        ['null', null, ''],
+        ['an array', [ACCOUNT], ''],
+        ['accounts that are not a list', { ...BODY, depositAccounts: {} }, '/depositAccounts'],
+        [
+            'an account with a numeric rail',
+            { ...BODY, depositAccounts: [{ ...ACCOUNT, railId: 12345 }] },
+            '/depositAccounts/0/railId',
+        ],
+        [
+            'an account without matching',
+            { ...BODY, depositAccounts: [{ ...ACCOUNT, matching: undefined }] },
+            '/depositAccounts/0/matching',
+        ],
         [
             'instructions without payment rails',
             { ...BODY, depositAccounts: [{ ...ACCOUNT, instructions: { accountHolderName: 'Alice' } }] },
+            '/depositAccounts/0/instructions/paymentRails',
         ],
-        ['claimable that is not a list', { ...BODY, claimable: {} }],
-        ['a claimable corridor with a numeric currency', { ...BODY, claimable: [{ ...CLAIMABLE, currency: 1 }] }],
-        ['unavailable that is not a list', { ...BODY, unavailable: {} }],
-        ['an unavailable corridor without a reason', { ...BODY, unavailable: [{ railId: 'manteca.ar' }] }],
-    ])('rejects %s', (_, body) => {
-        expect(parseDepositAccounts(body)).toBeNull()
+        ['claimable that is not a list', { ...BODY, claimable: {} }, '/claimable'],
+        [
+            'a claimable corridor with a numeric currency',
+            { ...BODY, claimable: [{ ...CLAIMABLE, currency: 1 }] },
+            '/claimable/0/currency',
+        ],
+        ['unavailable that is not a list', { ...BODY, unavailable: {} }, '/unavailable'],
+        [
+            'an unavailable corridor without a reason',
+            { ...BODY, unavailable: [{ railId: 'manteca.ar' }] },
+            '/unavailable/0/reason',
+        ],
+    ])('rejects %s at %j', (_, body, pointer) => {
+        expect(parseDepositAccounts(body)).toEqual({ ok: false, pointer })
     })
 })

@@ -23,7 +23,7 @@ const withManagement = (management: Record<string, unknown>) => ({
 
 describe('parseRainCardFunding (Release 171 chaos test)', () => {
     it('accepts a funding state', () => {
-        expect(parseRainCardFunding(FUNDING)).toEqual(FUNDING)
+        expect(parseRainCardFunding(FUNDING)).toEqual({ ok: true, value: FUNDING })
     })
 
     it('accepts a migration, a stop and a reason', () => {
@@ -33,28 +33,36 @@ describe('parseRainCardFunding (Release 171 chaos test)', () => {
             migration: { invalidateNonceFloor: 5, uninstall: [{ validationId: '0x02ab', deinitData: '0x1234' }] },
             stop: { cause: 'card_locked', state: 'confirmed' },
         })
-        expect(parseRainCardFunding(body)).toEqual(body)
+        expect(parseRainCardFunding(body)).toEqual({ ok: true, value: body })
     })
 
     it('accepts a management without migration and stop', () => {
         const body = { ...FUNDING, management: { status: 'ready', reason: null } }
-        expect(parseRainCardFunding(body)).toEqual(body)
+        expect(parseRainCardFunding(body)).toEqual({ ok: true, value: body })
     })
 
     it.each([
-        ['an empty object', {}],
-        ['null', null],
-        ['an array', [FUNDING]],
-        ['a body without management', { ...FUNDING, management: undefined }],
-        ['a status this build does not know', withManagement({ status: 'granted' })],
-        ['a numeric status', withManagement({ status: 12345 })],
-        ['a numeric reason', withManagement({ reason: 12345 })],
-        ['a migration without an uninstall list', withManagement({ migration: { invalidateNonceFloor: 5 } })],
-        ['a stop that is not an object', withManagement({ stop: 'paused' })],
-        ['a body without permission', { ...FUNDING, permission: undefined }],
-        ['a numeric ceiling', { ...FUNDING, permission: { ...FUNDING.permission, ceiling: 300 } }],
-        ['a numeric wallet address', { ...FUNDING, walletAddress: 12345 }],
-    ])('rejects %s', (_, body) => {
-        expect(parseRainCardFunding(body)).toBeNull()
+        ['an empty object', {}, '/allowance'],
+        ['null', null, ''],
+        ['an array', [FUNDING], ''],
+        ['a body without management', { ...FUNDING, management: undefined }, '/management'],
+        ['a status this build does not know', withManagement({ status: 'granted' }), '/management/status'],
+        ['a numeric status', withManagement({ status: 12345 }), '/management/status'],
+        ['a numeric reason', withManagement({ reason: 12345 }), '/management/reason'],
+        [
+            'a migration without an uninstall list',
+            withManagement({ migration: { invalidateNonceFloor: 5 } }),
+            '/management/migration/uninstall',
+        ],
+        ['a stop that is not an object', withManagement({ stop: 'paused' }), '/management/stop'],
+        ['a body without permission', { ...FUNDING, permission: undefined }, '/permission'],
+        [
+            'a numeric ceiling',
+            { ...FUNDING, permission: { ...FUNDING.permission, ceiling: 300 } },
+            '/permission/ceiling',
+        ],
+        ['a numeric wallet address', { ...FUNDING, walletAddress: 12345 }, '/walletAddress'],
+    ])('rejects %s at %j', (_, body, pointer) => {
+        expect(parseRainCardFunding(body)).toEqual({ ok: false, pointer })
     })
 })

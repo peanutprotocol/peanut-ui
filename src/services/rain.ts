@@ -25,7 +25,8 @@ import type { paths } from '@/types/api.generated'
 import type { RailStatus, RainCardStatus } from '@/constants/api-enums.generated'
 import { parseRainCardFunding } from './rain-card-funding'
 import { parseRainCardOverview } from './rain-card-overview'
-import { reportMalformedResponse } from '@/utils/malformed-response'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { pointerFragment } from '@/utils/json-shape'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -686,11 +687,11 @@ export const rainApi = {
     getOverview: async (): Promise<RainCardOverview> => {
         // a failed read: the card screens show their load error, the balance keeps the card out of the sum
         const overview = parseRainCardOverview(await rainRequest<unknown>({ method: 'GET', path: '/rain/cards' }))
-        if (!overview) {
-            reportMalformedResponse('Card overview', '/rain/cards', 'GET')
+        if (!overview.ok) {
+            reportApiContractError('/rain/cards', 'GET', pointerFragment(overview.pointer), 200)
             throw new Error('The card overview has the wrong shape.')
         }
-        return overview
+        return overview.value
     },
 
     resumeVerification: async (
@@ -739,11 +740,11 @@ export const rainApi = {
         const funding = parseRainCardFunding(
             await rainRequest<unknown>({ method: 'GET', path: '/rain/cards/funding', noStore: true })
         )
-        if (!funding) {
-            reportMalformedResponse('Card funding state', '/rain/cards/funding', 'GET')
+        if (!funding.ok) {
+            reportApiContractError('/rain/cards/funding', 'GET', pointerFragment(funding.pointer), 200)
             throw new Error('The card funding state has the wrong shape.')
         }
-        return funding
+        return funding.value
     },
 
     /**
