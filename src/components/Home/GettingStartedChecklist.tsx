@@ -240,14 +240,15 @@ const GettingStartedChecklist = ({
                 done: firstPaymentDone,
                 onTap: tap('first-payment', () => {
                     // a QR cannot be paid with nothing in: the scanner was a dead end for 243 people
-                    // (Release 171 replays, pattern 1), so money comes first; the card's own flow funds it.
-                    // Before the ID check every Add money way says to verify first, so the check comes first.
-                    if (noMoney && route !== 'card') {
-                        if (verify === 'done' || verify === 'failed') openAddMoney()
-                        else openIdCheck()
-                    } else if (route === 'card_qr') setIsChooserOpen(true)
-                    else if (route === 'card') router.push('/card')
-                    else setIsQRScannerOpen(true)
+                    // (Release 171 replays, pattern 1), so money comes first. The card's own flow funds its
+                    // $10 in place, so with nothing in, a user the card is open to goes to the card
+                    // (Release 171 review round 2). Before the ID check every Add money way says to verify
+                    // first, so the check comes first.
+                    if (route === 'card' || (route === 'card_qr' && noMoney)) router.push('/card')
+                    else if (route === 'card_qr') setIsChooserOpen(true)
+                    else if (!noMoney) setIsQRScannerOpen(true)
+                    else if (verify === 'done' || verify === 'failed') openAddMoney()
+                    else openIdCheck()
                 }),
             })
         }
