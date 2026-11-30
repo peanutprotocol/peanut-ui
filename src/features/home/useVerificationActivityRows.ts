@@ -39,15 +39,17 @@ export function useVerificationActivityRows(ownHistory: boolean): ActivityStatus
         staleTime: 5 * 60 * 1000,
     })
     const accounts = deposit.data?.accounts
-    return useMemo(
-        () =>
-            afterOnboarding && !deposit.isLoading
-                ? activityStatusRows({
-                      report: capabilities.features ?? UNKNOWN_REPORT,
-                      identityVerified: isVerified,
-                      held: heldStatuses(accounts),
-                  })
-                : [],
-        [afterOnboarding, deposit.isLoading, accounts, capabilities.features, isVerified]
-    )
+    // A failed read, retries included, reads as no held account: the report decides, as before the read.
+    // While the read loads, an account row waits, so a working account never shows a wait for a moment;
+    // the card row needs no account read and never waits.
+    const accountsKnown = !deposit.isLoading || deposit.failureCount > 0
+    return useMemo(() => {
+        if (!afterOnboarding) return []
+        const rows = activityStatusRows({
+            report: capabilities.features ?? UNKNOWN_REPORT,
+            identityVerified: isVerified,
+            held: heldStatuses(accounts),
+        })
+        return accountsKnown ? rows : rows.filter((row) => row.kind === 'card')
+    }, [afterOnboarding, accountsKnown, accounts, capabilities.features, isVerified])
 }
