@@ -580,6 +580,12 @@ export function DrawerCryptoDepositView({
                             })}
                         </p>
                     )}
+                    {/* one deposit above the network maximum is not bridged whole: name the cap, as /add-money/crypto does */}
+                    {ask.askUsd > data.maxDepositLimitUsd && (
+                        <p className="text-body-s text-foreground-secondary" data-testid="card-add-money-max">
+                            {tCrypto('maxDepositForLabel', { network: familyLabel })}: {usd(data.maxDepositLimitUsd)}
+                        </p>
+                    )}
                     <p className="text-body-s text-foreground-secondary">{tCrypto('sendExtraForFees')}</p>
                 </div>
             )}
