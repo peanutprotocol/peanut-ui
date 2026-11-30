@@ -476,3 +476,49 @@ describe('the address step drawer', () => {
         expect(capture).toHaveBeenCalledWith('deposit_account_address_step_approved', { corridor: CORRIDOR })
     })
 })
+
+// TASK-25514: "Verify identity first" for a user whose ID check is under way continues it or waits on it.
+describe('the verify gate by where the ID check stands', () => {
+    const verify = { gate: { kind: 'needs-identity' } as GateState }
+
+    it('never started: asks to verify, and the button starts the check', () => {
+        const props = { ...flowProps(verify), idCheck: 'start' as const }
+        renderFlow(props)
+        expect(screen.getByRole('heading', { name: GATE.verifyTitle })).toBeInTheDocument()
+        const button = screen.getByTestId('corridor-gate-verify')
+        expect(button).toHaveTextContent(GATE.verifyCta)
+        tapGateButton(button)
+        expect(props.onResolveGate).toHaveBeenCalledWith({ kind: 'needs-identity' }, CORRIDOR)
+    })
+
+    it('started, scan not sent: one Continue button that resumes the check', () => {
+        const props = { ...flowProps(verify), idCheck: 'resume' as const }
+        renderFlow(props)
+        const button = screen.getByTestId('corridor-gate-resume-id')
+        expect(button).toHaveTextContent(messages.common.continue)
+        expect(within(drawer()).queryByRole('button', { name: GATE.verifyCta })).not.toBeInTheDocument()
+        tapGateButton(button)
+        expect(props.onResolveGate).toHaveBeenCalledWith({ kind: 'needs-identity' }, CORRIDOR)
+    })
+
+    it('sent and in review: says so, and the one button only closes', () => {
+        const props = { ...flowProps(verify), idCheck: 'wait' as const }
+        const { onUrlUpdate } = renderFlow(props)
+        expect(
+            screen.getByRole('heading', { name: messages.home.gettingStarted.documentsInReview })
+        ).toBeInTheDocument()
+        expect(drawer()).toHaveTextContent(messages.kyc.processingStatusValue)
+        expect(drawer()).not.toHaveTextContent(GATE.verifyTitle)
+        const button = screen.getByTestId('corridor-gate-id-in-review')
+        expect(button).toHaveTextContent(messages.common.gotIt)
+        fireEvent.click(button)
+        expect(props.onResolveGate).not.toHaveBeenCalled()
+        return expectBackOnList(onUrlUpdate)
+    })
+
+    it('leaves a verified user’s other gates alone', () => {
+        const props = { ...flowProps({ gate: { kind: 'pending' }, withTerms: false }), idCheck: 'resume' as const }
+        renderFlow(props)
+        expect(screen.queryByTestId('corridor-gate-resume-id')).not.toBeInTheDocument()
+    })
+})

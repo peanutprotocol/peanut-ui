@@ -5,10 +5,12 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useTranslations } from 'next-intl'
+import type { IdCheckGate } from '../idCheckStage'
 
 /**
  * What a user taps before the ID check (spec 5.2): it opens after the check. After a final refusal
- * of the documents nothing opens, and support is the one step.
+ * of the documents nothing opens, and support is the one step. Its one button starts the ID check, or
+ * continues one left part way; while the sent check is in review it says so (TASK-25514).
  */
 export function AfterIdCheckDrawer({
     open,
@@ -16,15 +18,33 @@ export function AfterIdCheckDrawer({
     title,
     documentsRefused,
     onContactSupport,
+    idCheck,
+    onIdCheck,
 }: {
     open: boolean
     onClose: () => void
     title: string
     documentsRefused: boolean
     onContactSupport: () => void
+    /** where the ID check stands; null keeps "Got it" alone */
+    idCheck: IdCheckGate | null
+    /** starts the ID check, or continues it at its step */
+    onIdCheck: () => void
 }) {
     const t = useTranslations('verification.drawers')
+    const tRoot = useTranslations()
     const tCommon = useTranslations('common')
+    const description = documentsRefused
+        ? t('afterIdRefused')
+        : idCheck === 'wait'
+          ? tRoot('verification.screen.inReview')
+          : t('afterIdCheck')
+    const idCheckLabel =
+        idCheck === 'start'
+            ? tRoot('home.gettingStarted.verifyIdentity')
+            : idCheck === 'resume'
+              ? tCommon('continue')
+              : null
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent accessibleTitle={title} className="py-4">
@@ -33,14 +53,19 @@ export function AfterIdCheckDrawer({
                     data-testid="verification-after-id-drawer"
                 >
                     <IconBubble icon="user-id" color="yellow" />
-                    <TitleBlock
-                        align="center"
-                        title={title}
-                        description={documentsRefused ? t('afterIdRefused') : t('afterIdCheck')}
-                    />
+                    <TitleBlock align="center" title={title} description={description} />
                     {documentsRefused ? (
                         <Button variant="primary" className="w-full" onClick={onContactSupport}>
                             {tCommon('contactSupport')}
+                        </Button>
+                    ) : idCheckLabel ? (
+                        <Button
+                            variant="primary"
+                            className="w-full"
+                            onClick={onIdCheck}
+                            data-testid={`verification-after-id-${idCheck}`}
+                        >
+                            {idCheckLabel}
                         </Button>
                     ) : (
                         <Button variant="primary" className="w-full" onClick={onClose}>
