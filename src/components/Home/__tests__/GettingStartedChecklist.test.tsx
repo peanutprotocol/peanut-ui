@@ -102,10 +102,16 @@ jest.mock('@/components/Kyc/KycStatusDrawer', () => ({
     KycStatusDrawer: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div>identity-status-drawer</div> : null),
 }))
 
-// the chooser is its own component; here it is a marker that says whether it is open
+// the chooser is its own component; here it is a marker that says whether it is open, with its Scan QR button
 jest.mock('@/components/Home/FirstPaymentChooser', () => ({
     __esModule: true,
-    default: ({ open }: { open: boolean }) => (open ? <div>first-payment-chooser</div> : null),
+    default: ({ open, onScanQr }: { open: boolean; onScanQr: () => void }) =>
+        open ? (
+            <div>
+                first-payment-chooser
+                <button onClick={onScanQr}>chooser-scan-qr</button>
+            </div>
+        ) : null,
 }))
 
 describe('GettingStartedChecklist', () => {
@@ -231,6 +237,44 @@ describe('GettingStartedChecklist', () => {
             fireEvent.click(screen.getByText('First payment'))
             expect(screen.getByText('first-payment-chooser')).toBeInTheDocument()
         })
+
+        it("the chooser's Scan QR, with money in: the scanner", () => {
+            render({ firstPaymentRoute: 'card_qr', verify: 'done' })
+            fireEvent.click(screen.getByText('First payment'))
+            fireEvent.click(screen.getByText('chooser-scan-qr'))
+            expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
+            expect(mockPush).not.toHaveBeenCalled()
+        })
+
+        // Release 171 review round 2: the chooser's Scan QR opened the scanner at $0, the replays' largest drop-off
+        it.each([
+            ['done', () => expect(mockPush).toHaveBeenCalledWith('/add-money')],
+            ['todo', () => expect(mockStartIdentityCheck).toHaveBeenCalledTimes(1)],
+        ] as const)(
+            "the chooser's Scan QR once the balance settles at $0, ID check %s: money first, as the row does",
+            (verify, expectMoneyFirst) => {
+                // the chooser opened while the balance was still loading
+                mockWallet = { spendableBalance: undefined, isSpendableBalanceSettled: false }
+                const onboarding = { ...NEW_USER, firstPaymentRoute: 'card_qr' as const, verify }
+                const tree = () => (
+                    <NuqsTestingAdapter>
+                        <GettingStartedChecklist
+                            onboarding={onboarding}
+                            verification={verificationOf(onboarding)}
+                            onAccountStep={mockAccountStep}
+                            onStartIdentityCheck={mockStartIdentityCheck}
+                        />
+                    </NuqsTestingAdapter>
+                )
+                const view = rtlRender(tree(), { wrapper: IntlWrapper })
+                fireEvent.click(screen.getByText('First payment'))
+                mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+                view.rerender(tree())
+                fireEvent.click(screen.getByText('chooser-scan-qr'))
+                expectMoneyFirst()
+                expect(mockSetIsQRScannerOpen).not.toHaveBeenCalled()
+            }
+        )
 
         it('qr: QR copy, the tap opens the scanner', () => {
             render({ firstPaymentRoute: 'qr' })

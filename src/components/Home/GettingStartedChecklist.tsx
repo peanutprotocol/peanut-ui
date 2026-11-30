@@ -147,7 +147,8 @@ const GettingStartedChecklist = ({
     const { verify, addMoneyDone, firstPaymentDone, firstPaymentRoute } = onboarding
     const { idRow, addMoney, cardWord } = verification
 
-    const items: ChecklistItem[] = useMemo(() => {
+    // the rows, and the QR payment the chooser shares with the payment row
+    const { items, payByQr } = useMemo(() => {
         const tap = (id: ChecklistItemId, action: () => void) => () => {
             posthog.capture(ANALYTICS_EVENTS.HOME_CHECKLIST_ITEM_CLICKED, { item: id })
             action()
@@ -172,6 +173,14 @@ const GettingStartedChecklist = ({
             addMoney.kind === 'account' && accountNeedsAction
                 ? onAccountStep(addMoney.account.currency)
                 : router.push('/add-money')
+        // a QR cannot be paid with nothing in: the scanner was a dead end for 243 people (Release 171
+        // replays, pattern 1), so money comes first. Before the ID check every Add money way says to verify
+        // first, so the check comes first. A balance loading or refreshing keeps the scanner.
+        const payByQr = () => {
+            if (!noMoney) setIsQRScannerOpen(true)
+            else if (verify === 'done' || verify === 'failed') openAddMoney()
+            else openIdCheck()
+        }
         const rows: ChecklistItem[] = [
             {
                 id: 'create-account',
@@ -239,20 +248,15 @@ const GettingStartedChecklist = ({
                     : t((onboarding.cardHeld ? FIRST_PAYMENT_HELD_CARD_NOTE_KEY : FIRST_PAYMENT_NOTE_KEY)[route]),
                 done: firstPaymentDone,
                 onTap: tap('first-payment', () => {
-                    // a QR cannot be paid with nothing in: the scanner was a dead end for 243 people
-                    // (Release 171 replays, pattern 1), so money comes first. The card's own flow funds its
-                    // $10 in place, so with nothing in, a user the card is open to goes to the card
-                    // (Release 171 review round 2). Before the ID check every Add money way says to verify
-                    // first, so the check comes first.
+                    // The card's own flow funds its $10 in place, so with nothing in, a user the card is
+                    // open to goes to the card (Release 171 review round 2).
                     if (route === 'card' || (route === 'card_qr' && noMoney)) router.push('/card')
                     else if (route === 'card_qr') setIsChooserOpen(true)
-                    else if (!noMoney) setIsQRScannerOpen(true)
-                    else if (verify === 'done' || verify === 'failed') openAddMoney()
-                    else openIdCheck()
+                    else payByQr()
                 }),
             })
         }
-        return rows
+        return { items: rows, payByQr }
     }, [
         onboarding.cardHeld,
         addMoney,
@@ -362,7 +366,7 @@ const GettingStartedChecklist = ({
                 />
             )}
             {firstPaymentRoute === 'card_qr' && (
-                <FirstPaymentChooser open={isChooserOpen} onClose={() => setIsChooserOpen(false)} />
+                <FirstPaymentChooser open={isChooserOpen} onClose={() => setIsChooserOpen(false)} onScanQr={payByQr} />
             )}
         </Section>
     )
