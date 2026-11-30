@@ -3010,6 +3010,262 @@ const SEND_LINK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
     ),
 }
 
+/**
+ * TASK-25467: the same drawer on QR pay. A Pix code fixing R$55 ($10 at 5.5) with $3.20 spendable: the
+ * gap aims at the USD plus 1% ($10.10), so the button reads "Add $6.90". Funding never pays: the
+ * price is read again and Pay waits for a tap.
+ */
+const QR_ADD_MONEY_USER = {
+    ...CARD_US_USER,
+    capabilities: { ...CARD_US_USER.capabilities, routes: [PIX_PAY_READY_ROUTE] },
+}
+const QR_ADD_MONEY_LOCK = {
+    'POST /manteca/qr-payment/init': {
+        code: 'FIXTURE_QR_LOCK',
+        type: 'PIX',
+        paymentRecipientName: 'PADARIA CENTRAL',
+        paymentAsset: 'BRL',
+        paymentAssetAmount: '55',
+        paymentAgainst: 'USDC',
+        paymentAgainstAmount: '10',
+        paymentPrice: '5.5',
+    },
+}
+const qrAddMoney = (
+    about: string,
+    depositAccounts: Record<string, unknown>,
+    extra: Partial<Fixture> = {}
+): Fixture => ({
+    ...cardAddMoney(about, QR_ADD_MONEY_USER, depositAccounts, {
+        ...extra,
+        responses: { ...QR_ADD_MONEY_LOCK, ...extra.responses },
+    }),
+    route: PIX_QR_ROUTE,
+})
+const qrView = (id: string, name: string, clickTestIds: string[], expectSelector: string) => ({
+    id,
+    name,
+    flow: 'QR pay',
+    route: PIX_QR_ROUTE,
+    clickTestIds,
+    expectSelector,
+})
+
+const QR_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'qr-pay-add-money': qrAddMoney(
+        'Pay a R$55 ($10) Pix code with $3.20 spendable: the error stays and the button reads "Add $6.90" (the $10 plus 1%); it opens the add-money drawer on this payment.',
+        {},
+        {
+            capture: { expectSelector: '[data-testid="qr-pay-add-money"]' },
+            views: [
+                qrView(
+                    'qr-pay-add-money-methods',
+                    'QR pay: the drawer lists the ready bank way and crypto',
+                    ['qr-pay-add-money'],
+                    '[data-testid="add-money-method-crypto"]'
+                ),
+            ],
+        }
+    ),
+    'qr-pay-add-money-bank-sent': qrAddMoney(
+        'Pay a R$55 Pix code with $3.20 spendable: after "I\'ve sent the transfer" from the held USD account, the error and Add $6.90 give way to the transfer on its way, Add money another way, and Pay waiting off.',
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                qrView(
+                    'qr-pay-add-money-bank-sent-view',
+                    'QR pay: the bank transfer on its way, back on the payment',
+                    ['qr-pay-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    '[data-testid="qr-pay-add-money-bank-sent"]'
+                ),
+            ],
+        }
+    ),
+    'qr-pay-add-money-funded': qrAddMoney(
+        'Pay a R$55 Pix code with $3.20 spendable: tap Add $6.90, Crypto, EVM; a $10 deposit lands, the drawer closes and Pay turns on, not paid (wait ~15 s).',
+        {},
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
+/**
+ * TASK-25467: the same drawer on Pay a request. An open-amount request from alice, $10 typed (it rides
+ * in ?amount=, so the drawer's way back keeps it) with $3.20 spendable: "Add $6.80".
+ */
+const REQUEST_PAY_CHARGE = 'fixture-request-add-money'
+const REQUEST_PAY_ADD_MONEY_ROUTE = `/pay-request?chargeId=${REQUEST_PAY_CHARGE}&amount=10`
+const requestPayAddMoney = (
+    ...[about, user, depositAccounts, extra = {}]: Parameters<typeof sendAddMoney>
+): Fixture => ({
+    ...sendAddMoney(about, user, depositAccounts, {
+        ...extra,
+        responses: {
+            [`GET /request-charges/${REQUEST_PAY_CHARGE}`]: {
+                uuid: REQUEST_PAY_CHARGE,
+                transactionType: 'REQUEST',
+                tokenAmount: null,
+                currencyAmount: null,
+                openAmount: true,
+                requestLink: {
+                    recipientAddress: '0x00000000000000000000000000000000000a11ce',
+                    recipientAccount: {
+                        userId: 'demo-alice',
+                        identifier: '0x00000000000000000000000000000000000a11ce',
+                        user: { username: 'alice' },
+                    },
+                },
+            },
+            ...extra.responses,
+        },
+    }),
+    route: REQUEST_PAY_ADD_MONEY_ROUTE,
+})
+const requestPayView = (id: string, name: string, clickTestIds: string[], expectTestId: string) => ({
+    ...sendView(id, name, clickTestIds, expectTestId, REQUEST_PAY_ADD_MONEY_ROUTE),
+    flow: 'Pay a request',
+})
+
+const REQUEST_PAY_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'request-pay-add-money': requestPayAddMoney(
+        'Pay $10 to a request from alice with $3.20 spendable: the error stays and the button reads "Add $6.80"; it opens the add-money drawer on this request.',
+        CARD_US_USER,
+        {},
+        {
+            capture: { expectSelector: '[data-testid="request-pay-add-money"]' },
+            views: [
+                requestPayView(
+                    'request-pay-add-money-methods',
+                    'Pay a request: the drawer lists the ready bank way and crypto',
+                    ['request-pay-add-money'],
+                    'add-money-method-crypto'
+                ),
+            ],
+        }
+    ),
+    'request-pay-add-money-bank-details': requestPayAddMoney(
+        'Pay $10 to a request with $3.20 spendable: a held USD account (ACH) next to crypto; tap it for its details in the drawer.',
+        CARD_US_USER,
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                requestPayView(
+                    'request-pay-add-money-bank-details-view',
+                    "Pay a request: the held account's details in the drawer",
+                    ['request-pay-add-money', 'card-add-money-rail-ach_us'],
+                    'card-add-money-bank-details'
+                ),
+            ],
+        }
+    ),
+    'request-pay-add-money-bank-sent': requestPayAddMoney(
+        'Pay $10 to a request with $3.20 spendable: after "I\'ve sent the transfer", the error and Add $6.80 give way to the $6.80 transfer on its way, Add money another way, and Pay waiting off.',
+        CARD_US_USER,
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                {
+                    id: 'request-pay-add-money-bank-sent-view',
+                    name: 'Pay a request: the bank transfer on its way, back on the request',
+                    flow: 'Pay a request',
+                    route: REQUEST_PAY_ADD_MONEY_ROUTE,
+                    clickTestIds: ['request-pay-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    expectSelector: '[data-testid="request-pay-add-money-bank-sent"]',
+                },
+            ],
+        }
+    ),
+    'request-pay-add-money-funded': requestPayAddMoney(
+        'Pay $10 to a request with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Pay turns on, unpaid (wait ~15 s).',
+        CARD_US_USER,
+        {},
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
+/**
+ * TASK-25467: the same drawer on Contribute to a pot. $10 into ana's $30 dollar pot with $3.20 spendable,
+ * so the button reads "Add $6.80"; it and the pot's Bank row open the drawer on the choice of methods.
+ */
+const POT_ADD_MONEY_ROUTE = '/pay-request?id=demo-request&amount=10'
+const POT_ADD_MONEY_RESPONSES = {
+    'GET /requests/demo-request': {
+        ...PAYER_POT_REQUEST,
+        tokenAmount: '30',
+        currency: 'USD',
+        requestedAmount: '30',
+        charges: [],
+        totalCollectedAmount: 0,
+    },
+    'GET /requests/demo-request/pay-amounts': {
+        requestCurrency: 'USD',
+        requestAmount: '30.00',
+        remainingAmount: '30.00',
+        rails: [{ kind: 'peanut_balance', payerAmount: { ...REQUEST_PAY_USD, amount: '30.00' } }],
+    },
+}
+const potAddMoney = (
+    about: string,
+    depositAccounts: Record<string, unknown>,
+    extra: Partial<Fixture> = {}
+): Fixture => ({
+    ...cardAddMoney(about, CARD_US_USER, depositAccounts, {
+        ...extra,
+        responses: { ...POT_ADD_MONEY_RESPONSES, ...extra.responses },
+    }),
+    route: POT_ADD_MONEY_ROUTE,
+})
+const potView = (id: string, name: string, clickTestIds: string[], expectSelector: string) => ({
+    id,
+    name,
+    flow: 'Contribute to a pot',
+    route: POT_ADD_MONEY_ROUTE,
+    clickTestIds,
+    expectSelector,
+})
+
+const POT_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'pot-add-money': potAddMoney(
+        'Contribute $10 to a pot with $3.20 spendable: the error stays and the button reads "Add $6.80"; it opens the add-money drawer on this pot.',
+        {},
+        {
+            capture: { expectSelector: '[data-testid="pot-add-money"]' },
+            views: [
+                potView(
+                    'pot-add-money-methods',
+                    'Pot: the drawer lists the ready bank way and crypto',
+                    ['pot-add-money'],
+                    `${OPEN_DRAWER} [data-testid="add-money-method-crypto"]`
+                ),
+                potView(
+                    'pot-add-money-bank-row',
+                    "Pot: the pot's Bank row opens the same drawer",
+                    ['pot-method-bank'],
+                    `${OPEN_DRAWER} [data-testid="add-money-method-crypto"]`
+                ),
+            ],
+        }
+    ),
+    'pot-add-money-bank-sent': potAddMoney(
+        'Contribute $10 to a pot with $3.20 spendable: after "I\'ve sent the transfer" from the held USD account, the drawer closes; the error and Add $6.80 give way to the $6.80 transfer on its way, Add money another way, and Send waiting off.',
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                potView(
+                    'pot-add-money-bank-sent-view',
+                    'Pot: the bank transfer on its way, back on the pot',
+                    ['pot-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    '[data-testid="pot-add-money-bank-sent"]'
+                ),
+            ],
+        }
+    ),
+    'pot-add-money-funded': potAddMoney(
+        'Contribute $10 to a pot with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Send turns on, unsent (wait ~15 s).',
+        {},
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
 /*
  * Withdraw short by $6.80 (TASK-25467): the amount step after a bank method, and crypto withdraw.
  * The step's flow memory (method and account, or the destination) rides the session draft that
@@ -3129,10 +3385,13 @@ const WITHDRAW_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
 }
 
 export const FIXTURES: Record<string, Fixture> = {
+    ...WITHDRAW_ADD_MONEY_FIXTURES,
+    ...QR_ADD_MONEY_FIXTURES,
     ...SETUP_REDESIGN_FIXTURES,
     ...SEND_ADD_MONEY_FIXTURES,
     ...SEND_LINK_ADD_MONEY_FIXTURES,
-    ...WITHDRAW_ADD_MONEY_FIXTURES,
+    ...REQUEST_PAY_ADD_MONEY_FIXTURES,
+    ...POT_ADD_MONEY_FIXTURES,
     'setup-signup-reserved': {
         capture: {
             actions: [

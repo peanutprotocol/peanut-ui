@@ -14,6 +14,9 @@ export type VerifySource =
     | 'send_link'
     | 'withdraw'
     | 'withdraw_crypto'
+    | 'qr_pay'
+    | 'request_pay'
+    | 'pot'
     | 'direct'
 
 /** set by the caller just before it opens /verify; Verify start takes it when it shows */

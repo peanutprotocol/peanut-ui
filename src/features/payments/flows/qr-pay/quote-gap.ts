@@ -48,3 +48,11 @@ export function usdShortfall(requiredUsdc: bigint, balanceUsdc: bigint): string 
     const cents = (requiredUsdc - balanceUsdc + unitsPerCent - 1n) / unitsPerCent
     return formatAmountNumber(formatUnits(cents, 2))
 }
+
+/**
+ * What "Add $X" aims for on a local-currency payment (TASK-25467, Kush 2026-11-27): the USD estimate
+ * with fees plus 1%, up to the cent, so a price that moves a little before Pay is still covered.
+ */
+export function addMoneyTargetUsd(usdAmount: string): number {
+    return Math.ceil(Math.round(Number(usdAmount) * 1.01 * 1e6) / 1e4) / 100
+}

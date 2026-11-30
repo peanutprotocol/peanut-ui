@@ -15,7 +15,7 @@
 
 import { isPositiveFiniteAmount } from '@/lib/validation/amount'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { type Address } from 'viem'
+import { formatUnits, type Address } from 'viem'
 import { useContributePotFlowContext } from './ContributePotFlowContext'
 import { useChargeManager } from '@/features/payments/shared/hooks/useChargeManager'
 import { usePendingChargeSend } from '@/features/payments/shared/hooks/usePendingChargeSend'
@@ -82,8 +82,20 @@ export function useContributePotFlow() {
         formattedSpendableBalance,
         spendableBalanceDecimal,
         hasSufficientSpendableBalance: hasSufficientBalance,
+        availableSpendableBalance,
         isSpendableBalanceReady,
+        isSpendableBalanceSettled,
     } = useWallet()
+
+    // the live spendable total the gate runs on, in dollars; undefined until both terms read, so a
+    // cached display balance never reads as funded (TASK-25467, as Send)
+    const liveSpendableUsd = useMemo(
+        () =>
+            isSpendableBalanceReady && availableSpendableBalance !== undefined
+                ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
+                : undefined,
+        [isSpendableBalanceReady, availableSpendableBalance]
+    )
 
     const readCharge = useCallback(
         async ({ chargeId }: PendingChargeSend) => {
@@ -306,6 +318,8 @@ export function useContributePotFlow() {
 
                 pendingSend.clear()
                 setPayment(paymentResult)
+                // the receipt reads usdAmount; the URL drops the paid amount so a return never offers it again
+                setAmount('')
                 setIsSuccess(true)
                 setCurrentView('STATUS')
                 setIsLoading(false)
@@ -317,6 +331,7 @@ export function useContributePotFlow() {
                 // that moved: recovery answers it, and paying stays off meanwhile.
                 if (pendingSend.mayHaveSent(err)) {
                     const outcome = await pendingSend.recover()
+                    if (outcome === 'completed') setAmount('')
                     if (outcome !== 'cancelled') void refetchRequestPot()
                     setIsLoading(false)
                     return { success: outcome === 'completed' }
@@ -358,6 +373,7 @@ export function useContributePotFlow() {
             pendingSend,
             recordPayment,
             refetchRequestPot,
+            setAmount,
             setCharge,
             setTxHash,
             setPayment,
@@ -418,6 +434,9 @@ export function useContributePotFlow() {
                 return
             }
             shortDeposit = booked !== null && isPartialContribution(booked)
+            // paid in full: the URL drops the amount, so a refresh never offers it again. A short or
+            // unconfirmed deposit keeps it.
+            if (outcome === 'completed' && !shortDeposit) setAmount('')
         }
         void refetchRequestPot()
         setIsExternalWalletPayment(true)
@@ -433,6 +452,7 @@ export function useContributePotFlow() {
         refetchRequestPot,
         setIsExternalWalletPayment,
         setCurrentView,
+        setAmount,
     ])
 
     return {
@@ -465,6 +485,10 @@ export function useContributePotFlow() {
         canProceed,
         hasSufficientBalance: hasEnoughBalance,
         isInsufficientBalance,
+        // the one balance answer this screen and its action list read (TASK-25467: they used to disagree)
+        isBalancePending: isLoggedIn && !isSpendableBalanceReady,
+        liveSpendableUsd,
+        isSpendableBalanceSettled,
         isLoggedIn,
         isConnected,
         walletAddress,

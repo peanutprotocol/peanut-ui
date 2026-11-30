@@ -1,6 +1,8 @@
 'use client'
 
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { useQueryStates } from 'nuqs'
+import { parseAsAmount } from '@/utils/amount-param'
 import type { QrPayment, QrPaymentLock } from '@/services/manteca'
 import type { ReceivedLock } from '@/utils/price-lock.utils'
 import { useQrPayFlowController, type QrPayFlowSurface } from './useQrPayFlow'
@@ -32,7 +34,9 @@ export function QrPayFlowProvider({
     const [paymentLock, setPaymentLock] = useState<ReceivedLock<QrPaymentLock> | null>(null)
     const [qrPayment, setQrPayment] = useState<QrPayment | null>(null)
     const [amount, setAmount] = useState<string | undefined>(undefined)
-    const [currencyAmount, setCurrencyAmount] = useState<string | undefined>(undefined)
+    // a typed amount comes back in the URL from a bank page or /verify opened to add money (TASK-25467)
+    const [{ amount: returnedAmount }] = useQueryStates({ amount: parseAsAmount })
+    const [currencyAmount, setCurrencyAmount] = useState<string | undefined>(returnedAmount ?? undefined)
     const [currency, setCurrency] = useState<QrPayCurrency | undefined>(undefined)
     const [showOrderNotReadyModal, setShowOrderNotReadyModal] = useState(false)
     const [waitingForMerchantAmount, setWaitingForMerchantAmount] = useState(false)

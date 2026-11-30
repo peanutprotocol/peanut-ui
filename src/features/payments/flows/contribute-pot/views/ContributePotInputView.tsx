@@ -29,6 +29,7 @@ import { useTranslations } from 'next-intl'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { formatBankAmount } from '@/utils/currency'
 import { formatTokenAmount } from '@/utils/general.utils'
+import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 
 export function ContributePotInputView() {
     const onBack = useSafeBack('/')
@@ -46,6 +47,9 @@ export function ContributePotInputView() {
         canProceed,
         hasSufficientBalance,
         isInsufficientBalance,
+        isBalancePending,
+        liveSpendableUsd,
+        isSpendableBalanceSettled,
         isLoggedIn,
         isLoading,
         totalAmount,
@@ -71,6 +75,16 @@ export function ContributePotInputView() {
     useEffect(() => {
         if (suggestedAmountText) setLastSuggestedAmount(suggestedAmountText)
     }, [suggestedAmountText, setLastSuggestedAmount])
+
+    // a short balance adds the gap in place (TASK-25467): the drawer comes back to this pot, amount in the URL
+    const addMoney = useAddMoneyAction({
+        place: 'pot',
+        targetUsd: parseFloat(amount) || 0,
+        spendableUsd: liveSpendableUsd,
+        balanceSettled: isSpendableBalanceSettled,
+        step: `${request?.uuid ?? ''}:${amount}`,
+        urlState: { amount },
+    })
 
     // handle submit - directly execute contribution
     const handlePayWithPeanut = () => {
@@ -159,7 +173,9 @@ export function ContributePotInputView() {
                         defaultSliderValue={sliderDefaults.percentage}
                         defaultSliderSuggestedAmount={sliderDefaults.suggestedAmount}
                     />
-                    {isInsufficientBalance && <FieldError>{t('errors.insufficientRequest')}</FieldError>}
+                    {isInsufficientBalance && !addMoney.bankSent && (
+                        <FieldError>{t('errors.insufficientRequest')}</FieldError>
+                    )}
                 </div>
 
                 {/* error display */}
@@ -181,11 +197,14 @@ export function ContributePotInputView() {
                     remainingUsd={totalAmount > 0 ? remainingAmount : undefined}
                     requestTokenSymbol={request?.tokenSymbol}
                     requestCurrency={request?.currency}
+                    balance={{ hasSufficientBalance, isInsufficientBalance, isBalancePending }}
+                    addMoney={addMoney}
                     onPayWithPeanut={handlePayWithPeanut}
                     isPaymentLoading={isLoading && !isExternalWalletLoading}
                     isExternalWalletLoading={isExternalWalletLoading}
                     onPayWithExternalWallet={handleOpenExternalWalletFlow}
                 />
+                {addMoney.drawer}
             </PageStack.Center>
 
             {/* support cta */}
