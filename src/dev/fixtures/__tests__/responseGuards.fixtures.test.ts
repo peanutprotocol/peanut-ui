@@ -14,8 +14,9 @@ import { parseRainCardFunding } from '@/services/rain-card-funding'
 import { parseDepositAccounts } from '@/services/deposit-accounts-response'
 import { parsePublicProfile } from '@/services/public-profile'
 import { parseMantecaDeposit } from '@/services/manteca-deposit'
+import type { Narrowed } from '@/utils/json-shape'
 
-const GUARDS: [string, string, (body: unknown) => unknown][] = [
+const GUARDS: [string, string, (body: unknown) => Narrowed<unknown>][] = [
     ['GET', '/users/me', parseUserProfile],
     ['GET', '/rain/cards', parseRainCardOverview],
     ['GET', '/rain/cards/funding', parseRainCardFunding],
@@ -28,7 +29,7 @@ const GUARDS: [string, string, (body: unknown) => unknown][] = [
         '/manteca/deposit/open',
         (body) => {
             const order = (body as { data?: unknown }).data
-            return order == null || parseMantecaDeposit(order)
+            return order == null ? { ok: true, value: null } : parseMantecaDeposit(order)
         },
     ],
 ]
@@ -47,7 +48,7 @@ it.each(cases)('%s answers %s %s in a shape its guard accepts', async (name, met
         return // a route this fixture's capture layer does not serve: no screen of it reads one
     }
     if (response.status !== 200) return // the fixture's own failure: the screen shows its error on purpose
-    expect(parse(await response.json())).toBeTruthy()
+    expect(parse(await response.json())).toMatchObject({ ok: true })
     checked.add(`${method} ${path}`)
 })
 

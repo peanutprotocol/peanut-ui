@@ -331,12 +331,26 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                 )
                 return
             }
+            // The API answered but the order could not be read, so it may exist. Show the open order
+            // if there is one; never create a second one blind (Manteca would cancel the first).
+            const order = depositData.outcomeUnknown
+                ? (await mantecaApi.getOpenDeposit(selectedCountry.currency)).data
+                : depositData.data
+            if (!order) {
+                posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
+                    method_type: 'manteca',
+                    country: selectedCountryPath,
+                    error_message: 'order_status_unknown',
+                })
+                setError(tErrors('depositStatusUnknown'))
+                return
+            }
             posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
                 amount_usd: usdAmount,
                 method_type: 'manteca',
                 country: selectedCountryPath,
             })
-            setDepositDetails(depositData.data)
+            setDepositDetails(order)
             setUrlState({ step: 'depositDetails' })
         } catch (error) {
             if (wireErrorCode(error) === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {

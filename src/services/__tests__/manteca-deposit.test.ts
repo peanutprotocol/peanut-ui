@@ -29,44 +29,59 @@ beforeEach(() => jest.clearAllMocks())
 
 describe('parseMantecaDeposit (Release 171 chaos test)', () => {
     it('accepts an ARS order', () => {
-        expect(parseMantecaDeposit(ORDER)).toEqual(ORDER)
+        expect(parseMantecaDeposit(ORDER)).toEqual({ ok: true, value: ORDER })
     })
 
     it('accepts an order without a deposit address or alias (BRL)', () => {
         const body = { ...ORDER, details: { ...ORDER.details, depositAddress: undefined, depositAlias: undefined } }
-        expect(parseMantecaDeposit(body)).toEqual(body)
+        expect(parseMantecaDeposit(body)).toEqual({ ok: true, value: body })
     })
 
     it.each([
-        ['an empty object', {}],
-        ['null', null],
-        ['an array', [ORDER]],
-        ['an order without details', { ...ORDER, details: undefined }],
-        ['a numeric deposit address', { ...ORDER, details: { ...ORDER.details, depositAddress: 12345 } }],
-        ['a numeric price', { ...ORDER, details: { ...ORDER.details, price: 1450.5 } }],
-        ['an order without stages', { ...ORDER, stages: undefined }],
-        ['an order without the deposit stage', { ...ORDER, stages: { '3': ORDER.stages['3'] } }],
+        ['an empty object', {}, '/id'],
+        ['null', null, ''],
+        ['an array', [ORDER], ''],
+        ['an order without details', { ...ORDER, details: undefined }, '/details'],
+        [
+            'a numeric deposit address',
+            { ...ORDER, details: { ...ORDER.details, depositAddress: 12345 } },
+            '/details/depositAddress',
+        ],
+        ['a numeric price', { ...ORDER, details: { ...ORDER.details, price: 1450.5 } }, '/details/price'],
+        ['an order without stages', { ...ORDER, stages: undefined }, '/stages'],
+        ['an order without the deposit stage', { ...ORDER, stages: { '3': ORDER.stages['3'] } }, '/stages/1'],
         [
             'a numeric threshold',
             { ...ORDER, stages: { ...ORDER.stages, '1': { ...ORDER.stages['1'], thresholdAmount: 1 } } },
+            '/stages/1/thresholdAmount',
         ],
-        ['an order without the withdraw stage', { ...ORDER, stages: { '1': ORDER.stages['1'] } }],
-        ['a numeric id', { ...ORDER, id: 12345 }],
-    ])('rejects %s', (_, body) => {
-        expect(parseMantecaDeposit(body)).toBeNull()
+        ['an order without the withdraw stage', { ...ORDER, stages: { '1': ORDER.stages['1'] } }, '/stages/3'],
+        ['a numeric id', { ...ORDER, id: 12345 }, '/id'],
+    ])('rejects %s at %j', (_, body, pointer) => {
+        expect(parseMantecaDeposit(body)).toEqual({ ok: false, pointer })
     })
 })
 
 describe('mantecaApi over a 200 that is not an order', () => {
-    it('deposit returns an error the amount step shows', async () => {
-        jest.mocked(serverFetch).mockResolvedValue(ok({}))
+    // a POST the API may have acted on: never a plain failure the screen would retry
+    it('deposit reports an unknown outcome and the field that broke, never the body', async () => {
+        jest.mocked(serverFetch).mockResolvedValue(ok({ id: 'dep-1', details: {} }))
         await expect(mantecaApi.deposit({ amount: '100', currency: 'ARS', isUsdDenominated: false })).resolves.toEqual({
-            error: 'We could not create your deposit. Try again.',
+            outcomeUnknown: true,
         })
-        expect(captureMessage).toHaveBeenCalledWith('Manteca deposit order has the wrong shape', {
-            level: 'warning',
-            extra: { route: '/manteca/deposit', method: 'POST' },
-        })
+        expect(captureMessage).toHaveBeenCalledWith(
+            'API contract error',
+            expect.objectContaining({
+                level: 'warning',
+                extra: expect.objectContaining({
+                    route: '/manteca/deposit',
+                    method: 'POST',
+                    reason: '#/details/price',
+                    status: 200,
+                }),
+            })
+        )
+        expect(JSON.stringify(jest.mocked(captureMessage).mock.calls)).not.toContain('dep-1')
     })
 
     it('deposit returns a valid order', async () => {
@@ -81,6 +96,10 @@ describe('mantecaApi over a 200 that is not an order', () => {
         await expect(mantecaApi.getOpenDeposit('ARS')).resolves.toEqual({
             error: 'The open deposit order has the wrong shape.',
         })
+        expect(captureMessage).toHaveBeenCalledWith(
+            'API contract error',
+            expect.objectContaining({ extra: expect.objectContaining({ reason: '#/data/details' }) })
+        )
         jest.mocked(serverFetch).mockResolvedValue(ok({ data: null }))
         await expect(mantecaApi.getOpenDeposit('ARS')).resolves.toEqual({ data: null })
         jest.mocked(serverFetch).mockResolvedValue(ok({ data: ORDER }))

@@ -156,7 +156,13 @@ jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
 }))
 
 const mockDeposit = jest.fn()
-jest.mock('@/services/manteca', () => ({ mantecaApi: { deposit: (...args: unknown[]) => mockDeposit(...args) } }))
+const mockGetOpenDeposit = jest.fn()
+jest.mock('@/services/manteca', () => ({
+    mantecaApi: {
+        deposit: (...args: unknown[]) => mockDeposit(...args),
+        getOpenDeposit: (...args: unknown[]) => mockGetOpenDeposit(...args),
+    },
+}))
 // the real mantecaApi.deposit runs over this in the malformed-order case
 const mockServerFetch = jest.fn()
 jest.mock('@/utils/api-fetch', () => ({
@@ -841,22 +847,43 @@ describe('provider refusal', () => {
 
 /**
  * Release 171 chaos test: POST /manteca/deposit answering 200 with `{}` reached the bank details step and
- * crashed it on `details.depositAddress`. The real mantecaApi.deposit runs here over that body.
+ * crashed it on `details.depositAddress`. The real mantecaApi.deposit runs here over that body. The API may
+ * have opened the order, so the screen looks it up before it offers another one.
  */
 describe('a 200 answer that is not a deposit order', () => {
-    afterEach(() => mockDeposit.mockReset())
-
-    test('keeps the amount step with an error and never opens the bank details', async () => {
+    const OPEN_ORDER = { id: 'dep-open', details: {}, stages: {} }
+    beforeEach(() => {
         const { mantecaApi } = jest.requireActual<typeof import('@/services/manteca')>('@/services/manteca')
         mockDeposit.mockImplementation(mantecaApi.deposit)
         mockServerFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
         setCountry('argentina')
         mockQueryState.amount = '10000'
+    })
+    afterEach(() => {
+        mockDeposit.mockReset()
+        mockGetOpenDeposit.mockReset()
+    })
+
+    test('shows the order the API opened', async () => {
+        mockGetOpenDeposit.mockResolvedValue({ data: OPEN_ORDER })
         render(<MantecaAddMoney />)
 
         await act(() => lastInputStepProps!.onSubmit())
 
-        expect(lastInputStepProps!.error).toBe('We could not create your deposit. Try again.')
+        expect(mockGetOpenDeposit).toHaveBeenCalledWith('ARS')
+        expect(mockDeposit).toHaveBeenCalledTimes(1)
+        expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
+        expect(lastInputStepProps!.error).toBeFalsy()
+    })
+
+    test('with no open order, says the status is unknown and points to Activity', async () => {
+        mockGetOpenDeposit.mockResolvedValue({ data: null })
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe(en.errors.depositStatusUnknown)
+        expect(mockDeposit).toHaveBeenCalledTimes(1)
         expect(mockSetQueryState).not.toHaveBeenCalledWith({ step: 'depositDetails' })
     })
 })

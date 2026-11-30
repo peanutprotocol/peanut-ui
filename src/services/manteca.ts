@@ -9,7 +9,8 @@ import { serverFetch } from '@/utils/api-fetch'
 import { ApiError, apiErrorFromResponse } from '@/services/api-error'
 import { isNetworkLayerFailure } from '@/utils/network-triage'
 import { jsonStringify } from '@/utils/general.utils'
-import { reportMalformedResponse } from '@/utils/malformed-response'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { pointerFragment } from '@/utils/json-shape'
 import { parseMantecaDeposit } from './manteca-deposit'
 import type { Address } from 'viem'
 import type { SignUserOperationReturnType } from '@zerodev/sdk/actions'
@@ -312,7 +313,7 @@ export const mantecaApi = {
     },
     deposit: async (
         params: CreateMantecaOnrampParams
-    ): Promise<{ data?: MantecaDepositResponseData; error?: string; code?: string }> => {
+    ): Promise<{ data?: MantecaDepositResponseData; error?: string; code?: string; outcomeUnknown?: true }> => {
         try {
             const response = await serverFetch('/manteca/deposit', {
                 method: 'POST',
@@ -336,13 +337,14 @@ export const mantecaApi = {
                 }
             }
 
-            // a failed create: the amount step shows the error and keeps the amount for another try
+            // A 200 the app cannot read is not a failed create: the API may have opened the order.
+            // The caller looks the order up before it offers another one.
             const order = parseMantecaDeposit(data)
-            if (!order) {
-                reportMalformedResponse('Manteca deposit order', '/manteca/deposit', 'POST')
-                return { error: 'We could not create your deposit. Try again.' }
+            if (!order.ok) {
+                reportApiContractError('/manteca/deposit', 'POST', pointerFragment(order.pointer), response.status)
+                return { outcomeUnknown: true }
             }
-            return { data: order }
+            return { data: order.value }
         } catch (error) {
             console.log('error', error)
             console.error('Error calling create manteca on-ramp API:', error)
@@ -363,13 +365,18 @@ export const mantecaApi = {
                 return { error: data.error || 'Failed to fetch the open deposit order.' }
             }
             if (data.data == null) return { data: null }
-            // a failed read: the amount step offers no open order and creates a new one
+            // a failed read: the amount step offers no open order
             const order = parseMantecaDeposit(data.data)
-            if (!order) {
-                reportMalformedResponse('Open Manteca deposit order', '/manteca/deposit/open', 'GET')
+            if (!order.ok) {
+                reportApiContractError(
+                    '/manteca/deposit/open',
+                    'GET',
+                    pointerFragment(`/data${order.pointer}`),
+                    response.status
+                )
                 return { error: 'The open deposit order has the wrong shape.' }
             }
-            return { data: order }
+            return { data: order.value }
         } catch (error) {
             return { error: error instanceof Error ? error.message : 'An unexpected error occurred.' }
         }
