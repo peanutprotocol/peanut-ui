@@ -43,10 +43,11 @@ jest.mock('@/features/deposit-accounts/useDepositAccountCopy', () => ({
 let region = { refused: false, known: true }
 jest.mock('@/features/card/useBankRegionRefusal', () => ({ useBankRegionRefusal: () => region }))
 // the ID check it opens has its own test (useIdentityCheckStart.returnTo)
-let mockIdCheck: { source: string; returnTo: () => string } | undefined
+const mockIdCheck = jest.fn<void, [{ source: string; returnTo: () => string }]>()
+const idCheckOpened = () => mockIdCheck.mock.calls.at(-1)?.[0]
 jest.mock('../DrawerIdentityCheck', () => ({
     DrawerIdentityCheck: (props: { source: string; returnTo: () => string }) => {
-        mockIdCheck = props
+        mockIdCheck(props)
         return null
     },
 }))
@@ -56,7 +57,6 @@ let placeUrl = '/send/ana?amount=50'
 
 beforeEach(() => {
     jest.clearAllMocks()
-    mockIdCheck = undefined
     placeUrl = '/send/ana?amount=50'
     region = { refused: false, known: true }
 })
@@ -216,12 +216,12 @@ it('a page way returns to the step as it is when the page opens, not as it was a
 it('Verify opens the one ID-check start, which ends back on the step as it is when the check opens', () => {
     const { props } = renderDrawer({ kind: 'not-verified' })
     fireEvent.click(screen.getByTestId('add-money-method-bank'))
-    expect(mockIdCheck).toBeUndefined()
+    expect(mockIdCheck).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('card-add-money-verify'))
     expect(mockPush).not.toHaveBeenCalled()
     // the start modal or the check must not open under the drawer
     expect(props.onDismiss).toHaveBeenCalledTimes(1)
-    expect(mockIdCheck?.source).toBe('send')
+    expect(idCheckOpened()?.source).toBe('send')
     placeUrl = '/send/ana?amount=80'
-    expect(mockIdCheck?.returnTo()).toBe('/send/ana?amount=80')
+    expect(idCheckOpened()?.returnTo()).toBe('/send/ana?amount=80')
 })

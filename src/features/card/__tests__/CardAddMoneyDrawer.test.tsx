@@ -49,10 +49,11 @@ jest.mock('@/context/authContext', () => ({
 let mockWalletAddress: string | undefined = '0xwallet'
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ address: mockWalletAddress }) }))
 // the ID check the drawer's Verify opens has its own test (useIdentityCheckStart.returnTo)
-let mockIdCheck: { source: string; returnTo: () => string } | undefined
+const mockIdCheck = jest.fn<void, [{ source: string; returnTo: () => string }]>()
+const idCheckOpened = () => mockIdCheck.mock.calls.at(-1)?.[0]
 jest.mock('@/features/add-money/drawer/DrawerIdentityCheck', () => ({
     DrawerIdentityCheck: (props: { source: string; returnTo: () => string }) => {
-        mockIdCheck = props
+        mockIdCheck(props)
         return null
     },
 }))
@@ -512,7 +513,6 @@ describe('bank views', () => {
     })
 
     it('sends an unverified user to verify, named as the card entry', () => {
-        mockIdCheck = undefined
         readiness = { ...readiness, topUpGates: gates('blocked-rejection', { ACH_US: { kind: 'needs-identity' } }) }
         renderFunding()
         fireEvent.click(screen.getByTestId('card-add-money-bank'))
@@ -522,9 +522,9 @@ describe('bank views', () => {
         fireEvent.click(within(status).getByTestId('card-add-money-verify'))
         // the one ID-check start, not a straight /verify: outside its rollout /verify sends the user to /home
         expect(mockPush).not.toHaveBeenCalled()
-        expect(mockIdCheck?.source).toBe('card')
+        expect(idCheckOpened()?.source).toBe('card')
         // option B: the check ends back on this step
-        expect(mockIdCheck?.returnTo()).toBe('/card?card_step=funding')
+        expect(idCheckOpened()?.returnTo()).toBe('/card?card_step=funding')
         // the drawer closes, so the start modal never opens under it
         expect(drawerEvents()).toEqual([
             ['card_gate_add_money_drawer_opened', { method: 'bank', view: 'not_verified' }],
