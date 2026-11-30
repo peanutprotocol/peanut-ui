@@ -41,7 +41,9 @@ describe('KycFailedModal', () => {
         const onRetry = jest.fn()
         renderModal({ isTerminal: true, onClose, onRetry })
 
-        fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+        // no Close link: the drawer closes by a tap outside, a swipe or, as here, Escape
+        expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
 
         expect(onClose).toHaveBeenCalledTimes(1)
         expect(onRetry).not.toHaveBeenCalled()

@@ -54,14 +54,9 @@ export function CardDrawer({
                         </div>
                     )}
                     {refused ? (
-                        <>
-                            <Button variant="primary" className="w-full" onClick={onContactSupport}>
-                                {tCommon('contactSupport')}
-                            </Button>
-                            <div className="mt-2 flex justify-center">
-                                <LinkButton onClick={onClose}>{tCommon('close')}</LinkButton>
-                            </div>
-                        </>
+                        <Button variant="primary" className="w-full" onClick={onContactSupport}>
+                            {tCommon('contactSupport')}
+                        </Button>
                     ) : (
                         <Button variant="primary" className="w-full" onClick={onClose}>
                             {tCommon('gotIt')}

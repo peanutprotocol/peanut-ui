@@ -23,6 +23,16 @@ function findCloseX(text: string): number[] {
     return [...text.matchAll(CANCEL_ICON)].map((m) => m.index ?? 0)
 }
 
+// The text link "Close" goes too (Aleks, 30 Nov 2026 smoke test): a tap outside, a swipe down, Escape and back
+// already close a drawer. Only the link is flagged: the closing tag after the label is a LinkButton or a raw
+// button. A primary <Button> "Close" that is the drawer's only action stays (design.md, single primary CTA).
+const CLOSE_LINK = /\{\s*\w+\(\s*['"](?:common\.)?close['"]\s*\)\s*\}\s*<\/(?:LinkButton|button)>/g
+
+function findCloseLink(text: string): number[] {
+    if (!text.includes('DrawerContent')) return []
+    return [...text.matchAll(CLOSE_LINK)].map((m) => m.index ?? 0)
+}
+
 function* walk(dir: string): Generator<string> {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const p = join(dir, entry.name)
@@ -52,6 +62,35 @@ describe('drawers never show a close X', () => {
             if (EXEMPT.has(rel)) continue
             const text = readFileSync(p, 'utf8')
             for (const at of findCloseX(text)) offenders.push(`${rel}:${text.slice(0, at).split('\n').length}`)
+        }
+        expect(offenders).toEqual([])
+    })
+})
+
+describe('drawers never show a Close link', () => {
+    it('flags a Close link only in a file that renders a drawer', () => {
+        const drawer = `
+            <DrawerContent>
+                <LinkButton onClick={() => { track('x', 'dismiss'); onClose() }}>{tCommon('close')}</LinkButton>
+                <button type="button" onClick={close} className="underline">
+                    {tCommon('close')}
+                </button>
+                <Button onClick={onClose}>{tCommon('close')}</Button>
+                <LinkButton onClick={onClose}>{t('notNow')}</LinkButton>
+            </DrawerContent>`
+        expect(findCloseLink(drawer)).toHaveLength(2)
+        expect(findCloseLink(`<Modal><LinkButton onClick={onClose}>{tCommon('close')}</LinkButton></Modal>`)).toEqual(
+            []
+        )
+    })
+
+    it('finds no Close link in any drawer in src/', () => {
+        const offenders: string[] = []
+        for (const p of walk(SRC)) {
+            if (!p.endsWith('.tsx') || /\.test\.tsx$/.test(p)) continue
+            const rel = relative(SRC, p).split(sep).join('/')
+            const text = readFileSync(p, 'utf8')
+            for (const at of findCloseLink(text)) offenders.push(`${rel}:${text.slice(0, at).split('\n').length}`)
         }
         expect(offenders).toEqual([])
     })
