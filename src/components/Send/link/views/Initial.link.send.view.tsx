@@ -288,6 +288,9 @@ const LinkSendInitialView = () => {
         if (hasPendingTransactions || isLoading) {
             return
         }
+        // a deposit that may still land owns the error slot: its confirming
+        // message stays, also when a reload left no amount to check
+        if (pendingSend.isPending || pendingSend.isRecovering) return
 
         if (liveBalance === undefined || !tokenValue) {
             // An emptied amount is user input — clear everything (a Retry with no
@@ -326,6 +329,8 @@ const LinkSendInitialView = () => {
         setErrorState,
         hasPendingTransactions,
         isLoading,
+        pendingSend.isPending,
+        pendingSend.isRecovering,
         errorState?.showError,
         errorState?.errorCode,
         tErrors,

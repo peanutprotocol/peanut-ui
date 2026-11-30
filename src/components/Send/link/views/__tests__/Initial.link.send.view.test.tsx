@@ -660,6 +660,34 @@ describe('LinkSendInitialView — a lost answer is read back, never deposited ag
         expect(mockCreateLink).toHaveBeenCalledTimes(1)
     })
 
+    // Release 171 review (ui-money#9): with no ?amount to read back, the
+    // balance gate wiped the confirming message and left a dead Create link.
+    test('a reload with no amount keeps the confirming message while the deposit is read back', async () => {
+        jest.useFakeTimers()
+        try {
+            mockUseWallet.mockReturnValue(walletState(100))
+            window.localStorage.setItem(
+                'peanut:pendingChargeSend:u1:send-link',
+                JSON.stringify({ chargeId: '0xlinkkey', startedAt: Date.now(), userOps: [OP], backendBroadcast: false })
+            )
+            const view = render(viewTree(''))
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(0)
+            })
+
+            expect(mockReadUserOpOutcome).toHaveBeenCalled()
+            expect(screen.getByTestId('error-alert')).toHaveTextContent(en.payment.confirmingPayment.description)
+            expect(screen.getByText('Retry')).toBeDisabled()
+            view.unmount()
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(5_000)
+            })
+        } finally {
+            jest.clearAllTimers()
+            jest.useRealTimers()
+        }
+    })
+
     test('two taps in one tick make one deposit', async () => {
         mockUseWallet.mockReturnValue(walletState(100))
         mockCreateLink.mockImplementation(() => new Promise(() => {}))
