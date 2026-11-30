@@ -37,7 +37,8 @@ const PROFILE = record({
     capabilities: optional(
         record({
             rails: list(RAIL_CAPABILITY),
-            nextActions: list(record({ key: text, kind: text, purpose: text })),
+            // `purpose` is telemetry only, and fixtures leave it out
+            nextActions: list(record({ key: text, kind: text, purpose: optional(text) })),
             restrictions: list(record({ code: text, affectedRailIds: list(text), userMessage: text })),
             routes: optional(list(anyRecord)),
             features: optional(anyRecord),
