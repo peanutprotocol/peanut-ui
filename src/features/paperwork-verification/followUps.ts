@@ -1,11 +1,13 @@
 import type { FeatureReport, NextAction } from '@/types/capabilities'
 import { isBridgeDocumentTask, isCardDocumentTask, reportTasks, selectVerifyTasks } from '@/utils/bridge-tasks.utils'
-import type { FollowUpLabel } from './components/StepsScreen'
 
-/** A step a feature still asks for once the identity is verified, as the verified timeline shows it. */
+/** A step a feature still asks for once the review passed (Rain's proof of address, a bank document). */
+export type FollowUpLabel = 'cardAddress' | 'cardIdentity' | 'bankDocument' | 'bankTerms' | 'bankCheck'
+
+/** A step a feature still asks for once the identity is verified, as a row above the ways to add money. */
 export interface FollowUpStep {
     label: FollowUpLabel
-    /** the sentence Home's task card says about it, under the timeline's title */
+    /** the sentence Home's task card says about it, under the row's title */
     note:
         | 'home.pendingTasks.cardAddressDescription'
         | 'home.pendingTasks.cardIdentityDescription'
@@ -35,9 +37,8 @@ export function followUpStep(task: NextAction): FollowUpStep {
 /**
  * The steps still between the verified identity and its payments: Home's tasks whose feature
  * waits on them. A request on a feature that is on (Bridge's terms, its own check or a document,
- * due by a date) keeps a working rail working and unlocks nothing, so Home carries it and the
- * timeline does not: "Unlock eligible payments" stays done (Chip, ui#3913). Once such a request
- * falls due, its feature waits on it again and it is a step.
+ * due by a date) keeps a working rail working, so Home carries it and the verified screen does
+ * not (Chip, ui#3913). Once such a request falls due, its feature waits on it again and it is a step.
  */
 export function verifiedFollowUps(nextActions: NextAction[], report: FeatureReport | undefined): FollowUpStep[] {
     const waitingBankKeys = new Set(

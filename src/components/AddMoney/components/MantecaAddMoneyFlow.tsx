@@ -46,6 +46,7 @@ import { KycFailedModal } from '@/components/Kyc/modals/KycFailedModal'
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import NavHeader from '@/components/Global/NavHeader'
+import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 
 // Step type for URL state
@@ -398,7 +399,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             <ResidenceRequiredScreen
                 residenceIso2={residenceGatedCountry}
                 qrPayHref="/qr-pay"
-                residenceChangeHref={withReturnTo('/settings/details?open=residence', '/add-money?method=bank')}
+                residenceChangeHref={withReturnTo(RESIDENCE_CHANGE_HREF, '/add-money?method=bank')}
                 onBack={onBack}
             />
         )

@@ -1,15 +1,5 @@
 import { gatingResidenceIso2s, residenceAllows } from '@/features/deposit-accounts/residenceGate'
-import {
-    buildBankRows,
-    bankAccountRow,
-    withPixSend,
-    buildUnlockGroups,
-    dedupeHeldBankRows,
-    type BankRowsInput,
-    type BuildUnlockGroupsInput,
-} from '@/utils/unlock-payments.utils'
-import { QrKycState } from '@/constants/kyc.consts'
-import type { FeatureReport } from '@/types/capabilities'
+import { buildBankRows, dedupeHeldBankRows, type BankRowsInput } from '@/utils/unlock-payments.utils'
 
 const CLOSED_ALL = {
     brl: 'notAvailable',
@@ -20,123 +10,37 @@ const CLOSED_ALL = {
 } as const
 const UNLOCK_ALL = { brl: 'unlock', ars: 'unlock', usd: 'unlock', mxn: 'unlock', sepa: 'unlock' } as const
 
-const CLOSED_LOCAL = { ...UNLOCK_ALL, brl: 'notAvailable', ars: 'notAvailable' } as const
+const NOT_SET_UP_ALL = {
+    brl: 'not_set_up',
+    ars: 'not_set_up',
+    usd: 'not_set_up',
+    mxn: 'not_set_up',
+    sepa: 'not_set_up',
+} as const
 
-const base = (over?: Partial<BuildUnlockGroupsInput>): BuildUnlockGroupsInput => ({
-    qrPay: QrKycState.REQUIRES_IDENTITY_VERIFICATION,
-    card: 'get',
-    ...over,
-})
+const CLOSED_LOCAL = { ...UNLOCK_ALL, brl: 'notAvailable', ars: 'notAvailable' } as const
 
 const bank = (over?: Partial<BankRowsInput>) =>
     buildBankRows({
         bankChips: UNLOCK_ALL,
+        bankWords: NOT_SET_UP_ALL,
         closedBecause: {},
         residenceIso2: null,
         isEuropeResidence: false,
         ...over,
     })
 
-const group = (groups: ReturnType<typeof buildUnlockGroups>, id: string) => {
-    const found = groups.find((g) => g.id === id)
-    if (!found) throw new Error(`missing group ${id}`)
-    return found
-}
-
 /** the bank rows of these currencies, in the order they render */
 const rowsOf = (rows: ReturnType<typeof buildBankRows>, ...keys: string[]) =>
     rows.filter((row) => keys.includes(row.labelKey))
 
-describe('buildUnlockGroups', () => {
-    it('leads with Everywhere: always-on P2P, then crypto', () => {
-        const groups = buildUnlockGroups(base())
-        expect(groups[0].id).toBe('everywhere')
-        expect(groups[0].rows.map((r) => [r.id, r.chip])).toEqual([
-            ['p2p', 'alwaysOn'],
-            ['crypto', 'alwaysOn'],
-        ])
-    })
-
-    // TASK-23054: sending to a Pix key is the BRL row on Accounts (`withPixSend`), not a Spend row
-    it('the spending methods are their own group: the card, then QR payments', () => {
-        const groups = buildUnlockGroups(base())
-        expect(groups[1].id).toBe('spend')
-        expect(groups[1].rows.map((r) => [r.id, r.chip])).toEqual([
-            ['card', 'unlock'],
-            ['qr-pay', 'unlock'],
-        ])
-    })
-
-    it('QR payments name the countries they pay in as flags, Brazil first', () => {
-        expect(group(buildUnlockGroups(base()), 'spend').rows[1].flags).toEqual(['BR', 'AR'])
-    })
-
-    it('holds only the two lead groups: the bank rows are their own shared list', () => {
-        expect(buildUnlockGroups(base()).map((g) => g.id)).toEqual(['everywhere', 'spend'])
-    })
-
-    it('QR payments read Available on the pay capability alone, with no bank access', () => {
-        const payOnly = buildUnlockGroups(base({ qrPay: QrKycState.PROCEED_TO_PAY }))
-        expect(group(payOnly, 'spend').rows[1]).toEqual(expect.objectContaining({ chip: 'active' }))
-        // the bank row is a separate permission and stays an offer
-        expect(rowsOf(bank({ residenceIso2: 'BR' }), 'brl')[0]).toEqual(
-            expect.objectContaining({ chip: 'unlock', regionPath: 'latam' })
-        )
-    })
-
-    it('QR payments preserve their own offer, progress and tap target', () => {
-        const groups = buildUnlockGroups(base())
-        expect(group(groups, 'spend').rows[1]).toEqual(expect.objectContaining({ chip: 'unlock', regionPath: 'latam' }))
-
-        // QR progress comes from its own report entry.
-        const pending = buildUnlockGroups(base({ qrPay: QrKycState.IDENTITY_VERIFICATION_IN_PROGRESS }))
-        expect(group(pending, 'spend').rows[1].chip).toBe('processing')
-    })
-
-    // Audit C29 (hugo, 2026-09-26): QR is open to every verified user whatever
-    // their residence, so a banking restriction never closes it.
-    it('a banking restriction leaves QR payments to the QR answer', () => {
-        const restricted = { card: 'notAvailable' as const }
-        expect(
-            group(buildUnlockGroups(base({ ...restricted, qrPay: QrKycState.PROCEED_TO_PAY })), 'spend').rows[1].chip
-        ).toBe('active')
-        const offer = group(buildUnlockGroups(base(restricted)), 'spend').rows[1]
-        expect(offer).toEqual(expect.objectContaining({ chip: 'unlock', regionPath: 'latam' }))
-    })
-
-    // Audit C53: Available comes from the QR gate alone, never from a bank rail
-    it('a working bank rail alone makes QR an offer, not Available', () => {
-        expect(rowsOf(bank({ bankChips: { ...UNLOCK_ALL, brl: 'active' } }), 'brl')[0].chip).toBe('active')
-        const qr = group(buildUnlockGroups(base({ qrPay: QrKycState.REQUIRES_IDENTITY_VERIFICATION })), 'spend').rows[1]
-        expect(qr).toEqual(expect.objectContaining({ chip: 'unlock', regionPath: 'latam' }))
-    })
-
-    it('the always-on layer survives full restriction, and the card goes', () => {
-        const groups = buildUnlockGroups(base({ card: 'notAvailable' }))
-        expect(group(groups, 'everywhere').rows.map((r) => r.chip)).toEqual(['alwaysOn', 'alwaysOn'])
-        expect(group(groups, 'spend').rows[0].chip).toBe('notAvailable')
-    })
-
-    it('a card-only restriction takes the card and leaves the bank rows alone', () => {
-        expect(group(buildUnlockGroups(base({ card: 'notAvailable' })), 'spend').rows[0]).toEqual(
-            expect.objectContaining({ chip: 'notAvailable' })
-        )
-        expect(rowsOf(bank(), 'sepa')[0].chip).toBe('unlock')
-    })
-
-    it('an active card routes to /card for viewing', () => {
-        const groups = buildUnlockGroups(base({ card: 'active' }))
-        expect(group(groups, 'spend').rows[0]).toEqual(expect.objectContaining({ chip: 'active', href: '/card' }))
-    })
-
-    it('the always-on and spend rows carry no flag', () => {
-        const groups = buildUnlockGroups(base())
-        expect(group(groups, 'everywhere').rows[0].flag).toBeUndefined() // p2p
-        expect(group(groups, 'spend').rows[0].flag).toBeUndefined() // card
-    })
-})
-
 describe('buildBankRows', () => {
+    it("puts each currency's word on its row, beside the chip the tap reads", () => {
+        const rows = bank({ bankWords: { ...NOT_SET_UP_ALL, usd: 'under_review', ars: 'not_available' } })
+        expect(rowsOf(rows, 'usd')[0]).toMatchObject({ chip: 'unlock', word: 'under_review' })
+        expect(rowsOf(rows, 'ars')[0].word).toBe('not_available')
+    })
+
     it("floats the residence region's rows to the top, the rest in catalog order", () => {
         expect(bank({ residenceIso2: 'US' }).map((r) => r.labelKey)).toEqual(['usd', 'mxn', 'brl', 'ars', 'sepa'])
         expect(bank().map((r) => r.labelKey)).toEqual(['brl', 'ars', 'usd', 'mxn', 'sepa'])
@@ -316,14 +220,10 @@ describe('buildBankRows — renders supplied local account chips', () => {
         ])
     })
 
-    it('the Bridge rows and QR payments are untouched by it', () => {
+    it('the Bridge rows are untouched by it', () => {
         const rows = bank({ residenceIso2: 'PT', bankChips: CLOSED_LOCAL })
         expect(rowsOf(rows, 'sepa')[0].chip).toBe('unlock')
         expect(rowsOf(rows, 'usd', 'mxn').map((r) => r.chip)).toEqual(['unlock', 'unlock'])
-        // paying a QR code needs no first-party account, so the offer stands
-        expect(group(buildUnlockGroups(base()), 'spend').rows[1]).toEqual(
-            expect.objectContaining({ chip: 'unlock', regionPath: 'latam' })
-        )
     })
 })
 
@@ -392,103 +292,6 @@ describe('gatingResidenceIso2s', () => {
     })
 })
 
-/**
- * Adding reais by Pix is for Brazilian residents; sending to any Pix key is not
- * (hugo, 2026-09-24, QA-12). Accounts and payments lets the BRL row say so.
- */
-// Chip on ui#3506: a refusal a new verification cannot lift is never an Unlock offer
-describe('qrPayChip', () => {
-    it.each([QrKycState.REGION_RESTRICTED, QrKycState.PROVIDER_REJECTION_BLOCKED])(
-        '%s reads Attention on QR payments and on the Pix send, whatever the bank rail says',
-        (state) => {
-            const qr = group(buildUnlockGroups(base({ qrPay: state })), 'spend').rows[1]
-            expect(qr.chip).toBe('attention')
-            const closed = withPixSend(bank({ residenceIso2: 'PT', bankChips: CLOSED_LOCAL }), { qrPay: state })
-            expect(closed.find((r) => r.labelKey === 'brl')).toEqual(
-                expect.objectContaining({ chip: 'attention', note: 'pixSendNote', regionPath: 'latam' })
-            )
-        }
-    )
-})
-
-describe('withPixSend', () => {
-    const brl = (rows: ReturnType<typeof buildBankRows>) => rows.find((row) => row.labelKey === 'brl')!
-    const canSend = { qrPay: QrKycState.PROCEED_TO_PAY } as const
-    const cannotSend = { qrPay: QrKycState.REQUIRES_IDENTITY_VERIFICATION } as const
-
-    it('a non-resident who can pay a Pix key reads Available, and the tap opens Pix key sending', () => {
-        const rows = withPixSend(bank({ residenceIso2: 'PT', bankChips: CLOSED_LOCAL }), canSend)
-        expect(brl(rows)).toEqual(
-            expect.objectContaining({
-                chip: 'active',
-                note: 'pixSendNote',
-                // review finding 5: the link marks a send, so Avenia's Pix-key form opens titled Send
-                href: '/withdraw/manteca?method=pix&country=brazil&sendMethod=bank',
-            })
-        )
-        expect(brl(rows).unavailableBecause).toBeUndefined()
-        expect(brl(rows).regionPath).toBeUndefined()
-    })
-
-    // Chip review on ui#3400: the legacy Bridge-only cohort pays by QR through
-    // the region fallback, but /qr-pay gates on the Manteca pay capability, so
-    // a key link would end in a verification prompt. The view passes that
-    // capability alone, never the QR row's fallback.
-    it('a non-resident who cannot pay yet gets the LATAM offer, never a link', () => {
-        const rows = withPixSend(bank({ residenceIso2: 'PT', bankChips: CLOSED_LOCAL }), cannotSend)
-        expect(brl(rows)).toEqual(expect.objectContaining({ chip: 'unlock', note: 'pixSendNote', regionPath: 'latam' }))
-        expect(brl(rows).href).toBeUndefined()
-    })
-
-    it('a Manteca verification in flight reads as the BRL corridor does', () => {
-        const rows = withPixSend(bank({ residenceIso2: 'PT', bankChips: CLOSED_LOCAL }), {
-            qrPay: QrKycState.IDENTITY_VERIFICATION_IN_PROGRESS,
-        })
-        expect(brl(rows).chip).toBe('processing')
-    })
-
-    // Audit C29: a banking restriction closes adding reais, not sending to a Pix key
-    it('a banking-restricted residence gets the Pix send on BRL too', () => {
-        const restricted = bank({ residenceIso2: 'JP', bankChips: CLOSED_ALL })
-        const rows = withPixSend(restricted, canSend)
-        expect(brl(rows)).toEqual(
-            expect.objectContaining({
-                chip: 'active',
-                note: 'pixSendNote',
-                // review finding 5: the link marks a send, so Avenia's Pix-key form opens titled Send
-                href: '/withdraw/manteca?method=pix&country=brazil&sendMethod=bank',
-            })
-        )
-        expect(brl(rows).unavailableBecause).toBeUndefined()
-        expect(rows.find((r) => r.labelKey === 'usd')?.chip).toBe('notAvailable')
-    })
-
-    // hugo, 2026-09-26: any verified user may send to any Pix key, residents included
-    it.each(['unlock', 'processing', 'attention'] as const)(
-        'a resident who can pay, with a bank rail at %s, gets the Pix send and keeps the rail status',
-        (brlChip) => {
-            const resident = bank({ residenceIso2: 'BR', bankChips: { ...UNLOCK_ALL, brl: brlChip } })
-            const row = brl(withPixSend(resident, { ...canSend }))
-            expect(row).toEqual(
-                expect.objectContaining({ chip: 'active', note: 'pixSendNote', bankChip: brlChip, regionPath: 'latam' })
-            )
-            // the tap opens the drawer (send + rail status), not a navigation
-            expect(row.href).toBeUndefined()
-        }
-    )
-
-    it('leaves a resident with a working rail, a resident who cannot pay, and every other row alone', () => {
-        const working = bank({ residenceIso2: 'BR', bankChips: { ...UNLOCK_ALL, brl: 'active' } })
-        expect(withPixSend(working, { ...canSend })).toEqual(working)
-        const resident = bank({ residenceIso2: 'BR' })
-        expect(withPixSend(resident, cannotSend)).toEqual(resident)
-        const ars = withPixSend(bank({ residenceIso2: 'PT', bankChips: CLOSED_LOCAL }), canSend).find(
-            (r) => r.labelKey === 'ars'
-        )
-        expect(ars?.chip).toBe('notAvailable')
-    })
-})
-
 // Closure policy is decided by the API. The row renders its supplied answer.
 describe('reported account closures', () => {
     it('a refused residence-gated corridor has no tap target for a non-resident', () => {
@@ -513,87 +316,5 @@ describe('reported account closures', () => {
         expect(rowsOf(rows, 'ars')[0].chip).toBe('active')
         expect(rowsOf(rows, 'brl')[0]).toMatchObject({ chip: 'notAvailable', unavailableBecause: 'account-residence' })
         expect(rowsOf(rows, 'sepa')[0].chip).toBe('unlock')
-    })
-})
-
-describe('bankAccountRow', () => {
-    const allCurrencies: FeatureReport = {
-        qr: { state: 'on' },
-        card: { state: 'on' },
-        local: { state: 'on', accounts: { BRL: { state: 'on' }, ARS: { state: 'on' } } },
-        bank: {
-            state: 'on',
-            accounts: {
-                USD: { state: 'on' },
-                EUR: { state: 'on' },
-                GBP: { state: 'ready' },
-                MXN: { state: 'on' },
-                COP: { state: 'ready' },
-            },
-        },
-    }
-
-    it('names all usable report currencies including GBP and COP without adding currency rows', () => {
-        const rows = bank()
-        const caption = bankAccountRow(rows, 'active', { features: allCurrencies }).currencies ?? []
-        expect([...caption].sort()).toEqual(['ARS', 'BRL', 'COP', 'EUR', 'GBP', 'MXN', 'USD'])
-        expect(rows.map((row) => row.labelKey)).toEqual(['brl', 'ars', 'usd', 'mxn', 'sepa'])
-    })
-
-    it('includes held and openable claimable corridors once and honors explicit currency refusals', () => {
-        const features: FeatureReport = {
-            ...allCurrencies,
-            local: { state: 'refused', accounts: { BRL: { state: 'refused' }, ARS: { state: 'refused' } } },
-            bank: {
-                state: 'on',
-                accounts: {
-                    USD: { state: 'on' },
-                    EUR: { state: 'ready' },
-                    GBP: { state: 'refused', reason: 'residence' },
-                    MXN: { state: 'refused', reason: 'residence' },
-                },
-            },
-        }
-        const caption =
-            bankAccountRow(bank({ bankChips: CLOSED_ALL }), 'active', {
-                features,
-                heldCorridors: ['BANK_TRANSFER_CO', 'FASTER_PAYMENTS_GB'],
-                openableCorridors: ['BANK_TRANSFER_CO', 'SEPA_EU', 'SPEI_MX'],
-            }).currencies ?? []
-        expect([...caption].sort()).toEqual(['COP', 'EUR', 'USD'])
-    })
-
-    it('uses the aggregate report chip rather than ranking the currency rows', () => {
-        const rows = bank({ bankChips: { ...CLOSED_ALL, usd: 'active', sepa: 'unlock' } })
-        expect(
-            bankAccountRow(rows, 'processing', {
-                features: {
-                    ...allCurrencies,
-                    bank: { state: 'on', accounts: {} },
-                    local: { state: 'on', accounts: {} },
-                },
-            })
-        ).toEqual({
-            id: 'bank-account',
-            labelKey: 'bankAccount',
-            concept: 'bank',
-            chip: 'processing',
-            href: '/profile/accounts',
-            currencies: ['USD', 'EUR'],
-        })
-    })
-    it('keeps a supplied refusal and omits currencies the account report refuses', () => {
-        expect(
-            bankAccountRow(bank({ bankChips: CLOSED_ALL }), 'notAvailable', {
-                features: {
-                    ...allCurrencies,
-                    bank: { state: 'refused', accounts: {} },
-                    local: { state: 'refused', accounts: {} },
-                },
-            })
-        ).toMatchObject({
-            chip: 'notAvailable',
-            currencies: [],
-        })
     })
 })

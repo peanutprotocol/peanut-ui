@@ -12,6 +12,19 @@ jest.mock('../serverAttention', () => ({
     useServerAttention: () => undefined,
 }))
 jest.mock('../journeyState', () => ({ useJourneyState: () => mockState }))
+// The frame rule needs a tier 1 card that is live while the list is: verification-due itself waits
+// for the end of the list (TASK-25133), so here it shows on a due task alone.
+jest.mock('../registry', () => {
+    const actual = jest.requireActual('../registry')
+    return {
+        ...actual,
+        ASKS: actual.ASKS.map((ask: { id: string }) =>
+            ask.id === 'verification-due'
+                ? { ...ask, eligible: (s: { dueTasks: number }) => (s.dueTasks > 0 ? 'show' : 'ineligible') }
+                : ask
+        ),
+    }
+})
 jest.mock('@/hooks/useActivationStatus', () => ({
     useActivationStatus: () => ({ onboarding: mockOnboarding, isLoading: false, isActivated: false }),
 }))

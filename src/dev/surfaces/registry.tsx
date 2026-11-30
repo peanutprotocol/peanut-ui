@@ -310,7 +310,7 @@ const noop = () => {}
 
 /**
  * 12 needs a completed sign-up in the flow context; it then redirects on its own after 4.5 s, as on /setup. With
- * Verify now and Remind me later, its Verify now opens the Verify start, as on /setup.
+ * Verify identity and Remind me later, its Verify identity opens the Verify start, as on /setup.
  */
 function CompletedCelebration() {
     const { signupCompleted, setSignupCompleted } = useSetupFlowContext()

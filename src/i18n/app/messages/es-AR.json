@@ -28,15 +28,7 @@
     },
     "home": {
         "activation": {
-            "addEmail": {
-                "title": "Agregar email"
-            },
-            "completeSetup": {
-                "title": "Completá la configuración"
-            },
-            "verificationIssue": {
-                "description": "Contactá a soporte para recibir ayuda con tu verificación."
-            },
+            "verificationIssue": {},
             "spendChooser": {
                 "title": "Elegí cómo gastar",
                 "payWithCard": "Pagá con la tarjeta",
@@ -50,7 +42,8 @@
             "firstPaymentQrNote": "Pagá un código QR",
             "firstPaymentCardOnlyNote": "Pedí la Peanut Card",
             "firstPaymentHeldCardNote": "Pagá con la tarjeta",
-            "firstPaymentHeldCardQrNote": "Pagá con la tarjeta o un QR"
+            "firstPaymentHeldCardQrNote": "Pagá con la tarjeta o un QR",
+            "continueIdCheck": "Continuá la verificación"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",
@@ -241,15 +234,10 @@
             "lockedDescription": "¿A dónde querés enviar y recibir dinero?",
             "providerRejection": {
                 "restartTitle": "Verificate con otro documento",
-                "fixableDescription": "Subí una foto más clara de tu documento para desbloquear esta región.",
                 "restartDescription": "Esta región necesita un documento de un país compatible. Podés verificarte con otro documento."
             }
         },
         "unlockPayments": {
-            "titles": {
-                "accounts": "Cuentas",
-                "payments": "Pagos"
-            },
             "residence": {
                 "label": "Residencia",
                 "unknown": "Residencia sin definir",
@@ -259,32 +247,12 @@
                 "set": "Definir",
                 "pendingReverify": "Cambio a {country} pendiente de verificación"
             },
-            "yourRegion": "Región",
-            "groups": {
-                "everywhere": "Peanut",
-                "southAmerica": "América del Sur",
-                "northAmerica": "América del Norte",
-                "europe": "Europa",
-                "spend": "Gastar"
-            },
             "rows": {
-                "p2p": "Peanut a Peanut",
-                "card": "Tarjeta Peanut",
-                "crypto": "Cripto",
                 "brl": "BRL · Pix",
                 "ars": "ARS · Transferencia bancaria",
                 "usd": "USD · Transferencia bancaria",
                 "mxn": "MXN · SPEI",
-                "sepa": "EUR · Transferencia bancaria",
-                "qrPay": "Pagos QR"
-            },
-            "chips": {
-                "active": "Activo",
-                "alwaysOn": "Activo",
-                "unlock": "Configurar",
-                "processing": "Pendiente",
-                "attention": "Acción requerida",
-                "notAvailable": "No disponible"
+                "sepa": "EUR · Transferencia bancaria"
             },
             "bankNotAvailableNote": "Las transferencias bancarias y la emisión de tarjetas no están disponibles para residentes de tu país.",
             "bankOnlyNotAvailableNote": "Las transferencias bancarias no están disponibles para residentes de tu país.",
@@ -304,55 +272,13 @@
                 "body": "No podés iniciar ni continuar una verificación de identidad ahora.",
                 "notifyMe": "Avisame cuando vuelva a funcionar"
             },
-            "review": {
-                "sinceDate": "Verificación en revisión desde el {submittedDate}",
-                "since": "Verificación en revisión",
-                "body": "No necesitás hacer nada. Te vamos a avisar en cuanto haya una decisión.",
-                "escalation": "Está tardando más de lo normal.",
-                "messageUs": "Escribinos y lo revisamos"
-            },
-            "limits": {
-                "monthlyLeft": "Te quedan {remaining} de {limit} este mes",
-                "depositPerTransfer": "Por depósito bancario",
-                "withdrawalPerTransfer": "Por retiro bancario"
-            },
             "cooldown": {
                 "title": "Esperá un poco",
                 "until": "Los intentos de verificación están limitados temporalmente. Podés volver a intentarlo después de {until}.",
                 "short": "Los intentos de verificación están limitados temporalmente. Volvé a intentarlo en un rato.",
                 "dismiss": "Lo intentaré más tarde"
             },
-            "details": {
-                "p2p": "Mandá y recibí plata de otros usuarios de Peanut.",
-                "card": "Pagá con la Peanut Card.",
-                "crypto": "Agregá o retirá cripto desde cualquier billetera o exchange, sin verificación.",
-                "brl": "Agregá o retirá reales brasileños con Pix.",
-                "ars": "Agregá o retirá pesos argentinos desde tu banco.",
-                "usd": "Agregá o retirá dólares mediante transferencias bancarias de Estados Unidos.",
-                "mxn": "Agregá o retirá pesos mexicanos por la red SPEI.",
-                "sepa": "Agregá o retirá euros mediante transferencias SEPA.",
-                "qrPay": "Pagá en comercios escaneando un código QR.",
-                "qrPayArgentina": "Escaneá un código QR para pagar en Argentina. Los pagos con Pix en Brasil no están disponibles."
-            },
-            "valueProp": {
-                "p2p": "Dividí cuentas y pagá a tus amigos en un toque.",
-                "card": "Usá tu saldo de Peanut en el mundo real.",
-                "crypto": "Enviá y recibí on-chain, sin necesidad de banco.",
-                "brl": "Mové reales entre tu banco y Peanut.",
-                "ars": "Mové pesos argentinos entre tu banco y Peanut.",
-                "usd": "Mové dólares entre tu banco y Peanut.",
-                "mxn": "Mové pesos mexicanos entre tu banco y Peanut.",
-                "sepa": "Guardá y mové euros sin un banco local.",
-                "qrPay": "Escaneá y pagá donde vivís.",
-                "pixSend": "Enviá reales a cualquier clave Pix de Brasil."
-            },
-            "detailsDrawer": {
-                "aboutTitle": "Qué desbloquea",
-                "limitsTitle": "Límites"
-            },
-            "qrPayNote": "Brasil y Argentina",
-            "pixSendNote": "Enviá a cualquier clave Pix",
-            "qrPayArgentinaNote": "Argentina"
+            "pixSendNote": "Enviá a una clave Pix"
         },
         "backup": {
             "nonCustodial": {
@@ -887,6 +813,7 @@
             "claimGoing": "Te llevamos de vuelta a tu enlace…"
         },
         "verifyStart": {
+            "title": "Verificá tu identidad",
             "sub": "Así desbloqueás tus datos bancarios.",
             "subCard": "Luego solicitá una tarjeta.",
             "remindSet": "Te lo vamos a recordar mañana a las {at, time, short}.",
@@ -1955,7 +1882,6 @@
                 "frozenChoice": "Continuá con el documento que elegiste.",
                 "frozenDocument": "Continuá con el documento que elegiste: {document} de {country}."
             },
-            "failed": {},
             "poa": {
                 "title": "Agregá un comprobante de domicilio"
             },
@@ -1977,22 +1903,13 @@
                 "questions": "Respondé unas preguntas",
                 "photo": "Sacá una foto de tu documento",
                 "selfie": "Sacate una selfie rápida",
-                "review": "Recibí una revisión segura",
-                "unlock": "Desbloqueá los pagos disponibles",
                 "followUp": {
                     "cardAddress": "Agregá un comprobante de domicilio",
-                    "cardIdentity": "Enviá tu documento otra vez",
+                    "cardIdentity": "Enviá el documento otra vez",
                     "bankDocument": "Agregá un documento más",
-                    "bankTerms": "Aceptá los términos de transferencias bancarias",
+                    "bankTerms": "Términos de transferencias bancarias",
                     "bankCheck": "Completá la verificación de transferencias bancarias"
                 }
-            },
-            "review": {
-                "description": "La revisión suele tardar unos minutos. Si una persona necesita revisarlo, tarda de 1 a 3 días hábiles. Podés salir de esta pantalla y te vamos a avisar cuando esté listo."
-            },
-            "verified": {
-                "description": "Estamos configurando {features}. Suele tardar unos minutos y te vamos a avisar cuando todo esté listo.",
-                "descriptionQrOnly": "Ya podés empezar a usar Peanut."
             },
             "documentList": {
                 "description": "Elegí uno para empezar la verificación. Le vas a sacar fotos y te vas a sacar una selfie.",
@@ -2519,6 +2436,14 @@
                 "title": "Pagá en segundos",
                 "description": "Elegí la forma más rápida de hacer el primer pago."
             }
+        }
+    },
+    "verification": {
+        "drawers": {
+            "arsPayNote": "Pagá un QR de Mercado Pago",
+            "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
+            "cardBody": "Pagá en tiendas y online con la tarjeta.",
+            "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
         }
     }
 }

@@ -6,14 +6,9 @@ import IndicatorDot from '@/components/Global/IndicatorDot'
 import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { isSameRoute } from '@/constants/routes'
 import { useModalsContext } from '@/context/ModalsContext'
-import { useCardSurfaceAccess } from '@/hooks/useCardSurfaceAccess'
 import { useForegroundPushRefresh } from '@/hooks/useForegroundPushRefresh'
 import { useSupportUnread } from '@/hooks/useSupportUnread'
 import { useAuth } from '@/context/authContext'
-import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
-import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
-import { fetchDepositAccounts } from '@/services/deposit-accounts'
-import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -25,8 +20,8 @@ import { TAB_ORDER, type TabId } from './tab-order'
 /**
  * Bottom navigation from the figma navigation board (17802:61534, component
  * 17317:138477): a pill bar with home / card / support tabs plus the pink QR
- * circle button. The middle slot falls back to Accounts for users the card is
- * not available to — see `middleTab` below and `useCardSurfaceAccess`.
+ * circle button. Every user gets the Card tab (TASK-25133, spec 4.2 and 9.5): /card
+ * itself explains a card the user cannot get.
  * Active tab = white pill. Every pressable area is 68x52px
  * (24px/16px padding around a 20px icon) — over the 44px touch-target floor.
  *
@@ -85,30 +80,7 @@ type TabBox = { left: number; width: number }
 // its resting x is the tab's left minus that 1px
 const restingX = (box: TabBox) => box.left - 1
 
-const ACCOUNTS_HREF = '/profile/accounts'
-const PAYMENTS_HREF = '/profile/payments'
-
-/**
- * Whether the user holds a bank account or can open one now. Until the answer
- * arrives, and wherever deposit accounts are off, the tab opens payment methods.
- */
-function useHasBankAccount(enabled: boolean): boolean {
-    const { user } = useAuth()
-    const userId = user?.user.userId
-    const accountsOn = useDepositAccountsEnabled()
-    const { data } = useQuery({
-        queryKey: [...DEPOSIT_ACCOUNTS_QUERY_KEY, userId],
-        queryFn: fetchDepositAccounts,
-        enabled: enabled && accountsOn && !!userId,
-        refetchInterval: false,
-        staleTime: 5 * 60_000,
-    })
-    return (
-        accountsOn &&
-        !!data &&
-        (data.accounts.some((account) => account.status !== 'revoked') || data.claimable.length > 0)
-    )
-}
+const CARD_HREF = '/card'
 
 export const BottomNav = () => {
     const nativePlatform = useNativePlatform()
@@ -126,13 +98,6 @@ export const BottomNav = () => {
     // never mounts useNotifications (direct /card or /history load) still
     // gets the foreground-push event the badge listens for
     useForegroundPushRefresh()
-    // Existing card relationships stay accessible; prohibited residences get their bank accounts.
-    const { showCardSurface, cardHref } = useCardSurfaceAccess()
-    const hasBankAccount = useHasBankAccount(!showCardSurface)
-    const middleTab = showCardSurface
-        ? ({ href: cardHref, icon: 'credit-card', label: t('card') } as const)
-        : ({ href: hasBankAccount ? ACCOUNTS_HREF : PAYMENTS_HREF, icon: 'bank', label: t('accounts') } as const)
-
     const barRef = useRef<HTMLDivElement>(null)
     const tabRefs = useRef<Partial<Record<TabId, HTMLElement | null>>>({})
     const pillRef = useRef<HTMLSpanElement>(null)
@@ -171,13 +136,11 @@ export const BottomNav = () => {
     }, [])
 
     // The route selection survives support, which temporarily owns the pill.
-    // the /card prefix lights the pill only when the card tab exists: /card is
-    // reachable for everyone, but it is a tab route only for users who see the card slot.
-    const isMiddleRoute =
-        (showCardSurface && (pathname?.startsWith('/card') ?? false)) ||
-        (!showCardSurface && (isSameRoute(pathname, ACCOUNTS_HREF) || isSameRoute(pathname, PAYMENTS_HREF))) ||
-        isSameRoute(pathname, middleTab.href)
-    const routeTab: TabId | null = isMiddleRoute ? 'middle' : isSameRoute(pathname, '/home') ? 'home' : null
+    const routeTab: TabId | null = pathname?.startsWith(CARD_HREF)
+        ? 'card'
+        : isSameRoute(pathname, '/home')
+          ? 'home'
+          : null
 
     // Optimistic: taps retarget the pill in the same tick (the Link onClick
     // below), and this effect only reconciles EXTERNAL navigation — deep
@@ -273,7 +236,7 @@ export const BottomNav = () => {
         if (targetBox) pillRef.current.style.transform = `translateX(${restingX(targetBox)}px)`
         setIsSupportModalOpen(false)
         setActiveTab(nearest)
-        router.push(nearest === 'home' ? '/home' : middleTab.href)
+        router.push(nearest === 'home' ? '/home' : CARD_HREF)
     }
 
     return (
@@ -308,20 +271,20 @@ export const BottomNav = () => {
                     <Icon name="home" size={20} className={iconPopClass(pressedTab === 'home')} />
                 </Link>
                 <Link
-                    href={middleTab.href}
+                    href={CARD_HREF}
                     draggable={false}
-                    aria-label={middleTab.label}
-                    {...tabPressHandlers('middle')}
+                    aria-label={t('card')}
+                    {...tabPressHandlers('card')}
                     onClick={() => {
                         setIsSupportModalOpen(false)
-                        setActiveTab('middle')
+                        setActiveTab('card')
                     }}
                     className={tabClass}
                     ref={(el) => {
-                        tabRefs.current.middle = el
+                        tabRefs.current.card = el
                     }}
                 >
-                    <Icon name={middleTab.icon} size={20} className={iconPopClass(pressedTab === 'middle')} />
+                    <Icon name="credit-card" size={20} className={iconPopClass(pressedTab === 'card')} />
                 </Link>
                 <button
                     type="button"

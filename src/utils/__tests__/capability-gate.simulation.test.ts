@@ -85,7 +85,7 @@ describe('capability-gate exhaustive state simulation (no user stuck)', () => {
                 const variant = resolveKycModalVariant(gate)
                 expect(typeof variant).toBe('string')
 
-                const chip = entryChip(entry, nextActions)
+                const chip = entryChip(entry)
                 expect(['active', 'processing', 'attention', 'unlock', 'notAvailable']).toContain(chip)
             }),
             { numRuns: 500 }

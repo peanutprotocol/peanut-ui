@@ -88,7 +88,7 @@ interface InitiateKycModalProps {
 }
 
 // confirmation modal shown before starting identity check or document resubmission.
-// default            → Verify start: the steps of the ID check, then Verify now
+// default            → Verify start: the steps of the ID check, then Verify identity
 // provider_rejection → "One more document needed"
 // blocked            → "We couldn't unlock this — contact support"
 // restart_identity   → "Verify with a different document" (self-fix for country mismatch);

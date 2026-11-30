@@ -41,6 +41,7 @@ import { useVerifyShell } from '@/utils/verify-shell'
 import { AttentionProvider } from '@/features/attention/AttentionProvider'
 import { AttentionInterrupt } from '@/features/attention/AttentionInterrupt'
 import { BankWithdrawKycDraftProvider } from '@/features/withdraw/BankWithdrawKycDraft'
+import { VerificationDrawerHost } from '@/features/verification/components/VerificationDrawerHost'
 
 /**
  * How long the protected auth gate may show the mascot before it gives up.
@@ -286,6 +287,12 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                             <Suspense fallback={null}>
                                 <SupportDeepLink />
                             </Suspense>
+                            {/* the verification drawers and their gate steps, opened by URL from any page */}
+                            {isUserLoggedIn && (
+                                <Suspense fallback={null}>
+                                    <VerificationDrawerHost />
+                                </Suspense>
+                            )}
                             <QRScannerOverlay />
                             <SecurityVerificationOverlay />
                             {/* push pre-prompt for money moments off Home; on Home it

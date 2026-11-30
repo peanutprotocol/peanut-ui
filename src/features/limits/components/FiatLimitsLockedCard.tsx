@@ -6,6 +6,7 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import { Button } from '@/components/0_Bruddle/Button'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
+import { BANK_ACCOUNT_HREF } from '@/utils/unlock-payments.utils'
 
 /** Prompt to unlock fiat payments (bank deposits/withdraws + QR pay). */
 export default function FiatLimitsLockedCard() {
@@ -27,7 +28,7 @@ export default function FiatLimitsLockedCard() {
                         variant="primary"
                         shadowSize="4"
                         size="medium"
-                        onClick={() => router.push('/profile/accounts')}
+                        onClick={() => router.push(BANK_ACCOUNT_HREF)}
                         className="mt-2"
                     >
                         {t('cta')}

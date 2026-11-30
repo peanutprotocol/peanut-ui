@@ -339,7 +339,7 @@ describe('AdditionalVerificationView', () => {
         expect(screen.getByTestId('hosted-task-native-instead')).toHaveTextContent(/upload the document in the app/i)
         expect(screen.queryByTestId('hosted-task-done')).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: /go to profile/i }))
-        expect(mockRouterReplace).toHaveBeenCalledWith('/profile/accounts')
+        expect(mockRouterReplace).toHaveBeenCalledWith('/settings/verification?verification=accounts')
     })
 
     it('coming back holds the CTA while the provider is asked, and the task clearing ends it', async () => {

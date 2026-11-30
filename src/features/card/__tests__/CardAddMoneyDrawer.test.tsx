@@ -401,14 +401,19 @@ describe('bank views', () => {
 
     // Kush (2026-11-26): a bank the user cannot use now is a disabled row with its badge, and no drawer
     it.each([
-        ['being set up', { kind: 'pending' as const }, undefined, 'list.badgeSettingUp'],
+        ['being set up', { kind: 'pending' as const }, undefined, 'verification.status.gettingReady'],
         [
             'reviewed by the bank partner',
             { kind: 'waiting-on-provider' as const, userMessage: null },
             undefined,
-            'list.badgeUnderReview',
+            'depositAccounts.list.badgeUnderReview',
         ],
-        ['waiting on the identity check', { kind: 'needs-identity' as const }, 'processing', 'list.badgeUnderReview'],
+        [
+            'waiting on the identity check',
+            { kind: 'needs-identity' as const },
+            'processing',
+            'depositAccounts.list.badgeUnderReview',
+        ],
     ])('disables a bank row %s: badge kept, no chevron, no drawer', (_label, gate, identity, badge) => {
         if (identity) identityStatus = identity
         readiness = { ...readiness, topUpGates: gates('blocked-rejection', { ACH_US: gate }) }
@@ -667,7 +672,7 @@ describe('one amount, one heading, no dead ends', () => {
         const rows = screen.getAllByTestId(/^card-add-money-(bank|crypto)$/)
         expect(rows.map((row) => row.dataset.testid)).toEqual(['card-add-money-crypto', 'card-add-money-bank'])
         const bank = screen.getByTestId('card-add-money-bank')
-        expect(within(bank).getByText('list.badgeNotOffered')).toBeInTheDocument()
+        expect(within(bank).getByText('depositAccounts.list.badgeNotOffered')).toBeInTheDocument()
         expect(bank).toHaveAttribute('aria-disabled', 'true')
         fireEvent.click(bank)
         expect(screen.queryByTestId('card-add-money-drawer')).not.toBeInTheDocument()
@@ -678,7 +683,7 @@ describe('one amount, one heading, no dead ends', () => {
         // an ordinary row: no Not available badge, not sorted last
         const rows = screen.getAllByTestId(/^card-add-money-(bank|crypto)$/)
         expect(rows.map((row) => row.dataset.testid)).toEqual(['card-add-money-bank', 'card-add-money-crypto'])
-        expect(within(rows[0]).queryByText('list.badgeNotOffered')).not.toBeInTheDocument()
+        expect(within(rows[0]).queryByText('depositAccounts.list.badgeNotOffered')).not.toBeInTheDocument()
         fireEvent.click(screen.getByTestId('card-add-money-bank'))
         const status = within(drawer()).getByTestId('card-add-money-status-not-offered')
         expect(within(status).getByText('finishSetupTitle')).toBeInTheDocument()
@@ -704,7 +709,7 @@ describe('one amount, one heading, no dead ends', () => {
         mockSetsSettled = true
         renderFunding()
         const bank = screen.getByTestId('card-add-money-bank')
-        expect(within(bank).getByText('list.badgeNotOffered')).toBeInTheDocument()
+        expect(within(bank).getByText('depositAccounts.list.badgeNotOffered')).toBeInTheDocument()
         expect(bank).toHaveAttribute('aria-disabled', 'true')
     })
 
@@ -752,8 +757,8 @@ describe('round 2: badges, one heading on details, the residence fix, no back wh
     })
 
     it.each([
-        ['needs-identity', 'list.badgeVerifyId'],
-        ['waiting-on-provider', 'list.badgeUnderReview'],
+        ['needs-identity', 'verification.status.notSetUp'],
+        ['waiting-on-provider', 'depositAccounts.list.badgeUnderReview'],
     ] as const)('badges a bank row blocked by %s', (kind, badge) => {
         readiness = {
             ...readiness,
@@ -766,8 +771,8 @@ describe('round 2: badges, one heading on details, the residence fix, no back wh
     })
 
     it.each([
-        ['being set up', { kind: 'pending' as const }, 'list.badgeSettingUp'],
-        ['one step left', { kind: 'accept-tos' as const, userMessage: null }, 'list.badgeActionNeeded'],
+        ['being set up', { kind: 'pending' as const }, 'verification.status.gettingReady'],
+        ['one step left', { kind: 'accept-tos' as const, userMessage: null }, 'kyc.actionNeeded'],
     ])('badges a bank row %s', (_label, gate, badge) => {
         readiness = { ...readiness, topUpGates: gates('blocked-rejection', { ACH_US: gate }) }
         renderFunding()

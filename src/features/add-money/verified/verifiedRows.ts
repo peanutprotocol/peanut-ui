@@ -1,87 +1,92 @@
-import { isAddressStepGate } from '@/features/deposit-accounts/addressStep'
-import { supportRefusal } from '@/features/kyc-features/report'
-import type { VerifySource } from '@/features/paperwork-verification/verifySource'
-import type { FeatureReportEntry, IdentityVerificationStatus } from '@/types/capabilities'
-import { gateFromEntry, type CapabilityState, type GateState } from '@/utils/capability-gate'
+import type { AddMoneyPickerMethod, AddMoneyRowStates, BankRowState } from '@/features/add-money/addMoneyMethods'
+import type { StatusWord } from '@/features/kyc-features/report'
+import type { IdentityVerificationStatus } from '@/types/capabilities'
 
 /**
- * "ID verified": where a self-started verification ends, with the ways to add money (add-money proposal,
- * rules 1-3). The bank_ready push and the reminder open it again with `?variant=bank-ready`.
+ * "ID verified": where every first-time ID check ends once approved, with the ways to add money (add-money
+ * proposal, rules 1-3). The bank_ready push and the reminder open it again with `?variant=bank-ready`.
  */
 export const VERIFIED_PAGE_PATH = '/verified'
 export const VERIFIED_PAGE_VARIANTS = ['verified', 'bank-ready'] as const
 export type VerifiedPageVariant = (typeof VERIFIED_PAGE_VARIANTS)[number]
+/** where a check opened from a task (the card's funding step) goes back to: its rows and "Not now" go there */
+export const RETURN_TO_PARAM = 'returnTo'
 
-/** how long the bank rows may load in place after approval, as the old "Setting up account" modal waited */
+export const verifiedPagePath = (returnTo: string | null): string =>
+    returnTo ? `${VERIFIED_PAGE_PATH}?${new URLSearchParams({ [RETURN_TO_PARAM]: returnTo })}` : VERIFIED_PAGE_PATH
+
+/** how long the rows may wait for the accounts to open after approval, as the old "Setting up account" modal waited */
 export const VERIFIED_ROWS_SETTLE_MS = 30_000
 
-// a person who starts the check on their own ends on the page; a check started inside a task
-// (bank deposit, card, claim, QR pay, withdraw) returns to that task
-const SELF_STARTED: readonly VerifySource[] = ['signup', 'home', 'payment_methods', 'direct']
+/**
+ * What each shown row reads, for the page's events: a local transfer's status word, the bank row's word or kind
+ * (`works`, `not-asked`, `unknown`), `unknown` for a row with no answer yet. Crypto always works and is left out.
+ */
+export type RowStateName = StatusWord | Exclude<BankRowState['kind'], 'status'> | 'unknown'
 
-export const isSelfStartedVerification = (source: VerifySource | null | undefined): boolean =>
-    !!source && SELF_STARTED.includes(source)
+export function rowStates(
+    methods: readonly AddMoneyPickerMethod[],
+    rows: AddMoneyRowStates
+): Partial<Record<AddMoneyPickerMethod, RowStateName>> {
+    const state = (method: AddMoneyPickerMethod): RowStateName => {
+        if (method === 'bank') return rows.bank.kind === 'status' ? rows.bank.word : rows.bank.kind
+        return rows[method === 'ars' ? 'ars' : 'pix'].word ?? 'unknown'
+    }
+    return Object.fromEntries(methods.filter((method) => method !== 'crypto').map((method) => [method, state(method)]))
+}
+
+/** the rows have their answer: none still opens (Getting ready) or waits for its first read */
+export const rowsSettled = (states: Partial<Record<AddMoneyPickerMethod, RowStateName>>) =>
+    !Object.values(states).some((state) => state === 'getting_ready' || state === 'unknown')
 
 /**
- * What a bank row says (Aleks's state words): loading while the account opens, ready, open (offered, its tap
- * opens it), review (the provider decides), action (the person has a step), refused.
+ * The value the page's events send for a row. Funnels read the values the page sent before TASK-25133, so a row's
+ * state maps back to them: `loading` while it opens or has no answer (until `settled`, the wait after approval),
+ * `ready`, `open` (its tap opens it), `review`, `action`, `refused`. `closed`, `paused` and `before-id-check` are new.
  */
-export type BankRowState = 'loading' | 'ready' | 'open' | 'review' | 'action' | 'refused'
+export type VerifiedEventState =
+    | 'loading'
+    | 'ready'
+    | 'open'
+    | 'review'
+    | 'action'
+    | 'refused'
+    | 'closed'
+    | 'paused'
+    | 'before-id-check'
 
-/** `settled`: the wait after approval is over, so an account the provider still sets up is under review */
-export function bankRowState(gate: GateState, settled: boolean): BankRowState {
-    switch (gate.kind) {
-        case 'ready':
+export function verifiedEventState(state: RowStateName, settled: boolean): VerifiedEventState {
+    switch (state) {
+        case 'available':
+        case 'works':
             return 'ready'
-        case 'accept-tos':
-        case 'fixable-rejection':
-        case 'provide-email':
-        case 'restart-identity':
-            return 'action'
-        case 'blocked-rejection':
-            return 'refused'
-        case 'waiting-on-provider':
-            return 'review'
-        case 'pending':
-            return settled ? 'review' : 'loading'
-        case 'needs-enrollment':
-            // the API's settled answer for an account not opened on approval (`ready`, `activate` for a verify-once
-            // identity): the row opens it now
+        case 'not_set_up':
+        case 'not-asked':
+        // a row not offered here opens the bank hub, which says why
+        case 'not_available':
             return 'open'
-        default:
-            // not read yet, or a read that has not caught up with the approval; after the wait the row opens the hub
+        case 'getting_ready':
+            return settled ? 'review' : 'loading'
+        case 'under_review':
+            return 'review'
+        case 'action_needed':
+            return 'action'
+        case 'not_approved':
+            return 'refused'
+        case 'closed':
+        case 'paused':
+        case 'before-id-check':
+            return state
+        case 'unknown':
             return settled ? 'open' : 'loading'
     }
 }
 
-/**
- * A bank row's gate and state from its feature report entry (none: not read yet). Only a provider's own refusal
- * reads "Not approved"; a refusal by residence is a row the bank hub explains, so it stays open.
- */
-export function verifiedRow(
-    entry: FeatureReportEntry | undefined,
-    capabilities: Pick<CapabilityState, 'rails' | 'nextActions'>,
-    settled: boolean
-): { gate: GateState; state: BankRowState } {
-    if (!entry) return { gate: { kind: 'loading' }, state: bankRowState({ kind: 'loading' }, settled) }
-    const gate = gateFromEntry(entry, capabilities)
-    const providerRefusal =
-        gate.kind !== 'blocked-rejection' || gate.byIdentity || !!supportRefusal(entry, capabilities.nextActions)
-    return { gate, state: providerRefusal ? bankRowState(gate, settled) : 'open' }
-}
-
-/** the step an action row names: Bridge's terms or the proof of address; null for any other step */
-export function actionStep(gate: GateState): 'terms' | 'address' | null {
-    if (gate.kind === 'accept-tos') return 'terms'
-    return isAddressStepGate(gate) ? 'address' : null
-}
-
-/** the name chip's green check shows once at least one provider account works (Aleks) */
-export const anyBankReady = (states: readonly BankRowState[]) => states.includes('ready')
-
-/** crypto says it works now when no bank row can take money yet and none is still loading */
-export const cryptoWorksNow = (states: readonly BankRowState[]) =>
-    !states.some((state) => state === 'ready' || state === 'open' || state === 'loading')
+/** each shown row's event value, by method */
+export const verifiedEventStates = (states: Partial<Record<AddMoneyPickerMethod, RowStateName>>, settled: boolean) =>
+    Object.fromEntries(
+        Object.entries(states).map(([method, state]) => [method, verifiedEventState(state, settled)])
+    ) as Partial<Record<AddMoneyPickerMethod, VerifiedEventState>>
 
 // an approval this tab just saw: the page opens before the user read catches up, which may still say
 // action_required or not_started (Chip on #4317). Session storage, gone with the tab; no personal data.

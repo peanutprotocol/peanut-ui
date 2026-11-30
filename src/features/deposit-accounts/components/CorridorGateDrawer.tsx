@@ -4,11 +4,11 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
-import Badge from '@/components/Global/Badges/Badge'
 import { type IconName } from '@/components/Global/Icons/Icon'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { useTranslations } from 'next-intl'
 import { reasonCodeKey, refusalTitleKey } from '@/constants/capability-reason-labels.consts'
+import { StatusPill } from '@/features/kyc-features/StatusPill'
 import type { DepositGateView } from '../depositGate'
 import type { DepositRail } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
@@ -222,12 +222,11 @@ export function CorridorGateDrawer({
         >
             <DrawerContent className="pb-4" data-testid="corridor-gate-drawer">
                 <div className="flex flex-col items-center text-center">
+                    {/* a provider, or the address review, checks the request: the one Under review pill */}
                     {(notice.action === 'pending-review' || notice.action === 'address-in-review') && (
-                        <Badge
-                            status="pending"
-                            className="mb-4"
-                            customText={notice.action === 'address-in-review' ? t('list.badgeUnderReview') : undefined}
-                        />
+                        <div className="mb-4">
+                            <StatusPill word="under_review" />
+                        </div>
                     )}
                     <IconBubble
                         icon={gateIcon ?? 'globe-lock'}

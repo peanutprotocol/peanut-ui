@@ -104,6 +104,14 @@ test('closing the last advisory task releases its manager slot without dismissin
     const state = {
         userId: 'user-1',
         userLoaded: true,
+        // after onboarding: while the checklist is live it carries the task (TASK-25133)
+        onboarding: {
+            verify: 'done',
+            addMoneyDone: true,
+            firstPaymentDone: true,
+            firstPaymentRoute: 'card_qr',
+            step: 'completed',
+        },
         dueTasks: visibleHomeTasks(
             selectHomeTasks(mockNextActions, mockCapabilities().features).largeTasks,
             mockStoredDismissal

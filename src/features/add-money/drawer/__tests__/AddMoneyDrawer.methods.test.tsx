@@ -113,7 +113,7 @@ it('opens a held account in the drawer and sends a page way to its page with the
 it('a bank the user can act on is one row with its badge; its status has a back to the choice', () => {
     renderDrawer({ kind: 'not-verified' })
     const bank = screen.getByTestId('add-money-method-bank')
-    expect(bank).toHaveTextContent('list.badgeVerifyId')
+    expect(bank).toHaveTextContent('verification.status.notSetUp')
     fireEvent.click(bank)
     expect(screen.getByTestId('card-add-money-status-not-verified')).toBeInTheDocument()
     fireEvent.click(screen.getByText('back'))
@@ -122,12 +122,12 @@ it('a bank the user can act on is one row with its badge; its status has a back 
 
 it.each<[string, DrawerBankPlan, typeof region, string, 'first' | 'last']>([
     ['under review', { kind: 'under-review' }, region, 'list.badgeUnderReview', 'first'],
-    ['setting up', { kind: 'setting-up', corridor: 'ACH_US' }, region, 'list.badgeSettingUp', 'first'],
+    ['setting up', { kind: 'setting-up', corridor: 'ACH_US' }, region, 'verification.status.gettingReady', 'first'],
     [
         'refused for the residence',
         { kind: 'not-offered' },
         { refused: true, known: true },
-        'list.badgeNotOffered',
+        'depositAccounts.list.badgeNotOffered',
         'last',
     ],
 ])(
@@ -166,7 +166,7 @@ it('waits on the plan instead of showing a choice it may take back', () => {
     expect(screen.queryByText('network-sol')).not.toBeInTheDocument()
     expect(opened()).toEqual([])
     rerender({ kind: 'finish-setup' })
-    expect(screen.getByTestId('add-money-method-bank')).toHaveTextContent('list.badgeActionNeeded')
+    expect(screen.getByTestId('add-money-method-bank')).toHaveTextContent('kyc.actionNeeded')
 })
 
 it('counts every pick in the choice as the method picked: crypto, the bank row, a rail', () => {

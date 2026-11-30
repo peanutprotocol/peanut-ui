@@ -1,4 +1,6 @@
+import type { DepositAccountStatus } from '@/features/deposit-accounts/types'
 import type {
+    CapabilityRoute,
     FeatureReport,
     FeatureReportEntry,
     NextAction,
@@ -6,7 +8,6 @@ import type {
     RailChannel,
     RailOperation,
 } from '@/types/capabilities'
-import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 
 /**
  * Reading the API's feature report (`capabilities.features`, api
@@ -158,45 +159,154 @@ export function isMantecaAccountClosed(entry: FeatureReportEntry | undefined): b
     return refusalOf(entry) === MANTECA_ACCOUNT_REJECTED_REASON
 }
 
+/**
+ * Whether the screens show an entry. False when where the user lives closes it (`offered`, api#2301).
+ * An older API sends no `offered`: a local account refused for the residence is the one case the
+ * app can tell from the reason alone.
+ */
+export function isOffered(entry: FeatureReportEntry): boolean {
+    return entry.offered ?? !(entry.state === 'refused' && isLocalResidenceRefusal(entry.reason))
+}
+
+/** Bridge could not use the postal code of the verified address (api resolver, `INVALID_BRIDGE_POSTAL_CODE`). */
+const BANK_POSTAL_CODE_REASON = 'invalid_bank_postal_code'
+
+/**
+ * A bank account Bridge refused over the postal code of the verified address. The user corrects the
+ * code without support (`BridgePostalCorrectionModal`, reached through the account's deposit gate), so
+ * the account is a step to take, not a refusal. Only Bridge sends this reason; an entry that names
+ * another provider is not this step. An older API names no provider: the bank accounts are Bridge's.
+ */
+export function isBankPostalCodeStep(entry: FeatureReportEntry | undefined): boolean {
+    return (
+        entry?.state === 'refused' &&
+        entry.reason === BANK_POSTAL_CODE_REASON &&
+        (entry.provider ?? 'bridge') === 'bridge'
+    )
+}
+
+/** A `setting_up` entry a provider or the address review is reviewing. Absent on an older API: not in review. */
+export function isInReview(entry: FeatureReportEntry): boolean {
+    return entry.state === 'setting_up' && entry.inReview === true
+}
+
+/**
+ * The one vocabulary of a method or an account (TASK-25133, design.md "status words"), as pills.
+ * Every screen that says where a feature or an account stands maps it through {@link statusWord}.
+ */
+export const STATUS_WORDS = [
+    'available',
+    'getting_ready',
+    'under_review',
+    'action_needed',
+    'not_approved',
+    'not_set_up',
+    'not_available',
+    'closed',
+    'paused',
+] as const
+export type StatusWord = (typeof STATUS_WORDS)[number]
+
+/**
+ * The word for an API feature entry, or null when the app has no answer (no entry, `pending`, a
+ * state a newer API added). An entry not offered where the user lives reads Not available
+ * ({@link isOffered}); Verification and its drawers leave that row out, and a list that keeps every
+ * account or method shows it. An entry the identity check holds (`action: 'verify'`) is not set up
+ * yet: the "after the ID check" drawer says why, so it never reads "Action needed". A refusal the user
+ * repairs alone, the Bridge postal code ({@link isBankPostalCodeStep}), reads "Action needed": its
+ * link names the step ("Correct postal code"), as every other step's does.
+ */
+export function statusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
+    if (!entry) return null
+    if (!isOffered(entry)) return 'not_available'
+    switch (entry.state) {
+        case 'on':
+            return 'available'
+        case 'setting_up':
+            return isInReview(entry) ? 'under_review' : 'getting_ready'
+        case 'action_required':
+            return entry.action === VERIFY_ACTION ? 'not_set_up' : 'action_needed'
+        case 'refused':
+            return isBankPostalCodeStep(entry) ? 'action_needed' : 'not_approved'
+        case 'ready':
+            return 'not_set_up'
+        default:
+            // `pending` is "no answer yet"; a state a newer API added gets no word rather than a guess
+            return null
+    }
+}
+
+/**
+ * The word on Verification, its drawers, Home and the Add money picker, which leave out a row not
+ * offered where the user lives: {@link statusWord}, with Not available read as no row (null).
+ */
+export function offeredStatusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
+    const word = statusWord(entry)
+    return word === 'not_available' ? null : word
+}
+
+/**
+ * A standing account the user holds (`GET /users/deposit-accounts`, spec 7.1 layer 2): its own status
+ * decides. While it is opened, the currency's entry adds what the provider asks.
+ */
+export function heldAccountWord(status: DepositAccountStatus, entry: FeatureReportEntry | undefined): StatusWord {
+    switch (status) {
+        case 'active':
+        case 'retiring':
+            return 'available'
+        case 'revoked':
+            return 'closed'
+        case 'unavailable':
+            return 'not_available'
+        default: {
+            const word = statusWord(entry)
+            return word === 'action_needed' || word === 'under_review' || word === 'not_approved'
+                ? word
+                : 'getting_ready'
+        }
+    }
+}
+
+/** A route's state read as a feature entry, so a route (the Pix key send) takes the same words. */
+const ROUTE_ENTRY_STATES: Record<Exclude<CapabilityRoute['state'], 'paused'>, FeatureReportEntry['state']> = {
+    ready: 'on',
+    action_required: 'action_required',
+    pending: 'setting_up',
+    refused: 'refused',
+}
+
+export function routeWord(route: Pick<CapabilityRoute, 'state' | 'action'> | undefined): StatusWord | null {
+    if (!route) return null
+    if (route.state === 'paused') return 'paused'
+    return statusWord({ state: ROUTE_ENTRY_STATES[route.state], action: route.action })
+}
+
 /** A refusal only a person can lift (`duplicate_account`, `imported_identity_rejected`). */
 const SUPPORT_CASE_REASONS: ReadonlySet<string> = new Set(['duplicate_account', 'imported_identity_rejected'])
 
 export type EntryChip = 'active' | 'processing' | 'attention' | 'unlock' | 'notAvailable'
 
 /**
- * A Money settings chip for an entry. Attention is a refusal the user can do
- * something about (a new identity check, a message to support); a refusal
- * with no way out is Not available.
+ * What a tap on a bank row does, read from its entry's {@link statusWord}; the row's pill is the word
+ * itself. Attention is a step the user takes, or a refusal they can do something about (a new identity
+ * check, a message to support); a refusal with no way out closes the row like one not offered. A
+ * report not read yet (`pending`) waits, as a row in progress does.
  */
-export function entryChip(entry: FeatureReportEntry, nextActions: readonly NextAction[]): EntryChip {
-    switch (entry.state) {
-        case 'on':
+export function entryChip(entry: FeatureReportEntry): EntryChip {
+    if (entry.state === 'pending' && isOffered(entry)) return 'processing'
+    switch (statusWord(entry)) {
+        case 'available':
             return 'active'
-        case 'refused':
-            return entry.action || SUPPORT_CASE_REASONS.has(entry.reason ?? '') ? 'attention' : 'notAvailable'
-        case 'action_required': {
-            if (entry.action === VERIFY_ACTION) return 'unlock'
-            const action = entryAction(entry, nextActions)
-            // The address step is the user's own, like a new identity check: never "processing".
-            return action?.kind === 'restart-identity' ||
-                action?.kind === 'contact-support' ||
-                action?.key === RESIDENCE_ADDRESS_ACTION_KEY
-                ? 'attention'
-                : 'processing'
-        }
-        case 'setting_up':
-        case 'pending':
+        case 'getting_ready':
+        case 'under_review':
             return 'processing'
-        case 'ready':
+        case 'action_needed':
+            return 'attention'
+        case 'not_set_up':
             return 'unlock'
+        case 'not_approved':
+            return entry.action || SUPPORT_CASE_REASONS.has(entry.reason ?? '') ? 'attention' : 'notAvailable'
         default:
             return 'notAvailable'
     }
-}
-
-/** Entries in the order a merged row reads them: the best one a user has decides the row. */
-const CHIP_ORDER: readonly EntryChip[] = ['active', 'processing', 'attention', 'unlock', 'notAvailable']
-
-export function bestChip(chips: readonly EntryChip[]): EntryChip {
-    return CHIP_ORDER.find((chip) => chips.includes(chip)) ?? 'notAvailable'
 }

@@ -3,10 +3,11 @@
 import { useAuth } from '@/context/authContext'
 import {
     accountEntry,
-    bestChip,
     entryChip,
     isLocalResidenceRefusal,
+    statusWord,
     UNKNOWN_REPORT,
+    type StatusWord,
 } from '@/features/kyc-features/report'
 import { findPixRoute, pixDepositOffered, pixResidencePaused, withPixRoute } from '@/features/pix/pixRoute.utils'
 import { useCapabilities } from '@/hooks/useCapabilities'
@@ -54,7 +55,7 @@ function closedBecause(reason: string | undefined): NonNullable<UnlockRow['unava
  * deposit route where the API sends one (`withPixRoute`), so a resident of Brazil, whose local
  * feature is refused, sees the Pix the route serves.
  */
-export function useAccountsReport(): FeatureReport {
+function useAccountsReport(): FeatureReport {
     const { capabilities } = useCapabilities()
     return useMemo(
         () => withPixRoute(capabilities.features ?? UNKNOWN_REPORT, capabilities.routes),
@@ -77,9 +78,8 @@ export function useBankEntryFor(): (key: BankRowKey) => FeatureReportEntry {
  * screen say the same thing about it.
  */
 export function useBankChipFor(): (key: BankRowKey) => UnlockChip {
-    const { nextActions } = useCapabilities()
     const entryFor = useBankEntryFor()
-    return useCallback((key: BankRowKey) => entryChip(entryFor(key), nextActions), [entryFor, nextActions])
+    return useCallback((key: BankRowKey) => entryChip(entryFor(key)), [entryFor])
 }
 
 /**
@@ -91,7 +91,6 @@ export function useBankChipFor(): (key: BankRowKey) => UnlockChip {
 export function useBankRows() {
     const { user } = useAuth()
     const { nextActions, capabilities } = useCapabilities()
-    const report = useAccountsReport()
     const entryFor = useBankEntryFor()
     // The BRL row reads the Pix deposit route. It leaves the bank lists where Pix leads Home's Add money
     // drawer (`pixDepositOffered`, a route on Avenia), so Pix is not offered twice (Aleks, 2026-11-12),
@@ -103,6 +102,8 @@ export function useBankRows() {
     const brlAddressStep = residenceAddressEntry(entryFor('brl'), nextActions)
     const brlLeaves = !brlAddressStep && (pixDepositOffered(pixRoute) || pixResidencePaused(pixRoute))
     const pixRouteRefused = pixRoute?.state === 'refused'
+    // `withPixRoute` reads a paused route as an entry not answered yet, which has no word: the row says Paused
+    const pixRoutePaused = pixRoute?.state === 'paused'
 
     // Server copy first; the localStorage mirror of the signup answer covers
     // reloads before /users/me returns it (or an API without the fields yet).
@@ -138,9 +139,16 @@ export function useBankRows() {
         const keys = Object.keys(ROW_ACCOUNTS) as BankRowKey[]
         const entries = keys.map((key) => [key, entryFor(key)] as const)
         return {
-            bankChips: Object.fromEntries(
-                entries.map(([key, entry]) => [key, entryChip(entry, nextActions)])
-            ) as Record<BankRowKey, BankRegionChip>,
+            bankChips: Object.fromEntries(entries.map(([key, entry]) => [key, entryChip(entry)])) as Record<
+                BankRowKey,
+                BankRegionChip
+            >,
+            bankWords: Object.fromEntries(
+                entries.map(([key, entry]): [BankRowKey, StatusWord | null] => [
+                    key,
+                    key === 'brl' && pixRoutePaused && entry.state === 'pending' ? 'paused' : statusWord(entry),
+                ])
+            ) as Record<BankRowKey, StatusWord | null>,
             closedBecause: Object.fromEntries(
                 entries.map(([key, entry]) => [
                     key,
@@ -152,17 +160,10 @@ export function useBankRows() {
             secondResidenceIso2,
             isEuropeResidence: isEuropeIso2(residenceIso2) || isEuropeIso2(secondResidenceIso2),
         }
-    }, [entryFor, nextActions, pixRouteRefused, residenceIso2, secondResidenceIso2])
+    }, [entryFor, pixRouteRefused, pixRoutePaused, residenceIso2, secondResidenceIso2])
     const rows = useMemo(
         () => buildBankRows(input).filter((row) => row.labelKey !== 'brl' || !brlLeaves),
         [input, brlLeaves]
     )
-    // The one bank account row: the bank and local features, each as the API states it, and Pix as its route does.
-    const accountChip = bestChip([
-        entryChip(report.bank, nextActions),
-        entryChip(report.local, nextActions),
-        entryChip(entryFor('brl'), nextActions),
-    ])
-
-    return { rows, input, accountChip, report, residence, residenceIso2, secondResidenceIso2 }
+    return { rows, input, residence, residenceIso2, secondResidenceIso2 }
 }

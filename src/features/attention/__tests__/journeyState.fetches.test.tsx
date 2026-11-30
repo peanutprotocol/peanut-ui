@@ -44,7 +44,7 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
         isRegionRestricted: false,
     }),
 }))
-jest.mock('@/hooks/useProviderRejection', () => ({ useProviderRejection: () => ({ blockedCard: null }) }))
+jest.mock('@/hooks/useBlockedCard', () => ({ useBlockedCard: () => ({ blockedCard: null }) }))
 jest.mock('@/hooks/useRainCardOverview', () => ({
     useRainCardOverview: () => ({
         overview: { cards: [{ id: 'card-1', status: 'ACTIVE' }], status: {} },
