@@ -1903,6 +1903,7 @@
                 "questions": "Respondé unas preguntas",
                 "photo": "Sacá una foto de tu documento",
                 "selfie": "Sacate una selfie rápida",
+                "review": "Recibí una revisión segura",
                 "followUp": {
                     "cardAddress": "Agregá un comprobante de domicilio",
                     "cardIdentity": "Enviá el documento otra vez",
@@ -1950,6 +1951,9 @@
                     "status": "Nuestro socio de Pix encontró este CPF irregular o inexistente. Revisalo en gov.br y volvé a escribirlo."
                 },
                 "retryLater": "Este CPF se verificó hace menos de un día. Regularizá la situación en la Receita Federal y volvé a intentarlo mañana."
+            },
+            "review": {
+                "description": "La revisión suele tardar unos minutos. Si una persona necesita revisarlo, tarda de 1 a 3 días hábiles. Podés salir de esta pantalla y te vamos a avisar cuando esté listo."
             }
         },
         "setup": {
@@ -2331,6 +2335,7 @@
             "emailCta": "Agregar email",
             "limitTitle": "{count, plural, one {# cuenta ya abierta} other {# cuentas ya abiertas}}",
             "limitBody": "Ese es tu límite actual. Si necesitás otra, soporte puede abrirla.",
+            "limitBodyHeld": "Ese es tu límite actual. Agregá dinero con una de ellas.",
             "duplicateTitle": "¿Tenés otra cuenta?",
             "blockedBody": "No pudimos abrir esta cuenta y no es algo que puedas resolver desde la app. Contactá a soporte y lo revisamos.",
             "finishReviewSupportBody": "Tu identidad ya está verificada. Las cuentas en {currency} necesitan una revisión extra de nuestro socio de pagos, y no se puede iniciar desde la app para tu cuenta. Contactá a soporte y te ayudamos a completarla.",
@@ -2444,6 +2449,9 @@
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
+        },
+        "late": {
+            "messageUs": "Escribinos y lo revisamos"
         }
     }
 }

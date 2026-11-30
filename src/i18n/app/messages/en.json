@@ -4208,7 +4208,7 @@
                 "frozenDocument": "Continue with the document you chose: {document} from {country}."
             },
             "review": {
-                "description": "The documents are in review. Nothing to do for now.",
+                "description": "Checks usually come back in a few minutes. If a reviewer needs to look, it takes 1 to 3 business days. You can leave this screen, and we’ll let you know when it’s done.",
                 "cta": "Go to Home"
             },
             "failed": {
@@ -4278,6 +4278,7 @@
                 "questions": "Answer a few questions",
                 "photo": "Take a photo of your ID",
                 "selfie": "Take a quick selfie",
+                "review": "Get a secure review",
                 "done": "Done",
                 "verifiedNote": "Now choose how you want to pay and get paid.",
                 "followUp": {
@@ -5350,6 +5351,7 @@
             "notYetBody": "We are opening this gradually.",
             "limitTitle": "{count, plural, one {# account} other {# accounts}} already open",
             "limitBody": "That is your current limit. If you need another, support can turn one on for you.",
+            "limitBodyHeld": "That is your current limit. Add money with one of them.",
             "reviewTitle": "We're creating the {currency} account",
             "reviewBody": "This usually takes a few minutes, but in some cases it can take longer. We'll let you know when it's ready.",
             "reviewCta": "Back to Add money",
@@ -5659,6 +5661,11 @@
             "bankTitle": "Bank transfer",
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up."
+        },
+        "late": {
+            "idCheck": "ID check in review",
+            "body": "This is taking longer than usual.",
+            "messageUs": "Message us and we'll chase it"
         }
     }
 }

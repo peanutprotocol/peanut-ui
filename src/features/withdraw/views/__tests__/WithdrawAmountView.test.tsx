@@ -81,3 +81,47 @@ describe('WithdrawAmountView — USD amount (unchanged)', () => {
         expect(onAmountChange.mock.lastCall?.[0]).toBe('42')
     })
 })
+
+// Kush on TASK-25467: "Withdraw $<balance>" runs Continue in the same tap, and only when Continue would run
+describe('WithdrawAmountView — "Withdraw $<balance>" continues in one tap', () => {
+    const shortfall = (onWithdrawBalance: () => void) => ({
+        gapUsd: 20,
+        onAdd: jest.fn(),
+        balanceUsd: 100,
+        onWithdrawBalance,
+        bankSent: undefined,
+        isFromSendFlow: false,
+        drawer: null,
+    })
+    const view = (props: { short: boolean; continueDisabled: boolean; onContinue: () => void; onFill: () => void }) => (
+        <WithdrawAmountView
+            pageTitle="Withdraw"
+            heading="Amount to withdraw"
+            initialAmount="120"
+            walletBalance="100.00"
+            balanceFillAmount={100}
+            onBalanceFilled={() => {}}
+            onAmountChange={() => {}}
+            onBack={() => {}}
+            onContinue={props.onContinue}
+            continueDisabled={props.continueDisabled}
+            error={{ showError: false, errorMessage: '' }}
+            isCryptoWithdraw={false}
+            shortfall={props.short ? shortfall(props.onFill) : undefined}
+        />
+    )
+
+    it.each([
+        [false, 1],
+        [true, 0],
+    ])('Continue disabled %s: continues %i time(s) once the filled amount is no longer short', (disabled, calls) => {
+        const onContinue = jest.fn()
+        const onFill = jest.fn()
+        const { rerender } = renderWithIntl(view({ short: true, continueDisabled: disabled, onContinue, onFill }))
+        fireEvent.click(screen.getByTestId('withdraw-balance'))
+        expect(onFill).toHaveBeenCalledTimes(1)
+        expect(onContinue).not.toHaveBeenCalled()
+        rerender(view({ short: false, continueDisabled: disabled, onContinue, onFill }))
+        expect(onContinue).toHaveBeenCalledTimes(calls)
+    })
+})

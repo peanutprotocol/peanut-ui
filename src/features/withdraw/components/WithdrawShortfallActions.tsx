@@ -6,6 +6,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { formatBankAmount } from '@/utils/currency'
+import { useContinueAfterBalance } from './useContinueAfterBalance'
 
 /** A withdrawal larger than the balance (TASK-25467): what the step offers instead of its own button. */
 export type WithdrawShortfall = {
@@ -30,14 +31,18 @@ export type WithdrawShortfall = {
  */
 export function WithdrawShortfallActions({
     shortfall,
+    onContinue,
     children,
 }: {
     shortfall?: WithdrawShortfall
+    /** an amount step's own continue: "Withdraw $<balance>" fills and runs it in one tap. Left out on a review. */
+    onContinue?: () => void
     children: ReactNode
 }) {
     const t = useTranslations('withdraw')
     const tAdd = useTranslations('addMoney')
     const tCard = useTranslations('card.addMoney')
+    const continueAfterFill = useContinueAfterBalance(!!shortfall, onContinue)
     if (!shortfall) return <>{children}</>
     const { gapUsd, bankSent } = shortfall
     // floored like the balance row, so the label never claims more than the wallet holds
@@ -74,7 +79,10 @@ export function WithdrawShortfallActions({
                         <Button
                             variant="secondary"
                             className="w-full"
-                            onClick={shortfall.onWithdrawBalance}
+                            onClick={() => {
+                                shortfall.onWithdrawBalance()
+                                continueAfterFill()
+                            }}
                             data-testid="withdraw-balance"
                         >
                             {t(shortfall.isFromSendFlow ? 'sendBalance' : 'withdrawBalance', {

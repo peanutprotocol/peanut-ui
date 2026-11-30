@@ -2730,6 +2730,16 @@ const CARD_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
         CARD_US_USER,
         { depositAccounts: [DEPOSIT_ACCOUNT_USD] }
     ),
+    // Release 171 journey: "Add money" on the step before lands on the deposit details, not on the choice
+    'card-add-money-bank-opened': cardAddMoney(
+        'Card $10 step reached from "Add money": the one held USD account details open at once.',
+        CARD_US_USER,
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            sessionStorage: { 'card_gate_open_bank_v1:demo-user': '1' },
+            capture: { expectSelector: '[data-testid="card-add-money-bank-details"]' },
+        }
+    ),
     'card-add-money-bank-two': cardAddMoney(
         'Card $10 step, bank: held EUR and USD accounts, a list of two before the details.',
         {
@@ -3644,6 +3654,23 @@ export const FIXTURES: Record<string, Fixture> = {
                 { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
                 { state: 'setting_up', action: VERIFIED_WAIT.key }
             ),
+        },
+    },
+    'verified-wait-drawer': {
+        route: '/verified',
+        geoCountry: 'AR',
+        about: 'Verified page: a tap on ARS, which reads Getting ready, opens its account drawer ("Our provider is setting this up").',
+        responses: {
+            ...NO_HELD_ACCOUNTS,
+            'GET /users/me': verifiedUser(
+                'AR',
+                { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
+                { state: 'setting_up', action: VERIFIED_WAIT.key }
+            ),
+        },
+        capture: {
+            actions: [{ clickSelector: '[data-testid="verified-method-ars"]' }],
+            expectSelector: '[data-testid="verification-account-drawer"]',
         },
     },
     'verified-not-opened': {

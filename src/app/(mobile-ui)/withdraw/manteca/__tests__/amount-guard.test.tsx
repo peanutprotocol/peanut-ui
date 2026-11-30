@@ -40,7 +40,11 @@ jest.mock('@/features/kill-switches/kill-switches-store', () => {
     return { getKillSwitches: () => killSwitches, subscribeKillSwitches: () => () => {} }
 })
 jest.mock('@/hooks/wallet/useWallet', () => ({
-    useWallet: () => ({ spendableBalance: mockBalance, formattedSpendableBalance: '10.00' }),
+    useWallet: () => ({
+        spendableBalance: mockBalance,
+        spendableBalanceDecimal: mockBalance === undefined ? undefined : Number(mockBalance) / 1e6,
+        formattedSpendableBalance: '10.00',
+    }),
 }))
 jest.mock('@/hooks/wallet/useSignSpendBundle', () => ({ useSignSpendBundle: () => ({ signSpend: jest.fn() }) }))
 jest.mock('@/hooks/wallet/useStaleSessionGuard', () => ({ useStaleSessionGuard: () => jest.fn() }))
@@ -52,6 +56,7 @@ jest.mock('@/hooks/useCurrency', () => ({
 }))
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: jest.fn(), openSupportWithMessage: jest.fn() }),
+    useModalsContextOptional: () => null,
 }))
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({ rails: [], nextActions: [], capabilities: { routes: [] } }),
@@ -91,7 +96,11 @@ jest.mock('@/features/pix/usePixPayBlock', () => ({ usePixPayBlock: () => mockPi
 jest.mock('@/features/brazil-pause/components/BrazilPausedScreen', () => ({
     BrazilPausedScreen: ({ block }: { block: string }) => <div data-testid="brazil-paused-screen" data-block={block} />,
 }))
-jest.mock('@/services/manteca', () => ({ mantecaApi: {} }))
+// the price lock Continue asks for before the review; never a withdrawal
+const mockInitiateWithdraw = jest.fn()
+jest.mock('@/services/manteca', () => ({
+    mantecaApi: { initiateWithdraw: (...args: unknown[]) => mockInitiateWithdraw(...args) },
+}))
 
 beforeEach(() => {
     mockPixBlock = null
@@ -132,6 +141,18 @@ test('blocks an amount above the balance and allows an amount within it', () => 
     expect(screen.getByText(/not enough balance/i)).toBeInTheDocument()
     fireEvent.change(field, { target: { value: '6000' } })
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+})
+
+// Kush on TASK-25467: one tap fills the balance and runs Continue, which only locks a price for the review
+test('"Withdraw $<balance>" fills the balance and continues to the price lock in one tap', async () => {
+    mockInitiateWithdraw.mockReset().mockResolvedValue({ error: 'stop here' })
+    const field = setup()
+    fireEvent.change(field, { target: { value: '24000' } })
+    await act(async () => fireEvent.click(screen.getByTestId('withdraw-manteca-add-money-spend-balance')))
+
+    await waitFor(() => expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1))
+    // the balance, in USD as the user asked for everything, never the $20 typed
+    expect(mockInitiateWithdraw).toHaveBeenCalledWith({ amount: '10', currency: 'ARS' })
 })
 
 // TASK-22589: the amount is the last step now, so this flow is entered without

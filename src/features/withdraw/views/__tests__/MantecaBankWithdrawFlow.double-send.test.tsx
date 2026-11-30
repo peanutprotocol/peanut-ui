@@ -847,13 +847,17 @@ describe('a short balance adds money in place', () => {
         expect(screen.getByText('common.continue')).toBeDisabled()
     })
 
-    it('"Withdraw $<balance>" makes the balance the amount and turns Continue on, locking nothing', async () => {
+    // Kush on TASK-25467: one tap, through Continue's own path: it locks a price for the review and withdraws nothing
+    it('"Withdraw $<balance>" makes the balance the amount and runs Continue in the same tap, withdrawing nothing', async () => {
+        mockInitiateWithdraw.mockClear()
         render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
         await flush()
         fireEvent.click(spendButton('$14.10'))
         await flush()
-        expect(screen.getByText('common.continue')).not.toBeDisabled()
-        expect(mockInitiateWithdraw).not.toHaveBeenCalled()
+        expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1)
+        expect(Number(mockInitiateWithdraw.mock.calls[0][0].amount)).toBe(14.1)
+        expect(mockSignSpend).not.toHaveBeenCalled()
+        expect(mockWithdrawWithSignedTx).not.toHaveBeenCalled()
     })
 
     it('"I\'ve sent the transfer": the note and a waiting Continue until the money lands', async () => {

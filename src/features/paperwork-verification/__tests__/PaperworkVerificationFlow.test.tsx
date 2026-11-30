@@ -988,7 +988,7 @@ describe('PaperworkVerificationFlow', () => {
         )
         expect(screen.getByRole('heading', { name: 'ID check' })).toBeInTheDocument()
         expect(screen.getByTestId('verify-steps')).toHaveAttribute('data-phase', 'review')
-        // the four steps the user acts on, all done: the review is no step of its own
+        // the four steps the user acts on, all done, then the review in progress (Release 171 UX audit R4)
         expect(
             within(screen.getByTestId('verify-steps'))
                 .getAllByRole('listitem')
@@ -998,9 +998,10 @@ describe('PaperworkVerificationFlow', () => {
             'Answer a few questions Done',
             'Take a photo of your ID Done',
             'Take a quick selfie Done',
+            'Get a secure review',
         ])
         expect(screen.getByTestId('verify-steps-note')).toHaveTextContent(
-            'The documents are in review. Nothing to do for now.'
+            'If a reviewer needs to look, it takes 1 to 3 business days.'
         )
         await waitFor(() => expect(mockRefresh).toHaveBeenCalled())
         fireEvent.click(screen.getByTestId('verify-review-home'))

@@ -3953,7 +3953,7 @@
                 "occupation_future": "Meu futuro trabalho é mais parecido <nw>com <pill></pill></nw>",
                 "employmentStatus": "Minha situação profissional <nw>é <pill></pill></nw>",
                 "annualSalary": "<nw>Ganho <pill></pill></nw> <nw>por ano</nw>",
-                "expectedMonthlyVolume": "<nw>Vou gastar <pill></pill></nw> <nw>por mês</nw>",
+                "expectedMonthlyVolume": "<nw>Gasto <pill></pill></nw> <nw>por mês</nw>",
                 "sourceOfFunds": "Meu dinheiro vem <nw>de <pill></pill></nw>",
                 "countryOfBirth": "Nasci <nw>em <pill></pill></nw>",
                 "cityOfBirth": "na cidade <nw>de <pill></pill></nw>",
@@ -4208,7 +4208,7 @@
                 "frozenDocument": "Continue com o documento que você escolheu: {document} de {country}."
             },
             "review": {
-                "description": "Os documentos estão em análise. Por enquanto, não há nada a fazer.",
+                "description": "A verificação costuma levar alguns minutos. Se uma pessoa precisar revisar, leva de 1 a 3 dias úteis. Você pode sair desta tela, e avisaremos quando terminar.",
                 "cta": "Ir para o início"
             },
             "failed": {
@@ -4278,6 +4278,7 @@
                 "questions": "Responda algumas perguntas",
                 "photo": "Tire uma foto do seu documento",
                 "selfie": "Tire uma selfie rápida",
+                "review": "Passe por uma revisão segura",
                 "done": "Concluído",
                 "verifiedNote": "Agora escolha como você quer pagar e receber.",
                 "followUp": {
@@ -5350,6 +5351,7 @@
             "notYetBody": "Estamos abrindo aos poucos.",
             "limitTitle": "{count, plural, one {# conta já aberta} other {# contas já abertas}}",
             "limitBody": "Esse é o seu limite atual. Se precisar de outra, o suporte pode abrir.",
+            "limitBodyHeld": "Esse é o seu limite atual. Adicione dinheiro com uma delas.",
             "reviewTitle": "Estamos criando a conta em {currency}",
             "reviewBody": "Costuma levar alguns minutos, mas em alguns casos pode demorar mais. A gente avisa quando estiver pronta.",
             "reviewCta": "Voltar para Adicionar dinheiro",
@@ -5657,8 +5659,13 @@
             "cryptoBody": "Deposite e saque cripto. Não precisa de verificação de identidade nem de aprovação.",
             "depositCrypto": "Depositar cripto",
             "bankTitle": "Transferência bancária",
-            "afterIdCheck": "Isso fica disponível depois da verificação de identidade.",
+            "afterIdCheck": "Fica disponível depois da verificação de identidade.",
             "afterIdRefused": "Os documentos não foram aceitos, então não dá para configurar isso."
+        },
+        "late": {
+            "idCheck": "Verificação em análise",
+            "body": "Está demorando mais que o normal.",
+            "messageUs": "Fale com a gente e vamos atrás"
         }
     }
 }

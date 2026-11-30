@@ -69,15 +69,8 @@ describe('the bank row', () => {
         expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&returnTo=%2Fadd-money')
     })
 
-    it('says Getting ready as a pill and does nothing on a tap', () => {
-        const bank = withBank({ kind: 'status', word: 'getting_ready' })
-        expect(bank.textContent).toBe(`${BANK}Getting ready`)
-        fireEvent.click(bank)
-        expect(mockPush).not.toHaveBeenCalled()
-        expect(urlUpdates).toHaveLength(0)
-    })
-
     it.each([
+        ['getting_ready', 'Getting ready'],
         ['under_review', 'Under review'],
         ['action_needed', 'Action needed'],
         ['not_approved', 'Not approved'],
@@ -125,14 +118,8 @@ describe('a local transfer row', () => {
         expect(mockPush).toHaveBeenCalledWith('/add-money/argentina/manteca?returnTo=%2Fadd-money')
     })
 
-    it('says Getting ready as a pill and does nothing on a tap', () => {
-        const ars = withArs({ word: 'getting_ready', beforeIdCheck: false })
-        expect(ars.textContent).toBe(`${ARS}Getting ready`)
-        fireEvent.click(ars)
-        expect(mockPush).not.toHaveBeenCalled()
-    })
-
     it.each([
+        ['getting_ready', 'Getting ready'],
         ['under_review', 'Under review'],
         ['action_needed', 'Action needed'],
         ['not_approved', 'Not approved'],

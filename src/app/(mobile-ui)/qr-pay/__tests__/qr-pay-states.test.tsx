@@ -847,6 +847,39 @@ describe('GROUP 1: Loading & KYC Gate', () => {
         expect(screen.getByText('Verify identity')).toBeInTheDocument()
     })
 
+    // The ID check returns to the same /qr-pay URL (QrPayKycGateView). Keeping the scan never pays by itself:
+    // no price lock while the gate is shut, a fresh one on return, and Pay waits for a tap. A merchant charge
+    // that expired meanwhile ends on its own line: "Expired merchant charge names the cashier action" below.
+    test('back from the ID check, the same scan shows the form and nothing is paid without a tap', async () => {
+        const scan = { qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' }
+        setCapabilitiesGate('requires_identity_verification')
+        const gated = renderQrPay(scan)
+        expect(screen.getByText('Unlock QR payments')).toBeInTheDocument()
+        expect(mockMantecaApi.initiateQrPayment).not.toHaveBeenCalled()
+        gated.unmount()
+
+        mockMantecaApi.initiateQrPayment.mockResolvedValue({
+            code: 'LOCK123',
+            type: 'QR3_PAYMENT',
+            paymentRecipientName: 'Kiosco Pepe',
+            paymentAssetAmount: '1200',
+            paymentAsset: 'ARS',
+            paymentPrice: '1200',
+            paymentAgainstAmount: '1',
+            paymentAgainst: 'USD',
+            expireAt: LIVE_QUOTE_EXPIRY,
+            expiresInMs: LIVE_QUOTE_TTL_MS,
+        })
+        setCapabilitiesGate('proceed_to_pay')
+        renderQrPay(scan)
+
+        expect(await screen.findByText('Kiosco Pepe')).toBeInTheDocument()
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Pay' })).toBeEnabled())
+        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
+        expect(mockSignSpend).not.toHaveBeenCalled()
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
+    })
+
     // Pool QR pay is residence-agnostic, so the offer is legitimate for almost
     // every restricted residence — but not when Sumsub refuses the document's
     // jurisdiction, which no rail can survive and no re-upload can change.

@@ -93,7 +93,7 @@ describe('card add-money drawer fixtures', () => {
     const names = Object.keys(FIXTURES).filter((name) => name.startsWith('card-add-money-'))
 
     it('all open the funding step with no card collateral in the balance', () => {
-        expect(names.length).toBe(16)
+        expect(names.length).toBe(17)
         for (const name of names) {
             expect(FIXTURES[name].route).toBe('/card?card_step=funding')
             expect((FIXTURES[name].responses?.['GET /rain/cards'] as { balance: unknown }).balance).toBeNull()
@@ -103,6 +103,7 @@ describe('card add-money drawer fixtures', () => {
     it.each([
         ['card-add-money-crypto', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
         ['card-add-money-bank-one', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
+        ['card-add-money-bank-opened', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
         [
             'card-add-money-bank-two',
             {
