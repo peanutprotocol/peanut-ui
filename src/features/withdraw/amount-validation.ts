@@ -127,3 +127,17 @@ export function spendableBalanceOffer(spendableUsd: number | undefined, minimumU
     const floored = Math.floor(Math.round(spendableUsd * 1e6) / 1e4) / 100
     return floored >= minimumUsd ? floored : undefined
 }
+
+/**
+ * "Withdraw $<balance>" on a bank review: the balance, offered only when it also meets the payout minimum in
+ * the bank's currency at the current rate (£3, 50 MXN, 4,000 COP). With no rate yet, nothing is offered.
+ */
+export function bankBalanceOffer(
+    spendableUsd: number | undefined,
+    currency: string,
+    rate: string | undefined
+): number | undefined {
+    const usd = spendableBalanceOffer(spendableUsd, BRIDGE_OFFRAMP_MIN_USD)
+    if (usd === undefined || currency.toLowerCase() === 'usd') return usd
+    return rate && meetsBankPayoutMinimum(usd * Number(rate), currency) ? usd : undefined
+}
