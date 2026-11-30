@@ -44,6 +44,7 @@ jest.mock('@/hooks/useFriendlyError', () => ({
 const WALLET = '0x2222222222222222222222222222222222222222'
 // the spendable balance, displayed and live alike; the add-money cases (TASK-25467) lower it
 let mockBalanceUsd = 100
+let mockLiveUsd: number | undefined
 jest.mock('@/hooks/wallet/useWallet', () => ({
     useWallet: () => {
         const units = BigInt(Math.round(mockBalanceUsd * 1e6))
@@ -52,7 +53,8 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
             spendableBalance: units,
             formattedSpendableBalance: mockBalanceUsd.toFixed(2),
             spendableBalanceDecimal: mockBalanceUsd,
-            availableSpendableBalance: units,
+            // the live total; a test splits it from the displayed one to model a refetch
+            availableSpendableBalance: mockLiveUsd === undefined ? units : BigInt(Math.round(mockLiveUsd * 1e6)),
             isSpendableBalanceReady: true,
             isSpendableBalanceSettled: true,
         }
@@ -322,6 +324,7 @@ beforeEach(() => {
     window.localStorage.clear()
     mockUserId = 'u1'
     mockBalanceUsd = 100
+    mockLiveUsd = undefined
     mockLimitsBlocking = false
     drawerProps = undefined
     window.sessionStorage.clear()
@@ -759,6 +762,16 @@ describe('a short balance adds money in place', () => {
         expect(drawerProps).toMatchObject({ place: 'withdraw_bank', targetUsd: 50, gapUsd: 35.9 })
         expect(drawerProps!.returnTo()).toBe('/withdraw/manteca?country=argentina&account=acct-1&amount=50.00')
         expect(mockInitiateWithdraw).not.toHaveBeenCalled()
+    })
+
+    // Chip on ui#4341: the offer is the displayed balance the amount gate reads, never the live one
+    it('"Withdraw $<balance>" offers the displayed balance while the live one differs mid-refetch', async () => {
+        mockBalanceUsd = 3
+        mockLiveUsd = 12
+        render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        expect(spendButton('$3')).toBeInTheDocument()
+        expect(screen.queryByText(/spendBalance .*\$12/)).toBeNull()
     })
 
     // Kush on ui#4342: adding money cannot lift a limit, so Continue stays (off) with the limits card

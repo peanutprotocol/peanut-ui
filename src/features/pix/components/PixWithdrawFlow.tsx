@@ -201,7 +201,8 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
         enteredIn === 'local' && minimumBrl && isUnderPixMinimum(typedBrl, minimumBrl)
             ? tShared('deposit.minimum', { amount: formatBankAmount(minimumBrl, 'BRL') })
             : undefined
-    const amountError = balanceError ?? minimumError
+    // the minimum leads: adding money cannot make an amount under it payable (Chip on ui#4341)
+    const amountError = minimumError ?? balanceError
 
     const amount = pixWithdrawAmount(form)
     const request = pixKey && amount ? { pixKey, ...amount } : null
@@ -276,7 +277,7 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
             ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
             : undefined
     const shortUsd = display ? Number(display.withdrawUsd) : Number(typedUsd) || 0
-    const isShort = submit.phase === 'idle' && ((!!balanceError && shortUsd > 0) || fundsShort)
+    const isShort = submit.phase === 'idle' && !minimumError && ((!!balanceError && shortUsd > 0) || fundsShort)
     const addMoney = useAddMoneyAction({
         place: 'withdraw_pix',
         targetUsd: estimatedTargetUsd(shortUsd),
@@ -289,7 +290,12 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
     // "Withdraw $<balance>" only where the balance still pays the provider's minimum after the fees: at the
     // quote's all-in rate (`withdrawUsd × rate − fixedFeeBrl = amountBrl`), so before a quote nothing is offered
     // ponytail: the bridge fee's share grows on a smaller amount, so a balance a few cents over can still be refused
-    const balanceOfferUsd = spendableBalanceOffer(liveSpendableUsd, 0.01)
+    // the displayed balance, the one balance mode spends and the gate reads (never the live one, which can
+    // differ mid-refetch), and never more than the debit asked (Chip on ui#4341)
+    const balanceOfferUsd = spendableBalanceOffer(
+        spendableBalanceDecimal === undefined ? undefined : Math.min(spendableBalanceDecimal, shortUsd),
+        0.01
+    )
     const balanceOffer =
         !minimumBrl || balanceOfferUsd === undefined
             ? balanceOfferUsd

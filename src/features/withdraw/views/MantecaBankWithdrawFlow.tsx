@@ -1501,7 +1501,14 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     <WithdrawAddMoneyActions
                         short={isBalanceShort}
                         addMoney={addMoney}
-                        balanceUsd={spendableBalanceOffer(liveSpendableUsd, MIN_MANTECA_WITHDRAW_AMOUNT)}
+                        // the displayed balance the amount gate reads (never the live one, which can differ
+                        // mid-refetch), and never more than the amount asked (Chip on ui#4341)
+                        balanceUsd={spendableBalanceOffer(
+                            spendableBalanceDecimal === undefined
+                                ? undefined
+                                : Math.min(spendableBalanceDecimal, Number(usdAmount) || 0),
+                            MIN_MANTECA_WITHDRAW_AMOUNT
+                        )}
                         onSpendBalance={withdrawBalance}
                         fromSendFlow={isFromSendFlow}
                         testId="withdraw-manteca-add-money"

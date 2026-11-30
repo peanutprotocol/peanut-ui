@@ -10,6 +10,10 @@ const mockPush = jest.fn()
 let mockParams = 'country=argentina&method=bank-transfer&account=qa-ar-1'
 let mockBalance: bigint | undefined = parseUnits('10', 6)
 // The first-use activation has its own tests; the amount screen behind it is what these cover.
+// the amount step's add-money action (TASK-25467) reads the add-money readiness; its own tests cover it
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         user: {
@@ -122,7 +126,9 @@ test('keeps a positive local amount below the USD precision blocked, including a
 test('blocks an amount above the balance and allows an amount within it', () => {
     const field = setup()
     fireEvent.change(field, { target: { value: '24000' } })
-    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    // TASK-25467: a short balance offers to add money in place of Continue; it withdraws nothing
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('withdraw-manteca-add-money')).toBeInTheDocument()
     expect(screen.getByText(/not enough balance/i)).toBeInTheDocument()
     fireEvent.change(field, { target: { value: '6000' } })
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()

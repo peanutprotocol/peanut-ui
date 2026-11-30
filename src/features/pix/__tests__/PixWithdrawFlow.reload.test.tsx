@@ -74,6 +74,7 @@ jest.mock('@/features/pix/usePixQuoteCurrency', () => ({
 const mockSendTransactions = jest.fn()
 // the spendable balance, displayed and live alike; the add-money cases (TASK-25467) lower it
 let mockBalanceUsd = 100
+let mockLiveUsd: number | undefined
 jest.mock('@/hooks/wallet/useWallet', () => ({
     useWallet: () => {
         const units = BigInt(Math.round(mockBalanceUsd * 1e6))
@@ -81,7 +82,8 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
             spendableBalance: units,
             formattedSpendableBalance: String(mockBalanceUsd),
             spendableBalanceDecimal: mockBalanceUsd,
-            availableSpendableBalance: units,
+            // the live total; a test splits it from the displayed one to model a refetch
+            availableSpendableBalance: mockLiveUsd === undefined ? units : BigInt(Math.round(mockLiveUsd * 1e6)),
             isSpendableBalanceReady: true,
             isSpendableBalanceSettled: true,
             sendTransactions: (...args: unknown[]) => mockSendTransactions(...args),
@@ -191,6 +193,7 @@ beforeEach(() => {
     forgetPixWithdrawDraft('u1')
     mockFromSend = false
     mockBalanceUsd = 100
+    mockLiveUsd = undefined
     drawerProps = undefined
 })
 
@@ -921,6 +924,26 @@ describe('PixWithdrawFlow short balance', () => {
         expect(mockPreview).toHaveBeenCalledWith({ pixKey: KEY, amountUsd: '50' })
         expect(screen.queryByRole('button', { name: en.common.confirm })).toBeNull()
         expect(mockInit).not.toHaveBeenCalled()
+    })
+
+    // Chip on ui#4341: the offer is the displayed balance that balance mode spends, never the live one
+    it('"Withdraw $<balance>" offers the displayed balance while the live one differs mid-refetch', async () => {
+        mockBalanceUsd = 3
+        mockLiveUsd = 12
+        mockPreview.mockResolvedValue({ ...SHORT_QUOTE, withdrawUsd: '10.000000' })
+        withForm(REVIEW_FORM)
+        renderAt('?step=review')
+        expect(await screen.findByRole('button', { name: 'Withdraw $3' })).toBeInTheDocument()
+    })
+
+    // Chip on ui#4341: adding money cannot make an amount under the minimum payable; the minimum leads
+    it('reais under the R$5 minimum on a $0 balance: the minimum, no "Add money"', async () => {
+        mockBalanceUsd = 0
+        withForm({ destination: KEY, amountBrl: '3' })
+        renderAt('?step=review', undefined, false, { ...route, limits: { minAmount: '5', currency: 'BRL' } })
+        expect(await screen.findByText(en.pix.deposit.minimum.replace('{amount}', 'R$5'))).toBeInTheDocument()
+        expect(screen.queryByTestId('withdraw-pix-add-money')).toBeNull()
+        expect(screen.queryByText(en.errors.insufficientBalance)).toBeNull()
     })
 
     it('"I\'ve sent the transfer": the note and a waiting Confirm replace the error and "Add $X"', async () => {
