@@ -120,6 +120,9 @@ export default function WithdrawCryptoPage() {
     // screen and the user picks another network there.
     const scannedEntry = recipient.address || recipient.name ? scannedRecipient : null
     const [isPaymentStatusUnknown, setIsPaymentStatusUnknown] = useState(false)
+    // the recovery read the charge as booked: its owner holds the proof, even
+    // when neither the marker nor the charge carries the transfer hash
+    const [isRecoveredComplete, setIsRecoveredComplete] = useState(false)
 
     // the one typed amount (USD), carried in the URL from the shared amount step
     const [amountToWithdraw, setAmountToWithdraw] = useWithdrawAmount()
@@ -169,7 +172,7 @@ export default function WithdrawCryptoPage() {
             prepared: !!(chargeDetails && withdrawData),
             // a recovery that could not confirm the outcome shows the
             // confirming screen, which claims nothing
-            executed: !!transactionHash || isPaymentStatusUnknown,
+            executed: !!transactionHash || isPaymentStatusUnknown || isRecoveredComplete,
         }),
     })
 
@@ -304,7 +307,9 @@ export default function WithdrawCryptoPage() {
         readOrder: readCharge,
         recordPayment: recordFoundPayment,
         canResume: stepper.step === 'review',
-        // the success step's execution proof is the hash the recovery found
+        // the success step's execution proof is the hash the recovery found,
+        // or the booked charge it read
+        setIsSuccess: setIsRecoveredComplete,
         setTxHash: setTransactionHash,
         setIsPaymentStatusUnknown,
         setCurrentView: showRecoveredView,
@@ -429,6 +434,7 @@ export default function WithdrawCryptoPage() {
             // while the new attempt is mid-flight (Chip round 7)
             setTransactionHash(null)
             setExecutedAmountUsd(null)
+            setIsRecoveredComplete(false)
             setIsPreparingReview(true)
 
             try {

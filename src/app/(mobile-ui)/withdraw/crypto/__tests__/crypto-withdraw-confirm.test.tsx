@@ -1362,6 +1362,34 @@ describe('crypto withdraw — success step demands execution proof (Chip review 
     })
 })
 
+// Release 171 review (ui-money#23): a recovery that read the charge as booked,
+// with no hash in the marker or on the charge, failed the success guard and
+// sent the user back to the recipient step
+describe('crypto withdraw — a recovered booked charge is execution proof', () => {
+    const lastGuards = () => mockStepperOptions.mock.calls.at(-1)?.[0]?.guards as Record<string, { ok: boolean }>
+
+    test('the success guard admits a charge the recovery found COMPLETED without a hash', async () => {
+        mockSendMoney.mockImplementation(
+            async (_to: string, _amount: string, opts: { onBroadcast?: (b: unknown) => void }) => {
+                opts.onBroadcast?.({ via: 'backend' })
+                throw markSpendMayHaveBroadcast(new Error('submit timed out'))
+            }
+        )
+        jest.mocked(chargesApi.get).mockResolvedValue({
+            ...chargeDetails,
+            status: 'COMPLETED',
+            fulfillmentPayment: null,
+        } as never)
+
+        render(<WithdrawCryptoPage />)
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
+        await waitFor(() => expect(mockStepperGoTo).toHaveBeenCalledWith('success'))
+
+        expect(mockSetTransactionHash).not.toHaveBeenCalledWith(expect.stringMatching(/^0x/))
+        expect(lastGuards().success.ok).toBe(true)
+    })
+})
+
 describe('crypto withdraw — unmount keeps the flow selection (Chip review PR #2917)', () => {
     test('unmount clears transient state only — never resetWithdrawFlow', () => {
         // Back from the recipient screen is an intra-/withdraw transition:
