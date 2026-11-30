@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
@@ -20,13 +20,15 @@ const trackPromptAnswer = (answer: PushPermission) =>
 /**
  * The sign-up push opt-in, the arm that won experiment 108262 (`signup-notification-switches`, stopped 2026-11-20):
  * "Turn on" asks the OS and saves the grant in one tap, "Not now" is an explicit opt-out (saves `push: false` and
- * blocks on a failed save), and an OS refusal stays on the step (`denied`). Push only: the step never writes
- * `marketingPush` or `emailUpdates` (App Store Review Guideline 4.5.4).
+ * blocks on a failed save), and an OS refusal stays on the step (`denied`). A permission the browser or phone
+ * already granted skips the step and saves push on: there is nothing to ask, and "Not now" there turned push off
+ * for a person who had said yes (Release 171 QA). Push only: the step never writes `marketingPush` or
+ * `emailUpdates` (App Store Review Guideline 4.5.4).
  */
 export function useNotificationsControl() {
     const { notificationChoices, setNotificationChoices, setIsLoading: setSetupLoading } = useSetupFlowContext()
-    const { handleNext } = useSetupFlow()
-    const { requestPermission, afterPermissionAttempt } = useNotifications()
+    const { handleNext, direction } = useSetupFlow()
+    const { requestPermission, afterPermissionAttempt, permissionState } = useNotifications()
     const [requesting, setRequesting] = useState(false)
     const [saving, setSaving] = useState(false)
     const [denied, setDenied] = useState(false)
@@ -41,6 +43,46 @@ export function useNotificationsControl() {
         if (!session.current()) return
         await handleNext()
     }
+
+    /** the grant the OS already holds, saved as the step's yes; a failed save still leaves, as in `turnOn` */
+    const saveGranted = async (session: SessionFence) => {
+        await notificationsApi
+            .savePreferences({ push: true, pushPermission: 'granted' }, session.userId ?? undefined)
+            .catch(() => {
+                if (session.current()) trackError('notification_preferences', 'save_failed')
+            })
+    }
+
+    // a step reached by Back shows, so the person can still say "Not now"
+    const arrivedForward = useRef(direction !== -1)
+    const skipped = useRef(false)
+    useEffect(() => {
+        if (permissionState !== 'granted' || !arrivedForward.current || skipped.current) return
+        if (requestingRef.current || savingRef.current) return
+        skipped.current = true
+        savingRef.current = true
+        const session = captureSession()
+        setSaving(true)
+        setSetupLoading(true)
+        void (async () => {
+            try {
+                if (session.ready) await session.ready
+                if (!session.current()) return
+                setNotificationChoices({ ...notificationChoices, push: true })
+                await saveGranted(session)
+                if (!session.current()) return
+                await handleNext()
+            } finally {
+                savingRef.current = false
+                if (session.current()) {
+                    setSaving(false)
+                    setSetupLoading(false)
+                }
+            }
+        })()
+        // once, when the permission reads granted
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [permissionState])
 
     const turnOn = async () => {
         if (requestingRef.current || savingRef.current) return
@@ -82,11 +124,7 @@ export function useNotificationsControl() {
             setSetupLoading(true)
             // Subscribed is the server default, so a failure never blocks sign-up. The write is still awaited: left
             // in flight, it could land after a later change on this step, and the API keeps the last write.
-            await notificationsApi
-                .savePreferences({ push: true, pushPermission: 'granted' }, session.userId ?? undefined)
-                .catch(() => {
-                    if (session.current()) trackError('notification_preferences', 'save_failed')
-                })
+            await saveGranted(session)
             if (!session.current()) return
             await handleNext()
         } finally {
