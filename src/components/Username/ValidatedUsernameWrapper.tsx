@@ -76,7 +76,7 @@ export function ValidatedUsernameWrapper({
     if (lookup === 'failed') {
         return (
             <div className="mx-auto space-y-8 h-full w-full self-center md:w-6/12">
-                <CenteredStatusCard title={t('errorPage.title')} description={t('errorPage.description')}>
+                <CenteredStatusCard title={t('errorPage.title')}>
                     <Button
                         variant="primary"
                         shadowSize="4"

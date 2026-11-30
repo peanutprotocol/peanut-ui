@@ -101,7 +101,7 @@ export function ContributePotPageWrapper({ requestId }: ContributePotPageWrapper
             <div className="flex min-h-inherit w-full flex-col gap-4">
                 <NavHeader title={t('headers.pay')} onPrev={onBack} />
                 <div className="flex flex-grow flex-col justify-center py-8">
-                    <CenteredStatusCard title={t('errorPage.title')} description={t('errorPage.description')}>
+                    <CenteredStatusCard title={t('errorPage.title')}>
                         <Button
                             variant="primary"
                             shadowSize="4"
