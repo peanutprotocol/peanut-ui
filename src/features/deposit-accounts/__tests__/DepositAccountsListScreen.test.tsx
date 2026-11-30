@@ -430,7 +430,57 @@ describe('the accounts still to open fold once one is held', () => {
         expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
     })
 
+    // TASK-25508: the limit drawer was a dead end; the accounts already held are how money comes in
+    it('lists the held accounts in the limit drawer, and a tap opens that account', () => {
+        jest.useFakeTimers()
+        try {
+            const onOpen = jest.fn()
+            const { container } = list(false, {
+                presentation: 'bank-account',
+                accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU'), SPEI_MX: heldAccount('SPEI_MX') },
+                accountLimit: 2,
+                onOpen,
+            })
+
+            unfoldOpenAccounts()
+            fireEvent.click(rowOf(container, 'FASTER_PAYMENTS_GB') as HTMLElement)
+            expect(drawer().getByText(messages.depositAccounts.gate.limitBodyHeld)).toBeInTheDocument()
+            expect(drawer().getByTestId('limit-held-SEPA_EU')).toHaveTextContent('EUR')
+            expect(drawer().getByTestId('limit-held-SPEI_MX')).toHaveTextContent('MXN')
+            // support stays, as the link under the accounts
+            expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
+
+            fireEvent.click(drawer().getByTestId('limit-held-SPEI_MX'))
+            act(() => jest.runOnlyPendingTimers())
+            expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
     // chip, ui#3479: a support or verification block cleared alone would still not open a third account
+    // chip on ui#4358: an account still provisioning, or revoked, has no details that take money
+    it('lists only active accounts in the limit drawer, and keeps support first when none is active', () => {
+        const { container } = list(false, {
+            presentation: 'bank-account',
+            accounts: {
+                ...NONE,
+                SEPA_EU: { ...heldAccount('SEPA_EU'), status: 'provisioning' },
+                SPEI_MX: { ...heldAccount('SPEI_MX'), status: 'revoked' },
+            },
+            slotsHeld: 2,
+            accountLimit: 2,
+        })
+
+        unfoldOpenAccounts()
+        fireEvent.click(rowOf(container, 'FASTER_PAYMENTS_GB') as HTMLElement)
+        expect(drawer().getByText('2 accounts already open')).toBeInTheDocument()
+        expect(drawer().queryByTestId('limit-held-SEPA_EU')).not.toBeInTheDocument()
+        expect(drawer().queryByTestId('limit-held-SPEI_MX')).not.toBeInTheDocument()
+        expect(drawer().queryByText(messages.depositAccounts.gate.limitBodyHeld)).not.toBeInTheDocument()
+        expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
+    })
+
     it('puts the cap first at the limit, before a support or verification block', () => {
         const onOpen = jest.fn()
         const { container } = list(false, {

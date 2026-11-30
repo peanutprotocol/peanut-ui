@@ -5349,6 +5349,7 @@
             "notYetBody": "Estamos abrindo aos poucos.",
             "limitTitle": "{count, plural, one {# conta já aberta} other {# contas já abertas}}",
             "limitBody": "Esse é o seu limite atual. Se precisar de outra, o suporte pode abrir.",
+            "limitBodyHeld": "Esse é o seu limite atual. Adicione dinheiro com uma delas.",
             "reviewTitle": "Estamos criando a conta em {currency}",
             "reviewBody": "Costuma levar alguns minutos, mas em alguns casos pode demorar mais. A gente avisa quando estiver pronta.",
             "reviewCta": "Voltar para Adicionar dinheiro",
