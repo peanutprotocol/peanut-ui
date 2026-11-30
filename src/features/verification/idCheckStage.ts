@@ -41,8 +41,10 @@ export function idCheckStage(identity: IdentityVerification, terminal: boolean):
 
 /**
  * What a "verify first" gate offers for the ID check (TASK-25514): `start` a check never begun,
- * `resume` one left before the scan was sent, `wait` while the sent check is reviewed. Null for every
- * other stage: a retake, a refusal or a verified identity keeps the gate's own answer.
+ * `resume` one left before the scan was sent or one the provider asked to retake or fix (the start
+ * opens the check at what it needs, as Home's Verify row does), `wait` while the sent check is
+ * reviewed. Null for every other stage: a refusal or a verified identity keeps the gate's own answer.
+ * A refused ID country (`region_restricted`) has no "use another ID" path: its own screen offers none.
  */
 export type IdCheckGate = 'start' | 'resume' | 'wait'
 
@@ -51,6 +53,8 @@ export function idCheckGate(identity: IdentityVerification, terminal: boolean): 
         case 'not_started':
             return 'start'
         case 'part_way':
+        case 'retake':
+        case 'action_needed':
             return 'resume'
         case 'in_review':
             return 'wait'
