@@ -5,19 +5,19 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import type { CardPosition } from '@/components/Global/Card/card.utils'
 import type { ActivityStatusRow } from '@/features/home/homeVerification'
-import { activityRowHref } from '@/features/home/verificationLinks'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
+import { useVerificationDrawer, type AccountCurrency } from '@/features/verification/verificationDrawerParams'
 import { useTranslations } from 'next-intl'
-import { useRouter } from 'next/navigation'
 
 /**
  * One wait or refusal at the top of Activity after onboarding (TASK-25133, spec 6.2 rule 1): the
- * account or the card, what it is, and its pill. The tap opens Verification with its drawer open.
+ * account or the card, what it is, and its pill. The tap opens the row's drawer on the page the row is on,
+ * so closing it returns to Activity and not to another screen (Aleks, 30 Nov 2026).
  */
 export function VerificationActivityRow({ row, position }: { row: ActivityStatusRow; position: CardPosition }) {
     const t = useTranslations('home.verification')
     const tRoot = useTranslations()
-    const router = useRouter()
+    const { open } = useVerificationDrawer()
     const isCard = row.kind === 'card'
     const name = isCard
         ? tRoot('card.entry.navTitle')
@@ -33,7 +33,7 @@ export function VerificationActivityRow({ row, position }: { row: ActivityStatus
             title={name}
             body={isCard ? t('cardRequest') : t('accountRequest')}
             trailing={<StatusPill word={row.word} />}
-            onClick={() => router.push(activityRowHref(row))}
+            onClick={() => (isCard ? open('card') : open('account', row.account.currency as AccountCurrency))}
         />
     )
 }

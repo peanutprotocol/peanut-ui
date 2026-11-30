@@ -5,7 +5,8 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
  * account works; the ID check's two cards; the Activity row and where its tap goes.
  */
 import React from 'react'
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import { renderWithIntl as render } from '@/test-utils/intl'
 import type { FeatureReportEntry, IdentityVerification, NextAction } from '@/types/capabilities'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
@@ -118,25 +119,36 @@ describe("the ID check's cards", () => {
 })
 
 describe('the Activity row', () => {
-    it('an account request: its name, what it is, its pill; the tap opens Verification with its drawer', () => {
+    // the drawer lives in the URL of the page the row is on: the tap writes it and goes nowhere
+    const urlUpdates: UrlUpdateEvent[] = []
+    const renderRow = (row: React.ComponentProps<typeof VerificationActivityRow>['row']) =>
         render(
-            <VerificationActivityRow
-                row={{ kind: 'account', account: { currency: 'EUR', transfer: false }, word: 'under_review' }}
-                position="solo"
-            />
+            <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+                <VerificationActivityRow row={row} position="solo" />
+            </NuqsTestingAdapter>
         )
+    const openedDrawer = () => urlUpdates.at(-1)?.queryString
+    beforeEach(() => {
+        urlUpdates.length = 0
+        mockPush.mockClear()
+    })
+
+    it('an account request: its name, what it is, its pill; the tap opens its drawer where the row is', async () => {
+        renderRow({ kind: 'account', account: { currency: 'EUR', transfer: false }, word: 'under_review' })
         expect(screen.getByText('EUR account')).toBeInTheDocument()
         expect(screen.getByText('Account request')).toBeInTheDocument()
         expect(screen.getByText('Under review')).toBeInTheDocument()
         fireEvent.click(screen.getByText('EUR account'))
-        expect(mockPush).toHaveBeenCalledWith('/settings/verification?verification=account&verificationFor=EUR')
+        await waitFor(() => expect(openedDrawer()).toBe('?verification=account&verificationFor=EUR'))
+        expect(mockPush).not.toHaveBeenCalled()
     })
 
-    it('a card request opens the card drawer', () => {
-        render(<VerificationActivityRow row={{ kind: 'card', word: 'not_approved' }} position="solo" />)
+    it('a card request opens the card drawer and stays on the page', async () => {
+        renderRow({ kind: 'card', word: 'not_approved' })
         expect(screen.getByText('Card request')).toBeInTheDocument()
         expect(screen.getByText('Not approved')).toBeInTheDocument()
         fireEvent.click(screen.getByText('Peanut Card'))
-        expect(mockPush).toHaveBeenCalledWith('/settings/verification?verification=card')
+        await waitFor(() => expect(openedDrawer()).toBe('?verification=card'))
+        expect(mockPush).not.toHaveBeenCalled()
     })
 })
