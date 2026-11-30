@@ -71,6 +71,11 @@ export interface AccountsDrawerModel {
     holders: AccountHolders
     /** a transfer that asks for a step (a new ID document, for one) links to it, as an account does */
     transfers: Pick<AccountRow, 'corridor' | 'currency' | 'word' | 'link' | 'addressStep'>[]
+    /**
+     * "ARS · Pay a Mercado Pago QR", for a user outside Argentina: paying a merchant's QR needs no Argentine
+     * residence, so everyone has it, above the Pix row. A resident's own ARS row already stands for pesos.
+     */
+    arsPay: StatusWord | null
     /** "Pix · Send to a Pix key", for a user outside Brazil */
     pixSend: StatusWord | null
     /** a row reads Not approved: the drawer offers the other ways to add money */
@@ -182,6 +187,8 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const livesInBrazil = input.residenceIso2s.some((iso2) => iso2.toUpperCase() === 'BR')
     const pixRoute = input.routes?.find((route) => route.operation === 'withdraw' && route.method === 'PIX_BR')
     const pixSend = livesInBrazil ? null : routeWord(pixRoute)
+    const livesInArgentina = input.residenceIso2s.some((iso2) => iso2.toUpperCase() === 'AR')
+    const arsPay = livesInArgentina ? null : offeredStatusWord(report.qr)
 
     // the account's own answer first; the provider's usual naming where the API has none yet
     const nameOn = (row: AccountRow): 'user' | 'provider' => {
@@ -198,6 +205,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
             provider: mine.filter((row) => nameOn(row) === 'provider').map((row) => row.currency),
         },
         transfers,
+        arsPay,
         pixSend,
         otherWays: [...words, ...transfers.map((row) => row.word)].includes('not_approved'),
     }

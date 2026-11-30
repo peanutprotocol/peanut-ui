@@ -201,6 +201,7 @@ function VerificationDrawers() {
                             residenceIso2,
                         })
                     ),
+                    ...(model.arsPay ? [entryProviderId(report.qr, { feature: 'qr', residenceIso2 })] : []),
                     ...(model.pixSend ? [providerIdFor(pixRoute?.provider, 'BRL')] : []),
                 ].filter((id, index, all): id is ProviderId => !!id && all.indexOf(id) === index)
                 return (

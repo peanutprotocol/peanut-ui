@@ -120,7 +120,7 @@ export function AccountsDrawer({
                                 <Icon name="question-mark" size={16} />
                             </button>
                         )}
-                    {(model.transfers.length > 0 || model.pixSend) &&
+                    {(model.transfers.length > 0 || model.arsPay || model.pixSend) &&
                         group(t('transfersTitle'), [
                             ...model.transfers.map((row) => (
                                 <DataRow
@@ -129,6 +129,13 @@ export function AccountsDrawer({
                                     value={pillAndLink(row)}
                                 />
                             )),
+                            model.arsPay && (
+                                <DataRow
+                                    key="ars-pay"
+                                    label={name('BANK_TRANSFER_AR', 'ARS', t('arsPayNote'))}
+                                    value={<StatusPill word={model.arsPay} />}
+                                />
+                            ),
                             model.pixSend && (
                                 <DataRow
                                     key="pix-send"

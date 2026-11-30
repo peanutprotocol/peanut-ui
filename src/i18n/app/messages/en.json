@@ -5630,6 +5630,7 @@
             "limitHelpLabel": "About these accounts",
             "transfersTitle": "Transfers",
             "depositAndWithdraw": "Deposit and withdraw",
+            "arsPayNote": "Pay a Mercado Pago QR",
             "pix": "Pix",
             "providersAndLimits": "Providers and limits",
             "otherWays": "Other ways to add money",

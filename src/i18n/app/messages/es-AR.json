@@ -2439,6 +2439,7 @@
     },
     "verification": {
         "drawers": {
+            "arsPayNote": "Pagá un QR de Mercado Pago",
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."

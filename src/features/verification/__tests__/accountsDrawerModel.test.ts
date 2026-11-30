@@ -240,6 +240,8 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         })
         expect(ar.transfers).toEqual([{ corridor: 'BANK_TRANSFER_AR', currency: 'ARS', word: 'available' }])
         expect(ar.pixSend).toBe('available')
+        // a resident's own ARS row stands for pesos: no second ARS row
+        expect(ar.arsPay).toBeNull()
 
         const br = model({
             report: report({}, { BRL: e('on') }),
@@ -248,6 +250,18 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         })
         expect(br.transfers.map((row) => row.currency)).toEqual(['BRL'])
         expect(br.pixSend).toBeNull()
+        expect(br.arsPay).toBe('available')
+    })
+
+    it('ARS, pay a Mercado Pago QR: everyone outside Argentina, with the word of QR payments', () => {
+        expect(model({}).arsPay).toBe('available')
+        const verify = e('action_required', { action: 'verify' })
+        expect(model({ report: { ...report({}), qr: verify }, locked: true }).arsPay).toBe('not_set_up')
+        expect(model({ report: { ...report({}), qr: e('setting_up', { inReview: true }) } }).arsPay).toBe(
+            'under_review'
+        )
+        // QR payments not offered where the user lives: no row
+        expect(model({ report: { ...report({}), qr: e('refused', { offered: false }) } }).arsPay).toBeNull()
     })
 
     // a Brazilian whose ID has no CPF: the transfer's step is a new ID document, and its row links to it
