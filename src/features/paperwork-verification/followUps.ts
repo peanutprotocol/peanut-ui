@@ -14,12 +14,15 @@ export interface FollowUpStep {
         | 'home.pendingTasks.tosDescription'
         | 'home.pendingTasks.verifyDescription'
         | 'kyc.setup.documentDescription'
-    href: string
+    /** the page that holds the step; none for a bank's, which starts in place as its account's step */
+    href?: string
 }
 
 /**
- * Where each step is done: the card's on /card, which holds the upload; a bank's on
- * Home, whose task card runs its flow (the document, the terms, the partner's own check).
+ * Where each step is done: the card's on /card, which holds the upload; a bank's (the document, the
+ * terms, the partner's own check) in place, as the step of the bank account that asks for it
+ * (`useAccountStep`). Home hid its terms card during onboarding, so a row that sent the user there
+ * led nowhere (Release 171 UX audit F6).
  */
 export function followUpStep(task: NextAction): FollowUpStep {
     if (isCardDocumentTask(task)) {
@@ -28,10 +31,9 @@ export function followUpStep(task: NextAction): FollowUpStep {
             ? { label: 'cardIdentity', note: 'home.pendingTasks.cardIdentityDescription', href: '/card' }
             : { label: 'cardAddress', note: 'home.pendingTasks.cardAddressDescription', href: '/card' }
     }
-    if (task.kind === 'accept-tos')
-        return { label: 'bankTerms', note: 'home.pendingTasks.tosDescription', href: '/home' }
-    if (task.kind === 'sumsub') return { label: 'bankDocument', note: 'kyc.setup.documentDescription', href: '/home' }
-    return { label: 'bankCheck', note: 'home.pendingTasks.verifyDescription', href: '/home' }
+    if (task.kind === 'accept-tos') return { label: 'bankTerms', note: 'home.pendingTasks.tosDescription' }
+    if (task.kind === 'sumsub') return { label: 'bankDocument', note: 'kyc.setup.documentDescription' }
+    return { label: 'bankCheck', note: 'home.pendingTasks.verifyDescription' }
 }
 
 /**

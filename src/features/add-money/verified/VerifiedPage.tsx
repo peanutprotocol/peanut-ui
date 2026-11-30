@@ -15,6 +15,7 @@ import { useAuth } from '@/context/authContext'
 import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import { isProviderVerified } from '@/features/kyc-features/providerVerified'
+import { entryAction } from '@/features/kyc-features/report'
 import { trackKycControl, type PaperworkVerificationTrackingContext } from '@/features/paperwork-verification/analytics'
 import { verifiedFollowUps, type FollowUpLabel } from '@/features/paperwork-verification/followUps'
 import { restoreNativeStatusBar } from '@/features/paperwork-verification/useInsetColor'
@@ -47,7 +48,8 @@ const CONTROL_CONTEXT: PaperworkVerificationTrackingContext = { flow: 'paperwork
 
 /**
  * A bank document or the bank's own check makes the bank row read "Action needed", and the row opens the step
- * (spec 9.4 default), so it is not a row of its own here. The card's steps and the bank's terms stay above the rows.
+ * (spec 9.4 default), so it is not a row of its own here. The card's steps stay above the rows, and so do the
+ * bank's terms while the bank row does not ask for them (another bank account works).
  */
 const ON_THE_BANK_ROW: ReadonlySet<FollowUpLabel> = new Set(['bankDocument', 'bankCheck'])
 
@@ -92,10 +94,28 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     const rows = rowStates(methods, readiness.rows)
     const resolved = !readiness.isLoading && (settled || rowsSettled(rows))
     const stateProps = verifiedEventStates(rows, settled)
+    // the bank accounts that ask for a step, in catalogue order: the bank row starts the first one's
+    const waitingBank = DEPOSIT_RAIL_ORDER.map((corridor) => DEPOSIT_RAILS[corridor])
+        .filter(
+            (rail) => rail.provider === 'bridge' && report?.bank.accounts[rail.currency]?.state === 'action_required'
+        )
+        .map((rail) => rail.currency)
+    const bankStepCurrency = waitingBank[0] ?? 'USD'
+    const termsCurrency = waitingBank.find((currency) => {
+        const entry = report?.bank.accounts[currency]
+        return !!entry && entryAction(entry, capabilities.nextActions)?.kind === 'accept-tos'
+    })
+    // the bank row that reads "Action needed" and starts the terms itself: the page asks for them once. A row
+    // whose first step is another account's (a document) leaves the terms row in place (Chip on #4364).
+    const bankRowStartsTerms =
+        readiness.rows.bank.kind === 'status' &&
+        readiness.rows.bank.word === 'action_needed' &&
+        (termsCurrency === undefined || termsCurrency === bankStepCurrency)
     const followUps =
         variant === 'verified' && !returnTo
             ? verifiedFollowUps(capabilities.nextActions, report).filter(
-                  (followUp) => !ON_THE_BANK_ROW.has(followUp.label)
+                  (followUp) =>
+                      !ON_THE_BANK_ROW.has(followUp.label) && !(followUp.label === 'bankTerms' && bankRowStartsTerms)
               )
             : []
     const control = (name: string, value?: string) => {
@@ -145,15 +165,7 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     }, [resolved, access])
 
     // the step opens for its account: on the bank row, the first bank account that asks for it
-    const startStep = (subject: StepSubject) =>
-        accountStep.start(
-            subject !== 'bank'
-                ? subject
-                : (DEPOSIT_RAIL_ORDER.map((corridor) => DEPOSIT_RAILS[corridor])
-                      .filter((rail) => rail.provider === 'bridge')
-                      .find((rail) => report?.bank.accounts[rail.currency]?.state === 'action_required')?.currency ??
-                      'USD')
-        )
+    const startStep = (subject: StepSubject) => accountStep.start(subject !== 'bank' ? subject : bankStepCurrency)
 
     useEffect(() => {
         if (access === 'leave') router.replace('/home')
@@ -213,7 +225,11 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
                                         data-testid={`verify-follow-up-${followUp.label}`}
                                         onClick={() => {
                                             control('follow_up', followUp.label)
-                                            router.push(followUp.href)
+                                            if (followUp.href) router.push(followUp.href)
+                                            // the terms open on the account that asks for them
+                                            else if (followUp.label === 'bankTerms')
+                                                accountStep.start(termsCurrency ?? bankStepCurrency)
+                                            else startStep('bank')
                                         }}
                                     />
                                 ))}
