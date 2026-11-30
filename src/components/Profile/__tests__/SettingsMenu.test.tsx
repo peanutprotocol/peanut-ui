@@ -1,5 +1,5 @@
 /**
- * The Settings menu (TASK-25133, spec 4.1): three groups, and Verification as the one entry for
+ * The Settings menu (TASK-25133, spec 4.1): four groups, and Verification as the one entry for
  * where the ID check and each payment method stand. Payment methods, Peanut Card and Profile are gone.
  */
 import { screen } from '@testing-library/react'
@@ -40,6 +40,24 @@ describe('Settings menu', () => {
         ].map((label) => screen.getByText(label))
         for (let i = 1; i < order.length; i++)
             expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    // Release 171 QA: the last group of five split into settings and help
+    it('groups the rows 3 + 3 + 3 + 2', () => {
+        renderWithIntl(<Profile />)
+        const groupOf = (label: string) => screen.getByText(label).closest('.space-y-4 > div')
+        const groups = [
+            ['Invite friends to Peanut', 'Badges', 'Points'],
+            ['Verification', 'Statements', 'Exchange rates and fees'],
+            ['Language', 'Notifications', 'Backup'],
+            ['Help center', 'About Peanut'],
+        ]
+        const nodes = groups.map(([first]) => groupOf(first))
+        expect(new Set(nodes).size).toBe(groups.length)
+        groups.forEach((labels, i) => {
+            for (const label of labels) expect(groupOf(label)).toBe(nodes[i])
+            expect(nodes[i]!.children).toHaveLength(labels.length)
+        })
     })
 
     it('Verification opens the Verification screen', () => {

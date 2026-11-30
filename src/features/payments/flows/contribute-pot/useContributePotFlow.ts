@@ -162,6 +162,7 @@ export function useContributePotFlow() {
     // check if should show insufficient balance error.
     // gate on the live balance (smart-account + Rain collateral), not the
     // displayed one: a cached total on screen is not an answer yet (TASK-19573).
+    // A contribution that may still land is not a shortfall either.
     const isInsufficientBalance = useMemo(() => {
         return (
             isLoggedIn &&
@@ -170,9 +171,19 @@ export function useContributePotFlow() {
             !isLoading &&
             !isCreatingCharge &&
             !isRecording &&
-            isSpendableBalanceReady
+            isSpendableBalanceReady &&
+            !pendingSend.isPending
         )
-    }, [isLoggedIn, amount, hasEnoughBalance, isLoading, isCreatingCharge, isRecording, isSpendableBalanceReady])
+    }, [
+        isLoggedIn,
+        amount,
+        hasEnoughBalance,
+        isLoading,
+        isCreatingCharge,
+        isRecording,
+        isSpendableBalanceReady,
+        pendingSend.isPending,
+    ])
 
     // What is left to pay. The slider spans it and every suggestion is capped
     // by it, so the field can never prefill more than the request still needs.

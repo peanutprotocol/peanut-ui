@@ -1514,7 +1514,8 @@ const DEPOSIT_ACCOUNT_USD = {
         routingNumber: '101019644',
         beneficiaryName: HOLDER,
         beneficiaryAddress: '1000 Brannan St, San Francisco, CA 94103',
-        paymentRails: ['ach_push', 'wire', 'fednow'],
+        // the order Bridge returns them
+        paymentRails: ['ach_push', 'fednow', 'wire'],
     },
 } satisfies DepositAccount
 
@@ -2728,6 +2729,16 @@ const CARD_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
         'Card $10 step, bank: one held USD account (ACH, active, complete details) shows in the drawer.',
         CARD_US_USER,
         { depositAccounts: [DEPOSIT_ACCOUNT_USD] }
+    ),
+    // Release 171 journey: "Add money" on the step before lands on the deposit details, not on the choice
+    'card-add-money-bank-opened': cardAddMoney(
+        'Card $10 step reached from "Add money": the one held USD account details open at once.',
+        CARD_US_USER,
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            sessionStorage: { 'card_gate_open_bank_v1:demo-user': '1' },
+            capture: { expectSelector: '[data-testid="card-add-money-bank-details"]' },
+        }
     ),
     'card-add-money-bank-two': cardAddMoney(
         'Card $10 step, bank: held EUR and USD accounts, a list of two before the details.',

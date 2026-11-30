@@ -14,8 +14,11 @@
    - An unsaved (`new`) hold read in the tab that sent it knows its destination: that tab
      keeps it in session storage, tied to the order (`sameTab`), and matches only its own row.
    - Ambiguous submit outcomes (`USER_OP_RECEIPT_TIMEOUT`, `FUNDING_PENDING_CONFIRMATION`,
-     `Unexpected error`) must route to recovery and keep the guard held until chain/Rain
-     proof (`not_sent`) or aged `ReleaseWarned`.
+     `Unexpected error`, and a 5xx `Manteca withdraw failed` / `Withdraw cancelled`, which the
+     API answers after it broadcast the funding leg) must route to recovery and keep the guard
+     held until chain/Rain proof (`not_sent`) or aged `ReleaseWarned`. The 5xx order failures
+     are abstracted into `funding_pending`: the money may have moved and no order is proven.
+   - `clean_fail` is a definite refusal: a 4xx, or a failure proven before broadcast.
 
    Mode = "fixed"                          All guards enforced.
    Mode = "buggy_unsaved_match"            `destination = null` matches another device's
@@ -81,7 +84,8 @@ StartSubmit ==
     /\ submitOutcome' = "none"
     /\ UNCHANGED <<holdKind, accountsLoaded, otherDeviceHistory, ownHistory, chainProof, screen, falseSuccess, sameTab>>
 
-\* Response arrives: ambiguous receipt timeout / funding pending, or clean pre-send failure
+\* Response arrives: ambiguous receipt timeout / funding pending (incl. a 5xx order failure after
+\* broadcast), or clean pre-send failure (incl. any 4xx)
 SubmitReturns(out) ==
     /\ guardActive
     /\ submitOutcome = "none"

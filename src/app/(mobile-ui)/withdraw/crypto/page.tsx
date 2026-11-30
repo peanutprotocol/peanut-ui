@@ -2,7 +2,14 @@
 
 import { MutationResponseTimeoutError } from '@/utils/connection-timeout-error'
 import { usePendingChargeSend } from '@/features/payments/shared/hooks/usePendingChargeSend'
-import { chargeOrderState, type PendingChargeSend } from '@/features/payments/shared/utils/pending-charge-send'
+import {
+    chargeOrderState,
+    isAbandonedClaim,
+    pendingChargeSendKey,
+    readPendingChargeSend,
+    type PendingChargeSend,
+} from '@/features/payments/shared/utils/pending-charge-send'
+import { useAuth } from '@/context/authContext'
 import { PaymentConfirmingView } from '@/features/payments/shared/components/PaymentConfirmingView'
 import { formatBankAmount } from '@/utils/currency'
 
@@ -60,12 +67,17 @@ import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction
 import { ADD_MONEY_RETURN_PARAM, keepWithdrawAddMoneyReturn } from '@/features/withdraw/add-money-return'
 import type { WithdrawShortfall } from '@/features/withdraw/components/WithdrawShortfallActions'
 
+/** One withdrawal per destination at a time: the double-send guard's intent. */
+const withdrawIntent = ({ chain, address }: Pick<WithdrawData, 'chain' | 'address'>) =>
+    `withdraw-crypto:${chain.chainId}:${address.toLowerCase()}`
+
 export default function WithdrawCryptoPage() {
     const t = useTranslations('withdraw')
     const tCommon = useTranslations('common')
     const tErrors = useTranslations('errors')
     const tNav = useTranslations('navigation')
     const toFriendlyError = useFriendlyError()
+    const userId = useAuth().user?.user?.userId
     const { isFromSendFlow } = useSendFlowOrigin()
     const onBack = useSafeBack(isFromSendFlow ? '/send' : WITHDRAW_BACK_FALLBACK_URL)
     const {
@@ -120,6 +132,9 @@ export default function WithdrawCryptoPage() {
     // screen and the user picks another network there.
     const scannedEntry = recipient.address || recipient.name ? scannedRecipient : null
     const [isPaymentStatusUnknown, setIsPaymentStatusUnknown] = useState(false)
+    // the recovery read the charge as booked: its owner holds the proof, even
+    // when neither the marker nor the charge carries the transfer hash
+    const [isRecoveredComplete, setIsRecoveredComplete] = useState(false)
 
     // the one typed amount (USD), carried in the URL from the shared amount step
     const [amountToWithdraw, setAmountToWithdraw] = useWithdrawAmount()
@@ -169,7 +184,7 @@ export default function WithdrawCryptoPage() {
             prepared: !!(chargeDetails && withdrawData),
             // a recovery that could not confirm the outcome shows the
             // confirming screen, which claims nothing
-            executed: !!transactionHash || isPaymentStatusUnknown,
+            executed: !!transactionHash || isPaymentStatusUnknown || isRecoveredComplete,
         }),
     })
 
@@ -273,10 +288,17 @@ export default function WithdrawCryptoPage() {
             return {
                 state: chargeOrderState(found.status),
                 txHash: found.fulfillmentPayment?.payerTransactionHash as Hash | undefined,
-                show: () => setChargeDetails(found),
+                show: () => {
+                    setChargeDetails(found)
+                    // A recovery resumed on the amount step, after a revisit,
+                    // reads an earlier withdrawal: its screens show its own
+                    // destination and amount, never the ones typed since.
+                    if (!withdrawData && destination) setWithdrawData({ ...destination, amount: found.tokenAmount })
+                    setExecutedAmountUsd((amount) => amount ?? found.currencyAmount ?? null)
+                },
             }
         },
-        [setChargeDetails]
+        [setChargeDetails, withdrawData, destination, setWithdrawData]
     )
     const recordFoundPayment = useCallback(
         async ({ chargeId }: PendingChargeSend, txHash: Hash) => {
@@ -291,25 +313,43 @@ export default function WithdrawCryptoPage() {
         },
         [recordPayment, address, setPaymentDetails]
     )
+    // Pay again (`INITIAL`) stays on the screen the recovery ran on: the
+    // review of this charge, or the amount step, where Continue then creates
+    // a new charge for the amount typed there.
     const showRecoveredView = useCallback(
-        (view: 'INITIAL' | 'STATUS') => void stepper.goTo(view === 'STATUS' ? 'success' : 'review'),
+        (view: 'INITIAL' | 'STATUS') => {
+            if (view === 'STATUS') void stepper.goTo('success')
+        },
         [stepper]
     )
     const showRecoveryError = useCallback((error: { errorMessage: string }) => setError(error.errorMessage), [setError])
+    // The destination picked on this visit, before any charge exists, so a
+    // withdrawal to it that is still pending holds Continue on the amount step
+    // and is read back there (Release 171 review, ui-money#3).
+    const intentDestination = destination ?? withdrawData
     const pendingSend = usePendingChargeSend({
-        intent: withdrawData
-            ? `withdraw-crypto:${withdrawData.chain.chainId}:${withdrawData.address.toLowerCase()}`
-            : null,
+        intent: intentDestination ? withdrawIntent(intentDestination) : null,
         walletAddress: address as Address | undefined,
         readOrder: readCharge,
         recordPayment: recordFoundPayment,
-        canResume: stepper.step === 'review',
-        // the success step's execution proof is the hash the recovery found
+        canResume:
+            stepper.step === 'review' || stepper.step === 'amount' || (stepper.step === 'recipient' && !!scannedEntry),
+        // the success step's execution proof is the hash the recovery found,
+        // or the booked charge it read
+        setIsSuccess: setIsRecoveredComplete,
         setTxHash: setTransactionHash,
         setIsPaymentStatusUnknown,
         setCurrentView: showRecoveredView,
         setError: showRecoveryError,
     })
+
+    // The scanned pay screen holds Continue only while its live pick is the
+    // destination the guard holds: another network of the address has its own hold.
+    const holdsScannedPick =
+        pendingSend.isPending &&
+        !!destination &&
+        String(destination.chain.chainId) === selectedChainID &&
+        destination.address.toLowerCase() === recipient.address.toLowerCase()
 
     // combined processing state: a send that may still land keeps Confirm off
     const isProcessing = isSendingTx || isRecording || pendingSend.isPending || pendingSend.isRecovering
@@ -384,7 +424,14 @@ export default function WithdrawCryptoPage() {
 
     const handleSetupReview = useCallback(
         async (data: Omit<WithdrawData, 'amount'>) => {
-            if (setupInFlightRef.current || pendingSend.isPending) return
+            if (setupInFlightRef.current) return
+            // Read for the tapped destination, not the guard's intent: the pay
+            // screen picks its network at this tap, so the intent may still name
+            // another one. A new charge while an earlier withdrawal to the same
+            // destination is unresolved would let its recovery swap that charge
+            // in under the new amount.
+            const held = userId ? readPendingChargeSend(pendingChargeSendKey(userId, withdrawIntent(data))) : null
+            if (held && !isAbandonedClaim(held)) return
             // fresh review → fresh save prompt (a previous destination's nickname must not carry over)
             setSaveToBook(false)
             setBookNickname('')
@@ -429,6 +476,7 @@ export default function WithdrawCryptoPage() {
             // while the new attempt is mid-flight (Chip round 7)
             setTransactionHash(null)
             setExecutedAmountUsd(null)
+            setIsRecoveredComplete(false)
             setIsPreparingReview(true)
 
             try {
@@ -500,7 +548,7 @@ export default function WithdrawCryptoPage() {
             }
         },
         [
-            pendingSend.isPending,
+            userId,
             amountToWithdraw,
             liveResolvedAmount,
             spendableBalance,
@@ -1044,13 +1092,17 @@ export default function WithdrawCryptoPage() {
                       setFillBalanceRequest((n) => n + 1)
                       return
                   }
-                  // the review's charge is pinned to its amount: back to the amount, filled with the offer
+                  // the review's charge is pinned to its amount: the offer gets a new one, below
                   const value = String(balanceOfferUsd)
                   // the whole balance only when no quote extra was taken off
                   const isWholeBalance = quoteExtraUsd === 0
                   filledFromBalance.current = isWholeBalance ? value : null
                   setIsMaxWithdrawal(isWholeBalance)
                   void setAmountToWithdraw(value)
+                  if (withdrawData) {
+                      const { token, chain, address } = withdrawData
+                      setRequote({ amount: value, data: { token, chain, address } })
+                  }
                   handleBackFromConfirm()
               },
               bankSent: addMoney.bankSent,
@@ -1058,6 +1110,46 @@ export default function WithdrawCryptoPage() {
               drawer: addMoney.drawer,
           }
         : undefined
+
+    // "Withdraw $<balance>" on the review (TASK-25467): once the step it went back to holds the offer, the
+    // amount step's own setup makes a new charge and quote, and the review comes back with Confirm for the user
+    // to tap. A setup that fails or stops leaves the user on that step, with its error.
+    const [requote, setRequote] = useState<{
+        amount: string
+        data: Omit<WithdrawData, 'amount'>
+        started?: boolean
+    } | null>(null)
+    useEffect(() => {
+        if (!requote) return
+        if (!requote.started) {
+            if (stepper.step === 'review' || amountToWithdraw !== requote.amount) return
+            if (!amountCheck.ok || isPreparingReview) {
+                setRequote(null)
+                return
+            }
+            setRequote({ ...requote, started: true })
+            void handleSetupReview(requote.data)
+            return
+        }
+        // the destination was confirmed on the way to the review just left: no second compatibility prompt
+        if (showCompatibilityModal && chargeDetails && withdrawData) {
+            setRequote(null)
+            handleCompatibilityProceed()
+        } else if (!isPreparingReview) {
+            setRequote(null)
+        }
+    }, [
+        requote,
+        stepper.step,
+        amountToWithdraw,
+        amountCheck.ok,
+        isPreparingReview,
+        handleSetupReview,
+        showCompatibilityModal,
+        chargeDetails,
+        withdrawData,
+        handleCompatibilityProceed,
+    ])
 
     // the amount field, on the amount step and on the pay screen alike
     const amountField = {
@@ -1090,8 +1182,8 @@ export default function WithdrawCryptoPage() {
                         clearErrors()
                         void handleSetupReview(data)
                     }}
-                    continueDisabled={!amountCheck.ok || isPreparingReview}
-                    isLoading={isPreparingReview}
+                    continueDisabled={!amountCheck.ok || isPreparingReview || holdsScannedPick}
+                    isLoading={isPreparingReview || (holdsScannedPick && pendingSend.isRecovering)}
                     shortfall={shortfall}
                     fillBalanceRequest={fillBalanceRequest}
                     amountError={amountError || undefined}
@@ -1128,8 +1220,9 @@ export default function WithdrawCryptoPage() {
                         void stepper.goTo('recipient')
                     }}
                     onContinue={() => void handleSetupReview(destination)}
-                    continueDisabled={!amountCheck.ok || isPreparingReview}
-                    isLoading={isPreparingReview}
+                    // a withdrawal to this destination that may still land holds Continue
+                    continueDisabled={!amountCheck.ok || isPreparingReview || pendingSend.isPending}
+                    isLoading={isPreparingReview || pendingSend.isRecovering}
                     error={{
                         showError: !!(amountError || paymentError),
                         errorMessage: amountError || paymentError || '',

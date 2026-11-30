@@ -1,6 +1,5 @@
 'use client'
 
-import Image from 'next/image'
 import { Button } from '@/components/0_Bruddle/Button'
 import { CONCEPT_ICONS, type ConceptIcon } from '@/components/0_Bruddle/conceptIcons'
 import { DrawerSelect } from '@/components/0_Bruddle/DrawerSelect'
@@ -9,27 +8,24 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import Loading from '@/components/Global/Loading'
 import { SETUP_CHANNEL_CONCEPTS, type SetupChannel } from '@/features/setup/paymentChannels'
 import { useSignupControl } from '@/features/setup/useSignupControl'
-import { CHANNEL_ICON } from './channelLabels'
 
-/** The pill's 24 px icon slot: a spinner while options load, grey "?" before a choice, else the bare icon in ink. */
+/** The pill's 24 px icon slot: a spinner while options load, grey "?" before a choice, else the channel's mark. */
 function PillIcon({ channel, loading }: { channel: SetupChannel | null; loading: boolean }) {
     if (loading) return <Loading className="size-4 text-foreground-secondary" />
     if (!channel) return <Icon name="question-mark" size={20} className="text-foreground-secondary" />
-    // a brand mark (Pix, Mercado Pago since TASK-25015) shows as itself
-    if (channel === 'brlBank' || channel === 'arsBank') {
-        const mark = CONCEPT_ICONS[SETUP_CHANNEL_CONCEPTS[channel]]
-        return 'logo' in mark ? <Image src={mark.logo} alt="" className="size-6" /> : null
-    }
-    return <Icon name={CHANNEL_ICON[channel]} size={20} className="text-foreground-primary" />
+    return <ChannelIcon channel={channel} size="xs" />
 }
 
-/** The drawer row's icon bubble, as dev's ChannelIcon (a bank row is green, Pix and Mercado Pago are their mark). */
-function RowIcon({ channel }: { channel: SetupChannel }) {
+/**
+ * A channel's mark, as dev's ChannelIcon and the rest of the app draw it (a bank is green, Pix and Mercado Pago are
+ * their mark, the Peanut Card its yellow bubble): 24 px in the pill, 32 px in the drawer row.
+ */
+function ChannelIcon({ channel, size }: { channel: SetupChannel; size: 'xs' | 's' }) {
     const concept = SETUP_CHANNEL_CONCEPTS[channel]
     const mark: ConceptIcon = CONCEPT_ICONS[concept]
-    if ('logo' in mark) return <IconBubble logo={mark.logo} size="s" />
+    if ('logo' in mark) return <IconBubble logo={mark.logo} size={size} />
     const color: IconBubbleColor = concept === 'bank' ? 'green' : mark.color
-    return <IconBubble {...mark} size="s" color={color} />
+    return <IconBubble {...mark} size={size} color={color} />
 }
 
 /**
@@ -85,7 +81,7 @@ export function ChannelPill<C extends SetupChannel>({
             options={options.map((channel) => ({
                 value: channel,
                 label: label(channel),
-                leading: <RowIcon channel={channel} />,
+                leading: <ChannelIcon channel={channel} size="s" />,
             }))}
             trigger={
                 <Button

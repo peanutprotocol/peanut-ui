@@ -117,6 +117,8 @@ export type MantecaWithdrawResponse = {
     data?: MantecaWithdrawResponseData
     error?: string
     message?: string
+    /** HTTP status of a failed answer: a 5xx can come after the money moved. */
+    status?: number
 }
 
 export interface CreateMantecaOnrampParams {

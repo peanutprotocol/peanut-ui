@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { WithdrawShortfallActions, type WithdrawShortfall } from '../WithdrawShortfallActions'
 
@@ -66,5 +66,55 @@ describe('WithdrawShortfallActions', () => {
 
         fireEvent.click(screen.getByTestId('withdraw-add-money-another-way'))
         expect(value.onAdd).toHaveBeenCalledTimes(1)
+    })
+
+    // Kush on TASK-25467: one tap fills the balance and moves on, through the step's own continue
+    describe('"Withdraw $<balance>" continues in one tap', () => {
+        const tree = (value: WithdrawShortfall | undefined, onContinue?: () => void) => (
+            <IntlWrapper>
+                <WithdrawShortfallActions shortfall={value} onContinue={onContinue}>
+                    <button>Continue</button>
+                </WithdrawShortfallActions>
+            </IntlWrapper>
+        )
+
+        test('the step continues once the filled amount is no longer short, and only once', () => {
+            const onContinue = jest.fn()
+            const value = shortfall()
+            const view = render(tree(value, onContinue))
+            fireEvent.click(screen.getByTestId('withdraw-balance'))
+            expect(value.onWithdrawBalance).toHaveBeenCalledTimes(1)
+            // still short until the fill lands
+            expect(onContinue).not.toHaveBeenCalled()
+
+            view.rerender(tree(undefined, onContinue))
+            expect(onContinue).toHaveBeenCalledTimes(1)
+            view.rerender(tree(undefined, onContinue))
+            expect(onContinue).toHaveBeenCalledTimes(1)
+        })
+
+        test('a review passes no continue: the tap only changes the amount', () => {
+            const value = shortfall()
+            const view = render(tree(value))
+            fireEvent.click(screen.getByTestId('withdraw-balance'))
+            view.rerender(tree(undefined))
+            expect(value.onWithdrawBalance).toHaveBeenCalledTimes(1)
+        })
+
+        test('an amount still short after 2 s never continues later on a typed amount', () => {
+            jest.useFakeTimers()
+            try {
+                const onContinue = jest.fn()
+                const view = render(tree(shortfall(), onContinue))
+                fireEvent.click(screen.getByTestId('withdraw-balance'))
+                act(() => {
+                    jest.advanceTimersByTime(2000)
+                })
+                view.rerender(tree(undefined, onContinue))
+                expect(onContinue).not.toHaveBeenCalled()
+            } finally {
+                jest.useRealTimers()
+            }
+        })
     })
 })

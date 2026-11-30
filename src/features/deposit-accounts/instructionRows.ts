@@ -33,10 +33,23 @@ export function railLabel(rail: string, labels: RailLabels): string {
     return labels[rail] ?? labels.fallback
 }
 
-export function acceptedRails(instructions: DepositInstructions, labels: RailLabels): string {
+/**
+ * Bridge lists `fednow` for both US instant networks: an account that takes
+ * FedNow also takes RTP, and the payer's bank picks the network. Bridge keeps
+ * `rtp` out of the account's rails ("keep using `fednow`, which covers both
+ * rails", Bridge changelog, 5 Nov 2026), so the app names it from here.
+ */
+const RAILS_BEHIND_ID: Record<string, readonly string[]> = { fednow: ['fednow', 'rtp'] }
+
+/** the label of each rail an account takes, in the provider's order, each once */
+export function namedRails(paymentRails: readonly string[], labels: RailLabels): string[] {
     // one rail named twice (two ids we do not know) says nothing twice
-    const named = instructions.paymentRails.map((rail) => railLabel(rail, labels))
-    return [...new Set(named)].join(' \u00b7 ')
+    const rails = paymentRails.flatMap((rail) => RAILS_BEHIND_ID[rail] ?? [rail])
+    return [...new Set(rails.map((rail) => railLabel(rail, labels)))]
+}
+
+export function acceptedRails(instructions: DepositInstructions, labels: RailLabels): string {
+    return namedRails(instructions.paymentRails, labels).join(' \u00b7 ')
 }
 
 /**

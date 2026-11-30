@@ -495,6 +495,39 @@ it('a refusal the provider names keeps its message and the review (no regression
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
 })
 
+// complete-with-signed-tx answers these 5xx after it broadcast the funding leg;
+// the Manteca order POST may still have landed, so a retry could pay twice.
+it.each(['Manteca withdraw failed', 'Withdraw cancelled'])(
+    'a 5xx "%s" after broadcast is read back, not offered as a retry',
+    async (error) => {
+        mockWithdrawWithSignedTx.mockResolvedValue({ error, status: 500 })
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        const view = await openReview()
+
+        fireEvent.click(withdrawButton())
+        await flush()
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+        expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+        expect(screen.queryByText('common.tryAgain')).toBeNull()
+        expect(mockStepper.step).not.toBe('failure')
+        expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
+    }
+)
+
+it('a 4xx refusal with the same label stays final and releases the hold', async () => {
+    mockWithdrawWithSignedTx.mockResolvedValue({ error: 'Manteca withdraw failed', status: 400 })
+    const view = await openReview()
+
+    fireEvent.click(withdrawButton())
+    await flush()
+    view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+    expect(screen.queryByTestId('payment-confirming')).toBeNull()
+    expect(mockReadUserOpOutcome).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+})
+
 it("another account's completed withdrawal is not this send's: the read keeps waiting", async () => {
     mockWithdrawWithSignedTx.mockResolvedValue({ error: 'Unexpected error' })
     mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
@@ -814,13 +847,17 @@ describe('a short balance adds money in place', () => {
         expect(screen.getByText('common.continue')).toBeDisabled()
     })
 
-    it('"Withdraw $<balance>" makes the balance the amount and turns Continue on, locking nothing', async () => {
+    // Kush on TASK-25467: one tap, through Continue's own path: it locks a price for the review and withdraws nothing
+    it('"Withdraw $<balance>" makes the balance the amount and runs Continue in the same tap, withdrawing nothing', async () => {
+        mockInitiateWithdraw.mockClear()
         render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
         await flush()
         fireEvent.click(spendButton('$14.10'))
         await flush()
-        expect(screen.getByText('common.continue')).not.toBeDisabled()
-        expect(mockInitiateWithdraw).not.toHaveBeenCalled()
+        expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1)
+        expect(Number(mockInitiateWithdraw.mock.calls[0][0].amount)).toBe(14.1)
+        expect(mockSignSpend).not.toHaveBeenCalled()
+        expect(mockWithdrawWithSignedTx).not.toHaveBeenCalled()
     })
 
     it('"I\'ve sent the transfer": the note and a waiting Continue until the money lands', async () => {

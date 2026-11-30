@@ -136,7 +136,13 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
 
                 {limitsCardProps && <LimitsWarningCard {...limitsCardProps} />}
 
-                <WithdrawShortfallActions shortfall={shortfall}>
+                <WithdrawShortfallActions
+                    shortfall={shortfall}
+                    // "Withdraw $<balance>" continues as this button would, enabled or not
+                    onContinue={() => {
+                        if (!continueDisabled && !isLoading) onContinue()
+                    }}
+                >
                     <Button
                         variant="primary"
                         shadowSize="4"

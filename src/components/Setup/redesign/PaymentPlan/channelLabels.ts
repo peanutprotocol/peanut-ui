@@ -1,5 +1,4 @@
-import type { IconName } from '@/components/Global/Icons/Icon'
-import type { SetupChannel, SetupFundingChannel, SetupPaymentChannel } from '@/features/setup/paymentChannels'
+import type { SetupFundingChannel, SetupPaymentChannel } from '@/features/setup/paymentChannels'
 
 /** A `setupRedesign.plan.*` label key. */
 export type PlanLabelKey =
@@ -47,13 +46,4 @@ export const PAYMENT_SHEET_KEY: Record<SetupPaymentChannel, PlanLabelKey> = {
 export const PAYMENT_PILL_KEY: Record<SetupPaymentChannel, PlanLabelKey> = {
     ...PAYMENT_SHEET_KEY,
     peanut: 'peanutPill',
-}
-
-/** The bare app icon a filled pill shows, in ink (mock r3). Pix and Mercado Pago show their brand mark instead. */
-export const CHANNEL_ICON: Record<Exclude<SetupChannel, 'brlBank' | 'arsBank'>, IconName> = {
-    bank: 'bank',
-    crypto: 'coins',
-    peanut: 'users',
-    card: 'credit-card',
-    qr: 'qr-code',
 }

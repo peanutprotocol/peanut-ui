@@ -133,9 +133,13 @@ export function usePendingChargeSend({
     recordPaymentRef.current = recordPayment
     const claim = useCallback(() => {
         if (claimed.current) return false
-        if (key && (claiming.has(key) || sending.has(key) || recovering.has(key) || readPendingChargeSend(key))) {
-            return false
-        }
+        if (key && (claiming.has(key) || sending.has(key) || recovering.has(key))) return false
+        // Refuses exactly when `isPending` keeps Pay off (the model's CanTap):
+        // an abandoned claim, another tab's past its lease, counts as cleared
+        // (LeaseExpire) and is overwritten below. The resume effect drops it
+        // only once per screen, so Pay came back and did nothing.
+        const held = key ? readPendingChargeSend(key) : null
+        if (held && !isAbandonedClaim(held)) return false
         claimed.current = true
         if (key) {
             claiming.add(key)
