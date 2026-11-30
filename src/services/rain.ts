@@ -23,6 +23,8 @@ import type { FeatureReverificationConflict } from '@/app/actions/types/kyc-reve
 import { featureReverificationConflict } from '@/utils/kyc-reverification'
 import type { paths } from '@/types/api.generated'
 import type { RailStatus, RainCardStatus } from '@/constants/api-enums.generated'
+import { parseRainCardOverview } from './rain-card-overview'
+import { reportMalformedResponse } from '@/utils/malformed-response'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -681,7 +683,13 @@ export class RainVerificationReverificationError extends Error {
 export const rainApi = {
     /** Authoritative card-section state: status + balance + cards. */
     getOverview: async (): Promise<RainCardOverview> => {
-        return rainRequest<RainCardOverview>({ method: 'GET', path: '/rain/cards' })
+        // a failed read: the card screens show their load error, the balance keeps the card out of the sum
+        const overview = parseRainCardOverview(await rainRequest<unknown>({ method: 'GET', path: '/rain/cards' }))
+        if (!overview) {
+            reportMalformedResponse('Card overview', '/rain/cards', 'GET')
+            throw new Error('The card overview has the wrong shape.')
+        }
+        return overview
     },
 
     resumeVerification: async (
