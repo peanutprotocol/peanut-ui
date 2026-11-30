@@ -23,6 +23,8 @@ interface ProviderSheetProps {
     onDocumentClick?: (document: 'terms' | 'privacy') => void
     /** what the screen that opens the sheet adds about this provider, above "Got it" */
     children?: ReactNode
+    /** the addition carries its own primary action: "Got it" is then the tertiary link under it (design.md) */
+    dismissAsLink?: boolean
 }
 
 /**
@@ -38,6 +40,7 @@ export const ProviderSheet = ({
     prospective,
     onDocumentClick,
     children,
+    dismissAsLink,
 }: ProviderSheetProps) => {
     const t = useTranslations('provider')
     const tCommon = useTranslations('common')
@@ -126,9 +129,15 @@ export const ProviderSheet = ({
                             <p className="text-body-s text-foreground-primary">{t(relationshipKey, { brand })}</p>
                         )}
                         {children}
-                        <Button variant="primary" className="w-full justify-center" onClick={onClose}>
-                            {tCommon('gotIt')}
-                        </Button>
+                        {dismissAsLink ? (
+                            <div className="mt-2 flex justify-center">
+                                <LinkButton onClick={onClose}>{tCommon('gotIt')}</LinkButton>
+                            </div>
+                        ) : (
+                            <Button variant="primary" className="w-full justify-center" onClick={onClose}>
+                                {tCommon('gotIt')}
+                            </Button>
+                        )}
                     </div>
                 </div>
             </DrawerContent>

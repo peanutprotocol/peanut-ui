@@ -63,7 +63,10 @@ function Harness({ beforeOpen }: { beforeOpen: () => Promise<void> }) {
                 onClose={jest.fn()}
                 accountsProvider="bridge-eea"
                 transferProviders={['manteca-ar', 'avenia-br']}
-                mantecaHelp={<CapNudgeNotice flow={flow} onVerify={() => void flow.start(beforeOpen)} />}
+                mantecaHelp={{
+                    content: <CapNudgeNotice flow={flow} onVerify={() => void flow.start(beforeOpen)} />,
+                    hasAction: !!flow.nudge && flow.showsCta,
+                }}
             />
             {flow.sdk}
         </>
@@ -95,7 +98,21 @@ describe("Manteca's info drawer in Providers and limits", () => {
         expect(beforeOpen).toHaveBeenCalledTimes(1)
     })
 
-    it('below the limit, shows no nudge', () => {
+    // design.md: a dismiss is the primary only when it is the only action; beside another it is the tertiary link
+    const isLink = (button: HTMLElement) => button.className.includes('underline')
+
+    it('at the monthly limit, "Verify income" is the one primary and "Got it" the tertiary link', () => {
+        mockRails = [{ ...mantecaRail, hintActions: [raiseAction.key] }]
+        mockNextActions = [raiseAction]
+        renderWithIntl(<Harness beforeOpen={jest.fn()} />)
+        openInfo('manteca-ar')
+
+        const sheet = screen.getByRole('dialog', { name: 'Manteca' })
+        expect(isLink(within(sheet).getByRole('button', { name: 'Verify income' }))).toBe(false)
+        expect(isLink(within(sheet).getByRole('button', { name: 'Got it' }))).toBe(true)
+    })
+
+    it('below the limit, shows no nudge, and "Got it" stays the one primary', () => {
         mockRails = [mantecaRail]
         mockNextActions = []
         renderWithIntl(<Harness beforeOpen={jest.fn()} />)
@@ -103,6 +120,8 @@ describe("Manteca's info drawer in Providers and limits", () => {
 
         expect(screen.queryByText(/hit your monthly limit/i)).not.toBeInTheDocument()
         expect(screen.queryByRole('button', { name: 'Verify income' })).not.toBeInTheDocument()
+        const sheet = screen.getByRole('dialog', { name: 'Manteca' })
+        expect(isLink(within(sheet).getByRole('button', { name: 'Got it' }))).toBe(false)
     })
 
     it("at the limit, another provider's info drawer shows no nudge", () => {

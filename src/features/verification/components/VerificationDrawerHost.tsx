@@ -248,7 +248,11 @@ function VerificationDrawers() {
                         }}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
-                        mantecaHelp={<CapNudgeNotice flow={capNudge} onVerify={() => void capNudge.start(close)} />}
+                        mantecaHelp={{
+                            content: <CapNudgeNotice flow={capNudge} onVerify={() => void capNudge.start(close)} />,
+                            // "Verify income" is then the one primary; "Got it" the tertiary link
+                            hasAction: !!capNudge.nudge && capNudge.showsCta,
+                        }}
                     />
                 )
             }

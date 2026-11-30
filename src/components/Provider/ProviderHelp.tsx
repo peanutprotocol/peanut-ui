@@ -21,6 +21,8 @@ export interface ProviderHelpProps {
     onDocumentClick?: (document: 'terms' | 'privacy') => void
     /** shown in the sheet, above "Got it" */
     children?: ReactNode
+    /** `children` carries its own primary action: "Got it" is then the tertiary link */
+    dismissAsLink?: boolean
 }
 
 /** The (?) beside a provider's name. It opens the sheet with the provider's legal details. */
@@ -32,6 +34,7 @@ export const ProviderHelp = ({
     onOpenChange,
     onDocumentClick,
     children,
+    dismissAsLink,
 }: ProviderHelpProps) => {
     const t = useTranslations('provider')
     const [open, setOpen] = useState(false)
@@ -68,6 +71,7 @@ export const ProviderHelp = ({
                 nested={nested}
                 prospective={prospective}
                 onDocumentClick={onDocumentClick}
+                dismissAsLink={dismissAsLink}
             >
                 {children}
             </ProviderSheet>

@@ -44,7 +44,7 @@ export function AccountsDrawer({
     onOtherWays: () => void
     onContactSupport: () => void
     /** added to Manteca's info drawer in "Providers and limits" */
-    mantecaHelp?: ReactNode
+    mantecaHelp?: { content: ReactNode; hasAction: boolean }
 }) {
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
