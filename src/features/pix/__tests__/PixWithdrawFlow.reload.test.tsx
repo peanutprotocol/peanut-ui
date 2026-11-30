@@ -828,25 +828,27 @@ describe('PixWithdrawFlow form', () => {
 })
 
 // TASK-25467: a short balance adds the gap in place; nothing opens or signs a withdrawal by itself
+// the quote: R$503 debits $92.50
+const SHORT_QUOTE = {
+    amountBrl: '503.00',
+    pixKey: KEY,
+    ownAccount: true,
+    holderName: 'Ana Souza',
+    bankName: 'Banco Inter',
+    withdrawUsd: '92.504310',
+    rate: '5.445692',
+    fixedFeeBrl: '0.75',
+    exchangeRate: '5.445692',
+    providerFeeBrl: '0.75',
+    arrivalEstimateSeconds: 60,
+    provider: 'Avenia',
+}
+
 describe('PixWithdrawFlow short balance', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         mockBalanceUsd = 40.5
-        // the quote: R$503 debits $92.50
-        mockPreview.mockResolvedValue({
-            amountBrl: '503.00',
-            pixKey: KEY,
-            ownAccount: true,
-            holderName: 'Ana Souza',
-            bankName: 'Banco Inter',
-            withdrawUsd: '92.504310',
-            rate: '5.445692',
-            fixedFeeBrl: '0.75',
-            exchangeRate: '5.445692',
-            providerFeeBrl: '0.75',
-            arrivalEstimateSeconds: 60,
-            provider: 'Avenia',
-        })
+        mockPreview.mockResolvedValue(SHORT_QUOTE)
         window.history.replaceState({}, '', '/withdraw/pix?step=review')
     })
 
@@ -881,6 +883,44 @@ describe('PixWithdrawFlow short balance', () => {
         renderAt('?step=review', undefined, false, { ...route, limits: { minAmount: '5', currency: 'BRL' } })
         expect(await screen.findByTestId('withdraw-pix-add-money')).toBeInTheDocument()
         expect(screen.queryByTestId('withdraw-pix-add-money-spend-balance')).toBeNull()
+    })
+
+    // Kush on ui#4342: the fees come out before the minimum, so the offer checks the payout the quote's
+    // all-in rate gives the balance: $1.05 × 5.445692 − R$0.75 = R$4.97, under R$5; $1.20 pays R$5.78
+    it.each([
+        [1.05, false],
+        [1.2, true],
+    ])('a $%s balance against the R$5 minimum after the fees: offered %s', async (balance, offered) => {
+        mockBalanceUsd = balance
+        withForm(REVIEW_FORM)
+        renderAt('?step=review', undefined, false, { ...route, limits: { minAmount: '5', currency: 'BRL' } })
+        expect(await screen.findByTestId('withdraw-pix-add-money')).toBeInTheDocument()
+        expect(!!screen.queryByTestId('withdraw-pix-add-money-spend-balance')).toBe(offered)
+    })
+
+    // Kush on ui#4342 (blocking): an empty field on a $0 balance has no gap; "Add money" would open a drawer
+    // that closes at once
+    it('a $0 balance and no amount: the error, no "Add money", Confirm off', async () => {
+        mockBalanceUsd = 0
+        withForm({ destination: KEY })
+        renderAt('?step=review')
+        expect(await screen.findByText(en.errors.insufficientBalance)).toBeInTheDocument()
+        expect(screen.queryByTestId('withdraw-pix-add-money')).toBeNull()
+        expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
+    })
+
+    // Kush on ui#4342: a typed USD amount over the balance still gets its quote, so "Add $X" asks for the
+    // debit with the bridge fee, not the typed USD alone (no second round)
+    it("a USD amount over the balance asks for the quote's debit, fees included", async () => {
+        mockBalanceUsd = 10
+        mockPreview.mockResolvedValue({ ...SHORT_QUOTE, amountBrl: '270.00', withdrawUsd: '50.100000' })
+        withForm({ destination: KEY, amountUsd: '50' })
+        renderAt('?step=review')
+        // $50.10 × 1.01 = $50.61, less $10
+        expect(await screen.findByRole('button', { name: 'Add $40.61' })).toBeInTheDocument()
+        expect(mockPreview).toHaveBeenCalledWith({ pixKey: KEY, amountUsd: '50' })
+        expect(screen.queryByRole('button', { name: en.common.confirm })).toBeNull()
+        expect(mockInit).not.toHaveBeenCalled()
     })
 
     it('"I\'ve sent the transfer": the note and a waiting Confirm replace the error and "Add $X"', async () => {

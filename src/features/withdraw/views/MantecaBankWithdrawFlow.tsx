@@ -1196,7 +1196,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         urlState: { amount: usdAmount },
     })
     // the effect below sets this message in this render's locale, so the comparison is exact
-    const isBalanceShort = step === 'amount' && balanceErrorMessage === tErrors('notEnoughBalanceAddFunds')
+    // Over the limit adding money cannot help: Continue and the limits card stay (Kush on ui#4342)
+    const isBalanceShort =
+        step === 'amount' && balanceErrorMessage === tErrors('notEnoughBalanceAddFunds') && !limitsValidation.isBlocking
     const bankSent = isBalanceShort ? addMoney.bankSent : undefined
     // "Withdraw $<balance>" fills the field again from the balance: the field reads its amount only at mount
     const [amountFieldKey, setAmountFieldKey] = useState(0)

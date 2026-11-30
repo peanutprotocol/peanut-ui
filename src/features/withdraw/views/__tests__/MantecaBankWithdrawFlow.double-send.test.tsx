@@ -115,8 +115,15 @@ jest.mock('@/hooks/usePointsConfetti', () => ({ usePointsConfetti: () => {} }))
 jest.mock('@/hooks/useCurrency', () => ({
     useCurrency: () => ({ code: 'ARS', price: { sell: 1000, buy: 1000 }, isLoading: false, refetch: jest.fn() }),
 }))
+// over the limit, for the add-money case that must not offer "Add $X"
+let mockLimitsBlocking = false
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
-    useLimitsValidation: () => ({ isLoading: false, isBlocking: false, currency: 'ARS', servedByAvenia: false }),
+    useLimitsValidation: () => ({
+        isLoading: false,
+        isBlocking: mockLimitsBlocking,
+        currency: 'ARS',
+        servedByAvenia: false,
+    }),
 }))
 jest.mock('@/features/limits/utils', () => ({
     getLimitsWarningCardProps: () => null,
@@ -315,6 +322,7 @@ beforeEach(() => {
     window.localStorage.clear()
     mockUserId = 'u1'
     mockBalanceUsd = 100
+    mockLimitsBlocking = false
     drawerProps = undefined
     window.sessionStorage.clear()
     mockStepper.step = 'amount'
@@ -751,6 +759,15 @@ describe('a short balance adds money in place', () => {
         expect(drawerProps).toMatchObject({ place: 'withdraw_bank', targetUsd: 50, gapUsd: 35.9 })
         expect(drawerProps!.returnTo()).toBe('/withdraw/manteca?country=argentina&account=acct-1&amount=50.00')
         expect(mockInitiateWithdraw).not.toHaveBeenCalled()
+    })
+
+    // Kush on ui#4342: adding money cannot lift a limit, so Continue stays (off) with the limits card
+    it('over the limit: no "Add $X", Continue stays', async () => {
+        mockLimitsBlocking = true
+        render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        expect(screen.queryByText('addMoney.addAmount {"amount":"$35.90"}')).toBeNull()
+        expect(screen.getByText('common.continue')).toBeDisabled()
     })
 
     it('"Withdraw $<balance>" makes the balance the amount and turns Continue on, locking nothing', async () => {
