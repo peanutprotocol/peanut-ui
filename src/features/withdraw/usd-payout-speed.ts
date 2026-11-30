@@ -49,7 +49,7 @@ export function usdPayoutSpeedOptions({
 }): UsdPayoutSpeedOption[] {
     const minimumAfterFee = Number(fees?.minimumAfterFeeUsd ?? 1)
     return USD_PAYOUT_SPEEDS.flatMap((speed): UsdPayoutSpeedOption[] => {
-        const listed = fees?.rails.find((rail) => rail.rail === speed)
+        const listed = fees?.rails?.find((rail) => rail.rail === speed)
         if (!listed && speed !== DEFAULT_USD_PAYOUT_SPEED) return []
         const feeUsd = listed?.feeUsd ?? '0.00'
         const minimum = Number(feeUsd) + minimumAfterFee
