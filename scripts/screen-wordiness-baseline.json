@@ -20,7 +20,7 @@
         "app/(mobile-ui)/withdraw/[country]/bank/page.tsx": 217,
         "app/(mobile-ui)/withdraw/[country]/page.tsx": 425,
         "app/(mobile-ui)/withdraw/crypto/page.tsx": 132,
-        "app/(mobile-ui)/withdraw/manteca/page.tsx": 568,
+        "app/(mobile-ui)/withdraw/manteca/page.tsx": 632,
         "app/(mobile-ui)/withdraw/pix/page.tsx": 159,
         "app/[...recipient]/page.tsx": 177,
         "app/invite/page.tsx": 98,

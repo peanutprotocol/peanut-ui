@@ -14,6 +14,7 @@ import {
     addMoneyGapUsd,
     cryptoAskUsd,
     drawerBankPlan,
+    estimatedTargetUsd,
     type DrawerBankPlan,
 } from '@/features/add-money/drawer/addMoneyDrawerPlan'
 import { CARD_MIN_BALANCE_USD } from '@/features/card/cardAddMoney'
@@ -264,5 +265,35 @@ describe('withdraw-bank add-money drawer fixtures', () => {
         activate('withdraw-bank-add-money-funded')
         for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
         expect(addMoneyGapUsd(10, spendableUsd())).toBe(0)
+    })
+})
+
+// TASK-25467: Argentina's amount step and the Pix form, short and then funded
+describe('withdraw-ars and withdraw-pix add-money fixtures', () => {
+    it.each([
+        ['withdraw-ars-add-money', 10, 6.8],
+        // R$503 debits $92.504310; plus 1% is $93.43
+        ['pix-withdraw-add-money', estimatedTargetUsd(92.50431), 52.93],
+    ])('%s: short by the gap the button names', async (name, targetUsd, gap) => {
+        activate(name)
+        // any answer the fixture serves applies its balance
+        await read('/users/me')
+        expect(addMoneyGapUsd(targetUsd, spendableUsd())).toBe(gap)
+    })
+
+    it('the Pix fixture offers Pix in the drawer', async () => {
+        expect(await bankPlanOf('pix-withdraw-add-money')).toEqual({
+            kind: 'rows',
+            rows: [{ kind: 'page', corridor: 'PIX_BR' }],
+        })
+    })
+
+    it.each([
+        ['withdraw-ars-add-money-funded', 10],
+        ['pix-withdraw-add-money-funded', estimatedTargetUsd(92.50431)],
+    ])('%s: the deposit lands and the balance then covers it', async (name, targetUsd) => {
+        activate(name)
+        for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
+        expect(addMoneyGapUsd(targetUsd, spendableUsd())).toBe(0)
     })
 })

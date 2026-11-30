@@ -436,6 +436,24 @@ const AVENIA_WITHDRAW_ROUTE = '/withdraw/pix'
 const pixWithdrawForm = (fields: Partial<PixWithdrawDraft>, flow: PixDraftFlow = 'withdraw') => ({
     [pixWithdrawDraftKey(DEMO_USER.user.userId, flow)]: JSON.stringify({ ...EMPTY_PIX_WITHDRAW_DRAFT, ...fields }),
 })
+/** Avenia's quote for R$503 to the user's own key: $92.50 leaves the wallet. */
+const AVENIA_WITHDRAW_PREVIEW = {
+    amountBrl: '503.00',
+    pixKey: AVENIA_OWN_KEY,
+    ownAccount: true,
+    holderName: 'Ana Souza',
+    bankName: 'Banco Inter',
+    withdrawUsd: '92.504310',
+    rate: '5.445692',
+    fixedFeeBrl: '0.75',
+    // the variable fees in the rate, the flat fee as the row: 92.504310 × 5.445692 − 0.75 = 503.00
+    exchangeRate: '5.445692',
+    providerFeeBrl: '0.75',
+    arrivalEstimateSeconds: 60,
+    provider: 'Avenia',
+}
+const PIX_WITHDRAW_REVIEW_ROUTE = `${AVENIA_WITHDRAW_ROUTE}?step=review`
+const PIX_WITHDRAW_REVIEW_FORM = pixWithdrawForm({ destination: AVENIA_OWN_KEY, amountBrl: '503' })
 const AVENIA_OWN_KEY_INFO = {
     provider: 'avenia',
     holderName: 'Ana Souza',
@@ -3780,25 +3798,43 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: aveniaNonResidentResponses('enabled', { 'POST /pix/withdraw/preview': AVENIA_SEND_PREVIEW }),
     },
     'pix-withdraw-review': {
-        route: `${AVENIA_WITHDRAW_ROUTE}?step=review`,
-        sessionStorage: pixWithdrawForm({ destination: AVENIA_OWN_KEY, amountBrl: '503' }),
+        route: PIX_WITHDRAW_REVIEW_ROUTE,
+        sessionStorage: PIX_WITHDRAW_REVIEW_FORM,
         about: "Avenia Pix withdrawal: the one form, the key's holder and bank, the reais over the USD, the rate with Avenia's variable fees inside and its flat fee as the Provider fee row.",
-        responses: aveniaResponses('enabled', {
-            'POST /pix/withdraw/preview': {
-                amountBrl: '503.00',
-                pixKey: AVENIA_OWN_KEY,
-                ownAccount: true,
-                holderName: 'Ana Souza',
-                bankName: 'Banco Inter',
-                withdrawUsd: '92.504310',
-                rate: '5.445692',
-                fixedFeeBrl: '0.75',
-                // the variable fees in the rate, the flat fee as the row: 92.504310 × 5.445692 − 0.75 = 503.00
-                exchangeRate: '5.445692',
-                providerFeeBrl: '0.75',
-                arrivalEstimateSeconds: 60,
-                provider: 'Avenia',
+        responses: aveniaResponses('enabled', { 'POST /pix/withdraw/preview': AVENIA_WITHDRAW_PREVIEW }),
+    },
+    // TASK-25467: the same R$503 ($92.50) with $40.50 spendable: "Add $52.93" (the debit plus 1%, less the
+    // balance) leads and "Withdraw $40.50" follows; Add opens the add-money drawer on this step
+    'pix-withdraw-add-money': {
+        route: PIX_WITHDRAW_REVIEW_ROUTE,
+        sessionStorage: PIX_WITHDRAW_REVIEW_FORM,
+        balance: '40.50',
+        about: 'Pix withdrawal of R$503 ($92.50) with $40.50 spendable: the error stays, "Add $52.93" leads and "Withdraw $40.50" follows.',
+        capture: { expectSelector: '[data-testid="withdraw-pix-add-money"]' },
+        views: [
+            {
+                id: 'pix-withdraw-add-money-methods',
+                name: 'Pix withdraw: the drawer lists Pix and crypto',
+                flow: 'Withdraw',
+                route: PIX_WITHDRAW_REVIEW_ROUTE,
+                clickTestIds: ['withdraw-pix-add-money'],
+                expectSelector: '[role="dialog"][data-state="open"] [data-testid="add-money-method-crypto"]',
             },
+        ],
+        responses: aveniaResponses('enabled', {
+            'POST /pix/withdraw/preview': AVENIA_WITHDRAW_PREVIEW,
+            [RHINO_STATUS]: { status: 'not_started' },
+        }),
+    },
+    'pix-withdraw-add-money-funded': {
+        route: PIX_WITHDRAW_REVIEW_ROUTE,
+        sessionStorage: PIX_WITHDRAW_REVIEW_FORM,
+        balance: '40.50',
+        balanceAfterDeposit: '100.50',
+        about: 'Pix withdrawal of R$503 with $40.50 spendable: tap Add $52.93, Crypto, EVM; a $60 deposit lands, the drawer closes and Confirm turns on, nothing withdrawn (wait ~15 s).',
+        responses: aveniaResponses('enabled', {
+            'POST /pix/withdraw/preview': AVENIA_WITHDRAW_PREVIEW,
+            [RHINO_STATUS]: { status: 'completed', amount: 60 },
         }),
     },
     // ---- the Avenia states the Screen Library must show (every changed copy line) ----
@@ -4367,6 +4403,38 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Withdraw amount step with its inline error — the amount is below the minimum.',
         waitFor: 'p[role="alert"]',
         responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...NAMED_BANK_ACCOUNTS, AR_SAVED_ACCOUNT] } },
+    },
+    // TASK-25467: $10 to the saved Argentine account with $3.20 spendable: "Add $6.80" leads and
+    // "Withdraw $3.20" follows on the amount step; Add opens the add-money drawer here
+    'withdraw-ars-add-money': {
+        route: '/withdraw/manteca?method=bank-transfer&country=argentina&account=fixture-ar-1&amount=10',
+        about: 'Withdraw $10 to an Argentine bank with $3.20 spendable: the error stays, "Add $6.80" leads and "Withdraw $3.20" follows.',
+        balance: '3.20',
+        capture: { expectSelector: '[data-testid="withdraw-manteca-add-money"]' },
+        views: [
+            {
+                id: 'withdraw-ars-add-money-methods',
+                name: 'Argentina withdraw: the drawer lists the ready ways and crypto',
+                flow: 'Withdraw',
+                route: '/withdraw/manteca?method=bank-transfer&country=argentina&account=fixture-ar-1&amount=10',
+                clickTestIds: ['withdraw-manteca-add-money'],
+                expectSelector: '[role="dialog"][data-state="open"] [data-testid="add-money-method-crypto"]',
+            },
+        ],
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, ...NAMED_BANK_ACCOUNTS, AR_SAVED_ACCOUNT] },
+            [`GET /rhino/status/${DEMO_ADDRESS}`]: { status: 'not_started' },
+        },
+    },
+    'withdraw-ars-add-money-funded': {
+        route: '/withdraw/manteca?method=bank-transfer&country=argentina&account=fixture-ar-1&amount=10',
+        about: 'Withdraw $10 to an Argentine bank with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Continue turns on, nothing locked (wait ~15 s).',
+        balance: '3.20',
+        balanceAfterDeposit: '13.20',
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, ...NAMED_BANK_ACCOUNTS, AR_SAVED_ACCOUNT] },
+            [`GET /rhino/status/${DEMO_ADDRESS}`]: { status: 'completed', amount: 10 },
+        },
     },
     // ---- merchant Pix QR on Avenia, through the neutral pay routes (TASK-24947 M4) ----
     'qr-pay-avenia-form': {
