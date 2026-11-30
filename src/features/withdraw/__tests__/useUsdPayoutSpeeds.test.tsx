@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const mockGetFees = jest.fn()
 const mockGetRails = jest.fn()
+const mockServerFetch = jest.fn()
+jest.mock('@/utils/api-fetch', () => ({ serverFetch: (...args: unknown[]) => mockServerFetch(...args) }))
+jest.mock('@/utils/sentry-lazy', () => ({ captureMessage: jest.fn() }))
 jest.mock('@/app/actions/offramp', () => ({
     getUsdPayoutRailFees: () => mockGetFees(),
     getExternalAccountPaymentRails: (customerId: string, accountId: string) => mockGetRails(customerId, accountId),
@@ -75,6 +78,19 @@ describe('useUsdPayoutSpeeds', () => {
         // one retry after a second, then the answer is final
         await waitFor(() => expect(view.result.current.isReady).toBe(true), { timeout: 4000 })
         expect(view.result.current.options.map((option) => option.speed)).toEqual(['ach'])
+    })
+
+    it('a malformed fee answer leaves standard ACH alone, with no crash (PEANUT-UI-V2F)', async () => {
+        // the real action over a `{}` body, as the demo layer answered before
+        mockServerFetch.mockResolvedValue({ ok: true, json: async () => ({}) })
+        const { getUsdPayoutRailFees } =
+            jest.requireActual<typeof import('@/app/actions/offramp')>('@/app/actions/offramp')
+        mockGetFees.mockImplementation(getUsdPayoutRailFees)
+        const view = render()
+
+        await waitFor(() => expect(view.result.current.isReady).toBe(true), { timeout: 4000 })
+        expect(view.result.current.options.map((option) => option.speed)).toEqual(['ach'])
+        expect(mockServerFetch).toHaveBeenCalledWith('/bridge/offramp/rail-fees', { method: 'GET' })
     })
 
     it('reads nothing for a non-USD account', () => {

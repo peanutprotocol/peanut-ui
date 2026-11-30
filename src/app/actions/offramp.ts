@@ -4,7 +4,9 @@ import {
     type TCreateGuestOfframpRequest,
     type TCreateOfframpRequest,
 } from '../../services/services.types'
+import { parseUsdPayoutRailFees } from '../../services/usd-payout-rail-fees'
 import { serverFetch } from '@/utils/api-fetch'
+import * as Sentry from '@/utils/sentry-lazy'
 
 export type CreateOfframpSuccessResponse = {
     transferId: string
@@ -87,15 +89,25 @@ export async function getOfframpQuote(
     }
 }
 
+const RAIL_FEES_ROUTE = '/bridge/offramp/rail-fees'
+
 /**
  * The rails a USD withdrawal may use and the fee for each, from the backend's
  * one fee table. The app shows these and never a fee of its own.
  */
 export async function getUsdPayoutRailFees(): Promise<{ data?: UsdPayoutRailFees; error?: string }> {
     try {
-        const response = await serverFetch('/bridge/offramp/rail-fees', { method: 'GET' })
-        const data = await response.json()
-        if (!response.ok) return { error: data.error || 'Failed to get the payout fees.' }
+        const response = await serverFetch(RAIL_FEES_ROUTE, { method: 'GET' })
+        const body = await response.json()
+        if (!response.ok) return { error: body.error || 'Failed to get the payout fees.' }
+        const data = parseUsdPayoutRailFees(body)
+        if (!data) {
+            Sentry.captureMessage('USD payout fee table has the wrong shape', {
+                level: 'warning',
+                extra: { route: RAIL_FEES_ROUTE, method: 'GET' },
+            })
+            return { error: 'The payout fees have the wrong shape.' }
+        }
         return { data }
     } catch (error) {
         console.error('Error calling offramp rail fees API:', error)

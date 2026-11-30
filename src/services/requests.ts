@@ -5,7 +5,9 @@ import {
     type RequestPayAmounts,
     type TRequestResponse,
 } from './services.types'
+import { parseRequestPayAmounts } from './request-pay-amounts'
 import { serverFetch } from '@/utils/api-fetch'
+import * as Sentry from '@/utils/sentry-lazy'
 import { apiErrorFromResponse } from './api-error'
 import { jsonStringify } from '@/utils/general.utils'
 
@@ -85,7 +87,16 @@ export const requestsApi = {
         if (!response.ok) {
             throw new Error(`Failed to fetch pay amounts: ${response.statusText}`)
         }
-        return validateNumericResponse(await response.json())
+        // a failed read leaves the pay screen listing its rails with no amounts (useRequestPayAmounts)
+        const payAmounts = parseRequestPayAmounts(validateNumericResponse(await response.json()))
+        if (!payAmounts) {
+            Sentry.captureMessage('Request pay amounts have the wrong shape', {
+                level: 'warning',
+                extra: { route: '/requests/:uuid/pay-amounts', method: 'GET' },
+            })
+            throw new Error('The pay amounts have the wrong shape.')
+        }
+        return payAmounts
     },
 
     search: async (params: {
