@@ -5,7 +5,6 @@ import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
-import { useModalsContext } from '@/context/ModalsContext'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import posthog from 'posthog-js'
@@ -15,10 +14,18 @@ import { useEffect } from 'react'
  * The first-payment chooser for a user the card is open to: pay with the card
  * or scan a QR. Both are a spend, and a spend is what activates.
  */
-export default function FirstPaymentChooser({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function FirstPaymentChooser({
+    open,
+    onClose,
+    onScanQr,
+}: {
+    open: boolean
+    onClose: () => void
+    /** the checklist's QR payment: the scanner, or money first at a settled $0 (Release 171 review round 2) */
+    onScanQr: () => void
+}) {
     const t = useTranslations('home.activation.spendChooser')
     const router = useRouter()
-    const { setIsQRScannerOpen } = useModalsContext()
 
     useEffect(() => {
         if (open) posthog.capture(ANALYTICS_EVENTS.ACTIVATION_SPEND_CHOOSER_SHOWN)
@@ -28,7 +35,7 @@ export default function FirstPaymentChooser({ open, onClose }: { open: boolean; 
         posthog.capture(ANALYTICS_EVENTS.ACTIVATION_SPEND_CHOOSER_SELECTED, { choice })
         onClose()
         if (choice === 'card') router.push('/card')
-        else setIsQRScannerOpen(true)
+        else onScanQr()
     }
 
     return (

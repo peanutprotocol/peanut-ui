@@ -10,8 +10,6 @@ import { addMoneyMethodHref, type AddMoneyPickerMethod, type BankRowState, type 
 import { splitLastUsed } from './lastUsedAddMethod'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
-import { residenceAccountCorridor } from '@/features/deposit-accounts/countryCorridor'
-import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import type { StatusWord } from '@/features/kyc-features/report'
 import {
@@ -19,14 +17,11 @@ import {
     type DrawerSubject,
     type VerificationDrawer,
 } from '@/features/verification/verificationDrawerParams'
-import { withReturnTo } from '@/utils/return-to.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 
 const ARS_RAIL = DEPOSIT_RAILS.BANK_TRANSFER_AR
-/** the claim screen of an account the bank row offers (spec 5.2: no new consent drawer) */
-const claimPath = (corridor: DepositCorridor) => `/add-money?method=bank&step=claim&corridor=${corridor}`
 
 /** A row whose account asks for a step: a local transfer by its currency, or the bank row. */
 export type StepSubject = 'ARS' | 'BRL' | 'bank'
@@ -88,12 +83,7 @@ export function AddMoneyMethodList({
     }
     const router = useRouter()
     const verificationDrawer = useVerificationDrawer()
-    const back = (href: string, to: string | null | undefined) => (to ? withReturnTo(href, to) : href)
-    const { pickerMethods, isLoading, residenceIso2s, rows, standingEnabled } = useAddMoneyReadiness(
-        false,
-        true,
-        identityVerified
-    )
+    const { pickerMethods, isLoading, residenceIso2s, rows } = useAddMoneyReadiness(false, true, identityVerified)
     // Hold the rows until the methods resolve: ARS or Pix would otherwise appear above a row the user may
     // already be tapping (Aleks, 26 Nov, TASK-25444)
     if (isLoading) {
@@ -137,21 +127,18 @@ export function AddMoneyMethodList({
         switch (state.kind) {
             case 'before-id-check':
                 return { tap: { drawer: 'after-id-check', subject: 'bank' } }
-            case 'not-asked': {
-                // the account of the user's own country when the residence has exactly one (euro in Spain, peso
-                // in Mexico); else the hub, which lists every currency (Release 171 UX audit F5). Without
-                // standing accounts there is no account to claim: the hub's one-time transfer is today's flow.
-                const home = standingEnabled ? residenceAccountCorridor(residenceIso2s) : undefined
-                return { tap: { href: home ? back(claimPath(home), bankReturnTo) : hub } }
-            }
+            // The hub, never one claim screen: a claim opened from outside has no list behind it, so Back left
+            // Add money and no other currency was reachable, and a residence whose account is paused (COP) landed
+            // on the pause (Release 171 review round 2). The hub leads with the residence's own account.
+            case 'not-asked':
+            case 'works':
+            case 'unknown':
+                return { tap: { href: hub } }
             case 'status':
                 return {
                     word: state.word,
                     tap: state.word === 'action_needed' && onStep ? { step: 'bank' } : { drawer: 'accounts' },
                 }
-            case 'works':
-            case 'unknown':
-                return { tap: { href: hub } }
         }
     }
 

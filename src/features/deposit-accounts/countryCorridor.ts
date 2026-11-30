@@ -58,7 +58,8 @@ export function corridorForCountry(
 /**
  * The one account in the user's name that their residence opens at home: euro in Spain, peso in Mexico,
  * dollar in the US. None when the residence has no such account (Argentina and Brazil have a local
- * transfer, not an account) or when it is unknown.
+ * transfer, not an account) or when it is unknown. The bank hub lists it first; it is never a route on its own,
+ * because it can be paused (COP) and the hub is where the other currencies are.
  */
 export function residenceAccountCorridor(residenceIso2s: readonly string[]): DepositCorridor | undefined {
     const corridors = new Set(
