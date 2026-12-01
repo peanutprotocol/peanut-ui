@@ -110,7 +110,7 @@ describe('AmountInput with hostile values', () => {
         expect(input.value).toBe('')
         expect(sent()).toBe('')
         const error = screen.getByTestId('amount-input-other-currency')
-        expect(error).toHaveTextContent(`This amount is in ${currency}`)
+        expect(error).toHaveTextContent(`This field takes ${currency}`)
         expect(input).toHaveAttribute('aria-invalid', 'true')
         expect(input.getAttribute('aria-describedby')).toBe(error.id)
 

@@ -2036,7 +2036,7 @@
     },
     "global": {
         "amountInput": {
-            "otherCurrency": "Este monto está en {currency}, no en {sign}. Escribilo en {currency}."
+            "otherCurrency": "Este campo es en {currency}, no en {sign}. Escribí el monto en {currency}."
         },
         "generalRecipientInput": {
             "argentineAlias": "No podés pagarle a otra persona por alias. Escaneá el código QR de pago del comercio, o usá Retirar para enviar a tu propia cuenta.",

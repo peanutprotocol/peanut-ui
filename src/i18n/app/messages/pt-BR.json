@@ -4454,7 +4454,7 @@
             "balance": "Saldo:",
             "useFullBalance": "Usar saldo total: {balance}",
             "switchCurrency": "Trocar moeda",
-            "otherCurrency": "Este valor está em {currency}, não em {sign}. Digite em {currency}."
+            "otherCurrency": "Este campo é em {currency}, não em {sign}. Digite o valor em {currency}."
         },
         "tokenSelector": {
             "selectAToken": "Escolha um token",

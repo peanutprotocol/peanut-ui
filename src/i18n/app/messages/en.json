@@ -4454,7 +4454,7 @@
             "balance": "Balance:",
             "useFullBalance": "Use full balance: {balance}",
             "switchCurrency": "Switch currency",
-            "otherCurrency": "This amount is in {currency}, not {sign}. Type it in {currency}."
+            "otherCurrency": "This field takes {currency}, not {sign}. Type the amount in {currency}."
         },
         "tokenSelector": {
             "selectAToken": "Select a token",
