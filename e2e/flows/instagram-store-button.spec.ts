@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext } from '@playwright/test'
 // TASK-25445: from 13 to 24 Nov 2026 /invite showed a dialog that could not be closed inside Instagram's in-app
 // browser, so paid Instagram visitors could not reach the store (10,821 visitors, 1 tap). This spec loads both ad
 // landing pages with Instagram's user agents and fails if the store button is hidden, covered or goes nowhere.
+// `juanacervio` is a real configured creator on purpose: /c/ renders only for creators in experiments.ts.
 const instagramAndroidUA =
     'Mozilla/5.0 (Linux; Android 14; SM-A155M Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36 Instagram 358.0.0.47.97 Android (34/14; 450dpi; 1080x2340; samsung; SM-A155M; a15; mt6789; es_US; 664155623)'
 const instagramIphoneUA =
@@ -10,19 +11,23 @@ const instagramIphoneUA =
 
 const STORE = /^https:\/\/(play\.google\.com|apps\.apple\.com)\//
 
-/** Answers every store request in the context and records its URL, so the tap is observable without leaving. */
-async function recordStoreRequests(context: BrowserContext): Promise<string[]> {
-    const urls: string[] = []
+/**
+ * Answers every store page navigation in the context (the tab or a popup) and records its URL, so the tap is
+ * observable without leaving. Images or scripts from the store hosts pass through and are not counted.
+ */
+async function recordStoreNavigations(context: BrowserContext): Promise<URL[]> {
+    const urls: URL[] = []
     await context.route(STORE, async (route) => {
-        urls.push(route.request().url())
+        if (!route.request().isNavigationRequest()) return route.continue()
+        urls.push(new URL(route.request().url()))
         await route.fulfill({ status: 200, contentType: 'text/html', body: '<title>store</title>' })
     })
     return urls
 }
 
 const devices = [
-    { name: 'Instagram on Android', userAgent: instagramAndroidUA, store: 'play.google.com' },
-    { name: 'Instagram on iPhone', userAgent: instagramIphoneUA, store: 'apps.apple.com' },
+    { name: 'Instagram on Android', userAgent: instagramAndroidUA, store: 'play.google.com', label: /Google Play/ },
+    { name: 'Instagram on iPhone', userAgent: instagramIphoneUA, store: 'apps.apple.com', label: /App Store/ },
 ] as const
 
 const pages = [
@@ -32,27 +37,34 @@ const pages = [
 
 for (const device of devices) {
     test.describe(device.name, () => {
-        test.use({ userAgent: device.userAgent, viewport: { width: 390, height: 760 } })
+        test.use({ userAgent: device.userAgent, viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true })
 
         for (const landing of pages) {
             test(`the ${landing.name} store button opens the store`, async ({ page, context }) => {
-                const storeRequests = await recordStoreRequests(context)
+                const storeNavigations = await recordStoreNavigations(context)
+                // networkidle on purpose: a tap on /c/ before hydration follows the link's fallback href instead of
+                // opening the store. The build has no PostHog key and no API, so the network settles quickly.
                 await page.goto(landing.path, { waitUntil: 'networkidle' })
 
-                const button = page.getByRole(landing.name === 'invite page' ? 'button' : 'link', {
-                    name: /Google Play|App Store/,
-                })
-                await expect(button.first()).toBeVisible()
-                await expect(button.first()).toBeInViewport()
+                // /c/ variants can also carry a sticky or footer button; the first visible one is the one people see.
+                const button = page
+                    .getByRole('button', { name: device.label })
+                    .or(page.getByRole('link', { name: device.label }))
+                    .filter({ visible: true })
+                    .first()
+                await expect(button).toBeInViewport()
                 // The 13–24 Nov outage: an unsupported-browser dialog covered the page and could not be closed.
-                await expect(page.getByRole('dialog')).toHaveCount(0)
+                await expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0)
 
-                await button.first().click()
+                storeNavigations.length = 0
+                await button.tap()
 
-                await expect.poll(() => storeRequests.find((url) => url.includes(device.store)) ?? '').not.toBe('')
+                await expect.poll(() => storeNavigations.map((url) => url.hostname)).toContain(device.store)
                 if (device.store === 'play.google.com' && landing.name === 'invite page') {
-                    // The Play install referrer carries the invite into the app; without it the signup loses Nita.
-                    expect(storeRequests.find((url) => url.includes('play.google.com'))).toMatch(/[?&]referrer=/)
+                    // The Play install referrer carries the invite context into the app; without it the signup
+                    // loses Nita. In CI the invite check has no API, so the queued badge campaign carries it.
+                    const play = storeNavigations.find((url) => url.hostname === 'play.google.com')!
+                    expect(play.searchParams.get('referrer') ?? '').toMatch(/juanacervio|badge_campaign=nita/)
                 }
             })
         }

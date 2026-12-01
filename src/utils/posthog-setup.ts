@@ -51,8 +51,8 @@ export function unregisterRetiredSuperProperties(ph: { unregister: (property: st
 
 /**
  * Records whether the document was visible when its $pageview was sent. About half of the Android opens from
- * Instagram ads never render: no paint, no scroll, no touch (TASK-25445). A pageview from a hidden document is a
- * background load, not a person who looked and left.
+ * Instagram ads never render: no paint, no scroll, no touch (TASK-25445). A pageview sent while hidden and followed
+ * by no other event is a background load that nobody saw; one followed by events was preloaded, then opened.
  */
 export function withPageviewVisibility<T extends { event?: string; properties?: Record<string, unknown> } | null>(
     event: T,

@@ -131,7 +131,10 @@ describe('client flag properties', () => {
 describe('withPageviewVisibility', () => {
     it('marks a pageview sent from a hidden document', () => {
         const event = { event: '$pageview', properties: { $current_url: 'https://peanut.me/c/juanacervio' } }
-        expect(withPageviewVisibility(event, 'hidden').properties).toMatchObject({ document_visibility: 'hidden' })
+        expect(withPageviewVisibility(event, 'hidden').properties).toEqual({
+            $current_url: 'https://peanut.me/c/juanacervio',
+            document_visibility: 'hidden',
+        })
     })
 
     it('leaves every other event unchanged', () => {
