@@ -208,6 +208,11 @@ export function decideStuckIntervention(input: StuckDecisionInput): StuckInterve
         }
     }
 
+    // The per-surface off switch: this surface behaves as flag off, and the match is still logged.
+    if (input.disabledSurfaces?.includes(match.surface)) {
+        return { show: false, eligibleInControl: match, suppressedBy: 'surface_off' }
+    }
+
     return {
         show: true,
         eligible: true,

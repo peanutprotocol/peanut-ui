@@ -32,6 +32,7 @@ import {
     isArsDepositPath,
     isStuckExcludedPath,
     journeyForPath,
+    parseDisabledSurfaces,
     railClassForPath,
     parseDemoSurface,
     surfaceForPath,
@@ -154,6 +155,18 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
     // nonProdBypass: staging/preview/local run the buddy at 100% for QA; production (peanut.me) strictly obeys PostHog (default false).
     const uiEnabled = Boolean(demoSurface) || isFlagEnabled('stuck-buddy-interventions', { nonProdBypass: true })
     const arm = uiEnabled ? 'treatment' : 'control'
+    // The per-surface off switch, read again whenever flags load.
+    const disabledSurfaces = useMemo(
+        () =>
+            parseDisabledSurfaces(
+                typeof posthog.getFeatureFlagPayload === 'function'
+                    ? posthog.getFeatureFlagPayload('stuck-buddy-interventions')
+                    : null
+            ),
+        // `isFlagEnabled` IS the reactivity trigger (useFeatureFlags): a new identity per flag-load event.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [isFlagEnabled]
+    )
     // Flags read false until PostHog answers: until then a session is neither arm, so nothing is logged as eligible.
     const [flagsLoaded, setFlagsLoaded] = useState(posthogFlagsLoaded)
     useEffect(() => {
@@ -280,6 +293,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
                 sessionWhimsyShown: runtime.sessionWhimsyShown && !activeImpressionIsWhimsy,
                 hasOverlayOpen: anyOverlayOpen || drawerSurface !== null,
                 whimsyLatched: whimsyLatchedRoute === effectiveRoute,
+                disabledSurfaces,
             }),
         [
             policyInput,
@@ -292,6 +306,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
             drawerSurface,
             whimsyLatchedRoute,
             effectiveRoute,
+            disabledSurfaces,
         ]
     )
 
@@ -398,10 +413,11 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
         if (!flagsLoaded) return
         const eligibleMatch =
             decision.show && decision.eligible
-                ? { surface: decision.surface, mode: decision.mode, reason: decision.reason, arm: 'treatment' as const }
+                ? { surface: decision.surface, mode: decision.mode, reason: decision.reason, arm }
                 : !decision.show && decision.eligibleInControl
-                  ? { ...decision.eligibleInControl, arm: 'control' as const }
+                  ? { ...decision.eligibleInControl, arm }
                   : null
+        const surfaceOff = !decision.show && decision.suppressedBy === 'surface_off'
         if (!eligibleMatch) return
         const key = `${effectiveRoute}:${eligibleMatch.surface}:${eligibleMatch.reason}:${eligibleMatch.arm}`
         if (eligibleLoggedRef.current === key) return
@@ -409,10 +425,9 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
         // The row describes the state at the match, before the cap below is spent.
         emitCheckpoint('eligible', null, null)
         // In treatment the key keeps this buddy mounted while it walks in; control has nothing on screen.
-        const impressionKey =
-            eligibleMatch.arm === 'treatment'
-                ? `${effectiveRoute}:${eligibleMatch.mode === 'whimsy' ? 'home_wave' : eligibleMatch.surface}`
-                : undefined
+        const impressionKey = decision.show
+            ? `${effectiveRoute}:${eligibleMatch.mode === 'whimsy' ? 'home_wave' : eligibleMatch.surface}`
+            : undefined
         if (eligibleMatch.mode === 'whimsy') {
             markSessionWhimsyShown(impressionKey)
         } else {
@@ -423,9 +438,10 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
             mode: eligibleMatch.mode,
             reason: eligibleMatch.reason,
             arm: eligibleMatch.arm,
+            surface_off: surfaceOff,
             journey,
         })
-    }, [decision, effectiveRoute, journey, flagsLoaded, emitCheckpoint])
+    }, [decision, effectiveRoute, journey, flagsLoaded, emitCheckpoint, arm])
 
     const shownLoggedRef = useRef<string | null>(null)
     const whimsyLandedRef = useRef(false)

@@ -16,6 +16,7 @@ import {
 import {
     canonicalStuckRoute,
     isAddMoneyPickerPath,
+    parseDisabledSurfaces,
     railClassForPath,
     isArsDepositPath,
     isBankDepositPath,
@@ -547,5 +548,56 @@ describe('add-money pickers (rules v2, R3)', () => {
                 baseInput({ surface: 'add_money', isDepositDetailsStep: false, activeDwellMs: 600_000 })
             )
         ).toEqual({ show: false, suppressedBy: 'below_threshold' })
+    })
+})
+
+describe('per-surface off switch', () => {
+    it('acts as flag off for a listed surface only, and still reports the match', () => {
+        const off = decideStuckIntervention(baseInput({ disabledSurfaces: ['add_money'] }))
+        expect(off).toEqual({
+            show: false,
+            eligibleInControl: { surface: 'add_money', mode: 'stuck', reason: 'deposit_dwell' },
+            suppressedBy: 'surface_off',
+        })
+        expect(decideStuckIntervention(baseInput({ disabledSurfaces: ['verify_loop'] }))).toEqual(
+            expect.objectContaining({ show: true, surface: 'add_money' })
+        )
+    })
+
+    it('never shows a listed surface, whatever the state (property)', () => {
+        fc.assert(
+            fc.property(
+                fc.constantFrom('add_money', 'verify_loop', 'home_funded', 'active_issue' as const),
+                fc.integer({ min: 0, max: 120_000 }),
+                fc.integer({ min: 0, max: 5 }),
+                (surface, ms, n) => {
+                    const input = baseInput({
+                        surface,
+                        activeDwellMs: ms,
+                        activeIdleMs: ms,
+                        localVerifyAttempts: n,
+                        errorRetryCount: n,
+                        balanceUsd: 50,
+                        hadSessionFriction: true,
+                        disabledSurfaces: ['add_money', 'verify_loop', 'home_funded', 'home_wave', 'active_issue'],
+                    })
+                    const decision = decideStuckIntervention(input)
+                    expect(decision.show).toBe(false)
+                    const open = decideStuckIntervention({ ...input, disabledSurfaces: [] })
+                    if (open.show) expect(decision).toEqual(expect.objectContaining({ suppressedBy: 'surface_off' }))
+                }
+            )
+        )
+    })
+
+    it('parses the flag payload, as an object or a JSON string; anything else turns nothing off', () => {
+        expect(parseDisabledSurfaces({ disabledSurfaces: ['add_money', 'nope', 'home_wave'] })).toEqual([
+            'add_money',
+            'home_wave',
+        ])
+        expect(parseDisabledSurfaces('{"disabledSurfaces":["verify_loop"]}')).toEqual(['verify_loop'])
+        for (const payload of [undefined, null, '', 'not json', 42, { disabledSurfaces: 'add_money' }, []]) {
+            expect(parseDisabledSurfaces(payload)).toEqual([])
+        }
     })
 })
