@@ -433,7 +433,12 @@ const AmountInput = ({
                             className={`h-16 max-w-80 bg-transparent text-heading-big-input text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
                             placeholder={commaLocale ? '0,00' : '0.00'}
                             onChange={(e) => {
-                                let value = commaLocale ? fromDecimalCommaText(e.target.value) : e.target.value
+                                let value = commaLocale
+                                    ? fromDecimalCommaText(
+                                          e.target.value,
+                                          Math.abs(e.target.value.length - fieldText.length) <= 1
+                                      )
+                                    : e.target.value
                                 // a digit typed after a point the field already shows is not
                                 // ambiguous: "1.23" then "4" is 1.234 to someone who sees the point
                                 const typedAfterPoint =

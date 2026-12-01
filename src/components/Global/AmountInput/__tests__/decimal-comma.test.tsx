@@ -45,6 +45,18 @@ describe.each(['ARS', 'R$', 'COP'])('a %s amount reads the local way', (symbol) 
         expect(primary).toHaveBeenLastCalledWith('1234.56')
     })
 
+    // Chip review: a pasted "1234.56" must not become 123456
+    it('a pasted decimal-point amount keeps its decimals; a pasted group reads as thousands', () => {
+        const { field, primary } = setup(symbol)
+        fireEvent.change(field, { target: { value: '1234.56' } })
+        expect(field.value).toBe('1.234,56')
+        expect(primary).toHaveBeenLastCalledWith('1234.56')
+        fireEvent.change(field, { target: { value: '15.000' } })
+        expect(primary).toHaveBeenLastCalledWith('15000')
+        fireEvent.change(field, { target: { value: '1,234.56' } })
+        expect(primary).toHaveBeenLastCalledWith('1234.56')
+    })
+
     it('deleting a digit regroups the rest', () => {
         const { field, primary, type } = setup(symbol)
         type('15000')

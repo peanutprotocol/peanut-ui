@@ -26,11 +26,19 @@ export function toDecimalCommaText(raw: string): string {
 
 /**
  * Decimal-comma field text back to decimal-point text: dots group, the comma
- * marks the decimals. A copied US amount ("1,234.56": a dot after the last
- * comma) passes through unchanged for the shared parser to read.
+ * marks the decimals. `typed` is one key added or removed: every dot then is a
+ * group dot the field drew, or one the user typed to group. A paste or other
+ * bulk change keeps a decimal point it plainly holds: a copied US amount
+ * ("1,234.56": a dot after the last comma) or one dot that does not close a
+ * group of three ("1234.56"), so it never turns into a hundred times the amount.
  */
-export function fromDecimalCommaText(text: string): string {
+export function fromDecimalCommaText(text: string, typed: boolean): string {
     const lastComma = text.lastIndexOf(',')
     if (lastComma !== -1 && text.lastIndexOf('.') > lastComma) return text
+    if (!typed && lastComma === -1) {
+        const digits = text.replace(/^[^\d.]+|[^\d.]+$/g, '')
+        const oneDot = digits.indexOf('.') === digits.lastIndexOf('.')
+        if (oneDot && !/^\d{1,3}(\.\d{3})+$/.test(digits)) return text
+    }
     return text.replace(/\./g, '').replace(',', '.')
 }
