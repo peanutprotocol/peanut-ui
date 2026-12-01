@@ -26,6 +26,7 @@ import {
     canonicalStuckRoute,
     isStuckExcludedPath,
     journeyForPath,
+    railClassForPath,
     parseDemoSurface,
     surfaceForPath,
 } from '../routeJourney'
@@ -37,7 +38,6 @@ import {
     markSeenDepositDetailsUnfundedInSession,
     markSessionNudgeShown,
     markSessionWhimsyShown,
-    noteDepositDetailsCopy,
     noteElementClick,
     noteUserActivity,
     noteUserInteraction,
@@ -177,7 +177,6 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
             const target = event.target as HTMLElement | null
             const ignored = Boolean(target?.closest?.('[data-stuck-ignore="true"]'))
             noteElementClick(event.target, event.clientX, event.clientY, ignored)
-            if (target?.closest?.('[data-copy-control="true"]')) noteDepositDetailsCopy()
         }
         const onActivity = () => noteUserActivity()
         const onKey = () => noteUserInteraction()
@@ -185,8 +184,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
         document.addEventListener('visibilitychange', onVisibility)
         // `scroll` does not bubble, so capture phase is required to catch `#scrollable-content` scrolling.
         document.addEventListener('scroll', onActivity, { capture: true, passive: true })
-        // Capture phase: copy buttons stop propagation, and their taps still count.
-        window.addEventListener('click', onClick, { capture: true, passive: true })
+        window.addEventListener('click', onClick, { passive: true })
         window.addEventListener('keydown', onKey, { passive: true })
         window.addEventListener('input', onActivity, { passive: true })
         window.addEventListener('touchmove', onActivity, { passive: true })
@@ -194,7 +192,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
         return () => {
             document.removeEventListener('visibilitychange', onVisibility)
             document.removeEventListener('scroll', onActivity, { capture: true })
-            window.removeEventListener('click', onClick, { capture: true })
+            window.removeEventListener('click', onClick)
             window.removeEventListener('keydown', onKey)
             window.removeEventListener('input', onActivity)
             window.removeEventListener('touchmove', onActivity)
@@ -243,6 +241,8 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
             passkeyCancelCount: runtime.passkeyCancelCount,
             corridorSwitchCount: runtime.corridorSwitchCount,
             errorRetryCount: runtime.errorRetryCount,
+            idCaptureClosedCount: runtime.idCaptureClosedCount,
+            activeDwellSinceIdCloseMs: runtime.activeDwellSinceIdCloseMs,
             balanceUsd,
             hasSpent,
             demoSurface,
@@ -310,6 +310,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
                     journey: ctx.journey,
                     surface: ctx.surface,
                     step: stuckStepOf(ctx.runtime),
+                    railClass: railClassForPath(ctx.runtime.pathname),
                     platform: getPlatform(),
                     loggedIn: ctx.loggedIn,
                     release: RELEASE,

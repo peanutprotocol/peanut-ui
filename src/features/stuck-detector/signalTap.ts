@@ -8,7 +8,24 @@ import { MONEY_FAILED_EVENTS } from '@/utils/app-review-friction'
  * `instrumentation-client.ts` does not pull React, Sentry, or Lottie into boot.
  */
 
-export type StuckSignalKind = 'appError' | 'moneyFailed' | 'kycBlocked' | 'passkeyCancel' | 'rageClick' | 'gateBlocked'
+export type StuckSignalKind =
+    | 'appError'
+    | 'moneyFailed'
+    | 'kycBlocked'
+    | 'passkeyCancel'
+    | 'rageClick'
+    | 'gateBlocked'
+    | 'idCaptureClosed'
+    | 'idCaptureSubmitted'
+    | 'addMoneyBack'
+
+/** Events read by name: each one is a signal of its own (rules v2). */
+const NAMED_SIGNALS: Record<string, StuckSignalKind> = {
+    [ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_GATE_BLOCKED]: 'gateBlocked',
+    [ANALYTICS_EVENTS.KYC_PV_IDENTITY_CLOSED]: 'idCaptureClosed',
+    [ANALYTICS_EVENTS.KYC_PV_IDENTITY_SUBMITTED]: 'idCaptureSubmitted',
+    [ANALYTICS_EVENTS.ADD_MONEY_BACK_TAPPED]: 'addMoneyBack',
+}
 
 const APP_ERROR_EVENTS = new Set<string>([
     '$exception',
@@ -59,8 +76,9 @@ export function noteStuckAnalyticsEvent(eventName: string): void {
         emitStuckSignal('rageClick', eventName)
         return
     }
-    if (eventName === ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_GATE_BLOCKED) {
-        emitStuckSignal('gateBlocked', eventName)
+    const named = NAMED_SIGNALS[eventName]
+    if (named) {
+        emitStuckSignal(named, eventName)
         return
     }
     if (MONEY_FAILED_EVENTS.has(eventName)) {

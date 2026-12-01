@@ -1,5 +1,6 @@
 import { isNativeBridge } from '@/utils/capacitor'
 import * as Sentry from '@/utils/sentry-lazy'
+import { noteStuckCopy } from '@/features/stuck-detector/signalStore'
 
 const CLIPBOARD_WRITE_TIMEOUT_MS = 1000
 
@@ -16,6 +17,8 @@ let lastClipboardWriteAt = 0
 
 const markClipboardWrite = () => {
     lastClipboardWriteAt = Date.now()
+    // Every successful copy, counted once for the Peanut helper's checkpoint (copied, then left for the bank app)
+    noteStuckCopy()
 }
 
 export const clipboardWrittenWithin = (ms: number): boolean =>

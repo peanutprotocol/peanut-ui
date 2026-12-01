@@ -12,6 +12,8 @@ import {
     getStuckRuntimeSnapshot,
     noteLocalVerifyFieldError,
     noteRailUnavailableShown,
+    noteStuckCopy,
+    setStuckVerifyStep,
     resetStuckRuntimeForTests,
     setDepositDetailsStepActive,
     setPasskeyStepState,
@@ -440,14 +442,10 @@ describe('StuckBuddyHost invariants', () => {
             act(() => {
                 setDepositDetailsStepActive(true)
             })
-            const copy = document.createElement('button')
-            copy.setAttribute('data-copy-control', 'true')
-            // the real copy button stops propagation; the capture listener still sees the tap
-            copy.addEventListener('click', (event) => event.stopPropagation())
-            document.body.appendChild(copy)
             act(() => {
-                copy.click()
-                copy.click()
+                // copyTextToClipboard reports each successful copy here
+                noteStuckCopy()
+                noteStuckCopy()
                 window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
                 noteStuckAnalyticsEvent(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_GATE_BLOCKED)
                 noteRailUnavailableShown()
@@ -460,13 +458,83 @@ describe('StuckBuddyHost invariants', () => {
                 expect.objectContaining({
                     step: 'deposit_details',
                     details_copy_count: 2,
-                    interaction_count: 3,
+                    interaction_count: 1,
                     gate_blocked_seen: true,
                     rail_unavailable_shown: true,
                     balance_bucket: '0',
                 })
             )
-            copy.remove()
+        })
+
+        it('2 ID capture closes make the Verify rule eligible, with a signal row each; a submit clears the count (R1)', () => {
+            const closeId = () =>
+                act(() => {
+                    noteStuckAnalyticsEvent(ANALYTICS_EVENTS.KYC_PV_IDENTITY_CLOSED)
+                })
+            renderHost()
+            act(() => {
+                setStuckVerifyStep('id')
+            })
+            closeId()
+            act(() => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.KYC_PV_IDENTITY_SUBMITTED)
+            })
+            closeId()
+            expect(eligibleEvents()).toHaveLength(0)
+
+            closeId()
+            expect(eligibleEvents()).toHaveLength(1)
+            expect(eligibleEvents()[0][1]).toEqual(
+                expect.objectContaining({ surface: 'verify_loop', reason: 'verify_id_repeat_close', arm: 'control' })
+            )
+            const signalRows = checkpoints().filter((row) => row.trigger_signal === 'id_capture_closed')
+            expect(signalRows).toHaveLength(3)
+            expect(signalRows.map((row) => row.id_capture_closed_count)).toEqual([1, 1, 2])
+            expect(signalRows[2]).toEqual(expect.objectContaining({ step: 'verify_id' }))
+        })
+
+        it('keys Verify time rows by the flow step and restarts the marks on each step (R2)', () => {
+            renderHost()
+            act(() => {
+                setStuckVerifyStep('purpose')
+            })
+            act(() => {
+                evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 15_000)
+            })
+            act(() => {
+                setStuckVerifyStep('tax')
+            })
+            const rows = checkpoints()
+                .filter((row) => row.trigger === 'time')
+                .map((row) => [row.step, row.checkpoint_s])
+            expect(rows).toEqual([
+                ['screen', 0],
+                ['verify_purpose', 0],
+                ['verify_purpose', 15],
+                ['verify_tax', 0],
+            ])
+        })
+
+        it('logs picker rows with the back-tap count for a user who has not paid, and no rule fires (R3)', () => {
+            mockPathname = '/add-money'
+            renderHost()
+            act(() => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.ADD_MONEY_BACK_TAPPED)
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.ADD_MONEY_BACK_TAPPED)
+            })
+            act(() => {
+                evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 30_000)
+            })
+            const row = checkpoints().find((r) => r.checkpoint_s === 30)
+            expect(row).toEqual(
+                expect.objectContaining({
+                    surface: 'add_money',
+                    step: 'picker',
+                    add_money_back_count: 2,
+                    rule_match: null,
+                })
+            )
+            expect(eligibleEvents()).toHaveLength(0)
         })
     })
 })

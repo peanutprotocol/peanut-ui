@@ -16,6 +16,9 @@ export const REPEAT_UNFUNDED_DWELL_MS = 15_000
 /** Active visible dwell on Passkey step *after* a real cancel/failure. */
 export const PASSKEY_STALL_AFTER_CANCEL_MS = 25_000
 
+/** Active visible dwell on Verify after the user closed the ID photo capture without submitting. */
+export const ID_CAPTURE_STALL_AFTER_CLOSE_MS = 25_000
+
 /** Quiet active visible idle duration on `/home` before Peanut pops in for a brief silent wave cameo. */
 export const HOME_IDLE_WAVE_MS = 60_000
 
@@ -40,7 +43,12 @@ function matchHomeWhimsy(input: StuckDecisionInput): RuleMatch | null {
         : null
 }
 
-/** The rule that matches this state, before guards and caps; the checkpoint logs it as `rule_match`. */
+/**
+ * The rule that matches this state, before guards and caps; the checkpoint logs it as `rule_match`.
+ *
+ * These are rules, not a model (decision of 1 Dec 2026). A model may only replace one surface's rule after
+ * it passes the bar in mono engineering/analytics/scripts/stuck-model/README.md.
+ */
 export function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
     const { surface } = input
     if (!surface) return null
@@ -68,6 +76,13 @@ export function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
         case 'verify_loop': {
             if (input.localVerifyAttempts >= 3) {
                 return { surface, mode: 'stuck', reason: 'verify_field_loop' }
+            }
+            // One close alone is common (66% submit later in the session); two, or one and a stall, are not.
+            if (input.idCaptureClosedCount >= 2) {
+                return { surface, mode: 'stuck', reason: 'verify_id_repeat_close' }
+            }
+            if (input.idCaptureClosedCount >= 1 && input.activeDwellSinceIdCloseMs >= ID_CAPTURE_STALL_AFTER_CLOSE_MS) {
+                return { surface, mode: 'stuck', reason: 'verify_id_stall_after_close' }
             }
             return null
         }
