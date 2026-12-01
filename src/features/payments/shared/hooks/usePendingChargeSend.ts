@@ -418,11 +418,17 @@ export function usePendingChargeSend({
         }
         const send = readPendingChargeSend(key)
         if (!send) {
-            // a kept transfer of a send link: book it again, holding nothing
-            const kept = newOrderPerSend ? keptSendKeys(key)[0] : undefined
-            if (!kept || !walletAddress) return
+            // the kept transfers of a send link: book each again, holding
+            // nothing. One that still fails does not stop the next; one that
+            // books shows its link, and the rest wait for the next visit.
+            const kept = newOrderPerSend ? keptSendKeys(key) : []
+            if (kept.length === 0 || !walletAddress) return
             hasResumed.current = true
-            void recoverFrom(kept)
+            void (async () => {
+                for (const keptKey of kept) {
+                    if ((await recoverFrom(keptKey)) !== 'sent') return
+                }
+            })()
             return
         }
         // Nothing left the device yet: this tab's marker from before a reload
