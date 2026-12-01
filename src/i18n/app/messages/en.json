@@ -2266,6 +2266,8 @@
             "tooltipEvm": "{count} EVM networks supported. For exact amounts, deposit USDC on Arbitrum. Other chains/tokens are bridged (±0.1%).",
             "tooltipSol": "Your Solana deposit address. Deposits are bridged to Arbitrum (±0.1% variance).",
             "tooltipTron": "Your Tron deposit address. Deposits are bridged to Arbitrum (±0.1% variance).",
+            "nativeCoinTron": "Send USDT only. TRX sent here does not arrive in Peanut.",
+            "nativeCoinSol": "Send USDC or USDT only. SOL sent here does not arrive in Peanut.",
             "universalDepositAddress": "Universal deposit address",
             "depositAddress": "Deposit address",
             "supportedNetworks": "Supported networks",
