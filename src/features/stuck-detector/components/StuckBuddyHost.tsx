@@ -23,6 +23,7 @@ import { decideStuckIntervention } from '../decideIntervention'
 import { readStuckMemory, recordSurfaceActionCooldown, recordSurfaceDismissal } from '../memory'
 import {
     canonicalStuckRoute,
+    isArsDepositPath,
     isStuckExcludedPath,
     journeyForPath,
     parseDemoSurface,
@@ -513,6 +514,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
 
             <AddMoneyHelpDrawer
                 open={drawerSurface === 'add_money'}
+                isArsCorridor={isArsDepositPath(effectiveRoute)}
                 onClose={() => setDrawerSurface(null)}
                 onContactSupport={handleContactSupport}
             />

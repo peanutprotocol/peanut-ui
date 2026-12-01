@@ -5535,6 +5535,7 @@
                 "title": "Ayuda con depósitos",
                 "description": "Revisiones rápidas para transferencias bancarias.",
                 "step1": "¿Datos rechazados? Copia el número de cuenta o IBAN completo.",
+                "step1Ars": "¿Rechazaron el alias? Copia el CVU completo.",
                 "step2": "¿Lo envió otra persona? Algunas transferencias tienen que salir de una cuenta propia.",
                 "step3": "¿Pasó el tiempo de llegada indicado? Comparte el comprobante con soporte.",
                 "primaryCta": "Contactar soporte"
