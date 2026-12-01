@@ -78,6 +78,24 @@ const memory = new Map<string, string>()
 
 export const pendingChargeSendKey = (userId: string, intent: string) => `${PREFIX}${userId}:${intent}`
 
+/**
+ * A known transfer released from its intent's hold past the wait window (a
+ * send link, where each tap opens a new order): it holds no Pay, and it is
+ * kept so a later visit can still book it.
+ */
+export const keptSendKey = (key: string, chargeId: string) => `${key}:kept:${chargeId}`
+
+/** The kept sends of an intent's key, in storage or in page memory only. */
+export function keptSendKeys(key: string): string[] {
+    const prefix = `${key}:kept:`
+    return [
+        ...new Set([
+            ...storedKeysWithPrefix(prefix),
+            ...[...memory.keys()].filter((stored) => stored.startsWith(prefix)),
+        ]),
+    ].sort()
+}
+
 const MANTECA_WITHDRAW = 'withdraw-manteca:'
 const MANTECA_WITHDRAW_ACCOUNT = `${MANTECA_WITHDRAW}account:`
 const MANTECA_WITHDRAW_NEW = `${MANTECA_WITHDRAW}new`

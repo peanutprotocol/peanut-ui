@@ -10,6 +10,8 @@ import { readUserOpOutcome } from '@/utils/userop-outcome'
 import {
     CLAIM_LEASE_MS,
     isAbandonedClaim,
+    keptSendKey,
+    keptSendKeys,
     leftDevice,
     parsePendingChargeSend,
     pendingChargeSendKey,
@@ -66,7 +68,8 @@ interface PendingChargeSendOptions {
      * Every tap opens a new order (a send link: a new deposit). Past the wait
      * window a known transfer that never booked shows as sent and ends the
      * hold, so the payer can start a new order; without this, one stuck link
-     * would block every later link.
+     * would block every later link. The transfer is kept (keptSendKey), and
+     * each later visit tries to book it again.
      */
     newOrderPerSend?: boolean
     setIsSuccess?: (success: boolean) => void
@@ -275,116 +278,127 @@ export function usePendingChargeSend({
         [key]
     )
 
-    const recover = useCallback(async (): Promise<PendingSendOutcome> => {
-        // A booked order, proof that nothing moved, or the end of the wait
-        // window with no known transfer ends the guard. `sent` keeps it: the
-        // order may still book it, and Pay again could send it twice.
-        const finish = (
-            outcome: Exclude<PendingSendOutcome, 'cancelled'>,
-            txHash?: Hash,
-            ends = outcome === 'completed' || outcome === 'not-sent' || outcome === 'unconfirmed'
-        ) => {
-            if (key && ends) writePendingChargeSend(key, null)
-            if (outcome === 'not-sent' || outcome === 'unconfirmed') {
-                setIsPaymentStatusUnknown?.(false)
-                setError({
-                    showError: true,
-                    errorMessage: t(
-                        outcome === 'not-sent' ? 'errors.paymentNotSent' : 'errors.externalPaymentNotConfirmed'
-                    ),
-                })
-                setCurrentView('INITIAL')
-            } else {
-                if (txHash) setTxHash?.(txHash)
-                setIsPaymentStatusUnknown?.(outcome !== 'completed')
-                setIsSuccess?.(outcome === 'completed')
-                setCurrentView('STATUS')
+    // `markerKey` is the intent's key, or one of its kept sends (keptSendKey).
+    const recoverFrom = useCallback(
+        async (markerKey: string | null): Promise<PendingSendOutcome> => {
+            // A booked order, proof that nothing moved, or the end of the wait
+            // window with no known transfer ends the guard. `sent` keeps it: the
+            // order may still book it, and Pay again could send it twice.
+            const finish = (
+                outcome: Exclude<PendingSendOutcome, 'cancelled'>,
+                txHash?: Hash,
+                ends = outcome === 'completed' || outcome === 'not-sent' || outcome === 'unconfirmed'
+            ) => {
+                if (markerKey && ends) writePendingChargeSend(markerKey, null)
+                if (outcome === 'not-sent' || outcome === 'unconfirmed') {
+                    setIsPaymentStatusUnknown?.(false)
+                    setError({
+                        showError: true,
+                        errorMessage: t(
+                            outcome === 'not-sent' ? 'errors.paymentNotSent' : 'errors.externalPaymentNotConfirmed'
+                        ),
+                    })
+                    setCurrentView('INITIAL')
+                } else {
+                    if (txHash) setTxHash?.(txHash)
+                    setIsPaymentStatusUnknown?.(outcome !== 'completed')
+                    setIsSuccess?.(outcome === 'completed')
+                    setCurrentView('STATUS')
+                }
+                return outcome
             }
-            return outcome
-        }
-        // Without a marker nothing can be looked up: the safe answer is the
-        // confirming screen, never Pay again.
-        if (!key) return finish('in-flight')
-        if (recovering.has(key)) return 'in-flight'
-        recovering.add(key)
-        setIsRecovering(true)
-        setIsSuccess?.(false)
-        setIsPaymentStatusUnknown?.(true)
-        try {
-            const deadline = Date.now() + RECOVERY_WINDOW_MS
-            let recordTried = false
-            for (;;) {
-                let send = readPendingChargeSend(key)
-                if (!send) return finish('in-flight')
-                const order = await readOrderRef.current(send).catch(() => null)
-                if (hasLeftScreen.current) return 'cancelled'
-                order?.show?.()
-                const read = {
-                    send,
-                    order,
-                    canRecord: !!recordPaymentRef.current,
-                    recordTried,
-                    newOrderPerSend,
-                    deadline,
-                }
-                let next = decideRecovery({ ...read, now: Date.now() })
-                if (next.action === 'ReadUserOps') {
-                    const outcomes = await Promise.all(
-                        send.userOps.map((op) => (walletAddress ? readUserOpOutcome(op, walletAddress) : 'unknown'))
-                    )
+            // Without a marker nothing can be looked up: the safe answer is the
+            // confirming screen, never Pay again.
+            if (!key || !markerKey) return finish('in-flight')
+            if (recovering.has(key)) return 'in-flight'
+            recovering.add(key)
+            setIsRecovering(true)
+            setIsSuccess?.(false)
+            setIsPaymentStatusUnknown?.(true)
+            try {
+                const deadline = Date.now() + RECOVERY_WINDOW_MS
+                let recordTried = false
+                for (;;) {
+                    let send = readPendingChargeSend(markerKey)
+                    if (!send) return finish('in-flight')
+                    const order = await readOrderRef.current(send).catch(() => null)
                     if (hasLeftScreen.current) return 'cancelled'
-                    next = decideRecovery({ ...read, outcomes, now: Date.now() })
-                }
-                if (next.foundTxHash) {
-                    send = { ...send, txHash: next.foundTxHash }
-                    writePendingChargeSend(key, send)
-                }
-                switch (next.action) {
-                    case 'Recover':
-                    case 'RecoverTimeout':
-                        return finish(next.outcome, next.txHash)
-                    case 'ReleaseWarned':
-                        return finish('unconfirmed')
-                    case 'ReleaseSent':
-                        return finish('sent', next.txHash, true)
-                    case 'RecoverRecord': {
-                        recordTried = true
-                        // decideRecovery books only when the flow passed recordPayment
-                        const recorded = await recordPaymentRef.current!(send, next.txHash).then(
-                            (show) => ({ show }),
-                            () => null
+                    order?.show?.()
+                    const read = {
+                        send,
+                        order,
+                        canRecord: !!recordPaymentRef.current,
+                        recordTried,
+                        newOrderPerSend,
+                        deadline,
+                    }
+                    let next = decideRecovery({ ...read, now: Date.now() })
+                    if (next.action === 'ReadUserOps') {
+                        const outcomes = await Promise.all(
+                            send.userOps.map((op) => (walletAddress ? readUserOpOutcome(op, walletAddress) : 'unknown'))
                         )
                         if (hasLeftScreen.current) return 'cancelled'
-                        if (recorded) {
-                            recorded.show?.()
-                            return finish('completed', next.txHash)
-                        }
-                        continue
+                        next = decideRecovery({ ...read, outcomes, now: Date.now() })
                     }
-                    case 'Wait':
-                        await new Promise((resolve) => setTimeout(resolve, RECOVERY_INTERVAL_MS))
-                        if (hasLeftScreen.current) return 'cancelled'
-                        continue
+                    if (next.foundTxHash) {
+                        send = { ...send, txHash: next.foundTxHash }
+                        writePendingChargeSend(markerKey, send)
+                    }
+                    switch (next.action) {
+                        case 'Recover':
+                        case 'RecoverTimeout':
+                            return finish(next.outcome, next.txHash)
+                        case 'ReleaseWarned':
+                            return finish('unconfirmed')
+                        case 'ReleaseSent':
+                            // Pay comes back for a new order; this transfer is kept,
+                            // so a later visit can still book it.
+                            if (markerKey === key) {
+                                writePendingChargeSend(keptSendKey(key, send.chargeId), send)
+                                writePendingChargeSend(key, null)
+                            }
+                            return finish('sent', next.txHash, false)
+                        case 'RecoverRecord': {
+                            recordTried = true
+                            // decideRecovery books only when the flow passed recordPayment
+                            const recorded = await recordPaymentRef.current!(send, next.txHash).then(
+                                (show) => ({ show }),
+                                () => null
+                            )
+                            if (hasLeftScreen.current) return 'cancelled'
+                            if (recorded) {
+                                recorded.show?.()
+                                return finish('completed', next.txHash)
+                            }
+                            continue
+                        }
+                        case 'Wait':
+                            await new Promise((resolve) => setTimeout(resolve, RECOVERY_INTERVAL_MS))
+                            if (hasLeftScreen.current) return 'cancelled'
+                            continue
+                    }
                 }
+            } finally {
+                recovering.delete(key)
+                sending.delete(key)
+                claiming.delete(key)
+                claimed.current = false
+                setIsRecovering(false)
             }
-        } finally {
-            recovering.delete(key)
-            sending.delete(key)
-            claiming.delete(key)
-            claimed.current = false
-            setIsRecovering(false)
-        }
-    }, [
-        key,
-        walletAddress,
-        newOrderPerSend,
-        setIsSuccess,
-        setTxHash,
-        setIsPaymentStatusUnknown,
-        setCurrentView,
-        setError,
-        t,
-    ])
+        },
+        [
+            key,
+            walletAddress,
+            newOrderPerSend,
+            setIsSuccess,
+            setTxHash,
+            setIsPaymentStatusUnknown,
+            setCurrentView,
+            setError,
+            t,
+        ]
+    )
+    const recover = useCallback(() => recoverFrom(key), [recoverFrom, key])
 
     // Another tab's unsent claim ends with its lease, also while this screen stays open.
     const [leaseEnded, setLeaseEnded] = useState(0)
@@ -403,7 +417,14 @@ export function usePendingChargeSend({
             return
         }
         const send = readPendingChargeSend(key)
-        if (!send) return
+        if (!send) {
+            // a kept transfer of a send link: book it again, holding nothing
+            const kept = newOrderPerSend ? keptSendKeys(key)[0] : undefined
+            if (!kept || !walletAddress) return
+            hasResumed.current = true
+            void recoverFrom(kept)
+            return
+        }
         // Nothing left the device yet: this tab's marker from before a reload
         // goes; another tab's live attempt keeps Pay off until it ends.
         if (isAbandonedClaim(send)) {
@@ -416,7 +437,7 @@ export function usePendingChargeSend({
         if (send.userOps.length > 0 && !walletAddress) return
         hasResumed.current = true
         void recover()
-    }, [canResume, key, walletAddress, recover, leaseEnded])
+    }, [canResume, key, walletAddress, newOrderPerSend, recover, recoverFrom, leaseEnded])
 
     const marker = parsePendingChargeSend(raw)
     const isLocal = !!key && (claiming.has(key) || sending.has(key) || recovering.has(key))

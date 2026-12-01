@@ -735,6 +735,55 @@ describe('LinkSendInitialView — a lost answer is read back, never deposited ag
         }
     })
 
+    // Chip on ui#4384: the released deposit keeps its record and its notice.
+    // With no amount, the balance gate cleared the notice; the record was gone.
+    test('with no amount, a released deposit keeps its notice and its record, and a later visit registers its link', async () => {
+        jest.useFakeTimers()
+        try {
+            mockUseWallet.mockReturnValue(walletState(100))
+            window.localStorage.setItem(
+                'peanut:pendingChargeSend:u1:send-link',
+                JSON.stringify({
+                    chargeId: '0xlinkkey',
+                    startedAt: Date.now() - 25 * 3600_000,
+                    userOps: [OP],
+                    backendBroadcast: false,
+                    txHash: '0xfound',
+                })
+            )
+            mockSendLinkFromFoundDeposit.mockRejectedValue(new Error('Internal Server Error'))
+            const view = render(viewTree(''))
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(0)
+            })
+
+            expect(screen.getByTestId('error-alert')).toHaveTextContent(en.payment.confirmingPayment.description)
+            expect(window.localStorage.getItem('peanut:pendingChargeSend:u1:send-link')).toBeNull()
+            expect(window.localStorage.getItem('peanut:pendingChargeSend:u1:send-link:kept:0xlinkkey')).not.toBeNull()
+            view.unmount()
+
+            // the next visit books the kept deposit once the rebuild works
+            mockSendLinkFromFoundDeposit.mockReset().mockResolvedValue(FOUND_LINK)
+            const next = render(viewTree(''))
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(0)
+            })
+            expect(mockSendLinkFromFoundDeposit).toHaveBeenCalledWith(
+                expect.objectContaining({ pubKey: '0xlinkkey', txHash: '0xfound' })
+            )
+            expect(sendLinksApi.create).toHaveBeenCalledWith(expect.objectContaining({ pubKey: '0xlinkkey' }))
+            expect(window.localStorage.getItem('peanut:pendingChargeSend:u1:send-link:kept:0xlinkkey')).toBeNull()
+            expect(mockCreateLink).not.toHaveBeenCalled()
+            next.unmount()
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(5_000)
+            })
+        } finally {
+            jest.clearAllTimers()
+            jest.useRealTimers()
+        }
+    })
+
     test('two taps in one tick make one deposit', async () => {
         mockUseWallet.mockReturnValue(walletState(100))
         mockCreateLink.mockImplementation(() => new Promise(() => {}))
