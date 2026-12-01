@@ -6,6 +6,7 @@ name: Supply-chain freshness
 
 on:
     pull_request:
+        types: [opened, synchronize, reopened, ready_for_review]
         branches: ['**']
         paths:
             - 'package.json'
@@ -26,6 +27,7 @@ permissions:
 
 jobs:
     check-min-release-age:
+        if: github.event_name != 'pull_request' || !github.event.pull_request.draft
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v4
