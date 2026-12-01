@@ -30,7 +30,7 @@ import {
 } from './rails'
 import { applyDepositPreviewGate } from './depositGate'
 import { closeRefusedCorridors } from './reportClosures'
-import { findPixRoute, pixRouteGate, withPixRoute } from '@/features/pix/pixRoute.utils'
+import { pixCorridorGate, withPixRoute } from '@/features/pix/pixRoute.utils'
 import { holdsSlot } from './resolveScreen'
 import type {
     ClaimableCorridor,
@@ -342,10 +342,9 @@ export function useDepositAccounts({
             gates[corridor] = effectiveGate
         }
         // Pix is the route's, whichever provider serves it: a resident of Brazil has no local rail for it
-        const pixRoute = findPixRoute(capabilities.routes, 'deposit')
-        if (pixRoute) gates.PIX_BR = pixRouteGate(pixRoute)
+        gates.PIX_BR = pixCorridorGate(gates.PIX_BR, capabilities.features, capabilities.routes)
         return { gates, staleReviewAction }
-    }, [gateFor, unavailable, capabilities.routes])
+    }, [gateFor, unavailable, capabilities.features, capabilities.routes])
 
     useEffect(() => {
         // A withheld corridor cannot be tapped through to a claim. Fetch its
