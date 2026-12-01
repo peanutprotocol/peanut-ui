@@ -117,6 +117,14 @@ function InvitePageContent() {
         trackImpressionWhenGuest: shouldShowContent && !user?.user && !isDeadBareLink && !showsInvalidInvite,
     })
 
+    // A signed-out visitor carries a valid invite from the moment the page shows it, not only from a tap on the
+    // store button: blind QA (release 171) left /invite?code=hugo for /setup another way, and the inviter step
+    // came up empty. The stash names the inviter on Landing, hides that step, and registration accepts it.
+    const carriesInvite = !isFetchingUser && !user?.user && hasValidInvite
+    useEffect(() => {
+        if (carriesInvite && inviteCode) stashInvite(inviteCode, EInviteType.PAYMENT_LINK)
+    }, [carriesInvite, inviteCode])
+
     // track invite page view (ref guard prevents duplicate fires when shouldShowContent toggles)
     const hasTrackedPageView = useRef(false)
     useEffect(() => {
