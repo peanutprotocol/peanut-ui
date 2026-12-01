@@ -77,7 +77,7 @@
         "features/deposit-accounts/components/DepositAccountsListScreen.tsx": 185,
         "features/paperwork-verification/components/IdentityDocumentScreen.tsx": 167,
         "features/paperwork-verification/components/QuestionStepScreen.tsx": 243,
-        "features/partners/PartnersScreen.tsx": 145,
+        "features/partners/PartnersScreen.tsx": 151,
         "features/payments/flows/contribute-pot/components/PayByBankTransferDrawer.tsx": 155,
         "features/payments/flows/contribute-pot/views/ContributePotInputView.tsx": 204,
         "features/payments/flows/direct-send/views/SendInputView.tsx": 125,

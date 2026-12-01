@@ -5621,7 +5621,7 @@
         "title": "Quién maneja el dinero",
         "lead": "Peanut no reporta tus pagos a las autoridades fiscales. Responde los pedidos formales de las autoridades según lo exige la ley.",
         "selfCustody": "Solo tu passkey puede mover el dinero de tu billetera.",
-        "partnersIntro": "Las transferencias bancarias, Pix, los pagos con QR y la tarjeta pasan por un socio. Cada socio puede reportar los pagos que procesa cuando la ley de su país lo exige. Los pagos entre usuarios de Peanut no pasan por ningún socio.",
+        "partnersIntro": "Las transferencias bancarias, Pix, los pagos con QR y la tarjeta pasan por un socio. Cada socio ve solo los pagos que procesa, y puede reportar esos pagos cuando la ley de su país lo exige. Los pagos entre usuarios de Peanut no pasan por ningún socio.",
         "activeHeading": "Para esta cuenta",
         "othersHeading": "Otros socios",
         "allHeading": "Socios",
@@ -5635,42 +5635,42 @@
             "mantecaAr": {
                 "title": "QR y pesos en Argentina",
                 "body": "Manteca, registrado ante la CNV.",
-                "detail": "Manteca está registrado ante la CNV. Puede reportar los pagos con QR y en pesos que procesa a la UIF, ARCA y el BCRA cuando la ley lo exige."
+                "detail": "Manteca procesa solo tus pagos con QR y tus depósitos y retiros en pesos en Argentina. Está registrado ante la CNV y puede reportar esos pagos a la UIF, ARCA y el BCRA cuando la ley lo exige."
             },
             "mantecaBr": {
                 "title": "Pix para no residentes",
                 "body": "Procesado por {brand}.",
-                "detail": "{brand} procesa estos pagos Pix según sus obligaciones en Brasil."
+                "detail": "{brand} procesa solo estos pagos Pix, según sus obligaciones en Brasil."
             },
             "aveniaBr": {
                 "title": "Pix en Brasil",
                 "body": "Procesado por Avenia.",
-                "detail": "Avenia puede reportar los pagos Pix que procesa a la Receita Federal, el COAF y el Banco Central cuando la ley lo exige. Su autorización del Banco Central está en análisis."
+                "detail": "Avenia procesa solo tus pagos Pix en Brasil. Puede reportar esos pagos a la Receita Federal, el COAF y el Banco Central cuando la ley lo exige. Su autorización del Banco Central está en análisis."
             },
             "bridgeUs": {
                 "title": "Transferencias bancarias",
                 "body": "Bridge, transmisor de dinero con licencia en EE. UU.",
-                "detail": "Bridge es un transmisor de dinero con licencia en EE. UU. Puede reportar las transferencias bancarias que procesa al IRS cuando la ley lo exige."
+                "detail": "Bridge procesa solo tus transferencias bancarias. Es un transmisor de dinero con licencia en EE. UU. y puede reportar esas transferencias al IRS cuando la ley lo exige."
             },
             "bridgeEea": {
                 "title": "Transferencias bancarias",
                 "body": "Bridge, con licencia de la CSSF en Luxemburgo.",
-                "detail": "Bridge tiene licencia de la CSSF en Luxemburgo. Puede reportar las transferencias bancarias que procesa a autoridades fiscales y públicas cuando la ley de la UE lo exige."
+                "detail": "Bridge procesa solo tus transferencias bancarias. Tiene licencia de la CSSF en Luxemburgo y puede reportar esas transferencias a autoridades fiscales y públicas cuando la ley de la UE lo exige."
             },
             "bridgeRow": {
                 "title": "Transferencias bancarias",
                 "body": "Procesado por Bridge.",
-                "detail": "Bridge es una empresa de las Islas Vírgenes Británicas. Puede reportar las transferencias bancarias que procesa al IRS y a otras autoridades cuando la ley lo exige."
+                "detail": "Bridge procesa solo tus transferencias bancarias. Es una empresa de las Islas Vírgenes Británicas y puede reportar esas transferencias al IRS y a otras autoridades cuando la ley lo exige."
             },
             "bridge": {
                 "title": "Transferencias bancarias",
                 "body": "Procesado por {brand}.",
-                "detail": "{brand} procesa estas transferencias bancarias según sus obligaciones legales."
+                "detail": "{brand} procesa solo tus transferencias bancarias, según sus obligaciones legales."
             },
             "thirdNational": {
                 "title": "Peanut Card",
                 "body": "Emitida por Third National. {brand} gestiona el programa.",
-                "detail": "La Peanut Card es emitida por Third National, con licencia en Puerto Rico, bajo licencia de Visa. {brand}, nuestro socio del programa de la tarjeta, gestiona el programa y no es un banco. Gestionan los pagos con tarjeta según sus obligaciones en EE. UU."
+                "detail": "La Peanut Card es emitida por Third National, con licencia en Puerto Rico, bajo licencia de Visa. {brand}, nuestro socio del programa de la tarjeta, gestiona el programa y no es un banco. Gestionan solo tus pagos con tarjeta, según sus obligaciones en EE. UU."
             },
             "rhino": {
                 "title": "Cripto entre redes",
