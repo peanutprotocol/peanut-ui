@@ -521,17 +521,55 @@ export const mantecaApi = {
                 timeoutMs: 120_000, // long-running signed-tx submission, mirrors completeQrPaymentWithSignedTx
             })
 
-            const result = await response.json()
+            const result: unknown = await response.json()
+            const payload =
+                result !== null && typeof result === 'object' && !Array.isArray(result)
+                    ? (result as Record<string, unknown>)
+                    : null
             if (!response.ok) {
+                const errorText =
+                    typeof payload?.error === 'string' && payload.error.length > 0 ? payload.error : undefined
+                const errorCode =
+                    typeof payload?.code === 'string' && payload.code.length > 0 ? payload.code : undefined
+                if (response.status >= 500 && !errorText && !errorCode) {
+                    reportApiContractError(
+                        '/manteca/withdraw/complete-with-signed-tx',
+                        'POST',
+                        !payload ? 'invalid_shape:/' : 'invalid_shape:/error',
+                        response.status
+                    )
+                    // An unreadable or unstructured 5xx (e.g. proxy JSON null or {})
+                    // after broadcast is an unknown outcome: throw SyntaxError so
+                    // recovery runs instead of returning a generic error that clears
+                    // the pending-send guard.
+                    throw new SyntaxError('Malformed Manteca withdraw error response')
+                }
                 return {
-                    error: result.error || 'Failed to complete withdraw.',
-                    message: result.message,
+                    error: errorText ?? 'Failed to complete withdraw.',
+                    message: typeof payload?.message === 'string' ? payload.message : undefined,
                     status: response.status,
-                    ...(typeof result.code === 'string' ? { code: result.code } : {}),
+                    ...(errorCode ? { code: errorCode } : {}),
                 }
             }
 
-            return { data: result }
+            if (!payload || typeof payload.id !== 'string' || typeof payload.status !== 'string') {
+                reportApiContractError(
+                    '/manteca/withdraw/complete-with-signed-tx',
+                    'POST',
+                    !payload
+                        ? 'invalid_shape:/'
+                        : typeof payload.id !== 'string'
+                          ? 'invalid_shape:/id'
+                          : 'invalid_shape:/status',
+                    response.status
+                )
+                // Signed funds may already have moved; throw SyntaxError so
+                // isTransportOrGatewayFailure rethrows and triggers recovery
+                // instead of claiming false success or clearing the pay guard.
+                throw new SyntaxError('Malformed Manteca withdraw response')
+            }
+
+            return { data: payload as MantecaWithdrawResponse['data'] }
         } catch (error) {
             console.error('Error calling manteca withdraw complete-with-signed-tx API:', error)
             // Transport, timeout, abort, and non-JSON gateway error pages must

@@ -782,12 +782,12 @@
             "youReceiveLocal": "Recibes en tu banco ({currency})",
             "amountAria": "Monto",
             "changeCurrencyAria": "Cambiar moneda, {currency}",
-            "usdSubline": "ACH: $0 · Wire saliente: $20",
+            "usdSubline": "ACH: {achFee} · Wire saliente: {wireFee}",
             "updatedAt": "Actualizado {time}",
             "providerFee": "Comisión del proveedor",
             "flatFee": "Comisión fija",
             "wireFee": "Comisión por wire",
-            "achZero": "ACH: $0"
+            "achFee": "ACH: {fee}"
         },
         "compare": {
             "title": "Comparar con otros dólares",
@@ -2399,7 +2399,7 @@
         "amountToWithdraw": "Monto a retirar",
         "amountToSend": "Monto a enviar",
         "withdrawBalance": "Retirar {amount}",
-        "sendBalance": "Envía {amount}",
+        "sendBalance": "Enviar {amount}",
         "chooseWithdrawingMethod": "Elige el método de retiro",
         "addAccount": "Agregar cuenta",
         "selectNewMethod": "Elegir otro método",
@@ -5250,8 +5250,8 @@
                 "railName": "Faster Payments"
             },
             "ACH_US": {
-                "arrivalDetail": "FedNow y RTP llegan en menos de un minuto, cualquier día. ACH tarda de uno a tres días hábiles. Una transferencia wire llega el mismo día.",
-                "arrivalShort": "En menos de un minuto por FedNow o RTP, el mismo día por wire, de 1 a 3 días hábiles por ACH",
+                "arrivalDetail": "ACH tarda de uno a tres días hábiles. Una transferencia wire llega el mismo día.",
+                "arrivalShort": "De 1 a 3 días hábiles por ACH, el mismo día por wire",
                 "railName": "ACH, FedNow, RTP o wire"
             },
             "SPEI_MX": {

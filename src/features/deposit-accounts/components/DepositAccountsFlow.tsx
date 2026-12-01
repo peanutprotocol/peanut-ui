@@ -70,6 +70,8 @@ export interface DepositAccountsFlowProps {
     userName: string
     claimingCorridor?: DepositCorridor
     claimError?: DepositClaimError
+    /** Clears a latched claim failure (such as RAIL_PAUSED) when leaving or re-entering a corridor. */
+    onClearClaimError?: () => void
     /** leaving the flow entirely — the list is a destination now, not a tab root */
     onExit: () => void
     onClaim: (corridor: DepositCorridor) => void
@@ -134,6 +136,7 @@ export function DepositAccountsFlow({
     userName,
     claimingCorridor,
     claimError,
+    onClearClaimError,
     onExit,
     onClaim,
     onResolveGate,
@@ -179,7 +182,14 @@ export function DepositAccountsFlow({
     useEffect(() => {
         if (screen === 'list' && !legacyStep) visitedList.current = true
     }, [screen, legacyStep])
-    const back = () => (visitedList.current ? setParams({ step: 'list' }) : onExit())
+    const back = () => {
+        onClearClaimError?.()
+        if (visitedList.current) {
+            void setParams({ step: 'list' })
+            return
+        }
+        onExit()
+    }
     const { t, railName, claimErrorBody } = useDepositAccountCopy()
     const rail = DEPOSIT_RAILS[corridor]
     const account = accounts[corridor]
@@ -446,6 +456,7 @@ export function DepositAccountsFlow({
     const view = gateOpen ? 'list' : resolved
 
     const openCorridor = (next: DepositCorridor) => {
+        onClearClaimError?.()
         setOpeningCorridor(undefined)
         setResumeCorridor(undefined)
         const nextAccount = accounts[next]

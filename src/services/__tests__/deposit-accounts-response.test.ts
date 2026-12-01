@@ -94,6 +94,24 @@ describe('parseDepositAccounts (Release 171 chaos test)', () => {
             { ...BODY, claimable: [{ ...CLAIMABLE, currency: 1 }] },
             '/claimable/0/currency',
         ],
+        [
+            'an account with a non-string instructions.accountHolderName',
+            {
+                ...BODY,
+                depositAccounts: [{ ...ACCOUNT, instructions: { accountHolderName: 42, paymentRails: ['sepa'] } }],
+            },
+            '/depositAccounts/0/instructions/accountHolderName',
+        ],
+        [
+            'a claimable corridor with non-array requirements.issues',
+            { ...BODY, claimable: [{ ...CLAIMABLE, requirements: { issues: 'rejected' } }] },
+            '/claimable/0/requirements/issues',
+        ],
+        [
+            'a claimable corridor with a non-string requirements.issues entry',
+            { ...BODY, claimable: [{ ...CLAIMABLE, requirements: { issues: [123] } }] },
+            '/claimable/0/requirements/issues/0',
+        ],
         ['unavailable that is not a list', { ...BODY, unavailable: {} }, '/unavailable'],
         [
             'an unavailable corridor without a reason',

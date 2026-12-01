@@ -5762,6 +5762,8 @@ export interface paths {
                                 minAmount?: string;
                                 minDeposit?: string;
                                 minPayout?: string;
+                                /** @description The rail is paused for everyone: it starts no new transfer until it reopens. */
+                                paused?: boolean;
                                 payer: "peanut" | "provider";
                                 rails: string[];
                                 residency?: string;
