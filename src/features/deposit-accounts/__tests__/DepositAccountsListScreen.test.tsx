@@ -867,6 +867,25 @@ describe('a withheld account with the cause the backend names', () => {
         expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
     })
 
+    it('a paused row stays closed even where its gate asks for the postal code fix', () => {
+        const onOpen = jest.fn()
+        const { container } = list(false, {
+            gates: {
+                ...allGates(),
+                BANK_TRANSFER_CO: {
+                    kind: 'blocked-fixable',
+                    reason: { code: 'invalid_bank_postal_code' },
+                } as unknown as GateState,
+            },
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
+            onOpen,
+        })
+
+        fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
+        expect(onOpen).not.toHaveBeenCalled()
+        expect(drawer().getByText(LIST.railPausedTitle.replace('{currency}', 'COP'))).toBeInTheDocument()
+    })
+
     it('says the pause before the limit, for a COP holder at the account limit', () => {
         const onOpen = jest.fn()
         const { container } = list(false, {

@@ -130,6 +130,11 @@ export function virtualAccountRows(
  * a transfer instead, or when a verification step the user can take stands in
  * the way.
  */
+/** Ops paused the corridor's rail: nobody opens it, and the accounts held on it are paused too. */
+export function isPausedCorridor(withheld: UnavailableCorridor | undefined): boolean {
+    return withheld?.cause === 'paused'
+}
+
 function isOpenable(
     corridor: DepositCorridor,
     view: DepositGateView,
@@ -137,6 +142,8 @@ function isOpenable(
     gates: Record<DepositCorridor, GateState>
 ): boolean {
     const withheld = unavailable?.[corridor]
+    // a pause holds every step the gate could offer
+    if (isPausedCorridor(withheld)) return false
     if (
         DEPOSIT_RAILS[corridor].provider === 'bridge' &&
         getGateReasonCode(gates[corridor]) === 'invalid_bank_postal_code'
@@ -304,7 +311,7 @@ export function closedOpenRow(
     }
 ): ClosedRow {
     // a pause holds the account the user may already have, so it is the first thing to say
-    if (context.unavailable?.cause === 'paused') return { kind: 'paused', corridor: row.corridor }
+    if (isPausedCorridor(context.unavailable)) return { kind: 'paused', corridor: row.corridor }
     if (context.reachedLimit !== undefined) return { kind: 'account-limit', limit: context.reachedLimit }
     if (row.identityRefused) return identityRejectedRow(context.gate)
     if (row.unchecked) return { kind: 'unchecked', corridor: row.corridor }

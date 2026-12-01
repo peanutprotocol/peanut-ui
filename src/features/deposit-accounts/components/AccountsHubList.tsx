@@ -25,6 +25,7 @@ import {
     closedBankRow,
     closedOpenRow,
     corridorMatchesSearch,
+    isPausedCorridor,
     otherWaysRows,
     virtualAccountRows,
     type ClosedRow,
@@ -153,7 +154,7 @@ export function AccountsHubList({
     }
 
     // the rail is paused for everyone, a holder's account included: the row says so whatever else holds
-    const paused = (corridor: DepositCorridor) => accounts?.unavailable?.[corridor]?.cause === 'paused'
+    const paused = (corridor: DepositCorridor) => isPausedCorridor(accounts?.unavailable?.[corridor])
     const openBadge = (row: OpenAccountRow) => {
         if (paused(row.corridor)) return <StatusPill word="paused" />
         // the tap gives the one-time transfer, which the limit does not touch: nothing to flag.

@@ -4,7 +4,7 @@ import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
-import type { ClosedRow } from '@/features/deposit-accounts/hubRows'
+import { isPausedCorridor, type ClosedRow } from '@/features/deposit-accounts/hubRows'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
 import { useCapNudge } from '@/features/limits/useCapNudge'
@@ -201,7 +201,7 @@ function VerificationDrawers() {
                 const entry = accountEntry(report, feature, subject)
                 const corridor = corridorOf(subject)
                 // a paused rail's accounts are not listed: a holder's account reads the pause, not "Not set up"
-                if (deposit.unavailable?.[corridor]?.cause === 'paused')
+                if (isPausedCorridor(deposit.unavailable?.[corridor]))
                     return (
                         <ClosedRowDrawer
                             closed={{ kind: 'paused', corridor }}
