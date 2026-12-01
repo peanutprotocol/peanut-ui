@@ -356,6 +356,11 @@ let nextConfig = {
         '/receipt/[entryId]/pdf': ['./src/assets/fonts/*.ttf'],
         '/api/og': ['./src/assets/brand/*.svg'],
         '/api/og/marketing': ['./src/assets/brand/*.svg'],
+        '/c/[username]/link-preview': [
+            './src/assets/brand/logo-lockup.svg',
+            './src/assets/fonts/roboto-flex-*.ttf',
+            './public/creator-pages/*/og-*.png',
+        ],
     },
 
     // Dynamic content reads can trace the submodule's .git metadata. Vercel
