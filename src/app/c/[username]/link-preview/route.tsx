@@ -14,15 +14,39 @@ export const runtime = 'nodejs'
 const read = (...parts: string[]) => fs.readFile(path.join(process.cwd(), ...parts))
 const dataUri = (bytes: Buffer, type: string) => `data:${type};base64,${bytes.toString('base64')}`
 
+// The card depends only on the username and the deployed files, so each instance renders it once. A query string
+// misses the CDN cache; without this, every such request would run next/og and sharp again.
+const rendered = new Map<string, Promise<Buffer>>()
+
 /**
  * The link-preview image of /c/<username>: the same bytes for every variant, visitor and crawler.
- * Under /c/ and not /api/: robots.txt disallows /api/ for most crawlers.
+ * It lives under /c/, next to the page it previews.
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ username: string }> }) {
     const username = creatorUsernameFromSegment((await params).username)
     const preview = username && creatorLinkPreview(username)
     if (!username || !preview) return new NextResponse('Not found', { status: 404 })
 
+    let jpeg = rendered.get(username)
+    if (!jpeg) {
+        jpeg = renderCard(username, preview)
+        rendered.set(username, jpeg)
+        // A failed render must not stick: the next request tries again.
+        jpeg.catch(() => rendered.delete(username))
+    }
+    return new NextResponse(new Uint8Array(await jpeg), {
+        headers: {
+            'Content-Type': 'image/jpeg',
+            // Not next/og's year-long `immutable`: a changed card reaches new unfurls within a day.
+            'Cache-Control': 'public, max-age=86400',
+        },
+    })
+}
+
+async function renderCard(
+    username: string,
+    preview: NonNullable<ReturnType<typeof creatorLinkPreview>>
+): Promise<Buffer> {
     const [extraBold, black, lockup, portrait, name] = await Promise.all([
         read('src', 'assets', 'fonts', 'roboto-flex-800.ttf'),
         read('src', 'assets', 'fonts', 'roboto-flex-900.ttf'),
@@ -50,14 +74,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ usernam
     )
     // The photo makes the PNG about 460 kB. WhatsApp drops preview images over about 300 kB, so the
     // card is sent as a JPEG of about 70 kB.
-    const jpeg = await sharp(Buffer.from(await png.arrayBuffer()))
+    return sharp(Buffer.from(await png.arrayBuffer()))
         .jpeg({ quality: 85, mozjpeg: true })
         .toBuffer()
-    return new NextResponse(new Uint8Array(jpeg), {
-        headers: {
-            'Content-Type': 'image/jpeg',
-            // Not next/og's year-long `immutable`: a changed card reaches new unfurls within a day.
-            'Cache-Control': 'public, max-age=86400',
-        },
-    })
 }

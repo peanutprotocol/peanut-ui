@@ -76,6 +76,9 @@ export default function robots(): MetadataRoute.Robots {
                 userAgent: '*',
                 allow: [
                     '/',
+                    // Link-preview images. WhatsApp, Telegram, Slack and Meta's crawlers fetch them to unfurl
+                    // shared invite, profile, request and content links; the `/api/` disallow would block them.
+                    '/api/og',
                     '/careers',
                     '/privacy',
                     '/terms',
