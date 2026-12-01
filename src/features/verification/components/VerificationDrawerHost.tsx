@@ -7,7 +7,6 @@ import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRo
 import { useAccountStep } from '@/features/home/useAccountStep'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
 import { useCapNudge } from '@/features/limits/useCapNudge'
-import { withCapNudgeProvider } from '@/features/limits/capNudgeProvider'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
@@ -228,7 +227,7 @@ function VerificationDrawers() {
                 const pixRoute = capabilities.routes?.find(
                     (route) => route.operation === 'withdraw' && route.method === 'PIX_BR'
                 )
-                const listedProviders: ProviderId[] = [
+                const transferProviders: ProviderId[] = [
                     ...model.transfers.map((row) =>
                         entryProviderId(accountEntry(report, 'local', row.currency), {
                             feature: 'local',
@@ -239,7 +238,6 @@ function VerificationDrawers() {
                     ...(model.arsPay ? [entryProviderId(report.qr, { feature: 'qr', residenceIso2 })] : []),
                     ...(model.pixSend ? [providerIdFor(pixRoute?.provider, 'BRL')] : []),
                 ].filter((id, index, all): id is ProviderId => !!id && all.indexOf(id) === index)
-                const transferProviders = withCapNudgeProvider(listedProviders, capNudge.nudge?.currency)
                 return (
                     <AccountsDrawer
                         open
