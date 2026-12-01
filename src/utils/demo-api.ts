@@ -1149,7 +1149,18 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
     {
         method: 'GET',
         pattern: '/points/invites',
-        handler: () => ({ invitees: [], summary: { totalInvited: 0, totalPointsEarned: 0 } }),
+        handler: () => ({
+            invitees: [],
+            summary: {
+                totalInvites: 0,
+                verifiedInvites: 0,
+                pendingInvites: 0,
+                totalDirectPoints: 0,
+                totalContributedPoints: 0,
+                multiplier: 1,
+                totalLifetimeEarnedUsd: 0,
+            },
+        }),
     },
     { method: 'GET', pattern: '/badge/catalog', handler: () => ({ badges: DEMO_BADGE_CATALOG }) },
 
