@@ -5624,7 +5624,7 @@
         "role": {
             "title": "Função do Peanut",
             "selfCustody": "Só a sua passkey movimenta o dinheiro da sua carteira.",
-            "noLicense": "O Peanut não é uma instituição financeira e não tem dever de reporte como tal. Compartilha dados com autoridades quando a lei exige.",
+            "noLicense": "O Peanut não é uma instituição financeira. Compartilha dados com autoridades quando a lei exige.",
             "partners": "Cada parceiro é a entidade licenciada ou registrada para o que processa, e reporta conforme as próprias regras."
         },
         "activeHeading": "Para esta conta",

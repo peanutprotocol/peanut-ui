@@ -5624,7 +5624,7 @@
         "role": {
             "title": "Peanut's role",
             "selfCustody": "Only your passkey moves the money in your wallet.",
-            "noLicense": "Peanut is not a financial institution and has no reporting duty as one. It shares data with authorities when the law requires it.",
+            "noLicense": "Peanut is not a financial institution. It shares data with authorities when the law requires it.",
             "partners": "Each partner is the licensed or registered entity for what it processes, and reports it as its rules require."
         },
         "activeHeading": "For this account",

@@ -5624,7 +5624,7 @@
         "role": {
             "title": "Rol de Peanut",
             "selfCustody": "Solo tu passkey mueve el dinero de tu billetera.",
-            "noLicense": "Peanut no es una entidad financiera y no tiene obligación de reportar como tal. Comparte datos con las autoridades cuando la ley lo exige.",
+            "noLicense": "Peanut no es una entidad financiera. Comparte datos con las autoridades cuando la ley lo exige.",
             "partners": "Cada socio es la entidad con licencia o registro para lo que procesa, y lo reporta según sus reglas."
         },
         "activeHeading": "Para esta cuenta",
