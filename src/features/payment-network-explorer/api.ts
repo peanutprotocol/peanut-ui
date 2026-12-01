@@ -1,8 +1,23 @@
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
 import { buildGraphEndpoint } from './query'
 import type { ExplorerGraphResponse } from './types'
 
 const REQUEST_TIMEOUT_MS = 30_000
+
+const explorerGraphDecoder = customDecoder<ExplorerGraphResponse>('GET /invites/graph', (body) => {
+    if (
+        !isRecord(body) ||
+        !Array.isArray(body.nodes) ||
+        !Array.isArray(body.edges) ||
+        !Array.isArray(body.p2pEdges) ||
+        !isRecord(body.stats)
+    ) {
+        return null
+    }
+    return body as unknown as ExplorerGraphResponse
+})
 
 export class PaymentNetworkApiError extends Error {
     constructor(
@@ -34,7 +49,14 @@ export async function fetchPaymentNetwork(topNodes: number): Promise<ExplorerGra
         if (!response.ok) {
             throw new PaymentNetworkApiError(errorMessage(response.status), response.status)
         }
-        return (await response.json()) as ExplorerGraphResponse
+        const decoded = await decodeApiResponse(response, explorerGraphDecoder, {
+            route: 'GET /invites/graph',
+            fallbackMessage: errorMessage(503),
+        })
+        if (!decoded.ok) {
+            throw new PaymentNetworkApiError(errorMessage(503), 503, 'NETWORK_ERROR')
+        }
+        return decoded.data
     } catch (error) {
         if (error instanceof PaymentNetworkApiError) throw error
         if (error instanceof Error && error.name === 'ConnectionTimeoutError') {
