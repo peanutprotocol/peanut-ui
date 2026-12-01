@@ -20,7 +20,7 @@ The Peanut Card is a virtual Visa card for spending your Peanut balance wherever
 ## Core features
 
 ### Peanut Links
-Put money in a shareable link or QR; the recipient can claim to a crypto wallet with no account needed. Claiming into a Peanut balance, a bank account, PIX or Mercado Pago needs a free Peanut account. Works across messengers, email, and social. Unclaimed links are reclaimable; claimed is final.
+Put money in a shareable link or QR; the recipient can claim to a crypto wallet, or to a bank account when the sender is verified, with no account needed. Claiming into a Peanut balance, PIX or Mercado Pago needs a free Peanut account. Works across messengers, email, and social. Unclaimed links are reclaimable; claimed is final.
 
 ### Peanut Requests
 A collection link for splitting bills, tips, or donations. Multiple contributors, funds arrive instantly to the balance.
