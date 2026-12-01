@@ -27,7 +27,7 @@ export function QrPayBlockedView() {
         paymentMethodName,
         errorInitiatingPayment,
         initErrorNeedsSupport,
-        initErrorNeedsVerification,
+        initErrorKycStep,
         gate,
         onBack,
         retryOrderNotReady,
@@ -48,11 +48,12 @@ export function QrPayBlockedView() {
 
     // Offer support only for refusals that direct the user there.
     if (view === 'INIT_ERROR') {
-        // A refusal for identity starts the verification from here, unless the
-        // ID check already ended on a final decision: then only support helps.
-        const refused = initErrorNeedsVerification && gate.sumsubFlow.isQrUnlockRefused
-        const canVerify = initErrorNeedsVerification && !gate.isTerminalFailure && !refused
-        const isVerificationClosed = initErrorNeedsVerification && gate.isTerminalFailure
+        // A refusal for identity starts the verification from here only where it
+        // can change the answer (qrKycRefusalStep); otherwise support is the way out.
+        const refused = initErrorKycStep === 'refused'
+        const canVerify = initErrorKycStep === 'verify'
+        const isVerificationClosed = initErrorKycStep === 'closed'
+        const needsAccountSupport = initErrorKycStep === 'support'
         return (
             <PageStack>
                 <PageStack.Center className="gap-4">
@@ -63,7 +64,9 @@ export function QrPayBlockedView() {
                                 ? (gate.sumsubFlow.error ?? t('kyc.blockedDescription'))
                                 : isVerificationClosed
                                   ? tRoot(refusalLineKey(refusal.rejection, 'kyc.terminalDescription') as never)
-                                  : errorInitiatingPayment || t('errors.genericQrDetails')
+                                  : needsAccountSupport
+                                    ? t('kyc.verifiedSetupDescription')
+                                    : errorInitiatingPayment || t('errors.genericQrDetails')
                         }
                     >
                         {canVerify ? (
@@ -77,7 +80,12 @@ export function QrPayBlockedView() {
                                 {t('kyc.unlockCta')}
                             </Button>
                         ) : null}
-                        <Button onClick={onBack} variant={canVerify ? 'secondary' : 'primary'}>
+                        {needsAccountSupport ? (
+                            <Button onClick={() => setIsSupportModalOpen(true)} variant="primary">
+                                {tCommon('contactSupport')}
+                            </Button>
+                        ) : null}
+                        <Button onClick={onBack} variant={canVerify || needsAccountSupport ? 'secondary' : 'primary'}>
                             {t('maintenance.goBack')}
                         </Button>
                     </CenteredStatusCard>

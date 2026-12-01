@@ -1756,7 +1756,8 @@
                     "description": "Para pagar con QR, nuestro socio de pagos necesita tu nombre completo y el número de tu documento, y no pudimos leerlos en el documento que enviaste. Disculpa el paso extra. Sube tu documento otra vez y listo.",
                     "cta": "Subir documento"
                 }
-            }
+            },
+            "verifiedSetupDescription": "Tu identidad está verificada, pero los pagos con QR aún no están activos en tu cuenta. Contacta a soporte y los activamos."
         },
         "info": {
             "exchangeRate": "Tipo de cambio",

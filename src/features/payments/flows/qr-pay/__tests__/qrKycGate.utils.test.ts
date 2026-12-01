@@ -8,7 +8,13 @@ import { featureReport } from '@/test-utils/featureReport.fixture'
  */
 import { QrKycState } from '@/constants/kyc.consts'
 import type { FeatureReportEntry, NextAction, RailCapability } from '@/types/capabilities'
-import { qrIdentityRestartReason, qrPayIsAPath, qrVerificationNeedsRestart, selectQrKycGate } from '../qrKycGate.utils'
+import {
+    qrIdentityRestartReason,
+    qrKycRefusalStep,
+    qrPayIsAPath,
+    qrVerificationNeedsRestart,
+    selectQrKycGate,
+} from '../qrKycGate.utils'
 
 const pix = (overrides: Partial<RailCapability> = {}) =>
     ({
@@ -271,5 +277,40 @@ describe('selectQrKycGate without a report (an API rolled back past it) reads th
         expect(
             selectQrKycGate({ isLoading: true, features: undefined, nextActions: [], rails: [qr()] }).kycGateState
         ).toBe(QrKycState.LOADING)
+    })
+})
+
+// Release 171 QA: a scan refused with MANTECA_KYC_REQUIRED offers verification only where it can change the answer
+describe('qrKycRefusalStep', () => {
+    const verifiedOpen = {
+        isUnlockRefused: false,
+        isTerminalFailure: false,
+        needsIdentityRestart: false,
+        identityStatus: 'verified' as const,
+        qrGateState: QrKycState.PROCEED_TO_PAY,
+    }
+
+    it('a verified user whose QR answer is open goes to support: the QR start would answer "already approved"', () => {
+        expect(qrKycRefusalStep(verifiedOpen)).toBe('support')
+    })
+
+    it('an ID not verified yet starts the verification', () => {
+        expect(qrKycRefusalStep({ ...verifiedOpen, identityStatus: 'not_started' })).toBe('verify')
+        expect(qrKycRefusalStep({ ...verifiedOpen, identityStatus: 'action_required' })).toBe('verify')
+    })
+
+    it('a verified ID the API asks to restart restarts it', () => {
+        expect(qrKycRefusalStep({ ...verifiedOpen, needsIdentityRestart: true })).toBe('verify')
+    })
+
+    it('a verified user whose QR answer still asks for a step takes it: the QR start enables the pool rails', () => {
+        expect(qrKycRefusalStep({ ...verifiedOpen, qrGateState: QrKycState.REQUIRES_IDENTITY_VERIFICATION })).toBe(
+            'verify'
+        )
+    })
+
+    it('a final decision outranks every step', () => {
+        expect(qrKycRefusalStep({ ...verifiedOpen, isTerminalFailure: true, identityStatus: 'failed' })).toBe('closed')
+        expect(qrKycRefusalStep({ ...verifiedOpen, isUnlockRefused: true, isTerminalFailure: true })).toBe('refused')
     })
 })
