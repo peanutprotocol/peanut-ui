@@ -2266,6 +2266,7 @@
             "tooltipEvm": "{count} redes EVM compatíveis. Para valores exatos, deposite USDC na Arbitrum. Outras redes/tokens passam por ponte (±0,1%).",
             "tooltipSol": "Seu endereço de depósito da Solana. Os depósitos passam por ponte até a Arbitrum (variação de ±0,1%).",
             "tooltipTron": "Seu endereço de depósito da Tron. Os depósitos passam por ponte até a Arbitrum (variação de ±0,1%).",
+            "nativeCoin": "{coin} enviado aqui não chega ao Peanut.",
             "universalDepositAddress": "Endereço de depósito universal",
             "depositAddress": "Endereço de depósito",
             "supportedNetworks": "Redes compatíveis",
