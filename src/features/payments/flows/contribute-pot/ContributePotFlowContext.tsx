@@ -161,7 +161,7 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
     const amount = urlAmount ?? ''
     // No URL write from an effect that reacts to the URL, and none that changes nothing: while the router
     // leaves for an Add money page, this page still sees the new URL, and a write then makes Next re-sync it,
-    // which looped (React #185 on the bank page, Release 171 QA).
+    // which looped (React error 185 on the bank page, Release 171 QA).
     const setAmount = useCallback(
         (value: string) =>
             void setQuery((current) => (current.amount === (value || null) ? {} : { amount: value || null })),
