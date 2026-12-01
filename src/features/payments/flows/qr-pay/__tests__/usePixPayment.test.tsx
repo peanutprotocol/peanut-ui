@@ -5,6 +5,7 @@ import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import type { ReactNode } from 'react'
 import { decodeFunctionData, parseAbi } from 'viem'
 import { ApiError } from '@/services/api-error'
+import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
 
 const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
 const BRIDGE = '0x10417734001162Ea139e8b044DFe28DbB8B28ad0'
@@ -281,6 +282,25 @@ describe('usePixPayment', () => {
         // one key per scan and amount: the retry answers the same payment
         expect(mockOpen.mock.calls[1][0].idempotencyKey).toBe(mockOpen.mock.calls[0][0].idempotencyKey)
         expect(mockReport).toHaveBeenCalledWith('pay-1', MINED)
+    })
+
+    // a card spend's session-key try crossed and failed ambiguously, then the passkey fallback was dismissed
+    it('a dismissed passkey after a try that may have broadcast is read, never paid again', async () => {
+        mockPreview.mockResolvedValue(FIXED)
+        mockOpen.mockResolvedValue(opened())
+        const cancelled = new Error('The operation either timed out or was not allowed.')
+        cancelled.name = 'NotAllowedError'
+        mockSendTransactions.mockRejectedValueOnce(markSpendMayHaveBroadcast(cancelled))
+        const { result } = render({ brCode: FIXED_CODE })
+        await waitFor(() => expect(result.current.reviewed).not.toBeNull())
+
+        await act(async () => {
+            await result.current.pay()
+        })
+
+        expect(result.current.phase).toBe('unconfirmed')
+        expect(localStorage.getItem('pix-withdraw-sent:pay-1')).toBe('1')
+        await waitFor(() => expect(urlIntentId()).toBe('pay-1'))
     })
 
     // Aleks, 2026-11-15: no "processing" status behind the passkey prompt; the review waits for the signature

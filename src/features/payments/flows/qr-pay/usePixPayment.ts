@@ -12,6 +12,7 @@ import { useWallet } from '@/hooks/wallet/useWallet'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { isUserCancellation } from '@/hooks/wallet/spendPreflight'
+import { spendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
 import { pixApi, type PixPayDisplay, type PixPayOpened, type PixPayment } from '@/services/pix'
 import { API_ERROR_CODES, ApiError, apiErrorStatus, wireErrorCode } from '@/services/api-error'
 import { quoteMovedAgainstUser, signMatchesDisplay, toApiDecimal } from '@/features/pix/pixFlow.utils'
@@ -445,8 +446,9 @@ export function usePixPayment({
             minedHash = result.receipt?.transactionHash
         } catch (caught) {
             // A dismissed passkey or a reverted transaction moved nothing: Pay opens the same payment
-            // again (same key) and signs it. Any other failure may have sent it: the read decides.
-            if (reverted || isUserCancellation(caught)) {
+            // again (same key) and signs it, unless an earlier attempt of this send crossed (a card
+            // spend's session-key try). Any other failure may have sent it: the read decides.
+            if (reverted || (isUserCancellation(caught) && !spendMayHaveBroadcast(caught))) {
                 const cancelled = !reverted && isUserCancellation(caught)
                 telemetry.stage('signature_ready', { outcome: cancelled ? 'cancelled' : 'failed' })
                 finish(cancelled ? 'cancelled' : 'failed')

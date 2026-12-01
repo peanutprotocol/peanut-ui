@@ -23,17 +23,6 @@ export const QR_ENABLED_CURRENCIES: ReadonlySet<SupportedExchangeCurrency> = new
 /** Currencies with local-market USD benchmarks (`GET /fx/reference`). */
 export const BENCHMARK_CURRENCIES: ReadonlySet<SupportedExchangeCurrency> = new Set(['ARS'])
 
-/** Rate display decimals: 4 on EUR/GBP so small spreads stay legible, 0 on COP, 2 on others. */
-export const RATE_DECIMALS: Readonly<Record<SupportedExchangeCurrency, number>> = {
-    ARS: 2,
-    EUR: 4,
-    USD: 2,
-    GBP: 4,
-    MXN: 2,
-    COP: 0,
-    BRL: 2,
-}
-
 /** `exchangeRate` catalogue key for each currency's name (the currency list and the converter's picker). */
 export const CURRENCY_NAME_KEY = {
     ARS: 'currencies.ARS',

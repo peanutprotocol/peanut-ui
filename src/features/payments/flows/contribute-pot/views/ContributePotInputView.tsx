@@ -83,7 +83,7 @@ export function ContributePotInputView() {
         spendableUsd: liveSpendableUsd,
         balanceSettled: isSpendableBalanceSettled,
         step: `${request?.uuid ?? ''}:${amount}`,
-        urlState: { amount },
+        urlState: { amount, suggested: lastSuggestedAmount },
     })
 
     // handle submit - directly execute contribution

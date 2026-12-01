@@ -8,6 +8,7 @@ import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import AmountInput from '@/components/Global/AmountInput'
 import { useTranslations } from 'next-intl'
 import { useRef } from 'react'
+import { minorUnitDigits } from '@/features/deposit-accounts/payerAmount'
 import type { AmountInputSides } from '../requestCurrency'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { useRequestBack } from '@/components/Request/useRequestBack'
@@ -99,7 +100,13 @@ export const CreateRequestLinkView = () => {
                     // after creation shows a figure the request does not carry
                     hideCurrencyToggle={!!requestId}
                     {...(currency !== 'USD' && {
-                        primaryDenomination: { symbol: currency, price: exchangeRate || 1, decimals: 2 },
+                        // the currency's own minor unit: COP, CLP and PYG have none, and
+                        // the API refuses a request with more decimals than the currency has
+                        primaryDenomination: {
+                            symbol: currency,
+                            price: exchangeRate || 1,
+                            decimals: minorUnitDigits(currency),
+                        },
                         secondaryDenomination: exchangeRate > 0 ? { symbol: 'USD', price: 1, decimals: 2 } : undefined,
                         // the server stores the USD rounded up to the cent; the line shows that figure
                         roundSecondaryUp: true,

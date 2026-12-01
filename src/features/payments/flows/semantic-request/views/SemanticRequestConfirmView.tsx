@@ -117,10 +117,10 @@ export function SemanticRequestConfirmView() {
         }
     }
 
-    // handle retry
+    // A route that failed loads again. Any other error came from a payment attempt, so Retry pays:
+    // executePayment clears the error only once its double-send guard lets the payment start.
     const handleRetry = async () => {
-        if (errorMessage) {
-            // retry route calculation
+        if (routeError || isFeeEstimationError) {
             await prepareRoute()
         } else {
             await executePayment()
