@@ -624,12 +624,21 @@ function scrubObject(value: unknown, depth = 0): unknown {
 }
 
 // The Sumsub WebSDK logs its init config to the console ("InSumSub {accessToken, email, …}"),
-// and captureConsole turns that line into a breadcrumb. The applicant access token
-// is a live KYC credential, so the crumb is dropped and any stray token is masked.
-const SUMSUB_ACCESS_TOKEN = /_act-[\w.-]+/g
+// and captureConsole turns that line into a breadcrumb. Sentry keeps the raw console
+// arguments in `data.arguments` next to the joined message, so masking the message is
+// not enough: any crumb that carries an applicant access token (a live KYC credential)
+// is dropped whole.
+const SUMSUB_ACCESS_TOKEN = /_act-[\w.-]+/
 
-function isSumsubConsoleCrumb(crumb: { category?: string; message?: string }): boolean {
-    return crumb.category === 'console' && (crumb.message?.startsWith('InSumSub') ?? false)
+function carriesSumsubToken(value: unknown, depth = 0): boolean {
+    if (typeof value === 'string') return SUMSUB_ACCESS_TOKEN.test(value)
+    if (depth > 5 || value === null || typeof value !== 'object') return false
+    return Object.values(value).some((child) => carriesSumsubToken(child, depth + 1))
+}
+
+function isSumsubCrumb(crumb: { category?: string; message?: string; data?: unknown }): boolean {
+    if (crumb.category === 'console' && crumb.message?.startsWith('InSumSub')) return true
+    return carriesSumsubToken(crumb.message) || carriesSumsubToken(crumb.data)
 }
 
 /**
@@ -658,10 +667,9 @@ export function cleanSensitiveHeaders(event: ErrorEvent): void {
     }
     if (event.breadcrumbs) {
         event.breadcrumbs = event.breadcrumbs
-            .filter((crumb) => !isSumsubConsoleCrumb(crumb))
+            .filter((crumb) => !isSumsubCrumb(crumb))
             .map((crumb) => ({
                 ...crumb,
-                message: crumb.message?.replace(SUMSUB_ACCESS_TOKEN, '[REDACTED]'),
                 data: crumb.data
                     ? (Object.fromEntries(
                           Object.entries(crumb.data).map(([k, v]) => [

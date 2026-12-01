@@ -585,15 +585,40 @@ describe('cleanSensitiveHeaders — step-up proofs and Sumsub tokens (TASK-24812
         expect(event.contexts).toEqual({ requestHeaders: { 'x-step-up-token': '[REDACTED]' } })
     })
 
-    it('drops the Sumsub SDK console crumb and masks a stray applicant token', () => {
+    it('drops every crumb that carries a Sumsub token, in the Sentry 8.55 console crumb shape', () => {
+        const initConfig = { accessToken: '_act-jwt-eyJabc.def', email: 'a@b.co' }
         const event = {
             breadcrumbs: [
-                { category: 'console', message: 'InSumSub {accessToken: _act-jwt-eyJabc.def, email: a@b.co}' },
-                { category: 'console', message: 'retrying with _act-jwt-eyJxyz.123' },
+                // Object argument: message is "[object Object]", the token sits only in data.arguments.
+                {
+                    category: 'console',
+                    level: 'log',
+                    message: 'InSumSub [object Object]',
+                    data: { arguments: ['InSumSub', initConfig], logger: 'console' },
+                },
+                {
+                    category: 'console',
+                    level: 'log',
+                    message: 'retrying with _act-jwt-eyJxyz.123',
+                    data: { arguments: ['retrying with', '_act-jwt-eyJxyz.123'], logger: 'console' },
+                },
+                {
+                    category: 'console',
+                    level: 'log',
+                    message: 'sdk state [object Object]',
+                    data: { arguments: ['sdk state', { nested: ['_act-jwt-eyJnested.1'] }], logger: 'console' },
+                },
+                {
+                    category: 'console',
+                    level: 'log',
+                    message: 'loaded',
+                    data: { arguments: ['loaded'], logger: 'console' },
+                },
                 { category: 'navigation', message: 'to /home' },
             ],
         } as unknown as ErrorEvent
         cleanSensitiveHeaders(event)
-        expect(event.breadcrumbs?.map((crumb) => crumb.message)).toEqual(['retrying with [REDACTED]', 'to /home'])
+        expect(event.breadcrumbs?.map((crumb) => crumb.message)).toEqual(['loaded', 'to /home'])
+        expect(JSON.stringify(event.breadcrumbs)).not.toContain('_act-')
     })
 })
