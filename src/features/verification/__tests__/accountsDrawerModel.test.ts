@@ -299,6 +299,19 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(rest(m).map((row) => row.currency)).toEqual(['GBP', 'MXN'])
     })
 
+    // Neon review of Release 171: the API hides a paused rail's accounts, so a COP holder read "Not set up",
+    // a dead row under the limit and the limit drawer at it
+    it('reads a paused COP account as Paused, and the row opens the paused drawer, under and at the limit', () => {
+        const unavailable = { BANK_TRANSFER_CO: { reason: 'not-offered', cause: 'paused' } as never }
+        const cop = (m: { mine: AccountRow[] }) => m.mine.find((row) => row.currency === 'COP')
+        expect(cop(model({ unavailable }))).toMatchObject({ word: 'paused', link: 'paused' })
+        // the hidden COP account still takes a slot
+        expect(cop(model({ ...holding('SEPA_EU'), slotsHeld: 2, accountLimit: 2, unavailable }))).toMatchObject({
+            word: 'paused',
+            link: 'paused',
+        })
+    })
+
     it('a held account that was closed reads Closed and links to support, without the other ways', () => {
         const m = model({
             held: ['ACH_US'],

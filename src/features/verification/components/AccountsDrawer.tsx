@@ -40,7 +40,7 @@ export function AccountsDrawer({
     onClose: () => void
     model: AccountsDrawerModel
     providers: { accounts: ProviderId; transfers: ProviderId[] }
-    /** a row's link: set up, the step, support, or a held account's details */
+    /** a row's link: set up, the step, support, a held account's details, or a paused rail's drawer */
     onLink: (link: Exclude<AccountLink, 'ask-support'>, row: AccountRow) => void
     onOtherWays: () => void
     onContactSupport: () => void
@@ -81,7 +81,7 @@ export function AccountsDrawer({
     const pillAndLink = (row: AccountRow) => (
         <span className="flex flex-wrap items-center justify-end gap-2">
             <StatusPill word={row.word} />
-            {row.link && row.link !== 'details' && (
+            {row.link && row.link !== 'details' && row.link !== 'paused' && (
                 <LinkButton
                     data-testid={`verification-account-link-${row.currency}`}
                     onClick={() => (row.link === 'ask-support' ? setNested('limit') : onLink(row.link!, row))}
@@ -92,16 +92,16 @@ export function AccountsDrawer({
         </span>
     )
     // a held account that takes money: the whole row opens its bank details, as a held account does on the
-    // limit drawer (ui#4358)
+    // limit drawer (ui#4358). A paused row opens the paused drawer the same way.
     const accountRow = (row: AccountRow) => {
-        const opensDetails = row.link === 'details'
+        const rowLink = row.link === 'details' || row.link === 'paused' ? row.link : undefined
         return (
             <DataRow
                 key={row.corridor}
                 label={name(row.corridor, t('accountName', { currency: row.currency }))}
                 value={pillAndLink(row)}
-                onClick={opensDetails ? () => onLink('details', row) : undefined}
-                trailing={opensDetails ? <Icon name="chevron-right" size={20} /> : undefined}
+                onClick={rowLink ? () => onLink(rowLink, row) : undefined}
+                trailing={rowLink ? <Icon name="chevron-right" size={20} /> : undefined}
             />
         )
     }

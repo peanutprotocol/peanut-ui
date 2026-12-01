@@ -66,6 +66,14 @@ describe('an Available account', () => {
         expect(onLink).toHaveBeenCalledWith('details', available)
     })
 
+    it('a paused account opens the paused drawer on a tap of the row, with no link of its own', () => {
+        const paused: AccountRow = { corridor: 'BANK_TRANSFER_CO', currency: 'COP', word: 'paused', link: 'paused' }
+        const { onLink } = renderDrawer(model([paused]))
+        expect(screen.queryByTestId('verification-account-link-COP')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: /COP account/ }))
+        expect(onLink).toHaveBeenCalledWith('paused', paused)
+    })
+
     it('a row that is still getting ready does not open', () => {
         renderDrawer(model([GETTING_READY]))
         expect(screen.queryByRole('button', { name: /USD account/ })).toBeNull()

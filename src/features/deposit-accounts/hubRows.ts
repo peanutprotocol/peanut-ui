@@ -271,6 +271,8 @@ export type ClosedRow =
     | { kind: 'residence-restricted'; corridor: DepositCorridor }
     /** nothing about the user: the corridor is not open to them yet */
     | { kind: 'not-open'; corridor: DepositCorridor }
+    /** ops paused the rail: nobody opens it, and the accounts held on it are paused too */
+    | { kind: 'paused'; corridor: DepositCorridor }
     /** the identity was refused; support reviews it. `reason` is the gate's, where it names one */
     | { kind: 'identity-rejected'; reason?: CapabilityReason }
 
@@ -301,6 +303,8 @@ export function closedOpenRow(
         gate?: GateState
     }
 ): ClosedRow {
+    // a pause holds the account the user may already have, so it is the first thing to say
+    if (context.unavailable?.cause === 'paused') return { kind: 'paused', corridor: row.corridor }
     if (context.reachedLimit !== undefined) return { kind: 'account-limit', limit: context.reachedLimit }
     if (row.identityRefused) return identityRejectedRow(context.gate)
     if (row.unchecked) return { kind: 'unchecked', corridor: row.corridor }

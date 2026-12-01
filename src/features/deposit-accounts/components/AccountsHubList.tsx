@@ -152,7 +152,10 @@ export function AccountsHubList({
         return account && <StatusPill word={heldAccountWord(account.status, currencyEntry(corridor))} />
     }
 
+    // the rail is paused for everyone, a holder's account included: the row says so whatever else holds
+    const paused = (corridor: DepositCorridor) => accounts?.unavailable?.[corridor]?.cause === 'paused'
     const openBadge = (row: OpenAccountRow) => {
+        if (paused(row.corridor)) return <StatusPill word="paused" />
         // the tap gives the one-time transfer, which the limit does not touch: nothing to flag.
         // At the limit the tap explains the cap, and a read that failed, or a corridor the backend gave
         // no verdict on, says nothing about the row.
@@ -191,6 +194,7 @@ export function AccountsHubList({
     const limitTopUp = (row: OpenAccountRow) =>
         (atLimit || accounts?.claimable?.[row.corridor]?.blockedBy === 'account-limit') &&
         !row.identityRefused &&
+        !paused(row.corridor) &&
         accounts?.unavailable?.[row.corridor]?.cause !== 'residence-restricted'
             ? topUpAtLimit?.(row.corridor)
             : undefined

@@ -10,9 +10,16 @@ import { CardDrawer } from '../components/CardDrawer'
 
 jest.mock('@/components/Provider/ProviderRow', () => ({ ProviderRow: () => null }))
 
-const render = (word: StatusWord | null) =>
+const render = (word: StatusWord | null, onStep = jest.fn()) =>
     renderWithIntl(
-        <CardDrawer open onClose={jest.fn()} word={word} providerId="third-national" onContactSupport={jest.fn()} />
+        <CardDrawer
+            open
+            onClose={jest.fn()}
+            word={word}
+            providerId="third-national"
+            onContactSupport={jest.fn()}
+            onStep={onStep}
+        />
     )
 
 it.each([
@@ -44,6 +51,7 @@ describe('a card wait escalates after a week', () => {
                 providerId="third-national"
                 since={new Date(Date.now() - daysAgo * DAY).toISOString()}
                 onContactSupport={onContactSupport}
+                onStep={jest.fn()}
             />
         )
         return { drawer: screen.getByTestId('verification-card-drawer'), onContactSupport }
@@ -66,4 +74,15 @@ describe('a card wait escalates after a week', () => {
         expect(onContactSupport).toHaveBeenCalled()
         expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
     })
+})
+
+// Neon review of Release 171: a KYC email or push for the card opened "Action needed" with the card's
+// generic copy and only "Got it"
+it('action_needed: says a step is needed and Continue leads to it', () => {
+    const onStep = jest.fn()
+    render('action_needed', onStep)
+    expect(screen.getByTestId('verification-card-drawer')).toHaveTextContent(messages.verification.drawers.cardStepBody)
+    expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(onStep).toHaveBeenCalled()
 })

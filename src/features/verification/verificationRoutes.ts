@@ -12,5 +12,8 @@ export function verificationDrawerQuery(drawer: VerificationDrawer, subject?: Dr
 export const verificationHref = (drawer: VerificationDrawer, subject?: DrawerSubject) =>
     `${VERIFICATION_HREF}?${verificationDrawerQuery(drawer, subject)}`
 
+/** The card screen: it holds the card's own step, as Home's card task and the card drawer's step lead there. */
+export const CARD_HREF = '/card'
+
 /** Verification with the Accounts drawer open: where `/profile/accounts` leads now. */
 export const VERIFICATION_ACCOUNTS_HREF = verificationHref('accounts')
