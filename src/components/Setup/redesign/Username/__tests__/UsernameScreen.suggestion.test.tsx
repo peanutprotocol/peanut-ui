@@ -82,7 +82,7 @@ beforeEach(() => {
 afterEach(() => setReducedMotion(false))
 
 describe('02 Username — first suggestion and default (C.md § 3.1, § 4.3)', () => {
-    it('C-05 the field stays empty with "Use this username" disabled until the first check answers 404, then shows that name', async () => {
+    it('C-05 the field stays empty with "Use this username" disabled until the first check answers 404, then offers that name', async () => {
         const held = deferred<number>()
         let first: string | null = null
         mockApiFetch.mockImplementation(async (path: string) => {
@@ -102,7 +102,7 @@ describe('02 Username — first suggestion and default (C.md § 3.1, § 4.3)', (
         expect(card()).toHaveTextContent(`@${first}`)
         expect(setupState()).toBe('default')
         expect(helpText()).toBe('')
-        expect(primary()).toBeDisabled()
+        expect(primary()).toBeEnabled()
         expect(screen.getByTestId('setup-redesign-username')).toBeInTheDocument()
         // the first suggestion's silent check sends nothing (§ 6.1)
         expect(validated()).toEqual([])
@@ -214,21 +214,16 @@ describe('02 Username — first suggestion and default (C.md § 3.1, § 4.3)', (
         expect(mockHandleNext).not.toHaveBeenCalled()
     })
 
-    it('C-09 in default the button stays disabled although the suggestion was checked; a landed roll enables it', async () => {
+    it('C-09 the checked suggestion is claimable as it lands, named on the button (blind QA, release 171)', async () => {
         renderUsername()
-        await suggestionLanded()
+        const suggestion = await suggestionLanded()
         expect(setupState()).toBe('default')
-        await act(async () => {
-            await new Promise((resolve) => setTimeout(resolve, 1000))
-        })
-        expect(primary()).toBeDisabled()
-        fireEvent.click(primary())
-        expect(mockReserve).not.toHaveBeenCalled()
-        expect(mockHandleNext).not.toHaveBeenCalled()
-
-        fireEvent.click(die())
-        await waitFor(() => expect(setupState()).toBe('rolled'), WAIT)
         expect(primary()).toBeEnabled()
+        await expectPrimaryLabel(loose(U('ctaNamed', { name: suggestion })))
+
+        fireEvent.click(primary())
+        await waitFor(() => expect(mockReserve).toHaveBeenCalledWith(suggestion), WAIT)
+        await waitFor(() => expect(mockHandleNext).toHaveBeenCalled(), WAIT)
     })
 
     it('C-10 focus in default empties the field and shows the suggestion as placeholder with the rule; blur restores it', async () => {
