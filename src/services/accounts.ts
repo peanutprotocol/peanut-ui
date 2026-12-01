@@ -1,6 +1,8 @@
+import { decodeApiResponseOrThrow, openApiDecoder } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
-import { apiErrorFromResponse } from './api-error'
 import type { Account } from '@/interfaces/interfaces'
+
+const RENAME_ACCOUNT_DECODER = openApiDecoder('PATCH /users/accounts/{id}')
 
 export const accountsApi = {
     /** Name a saved account, or clear the name with an empty string. */
@@ -9,8 +11,11 @@ export const accountsApi = {
             method: 'PATCH',
             body: JSON.stringify({ label }),
         })
-        if (!response.ok) throw await apiErrorFromResponse(response, 'Failed to rename account')
-        const body = (await response.json()) as { account: Account }
-        return body.account
+        const body = await decodeApiResponseOrThrow(response, RENAME_ACCOUNT_DECODER, {
+            route: '/users/accounts/{id}',
+            method: 'PATCH',
+            fallbackMessage: 'Failed to rename account',
+        })
+        return body.account as unknown as Account
     },
 }

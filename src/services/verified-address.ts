@@ -1,13 +1,9 @@
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 
 /**
  * The logged-in user's own verified postal address, as `GET
  * /users/me/verified-address` returns it. Country is ISO 3166-1 alpha-2.
- *
- * Written out here rather than taken from `@/types/api.generated`: the
- * regenerated snapshot could not be committed on this branch (see the commit
- * body). Swapping this for the generated type is a one-line follow-up once it
- * lands, and `isUsable` below checks the shape at runtime either way.
  */
 export interface VerifiedAddress {
     streetLine1: string
@@ -18,7 +14,7 @@ export interface VerifiedAddress {
 }
 
 function isUsable(body: unknown): body is VerifiedAddress {
-    if (!body || typeof body !== 'object') return false
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return false
     const value = body as Record<string, unknown>
     // The three the form needs. A partial address prefills nothing, because
     // half a filled form is worse than an empty one.
@@ -31,6 +27,29 @@ function isUsable(body: unknown): body is VerifiedAddress {
         !!value.postalCode
     )
 }
+
+// Accept either a usable address or an empty object `{}` (used by demo-api to mean
+// "nothing to prefill") without emitting false contract errors; non-object bodies
+// or invalid JSON still report through api-decode and fall back to null.
+const VERIFIED_ADDRESS_DECODER = customDecoder<{ address: VerifiedAddress | null }>(
+    'GET /users/me/verified-address',
+    (body) => {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+        if (!isUsable(body)) {
+            return Object.keys(body as Record<string, unknown>).length === 0 ? { address: null } : null
+        }
+        const { streetLine1, city, postalCode, subdivisionCode, countryCode } = body
+        return {
+            address: {
+                streetLine1,
+                city,
+                postalCode,
+                subdivisionCode: typeof subdivisionCode === 'string' && subdivisionCode ? subdivisionCode : null,
+                countryCode: typeof countryCode === 'string' && countryCode ? countryCode.toUpperCase() : null,
+            },
+        }
+    }
+)
 
 export const verifiedAddressApi = {
     /**
@@ -46,15 +65,11 @@ export const verifiedAddressApi = {
     get: async (signal?: AbortSignal): Promise<VerifiedAddress | null> => {
         const response = await apiFetch('/users/me/verified-address', { method: 'GET', signal })
         if (response.status === 204 || !response.ok) return null
-        const body = (await response.json()) as unknown
-        if (!isUsable(body)) return null
-        const { streetLine1, city, postalCode, subdivisionCode, countryCode } = body
-        return {
-            streetLine1,
-            city,
-            postalCode,
-            subdivisionCode: typeof subdivisionCode === 'string' && subdivisionCode ? subdivisionCode : null,
-            countryCode: typeof countryCode === 'string' && countryCode ? countryCode.toUpperCase() : null,
-        }
+        const decoded = await decodeApiResponse(response, VERIFIED_ADDRESS_DECODER, {
+            route: '/users/me/verified-address',
+            method: 'GET',
+            fallbackMessage: 'Could not read verified address',
+        })
+        return decoded.ok ? decoded.data.address : null
     },
 }

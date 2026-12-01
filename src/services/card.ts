@@ -1,4 +1,5 @@
 import { authReady, getAuthToken } from '@/utils/auth-token'
+import { customDecoder, decodeApiResponseOrThrow } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import { isDemoMode } from '@/utils/demo'
 import { isCapacitor } from '@/utils/capacitor'
@@ -10,6 +11,19 @@ export interface CardInfoResponse {
     geoProhibited?: boolean
     eligibilityReason?: string
 }
+
+const CARD_INFO_DECODER = customDecoder<CardInfoResponse>('GET /card', (value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+    const record = value as Record<string, unknown>
+    if (typeof record.isEligible !== 'boolean') return null
+    if (record.geoProhibited !== undefined && typeof record.geoProhibited !== 'boolean') return null
+    if (record.eligibilityReason !== undefined && typeof record.eligibilityReason !== 'string') return null
+    return {
+        isEligible: record.isEligible,
+        ...(record.geoProhibited !== undefined ? { geoProhibited: record.geoProhibited } : {}),
+        ...(record.eligibilityReason !== undefined ? { eligibilityReason: record.eligibilityReason } : {}),
+    }
+})
 
 export class CardAuthenticationRequiredError extends Error {
     constructor() {
@@ -45,11 +59,11 @@ export const cardApi = {
             method: 'GET',
             cache: 'no-store',
         })
-        if (!response.ok) {
-            const err = await response.json().catch(() => ({}))
-            throw new Error(err.message || err.error || 'Failed to get card info')
-        }
-        return (await response.json()) as CardInfoResponse
+        return decodeApiResponseOrThrow(response, CARD_INFO_DECODER, {
+            route: '/card',
+            method: 'GET',
+            fallbackMessage: 'Failed to get card info',
+        })
     },
 
     /**
