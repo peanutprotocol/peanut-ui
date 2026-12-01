@@ -6,9 +6,12 @@ import { useQuery } from '@tanstack/react-query'
 import type { UserLimitsResponse } from '@/interfaces/interfaces'
 import { LIMITS } from '@/constants/query.consts'
 import { serverFetch } from '@/utils/api-fetch'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { isDemoMode } from '@/utils/demo'
 import { parseUserLimits } from '@/services/user-limits'
 import * as Sentry from '@/utils/sentry-lazy'
+
+const userLimitsDecoder = customDecoder<UserLimitsResponse>('GET /users/limits', parseUserLimits)
 
 interface UseLimitsOptions {
     enabled?: boolean
@@ -44,15 +47,19 @@ export function useLimits(options: UseLimitsOptions = {}) {
         }
 
         // a failed read checks no limit here (the API still refuses over one); the limits pages show their error
-        const limits = parseUserLimits(await response.json())
-        if (!limits) {
+        const decoded = await decodeApiResponse(response, userLimitsDecoder, {
+            route: '/users/limits',
+            method: 'GET',
+            fallbackMessage: 'The limits have the wrong shape.',
+        })
+        if (!decoded.ok) {
             Sentry.captureMessage('User limits have the wrong shape', {
                 level: 'warning',
                 extra: { route: '/users/limits', method: 'GET' },
             })
             throw new Error('The limits have the wrong shape.')
         }
-        return limits
+        return decoded.data
     }
 
     const { data, isLoading, error, refetch, isRefetching } = useQuery({

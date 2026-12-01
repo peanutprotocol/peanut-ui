@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
 
 interface RedirectQrStatusData {
@@ -8,18 +9,37 @@ interface RedirectQrStatusData {
     claimedAt?: string
 }
 
+const redirectQrStatusDecoder = customDecoder<RedirectQrStatusData>('GET /qr/{code}', (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const record = body as Record<string, unknown>
+    if (typeof record.claimed !== 'boolean' || typeof record.available !== 'boolean') return null
+    if (record.redirectUrl !== undefined && typeof record.redirectUrl !== 'string') return null
+    if (record.claimedAt !== undefined && typeof record.claimedAt !== 'string') return null
+    return {
+        claimed: record.claimed,
+        available: record.available,
+        ...(record.redirectUrl !== undefined ? { redirectUrl: record.redirectUrl } : {}),
+        ...(record.claimedAt !== undefined ? { claimedAt: record.claimedAt } : {}),
+    }
+})
+
 async function fetchRedirectQrStatus(code: string): Promise<RedirectQrStatusData> {
     const response = await serverFetch(`/qr/${code}`, {
         method: 'GET',
         redactTelemetry: true,
     })
-    const result = await response.json()
-
     if (!response.ok) {
         throw new Error('Failed to fetch redirect QR status')
     }
-
-    return result
+    const decoded = await decodeApiResponse(response, redirectQrStatusDecoder, {
+        route: '/qr/{code}',
+        method: 'GET',
+        fallbackMessage: 'Failed to fetch redirect QR status',
+    })
+    if (!decoded.ok) {
+        throw new Error('Failed to fetch redirect QR status')
+    }
+    return decoded.data
 }
 
 export function useRedirectQrStatus(code: string | null | undefined) {
