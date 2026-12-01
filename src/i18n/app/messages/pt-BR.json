@@ -1757,7 +1757,8 @@
                     "description": "Para pagar por QR, nosso parceiro de pagamentos precisa do seu nome completo e do número do seu documento, e não conseguimos lê-los no documento que você enviou. Desculpe pelo passo extra. Envie seu documento de novo e pronto.",
                     "cta": "Enviar documento"
                 }
-            }
+            },
+            "verifiedSetupDescription": "Sua identidade está verificada, mas os pagamentos com QR ainda não estão ativos para você."
         },
         "info": {
             "exchangeRate": "Taxa de câmbio",

@@ -1757,7 +1757,8 @@
                     "description": "To pay by QR, our payment partner needs your full name and ID number, and we couldn’t read them from the ID you sent. Sorry for the extra step. Upload your ID again and you’re set.",
                     "cta": "Upload your ID"
                 }
-            }
+            },
+            "verifiedSetupDescription": "Your ID is verified, but QR payments aren't set up for you yet."
         },
         "info": {
             "exchangeRate": "Exchange Rate",

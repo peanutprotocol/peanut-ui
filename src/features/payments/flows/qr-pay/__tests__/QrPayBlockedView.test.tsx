@@ -27,7 +27,7 @@ const flow = {
     paymentMethodName: 'Pix',
     errorInitiatingPayment: en.qrPay.errors.kycRequired,
     initErrorNeedsSupport: false,
-    initErrorNeedsVerification: true,
+    initErrorKycStep: 'verify' as string | null,
     targetMantecaCountry: 'BR',
     gate: { isTerminalFailure: false, startVerification: mockStartVerification, sumsubFlow: { isLoading: false } },
     onBack: mockOnBack,
@@ -40,7 +40,7 @@ beforeEach(() => {
     Object.assign(flow, {
         errorInitiatingPayment: en.qrPay.errors.kycRequired,
         initErrorNeedsSupport: false,
-        initErrorNeedsVerification: true,
+        initErrorKycStep: 'verify',
     })
     flow.gate.isTerminalFailure = false
     mockIdentity = { status: 'failed', canRetry: false, rejectLabels: ['FORGERY'] }
@@ -61,7 +61,7 @@ describe('QrPayBlockedView — failed scan', () => {
     })
 
     it('an ID check that ended on a final decision offers support, never a verification', () => {
-        flow.gate.isTerminalFailure = true
+        flow.initErrorKycStep = 'closed'
         renderWithIntl(<QrPayBlockedView />)
 
         expect(screen.getByText(en.kyc.terminalDescription)).toBeInTheDocument()
@@ -73,7 +73,7 @@ describe('QrPayBlockedView — failed scan', () => {
 
     // TASK-25133 item 8: a duplicate says the one rule's message here too
     it('a final duplicate says the duplicate message and prefills support for it', () => {
-        flow.gate.isTerminalFailure = true
+        flow.initErrorKycStep = 'closed'
         mockIdentity = {
             status: 'failed',
             canRetry: false,
@@ -89,8 +89,31 @@ describe('QrPayBlockedView — failed scan', () => {
         expect(mockOpenSupport.mock.calls[0][0]).toContain('my documents are already on another Peanut account')
     })
 
+    // Release 171 QA: a verified user whose QR answer is open gets nothing from "Verify identity"
+    it('a verified user the partner still refuses is sent to support, never a verification loop', () => {
+        flow.initErrorKycStep = 'support'
+        renderWithIntl(<QrPayBlockedView />)
+
+        expect(screen.getByText(en.qrPay.kyc.verifiedSetupDescription)).toBeInTheDocument()
+        expect(screen.queryByText(en.qrPay.errors.kycRequired)).toBeNull()
+        expect(screen.queryByRole('button', { name: en.qrPay.kyc.unlockCta })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.common.contactSupport }))
+        expect(mockSetSupportOpen).toHaveBeenCalledWith(true)
+        expect(screen.getByRole('button', { name: en.qrPay.maintenance.goBack })).toBeInTheDocument()
+    })
+
+    it('a refused QR start on a final ID decision keeps the prefilled support entry', () => {
+        flow.initErrorKycStep = 'refused'
+        flow.gate.isTerminalFailure = true
+        renderWithIntl(<QrPayBlockedView />)
+
+        expect(screen.getByText(en.qrPay.kyc.blockedDescription)).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.qrPay.havingTrouble }))
+        expect(mockOpenSupport).toHaveBeenCalled()
+    })
+
     it('any other refusal keeps the card as it was', () => {
-        Object.assign(flow, { initErrorNeedsVerification: false, errorInitiatingPayment: en.qrPay.errors.pixDecode })
+        Object.assign(flow, { initErrorKycStep: null, errorInitiatingPayment: en.qrPay.errors.pixDecode })
         renderWithIntl(<QrPayBlockedView />)
 
         expect(screen.getByText(en.qrPay.errors.pixDecode)).toBeInTheDocument()
