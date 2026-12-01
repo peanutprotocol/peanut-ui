@@ -55,7 +55,7 @@ describe.each(locales)('AmountInput finite conversions in $locale', ({ locale, m
                 <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
                     <AmountInput
                         initialAmount="4000"
-                        primaryDenomination={{ symbol: 'BRL', price: 1, decimals: 2 }}
+                        primaryDenomination={{ symbol: 'MXN', price: 1, decimals: 2 }}
                         secondaryDenomination={{ symbol: 'USD', price: price as number, decimals: 2 }}
                         setPrimaryAmount={primary}
                         setSecondaryAmount={secondary}
@@ -88,7 +88,7 @@ describe.each(locales)('AmountInput finite conversions in $locale', ({ locale, m
                 <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
                     <AmountInput
                         initialAmount="4000"
-                        primaryDenomination={{ symbol: 'BRL', price: rate as number, decimals: 2 }}
+                        primaryDenomination={{ symbol: 'MXN', price: rate as number, decimals: 2 }}
                         secondaryDenomination={{ symbol: 'USD', price: 1, decimals: 2 }}
                         setPrimaryAmount={primary}
                         setSecondaryAmount={secondary}
