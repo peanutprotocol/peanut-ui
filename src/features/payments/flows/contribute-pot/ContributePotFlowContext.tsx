@@ -153,18 +153,21 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
     // receipt keeps it after a finished contribution clears the URL.
     // Add money carries the last suggestion out and back as `?suggested=` (the view's `urlState`): this
     // provider remounts on return, and an amount that was only the suggestion must still read as one, so
-    // the field takes the fresh remainder instead of a stale figure. Read once; memory owns it after.
+    // the field takes the fresh remainder instead of a stale figure. Read once, at mount; memory owns it after.
     const [{ amount: urlAmount, suggested: urlSuggested }, setQuery] = useQueryStates({
         amount: parseAsAmount,
         suggested: parseAsAmount,
     })
     const amount = urlAmount ?? ''
-    const setAmount = useCallback((value: string) => void setQuery({ amount: value || null }), [setQuery])
+    // No URL write from an effect that reacts to the URL, and none that changes nothing: while the router
+    // leaves for an Add money page, this page still sees the new URL, and a write then makes Next re-sync it,
+    // which looped (React error 185 on the bank page, Release 171 QA).
+    const setAmount = useCallback(
+        (value: string) =>
+            void setQuery((current) => (current.amount === (value || null) ? {} : { amount: value || null })),
+        [setQuery]
+    )
     const [lastSuggestedAmount, setLastSuggestedAmount] = useState<string>(() => urlSuggested ?? '')
-    // read, it leaves the URL: a refresh or a shared link must not take a later typed amount for the suggestion
-    useEffect(() => {
-        if (urlSuggested) void setQuery({ suggested: null })
-    }, [urlSuggested, setQuery])
     const [usdAmount, setUsdAmount] = useState<string>(amount)
 
     // attachment state
