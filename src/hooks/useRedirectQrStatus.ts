@@ -6,7 +6,7 @@ interface RedirectQrStatusData {
     claimed: boolean
     available: boolean
     redirectUrl?: string
-    claimedAt?: string
+    claimedAt?: string | null
 }
 
 const redirectQrStatusDecoder = customDecoder<RedirectQrStatusData>('GET /qr/{code}', (body) => {
@@ -14,7 +14,7 @@ const redirectQrStatusDecoder = customDecoder<RedirectQrStatusData>('GET /qr/{co
     const record = body as Record<string, unknown>
     if (typeof record.claimed !== 'boolean' || typeof record.available !== 'boolean') return null
     if (record.redirectUrl !== undefined && typeof record.redirectUrl !== 'string') return null
-    if (record.claimedAt !== undefined && typeof record.claimedAt !== 'string') return null
+    if (record.claimedAt !== undefined && record.claimedAt !== null && typeof record.claimedAt !== 'string') return null
     return {
         claimed: record.claimed,
         available: record.available,
