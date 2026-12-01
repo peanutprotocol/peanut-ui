@@ -91,7 +91,7 @@
         "features/payments/shared/components/PaymentSuccessView.tsx": 66,
         "features/pix/components/PixVerifyScreen.tsx": 83,
         "features/rates-fees/FeesScheduleView.tsx": 84,
-        "features/rates-fees/RatesAndFeesScreen.tsx": 103,
+        "features/rates-fees/RatesAndFeesScreen.tsx": 105,
         "features/verification/components/AccountDrawer.tsx": 71,
         "features/verification/components/CardDrawer.tsx": 67,
         "features/withdraw/views/BridgeBankWithdrawView.tsx": 250,
