@@ -147,6 +147,7 @@ export type StuckStep =
     | 'account_details'
     | 'passkey'
     | 'passkey_help'
+    | 'verify_intro'
     | 'verify_purpose'
     | 'verify_work'
     | 'verify_money'

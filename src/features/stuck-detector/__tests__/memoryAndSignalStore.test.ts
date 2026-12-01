@@ -21,6 +21,7 @@ import {
     setStuckDocumentVisible,
     setStuckFlowBusy,
     setStuckRoute,
+    setStuckVerifyStep,
 } from '../signalStore'
 import { noteStuckAnalyticsEvent } from '../signalTap'
 
@@ -199,5 +200,26 @@ describe('stuck-detector signalStore & signalTap', () => {
         expect(getStuckRuntimeSnapshot().addMoneyBackCount).toBe(2)
         setStuckRoute('/home', T0 + 2_000)
         expect(getStuckRuntimeSnapshot().addMoneyBackCount).toBe(0)
+    })
+
+    it('leaving the ID step clears the close count, so an approval without a submit event cannot fire the rule', () => {
+        setStuckRoute('/verify', T0)
+        setStuckVerifyStep('id', T0)
+        noteStuckAnalyticsEvent(ANALYTICS_EVENTS.KYC_PV_IDENTITY_CLOSED)
+        expect(getStuckRuntimeSnapshot().idCaptureClosedCount).toBe(1)
+        setStuckVerifyStep('review', T0 + 1_000)
+        expect(getStuckRuntimeSnapshot().idCaptureClosedCount).toBe(0)
+        evaluateIdleTick(T0 + 40_000)
+        expect(getStuckRuntimeSnapshot().activeDwellSinceIdCloseMs).toBe(0)
+    })
+
+    it('the Verify intro is a step of its own; the first question opens a new visit with fresh dwell', () => {
+        setStuckRoute('/verify', T0)
+        setStuckVerifyStep('intro', T0)
+        evaluateIdleTick(T0 + 20_000)
+        expect(getStuckRuntimeSnapshot().stepKey).toBe('/verify:verify_intro')
+        setStuckVerifyStep('purpose', T0 + 20_000)
+        expect(getStuckRuntimeSnapshot().stepKey).toBe('/verify:verify_purpose')
+        expect(getStuckRuntimeSnapshot().activeDwellMs).toBe(0)
     })
 })
