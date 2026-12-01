@@ -31,6 +31,7 @@ import { WITHDRAW_ROOT_STEPS } from './types'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { ADD_MONEY_RETURN_PARAM, keepWithdrawAddMoneyReturn } from './add-money-return'
 import type { WithdrawShortfall } from './components/WithdrawShortfallActions'
+import { SAVED_ACCOUNT_PARAM } from './useSavedAccountParam'
 
 /**
  * Flow hook for the root /withdraw page: the method → amount stepper (step in
@@ -438,7 +439,8 @@ export function useWithdrawRootFlow() {
         } else if (selectedBankAccount) {
             const country = getCountryFromAccount(selectedBankAccount)
             if (country) {
-                push(withdrawBankUrl(country.path, downstreamQuery()))
+                // the account rides by id, so a reload of the bank page still knows it (`SAVED_ACCOUNT_PARAM`)
+                push(withdrawBankUrl(country.path, downstreamQuery({ [SAVED_ACCOUNT_PARAM]: selectedBankAccount.id })))
             } else {
                 // Never throw inside the click handler: a synchronous throw aborts
                 // the router transition with no UI feedback, so the button silently
@@ -548,10 +550,15 @@ export function useWithdrawRootFlow() {
     // A short balance adds the gap in place (TASK-25467), as on Send. `isShort` is validateAmount's
     // balance check without its typing delay; the gate and its error stay on the displayed balance. The
     // gap reads the live one, which never reads higher, so "funded" also clears the error. A bank amount
-    // in its own currency asks 1% more for the rate to move (Kush, 2026-11-27).
+    // in its own currency asks 1% more for the rate to move (Kush, 2026-11-27). An amount over the user's
+    // limit offers no money to add: the limit message says why it cannot go.
     const amountUsd = Number(rawTokenAmount) || 0
     const isShort =
-        balance !== undefined && amountUsd > maxDecimalAmount && amountUsd >= minUsdAmount && !belowBankMinimum
+        balance !== undefined &&
+        amountUsd > maxDecimalAmount &&
+        amountUsd >= minUsdAmount &&
+        !belowBankMinimum &&
+        (isCryptoWithdraw || !limitsValidation.isBlocking)
     const liveSpendableUsd =
         isSpendableBalanceReady && availableSpendableBalance !== undefined
             ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
