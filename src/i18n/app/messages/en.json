@@ -69,7 +69,12 @@
         },
         "exchangeRate": "Exchange rate",
         "slideToProceed": "Slide to proceed",
-        "userAvatarAlt": "Avatar for {username}"
+        "userAvatarAlt": "Avatar for {username}",
+        "pageNotFound": {
+            "title": "Hmm, we can't find that page.",
+            "body": "If we sent you here, please <support>let support know</support> so we can fix it.",
+            "home": "Take me home"
+        }
     },
     "navigation": {
         "home": "Home",
@@ -1765,7 +1770,8 @@
         "info": {
             "exchangeRate": "Exchange Rate",
             "saveVsCard": "Save vs card",
-            "saveVsCardTooltipArs": "With Peanut, your payment goes through Mercado Pago at the current market rate. Foreign cards may use the official rate and add around 3% in issuer fees."
+            "saveVsCardTooltipArs": "With Peanut, your payment goes through Mercado Pago at the current market rate. Foreign cards may use the official rate and add around 3% in issuer fees.",
+            "noFee": "No extra fee"
         },
         "success": {
             "youPaid": "Paid to {merchant}",
@@ -2305,7 +2311,6 @@
             "supportOrderPrefill": "Peso deposit order {orderId} ended. I may have sent money.",
             "sendTo": "Send to",
             "validFor": "Valid for",
-            "rateFeesArrival": "Rate, fees and arrival",
             "detailsComeNext": "Bank details come next. They work for 30 minutes.",
             "orderCheckingTitle": "Checking the order",
             "orderCheckingDescription": "We're checking whether a transfer arrived.",
@@ -2627,7 +2632,9 @@
             "reviewing": "Our payment partner is checking your verification.",
             "verifyCta": "Verify identity",
             "title": "Set up Pix",
-            "notAvailable": "Pix could not be set up. Contact support."
+            "notAvailable": "Pix could not be set up. Contact support.",
+            "slowTitle": "This is taking longer than usual",
+            "slowDescription": "Our payment partner has not answered yet. Try again, or message support if it keeps happening."
         },
         "deposit": {
             "startNew": "Start a new deposit",
@@ -4445,7 +4452,8 @@
         "amountInput": {
             "balance": "Balance:",
             "useFullBalance": "Use full balance: {balance}",
-            "switchCurrency": "Switch currency"
+            "switchCurrency": "Switch currency",
+            "otherCurrency": "This amount is in {currency}, not {sign}. Type it in {currency}."
         },
         "tokenSelector": {
             "selectAToken": "Select a token",

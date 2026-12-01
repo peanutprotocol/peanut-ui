@@ -50,4 +50,17 @@ describe('PaymentDetailsCard', () => {
         expect(screen.queryByText(en.withdraw.confirm.youPay)).toBeNull()
         expect(screen.queryByText(en.provider.label.provider)).toBeNull()
     })
+
+    // blind QA, release 171 (lucia 52): the QR form had no fee row, so the fee read as hidden until after Pay
+    it('says "No fee" where the flow knows there is none, and the fee itself where there is one', () => {
+        const { rerender } = renderWithIntl(
+            <PaymentDetailsCard rate={{ price: 5.5, code: 'BRL' }} noFee providerId={null} />
+        )
+        expect(screen.getByText(en.withdraw.bank.fee)).toBeInTheDocument()
+        expect(screen.getByText(en.qrPay.info.noFee)).toBeInTheDocument()
+
+        rerender(<PaymentDetailsCard rate={{ price: 5.5, code: 'BRL' }} providerFee="R$0.75" noFee providerId={null} />)
+        expect(screen.getByText('R$0.75')).toBeInTheDocument()
+        expect(screen.queryByText(en.qrPay.info.noFee)).toBeNull()
+    })
 })

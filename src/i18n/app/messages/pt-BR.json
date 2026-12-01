@@ -69,7 +69,12 @@
         },
         "exchangeRate": "Taxa de câmbio",
         "slideToProceed": "Deslize e continue",
-        "userAvatarAlt": "Avatar de {username}"
+        "userAvatarAlt": "Avatar de {username}",
+        "pageNotFound": {
+            "title": "Hmm, não encontramos esta página.",
+            "body": "Se fomos nós que te mandamos aqui, <support>avise o suporte</support> para a gente corrigir.",
+            "home": "Ir para o início"
+        }
     },
     "navigation": {
         "home": "Início",
@@ -1765,7 +1770,8 @@
         "info": {
             "exchangeRate": "Taxa de câmbio",
             "saveVsCard": "Economia vs. cartão",
-            "saveVsCardTooltipArs": "Com o Peanut, seu pagamento é processado pelo Mercado Pago à taxa de câmbio atual de mercado. Cartões estrangeiros podem usar a taxa oficial e acrescentar cerca de 3% em tarifas do emissor."
+            "saveVsCardTooltipArs": "Com o Peanut, seu pagamento é processado pelo Mercado Pago à taxa de câmbio atual de mercado. Cartões estrangeiros podem usar a taxa oficial e acrescentar cerca de 3% em tarifas do emissor.",
+            "noFee": "Sem taxa extra"
         },
         "success": {
             "youPaid": "Pago para {merchant}",
@@ -2305,7 +2311,6 @@
             "supportOrderPrefill": "O pedido de depósito em pesos {orderId} terminou. Posso ter enviado dinheiro.",
             "sendTo": "Enviar para",
             "validFor": "Válido por",
-            "rateFeesArrival": "Câmbio, taxas e prazo",
             "detailsComeNext": "Os dados bancários vêm em seguida. Valem por 30 minutos.",
             "orderCheckingTitle": "Verificando o pedido",
             "orderCheckingDescription": "Estamos verificando se chegou uma transferência.",
@@ -2627,7 +2632,9 @@
             "reviewing": "Nosso parceiro de pagamentos está conferindo a sua verificação.",
             "verifyCta": "Verificar identidade",
             "title": "Configurar o Pix",
-            "notAvailable": "Não foi possível configurar o Pix. Fale com o suporte."
+            "notAvailable": "Não foi possível configurar o Pix. Fale com o suporte.",
+            "slowTitle": "Está demorando mais que o normal",
+            "slowDescription": "Nosso parceiro de pagamentos ainda não respondeu. Tente de novo ou fale com o suporte se continuar."
         },
         "deposit": {
             "startNew": "Iniciar um novo depósito",
@@ -4445,7 +4452,8 @@
         "amountInput": {
             "balance": "Saldo:",
             "useFullBalance": "Usar saldo total: {balance}",
-            "switchCurrency": "Trocar moeda"
+            "switchCurrency": "Trocar moeda",
+            "otherCurrency": "Este valor está em {currency}, não em {sign}. Digite em {currency}."
         },
         "tokenSelector": {
             "selectAToken": "Escolha um token",

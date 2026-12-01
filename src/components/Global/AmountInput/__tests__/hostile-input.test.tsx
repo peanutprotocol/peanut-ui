@@ -8,9 +8,9 @@ import AmountInput from '..'
 // so every case asserts that string, not just what the field shows.
 // The parser is formatTokenAmount(value, decimals, true) in utils/general.utils.
 
-function renderField(decimals = 2) {
+function renderField(decimals = 2, symbol = '$') {
     const primary = jest.fn()
-    renderWithIntl(<AmountInput primaryDenomination={{ symbol: '$', price: 1, decimals }} setPrimaryAmount={primary} />)
+    renderWithIntl(<AmountInput primaryDenomination={{ symbol, price: 1, decimals }} setPrimaryAmount={primary} />)
     const input = screen.getByRole('textbox') as HTMLInputElement
     const type = (value: string) => fireEvent.change(input, { target: { value } })
     const sent = () => primary.mock.calls.at(-1)?.[0] as string | undefined
@@ -85,15 +85,39 @@ describe('AmountInput with hostile values', () => {
     // groups used to be rejected and wiped the field, so a value copied from a
     // pt-BR/es-AR bank app never pasted (TASK-23499)
     it.each([
-        ['1.000,50', '1000.50'],
-        ['R$ 1.234,56', '1234.56'],
-        ['$ 12', '12'],
-        ['$12', '12'],
-        ['1 234,56', '1234.56'],
-    ])('pasted %j sends %j', (value, expected) => {
-        const { type, sent } = renderField()
+        ['1.000,50', '1000.50', '$'],
+        ['R$ 1.234,56', '1234.56', 'R$'],
+        ['$ 12', '12', '$'],
+        ['$12', '12', '$'],
+        ['1 234,56', '1234.56', '$'],
+    ])('pasted %j sends %j', (value, expected, symbol) => {
+        const { type, sent } = renderField(2, symbol)
         type(value)
         expect(sent()).toBe(expected)
+    })
+
+    // blind QA, Release 171: "€25" in a dollar field silently became $25
+    it.each([
+        ['€25', '$', 'USD'],
+        ['25 €', '$', 'USD'],
+        ['R$ 1.234,56', '$', 'USD'],
+        ['$25', '€', 'EUR'],
+    ])('refuses %j in a %j field and says the field holds %s', (value, symbol, currency) => {
+        const { input, type, sent } = renderField(2, symbol)
+        type('12')
+        type(value)
+        // the 12 it was meant to replace goes too, so Send or Enter cannot go on with it (Chip on ui#4446)
+        expect(input.value).toBe('')
+        expect(sent()).toBe('')
+        const error = screen.getByTestId('amount-input-other-currency')
+        expect(error).toHaveTextContent(`This amount is in ${currency}`)
+        expect(input).toHaveAttribute('aria-invalid', 'true')
+        expect(input.getAttribute('aria-describedby')).toBe(error.id)
+
+        type('13')
+        expect(screen.queryByTestId('amount-input-other-currency')).toBeNull()
+        expect(input).not.toHaveAttribute('aria-invalid')
+        expect(sent()).toBe('13')
     })
 
     it('a stray letter keeps the amount already typed', () => {
@@ -123,12 +147,25 @@ describe('AmountInput with hostile values', () => {
     // one separator before exactly 3 digits is a thousand in es/pt and a decimal
     // in en. a wrong guess is a 1000x amount, so the field refuses it and keeps
     // what it held (TASK-23499, decision C)
-    it.each(['125.000', '1,000', '$1,000', 'R$ 1.000'])('pasted %j is refused, never guessed', (value) => {
-        const { input, type, sent } = renderField()
+    it.each([
+        ['125.000', '$'],
+        ['1,000', '$'],
+        ['$1,000', '$'],
+    ])('pasted %j is refused, never guessed', (value, symbol) => {
+        const { input, type, sent } = renderField(2, symbol)
         type('12')
         type(value)
         expect(input.value).toBe('12')
         expect(sent()).toBe('12')
+    })
+
+    // a real field reads its own currency's notation, so "R$ 1.000" is one thousand reais, not a guess (ui#4441)
+    it('pasted "R$ 1.000" in a real field is one thousand reais', () => {
+        const { input, type, sent } = renderField(2, 'R$')
+        type('12')
+        type('R$ 1.000')
+        expect(input.value).toBe('1.000')
+        expect(sent()).toBe('1000')
     })
 
     it.each([
