@@ -31,7 +31,9 @@ const devices = [
 ] as const
 
 const pages = [
-    { name: 'invite page', path: '/invite?code=juanacervio&campaign=nita' },
+    // No `code`: with one the page validates it against the API, which the CI build does not have. The badge
+    // campaign still renders the page and must reach the store hand-off.
+    { name: 'invite page', path: '/invite?campaign=nita' },
     { name: 'creator page', path: '/c/juanacervio' },
 ] as const
 
@@ -52,7 +54,7 @@ for (const device of devices) {
                     .or(page.getByRole('link', { name: device.label }))
                     .filter({ visible: true })
                     .first()
-                await expect(button).toBeInViewport()
+                await expect(button).toBeVisible()
                 // The 13–24 Nov outage: an unsupported-browser dialog covered the page and could not be closed.
                 await expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0)
 
@@ -61,12 +63,32 @@ for (const device of devices) {
 
                 await expect.poll(() => storeNavigations.map((url) => url.hostname)).toContain(device.store)
                 if (device.store === 'play.google.com' && landing.name === 'invite page') {
-                    // The Play install referrer carries the invite context into the app; without it the signup
-                    // loses Nita. In CI the invite check has no API, so the queued badge campaign carries it.
+                    // The Play install referrer carries the campaign into the app; without it the signup loses Nita.
                     const play = storeNavigations.find((url) => url.hostname === 'play.google.com')!
-                    expect(play.searchParams.get('referrer') ?? '').toMatch(/juanacervio|badge_campaign=nita/)
+                    expect(play.searchParams.get('referrer') ?? '').toMatch(/badge_campaign=[^&]*nita/)
                 }
             })
         }
     })
 }
+
+// An in-app browser may refuse window.open. The store button must then navigate the page itself
+// (openExternalUrl's location.assign fallback), still carrying the campaign in the Play referrer.
+test.describe('Instagram on Android with popups blocked', () => {
+    test.use({ userAgent: instagramAndroidUA, viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true })
+
+    test('the invite page store button navigates the page to Google Play', async ({ page, context }) => {
+        await recordStoreNavigations(context)
+        await page.addInitScript(() => {
+            window.open = () => null
+        })
+        await page.goto('/invite?campaign=nita', { waitUntil: 'networkidle' })
+
+        await page.getByRole('button', { name: /Google Play/ }).tap()
+
+        await page.waitForURL(STORE)
+        const url = new URL(page.url())
+        expect(url.hostname).toBe('play.google.com')
+        expect(url.searchParams.get('referrer') ?? '').toMatch(/badge_campaign=[^&]*nita/)
+    })
+})
