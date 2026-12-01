@@ -12,17 +12,23 @@ import { BASE_URL } from '@/constants/general.consts'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { useAuth } from '@/context/authContext'
 import { useModalsContextOptional } from '@/context/ModalsContext'
+import { useAttentionOptional } from '@/features/attention/AttentionProvider'
 import { useFeatureFlags } from '@/hooks/useFeatureFlag'
-import { useIdentityVerification } from '@/hooks/useIdentityVerification'
-import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import { useWallet } from '@/hooks/wallet/useWallet'
+import type { FirstPaymentRoute } from '@/utils/activation-step.utils'
 import { getPlatform } from '@/utils/capacitor'
 import { useAnyAppOverlayOpen } from '@/utils/overlay-visibility'
 import { redactSupportText } from '@/utils/support-context'
 import { decideStuckIntervention } from '../decideIntervention'
-import { readStuckMemory, recordSurfaceActionCooldown, recordSurfaceDismissal } from '../memory'
+import {
+    readStuckMemory,
+    recordSurfaceActionCooldown,
+    recordSurfaceDismissal,
+    recordSurfaceIgnoredCooldown,
+} from '../memory'
 import {
     canonicalStuckRoute,
+    isArsDepositPath,
     isStuckExcludedPath,
     journeyForPath,
     parseDemoSurface,
@@ -58,11 +64,11 @@ interface StuckBuddyCoreProps {
     variant: 'app' | 'setup'
     balanceUsd: number | null
     hasSpent: boolean
-    canUseQrPay: boolean
-    canUseCard: boolean
+    firstPaymentRoute: FirstPaymentRoute | null
+    cardHeld: boolean
 }
 
-function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard }: StuckBuddyCoreProps) {
+function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, cardHeld }: StuckBuddyCoreProps) {
     const pathname = usePathname() || ''
     const [urlParams] = useQueryStates({
         country: parseAsString,
@@ -412,6 +418,19 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
         })
     }, [decision, userId])
 
+    const handleIgnored = useCallback(() => {
+        if (!decision.show || decision.mode !== 'stuck') return
+        setDismissedThisVisit(true)
+        if (!decision.isDemo) {
+            clearActiveImpression()
+            setMemory(recordSurfaceIgnoredCooldown(userId, decision.surface))
+        }
+        posthog.capture(ANALYTICS_EVENTS.STUCK_BUDDY_IGNORED, {
+            surface: decision.surface,
+            reason: decision.reason,
+        })
+    }, [decision, userId])
+
     const handleSubmitBugReport = useCallback(
         (category: BugReportCategory, categoryLabel: string, rawNote: string) => {
             const safeNote = rawNote ? redactSupportText(rawNote) : ''
@@ -509,19 +528,21 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
                         onAction={handleBuddyAction}
                         onDismiss={handleDismiss}
                         onAutoLeave={handleAutoLeave}
+                        onIgnored={handleIgnored}
                     />
                 )}
             </AnimatePresence>
 
             <AddMoneyHelpDrawer
                 open={drawerSurface === 'add_money'}
+                isArsCorridor={isArsDepositPath(effectiveRoute)}
                 onClose={() => setDrawerSurface(null)}
                 onContactSupport={handleContactSupport}
             />
             <HomeFundedDrawer
                 open={drawerSurface === 'home_funded'}
-                canUseQrPay={canUseQrPay}
-                canUseCard={canUseCard}
+                firstPaymentRoute={firstPaymentRoute}
+                cardHeld={cardHeld}
                 onClose={() => setDrawerSurface(null)}
                 onOpenQrScanner={() => modals?.setIsQRScannerOpen(true)}
                 onNavigate={(href) => router.push(href)}
@@ -540,26 +561,25 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
 export function StuckBuddyHost() {
     const { user } = useAuth()
     const { balance } = useWallet()
-    const restrictions = useResidenceRestrictions()
-    const { isRegionRestricted } = useIdentityVerification()
+    // The journey state carries the server's onboarding answer once it loads (the Home checklist's source).
+    const onboarding = useAttentionOptional()?.state.onboarding ?? null
     const balanceUsd = balance !== undefined ? Number(balance) / 10 ** PEANUT_WALLET_TOKEN_DECIMALS : null
     const hasSpent = Boolean(user?.user?.isActivated)
-    // Pix QR spending is available to Brazil residents (Avenia) and eligible non-residents (Manteca); gate only on region restriction.
-    const canUseQrPay = !isRegionRestricted
-    const canUseCard = !restrictions.card
 
     return (
         <StuckBuddyCore
             variant="app"
             balanceUsd={balanceUsd}
             hasSpent={hasSpent}
-            canUseQrPay={canUseQrPay}
-            canUseCard={canUseCard}
+            firstPaymentRoute={onboarding?.firstPaymentRoute ?? null}
+            cardHeld={Boolean(onboarding?.cardHeld)}
         />
     )
 }
 
 /** Mounted inside `(setup)/layout.tsx` for unauthenticated setup flows (no wallet queries). */
 export function SetupStuckBuddyHost() {
-    return <StuckBuddyCore variant="setup" balanceUsd={null} hasSpent={false} canUseQrPay={false} canUseCard={false} />
+    return (
+        <StuckBuddyCore variant="setup" balanceUsd={null} hasSpent={false} firstPaymentRoute={null} cardHeld={false} />
+    )
 }

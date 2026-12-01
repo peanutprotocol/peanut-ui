@@ -3,12 +3,15 @@
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import type { FirstPaymentRoute } from '@/utils/activation-step.utils'
 import { StuckDrawerShell } from './StuckDrawerShell'
 
 interface HomeFundedDrawerProps {
     open: boolean
-    canUseQrPay: boolean
-    canUseCard: boolean
+    /** The server's first-payment route, the same answer the Home checklist's "First payment" row uses. */
+    firstPaymentRoute: FirstPaymentRoute | null
+    /** A card is issued or applied for: the card button says "pay with", not "get". */
+    cardHeld: boolean
     onClose: () => void
     onOpenQrScanner: () => void
     onNavigate: (href: string) => void
@@ -21,8 +24,8 @@ type HomeFundedAction =
 
 export function HomeFundedDrawer({
     open,
-    canUseQrPay,
-    canUseCard,
+    firstPaymentRoute,
+    cardHeld,
     onClose,
     onOpenQrScanner,
     onNavigate,
@@ -30,18 +33,29 @@ export function HomeFundedDrawer({
 }: HomeFundedDrawerProps) {
     const t = useTranslations('stuckBuddy')
 
-    const primaryAction: HomeFundedAction = canUseQrPay
-        ? { kind: 'qr', label: t('drawers.homeFunded.qrCta'), testId: 'stuck-drawer-qr' }
-        : canUseCard
-          ? { kind: 'route', href: '/card', label: t('drawers.homeFunded.cardCta'), testId: 'stuck-drawer-card' }
-          : { kind: 'route', href: '/send', label: t('drawers.homeFunded.sendCta'), testId: 'stuck-drawer-send' }
-
-    const secondaryAction: HomeFundedAction | null =
-        canUseQrPay && canUseCard
-            ? { kind: 'route', href: '/card', label: t('drawers.homeFunded.cardCta'), testId: 'stuck-drawer-card' }
-            : primaryAction.kind !== 'route' || primaryAction.href !== '/send'
-              ? { kind: 'route', href: '/send', label: t('drawers.homeFunded.sendCta'), testId: 'stuck-drawer-send' }
-              : null
+    const qr: HomeFundedAction = { kind: 'qr', label: t('drawers.homeFunded.qrCta'), testId: 'stuck-drawer-qr' }
+    const card: HomeFundedAction = {
+        kind: 'route',
+        href: '/card',
+        label: t(cardHeld ? 'drawers.homeFunded.cardHeldCta' : 'drawers.homeFunded.cardCta'),
+        testId: 'stuck-drawer-card',
+    }
+    const send: HomeFundedAction = {
+        kind: 'route',
+        href: '/send',
+        label: t('drawers.homeFunded.sendCta'),
+        testId: 'stuck-drawer-send',
+    }
+    // Same order as the Home checklist: the card first where it is open, QR where it is the way to pay,
+    // and Send when neither is known to work (route none, or still loading).
+    const [primaryAction, secondaryAction]: [HomeFundedAction, HomeFundedAction | null] =
+        firstPaymentRoute === 'card_qr'
+            ? [card, qr]
+            : firstPaymentRoute === 'card'
+              ? [card, send]
+              : firstPaymentRoute === 'qr'
+                ? [qr, send]
+                : [send, null]
 
     const runAction = (action: HomeFundedAction) => {
         onClose()

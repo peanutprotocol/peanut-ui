@@ -102,6 +102,7 @@ import type { ProviderId } from '@/types/provider.types'
 import { usePixPayment, type PixPayOutcome } from './usePixPayment'
 import { pixPaidPerk, type PaidReward } from './paidReward'
 import { useQrPayRoute } from './useQrPayRoute'
+import { setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
 
 const MAX_QR_PAYMENT_AMOUNT = '2000'
 const MIN_QR_PAYMENT_AMOUNT = '0.1'
@@ -794,6 +795,12 @@ export function useQrPayFlowController(
             setLoadingState('Idle')
         }
     }, [isSuccess, errorMessage, setLoadingState])
+
+    // The Peanut helper must not appear while this scan loads, signs or pays.
+    useEffect(() => {
+        setStuckFlowBusy(isLoading, 'qr-pay')
+    }, [isLoading])
+    useEffect(() => () => setStuckFlowBusy(false, 'qr-pay'), [])
 
     // Reopening the app onto a past QR URL (last merchant, expired lock) is stale —
     // after a real absence, drop the user on home so they can start fresh.
