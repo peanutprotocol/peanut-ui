@@ -243,3 +243,53 @@ it('switching intent mid-recovery cancels the stale recovery without touching th
     act(() => result.current.release())
     unmount()
 })
+
+it('an earlier intent calling begin() after switching intents cannot clear the new intent post-send guard', () => {
+    const { result, rerender, unmount } = renderHookWithIntl(
+        ({ intent }: { intent: string | null }) =>
+            usePendingChargeSend({
+                intent,
+                walletAddress: WALLET,
+                readOrder,
+                recordPayment,
+                canResume: true,
+                ...setters,
+            }),
+        { initialProps: { intent: 'withdraw:dest-a' as string | null } }
+    )
+
+    // Intent A claims and awaits charge creation (capturing its begin/clear closures)
+    const beginA = result.current.begin
+    const clearA = result.current.clear
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+    })
+
+    // User switches to intent B, claims, begins, broadcasts a userOpHash fallback, and marks post-send
+    rerender({ intent: 'withdraw:dest-b' })
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+        result.current.begin('order-b')
+        result.current.onBroadcast({ via: 'wallet', userOp: OP })
+        result.current.markPostSend()
+    })
+    expect(result.current.mayHaveSent(new Error('recordPayment 500'))).toBe(true)
+
+    // Intent A's earlier createCharge now resolves and invokes its captured begin() (and later clear())
+    act(() => {
+        beginA('order-a')
+    })
+
+    // Intent B's post-send guard, claim, and active chargeId must stay intact
+    expect(result.current.mayHaveSent(new Error('recordPayment 500'))).toBe(true)
+    expect(result.current.claim()).toBe(false)
+
+    act(() => {
+        clearA()
+    })
+    expect(result.current.mayHaveSent(new Error('recordPayment 500'))).toBe(true)
+    expect(result.current.claim()).toBe(false)
+
+    act(() => result.current.clear())
+    unmount()
+})
