@@ -36,6 +36,7 @@ export const PartnersScreen = () => {
             <NavHeader title={t('title')} onPrev={onBack} />
             <div className="flex flex-col gap-3">
                 <p className="text-body-m text-foreground-primary">{t('lead')}</p>
+                <p className="text-body-s text-foreground-secondary">{t('onchain')}</p>
                 <PeanutRoleAccordion />
             </div>
             {active.length > 0 && (
