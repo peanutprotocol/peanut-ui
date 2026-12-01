@@ -2,6 +2,7 @@ import posthog from 'posthog-js'
 import { boundedPixQrHost, type PixQrHost } from '@/utils/pix-qr-host'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { emitStuckSignal } from '@/features/stuck-detector/signalTap'
+import { API_ERROR_CODES } from '@/services/api-error'
 import type { ProviderCode } from '@/types/capabilities'
 
 /**
@@ -110,11 +111,15 @@ export function createQrPaymentAttemptTelemetry(context: {
     let finished = false
     // Known from `strategy_ready` on; every later stage carries it.
     let strategy: QrPaymentStageStrategy | undefined
+    // A refused open whose payment already exists is read next, not failed: its outcome is still unknown.
+    let paymentAlreadyOpen = false
 
     const stage: QrPaymentAttemptTelemetry['stage'] = (name, detail) => {
         // One terminal event per attempt, whichever path reaches it first.
         if (finished) return
         if (name === 'attempt_finished') finished = true
+        if (name === 'lock_ready' && detail?.failureCode === API_ERROR_CODES.PIX_PAYMENT_EXISTS)
+            paymentAlreadyOpen = true
         try {
             const elapsed = Math.max(lastElapsed, Math.round(monotonicNow() - startedAt))
             lastElapsed = elapsed
@@ -138,7 +143,7 @@ export function createQrPaymentAttemptTelemetry(context: {
         }
         // QR failures are a stage outcome, not a `*_failed` event, so the Peanut helper hears them here.
         // Direct, not through PostHog's before_send, so it also works with capture off.
-        if (name === 'attempt_finished' && detail?.outcome === 'failed') {
+        if (name === 'attempt_finished' && detail?.outcome === 'failed' && !paymentAlreadyOpen) {
             emitStuckSignal('moneyFailed', QR_PAYMENT_FAILED_SIGNAL)
         }
     }

@@ -147,6 +147,19 @@ describe('QR attempt outcome reaches the Peanut helper', () => {
         expect(getStuckRuntimeSnapshot().flags.moneyFailed).toBe(false)
     })
 
+    // Chip on #4429: PIX_PAYMENT_EXISTS ends this attempt "failed", then the existing payment is read.
+    it('does not signal a refused open whose payment already exists: that payment is read next', () => {
+        const attempt = createQrPaymentAttemptTelemetry({ qrType: 'PIX', pixQrHost: 'basspago' })
+        attempt.stage('lock_ready', { outcome: 'failed', failureCode: 'PIX_PAYMENT_EXISTS' })
+        attempt.stage('attempt_finished', { outcome: 'failed' })
+        expect(getStuckRuntimeSnapshot().flags.moneyFailed).toBe(false)
+
+        const refused = createQrPaymentAttemptTelemetry({ qrType: 'PIX', pixQrHost: 'basspago' })
+        refused.stage('lock_ready', { outcome: 'failed', failureCode: 'PIX_QUOTE_EXPIRED' })
+        refused.stage('attempt_finished', { outcome: 'failed' })
+        expect(getStuckRuntimeSnapshot().flags.moneyFailed).toBe(true)
+    })
+
     it('still signals when the analytics client throws', () => {
         mockCapture.mockImplementation(() => {
             throw new Error('posthog down')
