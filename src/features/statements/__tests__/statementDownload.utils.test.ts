@@ -216,8 +216,15 @@ describe('statement downloads', () => {
             message: 'EXPORT_UNVERIFIED',
             refusal: 'balance-mismatch',
         })
-        request.mockResolvedValueOnce({ status: 429, data: btoa('{}'), headers: {} })
+        request.mockResolvedValueOnce({ status: 429, data: btoa(JSON.stringify({ code: 'EXPORT_BUSY' })), headers: {} })
         await expect(prepareStatement({ format: 'pdf', locale: 'en' })).rejects.toThrow('EXPORT_BUSY')
+        // the route's IP rate limit is a 429 too, with no export code: not a busy export
+        request.mockResolvedValueOnce({
+            status: 429,
+            data: btoa(JSON.stringify({ statusCode: 429, error: 'Too Many Requests' })),
+            headers: {},
+        })
+        await expect(prepareStatement({ format: 'pdf', locale: 'en' })).rejects.toThrow('EXPORT_FAILED')
     })
 
     it('fetches native XLSX as a binary with owner auth', async () => {
@@ -456,6 +463,27 @@ describe('a busy export', () => {
         await expect(prepareStatementWithBusyRetry(request, new AbortController().signal)).rejects.toThrow(code)
         await jest.advanceTimersByTimeAsync(60_000)
         expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('retries a busy export in the app, and not the rate limit', async () => {
+        native.mockReturnValue(true)
+        const request429 = (body: unknown) => ({ status: 429, data: btoa(JSON.stringify(body)), headers: {} })
+        const nativeRequest = CapacitorHttp.request as jest.Mock
+        nativeRequest
+            .mockResolvedValueOnce(request429({ code: 'EXPORT_BUSY' }))
+            .mockResolvedValueOnce({ status: 200, data: btoa('%PDF'), headers: { 'content-type': 'application/pdf' } })
+        const pending = prepareStatementWithBusyRetry(request, new AbortController().signal)
+        await jest.advanceTimersByTimeAsync(2_000)
+        expect((await pending).blob.type).toBe('application/pdf')
+        expect(nativeRequest).toHaveBeenCalledTimes(2)
+
+        nativeRequest.mockClear()
+        nativeRequest.mockResolvedValue(request429({ statusCode: 429, error: 'Too Many Requests' }))
+        await expect(prepareStatementWithBusyRetry(request, new AbortController().signal)).rejects.toThrow(
+            'EXPORT_FAILED'
+        )
+        await jest.advanceTimersByTimeAsync(60_000)
+        expect(nativeRequest).toHaveBeenCalledTimes(1)
     })
 
     it('stops trying when the user leaves', async () => {

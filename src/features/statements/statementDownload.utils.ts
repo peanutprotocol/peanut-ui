@@ -104,15 +104,16 @@ export async function prepareStatement(options: StatementRequest): Promise<State
             } catch {
                 body = null
             }
-            const { refusal } = refusalFrom(body)
+            // the body's code first, as on the web: a 429 is also the route's
+            // IP rate limit, which is not a busy export and must not be retried
+            const { code, refusal } = refusalFrom(body)
             throw new StatementDownloadError(
-                response.status === 413
-                    ? 'EXPORT_TOO_LARGE'
-                    : response.status === 409
-                      ? 'EXPORT_UNVERIFIED'
-                      : response.status === 429
-                        ? 'EXPORT_BUSY'
-                        : 'EXPORT_FAILED',
+                code ??
+                    (response.status === 413
+                        ? 'EXPORT_TOO_LARGE'
+                        : response.status === 409
+                          ? 'EXPORT_UNVERIFIED'
+                          : 'EXPORT_FAILED'),
                 refusal
             )
         }
