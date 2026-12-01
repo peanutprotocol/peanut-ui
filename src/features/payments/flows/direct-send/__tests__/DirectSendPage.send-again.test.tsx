@@ -1,6 +1,7 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
+import { AuthContext } from '@/context/authContext'
 import type { Address } from 'viem'
 import { useDirectSendFlowContext, type DirectSendRecipient } from '../DirectSendFlowContext'
 import { clearRepeatDraft, offerRepeatDraft, peekRepeatDraft } from '@/features/payments/shared/repeat-draft'
@@ -9,9 +10,17 @@ import { clearRepeatDraft, offerRepeatDraft, peekRepeatDraft } from '@/features/
 // it only has to show what the flow context was seeded with
 jest.mock('../views/SendInputView', () => ({
     SendInputView: () => {
-        const { amount, usdAmount, attachment } = useDirectSendFlowContext()
+        const { amount, usdAmount, attachment, setAmount, setAttachment } = useDirectSendFlowContext()
         return (
             <div>
+                <button
+                    onClick={() => {
+                        setAmount('25')
+                        setAttachment({ message: 'Dinner' })
+                    }}
+                >
+                    edit
+                </button>
                 <span data-testid="amount">{amount}</span>
                 <span data-testid="usd-amount">{usdAmount}</span>
                 <span data-testid="message">{attachment.message ?? ''}</span>
@@ -29,7 +38,11 @@ const recipient = {
 } as DirectSendRecipient
 
 describe('DirectSendPage with a Send again draft (TASK-25462)', () => {
-    beforeEach(() => clearRepeatDraft())
+    beforeEach(() => {
+        clearRepeatDraft()
+        // the unsent draft for a person lives in session storage (sendDraft.ts); each case starts with none
+        window.sessionStorage.clear()
+    })
 
     test('seeds the amount and note for the same recipient, then forgets the draft', () => {
         offerRepeatDraft({ to: 'user', username: 'Hugo', amount: '20.5', message: 'Lunch' })
@@ -69,5 +82,44 @@ describe('DirectSendPage with a Send again draft (TASK-25462)', () => {
 
         expect(screen.getByTestId('amount')).toHaveTextContent('7')
         expect(screen.getByTestId('usd-amount')).toHaveTextContent('7')
+    })
+})
+
+// blind QA, Release 171: Back from Send with the Add sheet open lost the amount and the comment
+// drafts belong to a signed-in account (sendDraft.ts)
+const signedIn = { isFetchingUser: false, user: { user: { userId: 'u1' } } } as unknown as React.ContextType<
+    typeof AuthContext
+>
+const SignedIn = ({ children }: { children: React.ReactNode }) => {
+    const Nuqs = withNuqsTestingAdapter()
+    return (
+        <Nuqs>
+            <AuthContext.Provider value={signedIn}>{children}</AuthContext.Provider>
+        </Nuqs>
+    )
+}
+
+describe('DirectSendPage with an unsent draft', () => {
+    beforeEach(() => {
+        clearRepeatDraft()
+        window.sessionStorage.clear()
+    })
+
+    test('brings back the amount and comment typed for the same person, and only for them', () => {
+        const first = render(<DirectSendPage recipient={recipient} />, { wrapper: SignedIn })
+        act(() => screen.getByText('edit').click())
+        first.unmount()
+
+        // back to the contact list, then the same person again: a fresh page with no amount in its URL
+        const again = render(<DirectSendPage recipient={recipient} />, { wrapper: SignedIn })
+        expect(screen.getByTestId('amount')).toHaveTextContent('25')
+        expect(screen.getByTestId('message')).toHaveTextContent('Dinner')
+        // the comment is free text: it never goes into the URL
+        expect(window.location.search).not.toContain('Dinner')
+        again.unmount()
+
+        render(<DirectSendPage recipient={{ ...recipient, username: 'konrad' }} />, { wrapper: SignedIn })
+        expect(screen.getByTestId('amount')).toBeEmptyDOMElement()
+        expect(screen.getByTestId('message')).toBeEmptyDOMElement()
     })
 })

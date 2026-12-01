@@ -598,11 +598,14 @@ export function formatDate(date: Date | null | undefined): string {
 export const formatIban = (iban: string) => {
     // if the first two chars of the iban are not letters, return the iban as is (it's not an iban, us account number probably)
     if (!/[a-zA-Z]{2}/.test(iban.substring(0, 2))) return iban
-    return iban
-        .toUpperCase()
+    // Bridge may send the IBAN already grouped: regrouping it with its spaces gave "LU89 408 0 00 00 4" (blind QA, Release 171)
+    return compactIban(iban)
         .replace(/(.{4})/g, '$1 ')
         .trim()
 }
+
+/** The IBAN as a bank form takes it: uppercase, no spaces. */
+export const compactIban = (iban: string) => iban.replace(/\s+/g, '').toUpperCase()
 
 /**
  * Sync: names the wallet chain at once and any other chain once viem's

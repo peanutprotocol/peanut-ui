@@ -121,6 +121,8 @@ function inputFor(st: State, arm: 'control' | 'treatment'): CheckpointPayloadInp
         sessionWhimsyShown: nudged,
         hasOverlayOpen: overlay,
         isKeyboardOpen: false,
+        isCopying: false,
+        coversContent: false,
         isFlowBusy: false,
         passkeyStepState: st.passkeyStepState,
         localVerifyAttempts: verify,

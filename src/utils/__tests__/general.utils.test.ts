@@ -1,6 +1,8 @@
 import {
     beginIntentionalLogout,
     otherCurrencyInAmountText,
+    compactIban,
+    formatIban,
     clearRedirectUrl,
     endIntentionalLogout,
     formatAmount,
@@ -912,5 +914,26 @@ describe('otherCurrencyInAmountText', () => {
         ['€25', 'some token'],
     ])('%j in a %j field passes', (text, field) => {
         expect(otherCurrencyInAmountText(text, field)).toBeNull()
+    })
+})
+
+describe('formatIban', () => {
+    it('groups a compact IBAN in fours', () => {
+        expect(formatIban('lu894080000041403511')).toBe('LU89 4080 0000 4140 3511')
+    })
+
+    it('regroups an IBAN that arrives already grouped, never splitting a group (blind QA, Release 171)', () => {
+        expect(formatIban('LU89 4080 0000 4140 3511')).toBe('LU89 4080 0000 4140 3511')
+        expect(formatIban('LU89  4080 0000\t4140 3511 ')).toBe('LU89 4080 0000 4140 3511')
+    })
+
+    it('leaves a non-IBAN account number as it is', () => {
+        expect(formatIban('123456789')).toBe('123456789')
+    })
+})
+
+describe('compactIban', () => {
+    it('gives the IBAN without spaces, uppercase', () => {
+        expect(compactIban('lu89 4080 0000 4140 3511')).toBe('LU894080000041403511')
     })
 })
