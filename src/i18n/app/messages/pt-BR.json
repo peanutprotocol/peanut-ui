@@ -1757,7 +1757,7 @@
                     "cta": "Enviar documento"
                 }
             },
-            "verifiedSetupDescription": "Sua identidade está verificada, mas os pagamentos com QR ainda não estão ativos na sua conta. Fale com o suporte e vamos verificar."
+            "verifiedSetupDescription": "Sua identidade está verificada, mas os pagamentos com QR ainda não estão ativos para você."
         },
         "info": {
             "exchangeRate": "Taxa de câmbio",

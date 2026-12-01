@@ -1,5 +1,6 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
+import { renderWithIntl } from '@/test-utils/intl'
 import { Button } from '../Button'
 
 // marker mock so tests can tell next/link anchors from plain <a>
@@ -53,7 +54,8 @@ describe('Button', () => {
     })
 
     test('loading hides children svg icons via class', () => {
-        render(
+        // the spinner's screen-reader label is translated
+        renderWithIntl(
             <Button loading>
                 <svg data-testid="child-icon" />
                 Sending

@@ -1757,7 +1757,7 @@
                     "cta": "Upload your ID"
                 }
             },
-            "verifiedSetupDescription": "Your ID is verified, but QR payments aren't set up on your account yet. Contact support and we'll look into it."
+            "verifiedSetupDescription": "Your ID is verified, but QR payments aren't set up for you yet."
         },
         "info": {
             "exchangeRate": "Exchange Rate",
