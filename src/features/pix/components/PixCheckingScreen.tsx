@@ -46,6 +46,7 @@ export function PixCheckingScreen({
                 {slow ? (
                     <EmptyState
                         icon="clock"
+                        iconColor="yellow"
                         title={t('pix.setup.slowTitle')}
                         description={t('pix.setup.slowDescription')}
                         cta={
