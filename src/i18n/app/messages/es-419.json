@@ -2627,7 +2627,9 @@
             "reviewing": "Nuestro socio de pagos está revisando tu verificación.",
             "verifyCta": "Verificar identidad",
             "title": "Configurar Pix",
-            "notAvailable": "No se pudo configurar Pix. Contacta a soporte."
+            "notAvailable": "No se pudo configurar Pix. Contacta a soporte.",
+            "slowTitle": "Está tardando más de lo normal",
+            "slowDescription": "Nuestro socio de pagos todavía no respondió. Intenta de nuevo o escribe a soporte si sigue pasando."
         },
         "deposit": {
             "startNew": "Iniciar un nuevo depósito",
