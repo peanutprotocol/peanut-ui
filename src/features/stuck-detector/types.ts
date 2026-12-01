@@ -64,6 +64,10 @@ export interface StuckDecisionInput {
     sessionWhimsyShown: boolean
     hasOverlayOpen: boolean
     isKeyboardOpen: boolean
+    /** A copy landed in the last `COPY_QUIET_MS`: the user is copying details and must see every row. */
+    isCopying: boolean
+    /** A control sits where the helper would stand; the helper never covers a control or an input. */
+    coversContent: boolean
     isFlowBusy: boolean
     passkeyStepState: PasskeyStepState
     localVerifyAttempts: number
@@ -90,6 +94,7 @@ export type StuckSuppressionReason =
     | 'no_surface'
     | 'overlay_open'
     | 'keyboard_open'
+    | 'copying'
     | 'flow_busy'
     | 'setup_error_open'
     | 'already_nudged_session'
@@ -97,6 +102,7 @@ export type StuckSuppressionReason =
     | 'cooldown_active'
     | 'below_threshold'
     | 'surface_off'
+    | 'covers_content'
 
 export type StuckTriggerReason =
     | 'demo_override'
