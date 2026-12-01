@@ -389,7 +389,8 @@
             "about": "About Peanut",
             "updateAvailable": "Update available",
             "paymentMethods": "Payment methods",
-            "notifications": "Notifications"
+            "notifications": "Notifications",
+            "partners": "Who handles the money"
         },
         "logOut": "Log out",
         "logOutAllDevices": "Log out on all devices",
@@ -5614,6 +5615,68 @@
             "idCheck": "ID check in review",
             "body": "This is taking longer than usual.",
             "messageUs": "Contact support"
+        }
+    },
+    "partners": {
+        "title": "Who handles the money",
+        "lead": "Peanut doesn't report your payments to tax authorities. It answers formal requests from authorities as the law requires.",
+        "selfCustody": "Only your passkey can move the money in your wallet.",
+        "partnersIntro": "Bank transfers, Pix, QR payments and the card go through a partner. Each partner processes only the payments that go through it, and can report those when its country's law requires it. Payments between Peanut users don't go through a partner.",
+        "activeHeading": "For this account",
+        "othersHeading": "Other partners",
+        "allHeading": "Partners",
+        "helpLink": "How Peanut works with partners",
+        "accounts": {
+            "heading": "Accounts",
+            "label": "{currency} account",
+            "banks": "Bridge opens these accounts at the banks shown."
+        },
+        "row": {
+            "mantecaAr": {
+                "title": "QR and pesos in Argentina",
+                "body": "Manteca, registered with the CNV.",
+                "detail": "Manteca processes only your QR payments and peso deposits and withdrawals in Argentina. It is registered with the CNV and can report those payments to the UIF, ARCA and the BCRA when the law requires it."
+            },
+            "mantecaBr": {
+                "title": "Pix for non-residents",
+                "body": "Processed by {brand}.",
+                "detail": "{brand} processes only these Pix payments, under its obligations in Brazil."
+            },
+            "aveniaBr": {
+                "title": "Pix in Brazil",
+                "body": "Processed by Avenia.",
+                "detail": "Avenia processes only your Pix payments in Brazil. It can report those payments to the Receita Federal, COAF and the Central Bank when the law requires it. Its Central Bank authorization is under review."
+            },
+            "bridgeUs": {
+                "title": "Bank transfers",
+                "body": "Bridge, a licensed US money transmitter.",
+                "detail": "Bridge processes only your bank transfers. It is a licensed US money transmitter and can report those transfers to the IRS when the law requires it."
+            },
+            "bridgeEea": {
+                "title": "Bank transfers",
+                "body": "Bridge, licensed by the CSSF in Luxembourg.",
+                "detail": "Bridge processes only your bank transfers. It is licensed by the CSSF in Luxembourg and can report those transfers to tax and government authorities when EU law requires it."
+            },
+            "bridgeRow": {
+                "title": "Bank transfers",
+                "body": "Processed by Bridge.",
+                "detail": "Bridge processes only your bank transfers. It is a British Virgin Islands company and can report those transfers to the IRS and other authorities when the law requires it."
+            },
+            "bridge": {
+                "title": "Bank transfers",
+                "body": "Processed by {brand}.",
+                "detail": "{brand} processes only your bank transfers, under its own legal obligations."
+            },
+            "thirdNational": {
+                "title": "Peanut Card",
+                "body": "Issued by Third National. {brand} manages the program and is not a bank.",
+                "detail": "The Peanut Card is issued by Third National, licensed in Puerto Rico, under license from Visa. {brand}, our card program partner, manages the program and is not a bank. They handle only your card payments, under their US obligations."
+            },
+            "rhino": {
+                "title": "Crypto across networks",
+                "body": "{brand}, Peanut's vendor. No account in your name.",
+                "detail": "{brand}, Peanut's vendor. No account in your name."
+            }
         }
     }
 }

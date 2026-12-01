@@ -25,6 +25,11 @@ interface ProviderSheetProps {
     children?: ReactNode
     /** the addition carries its own primary action: "Got it" is then the tertiary link under it (design.md) */
     dismissAsLink?: boolean
+    /** one visible line under the brand, in place of the screen-reader-only role (the partners screen) */
+    summary?: string
+    /** the opener cannot know whether the user has accepted this provider's terms (the partners screen
+     *  lists partners the user may never have used), so no relationship line shows */
+    hideRelationship?: boolean
 }
 
 /**
@@ -41,6 +46,8 @@ export const ProviderSheet = ({
     onDocumentClick,
     children,
     dismissAsLink,
+    summary,
+    hideRelationship,
 }: ProviderSheetProps) => {
     const t = useTranslations('provider')
     const tCommon = useTranslations('common')
@@ -86,15 +93,16 @@ export const ProviderSheet = ({
     ].filter((row) => !!row)
 
     // only for a provider whose own terms the user accepts; rhino's customer is peanut
-    const relationshipKey = !provider.userContract
-        ? null
-        : isCard
-          ? prospective
-              ? 'cardRelationshipProspective'
-              : 'cardRelationship'
-          : prospective
-            ? 'relationshipProspective'
-            : 'relationship'
+    const relationshipKey =
+        !provider.userContract || hideRelationship
+            ? null
+            : isCard
+              ? prospective
+                  ? 'cardRelationshipProspective'
+                  : 'cardRelationship'
+              : prospective
+                ? 'relationshipProspective'
+                : 'relationship'
 
     return (
         <Drawer
@@ -110,8 +118,14 @@ export const ProviderSheet = ({
                         <IconBubble icon="info" color="blue" />
                         <DrawerHeader className="w-full p-0 text-center sm:text-center">
                             <DrawerTitle>{brand}</DrawerTitle>
-                            {/* the role row says it; the title alone shows, as on the sheet design */}
-                            <DrawerDescription className="sr-only">{t(`role.${provider.role}`)}</DrawerDescription>
+                            {/* the role row says it; the title alone shows, as on the sheet design, unless a summary leads */}
+                            {summary ? (
+                                <DrawerDescription className="mt-1 text-body-s text-foreground-secondary">
+                                    {summary}
+                                </DrawerDescription>
+                            ) : (
+                                <DrawerDescription className="sr-only">{t(`role.${provider.role}`)}</DrawerDescription>
+                            )}
                         </DrawerHeader>
                     </div>
                     <div className="flex w-full flex-col gap-4 text-left">
