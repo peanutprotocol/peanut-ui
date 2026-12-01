@@ -17,6 +17,7 @@ import { isProviderVerified } from '@/features/kyc-features/providerVerified'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
+import { PARTNERS_HREF } from '@/features/partners/partners.routes'
 import STAR_STRAIGHT_ICON from '@/assets/icons/starStraight.svg'
 import Image from 'next/image'
 import { useQueryState } from 'nuqs'
@@ -131,6 +132,7 @@ export const Profile = () => {
                             href="/profile/exchange-rate"
                             iconClassName="size-4"
                         />
+                        <ProfileMenuItem icon="shield" label={t('menu.partners')} href={PARTNERS_HREF} />
                     </ListGroup>
 
                     <ListGroup>

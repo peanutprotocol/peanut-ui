@@ -389,7 +389,8 @@
             "about": "About Peanut",
             "updateAvailable": "Update available",
             "paymentMethods": "Payment methods",
-            "notifications": "Notifications"
+            "notifications": "Notifications",
+            "partners": "Who handles the money"
         },
         "logOut": "Log out",
         "logOutAllDevices": "Log out on all devices",
@@ -5614,6 +5615,58 @@
             "idCheck": "ID check in review",
             "body": "This is taking longer than usual.",
             "messageUs": "Message us and we'll chase it"
+        }
+    },
+    "partners": {
+        "title": "Who handles the money",
+        "peanut": {
+            "heading": "Peanut is self-custodial software",
+            "selfCustody": "Only your passkey can move the money in your wallet. Peanut cannot hold, move or freeze it.",
+            "noLicense": "Peanut holds no financial license. It is not a bank or a financial institution.",
+            "partners": "Partners process bank transfers, Pix, QR payments and the card, and report them under their own rules."
+        },
+        "activeHeading": "For this account",
+        "othersHeading": "Other partners",
+        "allHeading": "Partners",
+        "helpLink": "How Peanut works with partners",
+        "termsLink": "Terms of service",
+        "row": {
+            "mantecaAr": {
+                "title": "QR payments and pesos in Argentina",
+                "body": "{brand} · Registered with the CNV and the BCRA in Argentina"
+            },
+            "mantecaBr": {
+                "title": "Pix for non-residents of Brazil",
+                "body": "{brand} · Brazil"
+            },
+            "aveniaBr": {
+                "title": "Pix in Brazil",
+                "body": "{brand} · Authorization requested from Brazil's Central Bank, under review"
+            },
+            "bridgeUs": {
+                "title": "Bank transfers in USD, EUR and more",
+                "body": "{brand} · Licensed as a money transmitter in US states"
+            },
+            "bridgeEea": {
+                "title": "Bank transfers in USD, EUR and more",
+                "body": "{brand} · Licensed by the CSSF in Luxembourg"
+            },
+            "bridgeRow": {
+                "title": "Bank transfers in USD, EUR and more",
+                "body": "{brand} · Company in the British Virgin Islands"
+            },
+            "bridge": {
+                "title": "Bank transfers in USD, EUR and more",
+                "body": "{brand}"
+            },
+            "thirdNational": {
+                "title": "Peanut Card",
+                "body": "Issued by Third National, licensed in Puerto Rico. {brand} manages the program and is not a bank."
+            },
+            "rhino": {
+                "title": "Crypto across networks",
+                "body": "{brand} · Peanut's vendor. No account in your name."
+            }
         }
     }
 }

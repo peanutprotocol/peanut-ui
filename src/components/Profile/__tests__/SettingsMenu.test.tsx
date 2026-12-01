@@ -43,12 +43,12 @@ describe('Settings menu', () => {
     })
 
     // Release 171 QA: the last group of five split into settings and help
-    it('groups the rows 3 + 3 + 3 + 2', () => {
+    it('groups the rows 3 + 4 + 3 + 2', () => {
         renderWithIntl(<Profile />)
         const groupOf = (label: string) => screen.getByText(label).closest('.space-y-4 > div')
         const groups = [
             ['Invite friends to Peanut', 'Badges', 'Points'],
-            ['Verification', 'Statements', 'Exchange rates and fees'],
+            ['Verification', 'Statements', 'Exchange rates and fees', 'Who handles the money'],
             ['Language', 'Notifications', 'Backup'],
             ['Help center', 'About Peanut'],
         ]
@@ -58,6 +58,11 @@ describe('Settings menu', () => {
             for (const label of labels) expect(groupOf(label)).toBe(nodes[i])
             expect(nodes[i]!.children).toHaveLength(labels.length)
         })
+    })
+
+    it('Who handles the money opens the partners screen', () => {
+        renderWithIntl(<Profile />)
+        expect(screen.getByRole('link', { name: /Who handles the money/ })).toHaveAttribute('href', '/profile/partners')
     })
 
     it('Verification opens the Verification screen', () => {

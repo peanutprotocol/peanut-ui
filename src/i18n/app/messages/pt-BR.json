@@ -389,7 +389,8 @@
             "about": "Sobre o Peanut",
             "updateAvailable": "Atualização disponível",
             "paymentMethods": "Formas de pagamento",
-            "notifications": "Notificações"
+            "notifications": "Notificações",
+            "partners": "Quem movimenta o dinheiro"
         },
         "logOut": "Sair",
         "logOutAllDevices": "Sair de todos os dispositivos",
@@ -5614,6 +5615,58 @@
             "idCheck": "Verificação em análise",
             "body": "Está demorando mais que o normal.",
             "messageUs": "Fale com a gente e vamos atrás"
+        }
+    },
+    "partners": {
+        "title": "Quem movimenta o dinheiro",
+        "peanut": {
+            "heading": "O Peanut é um software autocustodial",
+            "selfCustody": "Só a sua passkey pode movimentar o dinheiro da sua carteira. O Peanut não pode guardar, movimentar nem congelar esse dinheiro.",
+            "noLicense": "O Peanut não tem licença financeira. Não é um banco nem uma instituição financeira.",
+            "partners": "Nossos parceiros processam transferências bancárias, Pix, pagamentos por QR e o cartão, e os reportam conforme as próprias regras."
+        },
+        "activeHeading": "Para esta conta",
+        "othersHeading": "Outros parceiros",
+        "allHeading": "Parceiros",
+        "helpLink": "Como o Peanut trabalha com parceiros",
+        "termsLink": "Termos de serviço",
+        "row": {
+            "mantecaAr": {
+                "title": "Pagamentos por QR e pesos na Argentina",
+                "body": "{brand} · Registrada na CNV e no BCRA, na Argentina"
+            },
+            "mantecaBr": {
+                "title": "Pix para não residentes no Brasil",
+                "body": "{brand} · Brasil"
+            },
+            "aveniaBr": {
+                "title": "Pix no Brasil",
+                "body": "{brand} · Autorização pedida ao Banco Central, em análise"
+            },
+            "bridgeUs": {
+                "title": "Transferências bancárias em USD, EUR e mais",
+                "body": "{brand} · Licenças de transmissor de dinheiro em estados dos EUA"
+            },
+            "bridgeEea": {
+                "title": "Transferências bancárias em USD, EUR e mais",
+                "body": "{brand} · Licenciada pela CSSF em Luxemburgo"
+            },
+            "bridgeRow": {
+                "title": "Transferências bancárias em USD, EUR e mais",
+                "body": "{brand} · Empresa nas Ilhas Virgens Britânicas"
+            },
+            "bridge": {
+                "title": "Transferências bancárias em USD, EUR e mais",
+                "body": "{brand}"
+            },
+            "thirdNational": {
+                "title": "Peanut Card",
+                "body": "Emitido pela Third National, licenciada em Porto Rico. A {brand} gerencia o programa e não é um banco."
+            },
+            "rhino": {
+                "title": "Cripto entre redes",
+                "body": "{brand} · Fornecedor do Peanut. Sem conta no seu nome."
+            }
         }
     }
 }
