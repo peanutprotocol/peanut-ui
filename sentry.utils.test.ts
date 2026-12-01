@@ -1,6 +1,7 @@
 import type { ErrorEvent } from '@sentry/nextjs'
 import {
     beforeSendHandler,
+    cleanSensitiveHeaders,
     crossOriginScriptErrorContext,
     getEventSearchTexts,
     isBrowserHostScriptError,
@@ -570,5 +571,29 @@ describe('crossOriginScriptErrorContext', () => {
                 braveIos
             )
         ).toBeNull()
+    })
+})
+
+describe('cleanSensitiveHeaders — step-up proofs and Sumsub tokens (TASK-24812, TASK-24529)', () => {
+    it('redacts the step-up header in request headers and in a header map under contexts', () => {
+        const event = {
+            request: { headers: { 'x-step-up-token': 'proof-jwt', accept: 'application/json' } },
+            contexts: { requestHeaders: { 'x-step-up-token': 'proof-jwt' } },
+        } as unknown as ErrorEvent
+        cleanSensitiveHeaders(event)
+        expect(event.request?.headers).toEqual({ 'x-step-up-token': '[REDACTED]', accept: 'application/json' })
+        expect(event.contexts).toEqual({ requestHeaders: { 'x-step-up-token': '[REDACTED]' } })
+    })
+
+    it('drops the Sumsub SDK console crumb and masks a stray applicant token', () => {
+        const event = {
+            breadcrumbs: [
+                { category: 'console', message: 'InSumSub {accessToken: _act-jwt-eyJabc.def, email: a@b.co}' },
+                { category: 'console', message: 'retrying with _act-jwt-eyJxyz.123' },
+                { category: 'navigation', message: 'to /home' },
+            ],
+        } as unknown as ErrorEvent
+        cleanSensitiveHeaders(event)
+        expect(event.breadcrumbs?.map((crumb) => crumb.message)).toEqual(['retrying with [REDACTED]', 'to /home'])
     })
 })

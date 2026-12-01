@@ -454,6 +454,7 @@ const SENSITIVE_HEADERS = [
     'x-app-token',
     'x-app-access-sig',
     'x-app-access-ts',
+    'x-step-up-token',
 ]
 
 /**
@@ -591,6 +592,8 @@ const SENSITIVE_KEYS = new Set([
     'totpsecret',
     'twofactor',
     'twofactorsecret',
+    // Step-up proof header, when a header map lands in extra or contexts
+    'xstepuptoken',
 ])
 
 function isSensitiveKey(key: string): boolean {
@@ -620,6 +623,15 @@ function scrubObject(value: unknown, depth = 0): unknown {
     return out
 }
 
+// The Sumsub WebSDK logs its init config to the console ("InSumSub {accessToken, email, …}"),
+// and captureConsole turns that line into a breadcrumb. The applicant access token
+// is a live KYC credential, so the crumb is dropped and any stray token is masked.
+const SUMSUB_ACCESS_TOKEN = /_act-[\w.-]+/g
+
+function isSumsubConsoleCrumb(crumb: { category?: string; message?: string }): boolean {
+    return crumb.category === 'console' && (crumb.message?.startsWith('InSumSub') ?? false)
+}
+
 /**
  * Clean sensitive headers, extras, request data, and breadcrumbs from events
  * before they leave the browser.
@@ -645,14 +657,20 @@ export function cleanSensitiveHeaders(event: ErrorEvent): void {
         }
     }
     if (event.breadcrumbs) {
-        event.breadcrumbs = event.breadcrumbs.map((crumb) => ({
-            ...crumb,
-            data: crumb.data
-                ? (Object.fromEntries(
-                      Object.entries(crumb.data).map(([k, v]) => [k, isSensitiveKey(k) ? '[REDACTED]' : scrubObject(v)])
-                  ) as Record<string, unknown>)
-                : crumb.data,
-        }))
+        event.breadcrumbs = event.breadcrumbs
+            .filter((crumb) => !isSumsubConsoleCrumb(crumb))
+            .map((crumb) => ({
+                ...crumb,
+                message: crumb.message?.replace(SUMSUB_ACCESS_TOKEN, '[REDACTED]'),
+                data: crumb.data
+                    ? (Object.fromEntries(
+                          Object.entries(crumb.data).map(([k, v]) => [
+                              k,
+                              isSensitiveKey(k) ? '[REDACTED]' : scrubObject(v),
+                          ])
+                      ) as Record<string, unknown>)
+                    : crumb.data,
+            }))
     }
 }
 

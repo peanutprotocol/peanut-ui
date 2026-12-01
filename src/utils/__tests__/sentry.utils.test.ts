@@ -858,6 +858,7 @@ describe('the verified address never reaches Sentry', () => {
 describe('profile and identity saves never reach Sentry', () => {
     it.each([
         'https://api.peanut.me/update-user',
+        'https://api.peanut.me/users/email-change',
         'https://api.peanut.me/users/identity',
         'https://api.peanut.me/users/identity/restart',
         'https://api.peanut.me/users/residence-change/start',
@@ -900,5 +901,27 @@ describe('profile and identity saves never reach Sentry', () => {
             expect(out[key]).toBe('[REDACTED]')
         }
         expect(out.country).toBe('AR')
+    })
+})
+
+describe('the step-up proof never reaches Sentry (TASK-24812)', () => {
+    it('redacts x-step-up-token in the reported request headers', async () => {
+        jest.clearAllMocks()
+        jest.spyOn(console, 'info').mockImplementation(() => {})
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: false,
+            status: 503,
+            clone: () => ({ json: () => Promise.resolve({ error: 'disabled' }), text: () => Promise.resolve('') }),
+        } as unknown as Response)
+
+        await fetchWithSentry('https://api.peanut.me/users/email-change', {
+            method: 'POST',
+            headers: { 'x-step-up-token': 'proof-jwt', 'content-type': 'application/json' },
+            body: JSON.stringify({ email: 'new@example.com' }),
+        })
+
+        const extra = (Sentry.captureMessage as jest.Mock).mock.calls[0][1].extra
+        expect(extra.requestHeaders).toEqual({ 'x-step-up-token': '[REDACTED]', 'content-type': 'application/json' })
+        expect(extra.requestBody).toBe('[REDACTED: sensitive endpoint]')
     })
 })

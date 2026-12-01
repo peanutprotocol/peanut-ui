@@ -119,6 +119,8 @@ const BODY_SENSITIVE_URLS: RegExp[] = [
     /\/users\/me\/verified-address(?:[/?]|$)/,
     // Profile and identity saves — name, address, tax number, citizenship, residence
     /\/update-user(?:[/?]|$)/,
+    // The new email address
+    /\/users\/email-change(?:[/?]|$)/,
     /\/users\/identity(?:[/?]|$)/,
     /\/users\/residence-change\/start(?:[/?]|$)/,
     // KYC — Bridge, Sumsub, Manteca
@@ -489,6 +491,7 @@ const sanitizeHeaders = (headers: RequestInit['headers']): Record<string, unknow
         'x-app-token', // Sumsub
         'x-app-access-sig',
         'x-app-access-ts',
+        'x-step-up-token', // step-up proof (src/services/step-up.ts), replayable for 5 minutes
     ]
 
     for (const key of Object.keys(sanitized)) {
