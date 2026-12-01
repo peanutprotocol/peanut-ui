@@ -12,8 +12,8 @@ import { validateNumericResponse } from '@/lib/numeric-response'
  * decide what the app is allowed to say.
  */
 
-import { parseDepositAccounts } from '@/services/deposit-accounts-response'
-import { customDecoder, decodeApiResponseOrThrow, openApiDecoder } from '@/utils/api-decode'
+import { parseDepositAccounts, type DepositAccountsBody } from '@/services/deposit-accounts-response'
+import { type ApiDecoder, decodeApiResponseOrThrow, openApiDecoder } from '@/utils/api-decode'
 import { pointerFragment } from '@/utils/json-shape'
 import type { FeatureReverificationConflict } from '@/app/actions/types/kyc-reverification.types'
 import { apiFetch } from '@/utils/api-fetch'
@@ -24,12 +24,15 @@ import type { paths } from '@/types/api.generated'
 
 type ClaimResponse = paths['/users/deposit-accounts']['post']['responses'][200]['content']['application/json']
 
-const DEPOSIT_ACCOUNTS_DECODER = customDecoder('GET /users/deposit-accounts', (value: unknown) => {
-    const parsed = parseDepositAccounts(value)
-    return parsed.ok
-        ? { ok: true as const, data: parsed.value }
-        : { ok: false as const, pointer: parsed.pointer, reason: pointerFragment(parsed.pointer) }
-})
+const DEPOSIT_ACCOUNTS_DECODER: ApiDecoder<DepositAccountsBody> = {
+    name: 'GET /users/deposit-accounts',
+    decode(value: unknown) {
+        const parsed = parseDepositAccounts(value)
+        return parsed.ok
+            ? { ok: true, data: parsed.value }
+            : { ok: false, pointer: parsed.pointer, reason: pointerFragment(parsed.pointer) }
+    },
+}
 const DEPOSIT_CLAIM_DECODER = openApiDecoder('POST /users/deposit-accounts')
 
 /**

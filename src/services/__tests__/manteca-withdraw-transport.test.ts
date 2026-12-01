@@ -101,16 +101,25 @@ describe('manteca withdraw transport failures', () => {
         })
     })
 
-    it('preserves HTTP status when a non-ok response body is JSON null instead of losing status to TypeError', async () => {
+    it('throws SyntaxError when a 5xx response body is JSON null so double-send recovery runs instead of clearing the hold', async () => {
         mockServerFetch.mockResolvedValue({
             ok: false,
             status: 502,
             json: async () => null,
         } as Response)
+        await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).rejects.toBeInstanceOf(SyntaxError)
+    })
+
+    it('preserves HTTP status when a 4xx response body is JSON null instead of losing status to TypeError', async () => {
+        mockServerFetch.mockResolvedValue({
+            ok: false,
+            status: 400,
+            json: async () => null,
+        } as Response)
         await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).resolves.toEqual({
             error: 'Failed to complete withdraw.',
             message: undefined,
-            status: 502,
+            status: 400,
         })
     })
 

@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { ExitForNowDrawer } from '../components/ExitForNowDrawer'
+import type { ExitForNow } from '../exitForNow.types'
 
 jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }))
 jest.mock('../analytics', () => ({ useKycControl: () => ({ track: jest.fn() }) }))
@@ -13,7 +14,7 @@ jest.mock('@/components/Global/Drawer', () => ({
 describe('ExitForNowDrawer', () => {
     it('aborts an in-flight onExit signal when unmounted', () => {
         let capturedSignal: AbortSignal | undefined
-        const onExit = jest.fn((signal: AbortSignal) => {
+        const onExit: ExitForNow = jest.fn((signal: AbortSignal) => {
             capturedSignal = signal
             return new Promise<void>(() => {})
         })
@@ -28,7 +29,7 @@ describe('ExitForNowDrawer', () => {
 
     it('aborts an in-flight onExit signal when closed externally via open=false', () => {
         let capturedSignal: AbortSignal | undefined
-        const onExit = jest.fn((signal: AbortSignal) => {
+        const onExit: ExitForNow = jest.fn((signal: AbortSignal) => {
             capturedSignal = signal
             return new Promise<void>(() => {})
         })

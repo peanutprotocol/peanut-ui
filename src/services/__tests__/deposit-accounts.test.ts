@@ -15,6 +15,54 @@ const mockReportContract = reportApiContractError as jest.MockedFunction<typeof 
 beforeEach(() => jest.clearAllMocks())
 
 describe('deposit-accounts service decode boundary', () => {
+    it('decodes a valid GET /users/deposit-accounts snapshot cleanly', async () => {
+        const account = {
+            id: 'acc-1',
+            railId: 'bridge.sepa_eu',
+            country: 'PT',
+            currency: 'EUR',
+            status: 'active',
+            isPrimary: true,
+            matching: { nameOnAccount: 'user', sender: 'anyone' },
+            instructions: { accountHolderName: 'Alice', paymentRails: ['sepa'] },
+        }
+        mockApiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => ({
+                depositAccounts: [account],
+                claimable: [],
+                unavailable: [],
+                accountLimit: 2,
+                accountsHeld: 1,
+            }),
+        } as unknown as Response)
+
+        await expect(fetchDepositAccounts()).resolves.toEqual({
+            accounts: [account],
+            claimable: [],
+            unavailable: [],
+            accountLimit: 2,
+            accountsHeld: 1,
+        })
+        expect(mockReportContract).not.toHaveBeenCalled()
+    })
+
+    it('reports malformed 200 shape from GET /users/deposit-accounts through reportApiContractError', async () => {
+        mockApiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => ({}),
+        } as unknown as Response)
+
+        await expect(fetchDepositAccounts()).rejects.toMatchObject({
+            name: 'ApiError',
+            code: INVALID_RESPONSE_SHAPE_CODE,
+            message: 'The deposit accounts have the wrong shape.',
+        })
+        expect(mockReportContract).toHaveBeenCalledWith('/users/deposit-accounts', 'GET', '#/depositAccounts', 200)
+    })
+
     it('reports invalid JSON from GET /users/deposit-accounts through reportApiContractError', async () => {
         mockApiFetch.mockResolvedValue({
             ok: true,

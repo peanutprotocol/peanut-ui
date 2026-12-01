@@ -527,6 +527,18 @@ export const mantecaApi = {
                     ? (result as Record<string, unknown>)
                     : null
             if (!response.ok) {
+                if (!payload && response.status >= 500) {
+                    reportApiContractError(
+                        '/manteca/withdraw/complete-with-signed-tx',
+                        'POST',
+                        'invalid_shape:/',
+                        response.status
+                    )
+                    // An unreadable 5xx (e.g. proxy JSON null) after broadcast is an
+                    // unknown outcome: throw SyntaxError so recovery runs instead of
+                    // returning a generic error that clears the pending-send guard.
+                    throw new SyntaxError('Malformed Manteca withdraw error response')
+                }
                 return {
                     error:
                         typeof payload?.error === 'string' && payload.error.length > 0
