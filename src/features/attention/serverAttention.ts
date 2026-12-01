@@ -194,7 +194,7 @@ async function fetchServerAttention(): Promise<ServerAttention | undefined> {
         fallbackMessage: 'Invalid attention response',
     })
     if (!decoded.ok) {
-        if (decoded.kind === 'invalid_json') throw new Error(decoded.message)
+        if (decoded.kind === 'invalid_json') throw new Error(decoded.error)
         return undefined
     }
     return decoded.data
