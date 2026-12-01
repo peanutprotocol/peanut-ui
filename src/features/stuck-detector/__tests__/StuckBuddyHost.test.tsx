@@ -215,6 +215,40 @@ describe('StuckBuddyHost invariants', () => {
         }
     })
 
+    it('counts only visible time toward the 30 s: a prompt left behind for the bank app is not ignored', () => {
+        jest.useFakeTimers()
+        const setVisibility = (state: 'visible' | 'hidden') => {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+            document.dispatchEvent(new Event('visibilitychange'))
+        }
+        try {
+            mockFlagEnabled = true
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            act(() => {
+                jest.advanceTimersByTime(10_000)
+                setVisibility('hidden')
+                jest.advanceTimersByTime(120_000)
+            })
+            act(() => {
+                setVisibility('visible')
+                jest.advanceTimersByTime(19_000)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+            expect(readStuckMemory('u-host-test').dismissedUntil.verify_loop).toBeUndefined()
+
+            act(() => {
+                jest.advanceTimersByTime(1_000)
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+        } finally {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+            jest.useRealTimers()
+        }
+    })
+
     it('catches non-bubbling scroll inside #scrollable-content so scrolling resets idle (N2a)', () => {
         mockFlagEnabled = true
         mockPathname = '/home'

@@ -153,10 +153,32 @@ export function PeanutBuddy({
     const onIgnoredRef = useRef(onIgnored)
     onIgnoredRef.current = onIgnored
     const isPromptOnScreen = !whimsy && (bubbleVisible || reducedMotion)
+    // Visible time only, like the helper's other clocks: time in the bank app is not time spent ignoring it.
     useEffect(() => {
         if (!isPromptOnScreen) return
-        const ignoredTimer = window.setTimeout(() => onIgnoredRef.current?.(), IGNORED_AUTO_HIDE_MS)
-        return () => window.clearTimeout(ignoredTimer)
+        let remaining = IGNORED_AUTO_HIDE_MS
+        let startedAt = 0
+        let timer: number | undefined
+        const start = () => {
+            startedAt = Date.now()
+            timer = window.setTimeout(() => onIgnoredRef.current?.(), remaining)
+        }
+        const pause = () => {
+            if (timer === undefined) return
+            window.clearTimeout(timer)
+            timer = undefined
+            remaining = Math.max(0, remaining - (Date.now() - startedAt))
+        }
+        const onVisibility = () => {
+            if (document.visibilityState === 'hidden') pause()
+            else if (timer === undefined) start()
+        }
+        if (document.visibilityState !== 'hidden') start()
+        document.addEventListener('visibilitychange', onVisibility)
+        return () => {
+            document.removeEventListener('visibilitychange', onVisibility)
+            if (timer !== undefined) window.clearTimeout(timer)
+        }
     }, [isPromptOnScreen])
 
     // Skip unrequested whimsical motion completely under prefers-reduced-motion or mascot load failure.
