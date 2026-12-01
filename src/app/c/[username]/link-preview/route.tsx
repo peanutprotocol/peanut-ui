@@ -20,8 +20,8 @@ const dataUri = (bytes: Buffer, type: string) => `data:${type};base64,${bytes.to
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ username: string }> }) {
     const username = creatorUsernameFromSegment((await params).username)
-    const preview = username ? creatorLinkPreview(username) : null
-    if (!preview) return new NextResponse('Not found', { status: 404 })
+    const preview = username && creatorLinkPreview(username)
+    if (!username || !preview) return new NextResponse('Not found', { status: 404 })
 
     const [extraBold, black, lockup, portrait, name] = await Promise.all([
         read('src', 'assets', 'fonts', 'roboto-flex-800.ttf'),
