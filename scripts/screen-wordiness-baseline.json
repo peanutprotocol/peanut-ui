@@ -69,7 +69,7 @@
         "features/add-money/drawer/AddMoneyDrawer.tsx": 107,
         "features/add-money/drawer/DrawerBankDetailsView.tsx": 127,
         "features/add-money/drawer/DrawerCryptoDepositView.tsx": 259,
-        "features/add-money/views/BridgeBankOnrampView.tsx": 529,
+        "features/add-money/views/BridgeBankOnrampView.tsx": 530,
         "features/card/components/CardAcquisitionScreen.tsx": 199,
         "features/deposit-accounts/components/ClaimAccountScreen.tsx": 485,
         "features/deposit-accounts/components/ClosedRowDrawer.tsx": 201,
