@@ -164,12 +164,15 @@ export function usePendingChargeSend({
         () => 0
     )
     const [recoveringEpoch, setRecoveringEpoch] = useState<number | null>(null)
-    // Epoch of an in-flight recovery that set `setIsPaymentStatusUnknown(true)`.
-    // Cleared when `finish()` hands off a terminal outcome; if the intent switches
-    // or the screen unmounts while still in flight, we reset the flag to `false`
-    // so the cancelled recovery never leaks `isPaymentStatusUnknown = true` onto
-    // the next intent or remounted view.
+    // `unknownFlagEpoch` tracks which mounted intent epoch currently owns
+    // `isPaymentStatusUnknown = true` (both mid-recovery and after a terminal
+    // `sent` / `in-flight` outcome), so switching intents on a mounted screen
+    // always clears the old intent's flag before the new intent resumes.
+    // `inFlightUnknownFlag` is true only while recovery is still in flight, so
+    // unmounting mid-recovery resets context state while unmounting after a
+    // finished `sent` / `in-flight` transition preserves it for the status view.
     const unknownFlagEpoch = useRef<number | null>(null)
+    const inFlightUnknownFlag = useRef(false)
     const setIsPaymentStatusUnknownRef = useRef(setIsPaymentStatusUnknown)
     setIsPaymentStatusUnknownRef.current = setIsPaymentStatusUnknown
 
@@ -178,7 +181,8 @@ export function usePendingChargeSend({
         hasLeftScreen.current = false
         return () => {
             hasLeftScreen.current = true
-            if (unknownFlagEpoch.current !== null) {
+            if (inFlightUnknownFlag.current) {
+                inFlightUnknownFlag.current = false
                 unknownFlagEpoch.current = null
                 setIsPaymentStatusUnknownRef.current?.(false)
             }
@@ -375,7 +379,9 @@ export function usePendingChargeSend({
                 txHash?: Hash,
                 ends = outcome === 'completed' || outcome === 'not-sent' || outcome === 'unconfirmed'
             ) => {
-                unknownFlagEpoch.current = null
+                inFlightUnknownFlag.current = false
+                const keepsUnknown = outcome === 'sent' || outcome === 'in-flight'
+                unknownFlagEpoch.current = keepsUnknown ? keyEpoch.current : null
                 if (markerKey && ends) writePendingChargeSend(markerKey, null)
                 if (ends) postSendKeys.current.delete(slotKey)
                 if (outcome === 'not-sent' || outcome === 'unconfirmed') {
@@ -432,6 +438,7 @@ export function usePendingChargeSend({
             recovering.set(key, runToken)
             setRecoveringEpoch(startEpoch)
             setIsSuccess?.(false)
+            inFlightUnknownFlag.current = true
             unknownFlagEpoch.current = startEpoch
             setIsPaymentStatusUnknown?.(true)
             try {
@@ -548,10 +555,12 @@ export function usePendingChargeSend({
         return () => clearTimeout(timer)
     }, [raw, leaseEnded])
 
-    // Clear a dangling `isPaymentStatusUnknown(true)` set by an earlier intent's
-    // in-flight recovery before the resume effect below can start a new one.
+    // Clear a dangling `isPaymentStatusUnknown(true)` set by an earlier intent
+    // (either mid-recovery or after a terminal `sent` / `in-flight` outcome)
+    // before the resume effect below can start a new recovery.
     useEffect(() => {
         if (unknownFlagEpoch.current !== null && unknownFlagEpoch.current !== keyEpoch.current) {
+            inFlightUnknownFlag.current = false
             unknownFlagEpoch.current = null
             setIsPaymentStatusUnknown?.(false)
         }

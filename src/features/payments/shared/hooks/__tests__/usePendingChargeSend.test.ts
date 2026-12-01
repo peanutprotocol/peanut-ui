@@ -663,3 +663,46 @@ it('a duplicate clear() with no attempt token cannot wipe another mounted attemp
     first.unmount()
     second.unmount()
 })
+
+it('switching intents after a finished unresolved recovery clears isPaymentStatusUnknown for the next intent, while unmounting preserves it', async () => {
+    // A finishes as `sent` (txHash known, order unbooked, no recordPayment -> RecoverTimeout/sent via fast-forward or !markerKey in-flight)
+    readOrder.mockResolvedValue({ state: 'unbooked' })
+
+    const { result, rerender, unmount } = renderHookWithIntl(
+        ({ intent }: { intent: string | null }) =>
+            usePendingChargeSend({
+                intent,
+                walletAddress: WALLET,
+                readOrder,
+                canResume: true,
+                ...setters,
+            }),
+        { initialProps: { intent: 'withdraw:dest-a' as string | null } }
+    )
+
+    // Calling recover() without a marker returns terminal `in-flight` and sets isPaymentStatusUnknown(true)
+    await act(async () => {
+        expect(await result.current.recover()).toBe('in-flight')
+    })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(true)
+
+    // Switching mounted screen from A -> B must clear A's terminal unknown flag before B runs
+    rerender({ intent: 'withdraw:dest-b' })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(false)
+
+    // B can now pay & complete cleanly without A's confirming flag sticking
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+        result.current.begin('order-b')
+        result.current.clear()
+    })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(false)
+
+    // Contrast: unmounting after a terminal `in-flight` outcome (e.g. ConfirmView -> SuccessView) must preserve `true`
+    await act(async () => {
+        expect(await result.current.recover()).toBe('in-flight')
+    })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(true)
+    unmount()
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(true)
+})
