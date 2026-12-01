@@ -17,9 +17,10 @@ import { formatFiatRate } from '@/utils/currency'
  *
  * - Exchange rate (i): always, except where the provider states none (left out: no row).
  * - Savings vs card (i): the payment, when the card markup gives a saving.
- * - Peanut fee: always "Sponsored by Peanut!" (zero on both flows).
  * - Provider fee: Avenia's flat fee per Pix (`providerFeeBrl`; its variable
- *   fees are in the rate); hidden when it names none (Manteca charges none).
+ *   fees are in the rate). Where the flow knows there is none (`noFee`), a
+ *   "Fee: No fee" row instead: blind QA (release 171) read a card with no fee
+ *   row as a fee hidden until after paying.
  * - Bank receives / Total: the withdrawal, the exact reais and the exact
  *   wallet debit its quote names; each row waits while the quote is in flight.
  * - Provider (?): when the route names one.
@@ -28,6 +29,7 @@ export function PaymentDetailsCard({
     rate,
     savings,
     providerFee,
+    noFee = false,
     payout,
     total,
     providerId,
@@ -38,6 +40,8 @@ export function PaymentDetailsCard({
     savings?: { usd: string } | null
     /** The provider's flat fee, formatted ("R$0.75"); null or undefined shows no row. */
     providerFee?: string | null
+    /** The flow knows the payment carries no fee: with no `providerFee`, a row says so. */
+    noFee?: boolean
     /** The exact local amount the quote pays out ("R$503"), where it was not typed; null waits for the quote, left out shows no row. */
     payout?: string | null
     /** The exact wallet debit the quote names ("$92.50"); null waits for the quote, left out shows no row. */
@@ -75,6 +79,7 @@ export function PaymentDetailsCard({
         })
     }
     if (providerFee) rows.push({ key: 'provider-fee', label: tPix('fee'), value: providerFee })
+    else if (noFee) rows.push({ key: 'no-fee', label: tWithdraw('bank.fee'), value: t('info.noFee') })
     if (payout !== undefined)
         rows.push({
             key: 'payout',
