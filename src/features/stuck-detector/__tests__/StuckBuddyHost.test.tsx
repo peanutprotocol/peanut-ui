@@ -69,6 +69,7 @@ jest.mock('framer-motion', () => {
 })
 
 let mockFlagsLoaded = true
+let mockFlagPayload: unknown = undefined
 let mockFlagListener: (() => void) | null = null
 
 jest.mock('posthog-js', () => ({
@@ -77,6 +78,7 @@ jest.mock('posthog-js', () => ({
         get featureFlags() {
             return { hasLoadedFlags: mockFlagsLoaded }
         },
+        getFeatureFlagPayload: jest.fn(() => mockFlagPayload),
         onFeatureFlags: jest.fn((listener: () => void) => {
             mockFlagListener = listener
             return () => {
@@ -152,6 +154,7 @@ describe('StuckBuddyHost invariants', () => {
         mockBalance = BigInt(0)
         mockFlagsLoaded = true
         mockFlagListener = null
+        mockFlagPayload = undefined
         mockIsActivated = false
     })
 
@@ -453,6 +456,25 @@ describe('StuckBuddyHost invariants', () => {
                 mockFlagListener?.()
             })
             expect(eligibleEvents()).toHaveLength(1)
+            expect(getStuckRuntimeSnapshot().sessionNudgeShown).toBe(true)
+        })
+
+        it('a surface switched off in the flag payload shows nothing in treatment and still logs (off switch)', () => {
+            mockFlagEnabled = true
+            mockFlagPayload = { disabledSurfaces: ['verify_loop'] }
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+            expect(eligibleEvents()).toHaveLength(1)
+            expect(eligibleEvents()[0][1]).toEqual(
+                expect.objectContaining({ surface: 'verify_loop', arm: 'treatment', surface_off: true })
+            )
+            // the checkpoint row is the same as it would be in control
+            expect(checkpoints().find((row) => row.trigger === 'eligible')).toEqual(
+                expect.objectContaining({ arm: 'treatment', rule_match: 'verify_field_loop', suppressed_by: null })
+            )
             expect(getStuckRuntimeSnapshot().sessionNudgeShown).toBe(true)
         })
 

@@ -77,6 +77,7 @@ export function policyOf(decisionInput: StuckDecisionInput): {
         demoSurface: null,
         dismissedThisVisit: false,
         whimsyLatched: false,
+        disabledSurfaces: [],
         memory: createDefaultStuckMemory(),
     }
     return { input, decision: decideStuckIntervention(input) }

@@ -124,6 +124,33 @@ export function surfaceForPath(pathname: string, hasSpent: boolean): StuckSurfac
     return null
 }
 
+const STUCK_SURFACES: readonly StuckSurface[] = [
+    'add_money',
+    'verify_loop',
+    'setup_passkey',
+    'home_funded',
+    'home_wave',
+    'active_issue',
+]
+
+/**
+ * The per-surface off switch: the `stuck-buddy-interventions` flag payload, `{"disabledSurfaces": ["add_money"]}`.
+ * Absent, empty or malformed means nothing is off; unknown names are ignored.
+ */
+export function parseDisabledSurfaces(payload: unknown): StuckSurface[] {
+    let value = payload
+    if (typeof value === 'string') {
+        try {
+            value = JSON.parse(value)
+        } catch {
+            return []
+        }
+    }
+    const list = value && typeof value === 'object' ? (value as { disabledSurfaces?: unknown }).disabledSurfaces : null
+    if (!Array.isArray(list)) return []
+    return STUCK_SURFACES.filter((surface) => list.includes(surface))
+}
+
 /** Parse optional non-prod `?stuck_demo=<surface>` query parameter for QA and design review. */
 export function parseDemoSurface(search: string, allowDemo: boolean): StuckSurface | null {
     if (!allowDemo || !search) return null

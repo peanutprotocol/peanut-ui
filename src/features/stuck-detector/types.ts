@@ -80,6 +80,8 @@ export interface StuckDecisionInput {
     demoSurface: StuckSurface | null
     /** True once `home_wave` has started entering on the current route so a minor touch/scroll does not unmount it mid-wave. */
     whimsyLatched?: boolean
+    /** Surfaces switched off remotely (the flag's payload): treatment acts as flag off there; empty when absent. */
+    disabledSurfaces?: readonly StuckSurface[]
 }
 
 export type StuckSuppressionReason =
@@ -94,6 +96,7 @@ export type StuckSuppressionReason =
     | 'lifetime_cap_reached'
     | 'cooldown_active'
     | 'below_threshold'
+    | 'surface_off'
 
 export type StuckTriggerReason =
     | 'demo_override'
