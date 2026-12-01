@@ -6,7 +6,7 @@ jest.mock('@/utils/api-fetch', () => ({
 }))
 
 const jsonResponse = (status: number, body: unknown) =>
-    ({ status, json: () => Promise.resolve(body) }) as unknown as Response
+    ({ status, ok: status >= 200 && status < 300, json: () => Promise.resolve(body) }) as unknown as Response
 
 // Synthetic fixtures — no customer data.
 const PIX_MERCHANT_PAYLOAD =

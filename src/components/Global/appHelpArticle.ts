@@ -1,12 +1,22 @@
 import { BASE_URL } from '@/constants/general.consts'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { isCapacitor, openExternalUrl } from '@/utils/capacitor'
 import {
     appHelpArticlePath,
     appHelpPagePath,
+    isHelpLocale,
     type AppHelpArticle,
     type AppHelpSlug,
     type HelpLocale,
 } from './appHelpTypes'
+
+const appHelpArticleDecoder = customDecoder<AppHelpArticle>('GET /app-help/:locale/:slug.json', (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const record = body as Record<string, unknown>
+    if (typeof record.title !== 'string' || !Array.isArray(record.body)) return null
+    if (record.lang !== undefined && (typeof record.lang !== 'string' || !isHelpLocale(record.lang))) return null
+    return body as AppHelpArticle
+})
 
 const articles = new Map<string, Promise<AppHelpArticle>>()
 const loadedArticles = new Map<string, AppHelpArticle>()
@@ -20,7 +30,13 @@ async function fetchArticle(
     priority: RequestPriority
 ): Promise<AppHelpArticle | null> {
     const response = await fetch(appHelpArticlePath(slug, locale), { priority })
-    return response.ok ? ((await response.json()) as AppHelpArticle) : null
+    if (!response.ok) return null
+    const decoded = await decodeApiResponse(response, appHelpArticleDecoder, {
+        route: '/app-help/:locale/:slug.json',
+        method: 'GET',
+        fallbackMessage: 'Invalid app help article',
+    })
+    return decoded.ok ? decoded.data : null
 }
 
 /**
