@@ -527,26 +527,28 @@ export const mantecaApi = {
                     ? (result as Record<string, unknown>)
                     : null
             if (!response.ok) {
-                if (!payload && response.status >= 500) {
+                const errorText =
+                    typeof payload?.error === 'string' && payload.error.length > 0 ? payload.error : undefined
+                const errorCode =
+                    typeof payload?.code === 'string' && payload.code.length > 0 ? payload.code : undefined
+                if (response.status >= 500 && !errorText && !errorCode) {
                     reportApiContractError(
                         '/manteca/withdraw/complete-with-signed-tx',
                         'POST',
-                        'invalid_shape:/',
+                        !payload ? 'invalid_shape:/' : 'invalid_shape:/error',
                         response.status
                     )
-                    // An unreadable 5xx (e.g. proxy JSON null) after broadcast is an
-                    // unknown outcome: throw SyntaxError so recovery runs instead of
-                    // returning a generic error that clears the pending-send guard.
+                    // An unreadable or unstructured 5xx (e.g. proxy JSON null or {})
+                    // after broadcast is an unknown outcome: throw SyntaxError so
+                    // recovery runs instead of returning a generic error that clears
+                    // the pending-send guard.
                     throw new SyntaxError('Malformed Manteca withdraw error response')
                 }
                 return {
-                    error:
-                        typeof payload?.error === 'string' && payload.error.length > 0
-                            ? payload.error
-                            : 'Failed to complete withdraw.',
+                    error: errorText ?? 'Failed to complete withdraw.',
                     message: typeof payload?.message === 'string' ? payload.message : undefined,
                     status: response.status,
-                    ...(typeof payload?.code === 'string' ? { code: payload.code } : {}),
+                    ...(errorCode ? { code: errorCode } : {}),
                 }
             }
 
