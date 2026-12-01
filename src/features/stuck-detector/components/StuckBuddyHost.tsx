@@ -7,6 +7,7 @@ import { parseAsString, useQueryStates } from 'nuqs'
 import posthog from 'posthog-js'
 import * as Sentry from '@sentry/nextjs'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { BASE_URL } from '@/constants/general.consts'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
@@ -20,7 +21,14 @@ import { getPlatform } from '@/utils/capacitor'
 import { useAnyAppOverlayOpen } from '@/utils/overlay-visibility'
 import { redactSupportText } from '@/utils/support-context'
 import { buildCheckpointPayload } from '../buildCheckpointPayload'
-import { decideStuckIntervention } from '../decideIntervention'
+import { COPY_QUIET_MS, decideStuckIntervention, matchSurfaceRule } from '../decideIntervention'
+import {
+    HELPER_CLEARANCE_CLASS,
+    HELPER_FOOTPRINT_SIZE_CLASS,
+    HELPER_POSITION_CLASS,
+    type HelperClearance,
+    useFootprintCoversActionable,
+} from '../helperFootprint'
 import {
     readStuckMemory,
     recordSurfaceActionCooldown,
@@ -46,6 +54,7 @@ import {
     markSessionNudgeShown,
     markSessionWhimsyShown,
     noteElementClick,
+    noteStuckSelectionCopy,
     noteUserActivity,
     noteUserInteraction,
     setStuckDocumentVisible,
@@ -68,6 +77,7 @@ import { ActiveIssueDrawer } from './ActiveIssueDrawer'
 import { AddMoneyHelpDrawer } from './AddMoneyHelpDrawer'
 import { HomeFundedDrawer } from './HomeFundedDrawer'
 import { PeanutBuddy } from './PeanutBuddy'
+import { twMerge } from '@/utils/tw'
 
 const IDLE_POLL_MS = 5_000
 const MIN_UNFUNDED_EXIT_DWELL_MS = 10_000
@@ -176,6 +186,29 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
 
     // Run keyboard guard identically in BOTH control and treatment arms so holdout eligibility is apples-to-apples.
     const isKeyboardOpen = useKeyboardOpen(Boolean(surface || demoSurface))
+    // A copy from a text selection never goes through copyTextToClipboard, so it is caught here.
+    useEffect(() => {
+        if (!surface && !demoSurface) return
+        const onCopy = () => noteStuckSelectionCopy()
+        document.addEventListener('copy', onCopy, true)
+        return () => document.removeEventListener('copy', onCopy, true)
+    }, [surface, demoSurface])
+    const isCopying = runtime.lastCopyAtMs > 0 && nowMs - runtime.lastCopyAtMs < COPY_QUIET_MS
+
+    const clearance: HelperClearance =
+        variant === 'setup'
+            ? 'setup-footer'
+            : effectiveRoute.startsWith('/add-money') || effectiveRoute.startsWith('/verify')
+              ? 'footer'
+              : 'bottom-nav'
+    // The probe stands exactly where the helper would; it is measured in both arms, so eligibility stays comparable.
+    const footprintProbeRef = useRef<HTMLDivElement>(null)
+    const [footprintMode, setFootprintMode] = useState<'stuck' | 'whimsy'>('stuck')
+    const coversContent = useFootprintCoversActionable(
+        footprintProbeRef,
+        Boolean(surface || demoSurface),
+        `${effectiveRoute}:${runtime.stepKey}:${footprintMode}:${clearance}:${nowMs}`
+    )
 
     useEffect(() => {
         setMemory(readStuckMemory(userId))
@@ -274,13 +307,36 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
             nowMs,
             hasOverlayOpen: anyOverlayOpen,
             isKeyboardOpen,
+            isCopying,
+            coversContent,
             balanceUsd,
             hasSpent,
             demoSurface,
             whimsyLatched: false,
         }),
-        [surface, uiEnabled, runtime, memory, nowMs, anyOverlayOpen, isKeyboardOpen, balanceUsd, hasSpent, demoSurface]
+        [
+            surface,
+            uiEnabled,
+            runtime,
+            memory,
+            nowMs,
+            anyOverlayOpen,
+            isKeyboardOpen,
+            isCopying,
+            coversContent,
+            balanceUsd,
+            hasSpent,
+            demoSurface,
+        ]
     )
+
+    // The waving mascot alone is smaller than a prompt with its bubble: measure the one that would show.
+    const nextFootprintMode = demoSurface
+        ? demoSurface === 'home_wave'
+            ? 'whimsy'
+            : 'stuck'
+        : (matchSurfaceRule(policyInput)?.mode ?? 'stuck')
+    useEffect(() => setFootprintMode(nextFootprintMode), [nextFootprintMode])
 
     const decision = useMemo(
         () =>
@@ -395,7 +451,8 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
 
     // Latch `home_wave` once it begins entering on this route so a minor touch/scroll does not unmount
     // Peanut mid-walk or mid-wave; release immediately if any hard safety guard interrupts.
-    const hardGuardActive = anyOverlayOpen || drawerSurface !== null || isKeyboardOpen || runtime.isFlowBusy
+    const hardGuardActive =
+        anyOverlayOpen || drawerSurface !== null || isKeyboardOpen || isCopying || coversContent || runtime.isFlowBusy
     useEffect(() => {
         if (hardGuardActive) {
             if (whimsyLatchedRoute !== null) setWhimsyLatchedRoute(null)
@@ -610,12 +667,10 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
         [analyticsOptedOut, effectiveRoute, runtime.lastErrorCode, modals, t]
     )
 
-    const clearance =
-        variant === 'setup'
-            ? 'setup-footer'
-            : effectiveRoute.startsWith('/add-money') || effectiveRoute.startsWith('/verify')
-              ? 'footer'
-              : 'bottom-nav'
+    // When the helper would show but every spot it can stand on holds a control, the page gets room at its end:
+    // scrolled there, the helper stands on empty space. Rendered in both arms, so the layouts match.
+    const reserveRoom = decision.show || decision.suppressedBy === 'covers_content'
+    const scrollContainer = typeof document !== 'undefined' ? document.getElementById('scrollable-content') : null
 
     const buddyCopy = (() => {
         if (!decision.show) return null
@@ -637,6 +692,31 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
 
     return (
         <>
+            {(surface || demoSurface) && (
+                <div
+                    ref={footprintProbeRef}
+                    aria-hidden
+                    data-stuck-ignore="true"
+                    data-testid="peanut-buddy-footprint"
+                    className={twMerge(
+                        'pointer-events-none invisible',
+                        HELPER_POSITION_CLASS,
+                        HELPER_CLEARANCE_CLASS[clearance],
+                        HELPER_FOOTPRINT_SIZE_CLASS[footprintMode]
+                    )}
+                />
+            )}
+            {reserveRoom &&
+                scrollContainer &&
+                createPortal(
+                    <div
+                        aria-hidden
+                        data-stuck-ignore="true"
+                        data-testid="peanut-buddy-room"
+                        className={twMerge('shrink-0', footprintMode === 'whimsy' ? 'h-28' : 'h-36')}
+                    />,
+                    scrollContainer
+                )}
             <AnimatePresence>
                 {decision.show && buddyCopy && (
                     <PeanutBuddy

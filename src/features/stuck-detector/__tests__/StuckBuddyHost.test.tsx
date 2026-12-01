@@ -6,6 +6,7 @@ import * as Sentry from '@sentry/nextjs'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import enMessages from '@/i18n/app/messages/en.json'
 import { IGNORED_AUTO_HIDE_MS } from '../components/PeanutBuddy'
+import { COPY_QUIET_MS } from '../decideIntervention'
 import { StuckBuddyHost } from '../components/StuckBuddyHost'
 import { readStuckMemory } from '../memory'
 import {
@@ -232,6 +233,80 @@ describe('StuckBuddyHost invariants', () => {
                 expect.objectContaining({ surface: 'verify_loop', reason: 'verify_field_loop' })
             )
             expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.STUCK_BUDDY_DISMISSED, expect.anything())
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('never stands on a control: it waits, and the page gets room at its end where it can stand', async () => {
+        mockFlagEnabled = true
+        const scroller = document.createElement('div')
+        scroller.id = 'scrollable-content'
+        const rowButton = document.createElement('button')
+        scroller.append(rowButton)
+        document.body.append(scroller)
+        // jsdom has no layout: put every box on the same full-screen rect, so the row sits under the helper
+        const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+            top: 0,
+            left: 0,
+            right: 375,
+            bottom: 667,
+            width: 375,
+            height: 667,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+        } as DOMRect)
+        try {
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+            expect(scroller.querySelector('[data-testid="peanut-buddy-room"]')).not.toBeNull()
+
+            // scrolled to the room: no control under the helper any more
+            rowButton.remove()
+            await act(async () => {
+                scroller.dispatchEvent(new Event('scroll'))
+                await new Promise((resolve) => requestAnimationFrame(resolve))
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+        } finally {
+            rect.mockRestore()
+            scroller.remove()
+        }
+    })
+
+    it('steps away while the user copies details and comes back once they stop', () => {
+        jest.useFakeTimers()
+        try {
+            mockFlagEnabled = true
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+
+            act(() => {
+                noteStuckCopy()
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+
+            // a selection copy (long press, Ctrl+C) counts as copying too
+            act(() => {
+                jest.advanceTimersByTime(COPY_QUIET_MS - 5_000)
+                document.dispatchEvent(new Event('copy'))
+            })
+            act(() => {
+                jest.advanceTimersByTime(COPY_QUIET_MS - 5_000)
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+
+            act(() => {
+                jest.advanceTimersByTime(10_000)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
         } finally {
             jest.useRealTimers()
         }

@@ -22,6 +22,9 @@ export const ID_CAPTURE_STALL_AFTER_CLOSE_MS = 25_000
 /** Quiet active visible idle duration on `/home` before Peanut pops in for a brief silent wave cameo. */
 export const HOME_IDLE_WAVE_MS = 60_000
 
+/** How long after a copy the helper stays away, so it never pops up between two copied rows. */
+export const COPY_QUIET_MS = 20_000
+
 export const SURFACE_POSE: Record<StuckSurface, StuckBuddyPose> = {
     add_money: 'waving-hello',
     verify_loop: 'thinking',
@@ -136,7 +139,8 @@ export function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
  * Pure deterministic eligibility gate for the walking Peanut buddy.
  *
  * Enforces all safety invariants in one place:
- *   - Safety guards (overlay, keyboard, flow-busy) run before BOTH real and demo triggers.
+ *   - Safety guards (overlay, keyboard, copying, flow-busy) run before BOTH real and demo triggers.
+ *   - The helper never covers a control or an input (`coversContent`), in demo mode too.
  *   - Demo parameter is strictly ignored on the production domain (`isProdDomain === true`).
  *   - `home_wave` whimsy uses its own session cap (`sessionWhimsyShown`) and never spends the
  *     session's real stuck-help nudge (`sessionNudgeShown`) or global 24h quiet period.
@@ -146,11 +150,13 @@ export function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
 export function decideStuckIntervention(input: StuckDecisionInput): StuckInterventionDecision {
     if (input.hasOverlayOpen) return { show: false, suppressedBy: 'overlay_open' }
     if (input.isKeyboardOpen) return { show: false, suppressedBy: 'keyboard_open' }
+    if (input.isCopying) return { show: false, suppressedBy: 'copying' }
     if (input.isFlowBusy) return { show: false, suppressedBy: 'flow_busy' }
 
     const activeDemo = !input.isProdDomain ? input.demoSurface : null
     if (activeDemo) {
         if (input.dismissedThisVisit) return { show: false, suppressedBy: 'dismissed_this_visit' }
+        if (input.coversContent) return { show: false, suppressedBy: 'covers_content' }
         return {
             show: true,
             eligible: false,
@@ -199,6 +205,11 @@ export function decideStuckIntervention(input: StuckDecisionInput): StuckInterve
         const cooldownUntil = input.memory.dismissedUntil[match.surface] ?? 0
         if (cooldownUntil > input.nowMs) return { show: false, suppressedBy: 'cooldown_active' }
     }
+
+    // Checked after the rule and the caps, so `covers_content` means "would show here": the host then reserves
+    // room at the end of the page where the helper can stand without covering anything. Before the arm split,
+    // so control logs eligibility at the same moment treatment shows.
+    if (input.coversContent) return { show: false, suppressedBy: 'covers_content' }
 
     if (!input.uiEnabled) {
         return {
