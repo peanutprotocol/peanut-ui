@@ -1,5 +1,5 @@
 import React from 'react'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 
 jest.mock('next/navigation', () => ({
@@ -12,7 +12,9 @@ jest.mock('@/components/Global/DisplayIcon', () => ({ __esModule: true, default:
 jest.mock('@/components/Global/PeanutActionDetailsCard', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/features/payments/shared/components/SendWithPeanutCta', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/0_Bruddle/Button', () => ({
-    Button: ({ children }: { children: React.ReactNode }) => <button>{children}</button>,
+    Button: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
+        <button onClick={onClick}>{children}</button>
+    ),
 }))
 jest.mock('@/hooks/useTokenChainIcons', () => ({
     useTokenChainIcons: () => ({ resolvedChainName: 'Base', resolvedTokenSymbol: 'USDC' }),
@@ -61,5 +63,28 @@ describe('SemanticRequestConfirmView — network fee row', () => {
         renderWithIntl(<SemanticRequestConfirmView />)
         expect(screen.getByText('$ 0.05')).toHaveClass('line-through')
         expect(screen.getByText('Sponsored by Peanut!')).toBeInTheDocument()
+    })
+})
+
+describe('SemanticRequestConfirmView — Retry', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        Object.assign(flow, { routeError: null, isFeeEstimationError: false })
+    })
+
+    it('pays again after a failed payment, such as a dismissed passkey', () => {
+        Object.assign(flow, { error: { showError: true, errorMessage: 'Please confirm the transaction.' } })
+        renderWithIntl(<SemanticRequestConfirmView />)
+        fireEvent.click(screen.getByText('Retry'))
+        expect(flow.executePayment).toHaveBeenCalledTimes(1)
+        expect(flow.prepareRoute).not.toHaveBeenCalled()
+    })
+
+    it('loads the route again when the route failed', () => {
+        Object.assign(flow, { routeError: 'No route found', error: { showError: false, errorMessage: '' } })
+        renderWithIntl(<SemanticRequestConfirmView />)
+        fireEvent.click(screen.getByText('Retry'))
+        expect(flow.prepareRoute).toHaveBeenCalledTimes(1)
+        expect(flow.executePayment).not.toHaveBeenCalled()
     })
 })

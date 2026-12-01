@@ -19,6 +19,7 @@ import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
 import { useZeroDev } from '@/hooks/useZeroDev'
 import { signKernelPermission, PermissionWalletMismatchError } from '@/hooks/wallet/signKernelPermission'
 import { sameIdentity, type CardFlowIdentity } from '@/utils/rain-funding.utils'
+import { nativePasskeyFailure } from '@/utils/native-passkey-errors'
 
 /**
  * One-time session-key grant for Rain card operations, in a single passkey
@@ -236,8 +237,13 @@ export const useGrantSessionKey = (): GrantSessionKeyResult => {
                 return result
             } catch (err) {
                 const message = (err as Error).message ?? String(err)
+                // A native passkey sheet reports a dismissal as a platform code in the
+                // phone's language (iOS "AuthorizationError erro 1001", Android
+                // "User canceled the request"), never as the word "cancelled".
                 const kind: GrantSessionKeyError['kind'] =
-                    message.toLowerCase().includes('user rejected') || message.toLowerCase().includes('cancelled')
+                    nativePasskeyFailure(err) === 'canceled' ||
+                    message.toLowerCase().includes('user rejected') ||
+                    message.toLowerCase().includes('cancelled')
                         ? 'user-cancelled'
                         : 'unexpected'
                 const error: GrantSessionKeyError =

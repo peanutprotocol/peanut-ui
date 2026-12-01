@@ -11,6 +11,10 @@ import { useCurrency } from '@/hooks/useCurrency'
 const mockGetPrices = jest.fn()
 jest.mock('@/services/manteca', () => ({ mantecaApi: { getPrices: (...args: unknown[]) => mockGetPrices(...args) } }))
 jest.mock('@/utils/sentry-lazy', () => ({ withScope: jest.fn(), captureException: jest.fn() }))
+const mockScrollClearOfBottomNav = jest.fn()
+jest.mock('@/utils/bottom-nav-clearance.utils', () => ({
+    scrollClearOfBottomNav: (element: HTMLElement | null) => mockScrollClearOfBottomNav(element),
+}))
 
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/AmountInput', () => ({ __esModule: true, default: () => <input aria-label="amount" /> }))
@@ -57,6 +61,29 @@ test('a failed request shows its error and leaves the button on, so the tap is t
     expect(button).toBeEnabled()
     fireEvent.click(button)
     expect(onSubmit).toHaveBeenCalledTimes(1)
+})
+
+// TASK-25084: on a 320×568 phone the error under Continue landed half behind the bottom nav.
+test('a flow error that appears after the tap is scrolled clear of the bottom nav', () => {
+    mockScrollClearOfBottomNav.mockClear()
+    const step = (error: string | null) => (
+        <InputAmountStep
+            tokenAmount="10000"
+            setTokenAmount={jest.fn()}
+            onSubmit={jest.fn()}
+            isLoading={false}
+            error={error}
+            setCurrencyAmount={jest.fn()}
+            limitsCurrency="USD"
+            onBack={jest.fn()}
+        />
+    )
+    const { rerender } = render(step(null), { wrapper: IntlWrapper })
+    expect(mockScrollClearOfBottomNav).not.toHaveBeenCalled()
+
+    rerender(step(en.errors.networkBusyTimeout))
+    expect(mockScrollClearOfBottomNav).toHaveBeenCalledTimes(1)
+    expect(mockScrollClearOfBottomNav.mock.calls[0][0]).toContainElement(screen.getByTestId('error-alert'))
 })
 
 // PEANUT-UI-V2X: a malformed /manteca/prices body is a handled "no rate": the

@@ -219,6 +219,12 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
         expect(isAmbiguousMantecaSubmitResult({ error: 'Unexpected error' })).toBe(true)
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.FUNDING_PENDING_CONFIRMATION })).toBe(true)
         expect(isAmbiguousMantecaSubmitResult({ code: 'USER_OP_RECEIPT_TIMEOUT' })).toBe(true)
+        expect(
+            isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.WITHDRAWAL_PENDING_CONFIRMATION, status: 409 })
+        ).toBe(true)
+        expect(
+            isAmbiguousMantecaSubmitResult({ error: 'Rain reservation expired or no longer owned', status: 409 })
+        ).toBe(true)
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.USER_OP_REVERTED })).toBe(false)
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.PROVIDER_REJECTED })).toBe(false)
         expect(isAmbiguousMantecaSubmitResult({})).toBe(false)

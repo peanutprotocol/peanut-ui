@@ -163,6 +163,16 @@ describe('VerifiedPage, after the ID check', () => {
         expect(mockStart).toHaveBeenCalledWith('EUR')
     })
 
+    it('a bank account refused over its postal code opens its correction, not the USD step', () => {
+        mockReport = report({
+            USD: { state: 'ready' },
+            EUR: { state: 'refused', reason: 'invalid_bank_postal_code', provider: 'bridge' },
+        })
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+        fireEvent.click(screen.getByRole('button', { name: 'bank step' }))
+        expect(mockStart).toHaveBeenCalledWith('EUR')
+    })
+
     it("lists the card's proof of address above the rows, unless the check goes back to a task", () => {
         mockFollowUps = [
             { label: 'cardAddress', note: 'home.pendingTasks.cardAddressDescription', href: '/card' },
