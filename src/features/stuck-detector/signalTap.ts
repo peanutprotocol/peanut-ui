@@ -8,7 +8,7 @@ import { MONEY_FAILED_EVENTS } from '@/utils/app-review-friction'
  * `instrumentation-client.ts` does not pull React, Sentry, or Lottie into boot.
  */
 
-export type StuckSignalKind = 'appError' | 'moneyFailed' | 'kycBlocked' | 'passkeyCancel' | 'rageClick'
+export type StuckSignalKind = 'appError' | 'moneyFailed' | 'kycBlocked' | 'passkeyCancel' | 'rageClick' | 'gateBlocked'
 
 const APP_ERROR_EVENTS = new Set<string>([
     '$exception',
@@ -57,6 +57,10 @@ export function noteStuckAnalyticsEvent(eventName: string): void {
     if (!eventName) return
     if (eventName === '$rageclick') {
         emitStuckSignal('rageClick', eventName)
+        return
+    }
+    if (eventName === ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_GATE_BLOCKED) {
+        emitStuckSignal('gateBlocked', eventName)
         return
     }
     if (MONEY_FAILED_EVENTS.has(eventName)) {

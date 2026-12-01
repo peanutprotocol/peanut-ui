@@ -2,7 +2,7 @@
 
 import { isBankDepositPath } from './routeJourney'
 import { subscribeStuckSignals, type StuckSignalKind } from './signalTap'
-import type { PasskeyStepState, StuckSessionFlags } from './types'
+import type { PasskeyStepState, StuckCheckpointSignal, StuckSessionFlags, StuckStep } from './types'
 
 const RAGE_WINDOW_MS = 1_500
 const RAGE_RADIUS_PX = 28
@@ -42,6 +42,22 @@ export interface StuckRuntimeSnapshot {
     /** Key (`pathname:surface`) of the currently visible impression so marking the session cap never unmounts the active buddy mid-visit. */
     activeImpressionKey: string | null
     lastErrorCode: string | null
+    /** `pathname:step` of the step on screen; a new key is a new visit. */
+    stepKey: string
+    /** Visits to each step this session, by `stepKey`. */
+    stepVisitCounts: Record<string, number>
+    /** Which visit to the current step this is (1 = first) in the session. */
+    visitOrdinal: number
+    /** Taps and key presses since the current step opened (scrolling does not count). */
+    interactionCount: number
+    /** Copy or share taps on the transfer details since they opened. */
+    detailsCopyCount: number
+    /** The deposit account gate refused the user this session. */
+    gateBlockedSeen: boolean
+    /** A screen showed a refused or unavailable bank rail this session. */
+    railUnavailableShown: boolean
+    /** The mascot landed at least once this session (treatment only). */
+    helperShownInSession: boolean
     /** Bumped every time state mutates so `useSyncExternalStore` re-renders cleanly. */
     version: number
 }
@@ -76,8 +92,46 @@ const createInitialState = (now = Date.now()): StuckRuntimeSnapshot => ({
     sessionWhimsyShown: false,
     activeImpressionKey: null,
     lastErrorCode: null,
+    stepKey: '',
+    stepVisitCounts: {},
+    visitOrdinal: 0,
+    interactionCount: 0,
+    detailsCopyCount: 0,
+    gateBlockedSeen: false,
+    railUnavailableShown: false,
+    helperShownInSession: false,
     version: 0,
 })
+
+/** The step inside a route: bank details and the passkey prompt are steps of their own. */
+export function stuckStepOf(
+    snapshot: Pick<StuckRuntimeSnapshot, 'isDepositDetailsStep' | 'passkeyStepState'>
+): StuckStep {
+    if (snapshot.isDepositDetailsStep) return 'deposit_details'
+    if (snapshot.passkeyStepState === 'ready') return 'passkey'
+    if (snapshot.passkeyStepState === 'dedicated_help') return 'passkey_help'
+    return 'screen'
+}
+
+/**
+ * Opens a new step visit when the route or step changed: counts the visit and restarts the per-step clocks and
+ * counters, so dwell on bank details never includes the amount step on the same route.
+ */
+function withStepEntry(next: StuckRuntimeSnapshot): StuckRuntimeSnapshot {
+    if (!next.pathname) return next
+    const key = `${next.pathname}:${stuckStepOf(next)}`
+    if (key === next.stepKey) return next
+    const visits = (next.stepVisitCounts[key] ?? 0) + 1
+    return {
+        ...next,
+        stepKey: key,
+        stepVisitCounts: { ...next.stepVisitCounts, [key]: visits },
+        visitOrdinal: visits,
+        interactionCount: 0,
+        detailsCopyCount: 0,
+        activeDwellMs: 0,
+    }
+}
 
 let state: StuckRuntimeSnapshot = createInitialState()
 const subscribers = new Set<() => void>()
@@ -90,6 +144,34 @@ function notify(): void {
     subscribers.forEach((fn) => fn())
 }
 
+type CheckpointSignalListener = (signal: StuckCheckpointSignal, snapshot: StuckRuntimeSnapshot) => void
+const checkpointSignalListeners = new Set<CheckpointSignalListener>()
+
+/**
+ * One checkpoint row per signal, with the state right after it. Announced per signal, not read from a render,
+ * so two signals in one task still give two rows. Delivered in a microtask: signals can arrive inside PostHog's
+ * `before_send`, and the row is itself a PostHog capture.
+ */
+export function subscribeCheckpointSignals(listener: CheckpointSignalListener): () => void {
+    checkpointSignalListeners.add(listener)
+    return () => {
+        checkpointSignalListeners.delete(listener)
+    }
+}
+
+function announceCheckpointSignal(signal: StuckCheckpointSignal): void {
+    const snapshot = state
+    queueMicrotask(() => {
+        checkpointSignalListeners.forEach((listener) => {
+            try {
+                listener(signal, snapshot)
+            } catch {
+                // a logging failure never breaks the caller
+            }
+        })
+    })
+}
+
 function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
     const nextFlags = { ...state.flags }
     let passkeyCancelCount = state.passkeyCancelCount
@@ -97,6 +179,8 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
     let errorRetryCount = state.errorRetryCount
     let hadSessionFriction = state.hadSessionFriction
     let lastErrorCode = state.lastErrorCode
+    let gateBlockedSeen = state.gateBlockedSeen
+    let rowSignal: StuckCheckpointSignal | null = null
 
     switch (kind) {
         case 'appError':
@@ -114,6 +198,7 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
             hadSessionFriction = true
             errorRetryCount += 1
             lastErrorCode = eventName
+            rowSignal = 'money_failed'
             break
         case 'kycBlocked':
             nextFlags.kycBlocked = true
@@ -124,6 +209,10 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
             passkeyCancelCount += 1
             activeDwellSincePasskeyCancelMs = 0
             lastErrorCode = eventName
+            rowSignal = 'passkey_cancel'
+            break
+        case 'gateBlocked':
+            gateBlockedSeen = true
             break
         case 'rageClick':
             nextFlags.rageTaps = true
@@ -138,8 +227,10 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
         activeDwellSincePasskeyCancelMs,
         errorRetryCount,
         lastErrorCode,
+        gateBlockedSeen,
     }
     notify()
+    if (rowSignal) announceCheckpointSignal(rowSignal)
 }
 
 function ensureTapSubscription(): void {
@@ -164,7 +255,7 @@ export function getStuckRuntimeSnapshot(): StuckRuntimeSnapshot {
 function maybeResetStaleSession(now: number): void {
     if (now - state.lastWallInteractionAt < SESSION_RESET_IDLE_MS) return
     recentClicks.length = 0
-    state = {
+    state = withStepEntry({
         ...createInitialState(now),
         pathname: state.pathname,
         isDocumentVisible: state.isDocumentVisible,
@@ -172,7 +263,7 @@ function maybeResetStaleSession(now: number): void {
         passkeyStepState: state.passkeyStepState,
         isFlowBusy: busySources.size > 0,
         version: state.version,
-    }
+    })
 }
 
 export function setStuckRoute(pathname: string, now = Date.now()): void {
@@ -192,7 +283,7 @@ export function setStuckRoute(pathname: string, now = Date.now()): void {
     }
 
     recentClicks.length = 0
-    state = {
+    state = withStepEntry({
         ...state,
         pathname,
         activeDwellMs: 0,
@@ -213,7 +304,7 @@ export function setStuckRoute(pathname: string, now = Date.now()): void {
             moneyFailed: false,
             kycBlocked: state.flags.kycBlocked,
         },
-    }
+    })
     notify()
 }
 
@@ -272,7 +363,9 @@ export function noteElementClick(
     now = Date.now()
 ): void {
     noteUserActivity(now)
+    // The helper's own controls exist only in treatment: counting them would make the arms differ.
     if (ignored || !target) return
+    state = { ...state, interactionCount: state.interactionCount + 1 }
     recentClicks.push({ target, x, y, at: now })
     while (recentClicks.length > 0 && now - recentClicks[0].at > RAGE_WINDOW_MS) {
         recentClicks.shift()
@@ -282,6 +375,33 @@ export function noteElementClick(
         state = { ...state, flags: { ...state.flags, rageTaps: true } }
         notify()
     }
+}
+
+/** A key press: activity, and one interaction for the checkpoint. */
+export function noteUserInteraction(now = Date.now()): void {
+    noteUserActivity(now)
+    state = { ...state, interactionCount: state.interactionCount + 1 }
+}
+
+/** A copy or share tap on the transfer details (S1 in model-design-2026-12.md). */
+export function noteDepositDetailsCopy(): void {
+    if (!state.isDepositDetailsStep) return
+    state = { ...state, detailsCopyCount: state.detailsCopyCount + 1 }
+    notify()
+}
+
+/** A screen showed a refused or unavailable bank rail (S3). */
+export function noteRailUnavailableShown(): void {
+    if (state.railUnavailableShown) return
+    state = { ...state, railUnavailableShown: true }
+    notify()
+}
+
+/** The mascot landed: every later checkpoint this session measures the helper, not the user alone. */
+export function markHelperLanded(): void {
+    if (state.helperShownInSession) return
+    state = { ...state, helperShownInSession: true }
+    notify()
 }
 
 /** Advances active visible dwell and idle clocks; no-ops while document is hidden. */
@@ -313,6 +433,7 @@ export function noteLocalVerifyFieldError(attemptsOnField: number): void {
         lastErrorCode: 'verify_field_error',
     }
     notify()
+    announceCheckpointSignal('verify_field_error')
 }
 
 /** Resets local verify error attempts when the field becomes valid or the step advances. */
@@ -324,13 +445,13 @@ export function clearLocalVerifyFieldError(): void {
 
 export function setDepositDetailsStepActive(active: boolean, now = Date.now()): void {
     if (state.isDepositDetailsStep === active) return
-    state = {
+    // Entering or leaving the details opens a new step visit, which restarts dwell, so loading, ToS and
+    // amount time never count toward the details.
+    state = withStepEntry({
         ...state,
         isDepositDetailsStep: active,
-        // Reset dwell when actually entering the deposit-details step so loading/ToS/amount time never counts.
-        activeDwellMs: active ? 0 : state.activeDwellMs,
         lastTickAt: now,
-    }
+    })
     notify()
 }
 
@@ -342,14 +463,12 @@ export function markSeenDepositDetailsUnfundedInSession(): void {
 
 export function setPasskeyStepState(nextState: PasskeyStepState, now = Date.now()): void {
     if (state.passkeyStepState === nextState) return
-    const enteringReady = nextState === 'ready' && state.passkeyStepState !== 'ready'
-    state = {
+    // A new step visit restarts dwell, so earlier `/setup` steps never count toward the passkey step.
+    state = withStepEntry({
         ...state,
         passkeyStepState: nextState,
-        // Reset dwell when entering the live passkey step so earlier `/setup` steps never count.
-        activeDwellMs: enteringReady ? 0 : state.activeDwellMs,
         lastTickAt: now,
-    }
+    })
     notify()
 }
 

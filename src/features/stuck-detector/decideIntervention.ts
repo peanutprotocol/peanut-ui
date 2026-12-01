@@ -40,7 +40,8 @@ function matchHomeWhimsy(input: StuckDecisionInput): RuleMatch | null {
         : null
 }
 
-function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
+/** The rule that matches this state, before guards and caps; the checkpoint logs it as `rule_match`. */
+export function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
     const { surface } = input
     if (!surface) return null
 
