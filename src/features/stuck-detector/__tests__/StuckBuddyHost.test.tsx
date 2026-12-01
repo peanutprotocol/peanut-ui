@@ -44,6 +44,8 @@ jest.mock('nuqs', () => ({
     useQueryStates: () => [{ country: null, view: null, stuck_demo: null }],
 }))
 
+let mockIsPresent = true
+
 jest.mock('framer-motion', () => {
     const stripMotionProps = ({
         initial: _initial,
@@ -55,6 +57,7 @@ jest.mock('framer-motion', () => {
     }: Record<string, unknown>) => rest
     return {
         AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+        useIsPresent: () => mockIsPresent,
         useReducedMotion: () => mockReducedMotion,
         motion: {
             aside: ({ children, ...props }: Record<string, unknown>) => (
@@ -277,6 +280,47 @@ describe('StuckBuddyHost invariants', () => {
         } finally {
             rect.mockRestore()
             scroller.remove()
+        }
+    })
+
+    it('hides as soon as a control renders under it, with no scroll or tap (Chip on ui#4439)', async () => {
+        mockFlagEnabled = true
+        const full = {
+            top: 0,
+            left: 0,
+            right: 375,
+            bottom: 667,
+            width: 375,
+            height: 667,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+        } as DOMRect
+        const empty = { ...full, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect
+        // only the probe and the late control have a box: nothing else sits under the helper
+        const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: HTMLElement
+        ) {
+            return this.dataset.testid === 'peanut-buddy-footprint' || this.dataset.late === 'true' ? full : empty
+        })
+        try {
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+
+            const late = document.createElement('button')
+            late.dataset.late = 'true'
+            await act(async () => {
+                document.body.append(late)
+                await new Promise((resolve) => setTimeout(resolve, 0))
+                await new Promise((resolve) => requestAnimationFrame(resolve))
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+            late.remove()
+        } finally {
+            rect.mockRestore()
         }
     })
 

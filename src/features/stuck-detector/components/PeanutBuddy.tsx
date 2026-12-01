@@ -1,6 +1,6 @@
 'use client'
 
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion, useIsPresent, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
@@ -60,6 +60,8 @@ export function PeanutBuddy({
     onIgnored,
 }: PeanutBuddyProps) {
     const reducedMotion = Boolean(useReducedMotion())
+    // Leaving (a guard fired, a control slid under it): no tap may land on the helper during its exit animation.
+    const isPresent = useIsPresent()
     const [bubbleVisible, setBubbleVisible] = useState(reducedMotion && !whimsy)
     const [whimsyLanded, setWhimsyLanded] = useState(false)
     const [whimsyExiting, setWhimsyExiting] = useState(false)
@@ -205,7 +207,8 @@ export function PeanutBuddy({
             className={twMerge(
                 'pointer-events-none z-10 flex max-w-[calc(100vw-1.5rem)] items-end gap-2',
                 HELPER_POSITION_CLASS,
-                HELPER_CLEARANCE_CLASS[clearance]
+                HELPER_CLEARANCE_CLASS[clearance],
+                !isPresent && '[&_*]:pointer-events-none!'
             )}
         >
             {!whimsy && (

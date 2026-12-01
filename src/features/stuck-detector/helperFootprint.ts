@@ -106,7 +106,16 @@ export function useFootprintCoversActionable(
         document.addEventListener('scroll', schedule, { capture: true, passive: true })
         window.addEventListener('resize', schedule, { passive: true })
         window.addEventListener('click', schedule, { passive: true })
+        // A response can render a control under the helper with no scroll or tap (Chip on ui#4439).
+        const mutations = new MutationObserver(schedule)
+        mutations.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class', 'hidden', 'disabled'],
+        })
         return () => {
+            mutations.disconnect()
             if (frame !== undefined) window.cancelAnimationFrame(frame)
             document.removeEventListener('scroll', schedule, { capture: true })
             window.removeEventListener('resize', schedule)
