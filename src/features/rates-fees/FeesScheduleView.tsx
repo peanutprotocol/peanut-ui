@@ -6,6 +6,7 @@ import { DataRow } from '@/components/0_Bruddle/DataRow'
 import DocsLink from '@/components/Global/DocsLink'
 import { CHAIN_REGISTRY } from '@/constants/chainRegistry.consts'
 import { formatAmountNumber } from '@/utils/currency'
+import { formatFeePercent } from '@/utils/fee-percent'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
 
 interface FeesScheduleViewProps {
@@ -36,9 +37,7 @@ function formatMoneyFee(amountStr: string, symbol: string, locale: string): stri
 }
 
 function formatCryptoNetworkFee(flatFeeUsd: string, pctFee: string): string {
-    const pct = Number(pctFee) * 100
-    const pctFormatted = Number.isFinite(pct) ? pct.toFixed(2).replace(/0+$/, '').replace(/\.$/, '') : '0'
-    return `$${flatFeeUsd} + ${pctFormatted}%`
+    return `$${flatFeeUsd} + ${formatFeePercent(Number(pctFee) * 100)}`
 }
 
 /**
@@ -66,6 +65,8 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     const usdAchFee = formatMoneyFee(byId.get('usd-ach-out')?.flatFee ?? '0', '$', locale)
     const usdWireFee = formatMoneyFee(byId.get('usd-wire-out')?.flatFee ?? '20.00', '$', locale)
     const eurSepaFee = formatMoneyFee(byId.get('eur-sepa')?.flatFee ?? '0', '€', locale)
+    // Peanut's fee on euros coming in; absent while it is off
+    const eurDepositPctFee = byId.get('eur-sepa')?.depositPctFee
     const pixBrRaw = Number(byId.get('brl-pix-br')?.flatFee ?? '0.75')
     const pixBrFee = `R$ ${formatAmountNumber(pixBrRaw, 2, 2, locale)}`
 
@@ -83,7 +84,17 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                 <Card className="divide-y divide-dashed divide-border-default px-4">
                     <DataRow label="USD · ACH / FedNow" value={usdAchFee} />
                     <DataRow label={t('rows.usdWireOut')} value={usdWireFee} />
-                    <DataRow label="EUR · SEPA" value={eurSepaFee} />
+                    {eurDepositPctFee ? (
+                        <>
+                            <DataRow
+                                label={t('rows.eurSepaIn')}
+                                value={formatFeePercent(Number(eurDepositPctFee) * 100)}
+                            />
+                            <DataRow label={t('rows.eurSepaOut')} value={eurSepaFee} />
+                        </>
+                    ) : (
+                        <DataRow label="EUR · SEPA" value={eurSepaFee} />
+                    )}
                     <DataRow label="GBP · MXN · COP · ARS" value="$0" />
                     <DataRow label={t('rows.brlPixBr')} value={pixBrFee} />
                 </Card>

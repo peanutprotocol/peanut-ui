@@ -8,9 +8,9 @@ export interface OnrampQuoteResponse {
     to: string
     /** Raw Bridge rate (source → destination) before Peanut fee. */
     grossRate: string
-    /** Rate net of Peanut's developer fee — the fee is currently 0, so identical to grossRate. */
+    /** Rate net of Peanut's developer fee; identical to grossRate when the fee is 0. */
     netRate: string
-    /** Peanut developer fee as a fraction string — currently "0.0000". */
+    /** Peanut developer fee as a fraction string: "0.0030" on EUR with the EUR deposit fee on, else "0.0000". */
     peanutFee: string
     updatedAt: string
     /** Net-amount projection when `sourceAmount` was supplied. */

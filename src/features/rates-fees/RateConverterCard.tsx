@@ -9,10 +9,12 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
 import { formatAmountNumber } from '@/utils/currency'
+import { formatDepositFee } from '@/utils/fee-percent'
 import type { FxBulkRateEntry, FxFeeSchedule } from '@/utils/fx.utils'
 import {
     convertCurrencyAmount,
     getActiveFlatFeeForCurrency,
+    getDepositPctFee,
     parseLocaleAmount,
     QR_ENABLED_CURRENCIES,
     RATE_DECIMALS,
@@ -52,6 +54,7 @@ export function RateConverterCard({
     onCtaClick,
 }: RateConverterCardProps) {
     const t = useTranslations('exchangeRate')
+    const tCommon = useTranslations('common')
     const locale = useLocale()
     const isAdd = direction === 'add'
     const isUsd = currency === 'USD'
@@ -71,6 +74,9 @@ export function RateConverterCard({
         activeFlatFee && activeFlatFee.currency === currency && activeFlatFee.railHint !== 'wire'
             ? activeFlatFee.amount
             : 0
+    // Peanut's fee on euros coming in comes off the amount before it converts
+    const depositPctFee = getDepositPctFee(feeSchedule, currency, direction)
+    const depositFeeLocal = depositPctFee && parsedAmount > 0 ? parsedAmount * depositPctFee : 0
 
     const convertedAmount =
         activeRate && activeRate > 0
@@ -78,7 +84,7 @@ export function RateConverterCard({
                   amount: parsedAmount,
                   rate: activeRate,
                   direction,
-                  flatFeeLocal,
+                  flatFeeLocal: flatFeeLocal + depositFeeLocal,
               })
             : null
 
@@ -205,6 +211,15 @@ export function RateConverterCard({
                           : null}
                 </span>
             </div>
+
+            {depositPctFee !== null && (
+                <div className="border-t border-dashed border-border-default">
+                    <DataRow
+                        label={tCommon('peanutFee')}
+                        value={formatDepositFee(parsedAmount, currency, depositPctFee)}
+                    />
+                </div>
+            )}
 
             {/* Fee row renders ONLY when a non-zero flat/provider fee actually applies */}
             {activeFlatFee && (

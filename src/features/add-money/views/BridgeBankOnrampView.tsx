@@ -20,7 +20,9 @@ import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
 import { shouldShowAmountError } from '@/features/limits/amount-error-gating'
 import { getLimitsWarningCardProps } from '@/features/limits/utils'
-import { getCurrencyConfig, getCurrencySymbol } from '@/utils/bridge.utils'
+import { currencyToAccountType, getCurrencyConfig, getCurrencySymbol } from '@/utils/bridge.utils'
+import { formatDepositFee } from '@/utils/fee-percent'
+import { useOnrampQuote } from '@/hooks/useOnrampQuote'
 import {
     resolveKycModalVariant,
     getGateUserMessage,
@@ -77,6 +79,12 @@ export function BridgeBankOnrampView() {
         onrampData,
     } = useBridgeBankFlow()
     const bridgeProviderId = useBridgeProviderId()
+    // Peanut's fee on this currency, from the same quote the API charges with;
+    // 0 everywhere but EUR, and on EUR while the fee is off
+    const { peanutFee } = useOnrampQuote({
+        accountType: currencyToAccountType(localCurrency),
+        enabled: localCurrency !== 'USD',
+    })
     // the destination's intent; a residence no bank onboards gets the bank-unavailable screen, which names no provider
     const kycProviderId =
         providerForRegionIntent(getBankRegionIntent(selectedCountry)) === 'bridge' ? bridgeProviderId : undefined
@@ -197,6 +205,17 @@ export function BridgeBankOnrampView() {
                             hideBalance
                         />
                     </Field>
+
+                    {/* the fee, before the user commits to an amount */}
+                    {peanutFee > 0 && (
+                        <p className="text-body-s text-foreground-secondary" data-testid="onramp-deposit-fee">
+                            {parseFloat(rawTokenAmount) > 0
+                                ? t('eurDepositFeeAmount', {
+                                      fee: formatDepositFee(parseFloat(rawTokenAmount), localCurrency, peanutFee),
+                                  })
+                                : t('eurDepositFee', { percent: formatDepositFee(null, localCurrency, peanutFee) })}
+                        </p>
+                    )}
 
                     {/* limits warning/error card */}
                     {limitsCardProps && <LimitsWarningCard {...limitsCardProps} />}

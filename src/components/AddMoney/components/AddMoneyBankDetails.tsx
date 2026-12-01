@@ -28,6 +28,7 @@ import { setDepositDetailsStepActive } from '@/features/stuck-detector/signalSto
 import { useHistoryEntry } from '@/hooks/useHistoryEntry'
 import { useDepositSuccessEntry } from '@/features/add-money/useDepositSuccessEntry'
 import { BankDepositSuccessView } from '@/features/add-money/components/BankDepositSuccessView'
+import { formatDepositFee } from '@/utils/fee-percent'
 
 /**
  * TODO(architecture): Quote math is computed client-side instead of trusting backend.
@@ -111,7 +112,11 @@ export default function AddMoneyBankDetails({ onBack }: AddMoneyBankDetailsProps
     // is currently 0, so net === gross), so `sourceAmount * exchangeRate`
     // projects the real USDC the user will receive — matching the "Recipient
     // Gets" figure on bridge offramp + ExchangeRateWidget.
-    const { netRate: exchangeRate, isLoading: isLoadingExchangeRate } = useOnrampQuote({
+    const {
+        netRate: exchangeRate,
+        peanutFee,
+        isLoading: isLoadingExchangeRate,
+    } = useOnrampQuote({
         accountType: currencyToAccountType(onrampCurrency),
         enabled: true,
     })
@@ -357,6 +362,14 @@ export default function AddMoneyBankDetails({ onBack }: AddMoneyBankDetailsProps
                             hideBottomBorder
                         />
                     ))}
+                    {peanutFee > 0 && (
+                        <PaymentInfoRow
+                            label={tCommon('peanutFee')}
+                            value={formatDepositFee(parseAmountToNumber(amount), onrampCurrency, peanutFee)}
+                            allowCopy={false}
+                            hideBottomBorder
+                        />
+                    )}
                     {isNonUsdCurrency && (
                         <PaymentInfoRow
                             loading={isLoadingExchangeRate}

@@ -10,8 +10,10 @@ interface UseOnrampQuoteProps {
 }
 
 interface UseOnrampQuoteReturn {
-    /** Rate the user receives net of Peanut's fee — currently 0, so equal to grossRate. */
+    /** Rate the user receives net of Peanut's fee; equal to grossRate when there is none. */
     netRate: number
+    /** Peanut's fee as a fraction (0.003 = 0.3%): the EUR deposit fee on EUR, 0 elsewhere. */
+    peanutFee: number
     /** Bridge's raw rate, exposed for display parity with exchange-rate flows. */
     grossRate: number
     isLoading: boolean
@@ -21,9 +23,9 @@ interface UseOnrampQuoteReturn {
 /**
  * Net onramp rate for a fiat-in → USDC-out flow. Always use this (not
  * `useExchangeRate`, which quotes the withdrawal side) on onramp UIs —
- * `sourceAmount * netRate` gives the USDC the user receives. Peanut's
- * developer fee is currently 0 (netRate === grossRate); the net/gross split
- * is kept for the planned FX-margin re-enable.
+ * `sourceAmount * netRate` gives the USDC the user receives. Peanut's fee
+ * (the EUR deposit fee, on EUR only) is already inside netRate; `peanutFee`
+ * states it so the screen can show it as its own row.
  */
 export function useOnrampQuote({ accountType, enabled = true }: UseOnrampQuoteProps): UseOnrampQuoteReturn {
     const { data, isFetching, isError } = useQuery<OnrampQuoteResponse | null>({
@@ -43,6 +45,7 @@ export function useOnrampQuote({ accountType, enabled = true }: UseOnrampQuotePr
     return {
         netRate: isError || !data ? 0 : (parsePositiveRate(data.netRate) ?? 0),
         grossRate: isError || !data ? 0 : (parsePositiveRate(data.grossRate) ?? 0),
+        peanutFee: isError || !data ? 0 : Math.max(0, Number(data.peanutFee) || 0),
         isLoading: isFetching,
         isError,
     }
