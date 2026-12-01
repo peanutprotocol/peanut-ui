@@ -5670,7 +5670,7 @@
             },
             "thirdNational": {
                 "title": "Peanut Card",
-                "body": "Issued by Third National. {brand} manages the program.",
+                "body": "Issued by Third National. {brand} manages the program and is not a bank.",
                 "detail": "The Peanut Card is issued by Third National, licensed in Puerto Rico, under license from Visa. {brand}, our card program partner, manages the program and is not a bank. They handle only your card payments, under their US obligations."
             },
             "rhino": {
