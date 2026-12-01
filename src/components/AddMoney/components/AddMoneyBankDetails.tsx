@@ -108,8 +108,8 @@ export default function AddMoneyBankDetails({ onBack }: AddMoneyBankDetailsProps
     const isUk = rail === 'faster_payments'
     const isMexico = rail === 'spei'
 
-    // Onramp quote returns the net deposit-side rate (Peanut's developer fee
-    // is currently 0, so net === gross), so `sourceAmount * exchangeRate`
+    // Onramp quote returns the net deposit-side rate (Peanut's fee, the EUR
+    // deposit fee on EUR, is already inside it), so `sourceAmount * exchangeRate`
     // projects the real USDC the user will receive — matching the "Recipient
     // Gets" figure on bridge offramp + ExchangeRateWidget.
     const {
