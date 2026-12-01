@@ -20,7 +20,12 @@ import { getPlatform } from '@/utils/capacitor'
 import { useAnyAppOverlayOpen } from '@/utils/overlay-visibility'
 import { redactSupportText } from '@/utils/support-context'
 import { decideStuckIntervention } from '../decideIntervention'
-import { readStuckMemory, recordSurfaceActionCooldown, recordSurfaceDismissal } from '../memory'
+import {
+    readStuckMemory,
+    recordSurfaceActionCooldown,
+    recordSurfaceDismissal,
+    recordSurfaceIgnoredCooldown,
+} from '../memory'
 import {
     canonicalStuckRoute,
     isStuckExcludedPath,
@@ -410,6 +415,19 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
         })
     }, [decision, userId])
 
+    const handleIgnored = useCallback(() => {
+        if (!decision.show || decision.mode !== 'stuck') return
+        setDismissedThisVisit(true)
+        if (!decision.isDemo) {
+            clearActiveImpression()
+            setMemory(recordSurfaceIgnoredCooldown(userId, decision.surface))
+        }
+        posthog.capture(ANALYTICS_EVENTS.STUCK_BUDDY_IGNORED, {
+            surface: decision.surface,
+            reason: decision.reason,
+        })
+    }, [decision, userId])
+
     const handleSubmitBugReport = useCallback(
         (category: BugReportCategory, categoryLabel: string, rawNote: string) => {
             const safeNote = rawNote ? redactSupportText(rawNote) : ''
@@ -507,6 +525,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
                         onAction={handleBuddyAction}
                         onDismiss={handleDismiss}
                         onAutoLeave={handleAutoLeave}
+                        onIgnored={handleIgnored}
                     />
                 )}
             </AnimatePresence>

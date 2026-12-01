@@ -11,6 +11,8 @@ import { PeanutBuddyMascot } from './PeanutBuddyMascot'
 export const WHIMSY_WAVE_MS = 9_000
 export const WHIMSY_EXIT_SLIDE_MS = 680
 export const LOAD_FALLBACK_MS = 1_500
+/** A stuck prompt nobody answers leaves on its own, so it never sits over the screen for the rest of the visit. */
+export const IGNORED_AUTO_HIDE_MS = 30_000
 
 interface PeanutBuddyProps {
     pose: StuckBuddyPose
@@ -30,6 +32,8 @@ interface PeanutBuddyProps {
     onAction: () => void
     onDismiss: () => void
     onAutoLeave?: () => void
+    /** Fired when a stuck prompt has been on screen for `IGNORED_AUTO_HIDE_MS` with no tap. */
+    onIgnored?: () => void
 }
 
 const CLEARANCE_CLASS: Record<PeanutBuddyProps['clearance'], string> = {
@@ -58,6 +62,7 @@ export function PeanutBuddy({
     onAction,
     onDismiss,
     onAutoLeave,
+    onIgnored,
 }: PeanutBuddyProps) {
     const reducedMotion = Boolean(useReducedMotion())
     const [bubbleVisible, setBubbleVisible] = useState(reducedMotion && !whimsy)
@@ -143,6 +148,16 @@ export function PeanutBuddy({
         }, WHIMSY_EXIT_SLIDE_MS)
         return () => window.clearTimeout(finishTimer)
     }, [whimsy, whimsyExiting, onAutoLeave])
+
+    // The host re-creates its callbacks on every 5 s clock tick; a ref keeps that from restarting the timer.
+    const onIgnoredRef = useRef(onIgnored)
+    onIgnoredRef.current = onIgnored
+    const isPromptOnScreen = !whimsy && (bubbleVisible || reducedMotion)
+    useEffect(() => {
+        if (!isPromptOnScreen) return
+        const ignoredTimer = window.setTimeout(() => onIgnoredRef.current?.(), IGNORED_AUTO_HIDE_MS)
+        return () => window.clearTimeout(ignoredTimer)
+    }, [isPromptOnScreen])
 
     // Skip unrequested whimsical motion completely under prefers-reduced-motion or mascot load failure.
     if (whimsy && (reducedMotion || mascotFailed)) return null

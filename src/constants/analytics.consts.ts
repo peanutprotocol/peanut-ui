@@ -646,6 +646,7 @@ export const ANALYTICS_EVENTS = {
     STUCK_BUDDY_SHOWN: 'stuck_buddy_shown',
     STUCK_BUDDY_ACTION: 'stuck_buddy_action',
     STUCK_BUDDY_DISMISSED: 'stuck_buddy_dismissed',
+    STUCK_BUDDY_IGNORED: 'stuck_buddy_ignored',
     STUCK_BUG_REPORT_SUBMITTED: 'stuck_bug_report_submitted',
 } as const
 
