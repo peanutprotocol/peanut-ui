@@ -60,14 +60,16 @@ const MIME: Record<StatementFormat, string> = {
 /** What the API sends in place of the format when the statement comes as one file per year. */
 const ZIP = 'application/zip'
 
-/** Fetches the statement file over the authenticated client. Nothing is saved yet. */
-export async function prepareStatement(options: {
+export type StatementRequest = {
     format: StatementFormat
     /** The API accepts exactly the app locales and writes PDF and XLSX files in that language. */
     locale: AppLocale
     fromIso?: string
     toIso?: string
-}): Promise<StatementFile> {
+}
+
+/** Fetches the statement file over the authenticated client. Nothing is saved yet. */
+export async function prepareStatement(options: StatementRequest): Promise<StatementFile> {
     const params = new URLSearchParams({ format: options.format })
     params.set('timeZone', Intl.DateTimeFormat().resolvedOptions().timeZone)
     params.set('locale', options.locale)
@@ -102,15 +104,16 @@ export async function prepareStatement(options: {
             } catch {
                 body = null
             }
-            const { refusal } = refusalFrom(body)
+            // the body's code first, as on the web: a 429 is also the route's
+            // IP rate limit, which is not a busy export and must not be retried
+            const { code, refusal } = refusalFrom(body)
             throw new StatementDownloadError(
-                response.status === 413
-                    ? 'EXPORT_TOO_LARGE'
-                    : response.status === 409
-                      ? 'EXPORT_UNVERIFIED'
-                      : response.status === 429
-                        ? 'EXPORT_BUSY'
-                        : 'EXPORT_FAILED',
+                code ??
+                    (response.status === 413
+                        ? 'EXPORT_TOO_LARGE'
+                        : response.status === 409
+                          ? 'EXPORT_UNVERIFIED'
+                          : 'EXPORT_FAILED'),
                 refusal
             )
         }
@@ -138,6 +141,49 @@ export async function prepareStatement(options: {
     }
     const suppliedName = disposition?.match(/filename="([A-Za-z0-9._-]+)"/)?.[1]
     return { blob, fileName: suppliedName ?? `peanut-activity.${byYear ? 'zip' : options.format}`, byYear }
+}
+
+// The API renders two exports at once per instance, to bound its memory, and
+// answers EXPORT_BUSY (Retry-After: 30) above that; a PDF takes about 3 s, at
+// most about 8.5 s. These waits add up to about the API's 30 s.
+const BUSY_RETRY_DELAYS_MS = [2_000, 4_000, 6_000, 8_000, 10_000]
+const BUSY_RETRY_JITTER_MS = 500
+
+function waitUnlessAborted(ms: number, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const onAbort = () => {
+            clearTimeout(timer)
+            reject(signal.reason)
+        }
+        const timer = setTimeout(() => {
+            signal.removeEventListener('abort', onAbort)
+            resolve()
+        }, ms)
+        if (signal.aborted) onAbort()
+        else signal.addEventListener('abort', onAbort, { once: true })
+    })
+}
+
+/**
+ * prepareStatement, tried again while the API is busy with other statements.
+ * Only EXPORT_BUSY is tried again, and one request at a time: the API also
+ * refuses a second request from the same user while the first one renders.
+ * After about 30 s the busy error stands. An abort stops the waiting.
+ */
+export async function prepareStatementWithBusyRetry(
+    request: StatementRequest,
+    signal: AbortSignal
+): Promise<StatementFile> {
+    for (const delay of BUSY_RETRY_DELAYS_MS) {
+        try {
+            return await prepareStatement(request)
+        } catch (error) {
+            if (!(error instanceof StatementDownloadError) || error.message !== 'EXPORT_BUSY') throw error
+        }
+        // the jitter keeps users who met the same busy moment from all coming back at once
+        await waitUnlessAborted(delay + (Math.random() - 0.5) * BUSY_RETRY_JITTER_MS, signal)
+    }
+    return prepareStatement(request)
 }
 
 const CACHE_DIRECTORY = 'statements'

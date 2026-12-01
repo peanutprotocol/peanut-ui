@@ -2995,6 +2995,7 @@
             "description": "Escolha o primeiro e o último dia."
         },
         "generate": "Gerar",
+        "preparing": "Preparando o extrato…",
         "share": "Compartilhar",
         "download": "Baixar",
         "downloaded": "Extrato baixado",

@@ -2995,6 +2995,7 @@
             "description": "Pick the first and the last day."
         },
         "generate": "Generate",
+        "preparing": "Preparing statement…",
         "share": "Share",
         "download": "Download",
         "downloaded": "Statement downloaded",
@@ -3003,7 +3004,7 @@
             "tooLarge": "This period is too long. Choose a shorter one.",
             "unverified": "Unexpected issue.",
             "busy": "Downloads are busy. Please try again shortly.",
-            "saveUnavailable": "File saving is unavailable on this device. Please download from the web app.",
+            "saveUnavailable": "File saving is unavailable on this device. Download from the web app.",
             "failed": "Download failed. Try again."
         }
     },
