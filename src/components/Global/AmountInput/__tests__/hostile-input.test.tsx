@@ -8,9 +8,9 @@ import AmountInput from '..'
 // so every case asserts that string, not just what the field shows.
 // The parser is formatTokenAmount(value, decimals, true) in utils/general.utils.
 
-function renderField(decimals = 2) {
+function renderField(decimals = 2, symbol = '$') {
     const primary = jest.fn()
-    renderWithIntl(<AmountInput primaryDenomination={{ symbol: '$', price: 1, decimals }} setPrimaryAmount={primary} />)
+    renderWithIntl(<AmountInput primaryDenomination={{ symbol, price: 1, decimals }} setPrimaryAmount={primary} />)
     const input = screen.getByRole('textbox') as HTMLInputElement
     const type = (value: string) => fireEvent.change(input, { target: { value } })
     const sent = () => primary.mock.calls.at(-1)?.[0] as string | undefined
@@ -85,15 +85,34 @@ describe('AmountInput with hostile values', () => {
     // groups used to be rejected and wiped the field, so a value copied from a
     // pt-BR/es-AR bank app never pasted (TASK-23499)
     it.each([
-        ['1.000,50', '1000.50'],
-        ['R$ 1.234,56', '1234.56'],
-        ['$ 12', '12'],
-        ['$12', '12'],
-        ['1 234,56', '1234.56'],
-    ])('pasted %j sends %j', (value, expected) => {
-        const { type, sent } = renderField()
+        ['1.000,50', '1000.50', '$'],
+        ['R$ 1.234,56', '1234.56', 'R$'],
+        ['$ 12', '12', '$'],
+        ['$12', '12', '$'],
+        ['1 234,56', '1234.56', '$'],
+    ])('pasted %j sends %j', (value, expected, symbol) => {
+        const { type, sent } = renderField(2, symbol)
         type(value)
         expect(sent()).toBe(expected)
+    })
+
+    // blind QA, Release 171: "€25" in a dollar field silently became $25
+    it.each([
+        ['€25', '$', 'USD'],
+        ['25 €', '$', 'USD'],
+        ['R$ 1.234,56', '$', 'USD'],
+        ['$25', '€', 'EUR'],
+    ])('refuses %j in a %j field and says the field holds %s', (value, symbol, currency) => {
+        const { input, type, sent } = renderField(2, symbol)
+        type('12')
+        type(value)
+        expect(input.value).toBe('12')
+        expect(sent()).toBe('12')
+        expect(screen.getByTestId('amount-input-other-currency')).toHaveTextContent(`This amount is in ${currency}`)
+
+        type('13')
+        expect(screen.queryByTestId('amount-input-other-currency')).toBeNull()
+        expect(sent()).toBe('13')
     })
 
     it('a stray letter keeps the amount already typed', () => {

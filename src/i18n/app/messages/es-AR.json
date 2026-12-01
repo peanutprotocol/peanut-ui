@@ -2004,6 +2004,9 @@
         "txReverted": "La transacción fue revertida, intentalo de nuevo"
     },
     "global": {
+        "amountInput": {
+            "otherCurrency": "Este monto está en {currency}, no en {sign}. Escribilo en {currency}."
+        },
         "generalRecipientInput": {
             "argentineAlias": "No podés pagarle a otra persona por alias. Escaneá el código QR de pago del comercio, o usá Retirar para enviar a tu propia cuenta.",
             "unsupportedRecipient": "Ingresá una dirección de billetera o un nombre ENS."

@@ -332,6 +332,55 @@ export function isAmbiguousAmountText(text: string) {
     return /^(?:[A-Za-z]{0,2}\p{Sc}\s*)?[1-9]\d{0,2}[.,]\d{3}(?:\s*\p{Sc})?$/u.test(text.trim())
 }
 
+// the currency a sign names. "$" alone is not here: it is the dollar and the peso, so it names no one currency.
+const CURRENCY_BY_SIGN: Record<string, string> = {
+    '€': 'EUR',
+    '£': 'GBP',
+    R$: 'BRL',
+    US$: 'USD',
+    MX$: 'MXN',
+    CA$: 'CAD',
+    '¥': 'JPY',
+    '₱': 'PHP',
+    '₡': 'CRC',
+    '₹': 'INR',
+    '₺': 'TRY',
+    '₩': 'KRW',
+    '₦': 'NGN',
+    '₽': 'RUB',
+}
+
+/** The currency an amount field holds, from its symbol ("$", "€", "R$", "ARS", "USD"); null when unknown. */
+function amountFieldCurrency(fieldSymbol: string): string | null {
+    const symbol = fieldSymbol.trim().toUpperCase()
+    if (symbol === '$' || symbol === 'USDC') return 'USD'
+    return CURRENCY_BY_SIGN[symbol] ?? (/^[A-Z]{3}$/.test(symbol) ? symbol : null)
+}
+
+/**
+ * A currency sign on typed or pasted amount text that names another currency than the field's: "€25" in a
+ * dollar field. The parser drops one sign, so "€25" silently became $25 (blind QA, Release 171); the field
+ * refuses it instead and says which currency it holds. Unknown signs pass, as before.
+ */
+export function otherCurrencyInAmountText(
+    text: string,
+    fieldSymbol: string
+): { sign: string; currency: string } | null {
+    const trimmed = text.trim()
+    const match = trimmed.match(/^([A-Za-z]{0,3}\p{Sc})/u) ?? trimmed.match(/(\p{Sc})$/u)
+    if (!match) return null
+    const currency = amountFieldCurrency(fieldSymbol)
+    if (!currency) return null
+    const sign = match[1]
+    if (sign === '$') {
+        // a dollar sign is wrong only in a field whose own sign is another one (€, £, ¥)
+        const fieldSign = fieldSymbol.match(/\p{Sc}/u)?.[0]
+        return fieldSign && fieldSign !== '$' ? { sign, currency } : null
+    }
+    const signCurrency = CURRENCY_BY_SIGN[sign.toUpperCase()]
+    return signCurrency && signCurrency !== currency ? { sign, currency } : null
+}
+
 export function formatTokenAmount(amount?: number | string, maxFractionDigits?: number, forInput: boolean = false) {
     if (amount === undefined) return undefined
     maxFractionDigits = maxFractionDigits ?? 6

@@ -1,6 +1,7 @@
 'use client'
 
-import { formatTokenAmount, isAmbiguousAmountText } from '@/utils/general.utils'
+import { formatTokenAmount, isAmbiguousAmountText, otherCurrencyInAmountText } from '@/utils/general.utils'
+import { FieldError } from '@/components/0_Bruddle/FieldError'
 import { formatAmountNumber, formatFiniteDisplay } from '@/utils/currency'
 import { convertDecimalAmount } from '@/lib/money'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -87,6 +88,8 @@ const AmountInput = ({
 }: AmountInputProps) => {
     const t = useTranslations('global')
     const [isFocused, setIsFocused] = useState(false)
+    // an amount typed or pasted in another currency is refused, and this says which currency the field holds
+    const [otherCurrency, setOtherCurrency] = useState<{ sign: string; currency: string } | null>(null)
     const { deviceType } = useDeviceType()
     // Only autofocus on desktop (WEB), not on mobile devices (IOS/ANDROID)
     const shouldAutoFocus = deviceType === DeviceType.WEB
@@ -429,6 +432,9 @@ const AmountInput = ({
                             placeholder={'0.00'}
                             onChange={(e) => {
                                 let value = e.target.value
+                                const other = otherCurrencyInAmountText(value, displaySymbol)
+                                setOtherCurrency(other)
+                                if (other) return
                                 // a digit typed after a point the field already shows is not
                                 // ambiguous: "1.23" then "4" is 1.234 to someone who sees the point
                                 const typedAfterPoint =
@@ -525,6 +531,11 @@ const AmountInput = ({
                             </div>
                         )
                     })()}
+                {otherCurrency && (
+                    <FieldError data-testid="amount-input-other-currency">
+                        {t('amountInput.otherCurrency', otherCurrency)}
+                    </FieldError>
+                )}
             </div>
             {/* Conversion toggle */}
             {showConversion && (
