@@ -1,5 +1,7 @@
 import {
     beginIntentionalLogout,
+    compactIban,
+    formatIban,
     clearRedirectUrl,
     endIntentionalLogout,
     formatAmount,
@@ -883,5 +885,26 @@ describe('numeric formatting boundaries', () => {
         expect(formatAmount(Infinity)).toBe('—')
         expect(formatExtendedNumber(Infinity)).toBe('—')
         expect(formatNumberForDisplay('9'.repeat(400))).toBe('—')
+    })
+})
+
+describe('formatIban', () => {
+    it('groups a compact IBAN in fours', () => {
+        expect(formatIban('lu894080000041403511')).toBe('LU89 4080 0000 4140 3511')
+    })
+
+    it('regroups an IBAN that arrives already grouped, never splitting a group (blind QA, Release 171)', () => {
+        expect(formatIban('LU89 4080 0000 4140 3511')).toBe('LU89 4080 0000 4140 3511')
+        expect(formatIban('LU89  4080 0000\t4140 3511 ')).toBe('LU89 4080 0000 4140 3511')
+    })
+
+    it('leaves a non-IBAN account number as it is', () => {
+        expect(formatIban('123456789')).toBe('123456789')
+    })
+})
+
+describe('compactIban', () => {
+    it('gives the IBAN without spaces, uppercase', () => {
+        expect(compactIban('lu89 4080 0000 4140 3511')).toBe('LU894080000041403511')
     })
 })
