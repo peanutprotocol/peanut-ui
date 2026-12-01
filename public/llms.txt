@@ -11,7 +11,7 @@ Peanut is a self-custody money app built on digital dollars (USDC). You hold dol
 - The merchant receives BRL instantly and sees a normal PIX payment — Peanut is invisible on their end.
 - Your dollars convert to BRL at the market ("cripto dólar") rate, locked the moment you confirm.
 - No Peanut fee on PIX payments. Available 24/7/365. Scan the QR, or paste a copied "copia e cola" code with the scanner's Paste button.
-- To pay a person rather than a merchant, share a Peanut Link — they claim it and can withdraw to their own PIX instantly, no Peanut account needed.
+- To pay a person rather than a merchant, share a Peanut Link. They claim it into a free Peanut account and pay with PIX from that balance. A Link cannot be claimed straight to PIX.
 
 ## Pay MercadoPago in Argentina — no DNI needed
 
