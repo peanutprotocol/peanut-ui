@@ -28,7 +28,6 @@
     },
     "home": {
         "activation": {
-            "verificationIssue": {},
             "spendChooser": {
                 "title": "Elegí cómo gastar",
                 "payWithCard": "Pagá con la tarjeta",
@@ -167,7 +166,8 @@
         "pendingTasks": {
             "verifyTitleCorridor": "Verificá para habilitar {corridor}",
             "verifyDescription": "Hacé una verificación rápida con nuestro socio de pagos para habilitar las transferencias bancarias.",
-            "verifyDescriptionAdvisory": "Hacé una verificación rápida con nuestro socio de pagos para mantener disponibles las transferencias bancarias."
+            "verifyDescriptionAdvisory": "Hacé una verificación rápida con nuestro socio de pagos para mantener disponibles las transferencias bancarias.",
+            "tosDescription": "Aceptá los términos de nuestro proveedor para habilitar las transferencias bancarias."
         },
         "drawers": {
             "shareBankDetailsDescription": "Recibí pagos en EUR, USD y más con datos bancarios."
@@ -1236,7 +1236,6 @@
             "pixDetails": "Escaneá o copiá el código",
             "cryptoDetails": "Desde billeteras o exchanges",
             "openAccount": "Abrir una cuenta bancaria",
-            "cryptoDescription": "Depositá desde una billetera o exchange",
             "pix": "Pix",
             "pixDescription": "Transferencias instantáneas en reales"
         },
@@ -1266,9 +1265,8 @@
         },
         "manteca": {
             "sendOnlyOwnAccountTitle": "Enviá solo desde una cuenta a tu nombre",
-            "transferExpiredDescription": "Esta orden de depósito venció. ¿Ya enviaste plata? Contactá a soporte.",
-            "orderFailedDescription": "Esta orden de depósito no se completó. ¿Ya enviaste plata? Contactá a soporte.",
-            "supportOrderPrefill": "La orden de depósito en pesos {orderId} terminó. Puede que haya enviado plata.",
+            "transferExpiredDescription": "Esta orden de depósito venció. ¿Ya enviaste dinero? Contactá a soporte.",
+            "orderFailedDescription": "Esta orden de depósito no se completó. ¿Ya enviaste dinero? Contactá a soporte.",
             "detailsComeNext": "Después vas a ver los datos bancarios. Sirven por 30 minutos.",
             "startNewDeposit": "Iniciar un nuevo depósito",
             "shareOwnAccountOnly": "Envialo solo desde una cuenta bancaria a mi nombre. Las transferencias desde cuentas de terceros no se pueden acreditar.",
@@ -1308,7 +1306,6 @@
         }
     },
     "withdraw": {
-        "sendBalance": "Enviá {amount}",
         "reviewUpdatedQuote": "Revisá la cotización actualizada para continuar.",
         "chooseWithdrawingMethod": "Elegí el método de retiro",
         "currencyList": {
@@ -1384,7 +1381,8 @@
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contactá a soporte",
             "completeAccountSetup": "Completá la configuración de tu cuenta. Andá a Ajustes para actualizar tu perfil.",
             "feeExceedsAmount": "La comisión de red supera este retiro. Ingresá un monto mayor o elegí una red más barata."
-        }
+        },
+        "sendBalance": "Enviá {amount}"
     },
     "pix": {
         "residenceNotServed": "Pix no se ofrece donde vivís. Escribinos a soporte.",
@@ -1745,7 +1743,7 @@
                 "description": "No pudimos terminar la verificación ahora. Intentalo de nuevo en un rato."
             },
             "other_account": {
-                "description": "Este documento está en otra cuenta de Peanut, y cada persona puede tener una. Iniciá sesión en ella. Si perdiste el acceso, escribile a soporte."
+                "description": "Este documento ya está en otra cuenta de Peanut, y cada persona puede tener solo una. Iniciá sesión en ella. Si perdiste el acceso, escribile a soporte."
             },
             "contact_support": {
                 "description": "No pudimos terminar tu verificación en la app. Escribile a soporte y lo revisamos.",
@@ -2429,7 +2427,6 @@
         "drawers": {
             "addMoney": {
                 "step1": "¿Rechazaron el alias? Copiá el CVU o número de cuenta completo.",
-                "step2": "¿Enviaste desde otro nombre? Algunas transferencias requieren una cuenta propia.",
                 "step3": "¿Pasó el tiempo de llegada indicado? Compartí el comprobante con soporte."
             },
             "homeFunded": {
@@ -2444,9 +2441,6 @@
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
-        },
-        "late": {
-            "messageUs": "Escribinos y lo revisamos"
         }
     }
 }

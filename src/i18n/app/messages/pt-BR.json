@@ -773,7 +773,7 @@
         "direction": {
             "addShort": "Adicionar dinheiro",
             "withdrawShort": "Sacar",
-            "withdrawQrShort": "Sacar / Pix"
+            "withdrawQrShort": "Sacar / QR"
         },
         "converter": {
             "youSendLocal": "Você envia ({currency})",
@@ -782,7 +782,7 @@
             "youReceiveLocal": "Você recebe no banco ({currency})",
             "amountAria": "Valor",
             "changeCurrencyAria": "Trocar moeda, {currency}",
-            "usdSubline": "Mesma moeda · ACH: $0 · Wire saída: $20",
+            "usdSubline": "ACH: $0 · Wire de saída: $20",
             "updatedAt": "Atualizado {time}",
             "providerFee": "Taxa do provedor",
             "flatFee": "Taxa fixa",
@@ -791,7 +791,7 @@
         },
         "compare": {
             "title": "Comparar outros dólares",
-            "subtitle": "Cripto, MEP, Blue, Cartão e Oficial",
+            "subtitle": "Cripto, MEP, blue, tarjeta e oficial",
             "pageTitle": "Outros dólares hoje"
         },
         "allCurrencies": {
@@ -820,17 +820,17 @@
             "sourceNote": "Fonte: {source}. Valores indicativos."
         },
         "drawer": {
-            "title": "Cotações {currency}",
-            "subtitleCbu": "Preço fixado por 30 min neste pedido.",
-            "subtitleQr": "Fixado ao confirmar o pagamento.",
-            "subtitleWithdraw": "Fixado para este saque.",
+            "title": "Cotações de {currency}",
+            "subtitleCbu": "Cotação fixada por 30 min neste pedido.",
+            "subtitleQr": "A cotação é fixada ao confirmar.",
+            "subtitleWithdraw": "Cotação fixada para este saque.",
             "subtitleLive": "Cotações indicativas ao vivo.",
             "openAria": "Ver detalhes da cotação de {currency}"
         },
         "fees": {
             "sections": {
                 "bankTransfers": "Transferências bancárias e Pix",
-                "card": "Cartão Peanut (Visa)",
+                "card": "Peanut Card (Visa)",
                 "crypto": "Saques cripto"
             },
             "rows": {
@@ -842,11 +842,11 @@
                 "cryptoL2Quoted": "Na cotação"
             },
             "notes": {
-                "bankTransfers": "USD wire ({wireFee}) e Pix para residentes no Brasil ({pixFee}) são taxas do provedor.",
+                "bankTransfers": "Wire em USD ({wireFee}) e Pix para residentes no Brasil ({pixFee}) são taxas do provedor.",
                 "cardVisa": "A Visa pode aplicar sua própria taxa de câmbio e tarifas de rede em pagamentos internacionais ou em outras moedas.",
-                "cryptoNetworks": "{networks} e mais. Outros tokens convertem à taxa de mercado."
+                "cryptoNetworks": "{networks} e mais. Outros tokens são convertidos à taxa de mercado."
             },
-            "fullScheduleLink": "Ver tabela completa de taxas ↗"
+            "fullScheduleLink": "Tabela de taxas e termos ↗"
         }
     },
     "setup": {
@@ -2180,7 +2180,7 @@
             "unavailable": "Não foi possível carregar a etapa de endereço. Tente novamente."
         },
         "addMoney": {
-            "pickNetwork": "Escolha a rede de onde você envia. Se enviar de uma exchange, escolha a rede em que você saca lá.",
+            "pickNetwork": "Escolha a rede de onde você envia. Se enviar de uma corretora, escolha a rede em que você saca lá.",
             "networkOnlyTitle": "Enviar só em {network}",
             "sendAsk": "Envie {amount}",
             "raisedToMinimum": "O mínimo por transferência em {network} é {minimum}. Os {extra} a mais são somados ao seu saldo.",
@@ -2195,10 +2195,10 @@
             "sendAbout": "Envie cerca de {amount}. O valor exato depende da cotação.",
             "sendInCurrency": "Envie {currency} do seu banco. O valor chega em dólares.",
             "notVerifiedTitle": "Nenhuma conta bancária pronta ainda",
-            "notVerifiedBody": "Verifique sua identidade uma vez para receber os dados bancários.",
+            "notVerifiedBody": "Verifique sua identidade uma vez para obter os dados bancários.",
             "finishSetupTitle": "Falta um passo para a transferência bancária",
             "finishSetupBody": "Toque em Continuar para terminar em Adicionar dinheiro.",
-            "useCryptoInstead": "Prefiro adicionar dinheiro com cripto",
+            "useCryptoInstead": "Adicionar dinheiro com cripto",
             "bankSentPending": "Sua transferência de {amount} está a caminho. Avisamos quando chegar.",
             "bankSentPendingNoAmount": "Sua transferência está a caminho. Avisamos quando chegar.",
             "statusCheckFailedTitle": "Não conseguimos verificar este endereço",
@@ -2227,11 +2227,11 @@
             "cryptoDetails": "De carteiras ou corretoras",
             "openAccount": "Abrir uma conta bancária",
             "crypto": "Cripto",
-            "cryptoDescription": "Deposite de uma carteira ou corretora",
+            "cryptoDescription": "De carteiras ou corretoras",
             "bankTransfer": "Transferência bancária",
             "bankDetails": "Da sua conta bancária",
             "kycRequired": "Precisa de verificação",
-            "bankTransferDescription": "Do seu banco",
+            "bankTransferDescription": "Da sua conta bancária",
             "mercadoPagoOrBank": "Mercado Pago ou Banco",
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
@@ -2295,14 +2295,14 @@
         "manteca": {
             "youreAdding": "Adicionando",
             "sendOnlyOwnAccountTitle": "Envie somente de uma conta no seu nome",
-            "transferExpiredDescription": "Esta ordem de depósito expirou. Já enviou o dinheiro? Fale com o suporte.",
-            "orderFailedDescription": "Esta ordem de depósito não foi concluída. Já enviou o dinheiro? Fale com o suporte.",
-            "supportOrderPrefill": "A ordem de depósito em pesos {orderId} terminou. Posso ter enviado dinheiro.",
+            "transferExpiredDescription": "Este pedido de depósito expirou. Já enviou o dinheiro? Fale com o suporte.",
+            "orderFailedDescription": "Este pedido de depósito não foi concluído. Já enviou o dinheiro? Fale com o suporte.",
+            "supportOrderPrefill": "O pedido de depósito em pesos {orderId} terminou. Posso ter enviado dinheiro.",
             "sendTo": "Enviar para",
             "validFor": "Válido por",
             "rateFeesArrival": "Câmbio, taxas e prazo",
             "detailsComeNext": "Os dados bancários vêm em seguida. Valem por 30 minutos.",
-            "orderCheckingTitle": "Verificando a ordem",
+            "orderCheckingTitle": "Verificando o pedido",
             "orderCheckingDescription": "Estamos verificando se chegou uma transferência.",
             "startNewDeposit": "Iniciar um novo depósito",
             "paymentReceivedTitle": "Pagamento recebido",
@@ -2753,7 +2753,7 @@
             "sentViaLink": "Enviado via link",
             "transaction": "Transação",
             "failedQrPayment": "Tentativa de pagamento com QR falhou",
-            "depositOrderExpired": "A ordem de depósito expirou",
+            "depositOrderExpired": "O pedido de depósito expirou",
             "verificationDeposit": "Depósito de verificação"
         },
         "nameInSentence": {
@@ -3307,7 +3307,7 @@
         "cardReadyTitle": "Avisamos sobre cada pagamento no cartão",
         "cardReadyDescription": "Uma notificação por pagamento, aprovado ou recusado.",
         "qrFirstScanTitle": "Confirmamos cada pagamento QR",
-        "firstDepositTitle": "Saiba quando seu dinheiro se mexer",
+        "firstDepositTitle": "Saiba quando seu dinheiro se movimentar",
         "firstDepositDescription": "Avisamos quando chegar dinheiro ou um pagamento for concluído.",
         "qrFirstScanDescription": "Uma notificação quando o pagamento for concluído."
     },
@@ -3747,7 +3747,7 @@
                 "description": "Não conseguimos terminar a verificação agora. Tente de novo daqui a pouco."
             },
             "other_account": {
-                "description": "Este documento está em outra conta do Peanut, e cada pessoa pode ter uma. Entre nela. Se perdeu o acesso, fale com o suporte.",
+                "description": "Este documento já está em outra conta do Peanut, e cada pessoa só pode ter uma. Entre nessa conta. Se perdeu o acesso, fale com o suporte.",
                 "cta": "Entrar em outra conta",
                 "supportMessage": "Oi! Minha verificação diz que meus documentos já estão em outra conta do Peanut. Vocês podem me ajudar a resolver?"
             },
@@ -4922,7 +4922,7 @@
         "logOut": "Sair"
     },
     "migration": {
-        "downloadPeanut": "Baixar Peanut",
+        "downloadPeanut": "Baixar o Peanut",
         "downloadPrompt": {
             "earlyTitle": "O app do Peanut chegou!",
             "earlyDescription": "O Peanut agora é um app, na App Store e no Google Play. Mesma conta, experiência mais rápida e avisos na hora em que o dinheiro cai.",
@@ -5139,7 +5139,7 @@
             "notOfferedHereBody": "Esta conta talvez não esteja disponível onde você mora. O suporte pode verificar.",
             "residenceRestrictedBody": "As contas em {currency} não estão disponíveis para residentes do seu país.",
             "regionUnavailableBody": "Nosso parceiro de pagamentos não oferece contas em {currency} onde você mora. Suas outras contas e seus fundos no Peanut não são afetados.",
-            "notOpenTitle": "Indisponível no momento",
+            "notOpenTitle": "Não disponível no momento",
             "notOpenBody": "Não estamos abrindo contas em {currency} no momento.",
             "railPausedTitle": "Contas em {currency} pausadas",
             "railPausedBody": "Nosso provedor pausou as contas em {currency} por enquanto, inclusive as que já existem. Elas voltam quando ele reabrir. Dúvidas? Fale com a gente.",
@@ -5249,7 +5249,7 @@
                 "railName": "Faster Payments"
             },
             "ACH_US": {
-                "arrivalDetail": "FedNow e RTP chegam em menos de um minuto, qualquer dia. O ACH chega em um a três dias úteis. Uma transferência wire chega no mesmo dia.",
+                "arrivalDetail": "FedNow e RTP chegam em menos de um minuto, qualquer dia. O ACH chega de um a três dias úteis. Uma transferência wire chega no mesmo dia.",
                 "arrivalShort": "Em menos de um minuto por FedNow ou RTP, no mesmo dia por wire, de 1 a 3 dias úteis por ACH",
                 "railName": "ACH, FedNow, RTP ou wire"
             },
@@ -5506,7 +5506,7 @@
             "addMoney": "Ajuda com depósito",
             "contactSupport": "Falar com o suporte",
             "homeFunded": "Ver opções rápidas",
-            "activeIssue": "Reportar erro ou chat"
+            "activeIssue": "Reportar erro ou conversar"
         },
         "a11y": {
             "dismiss": "Fechar ajuda",
@@ -5534,7 +5534,7 @@
                 "title": "Ajuda com depósitos",
                 "description": "Checagens rápidas para transferências bancárias.",
                 "step1": "Dados recusados? Copie o número completo da conta ou IBAN.",
-                "step2": "Enviado de outro nome? Algumas transferências exigem conta no mesmo nome.",
+                "step2": "Outra pessoa enviou? Algumas transferências precisam sair de uma conta sua.",
                 "step3": "Passou o prazo mostrado na tela? Envie o comprovante para o suporte.",
                 "primaryCta": "Copiar mensagem e falar com o suporte",
                 "copyMessage": "Preciso de ajuda com um depósito por transferência bancária no Peanut."
@@ -5543,7 +5543,7 @@
                 "title": "Pague em segundos",
                 "description": "Escolha a forma mais rápida de fazer o primeiro pagamento.",
                 "qrCta": "Pagar com QR",
-                "cardCta": "Pedir o Peanut Card",
+                "cardCta": "Pedir o cartão",
                 "sendCta": "Enviar dinheiro",
                 "tertiarySupport": "Problemas para pagar? Falar com o suporte"
             },
@@ -5578,8 +5578,8 @@
             "accountName": "Conta em {currency}",
             "myAccountsTitle": "Minhas contas bancárias",
             "myAccountsBody": "Contas para receber transferências bancárias. O dinheiro enviado para qualquer uma delas chega ao seu saldo no Peanut.",
-            "holdersUser": "No seu nome: {accounts}.",
-            "holdersProvider": "Mantidas para você, no nome do nosso provedor: {accounts}.",
+            "holdersUser": "Em seu nome: {accounts}.",
+            "holdersProvider": "Em nome do nosso provedor, para você: {accounts}.",
             "limitHelpLabel": "Sobre estas contas",
             "transfersTitle": "Transferências",
             "depositAndWithdraw": "Depositar e sacar",
@@ -5613,7 +5613,7 @@
         "late": {
             "idCheck": "Verificação em análise",
             "body": "Está demorando mais que o normal.",
-            "messageUs": "Fale com a gente e vamos atrás"
+            "messageUs": "Falar com o suporte"
         }
     }
 }
