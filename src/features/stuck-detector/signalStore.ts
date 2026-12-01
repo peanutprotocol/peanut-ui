@@ -1,6 +1,7 @@
 'use client'
 
-import { isBankDepositPath } from './routeJourney'
+import type { VerifyStep } from '@/features/paperwork-verification/paperworkVerification.utils'
+import { isAddMoneyPickerPath, isBankDepositPath } from './routeJourney'
 import { subscribeStuckSignals, type StuckSignalKind } from './signalTap'
 import type { PasskeyStepState, StuckCheckpointSignal, StuckSessionFlags, StuckStep } from './types'
 
@@ -58,6 +59,16 @@ export interface StuckRuntimeSnapshot {
     railUnavailableShown: boolean
     /** The mascot landed at least once this session (treatment only). */
     helperShownInSession: boolean
+    /** Closes of the ID photo capture without a submit on `/verify`; a submit or leaving `/verify` clears it. */
+    idCaptureClosedCount: number
+    /** Accumulated active visible dwell since the latest ID capture close (ms). */
+    activeDwellSinceIdCloseMs: number
+    /** Back taps inside add money; leaving add money clears it. */
+    addMoneyBackCount: number
+    /** A held account's details screen is open (`DepositAccountDetailsScreen`); rows only, no rule (R8). */
+    accountDetailsActive: boolean
+    /** The Verify flow's current step, reported by the flow. */
+    verifyStep: StuckStep | null
     /** Bumped every time state mutates so `useSyncExternalStore` re-renders cleanly. */
     version: number
 }
@@ -100,16 +111,47 @@ const createInitialState = (now = Date.now()): StuckRuntimeSnapshot => ({
     gateBlockedSeen: false,
     railUnavailableShown: false,
     helperShownInSession: false,
+    idCaptureClosedCount: 0,
+    activeDwellSinceIdCloseMs: 0,
+    addMoneyBackCount: 0,
+    accountDetailsActive: false,
+    verifyStep: null,
     version: 0,
 })
 
+const VERIFY_STEP_LABEL: Record<VerifyStep | 'intro', StuckStep> = {
+    intro: 'verify_intro',
+    purpose: 'verify_purpose',
+    work: 'verify_work',
+    money: 'verify_money',
+    birth: 'verify_birth',
+    address: 'verify_address',
+    phone: 'verify_phone',
+    declarations: 'verify_declarations',
+    tax: 'verify_tax',
+    cpfRecord: 'verify_cpf_record',
+    id: 'verify_id',
+    review: 'verify_review',
+    verified: 'verify_verified',
+    'address-proof': 'verify_address_proof',
+}
+
+const onVerify = (pathname: string) => pathname === '/verify' || pathname.startsWith('/verify/')
+const inAddMoneyPath = (pathname: string) => pathname === '/add-money' || pathname.startsWith('/add-money/')
+
 /** The step inside a route: bank details and the passkey prompt are steps of their own. */
 export function stuckStepOf(
-    snapshot: Pick<StuckRuntimeSnapshot, 'isDepositDetailsStep' | 'passkeyStepState'>
+    snapshot: Pick<
+        StuckRuntimeSnapshot,
+        'pathname' | 'isDepositDetailsStep' | 'accountDetailsActive' | 'passkeyStepState' | 'verifyStep'
+    >
 ): StuckStep {
     if (snapshot.isDepositDetailsStep) return 'deposit_details'
+    if (snapshot.accountDetailsActive) return 'account_details'
     if (snapshot.passkeyStepState === 'ready') return 'passkey'
     if (snapshot.passkeyStepState === 'dedicated_help') return 'passkey_help'
+    if (snapshot.verifyStep && onVerify(snapshot.pathname)) return snapshot.verifyStep
+    if (isAddMoneyPickerPath(snapshot.pathname)) return 'picker'
     return 'screen'
 }
 
@@ -180,6 +222,9 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
     let hadSessionFriction = state.hadSessionFriction
     let lastErrorCode = state.lastErrorCode
     let gateBlockedSeen = state.gateBlockedSeen
+    let idCaptureClosedCount = state.idCaptureClosedCount
+    let activeDwellSinceIdCloseMs = state.activeDwellSinceIdCloseMs
+    let addMoneyBackCount = state.addMoneyBackCount
     let rowSignal: StuckCheckpointSignal | null = null
 
     switch (kind) {
@@ -214,6 +259,18 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
         case 'gateBlocked':
             gateBlockedSeen = true
             break
+        case 'idCaptureClosed':
+            idCaptureClosedCount += 1
+            activeDwellSinceIdCloseMs = 0
+            rowSignal = 'id_capture_closed'
+            break
+        case 'idCaptureSubmitted':
+            idCaptureClosedCount = 0
+            activeDwellSinceIdCloseMs = 0
+            break
+        case 'addMoneyBack':
+            addMoneyBackCount += 1
+            break
         case 'rageClick':
             nextFlags.rageTaps = true
             break
@@ -228,6 +285,9 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
         errorRetryCount,
         lastErrorCode,
         gateBlockedSeen,
+        idCaptureClosedCount,
+        activeDwellSinceIdCloseMs,
+        addMoneyBackCount,
     }
     notify()
     if (rowSignal) announceCheckpointSignal(rowSignal)
@@ -262,6 +322,8 @@ function maybeResetStaleSession(now: number): void {
         isDepositDetailsStep: state.isDepositDetailsStep,
         passkeyStepState: state.passkeyStepState,
         isFlowBusy: busySources.size > 0,
+        verifyStep: state.verifyStep,
+        accountDetailsActive: state.accountDetailsActive,
         version: state.version,
     })
 }
@@ -295,6 +357,9 @@ export function setStuckRoute(pathname: string, now = Date.now()): void {
         lastDepositCorridorPath: nextLastCorridor,
         localVerifyAttempts: pathname === '/verify' || pathname.startsWith('/verify/') ? state.localVerifyAttempts : 0,
         passkeyCancelCount: pathname === '/setup' || pathname.startsWith('/setup/') ? state.passkeyCancelCount : 0,
+        idCaptureClosedCount: onVerify(pathname) ? state.idCaptureClosedCount : 0,
+        activeDwellSinceIdCloseMs: 0,
+        addMoneyBackCount: inAddMoneyPath(pathname) ? state.addMoneyBackCount : 0,
         errorRetryCount: 0,
         activeImpressionKey: null,
         // Screen-scoped error flags reset on route change so a failure on one screen never follows the user to another.
@@ -326,6 +391,7 @@ export function setStuckDocumentVisible(visible: boolean, now = Date.now()): voi
             activeDwellMs: state.activeDwellMs + delta,
             activeDwellSincePasskeyCancelMs:
                 state.passkeyCancelCount > 0 ? state.activeDwellSincePasskeyCancelMs + delta : 0,
+            activeDwellSinceIdCloseMs: state.idCaptureClosedCount > 0 ? state.activeDwellSinceIdCloseMs + delta : 0,
             activeIdleMs: state.activeIdleMs + delta,
             lastTickAt: now,
         }
@@ -345,6 +411,7 @@ export function noteUserActivity(now = Date.now()): void {
         activeDwellMs: state.activeDwellMs + delta,
         activeDwellSincePasskeyCancelMs:
             state.passkeyCancelCount > 0 ? state.activeDwellSincePasskeyCancelMs + delta : 0,
+        activeDwellSinceIdCloseMs: state.idCaptureClosedCount > 0 ? state.activeDwellSinceIdCloseMs + delta : 0,
         activeIdleMs: 0,
         lastWallInteractionAt: now,
         lastTickAt: now,
@@ -383,10 +450,32 @@ export function noteUserInteraction(now = Date.now()): void {
     state = { ...state, interactionCount: state.interactionCount + 1 }
 }
 
-/** A copy or share tap on the transfer details (S1 in model-design-2026-12.md). */
-export function noteDepositDetailsCopy(): void {
-    if (!state.isDepositDetailsStep) return
+/** A successful copy on the current step (S1, R4): the transfer details, a crypto address, anything copyable. */
+export function noteStuckCopy(): void {
     state = { ...state, detailsCopyCount: state.detailsCopyCount + 1 }
+    notify()
+}
+
+/** The held-account details screen (`/add-money?method=bank&corridor=X&step=details`) reports itself (R8). */
+export function setStuckAccountDetailsActive(active: boolean, now = Date.now()): void {
+    if (state.accountDetailsActive === active) return
+    state = withStepEntry({ ...state, accountDetailsActive: active, lastTickAt: now })
+    notify()
+}
+
+/** The Verify flow reports its step, so Verify rows describe one screen each (rules v2, R2). */
+export function setStuckVerifyStep(step: VerifyStep | 'intro' | null, now = Date.now()): void {
+    const next = step ? VERIFY_STEP_LABEL[step] : null
+    if (state.verifyStep === next) return
+    // Leaving the ID step ends the capture attempt: an approval that skips the submit event must not keep
+    // the close count armed on the next Verify step (Chip on #4434).
+    const leftIdStep = state.verifyStep === 'verify_id' && next !== 'verify_id'
+    state = withStepEntry({
+        ...state,
+        verifyStep: next,
+        lastTickAt: now,
+        ...(leftIdStep ? { idCaptureClosedCount: 0, activeDwellSinceIdCloseMs: 0 } : {}),
+    })
     notify()
 }
 
@@ -418,6 +507,7 @@ export function evaluateIdleTick(now = Date.now()): void {
         activeDwellMs: state.activeDwellMs + delta,
         activeDwellSincePasskeyCancelMs:
             state.passkeyCancelCount > 0 ? state.activeDwellSincePasskeyCancelMs + delta : 0,
+        activeDwellSinceIdCloseMs: state.idCaptureClosedCount > 0 ? state.activeDwellSinceIdCloseMs + delta : 0,
         activeIdleMs: state.activeIdleMs + delta,
         lastTickAt: now,
     }

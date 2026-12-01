@@ -70,6 +70,10 @@ export interface StuckDecisionInput {
     passkeyCancelCount: number
     corridorSwitchCount: number
     errorRetryCount: number
+    /** Closes of the ID photo capture without a submit, on `/verify` (rules v2, R1). */
+    idCaptureClosedCount: number
+    /** Active visible dwell since the latest ID capture close. */
+    activeDwellSinceIdCloseMs: number
     /** `null` while wallet balance is still loading (never coerced to 0). */
     balanceUsd: number | null
     hasSpent: boolean
@@ -97,6 +101,8 @@ export type StuckTriggerReason =
     | 'corridor_bounce'
     | 'deposit_dwell'
     | 'verify_field_loop'
+    | 'verify_id_repeat_close'
+    | 'verify_id_stall_after_close'
     | 'passkey_repeat_cancel'
     | 'passkey_stall_after_cancel'
     | 'funded_no_spend'
@@ -131,13 +137,36 @@ export type StuckInterventionDecision =
       }
 
 /** The step inside a route that a checkpoint describes (fixed set: never a route parameter). */
-export type StuckStep = 'screen' | 'deposit_details' | 'passkey' | 'passkey_help'
+export type StuckStep =
+    | 'screen'
+    | 'picker'
+    | 'deposit_details'
+    | 'account_details'
+    | 'passkey'
+    | 'passkey_help'
+    | 'verify_intro'
+    | 'verify_purpose'
+    | 'verify_work'
+    | 'verify_money'
+    | 'verify_birth'
+    | 'verify_address'
+    | 'verify_phone'
+    | 'verify_declarations'
+    | 'verify_tax'
+    | 'verify_cpf_record'
+    | 'verify_id'
+    | 'verify_review'
+    | 'verify_verified'
+    | 'verify_address_proof'
 
 /** Signals that get a checkpoint row of their own: three of the six rules fire on one. */
-export type StuckCheckpointSignal = 'passkey_cancel' | 'money_failed' | 'verify_field_error'
+export type StuckCheckpointSignal = 'passkey_cancel' | 'money_failed' | 'verify_field_error' | 'id_capture_closed'
 
 /** What wrote the row: a dwell mark (0, 15, 30, 60 s), a signal, or a rule match that passed every guard. */
 export type StuckCheckpointTrigger = 'time' | 'signal' | 'eligible'
+
+/** The deposit route's class: a fixed label from the route, never the country. */
+export type StuckRailClass = 'bank' | 'manteca' | 'crypto' | 'pix'
 
 export type StuckBalanceBucket = 'unknown' | '0' | 'under_10' | '10_plus'
 
@@ -184,4 +213,8 @@ export interface StuckCheckpointPayload {
     details_copy_count: number
     gate_blocked_seen: boolean
     rail_unavailable_shown: boolean
+    id_capture_closed_count: number
+    dwell_since_id_close_ms: number
+    add_money_back_count: number
+    rail_class: StuckRailClass | null
 }

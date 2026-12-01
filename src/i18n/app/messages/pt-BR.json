@@ -5537,7 +5537,7 @@
                 "title": "Ajuda com depósitos",
                 "description": "Checagens rápidas para transferências bancárias.",
                 "step1": "Dados recusados? Copie o número completo da conta ou IBAN.",
-                "step1Ars": "Alias recusado? Copie o CBU completo.",
+                "step1Ars": "Alias recusado? Copie o CBU/CVU completo.",
                 "step2": "Outra pessoa enviou? Algumas transferências precisam sair de uma conta sua.",
                 "step3": "Passou o prazo mostrado na tela? Envie o comprovante para o suporte.",
                 "primaryCta": "Falar com o suporte"

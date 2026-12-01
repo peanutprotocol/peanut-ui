@@ -41,7 +41,6 @@ const ShareButton = ({
                 void handleShare()
             }}
             shadowSize="4"
-            data-copy-control="true"
         >
             <span className="flex items-center gap-2">
                 {showIcon && iconPosition === 'left' && <Icon name="share" size={20} />}

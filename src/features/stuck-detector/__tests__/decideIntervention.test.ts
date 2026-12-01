@@ -3,6 +3,7 @@ import {
     decideStuckIntervention,
     DEPOSIT_DETAILS_DWELL_MS,
     HOME_IDLE_WAVE_MS,
+    ID_CAPTURE_STALL_AFTER_CLOSE_MS,
     PASSKEY_STALL_AFTER_CANCEL_MS,
     REPEAT_UNFUNDED_DWELL_MS,
 } from '../decideIntervention'
@@ -14,6 +15,8 @@ import {
 } from '../memory'
 import {
     canonicalStuckRoute,
+    isAddMoneyPickerPath,
+    railClassForPath,
     isArsDepositPath,
     isBankDepositPath,
     isNonBankDepositRailPath,
@@ -54,6 +57,8 @@ const baseInput = (overrides: Partial<StuckDecisionInput> = {}): StuckDecisionIn
     passkeyCancelCount: 0,
     corridorSwitchCount: 0,
     errorRetryCount: 0,
+    idCaptureClosedCount: 0,
+    activeDwellSinceIdCloseMs: 0,
     balanceUsd: 0,
     hasSpent: false,
     demoSurface: null,
@@ -446,5 +451,101 @@ describe('routeJourney segment-safe mapping', () => {
         expect(isArsDepositPath('/add-money/united-states/bank')).toBe(false)
         expect(isArsDepositPath('/add-money/germany/bank')).toBe(false)
         expect(isArsDepositPath('/add-money/mexico/manteca')).toBe(false)
+    })
+})
+
+describe('verify_id_closed (rules v2, R1)', () => {
+    const verify = (overrides: Partial<StuckDecisionInput>) =>
+        decideStuckIntervention(
+            baseInput({ surface: 'verify_loop', isDepositDetailsStep: false, activeDwellMs: 0, ...overrides })
+        )
+
+    it('fires on 2 closes, or on 1 close and 25 s of visible dwell after it; never on 1 close alone', () => {
+        expect(verify({ idCaptureClosedCount: 1 })).toEqual({ show: false, suppressedBy: 'below_threshold' })
+        expect(
+            verify({ idCaptureClosedCount: 1, activeDwellSinceIdCloseMs: ID_CAPTURE_STALL_AFTER_CLOSE_MS - 1 })
+        ).toEqual({
+            show: false,
+            suppressedBy: 'below_threshold',
+        })
+        expect(verify({ idCaptureClosedCount: 1, activeDwellSinceIdCloseMs: ID_CAPTURE_STALL_AFTER_CLOSE_MS })).toEqual(
+            expect.objectContaining({ show: true, surface: 'verify_loop', reason: 'verify_id_stall_after_close' })
+        )
+        expect(verify({ idCaptureClosedCount: 2 })).toEqual(
+            expect.objectContaining({ show: true, surface: 'verify_loop', reason: 'verify_id_repeat_close' })
+        )
+    })
+
+    it('matches exactly when 2+ closes, or 1+ close with the stall, if no field loop comes first (property)', () => {
+        fc.assert(
+            fc.property(
+                fc.integer({ min: 0, max: 5 }),
+                fc.integer({ min: 0, max: 120_000 }),
+                fc.integer({ min: 0, max: 2 }),
+                (closes, sinceClose, fieldAttempts) => {
+                    const decision = verify({
+                        idCaptureClosedCount: closes,
+                        activeDwellSinceIdCloseMs: sinceClose,
+                        localVerifyAttempts: fieldAttempts,
+                    })
+                    const expected =
+                        closes >= 2
+                            ? 'verify_id_repeat_close'
+                            : closes >= 1 && sinceClose >= ID_CAPTURE_STALL_AFTER_CLOSE_MS
+                              ? 'verify_id_stall_after_close'
+                              : null
+                    if (expected) expect(decision).toEqual(expect.objectContaining({ show: true, reason: expected }))
+                    else expect(decision.show).toBe(false)
+                }
+            )
+        )
+    })
+
+    it('never fires on another surface', () => {
+        fc.assert(
+            fc.property(fc.constantFrom('add_money', 'home_funded', 'active_issue' as const), (surface) => {
+                const decision = decideStuckIntervention(
+                    baseInput({
+                        surface,
+                        isDepositDetailsStep: false,
+                        activeDwellMs: 0,
+                        idCaptureClosedCount: 5,
+                        activeDwellSinceIdCloseMs: 120_000,
+                    })
+                )
+                if (decision.show) expect(decision.reason).not.toMatch(/^verify_id/)
+            })
+        )
+    })
+})
+
+describe('rail class (rules v2, R7)', () => {
+    it('labels the deposit route class, never the country', () => {
+        expect(railClassForPath('/add-money/germany/bank')).toBe('bank')
+        expect(railClassForPath('/add-money?country=germany&view=bank')).toBe('bank')
+        expect(railClassForPath('/add-money/argentina/manteca')).toBe('manteca')
+        expect(railClassForPath('/add-money/brazil/manteca')).toBe('pix')
+        expect(railClassForPath('/add-money/pix')).toBe('pix')
+        expect(railClassForPath('/add-money/crypto')).toBe('crypto')
+        expect(railClassForPath('/add-money/austria')).toBeNull()
+        expect(railClassForPath('/verify')).toBeNull()
+    })
+})
+
+describe('add-money pickers (rules v2, R3)', () => {
+    it('are an add_money surface for users who have not paid, with no rule', () => {
+        for (const path of ['/add-money', '/add-money/options', '/add-money/austria', '/add-money?country=austria']) {
+            expect(isAddMoneyPickerPath(path)).toBe(true)
+        }
+        for (const path of ['/add-money/crypto', '/add-money/pix', '/add-money/germany/bank', '/home']) {
+            expect(isAddMoneyPickerPath(path)).toBe(false)
+        }
+        expect(surfaceForPath('/add-money/austria', false)).toBe('add_money')
+        expect(surfaceForPath('/add-money/austria', true)).toBeNull()
+        expect(
+            decideStuckIntervention(
+                baseInput({ surface: 'add_money', isDepositDetailsStep: false, activeDwellMs: 600_000 })
+            )
+        ).toEqual({ show: false, suppressedBy: 'below_threshold' })
     })
 })

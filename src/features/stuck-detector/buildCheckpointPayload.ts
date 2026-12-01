@@ -9,6 +9,7 @@ import type {
     StuckDecisionInput,
     StuckInterventionDecision,
     StuckJourney,
+    StuckRailClass,
     StuckStep,
     StuckSurface,
 } from './types'
@@ -28,6 +29,7 @@ export interface CheckpointPayloadInput {
     journey: StuckJourney
     surface: StuckSurface
     step: StuckStep
+    railClass: StuckRailClass | null
     platform: string
     loggedIn: boolean
     release: string
@@ -50,6 +52,9 @@ export interface CheckpointPayloadInput {
         | 'detailsCopyCount'
         | 'gateBlockedSeen'
         | 'railUnavailableShown'
+        | 'idCaptureClosedCount'
+        | 'activeDwellSinceIdCloseMs'
+        | 'addMoneyBackCount'
     >
     balanceUsd: number | null
     hasSpent: boolean
@@ -123,5 +128,9 @@ export function buildCheckpointPayload(input: CheckpointPayloadInput): StuckChec
         details_copy_count: runtime.detailsCopyCount,
         gate_blocked_seen: runtime.gateBlockedSeen,
         rail_unavailable_shown: runtime.railUnavailableShown,
+        id_capture_closed_count: runtime.idCaptureClosedCount,
+        dwell_since_id_close_ms: Math.round(runtime.activeDwellSinceIdCloseMs),
+        add_money_back_count: runtime.addMoneyBackCount,
+        rail_class: input.railClass,
     }
 }
