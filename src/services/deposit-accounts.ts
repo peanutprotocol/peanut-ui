@@ -12,9 +12,8 @@ import { validateNumericResponse } from '@/lib/numeric-response'
  * decide what the app is allowed to say.
  */
 
-import { apiErrorFromResponse } from '@/services/api-error'
 import { parseDepositAccounts } from '@/services/deposit-accounts-response'
-import { reportApiContractError } from '@/utils/api-contracts'
+import { customDecoder, decodeApiResponseOrThrow, openApiDecoder } from '@/utils/api-decode'
 import { pointerFragment } from '@/utils/json-shape'
 import type { FeatureReverificationConflict } from '@/app/actions/types/kyc-reverification.types'
 import { apiFetch } from '@/utils/api-fetch'
@@ -24,6 +23,14 @@ import type { ClaimableCorridor, DepositAccount, UnavailableCorridor } from '@/f
 import type { paths } from '@/types/api.generated'
 
 type ClaimResponse = paths['/users/deposit-accounts']['post']['responses'][200]['content']['application/json']
+
+const DEPOSIT_ACCOUNTS_DECODER = customDecoder('GET /users/deposit-accounts', (value: unknown) => {
+    const parsed = parseDepositAccounts(value)
+    return parsed.ok
+        ? { ok: true as const, data: parsed.value }
+        : { ok: false as const, pointer: parsed.pointer, reason: pointerFragment(parsed.pointer) }
+})
+const DEPOSIT_CLAIM_DECODER = openApiDecoder('POST /users/deposit-accounts')
 
 /**
  * One read answers both questions the flow asks: what the user already holds,
@@ -51,14 +58,13 @@ const countOrUndefined = (value: unknown): number | undefined =>
 
 export async function fetchDepositAccounts(): Promise<DepositAccountsSnapshot> {
     const response = await apiFetch('/users/deposit-accounts', { method: 'GET' })
-    if (!response.ok) throw await apiErrorFromResponse(response, 'Could not load accounts')
     // a failed read: the add-money lists offer no held account, and the accounts screen shows its error
-    const parsed = parseDepositAccounts(await response.json())
-    if (!parsed.ok) {
-        reportApiContractError('/users/deposit-accounts', 'GET', pointerFragment(parsed.pointer), response.status)
-        throw new Error('The deposit accounts have the wrong shape.')
-    }
-    const body = parsed.value
+    const body = await decodeApiResponseOrThrow(response, DEPOSIT_ACCOUNTS_DECODER, {
+        route: '/users/deposit-accounts',
+        method: 'GET',
+        fallbackMessage: 'Could not load accounts',
+        invalidShapeMessage: 'The deposit accounts have the wrong shape.',
+    })
     // An API that predates the preview sends no `claimable` at all. The claim
     // step then states no terms, which is what it did before this field
     // existed — never a row of defaults the screen would read as promises.
@@ -100,13 +106,20 @@ export async function claimDepositAccount(method: string): Promise<DepositClaimR
         body: JSON.stringify({ method }),
     })
     if (response.status === 409) {
-        const body = await response
-            .clone()
-            .json()
-            .catch(() => null)
+        let body: unknown = null
+        try {
+            body = JSON.parse(await response.clone().text())
+        } catch {
+            body = null
+        }
         const reverification = featureReverificationConflict(response.status, body)
         if (reverification) throw new DepositClaimReverificationError(reverification)
     }
-    if (!response.ok) throw await apiErrorFromResponse(response, 'Could not open the account')
-    return validateNumericResponse(await response.json()) as ClaimResponse
+    const decoded = await decodeApiResponseOrThrow(response, DEPOSIT_CLAIM_DECODER, {
+        route: '/users/deposit-accounts',
+        method: 'POST',
+        fallbackMessage: 'Could not open the account',
+        invalidShapeMessage: 'The deposit account response has the wrong shape.',
+    })
+    return validateNumericResponse(decoded)
 }

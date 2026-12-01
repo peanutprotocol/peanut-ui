@@ -521,17 +521,41 @@ export const mantecaApi = {
                 timeoutMs: 120_000, // long-running signed-tx submission, mirrors completeQrPaymentWithSignedTx
             })
 
-            const result = await response.json()
+            const result: unknown = await response.json()
+            const payload =
+                result !== null && typeof result === 'object' && !Array.isArray(result)
+                    ? (result as Record<string, unknown>)
+                    : null
             if (!response.ok) {
                 return {
-                    error: result.error || 'Failed to complete withdraw.',
-                    message: result.message,
+                    error:
+                        typeof payload?.error === 'string' && payload.error.length > 0
+                            ? payload.error
+                            : 'Failed to complete withdraw.',
+                    message: typeof payload?.message === 'string' ? payload.message : undefined,
                     status: response.status,
-                    ...(typeof result.code === 'string' ? { code: result.code } : {}),
+                    ...(typeof payload?.code === 'string' ? { code: payload.code } : {}),
                 }
             }
 
-            return { data: result }
+            if (!payload || typeof payload.id !== 'string' || typeof payload.status !== 'string') {
+                reportApiContractError(
+                    '/manteca/withdraw/complete-with-signed-tx',
+                    'POST',
+                    !payload
+                        ? 'invalid_shape:/'
+                        : typeof payload.id !== 'string'
+                          ? 'invalid_shape:/id'
+                          : 'invalid_shape:/status',
+                    response.status
+                )
+                // Signed funds may already have moved; throw SyntaxError so
+                // isTransportOrGatewayFailure rethrows and triggers recovery
+                // instead of claiming false success or clearing the pay guard.
+                throw new SyntaxError('Malformed Manteca withdraw response')
+            }
+
+            return { data: payload as MantecaWithdrawResponse['data'] }
         } catch (error) {
             console.error('Error calling manteca withdraw complete-with-signed-tx API:', error)
             // Transport, timeout, abort, and non-JSON gateway error pages must

@@ -109,6 +109,7 @@ export interface UseDepositAccountsResult {
     isError: boolean
     claimingCorridor?: DepositCorridor
     claimError?: DepositClaimError
+    clearClaimError: () => void
     claim: (corridor: DepositCorridor) => void
     refetch: () => void
 }
@@ -407,6 +408,7 @@ export function useDepositAccounts({
     }, [claimable])
 
     const doClaim = useCallback((corridor: DepositCorridor) => claim.mutate(corridor), [claim])
+    const clearClaimError = useCallback(() => setClaimError(undefined), [])
 
     return {
         corridors,
@@ -421,10 +423,12 @@ export function useDepositAccounts({
         isError: query.isError,
         claimingCorridor,
         claimError,
+        clearClaimError,
         claim: doClaim,
         refetch: () => {
             // an explicit retry is the user saying to wait again, on every
-            // account that is still waiting
+            // account that is still waiting, and clears any stale claim failure
+            setClaimError(undefined)
             setProvisioningPolls({})
             void query.refetch()
         },

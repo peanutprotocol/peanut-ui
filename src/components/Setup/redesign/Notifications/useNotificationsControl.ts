@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { isUntouchedNotificationChoices, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
@@ -35,8 +35,23 @@ export function useNotificationsControl(entryDirection?: number) {
     const [saveFailed, setSaveFailed] = useState(false)
     const requestingRef = useRef(false)
     const savingRef = useRef(false)
+    const setupLoadingOwnedRef = useRef(false)
     const captureSession = useSessionFence()
     const { track, trackError } = useSignupControl()
+
+    const beginSetupLoading = useCallback(() => {
+        setupLoadingOwnedRef.current = true
+        setSetupLoading(true)
+    }, [setSetupLoading])
+    const endSetupLoading = useCallback(() => {
+        if (!setupLoadingOwnedRef.current) return
+        setupLoadingOwnedRef.current = false
+        setSetupLoading(false)
+    }, [setSetupLoading])
+
+    // SetupFlowContext survives step unmounts, so release the shared loading
+    // flag if this screen unmounts while a save or transition is in flight.
+    useEffect(() => () => endSetupLoading(), [endSetupLoading])
 
     const leave = async (session: SessionFence) => {
         if (session.ready) await session.ready
@@ -66,7 +81,7 @@ export function useNotificationsControl(entryDirection?: number) {
         savingRef.current = true
         const session = captureSession()
         setSaving(true)
-        setSetupLoading(true)
+        beginSetupLoading()
         void (async () => {
             try {
                 if (session.ready) await session.ready
@@ -77,9 +92,9 @@ export function useNotificationsControl(entryDirection?: number) {
                 await handleNext()
             } finally {
                 savingRef.current = false
+                endSetupLoading()
                 if (session.current()) {
                     setSaving(false)
-                    setSetupLoading(false)
                 }
             }
         })()
@@ -124,7 +139,7 @@ export function useNotificationsControl(entryDirection?: number) {
             }
             savingRef.current = true
             setSaving(true)
-            setSetupLoading(true)
+            beginSetupLoading()
             // Subscribed is the server default, so a failure never blocks sign-up. The write is still awaited: left
             // in flight, it could land after a later change on this step, and the API keeps the last write.
             await saveGranted(session)
@@ -133,10 +148,10 @@ export function useNotificationsControl(entryDirection?: number) {
         } finally {
             requestingRef.current = false
             savingRef.current = false
+            endSetupLoading()
             if (session.current()) {
                 setRequesting(false)
                 setSaving(false)
-                setSetupLoading(false)
             }
         }
     }
@@ -153,7 +168,7 @@ export function useNotificationsControl(entryDirection?: number) {
         track(control, 'tap')
         savingRef.current = true
         setSaving(true)
-        setSetupLoading(true)
+        beginSetupLoading()
         try {
             if (control === 'not_now') {
                 trackError('notification_preferences', null)
@@ -175,9 +190,9 @@ export function useNotificationsControl(entryDirection?: number) {
             await leave(session)
         } finally {
             savingRef.current = false
+            endSetupLoading()
             if (session.current()) {
                 setSaving(false)
-                setSetupLoading(false)
             }
         }
     }

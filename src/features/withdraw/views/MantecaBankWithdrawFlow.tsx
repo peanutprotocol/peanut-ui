@@ -162,13 +162,18 @@ function withdrawalBroadcast(artifact: SignedSpendArtifact): SpendBroadcast {
     }
 }
 
+// Subtract a short buffer from the client timestamp so positive device clock skew
+// cannot hide the user's own completed withdrawal from history recovery.
+const HISTORY_CLOCK_SKEW_BUFFER_MS = 2 * 60_000
+
 async function readBookedWithdrawal(
     send: PendingChargeSend,
     destination: string | null,
     showBooked: (booked: BookedMantecaWithdrawal) => void
 ): Promise<SendOrderRead> {
     if (destination === null) return { state: 'settling' }
-    const query = new URLSearchParams({ from: new Date(send.startedAt).toISOString(), limit: '20' })
+    const from = new Date(Math.max(0, send.startedAt - HISTORY_CLOCK_SKEW_BUFFER_MS)).toISOString()
+    const query = new URLSearchParams({ from, limit: '20' })
     const response = await serverFetch(`/users/history?${query.toString()}`, { method: 'GET', cache: 'no-store' })
     if (!response.ok) throw new Error(`Failed to read the withdrawal: ${response.status}`)
     // a body that is not a history page throws like a failed read, so the send stays held (PEANUT-UI-V2T);
