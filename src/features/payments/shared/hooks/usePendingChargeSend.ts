@@ -27,7 +27,8 @@ import { decideRecovery, RECOVERY_INTERVAL_MS } from '../utils/decide-recovery'
  * - `completed`: the order is paid; the success screen shows.
  * - `sent`: the money left the wallet and the order is not booked yet; the
  *   confirming screen shows, Pay stays off, and the next visit reads the
- *   order again (and books the hash, where the flow books it).
+ *   order again (and books the hash, where the flow books it). Past the wait
+ *   window of a `newOrderPerSend` flow, Pay comes back for a new order.
  * - `not-sent`: proven that nothing moved; Pay is offered again.
  * - `in-flight`: a send may still land; the confirming screen shows and Pay stays off.
  * - `unconfirmed`: past the wait window with no proof either way; Pay is
@@ -61,6 +62,13 @@ interface PendingChargeSendOptions {
     recordPayment?: (send: PendingChargeSend, txHash: Hash) => Promise<(() => void) | void>
     /** The flow shows a screen that can start a payment: a pending send resumes its recovery there. */
     canResume: boolean
+    /**
+     * Every tap opens a new order (a send link: a new deposit). Past the wait
+     * window a known transfer that never booked shows as sent and ends the
+     * hold, so the payer can start a new order; without this, one stuck link
+     * would block every later link.
+     */
+    newOrderPerSend?: boolean
     setIsSuccess?: (success: boolean) => void
     /** The transfer the money moved in, once the recovery knows it. */
     setTxHash?: (txHash: Hash) => void
@@ -98,6 +106,7 @@ export function usePendingChargeSend({
     readOrder,
     recordPayment,
     canResume,
+    newOrderPerSend = false,
     setIsSuccess,
     setTxHash,
     setIsPaymentStatusUnknown,
@@ -267,11 +276,14 @@ export function usePendingChargeSend({
     )
 
     const recover = useCallback(async (): Promise<PendingSendOutcome> => {
-        const finish = (outcome: Exclude<PendingSendOutcome, 'cancelled'>, txHash?: Hash) => {
-            // A booked order, proof that nothing moved, or the end of the wait
-            // window with no known transfer ends the guard. `sent` keeps it: the
-            // order may still book it, and Pay again could send it twice.
-            const ends = outcome === 'completed' || outcome === 'not-sent' || outcome === 'unconfirmed'
+        // A booked order, proof that nothing moved, or the end of the wait
+        // window with no known transfer ends the guard. `sent` keeps it: the
+        // order may still book it, and Pay again could send it twice.
+        const finish = (
+            outcome: Exclude<PendingSendOutcome, 'cancelled'>,
+            txHash?: Hash,
+            ends = outcome === 'completed' || outcome === 'not-sent' || outcome === 'unconfirmed'
+        ) => {
             if (key && ends) writePendingChargeSend(key, null)
             if (outcome === 'not-sent' || outcome === 'unconfirmed') {
                 setIsPaymentStatusUnknown?.(false)
@@ -307,7 +319,14 @@ export function usePendingChargeSend({
                 const order = await readOrderRef.current(send).catch(() => null)
                 if (hasLeftScreen.current) return 'cancelled'
                 order?.show?.()
-                const read = { send, order, canRecord: !!recordPaymentRef.current, recordTried, deadline }
+                const read = {
+                    send,
+                    order,
+                    canRecord: !!recordPaymentRef.current,
+                    recordTried,
+                    newOrderPerSend,
+                    deadline,
+                }
                 let next = decideRecovery({ ...read, now: Date.now() })
                 if (next.action === 'ReadUserOps') {
                     const outcomes = await Promise.all(
@@ -326,6 +345,8 @@ export function usePendingChargeSend({
                         return finish(next.outcome, next.txHash)
                     case 'ReleaseWarned':
                         return finish('unconfirmed')
+                    case 'ReleaseSent':
+                        return finish('sent', next.txHash, true)
                     case 'RecoverRecord': {
                         recordTried = true
                         // decideRecovery books only when the flow passed recordPayment
@@ -353,7 +374,17 @@ export function usePendingChargeSend({
             claimed.current = false
             setIsRecovering(false)
         }
-    }, [key, walletAddress, setIsSuccess, setTxHash, setIsPaymentStatusUnknown, setCurrentView, setError, t])
+    }, [
+        key,
+        walletAddress,
+        newOrderPerSend,
+        setIsSuccess,
+        setTxHash,
+        setIsPaymentStatusUnknown,
+        setCurrentView,
+        setError,
+        t,
+    ])
 
     // Another tab's unsent claim ends with its lease, also while this screen stays open.
     const [leaseEnded, setLeaseEnded] = useState(0)

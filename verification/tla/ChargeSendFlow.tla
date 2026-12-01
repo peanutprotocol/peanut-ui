@@ -22,6 +22,10 @@
    error (ReleaseWarned). That is the only way Pay comes back without proof, and it never happens
    while the client knows a transfer that is not booked (op = "landed"): that hold keeps the
    confirming screen, which sends the payer to support, and every visit records the hash again.
+   A send link is the one exception, outside this model: each tap there opens a new order (a new
+   deposit), so Pay again never repeats a sent one. Past the wait window its known transfer shows
+   as sent and the hold ends (ReleaseSent in decide-recovery.ts), so one stuck link never blocks
+   every later link.
    If local storage
    refuses the marker, it lives in page memory: the guard holds on this page, and a reload or
    another tab sees no marker (`degraded`).

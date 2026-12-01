@@ -688,6 +688,53 @@ describe('LinkSendInitialView — a lost answer is read back, never deposited ag
         }
     })
 
+    // Release 171 (ui#4325): a known deposit is never released with the
+    // warning, but a new link is a new deposit: one stuck link must not block
+    // every later one.
+    test('after a day, a known deposit whose link never registers shows as sent, and a new link can start', async () => {
+        jest.useFakeTimers()
+        try {
+            mockUseWallet.mockReturnValue(walletState(100))
+            window.localStorage.setItem(
+                'peanut:pendingChargeSend:u1:send-link',
+                JSON.stringify({
+                    chargeId: '0xlinkkey',
+                    startedAt: Date.now() - 25 * 3600_000,
+                    userOps: [OP],
+                    backendBroadcast: false,
+                    txHash: '0xfound',
+                })
+            )
+            mockSendLinkFromFoundDeposit.mockRejectedValue(new Error('Internal Server Error'))
+            const view = renderView('20')
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(0)
+            })
+
+            expect(mockSendLinkFromFoundDeposit).toHaveBeenCalledWith(
+                expect.objectContaining({ pubKey: '0xlinkkey', txHash: '0xfound' })
+            )
+            expect(screen.getByTestId('error-alert')).toHaveTextContent(en.payment.confirmingPayment.description)
+            expect(window.localStorage.getItem('peanut:pendingChargeSend:u1:send-link')).toBeNull()
+            const retry = screen.getByText('Retry')
+            expect(retry).not.toBeDisabled()
+            // the new deposit ends before it sends, so no attempt outlives the test
+            mockCreateLink.mockRejectedValue(new Error(COOLDOWN_MESSAGE))
+            fireEvent.click(retry)
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(0)
+            })
+            expect(mockCreateLink).toHaveBeenCalledTimes(1)
+            view.unmount()
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(5_000)
+            })
+        } finally {
+            jest.clearAllTimers()
+            jest.useRealTimers()
+        }
+    })
+
     test('two taps in one tick make one deposit', async () => {
         mockUseWallet.mockReturnValue(walletState(100))
         mockCreateLink.mockImplementation(() => new Promise(() => {}))

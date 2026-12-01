@@ -171,6 +171,8 @@ const LinkSendInitialView = () => {
         readOrder: readLinkDeposit,
         recordPayment: showFoundLink,
         canResume: true,
+        // a new link is a new deposit, never a repeat of a stuck one
+        newOrderPerSend: true,
         setIsPaymentStatusUnknown: showUnknownOutcome,
         setCurrentView: noView,
         setError: setErrorState,

@@ -253,6 +253,49 @@ const rows: Row[] = [
         { action: 'RecoverTimeout', outcome: 'sent', txHash: SENT },
     ],
     [
+        'send link, hash, record tried, past the wait window: shows as sent, a new link may start',
+        {
+            send: send({ txHash: SENT }),
+            order: { state: 'unbooked' },
+            recordTried: true,
+            newOrderPerSend: true,
+            now: STARTED + DAY_MS + 1,
+        },
+        { action: 'ReleaseSent', txHash: SENT },
+    ],
+    [
+        'send link, hash, record not tried, past the wait window: book first',
+        {
+            send: send({ txHash: SENT }),
+            order: { state: 'unbooked' },
+            newOrderPerSend: true,
+            now: STARTED + DAY_MS + 1,
+        },
+        { action: 'RecoverRecord', txHash: SENT },
+    ],
+    [
+        'send link, hash, record tried, within the wait window: the hold stays',
+        {
+            send: send({ txHash: SENT }),
+            order: { state: 'unbooked' },
+            recordTried: true,
+            newOrderPerSend: true,
+            deadline: NOW,
+        },
+        { action: 'RecoverTimeout', outcome: 'sent', txHash: SENT },
+    ],
+    [
+        'send link, no hash, past the wait window: the warning',
+        {
+            send: send(),
+            order: { state: 'unbooked' },
+            outcomes: ['not-found'],
+            newOrderPerSend: true,
+            now: STARTED + DAY_MS + 1,
+        },
+        { action: 'ReleaseWarned' },
+    ],
+    [
         'hash, PENDING charge, the flow does not book, past the wait window: support, never Pay',
         {
             send: send({ txHash: SENT }),
