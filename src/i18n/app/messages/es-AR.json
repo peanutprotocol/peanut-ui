@@ -167,7 +167,10 @@
             "verifyTitleCorridor": "Verificá para habilitar {corridor}",
             "verifyDescription": "Hacé una verificación rápida con nuestro socio de pagos para habilitar las transferencias bancarias.",
             "verifyDescriptionAdvisory": "Hacé una verificación rápida con nuestro socio de pagos para mantener disponibles las transferencias bancarias.",
-            "tosDescription": "Aceptá los términos de nuestro proveedor para habilitar las transferencias bancarias."
+            "tosDescription": "Aceptá los términos de nuestro proveedor para habilitar las transferencias bancarias.",
+            "tosDescriptionAdvisory": "Aceptá los términos de nuestro socio de pagos para mantener disponibles las transferencias bancarias.",
+            "tosSepaDescription": "Aceptá los Términos del servicio actualizados de nuestro proveedor de transferencias bancarias para habilitar las transferencias en euros y libras esterlinas.",
+            "tosSepaDescriptionAdvisory": "Aceptá los Términos del servicio actualizados de nuestro proveedor de transferencias bancarias para mantener disponibles las transferencias en euros y libras esterlinas."
         },
         "drawers": {
             "shareBankDetailsDescription": "Recibí pagos en EUR, USD y más con datos bancarios."
@@ -391,6 +394,9 @@
         },
         "showFullNameConfirm": {
             "description": "Tu nombre completo se vuelve público en tu perfil, junto a tu nombre de usuario. Cualquier persona con tu enlace de Peanut puede verlo. Podés desactivarlo cuando quieras."
+        },
+        "storeUpdate": {
+            "title": "Actualizá en {store}"
         }
     },
     "settings": {
@@ -446,7 +452,8 @@
         },
         "loginFailed": "No pudimos iniciar tu sesión. Intentalo de nuevo.",
         "landing": {
-            "signUp": "Registrate"
+            "signUp": "Registrate",
+            "testSignUp": "Registrate en la web"
         },
         "loginRecovery": {
             "steps": {
@@ -909,7 +916,8 @@
             "requestNotFoundDescription": "Esta solicitud de pago no existe o fue eliminada. Pedile un nuevo enlace a quien la envió.",
             "externalPaymentNotConfirmed": "No se pudo confirmar este pago. Si el dinero salió de tu billetera, contactá a soporte.",
             "paymentNotSent": "Este pago no se completó y no salió dinero de tu billetera. Podés intentarlo de nuevo.",
-            "requestTokenRetired": "Esta solicitud ya no se puede pagar. Pedí una nueva en USDC."
+            "requestTokenRetired": "Esta solicitud ya no se puede pagar. Pedí una nueva en USDC.",
+            "requestTokenNotAccepted": "{symbol} no es compatible. Pedile a quien lo envió un enlace en USDC o USDT."
         },
         "bankTransfer": {
             "description": "Enviá desde tu banco a la cuenta de quien te pide el pago.",
@@ -944,7 +952,8 @@
         },
         "addressCompatible": {
             "line1": "Reclamá solo a una dirección que admita la red y el token seleccionados.",
-            "claimToPeanut": "¿No estás seguro? Reclamá en Peanut"
+            "claimToPeanut": "¿No estás seguro? Reclamá en Peanut",
+            "line2": "Las transferencias incorrectas pueden perderse. Si no estás seguro, no sigas."
         },
         "guestVerification": {
             "senderUnverifiedDescription": "Quien te envía todavía no puede enviar a un banco. Reclamá de otra forma, o creá y verificá una cuenta para recibirlo en tu banco.",
@@ -1174,7 +1183,8 @@
             "moveBalanceUnavailable": "No pudimos leer el saldo de tu tarjeta. Intentá de nuevo.",
             "moveBusy": "Hay otra acción de la tarjeta en curso. Intentá de nuevo en un momento.",
             "payAsCreditTitle": "Pagá como crédito",
-            "payAsCreditBody": "Cuando la terminal pregunte débito o crédito, elegí crédito. Tu Peanut Card corre en la red de crédito."
+            "payAsCreditBody": "Cuando la terminal pregunte débito o crédito, elegí crédito. Tu Peanut Card corre en la red de crédito.",
+            "walletAddFailed": "No pudimos agregar la tarjeta a tu billetera. Intentá de nuevo."
         },
         "funding": {
             "termsChanged": "Los términos cambiaron. Leelos de nuevo y confirmá.",
@@ -1226,6 +1236,9 @@
             "notVerifiedBody": "Verificá tu identidad una sola vez para obtener los datos bancarios.",
             "finishSetupBody": "Tocá Continuar para terminarlo en Agregar dinero.",
             "statusCheckFailedBody": "Puede que haya un depósito en camino. Intentá de nuevo antes de enviar."
+        },
+        "fixSignature": {
+            "noActiveCard": "No se encontró una tarjeta activa en esta cuenta. Contactá a soporte."
         }
     },
     "addMoney": {
@@ -1365,7 +1378,11 @@
             "phoneNumber": "Número de teléfono",
             "phoneNumberRequired": "El número de teléfono es obligatorio",
             "phoneNumberInvalid": "Ingresá un número colombiano, por ejemplo +573001234567",
-            "phoneNumberHelper": "El número registrado en tu banco."
+            "phoneNumberHelper": "El número registrado en tu banco.",
+            "ibanUnsupported": "No podemos enviar euros a este IBAN. Ingresá un IBAN de un país SEPA.",
+            "streetNumberRequired": "Agregá el número de calle",
+            "streetNoPoBox": "Usá una dirección física, no un apartado postal",
+            "ownAccountFilled": "Completamos lo que ya sabemos. Verificalo y cambiá lo que no sea correcto."
         },
         "errors": {
             "invalidNumber": "Ingresá un número válido.",
@@ -1411,7 +1428,8 @@
                 "noRecord": "Este navegador no puede guardar el registro de este retiro, así que no se envió. Probá con otro navegador."
             },
             "changeKey": "Cambiar clave"
-        }
+        },
+        "rejected": "Nuestro socio de Pix no aprobó tu verificación, así que Pix no está disponible por ahora. El resto de Peanut no se ve afectado. Escribinos a soporte si creés que es un error."
     },
     "transaction": {
         "name": {
@@ -1512,7 +1530,13 @@
         "emptyDescription": "Ganá insignias a medida que usás Peanut. Hacé pagos, invitá amigos y participá en eventos para desbloquearlas y mostrarlas en tu perfil.",
         "loadErrorDescription": "Revisá tu conexión e intentá de nuevo.",
         "shareText": "¡Gané la insignia {badge} en Peanut!\n\nUnite a Peanut y empezá a ganar puntos, desbloquear logros y mover dinero por todo el mundo\n\n{link}",
-        "shareJoin": "Unite a Peanut conmigo: {link}"
+        "shareJoin": "Unite a Peanut conmigo: {link}",
+        "unlock": {
+            "identityVerification": "Completá la verificación de identidad.",
+            "cardPurchase": "Hacé tu primera compra con la Peanut Card.",
+            "cardSpend": "Gastá ${targetUsd} con la Peanut Card.",
+            "ensPayment": "Enviá o recibí un pago usando un nombre ENS."
+        }
     },
     "kyc": {
         "clientUpdateRequired": "Actualizá la app de Peanut para continuar con la verificación.",
@@ -1904,7 +1928,8 @@
                     "bankDocument": "Agregá un documento más",
                     "bankTerms": "Términos de transferencias bancarias",
                     "bankCheck": "Completá la verificación de transferencias bancarias"
-                }
+                },
+                "verifiedNote": "Ahora elegí cómo querés pagar y recibir pagos."
             },
             "documentList": {
                 "description": "Elegí uno para empezar la verificación. Le vas a sacar fotos y te vas a sacar una selfie.",
@@ -1951,7 +1976,8 @@
             }
         },
         "setup": {
-            "termsDescription": "Aceptá los términos actualizados para seguir usando las transferencias bancarias."
+            "termsDescription": "Aceptá los términos actualizados para seguir usando las transferencias bancarias.",
+            "verifyAgainNote": "Iniciá una nueva verificación de identidad."
         }
     },
     "identity": {
@@ -2064,7 +2090,8 @@
         "inviteFriendsModal": {
             "title": "¡Invitá a amigos!",
             "description": "Compartí tu enlace. Cada vez que un amigo que trajiste haga un pago, ganás recompensas.",
-            "shareSheetTitle": "Compartir enlace de invitación"
+            "shareSheetTitle": "Compartir enlace de invitación",
+            "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
         },
         "confirmInviteModal": {
             "description": "Registrate para recibir el dinero en Peanut o seguí con el método que elegiste.",
@@ -2167,6 +2194,10 @@
         },
         "savedDestinations": {
             "editFailed": "No pudimos guardar el nombre. Intentá de nuevo."
+        },
+        "reConsent": {
+            "whatChanged": "Agregamos a Avenia como nuestro socio de Pix en Brasil. Leé más en los documentos de abajo.",
+            "saveError": "No pudimos guardar tu aceptación. Intentá de nuevo."
         }
     },
     "errors": {
@@ -2220,7 +2251,10 @@
         "passkeyBiometryRequired": "Usá Face ID o Touch ID para verificar la passkey e intentalo de nuevo.",
         "passkeyVerificationIncomplete": "No se completó la verificación con passkey. Intentalo de nuevo cuando quieras.",
         "passkeySettling": "La última solicitud de passkey todavía se está cerrando. Esperá unos segundos e intentalo de nuevo.",
-        "passkeyStillOpen": "La última solicitud de passkey sigue abierta en este teléfono. Cerrá cualquier ventana de passkey e intentalo de nuevo. Si sigue pasando, cerrá y volvé a abrir la app."
+        "passkeyStillOpen": "La última solicitud de passkey sigue abierta en este teléfono. Cerrá cualquier ventana de passkey e intentalo de nuevo. Si sigue pasando, cerrá y volvé a abrir la app.",
+        "pageNotFound": {
+            "body": "Si te mandamos acá, <support>avisale a soporte</support> para que lo arreglemos."
+        }
     },
     "appLock": {
         "prompt": "Desbloqueá para abrir la app.",
@@ -2253,6 +2287,9 @@
             },
             "q6": {
                 "answer": "Sí. Para solicitar tu primera tarjeta necesitás al menos USD 10 en tu saldo de Peanut. No es una comisión: la plata sigue siendo tuya para gastarla con la tarjeta."
+            },
+            "q2": {
+                "answer": "Usá tu tarjeta en comercios en línea que aceptan Visa y para pagos sin contacto con Apple Pay o Google Pay donde estén disponibles."
             }
         }
     },
@@ -2379,6 +2416,9 @@
             },
             "monthlyLimit": {
                 "why": "Este límite se aplica al total de pagos recibidos en tu cuenta. Contactá a soporte si necesitás un límite mayor."
+            },
+            "businessUnconfirmed": {
+                "why": "Los pagos de empresas no están confirmados en esta moneda. Los datos funcionan; si alguna vez un pago se devuelve, avisanos y lo resolvemos."
             }
         },
         "corridors": {
@@ -2437,7 +2477,8 @@
                 "cardHeldCta": "Pagá con la tarjeta"
             },
             "activeIssue": {
-                "descriptionNative": "Abre el chat de soporte con este reporte adjunto. Enviá un mensaje ahí para que el equipo pueda responder."
+                "descriptionNative": "Abre el chat de soporte con este reporte adjunto. Enviá un mensaje ahí para que el equipo pueda responder.",
+                "description": "Enviá este reporte al chat de soporte. El equipo responde ahí."
             }
         }
     },
@@ -2447,6 +2488,13 @@
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
+        }
+    },
+    "unsupportedWebView": {
+        "title": "Necesitás actualizar para continuar",
+        "body": {
+            "ios": "Peanut necesita una versión más reciente de iOS. Actualizá tu dispositivo en Configuración y volvé a abrir la app.",
+            "android": "Peanut necesita una versión más reciente de Android System WebView. Actualizalo desde Google Play y volvé a abrir la app."
         }
     }
 }

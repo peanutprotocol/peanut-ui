@@ -1,4 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { NextIntlClientProvider } from 'next-intl'
+import { renderWithIntl } from '@/test-utils/intl'
+import ptBR from '@/i18n/app/messages/pt-BR.json'
 import NotFound from '../not-found'
 import { ModalsProvider, useModalsContext } from '@/context/ModalsContext'
 
@@ -22,7 +25,7 @@ function ModalState() {
 
 describe('global not-found page', () => {
     it('renders a safe email fallback without app providers', () => {
-        render(<NotFound />)
+        renderWithIntl(<NotFound />)
 
         expect(screen.getByRole('heading', { name: "Hmm, we can't find that page." })).toBeInTheDocument()
         expect(screen.queryByTestId('support-drawer')).not.toBeInTheDocument()
@@ -33,7 +36,7 @@ describe('global not-found page', () => {
     })
 
     it('keeps the provider-backed support drawer and prefilled action', () => {
-        render(
+        renderWithIntl(
             <ModalsProvider>
                 <NotFound />
                 <ModalState />
@@ -44,5 +47,18 @@ describe('global not-found page', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
         expect(screen.getByTestId('modal-state')).toHaveTextContent('open:Hey! I hit a 404 — can you help?')
         expect(screen.getByTestId('modal-state')).toHaveTextContent('Path: /')
+    })
+
+    // blind QA, release 171: the page was English in every locale
+    it("speaks the reader's language", () => {
+        render(
+            <NextIntlClientProvider locale="pt-BR" messages={ptBR} timeZone="UTC">
+                <NotFound />
+            </NextIntlClientProvider>
+        )
+
+        expect(screen.getByRole('heading', { name: ptBR.errors.pageNotFound.title })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'avise o suporte' })).toHaveAttribute('href', 'mailto:help@peanut.me')
+        expect(screen.getByRole('link', { name: ptBR.errors.pageNotFound.home })).toHaveAttribute('href', '/')
     })
 })
