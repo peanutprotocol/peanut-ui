@@ -173,7 +173,7 @@ describe('back from Add money', () => {
         expect(field().value).toBe('33.05')
     })
 
-    // Release 171 QA: tapping a bank in the drawer crashed with React #185. While the router leaves, this page
+    // Release 171 QA: tapping a bank in the drawer crashed with React error 185. While the router leaves, this page
     // still renders and sees the bank page's URL, whose returnTo reads as top-level amount and suggested keys.
     // A URL write then makes Next re-sync, and the page wrote again: the page must write nothing.
     test('leaving for a bank page, the pot writes nothing to the URL', async () => {
