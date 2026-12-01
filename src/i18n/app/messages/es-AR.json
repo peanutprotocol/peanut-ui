@@ -1490,6 +1490,7 @@
         "customPeriod": {
             "description": "Elegí el primer y el último día."
         },
+        "preparing": "Preparando el resumen…",
         "downloaded": "Resumen descargado",
         "errors": {
             "tooLarge": "Este período es demasiado largo. Elegí uno más corto.",

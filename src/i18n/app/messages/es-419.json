@@ -2995,6 +2995,7 @@
             "description": "Elige el primer y el último día."
         },
         "generate": "Generar",
+        "preparing": "Preparando el estado de cuenta…",
         "share": "Compartir",
         "download": "Descargar",
         "downloaded": "Estado de cuenta descargado",

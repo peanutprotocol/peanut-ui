@@ -1,6 +1,12 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
-import { downloadFailure, downloadStatement, prepareStatement, saveStatement } from '../statementDownload.utils'
+import {
+    downloadFailure,
+    downloadStatement,
+    prepareStatement,
+    prepareStatementWithBusyRetry,
+    saveStatement,
+} from '../statementDownload.utils'
 import { serverFetch } from '@/utils/api-fetch'
 import { isAndroidNativeBridge, isCapacitor } from '@/utils/capacitor'
 import { saveToDocuments } from '@/utils/native-file.utils'
@@ -370,6 +376,99 @@ describe('the app’s Download', () => {
         toDocuments.mockResolvedValue('unavailable')
         ;(Share.share as jest.Mock).mockRejectedValue(new Error('Share canceled'))
         expect(await downloadStatement(FILE)).toBe('cancelled')
+    })
+})
+
+describe('a busy export', () => {
+    // the API's 429 while it renders two other statements
+    const refused = (body: unknown) => ({ ok: false, json: async (): Promise<unknown> => body })
+    const busyResponse = refused({ code: 'EXPORT_BUSY' })
+    const request = { format: 'pdf', locale: 'en' } as const
+    let random: jest.SpyInstance
+
+    beforeEach(() => {
+        jest.useFakeTimers()
+        // no jitter, so the waits are exactly 2, 4, 6, 8 and 10 s
+        random = jest.spyOn(Math, 'random').mockReturnValue(0.5)
+    })
+    afterEach(() => {
+        jest.useRealTimers()
+        random.mockRestore()
+    })
+
+    it('is tried again after a wait and returns the file once the API is free', async () => {
+        fetchMock
+            .mockResolvedValueOnce(busyResponse)
+            .mockResolvedValueOnce(busyResponse)
+            .mockResolvedValue(pdfResponse())
+        const pending = prepareStatementWithBusyRetry(request, new AbortController().signal)
+
+        await jest.advanceTimersByTimeAsync(1_999)
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        await jest.advanceTimersByTimeAsync(1)
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+        await jest.advanceTimersByTimeAsync(4_000)
+
+        const file = await pending
+        expect(file.fileName).toBe('peanut-activity.pdf')
+        expect(fetchMock).toHaveBeenCalledTimes(3)
+    })
+
+    it('ends in the busy error after about 30 s, one request at a time', async () => {
+        let inFlight = 0
+        let mostInFlight = 0
+        fetchMock.mockImplementation(async () => {
+            mostInFlight = Math.max(mostInFlight, ++inFlight)
+            await Promise.resolve()
+            inFlight--
+            return busyResponse
+        })
+        const pending = prepareStatementWithBusyRetry(request, new AbortController().signal)
+        const outcome = expect(pending).rejects.toThrow('EXPORT_BUSY')
+
+        await jest.advanceTimersByTimeAsync(29_999)
+        expect(fetchMock).toHaveBeenCalledTimes(5)
+        await jest.advanceTimersByTimeAsync(1)
+        await outcome
+        // the first try and five more, never two at once
+        expect(fetchMock).toHaveBeenCalledTimes(6)
+        expect(mostInFlight).toBe(1)
+    })
+
+    it('moves each wait by at most a quarter second', async () => {
+        random.mockReturnValue(0)
+        fetchMock.mockResolvedValueOnce(busyResponse).mockResolvedValue(pdfResponse())
+        const pending = prepareStatementWithBusyRetry(request, new AbortController().signal)
+        await jest.advanceTimersByTimeAsync(1_749)
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        await jest.advanceTimersByTimeAsync(1)
+        await pending
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it.each([
+        ['EXPORT_TOO_LARGE', refused({ code: 'EXPORT_TOO_LARGE' })],
+        ['EXPORT_UNVERIFIED', refused({ code: 'EXPORT_UNVERIFIED' })],
+        // a 5xx has no export code
+        ['EXPORT_FAILED', refused(null)],
+    ])('does not try %s again', async (code, response) => {
+        fetchMock.mockResolvedValue(response)
+        await expect(prepareStatementWithBusyRetry(request, new AbortController().signal)).rejects.toThrow(code)
+        await jest.advanceTimersByTimeAsync(60_000)
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('stops trying when the user leaves', async () => {
+        fetchMock.mockResolvedValue(busyResponse)
+        const controller = new AbortController()
+        const pending = prepareStatementWithBusyRetry(request, controller.signal)
+
+        await jest.advanceTimersByTimeAsync(2_000)
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+        controller.abort()
+        await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+        await jest.advanceTimersByTimeAsync(60_000)
+        expect(fetchMock).toHaveBeenCalledTimes(2)
     })
 })
 
