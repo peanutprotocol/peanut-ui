@@ -316,7 +316,8 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
                     journey: ctx.journey,
                     surface: ctx.surface,
                     step: stuckStepOf(ctx.runtime),
-                    railClass: railClassForPath(ctx.runtime.pathname),
+                    // the held-account details live on /add-money with query params; they are always a bank rail
+                    railClass: ctx.runtime.accountDetailsActive ? 'bank' : railClassForPath(ctx.runtime.pathname),
                     platform: getPlatform(),
                     loggedIn: ctx.loggedIn,
                     release: RELEASE,

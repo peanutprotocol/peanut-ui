@@ -77,7 +77,8 @@ export function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
             if (input.localVerifyAttempts >= 3) {
                 return { surface, mode: 'stuck', reason: 'verify_field_loop' }
             }
-            // One close alone is common (66% submit later in the session); two, or one and a stall, are not.
+            // One close alone is common: 66% open the capture again in the same session and 21% finish it there.
+            // Two closes, or one close and a stall, are the signal.
             if (input.idCaptureClosedCount >= 2) {
                 return { surface, mode: 'stuck', reason: 'verify_id_repeat_close' }
             }

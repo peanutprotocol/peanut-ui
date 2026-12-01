@@ -141,6 +141,7 @@ export type StuckStep =
     | 'screen'
     | 'picker'
     | 'deposit_details'
+    | 'account_details'
     | 'passkey'
     | 'passkey_help'
     | 'verify_purpose'

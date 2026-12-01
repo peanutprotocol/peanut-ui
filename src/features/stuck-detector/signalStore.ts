@@ -65,6 +65,8 @@ export interface StuckRuntimeSnapshot {
     activeDwellSinceIdCloseMs: number
     /** Back taps inside add money; leaving add money clears it. */
     addMoneyBackCount: number
+    /** A held account's details screen is open (`DepositAccountDetailsScreen`); rows only, no rule (R8). */
+    accountDetailsActive: boolean
     /** The Verify flow's current step, reported by the flow. */
     verifyStep: StuckStep | null
     /** Bumped on each signal that gets its own checkpoint row; `lastSignal` names it. */
@@ -117,6 +119,7 @@ const createInitialState = (now = Date.now()): StuckRuntimeSnapshot => ({
     idCaptureClosedCount: 0,
     activeDwellSinceIdCloseMs: 0,
     addMoneyBackCount: 0,
+    accountDetailsActive: false,
     verifyStep: null,
     version: 0,
 })
@@ -142,9 +145,13 @@ const inAddMoneyPath = (pathname: string) => pathname === '/add-money' || pathna
 
 /** The step inside a route: bank details and the passkey prompt are steps of their own. */
 export function stuckStepOf(
-    snapshot: Pick<StuckRuntimeSnapshot, 'pathname' | 'isDepositDetailsStep' | 'passkeyStepState' | 'verifyStep'>
+    snapshot: Pick<
+        StuckRuntimeSnapshot,
+        'pathname' | 'isDepositDetailsStep' | 'accountDetailsActive' | 'passkeyStepState' | 'verifyStep'
+    >
 ): StuckStep {
     if (snapshot.isDepositDetailsStep) return 'deposit_details'
+    if (snapshot.accountDetailsActive) return 'account_details'
     if (snapshot.passkeyStepState === 'ready') return 'passkey'
     if (snapshot.passkeyStepState === 'dedicated_help') return 'passkey_help'
     if (snapshot.verifyStep && onVerify(snapshot.pathname)) return snapshot.verifyStep
@@ -297,6 +304,7 @@ function maybeResetStaleSession(now: number): void {
         passkeyStepState: state.passkeyStepState,
         isFlowBusy: busySources.size > 0,
         verifyStep: state.verifyStep,
+        accountDetailsActive: state.accountDetailsActive,
         // a checkpoint row's signal survives the reset only as history, never as a new row
         signalSeq: state.signalSeq,
         version: state.version,
@@ -428,6 +436,13 @@ export function noteUserInteraction(now = Date.now()): void {
 /** A successful copy on the current step (S1, R4): the transfer details, a crypto address, anything copyable. */
 export function noteStuckCopy(): void {
     state = { ...state, detailsCopyCount: state.detailsCopyCount + 1 }
+    notify()
+}
+
+/** The held-account details screen (`/add-money?method=bank&corridor=X&step=details`) reports itself (R8). */
+export function setStuckAccountDetailsActive(active: boolean, now = Date.now()): void {
+    if (state.accountDetailsActive === active) return
+    state = withStepEntry({ ...state, accountDetailsActive: active, lastTickAt: now })
     notify()
 }
 

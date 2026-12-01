@@ -14,6 +14,7 @@ import {
     noteLocalVerifyFieldError,
     noteRailUnavailableShown,
     noteStuckCopy,
+    setStuckAccountDetailsActive,
     setStuckVerifyStep,
     resetStuckRuntimeForTests,
     setDepositDetailsStepActive,
@@ -600,6 +601,23 @@ describe('StuckBuddyHost invariants', () => {
                 ['verify_purpose', 15],
                 ['verify_tax', 0],
             ])
+        })
+
+        it('labels the held-account details rows account_details and bank, and fires no add_money rule there (R8)', () => {
+            mockPathname = '/add-money'
+            renderHost()
+            act(() => {
+                setStuckAccountDetailsActive(true)
+            })
+            act(() => {
+                evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 30_000)
+                evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 30_000)
+            })
+            const row = checkpoints().find((r) => r.checkpoint_s === 60)
+            expect(row).toEqual(
+                expect.objectContaining({ step: 'account_details', rail_class: 'bank', rule_match: null })
+            )
+            expect(eligibleEvents()).toHaveLength(0)
         })
 
         it('logs picker rows with the back-tap count for a user who has not paid, and no rule fires (R3)', () => {
