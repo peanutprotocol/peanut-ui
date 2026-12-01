@@ -159,12 +159,16 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
         suggested: parseAsAmount,
     })
     const amount = urlAmount ?? ''
-    // No URL write from an effect that reacts to the URL, and none that changes nothing: while the router
-    // leaves for an Add money page, this page still sees the new URL, and a write then makes Next re-sync it,
-    // which looped (React error 185 on the bank page, Release 171 QA).
+    // No write that changes nothing: the field reports the URL's own amount back, and a write while the router
+    // leaves for an Add money page reaches that page's amount (Release 171 QA, useBridgeBankFlow).
     const setAmount = useCallback(
         (value: string) =>
-            void setQuery((current) => (current.amount === (value || null) ? {} : { amount: value || null })),
+            void setQuery((current) => {
+                const next = value || null
+                // a new amount also drops `suggested`, which only carried the last trip's provenance: a refresh
+                // must not read a later amount as that old suggestion
+                return current.amount === next ? {} : { amount: next, suggested: null }
+            }),
         [setQuery]
     )
     const [lastSuggestedAmount, setLastSuggestedAmount] = useState<string>(() => urlSuggested ?? '')
