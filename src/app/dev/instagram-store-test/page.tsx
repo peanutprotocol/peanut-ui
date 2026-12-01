@@ -108,6 +108,10 @@ export default function InstagramStoreTestPage() {
             label: 'A7 open this page in Chrome (intent scheme=https)',
             href: `intent://${hereNoScheme}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(here)};end`,
         },
+        {
+            label: 'A8 open this page in the default browser (intent VIEW, no package)',
+            href: `intent://${hereNoScheme}#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(here)};end`,
+        },
     ]
     const ios: Approach[] = [
         { label: 'I1 apps.apple.com anchor, same tab', href: APPLE_URL },
