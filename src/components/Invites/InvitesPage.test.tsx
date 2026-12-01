@@ -48,8 +48,10 @@ jest.mock('next/navigation', () => ({
 jest.mock('@tanstack/react-query', () => ({ useQuery: () => mockQueryResult }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth }))
 const mockStashInvite = jest.fn()
+const mockStashAcquisitionInvite = jest.fn()
 jest.mock('@/utils/invite-stash', () => ({
     stashInvite: (...args: unknown[]) => mockStashInvite(...args),
+    stashAcquisitionInvite: (...args: unknown[]) => mockStashAcquisitionInvite(...args),
     readInviteCode: () => '',
     readInviteType: () => 'DIRECT',
     clearInvite: jest.fn(),
@@ -486,7 +488,7 @@ describe('invite and badge campaign routing boundaries', () => {
     })
 
     // blind QA, release 171 (rafael 13): leaving for /setup without the store button lost the inviter
-    it('carries a valid invite for a signed-out visitor before any tap', async () => {
+    it('carries a valid invite for a signed-out visitor before any tap, as a passive invite', async () => {
         mockAuth.user = null
         mockSearch = 'code=hugo'
         mockQueryResult.data = {
@@ -498,7 +500,9 @@ describe('invite and badge campaign routing boundaries', () => {
 
         render(<InvitesPage />)
 
-        await waitFor(() => expect(mockStashInvite).toHaveBeenCalledWith('hugo', 'PAYMENT_LINK'))
+        await waitFor(() => expect(mockStashAcquisitionInvite).toHaveBeenCalledWith('hugo'))
+        // only the tap makes it a chosen invite
+        expect(mockStashInvite).not.toHaveBeenCalled()
     })
 
     it('carries nothing for a signed-in visitor before a tap', async () => {
@@ -514,6 +518,7 @@ describe('invite and badge campaign routing boundaries', () => {
 
         await waitFor(() => expect(mockPush).toHaveBeenCalled())
         expect(mockStashInvite).not.toHaveBeenCalled()
+        expect(mockStashAcquisitionInvite).not.toHaveBeenCalled()
     })
 
     it('leaves code-only compatibility acquisition to signed-out invite acceptance', async () => {
