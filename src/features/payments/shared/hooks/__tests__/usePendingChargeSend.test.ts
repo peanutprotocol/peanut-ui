@@ -5,7 +5,7 @@
  * for an order the flow books (a charge, a Bridge transfer) and for one its
  * owner books (a Manteca withdrawal the backend submits).
  */
-import { act } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { renderHookWithIntl } from '@/test-utils/intl'
 
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
@@ -372,14 +372,16 @@ it('a completed recovery clears the per-key post-send signal before a later clai
     unmount()
 })
 
-it('cycling A -> B -> A while A recovery is in flight never lets stale finally wipe a newer claim token', async () => {
-    let resolveOrderA!: (value: SendOrderRead) => void
-    readOrder.mockImplementationOnce(
-        () =>
-            new Promise<SendOrderRead>((resolve) => {
-                resolveOrderA = resolve
-            })
-    )
+it('cycling A -> B -> A while A recovery is in flight cancels stale run and immediately resumes fresh recovery on A', async () => {
+    let resolveOrderA1!: (value: SendOrderRead) => void
+    readOrder
+        .mockImplementationOnce(
+            () =>
+                new Promise<SendOrderRead>((resolve) => {
+                    resolveOrderA1 = resolve
+                })
+        )
+        .mockResolvedValueOnce({ state: 'completed' })
 
     const { result, rerender, unmount } = renderHookWithIntl(
         ({ intent }: { intent: string | null }) =>
@@ -404,18 +406,260 @@ it('cycling A -> B -> A while A recovery is in flight never lets stale finally w
 
     // Cycle A -> B -> A while recoveryA is still awaiting readOrder
     rerender({ intent: 'withdraw:dest-b' })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(false)
     rerender({ intent: 'withdraw:dest-a' })
 
     // While recoveryA is still in flight, A remains guarded against a duplicate tap
     expect(result.current.claim()).toBe(false)
+    expect(result.current.isPending).toBe(true)
 
-    // Stale recoveryA resolves: returns cancelled and releases only its own token
+    // Stale recoveryA resolves: returns cancelled, frees its latch, and wakes the mounted A screen to resume
     let outcomeA: string | undefined
     await act(async () => {
-        resolveOrderA({ state: 'completed' })
+        resolveOrderA1({ state: 'completed' })
         outcomeA = await recoveryA
     })
     expect(outcomeA).toBe('cancelled')
-    expect(setters.setIsSuccess).not.toHaveBeenCalledWith(true)
+
+    await waitFor(() => {
+        expect(readOrder).toHaveBeenCalledTimes(2)
+        expect(result.current.isPending).toBe(false)
+        expect(result.current.isRecovering).toBe(false)
+    })
+    expect(window.localStorage.getItem('peanut:pendingChargeSend:u1:withdraw:dest-a')).toBeNull()
+    expect(setters.setIsSuccess).toHaveBeenLastCalledWith(true)
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(false)
+    // A fresh attempt on A can now claim cleanly
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+    })
+    act(() => result.current.release())
     unmount()
+})
+
+it('cycling A -> null -> A while A recovery is in flight resumes cleanly instead of wedging isPending', async () => {
+    let resolveOrderA1!: (value: SendOrderRead) => void
+    readOrder
+        .mockImplementationOnce(
+            () =>
+                new Promise<SendOrderRead>((resolve) => {
+                    resolveOrderA1 = resolve
+                })
+        )
+        .mockResolvedValueOnce({ state: 'completed' })
+
+    const { result, rerender, unmount } = renderHookWithIntl(
+        ({ intent }: { intent: string | null }) =>
+            usePendingChargeSend({
+                intent,
+                walletAddress: WALLET,
+                readOrder,
+                recordPayment,
+                canResume: true,
+                ...setters,
+            }),
+        { initialProps: { intent: 'withdraw:dest-a' as string | null } }
+    )
+
+    let recoveryA!: Promise<string>
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+        result.current.begin('order-a')
+        result.current.onBroadcast({ via: 'backend' })
+        recoveryA = result.current.recover()
+    })
+
+    rerender({ intent: null })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(false)
+    rerender({ intent: 'withdraw:dest-a' })
+
+    await act(async () => {
+        resolveOrderA1({ state: 'completed' })
+        expect(await recoveryA).toBe('cancelled')
+    })
+
+    await waitFor(() => {
+        expect(readOrder).toHaveBeenCalledTimes(2)
+        expect(result.current.isPending).toBe(false)
+    })
+    expect(setters.setIsSuccess).toHaveBeenLastCalledWith(true)
+    unmount()
+})
+
+it('unmount -> remount on same intent while recovery is in flight resets unknown flag and wakes the remounted screen', async () => {
+    let resolveOrder1!: (value: SendOrderRead) => void
+    readOrder
+        .mockImplementationOnce(
+            () =>
+                new Promise<SendOrderRead>((resolve) => {
+                    resolveOrder1 = resolve
+                })
+        )
+        .mockResolvedValueOnce({ state: 'completed' })
+
+    const first = renderHookWithIntl(() =>
+        usePendingChargeSend({
+            intent: 'withdraw:dest-a',
+            walletAddress: WALLET,
+            readOrder,
+            recordPayment,
+            canResume: true,
+            ...setters,
+        })
+    )
+
+    let recovery1!: Promise<string>
+    act(() => {
+        expect(first.result.current.claim()).toBe(true)
+        first.result.current.begin('order-a')
+        first.result.current.onBroadcast({ via: 'backend' })
+        recovery1 = first.result.current.recover()
+    })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(true)
+
+    // Unmount first view (e.g. ConfirmView -> Back -> InputView) and mount second view while recovery1 is in flight
+    first.unmount()
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(false)
+
+    const second = renderHookWithIntl(() =>
+        usePendingChargeSend({
+            intent: 'withdraw:dest-a',
+            walletAddress: WALLET,
+            readOrder,
+            recordPayment,
+            canResume: true,
+            ...setters,
+        })
+    )
+    expect(second.result.current.isPending).toBe(true)
+
+    // First view's stale recovery unwinds -> notifies second view -> second view recovers cleanly
+    await act(async () => {
+        resolveOrder1({ state: 'completed' })
+        expect(await recovery1).toBe('cancelled')
+    })
+
+    await waitFor(() => {
+        expect(readOrder).toHaveBeenCalledTimes(2)
+        expect(second.result.current.isPending).toBe(false)
+    })
+    expect(setters.setIsSuccess).toHaveBeenLastCalledWith(true)
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(false)
+    second.unmount()
+})
+
+it('switching A -> B resets isPaymentStatusUnknown without clobbering B when B also starts recovery', async () => {
+    let resolveOrderA!: (value: SendOrderRead) => void
+    let resolveOrderB!: (value: SendOrderRead) => void
+    readOrder
+        .mockImplementationOnce(
+            () =>
+                new Promise<SendOrderRead>((resolve) => {
+                    resolveOrderA = resolve
+                })
+        )
+        .mockImplementationOnce(
+            () =>
+                new Promise<SendOrderRead>((resolve) => {
+                    resolveOrderB = resolve
+                })
+        )
+
+    // Pre-seed a broadcast marker for B so switching A -> B starts B's recovery automatically
+    window.localStorage.setItem(
+        'peanut:pendingChargeSend:u1:withdraw:dest-b',
+        JSON.stringify({
+            chargeId: 'order-b',
+            startedAt: Date.now(),
+            userOps: [],
+            backendBroadcast: true,
+        })
+    )
+
+    const { result, rerender, unmount } = renderHookWithIntl(
+        ({ intent }: { intent: string | null }) =>
+            usePendingChargeSend({
+                intent,
+                walletAddress: WALLET,
+                readOrder,
+                recordPayment,
+                canResume: true,
+                ...setters,
+            }),
+        { initialProps: { intent: 'withdraw:dest-a' as string | null } }
+    )
+
+    let recoveryA!: Promise<string>
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+        result.current.begin('order-a')
+        result.current.onBroadcast({ via: 'backend' })
+        recoveryA = result.current.recover()
+    })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(true)
+
+    rerender({ intent: 'withdraw:dest-b' })
+    // Effect 1 cleared A's flag, then Effect 2 started B's recovery and set it back to true
+    await waitFor(() => {
+        expect(readOrder).toHaveBeenCalledTimes(2)
+        expect(result.current.isRecovering).toBe(true)
+    })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(true)
+
+    // Stale A resolves: must not clear B's active unknown flag
+    await act(async () => {
+        resolveOrderA({ state: 'completed' })
+        expect(await recoveryA).toBe('cancelled')
+    })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(true)
+
+    // B finishes normally
+    await act(async () => {
+        resolveOrderB({ state: 'completed' })
+    })
+    await waitFor(() => {
+        expect(result.current.isPending).toBe(false)
+    })
+    expect(setters.setIsPaymentStatusUnknown).toHaveBeenLastCalledWith(false)
+    unmount()
+})
+
+it('a duplicate clear() with no attempt token cannot wipe another mounted attempt latch or marker', () => {
+    const first = renderHookWithIntl(() =>
+        usePendingChargeSend({
+            intent: 'withdraw:dest-a',
+            walletAddress: WALLET,
+            readOrder,
+            recordPayment,
+            canResume: false,
+            ...setters,
+        })
+    )
+    const second = renderHookWithIntl(() =>
+        usePendingChargeSend({
+            intent: 'withdraw:dest-a',
+            walletAddress: WALLET,
+            readOrder,
+            recordPayment,
+            canResume: false,
+            ...setters,
+        })
+    )
+
+    act(() => {
+        expect(first.result.current.claim()).toBe(true)
+        first.result.current.begin('order-a')
+    })
+    // Second instance never claimed; calling clear() or release() must not wipe first's latch or marker
+    act(() => {
+        second.result.current.clear()
+        second.result.current.release()
+    })
+    expect(window.localStorage.getItem('peanut:pendingChargeSend:u1:withdraw:dest-a')).not.toBeNull()
+    expect(second.result.current.claim()).toBe(false)
+
+    act(() => first.result.current.clear())
+    expect(window.localStorage.getItem('peanut:pendingChargeSend:u1:withdraw:dest-a')).toBeNull()
+    first.unmount()
+    second.unmount()
 })
