@@ -18,9 +18,11 @@ const AVAILABLE: LocalRowState = { word: 'available', beforeIdCheck: false }
 let mockPickerMethods: AddMoneyPickerMethod[]
 let mockRows: AddMoneyRowStates
 let mockResidence: string[]
+let mockPixPaused: boolean
 jest.mock('../useAddMoneyReadiness', () => ({
     useAddMoneyReadiness: () => ({
         pickerMethods: mockPickerMethods,
+        pixPaused: mockPixPaused,
         isLoading: false,
         residenceIso2s: mockResidence,
         rows: mockRows,
@@ -34,6 +36,7 @@ beforeEach(() => {
     mockPickerMethods = ['ars', 'bank', 'crypto']
     mockRows = { bank: { kind: 'not-asked' }, ars: AVAILABLE, pix: AVAILABLE }
     mockResidence = []
+    mockPixPaused = false
 })
 
 const render = (returnTo = '/add-money', bankReturnTo?: string | null) =>
@@ -170,6 +173,18 @@ it('starts the step of an "Action needed" row when the caller takes it, and open
     expect(onStep.mock.calls).toEqual([['bank'], ['ARS']])
     expect(urlUpdates).toEqual([])
     expect(mockPush).not.toHaveBeenCalled()
+})
+
+// blind QA, release 171: under the Brazil pause the Pix row vanished; a paused COP showed as Paused
+it('keeps a paused Pix row after the bank row, Paused, and opens the Pix page that says why', () => {
+    mockPickerMethods = ['bank', 'crypto']
+    mockPixPaused = true
+    render()
+    const keys = screen.getAllByTestId(/^add-money-method-/).map((node) => node.dataset.testid)
+    expect(keys).toEqual(['add-money-method-bank', 'add-money-method-pix', 'add-money-method-crypto'])
+    expect(row('pix').textContent).toBe('PixScan or copy codePaused')
+    fireEvent.click(row('pix'))
+    expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/add-money\/pix\?/))
 })
 
 it('shows Crypto with its subtitle and no pill', () => {

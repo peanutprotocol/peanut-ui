@@ -56,8 +56,8 @@ export function pixResidencePaused(route: Pick<CapabilityRoute, 'state' | 'reaso
  * 2026-11-14). Every user outside Brazil gets a Manteca route that waits for its first use; that
  * route shows no row, and the user keeps the bank lists' BRL row (`useBankRows`). A user still
  * setting up or under review keeps the row: the first tap starts the setup. An outage of Avenia keeps
- * it too, because the Pix page shows the outage itself (`pixScreen`). The Brazil pause shows no row,
- * whatever provider the route names.
+ * it too, because the Pix page shows the outage itself (`pixScreen`). The Brazil pause offers no row,
+ * whatever provider the route names; the Add list shows the row it had as Paused (`pixPaused`).
  */
 export function pixDepositOffered(route: Pick<CapabilityRoute, 'state' | 'provider' | 'reason'> | undefined): boolean {
     return pixRouteOpen(route) && route?.provider === 'avenia' && !pixResidencePaused(route)

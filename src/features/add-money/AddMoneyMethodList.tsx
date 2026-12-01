@@ -83,7 +83,11 @@ export function AddMoneyMethodList({
     }
     const router = useRouter()
     const verificationDrawer = useVerificationDrawer()
-    const { pickerMethods, isLoading, residenceIso2s, rows } = useAddMoneyReadiness(false, true, identityVerified)
+    const { pickerMethods, pixPaused, isLoading, residenceIso2s, rows } = useAddMoneyReadiness(
+        false,
+        true,
+        identityVerified
+    )
     // Hold the rows until the methods resolve: ARS or Pix would otherwise appear above a row the user may
     // already be tapping (Aleks, 26 Nov, TASK-25444)
     if (isLoading) {
@@ -147,6 +151,9 @@ export function AddMoneyMethodList({
             case 'ars':
                 return localRow(rows.ars, 'ars', 'ARS')
             case 'pix':
+                // the Pix page shows the pause and its reason
+                if (pixPaused)
+                    return { word: 'paused', tap: { href: addMoneyMethodHref('pix', returnTo, bankReturnTo) } }
                 return localRow(rows.pix, 'pix', 'BRL')
             case 'bank':
                 return bankRow(rows.bank)
@@ -166,7 +173,11 @@ export function AddMoneyMethodList({
         else router.push(tap.href)
     }
 
-    const { lastUsed: lead, others } = splitLastUsed(pickerMethods, lastUsed?.method)
+    // a paused Pix sits where an open one would for its user: after the bank row
+    const methods = pixPaused
+        ? pickerMethods.flatMap((key) => (key === 'bank' ? ['bank' as const, 'pix' as const] : [key]))
+        : pickerMethods
+    const { lastUsed: lead, others } = splitLastUsed(methods, lastUsed?.method)
 
     return (
         <ListGroup>
