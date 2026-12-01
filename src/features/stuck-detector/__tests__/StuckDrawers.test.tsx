@@ -25,11 +25,26 @@ describe('Stuck intervention DRY Bruddle drawers', () => {
     it('AddMoneyHelpDrawer opens support with the deposit topic and copies nothing', () => {
         const onContactSupport = jest.fn()
         const onClose = jest.fn()
-        renderWithIntl(<AddMoneyHelpDrawer open onClose={onClose} onContactSupport={onContactSupport} />)
+        renderWithIntl(
+            <AddMoneyHelpDrawer open isArsCorridor={false} onClose={onClose} onContactSupport={onContactSupport} />
+        )
 
         fireEvent.click(screen.getByTestId('stuck-drawer-primary'))
         expect(onContactSupport).toHaveBeenCalledWith(enMessages.stuckBuddy.supportTopics.addMoney)
         expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('AddMoneyHelpDrawer names the alias and CVU only on the ARS corridor', () => {
+        const { unmount } = renderWithIntl(
+            <AddMoneyHelpDrawer open isArsCorridor={false} onClose={jest.fn()} onContactSupport={jest.fn()} />
+        )
+        expect(screen.getByText(enMessages.stuckBuddy.drawers.addMoney.step1)).toBeTruthy()
+        expect(screen.queryByText(enMessages.stuckBuddy.drawers.addMoney.step1Ars)).toBeNull()
+        unmount()
+
+        renderWithIntl(<AddMoneyHelpDrawer open isArsCorridor onClose={jest.fn()} onContactSupport={jest.fn()} />)
+        expect(screen.getByText(enMessages.stuckBuddy.drawers.addMoney.step1Ars)).toBeTruthy()
+        expect(screen.queryByText(enMessages.stuckBuddy.drawers.addMoney.step1)).toBeNull()
     })
 
     // The drawer follows the server's first-payment route, as the Home checklist does: a funded SEPA user

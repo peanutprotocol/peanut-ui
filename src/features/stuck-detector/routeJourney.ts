@@ -77,6 +77,11 @@ export function isBankDepositPath(pathname: string): boolean {
     return false
 }
 
+/** Whether a bank deposit path is the ARS corridor (Manteca Argentina), where transfers go to an alias or the CBU shown on screen. */
+export function isArsDepositPath(pathname: string): boolean {
+    return canonicalStuckRoute(pathname) === '/add-money/argentina/manteca'
+}
+
 /**
  * Map a pathname + activation state to an eligible surface using exact segment checks.
  * Never catches unrelated siblings such as `/card-payment`, `/card-recovery`, or `/card/pin`.
