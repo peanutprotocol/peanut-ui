@@ -5619,14 +5619,9 @@
     },
     "partners": {
         "title": "Who handles the money",
-        "lead": "Peanut doesn't hold or move your money and holds no license. When a payment goes through a partner (a bank transfer, a QR payment or the card), that partner processes it and reports it under its own rules.",
-        "onchain": "Payments between Peanut users, and crypto sent on the same network, move on-chain from your self-custodial wallet. No partner processes them.",
-        "role": {
-            "title": "Peanut's role",
-            "selfCustody": "Only your passkey moves the money in your wallet.",
-            "noLicense": "Peanut is not a financial institution. It shares data with authorities when the law requires it.",
-            "partners": "Each partner is the licensed or registered entity for what it processes, and reports it as its rules require."
-        },
+        "lead": "Peanut doesn't report your payments to tax authorities. It answers formal requests from authorities as the law requires.",
+        "selfCustody": "Only your passkey can move the money in your wallet.",
+        "partnersIntro": "Bank transfers, Pix, QR payments and the card go through a partner. Each partner can report the payments it processes when its country's law requires it. Payments between Peanut users don't go through a partner.",
         "activeHeading": "For this account",
         "othersHeading": "Other partners",
         "allHeading": "Partners",
@@ -5634,48 +5629,48 @@
         "accounts": {
             "heading": "Accounts",
             "label": "{currency} account",
-            "reporting": "Bridge opens these accounts at the banks shown and reports on them under its own terms."
+            "banks": "Bridge opens these accounts at the banks shown."
         },
         "row": {
             "mantecaAr": {
                 "title": "QR and pesos in Argentina",
-                "body": "Manteca reports the QR payments and pesos it processes to the UIF, and shares data with the BCRA and ARCA when the law requires it.",
-                "detail": "Manteca is registered with the CNV. Manteca reports the QR payments and pesos it processes to the UIF, and shares data with the BCRA and ARCA when the law requires it."
+                "body": "Manteca, registered with the CNV.",
+                "detail": "Manteca is registered with the CNV. It can report the QR payments and pesos it processes to the UIF, ARCA and the BCRA when the law requires it."
             },
             "mantecaBr": {
                 "title": "Pix for non-residents",
-                "body": "{brand} handles the Pix payments it processes under its obligations in Brazil.",
-                "detail": "{brand} handles the Pix payments it processes under its obligations in Brazil."
+                "body": "Processed by {brand}.",
+                "detail": "{brand} processes these Pix payments under its obligations in Brazil."
             },
             "aveniaBr": {
                 "title": "Pix in Brazil",
-                "body": "Avenia reports the Pix payments it processes to the Receita Federal, COAF and the Central Bank. Central Bank authorization under review.",
-                "detail": "Avenia reports the Pix payments it processes to the Receita Federal, COAF and the Central Bank. Central Bank authorization under review."
+                "body": "Processed by Avenia.",
+                "detail": "Avenia can report the Pix payments it processes to the Receita Federal, COAF and the Central Bank when the law requires it. Its Central Bank authorization is under review."
             },
             "bridgeUs": {
                 "title": "Bank transfers",
-                "body": "Bridge reports the bank transfers it processes to the IRS when the law requires it, under FinCEN's rules.",
-                "detail": "Bridge is a US licensed money transmitter. Bridge reports the bank transfers it processes to the IRS when the law requires it, under FinCEN's rules."
+                "body": "Bridge, a licensed US money transmitter.",
+                "detail": "Bridge is a licensed US money transmitter. It can report the bank transfers it processes to the IRS when the law requires it."
             },
             "bridgeEea": {
                 "title": "Bank transfers",
-                "body": "Bridge reports the bank transfers it processes to tax and government authorities when EU law requires it.",
-                "detail": "Bridge is licensed by the CSSF in Luxembourg. Bridge reports the bank transfers it processes to tax and government authorities when EU law requires it."
+                "body": "Bridge, licensed by the CSSF in Luxembourg.",
+                "detail": "Bridge is licensed by the CSSF in Luxembourg. It can report the bank transfers it processes to tax and government authorities when EU law requires it."
             },
             "bridgeRow": {
                 "title": "Bank transfers",
-                "body": "Bridge reports the bank transfers it processes to the IRS and other authorities when the law requires it.",
-                "detail": "Bridge is a British Virgin Islands company. Bridge reports the bank transfers it processes to the IRS and other authorities when the law requires it."
+                "body": "Processed by Bridge.",
+                "detail": "Bridge is a British Virgin Islands company. It can report the bank transfers it processes to the IRS and other authorities when the law requires it."
             },
             "bridge": {
                 "title": "Bank transfers",
-                "body": "{brand} handles the bank transfers it processes under its own legal obligations.",
-                "detail": "{brand} handles the bank transfers it processes under its own legal obligations."
+                "body": "Processed by {brand}.",
+                "detail": "{brand} processes these bank transfers under its own legal obligations."
             },
             "thirdNational": {
                 "title": "Peanut Card",
-                "body": "Issued by Third National; {brand} manages the program. Card payments are handled under their US obligations.",
-                "detail": "The Peanut Card is issued by Third National, licensed in Puerto Rico, under license from Visa. {brand}, our card program partner, manages the program and is not a bank. Card payments are handled under their US obligations."
+                "body": "Issued by Third National. {brand} manages the program.",
+                "detail": "The Peanut Card is issued by Third National, licensed in Puerto Rico, under license from Visa. {brand}, our card program partner, manages the program and is not a bank. They handle card payments under their US obligations."
             },
             "rhino": {
                 "title": "Crypto across networks",

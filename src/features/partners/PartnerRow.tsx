@@ -18,8 +18,8 @@ interface PartnerRowProps {
 }
 
 /**
- * One partner: what it does, and whom it reports to. A tap opens its legal details, led by the full
- * line (registration, licence, reporting) the row shortens; Bridge's adds the bank behind each account.
+ * One partner: what it processes, and who it is. A tap opens its legal details, led by the full line
+ * (registration or licence, and whom it can report to); Bridge's adds the bank behind each account.
  */
 export const PartnerRow = ({ providerId, position }: PartnerRowProps) => {
     const t = useTranslations('partners.row')

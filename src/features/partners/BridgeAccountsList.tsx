@@ -33,7 +33,7 @@ export const BridgeAccountsList = () => {
                     />
                 ))}
             </Card>
-            <p className="text-body-s text-foreground-secondary">{t('reporting')}</p>
+            <p className="text-body-s text-foreground-secondary">{t('banks')}</p>
         </div>
     )
 }

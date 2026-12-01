@@ -12,13 +12,13 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { PartnerRow } from './PartnerRow'
 import { partnersForUser } from './partnersForUser'
-import { PeanutRoleAccordion } from './PeanutRoleAccordion'
 
 export const PARTNERS_HELP_HREF = '/en/help/who-handles-the-money'
 
 /**
- * Who reports the user's money, and to whom: a one-sentence answer, Peanut's role behind a toggle,
- * then the partners that serve this user first. Spec: mono local/compliance-section/design-spec.md.
+ * Who handles the user's money. The reporting question is answered first (Peanut doesn't report; ruled
+ * by Aleks 2026-11-16, mono product/support-answers/who-handles-the-money.md), then the partners that
+ * serve this user, each with what it processes. Who a partner can report to sits in its sheet.
  */
 export const PartnersScreen = () => {
     const t = useTranslations('partners')
@@ -36,9 +36,9 @@ export const PartnersScreen = () => {
             <NavHeader title={t('title')} onPrev={onBack} />
             <div className="flex flex-col gap-3">
                 <p className="text-body-m text-foreground-primary">{t('lead')}</p>
-                <p className="text-body-s text-foreground-secondary">{t('onchain')}</p>
-                <PeanutRoleAccordion />
+                <p className="text-body-s text-foreground-secondary">{t('selfCustody')}</p>
             </div>
+            <p className="text-body-s text-foreground-secondary">{t('partnersIntro')}</p>
             {active.length > 0 && (
                 <Section title={t('activeHeading')}>
                     <ListGroup>
