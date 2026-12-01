@@ -20,14 +20,11 @@ on:
 permissions:
     contents: read
 
-# Only the newest run per PR and per pushed branch survives: on 1 Dec, 8 dev
-# push runs at once starved the required Tests jobs. A cancelled dev push run
-# loses its own push-range report; the newest run still captures the dev tip.
-# Main pushes (release captures) and manual captures keep a run-scoped group
-# and are never cancelled.
+# Supersede only older revisions of the same PR. Dev pushes and manual captures
+# keep a unique run-scoped group so integration reports are never cancelled.
 concurrency:
-    group: screen-library-${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base.ref) && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && github.ref != 'refs/heads/main' && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
-    cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main') }}
+    group: screen-library-${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base.ref) && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
     # Runs first; every job below waits for it (backdoor-scan.yml).
