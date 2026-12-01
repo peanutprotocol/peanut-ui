@@ -50,7 +50,9 @@ import {
     setStuckDocumentVisible,
     setStuckRoute,
     stuckStepOf,
+    subscribeCheckpointSignals,
     subscribeStuckRuntime,
+    type StuckRuntimeSnapshot,
 } from '../signalStore'
 import type {
     BugReportCategory,
@@ -76,6 +78,25 @@ const RELEASE = process.env.NEXT_PUBLIC_GIT_COMMIT_HASH || 'unknown'
 /** Only treatment writes the memory, so any record in it means the helper showed on this device before. */
 const memoryHasHistory = (memory: StuckMemory) =>
     memory.lifetimeDismissCount > 0 || memory.globalQuietUntil > 0 || Object.keys(memory.dismissedUntil).length > 0
+
+/** The decision inputs that come straight from the runtime store (shared by the decision and signal rows). */
+const runtimeDecisionFields = (runtime: StuckRuntimeSnapshot) => ({
+    isDepositDetailsStep: runtime.isDepositDetailsStep,
+    activeDwellMs: runtime.activeDwellMs,
+    activeDwellSincePasskeyCancelMs: runtime.activeDwellSincePasskeyCancelMs,
+    activeIdleMs: runtime.activeIdleMs,
+    flags: runtime.flags,
+    hadSessionFriction: runtime.hadSessionFriction,
+    seenDepositDetailsUnfundedInSession: runtime.seenDepositDetailsUnfundedInSession,
+    sessionNudgeShown: runtime.sessionNudgeShown,
+    sessionWhimsyShown: runtime.sessionWhimsyShown,
+    isFlowBusy: runtime.isFlowBusy,
+    passkeyStepState: runtime.passkeyStepState,
+    localVerifyAttempts: runtime.localVerifyAttempts,
+    passkeyCancelCount: runtime.passkeyCancelCount,
+    corridorSwitchCount: runtime.corridorSwitchCount,
+    errorRetryCount: runtime.errorRetryCount,
+})
 
 const posthogFlagsLoaded = () =>
     Boolean((posthog as unknown as { featureFlags?: { hasLoadedFlags?: boolean } }).featureFlags?.hasLoadedFlags)
@@ -186,7 +207,12 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
             if (target?.closest?.('[data-copy-control="true"]')) noteDepositDetailsCopy()
         }
         const onActivity = () => noteUserActivity()
-        const onKey = () => noteUserInteraction()
+        // the helper's own controls exist only in treatment: a key press on them is activity, not an interaction
+        const onKey = (event: KeyboardEvent) => {
+            const target = event.target as HTMLElement | null
+            if (target?.closest?.('[data-stuck-ignore="true"]')) noteUserActivity()
+            else noteUserInteraction()
+        }
 
         document.addEventListener('visibilitychange', onVisibility)
         // `scroll` does not bubble, so capture phase is required to catch `#scrollable-content` scrolling.
@@ -230,25 +256,11 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
             uiEnabled,
             isProdDomain: IS_PROD_DOMAIN,
             dismissedThisVisit: false,
-            isDepositDetailsStep: runtime.isDepositDetailsStep,
-            activeDwellMs: runtime.activeDwellMs,
-            activeDwellSincePasskeyCancelMs: runtime.activeDwellSincePasskeyCancelMs,
-            activeIdleMs: runtime.activeIdleMs,
-            flags: runtime.flags,
-            hadSessionFriction: runtime.hadSessionFriction,
-            seenDepositDetailsUnfundedInSession: runtime.seenDepositDetailsUnfundedInSession,
+            ...runtimeDecisionFields(runtime),
             memory,
             nowMs,
-            sessionNudgeShown: runtime.sessionNudgeShown,
-            sessionWhimsyShown: runtime.sessionWhimsyShown,
             hasOverlayOpen: anyOverlayOpen,
             isKeyboardOpen,
-            isFlowBusy: runtime.isFlowBusy,
-            passkeyStepState: runtime.passkeyStepState,
-            localVerifyAttempts: runtime.localVerifyAttempts,
-            passkeyCancelCount: runtime.passkeyCancelCount,
-            corridorSwitchCount: runtime.corridorSwitchCount,
-            errorRetryCount: runtime.errorRetryCount,
             balanceUsd,
             hasSpent,
             demoSurface,
@@ -301,8 +313,22 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
     const checkpointContextRef = useRef(checkpointContext)
     checkpointContextRef.current = checkpointContext
     const emitCheckpoint = useCallback(
-        (trigger: StuckCheckpointTrigger, checkpointS: number | null, triggerSignal: StuckCheckpointSignal | null) => {
-            const ctx = checkpointContextRef.current
+        (
+            trigger: StuckCheckpointTrigger,
+            checkpointS: number | null,
+            triggerSignal: StuckCheckpointSignal | null,
+            // a signal row carries the state right after its signal, not the last render's
+            at?: StuckRuntimeSnapshot
+        ) => {
+            const rendered = checkpointContextRef.current
+            const ctx = at
+                ? {
+                      ...rendered,
+                      runtime: at,
+                      helperShownBefore: at.helperShownInSession || rendered.helperShownBefore,
+                      policyInput: { ...rendered.policyInput, ...runtimeDecisionFields(at) },
+                  }
+                : rendered
             if (ctx.skip || !ctx.surface) return
             posthog.capture(
                 ANALYTICS_EVENTS.STUCK_SIGNAL_CHECKPOINT,
@@ -345,12 +371,10 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
     }, [surface, runtime.stepKey, runtime.visitOrdinal, runtime.activeDwellMs, emitCheckpoint])
 
     // Signal rows: three of the six rules fire on an event, so a row holds the state at that moment.
-    const loggedSignalSeqRef = useRef(runtime.signalSeq)
-    useEffect(() => {
-        if (runtime.signalSeq === loggedSignalSeqRef.current) return
-        loggedSignalSeqRef.current = runtime.signalSeq
-        if (runtime.lastSignal) emitCheckpoint('signal', null, runtime.lastSignal)
-    }, [runtime.signalSeq, runtime.lastSignal, emitCheckpoint])
+    useEffect(
+        () => subscribeCheckpointSignals((signal, snapshot) => emitCheckpoint('signal', null, signal, snapshot)),
+        [emitCheckpoint]
+    )
 
     // Latch `home_wave` once it begins entering on this route so a minor touch/scroll does not unmount
     // Peanut mid-walk or mid-wave; release immediately if any hard safety guard interrupts.
