@@ -27,6 +27,9 @@ interface ProviderSheetProps {
     dismissAsLink?: boolean
     /** one visible line under the brand, in place of the screen-reader-only role (the partners screen) */
     summary?: string
+    /** the opener cannot know whether the user has accepted this provider's terms (the partners screen
+     *  lists partners the user may never have used), so no relationship line shows */
+    hideRelationship?: boolean
 }
 
 /**
@@ -44,6 +47,7 @@ export const ProviderSheet = ({
     children,
     dismissAsLink,
     summary,
+    hideRelationship,
 }: ProviderSheetProps) => {
     const t = useTranslations('provider')
     const tCommon = useTranslations('common')
@@ -89,15 +93,16 @@ export const ProviderSheet = ({
     ].filter((row) => !!row)
 
     // only for a provider whose own terms the user accepts; rhino's customer is peanut
-    const relationshipKey = !provider.userContract
-        ? null
-        : isCard
-          ? prospective
-              ? 'cardRelationshipProspective'
-              : 'cardRelationship'
-          : prospective
-            ? 'relationshipProspective'
-            : 'relationship'
+    const relationshipKey =
+        !provider.userContract || hideRelationship
+            ? null
+            : isCard
+              ? prospective
+                  ? 'cardRelationshipProspective'
+                  : 'cardRelationship'
+              : prospective
+                ? 'relationshipProspective'
+                : 'relationship'
 
     return (
         <Drawer

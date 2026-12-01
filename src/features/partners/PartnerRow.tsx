@@ -44,6 +44,7 @@ export const PartnerRow = ({ providerId, position }: PartnerRowProps) => {
                 open={open}
                 onClose={() => setOpen(false)}
                 summary={t(`${copy}.detail`, { brand })}
+                hideRelationship
             >
                 {open && BRIDGE_IDS.includes(providerId) && <BridgeAccountsList />}
             </ProviderSheet>
