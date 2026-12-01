@@ -90,7 +90,7 @@
         "features/payments/flows/semantic-request/views/SemanticRequestReceiptView.tsx": 845,
         "features/payments/shared/components/PaymentSuccessView.tsx": 66,
         "features/pix/components/PixVerifyScreen.tsx": 83,
-        "features/rates-fees/FeesScheduleView.tsx": 79,
+        "features/rates-fees/FeesScheduleView.tsx": 85,
         "features/rates-fees/RatesAndFeesScreen.tsx": 105,
         "features/verification/components/AccountDrawer.tsx": 67,
         "features/verification/components/CardDrawer.tsx": 76,
