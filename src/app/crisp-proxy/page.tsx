@@ -8,6 +8,13 @@ import {
     type CrispInitPayload,
 } from '@/constants/crisp'
 import { setCrispUserData } from '@/utils/crisp'
+import { createReportDelivery } from '@/utils/crisp-report-delivery'
+
+// One per proxy window (module scope survives React strict-mode effect re-runs).
+const reportDelivery = createReportDelivery((command) => window.$crisp?.push(command))
+
+/** A report is sent as a message, so it never also sits in the composer. */
+const composerText = (payload: CrispInitPayload | null) => (payload?.reportId ? '' : payload?.prefilledMessage)
 
 /**
  * Crisp Proxy Page - Same-origin iframe solution for embedded Crisp chat
@@ -32,7 +39,7 @@ import { setCrispUserData } from '@/utils/crisp'
  */
 function applyUserData(payload: CrispInitPayload | null, withPrefill: boolean) {
     if (!window.$crisp) return
-    const prefill = withPrefill ? payload?.prefilledMessage : undefined
+    const prefill = withPrefill ? composerText(payload) : undefined
     // skip the all-empty push for anonymous visitors — nothing to show agents
     if (payload?.userData && Object.values(payload.userData).some(Boolean)) {
         // `prefill` is guarded (composer); the topic is not (metadata) — see setCrispUserData.
@@ -91,8 +98,18 @@ function bootCrisp(payload: CrispInitPayload | null, onSessionLoaded: () => void
 
     applyUserData(payload, true)
 
-    // Wait for Crisp to be fully ready (session loaded and UI rendered)
-    window.$crisp.push(['on', 'session:loaded', onSessionLoaded])
+    // Wait for Crisp to be fully ready (session loaded and UI rendered). The composer text is set again
+    // here: a value queued before the session loads can be lost to the session reset above.
+    window.$crisp.push([
+        'on',
+        'session:loaded',
+        () => {
+            const composer = composerText(payload)
+            if (composer) window.$crisp?.push(['set', 'message:text', [composer]])
+            reportDelivery.markSessionLoaded()
+            onSessionLoaded()
+        },
+    ])
 
     const script = document.createElement('script')
     script.src = 'https://client.crisp.chat/l.js'
@@ -155,6 +172,7 @@ export default function CrispProxyPage() {
             booted = true
             bootedTokenId = payload?.tokenId ?? ''
             appliedPrefill = payload?.prefilledMessage
+            reportDelivery.offer(payload)
             // Already booted by a previous effect run (React strict mode re-runs the
             // effect): adopt the state instead of clobbering the $crisp queue and
             // injecting l.js twice. The watchdog below then judges the live widget.
@@ -188,6 +206,7 @@ export default function CrispProxyPage() {
                     const prefillChanged = payload?.prefilledMessage !== appliedPrefill
                     applyUserData(payload, prefillChanged)
                     if (prefillChanged) appliedPrefill = payload?.prefilledMessage
+                    reportDelivery.offer(payload)
                 }
             } else if (event.data?.type === 'CRISP_RESET_SESSION' && window.$crisp) {
                 window.CRISP_TOKEN_ID = null

@@ -446,8 +446,8 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
                           replayUrl,
                       },
             })
-            // Route every bug report straight into in-app SupportDrawer prefilled with the context
-            // so the user gets a real reply without leaving the app (never silently overwrites clipboard).
+            // The report goes to the support chat as the user's message (web), so it reaches support even if
+            // they close the chat. Native Crisp cannot send: there the agent sees it in the support_topic row.
             const prefilled = safeNote
                 ? t('supportTopics.bugReportWithNote', {
                       category: categoryLabel,
@@ -459,7 +459,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
                       route: effectiveRoute,
                   })
             if (modals) {
-                modals.openSupportWithMessage(prefilled)
+                modals.sendSupportReport(prefilled)
             }
         },
         [analyticsOptedOut, effectiveRoute, runtime.lastErrorCode, modals, t]
