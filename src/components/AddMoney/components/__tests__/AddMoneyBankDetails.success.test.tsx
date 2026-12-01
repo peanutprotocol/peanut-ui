@@ -48,6 +48,11 @@ jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: (
 jest.mock('@/components/Global/CopyToClipboard', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Payment/PaymentInfoRow', () => ({ PaymentInfoRow: () => null }))
 jest.mock('@/components/Global/ShareButton', () => ({ __esModule: true, default: () => null }))
+const mockSaveLastDepositMethod = jest.fn()
+jest.mock('@/features/add-money/lastUsedAddMethod', () => ({
+    saveLastDepositMethod: (method: string) => mockSaveLastDepositMethod(method),
+}))
+beforeEach(() => mockSaveLastDepositMethod.mockClear())
 
 const transfer = (status: string) => ({
     uuid: 't-1',
@@ -86,6 +91,10 @@ it('turns into the success screen when the transfer lands while the details are 
     // a later re-render keeps it: no flash back to the details
     rerender(<AddMoneyBankDetails onBack={jest.fn()} />)
     expect(success()).toBeInTheDocument()
+
+    // TASK-25488: Home's Add drawer leads with Bank transfer next time
+    expect(mockSaveLastDepositMethod).toHaveBeenCalledTimes(1)
+    expect(mockSaveLastDepositMethod).toHaveBeenCalledWith('bank')
 })
 
 it('keeps the success screen when the transfer is returned after it completed', () => {
@@ -110,6 +119,7 @@ it('keeps the details for a transfer that was already complete when the screen o
     rerender(<AddMoneyBankDetails onBack={jest.fn()} />)
     expect(success()).toBeNull()
     expect(details()).toBeInTheDocument()
+    expect(mockSaveLastDepositMethod).not.toHaveBeenCalled()
 })
 
 it('keeps the details when the transfer is returned', () => {
@@ -118,4 +128,5 @@ it('keeps the details when the transfer is returned', () => {
     mockEntry = transfer('RETURNED')
     rerender(<AddMoneyBankDetails onBack={jest.fn()} />)
     expect(success()).toBeNull()
+    expect(mockSaveLastDepositMethod).not.toHaveBeenCalled()
 })
