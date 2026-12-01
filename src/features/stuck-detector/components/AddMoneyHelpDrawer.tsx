@@ -8,7 +8,7 @@ import { StuckDrawerShell } from './StuckDrawerShell'
 
 interface AddMoneyHelpDrawerProps {
     open: boolean
-    /** The ARS corridor pays to an alias or CVU; every other bank corridor pays to an account number or IBAN. */
+    /** The ARS corridor shows a CBU (and takes an alias); every other bank corridor shows an account number or IBAN. */
     isArsCorridor: boolean
     onClose: () => void
     onContactSupport: (topic: string) => void
