@@ -582,7 +582,7 @@ describe('buildReceiptPdfModel — provider', () => {
             'en'
         )
         expect(row(qr, 'provider.label.provider')).toBe('Manteca')
-        expect(qr.provider?.termsUrl).toBe('https://manteca.dev/es/tyc/crypto')
+        expect(qr.provider?.termsUrl).toBe('https://manteca.dev/es/tyc/arg/crypto')
     })
 
     test('a peanut-only transfer has no provider row and no small print', () => {

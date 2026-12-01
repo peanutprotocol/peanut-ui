@@ -21,6 +21,7 @@ let mockFlagEnabled = false
 let mockOptedOut = false
 let mockReducedMotion = true
 let mockBalance = BigInt(0)
+let mockIsActivated = false
 const mockRouterPush = jest.fn()
 const mockOpenSupportWithMessage = jest.fn()
 const mockSendSupportReport = jest.fn()
@@ -78,7 +79,7 @@ jest.mock('@sentry/nextjs', () => ({
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         user: {
-            user: { userId: 'u-host-test', isActivated: false },
+            user: { userId: 'u-host-test', isActivated: mockIsActivated },
             residence: { verified: { country: 'AR' } },
         },
     }),
@@ -137,6 +138,7 @@ describe('StuckBuddyHost invariants', () => {
         mockOptedOut = false
         mockReducedMotion = true
         mockBalance = BigInt(0)
+        mockIsActivated = false
     })
 
     it('logs control-arm stuck_buddy_eligible and checkpoint without rendering UI or writing localStorage when flag is off', () => {
@@ -264,6 +266,7 @@ describe('StuckBuddyHost invariants', () => {
         })
 
         fireEvent.click(screen.getByTestId('peanut-buddy-cta'))
+        fireEvent.click(screen.getByTestId('bug-chip-payment_failed'))
         fireEvent.change(screen.getByLabelText('Optional note'), {
             target: { value: 'Pix 123.456.789-00 failed on https://peanut.me/claim#p=topsecret123' },
         })
@@ -303,6 +306,25 @@ describe('StuckBuddyHost invariants', () => {
 
         expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
         expect(mockRouterPush).not.toHaveBeenCalledWith('/qr-pay')
+    })
+
+    it('a wave tap by a user who has paid before opens plain support chat, never a preset bug report', () => {
+        mockFlagEnabled = true
+        mockPathname = '/home'
+        mockBalance = BigInt(25_000_000)
+        mockIsActivated = true
+        mockReducedMotion = false
+        renderHost()
+
+        const t0 = getStuckRuntimeSnapshot().lastTickAt
+        act(() => {
+            evaluateIdleTick(t0 + 30_000)
+            evaluateIdleTick(t0 + 60_000)
+        })
+        fireEvent.click(screen.getByTestId('peanut-buddy-mascot-btn'))
+
+        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith('')
+        expect(screen.queryByTestId('stuck-drawer-active_issue')).toBeNull()
     })
 
     it('keeps home_wave mounted when user touchmove/scroll resets activeIdleMs after entry', () => {

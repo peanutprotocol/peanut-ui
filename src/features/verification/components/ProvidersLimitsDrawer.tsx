@@ -42,9 +42,17 @@ export function ProvidersLimitsDrawer({
     const tCommon = useTranslations('common')
     const { limits } = useLimits({ enabled: open })
     const { capabilities } = useCapabilities()
+    // The Manteca entity at its monthly limit may serve none of the rows above: a resident of Brazil reads
+    // Avenia on BRL. It then gets a row of its own, under its limit, so "Verify income" has a place.
+    const capProvider = mantecaHelp?.providerId
+    const capRow =
+        capProvider && capProvider !== accountsProvider && !transferProviders.includes(capProvider)
+            ? [{ label: t('limits'), providerId: capProvider }]
+            : []
     const providers = [
         { label: t('providerAccounts'), providerId: accountsProvider },
         ...transferProviders.map((providerId) => ({ label: t('providerTransfers'), providerId })),
+        ...capRow,
     ]
     // in the order of the providers; a provider with no limits read adds nothing
     const boxes = providers.flatMap(({ providerId }) => providerLimits(providerId, limits, capabilities.routes))

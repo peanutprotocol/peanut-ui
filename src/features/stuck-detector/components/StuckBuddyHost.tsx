@@ -376,7 +376,9 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
             return
         }
         if (decision.surface === 'home_wave') {
-            setDrawerSurface(balanceUsd !== null && balanceUsd >= 10 && !hasSpent ? 'home_funded' : 'active_issue')
+            // A tap on a waving mascot is curiosity, not a failure report: plain support chat, no topic.
+            if (balanceUsd !== null && balanceUsd >= 10 && !hasSpent) setDrawerSurface('home_funded')
+            else handleContactSupport('')
             return
         }
         setDrawerSurface(decision.surface)

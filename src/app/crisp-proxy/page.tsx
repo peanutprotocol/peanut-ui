@@ -236,6 +236,8 @@ export default function CrispProxyPage() {
                 clearInterval(requestTimer)
                 notifyParentFailed()
             } else {
+                // The chatbox is up without a session:loaded event: the report goes now, never stays pending.
+                reportDelivery.markSessionLoaded()
                 notifyParentReady()
             }
         }, 8000)

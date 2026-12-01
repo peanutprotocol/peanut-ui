@@ -25,19 +25,22 @@ export function ActiveIssueDrawer({ open, onClose, onSubmitBugReport }: ActiveIs
     const t = useTranslations('stuckBuddy')
     const tCommon = useTranslations('common')
 
-    const [selectedCategory, setSelectedCategory] = useState<BugReportCategory>('payment_failed')
+    // No preset: a preselected "Payment failed" put words in the mouth of every user who opened the drawer.
+    const [selectedCategory, setSelectedCategory] = useState<BugReportCategory | null>(null)
     const [note, setNote] = useState('')
     // Native Crisp cannot send for the user: the button only opens the chat, and says so.
     const sendsReport = !isCapacitor()
 
     const handleClose = () => {
         setNote('')
+        setSelectedCategory(null)
         onClose()
     }
 
     const handleSendToSupport = () => {
-        const picked = BUG_CATEGORIES.find((c) => c.id === selectedCategory) ?? BUG_CATEGORIES[0]
-        onSubmitBugReport(selectedCategory, t(picked.labelKey), note.trim())
+        const picked = BUG_CATEGORIES.find((c) => c.id === selectedCategory)
+        if (!picked) return
+        onSubmitBugReport(picked.id, t(picked.labelKey), note.trim())
         handleClose()
     }
 
@@ -90,7 +93,12 @@ export function ActiveIssueDrawer({ open, onClose, onSubmitBugReport }: ActiveIs
             </div>
 
             <div className="flex w-full flex-col items-center gap-6 pt-1">
-                <Button className="w-full justify-center" onClick={handleSendToSupport} data-testid="stuck-bug-submit">
+                <Button
+                    className="w-full justify-center"
+                    onClick={handleSendToSupport}
+                    disabled={selectedCategory === null}
+                    data-testid="stuck-bug-submit"
+                >
                     {t(sendsReport ? 'drawers.activeIssue.submitCta' : 'drawers.activeIssue.submitCtaNative')}
                 </Button>
                 <LinkButton onClick={handleClose}>{tCommon('maybeLater')}</LinkButton>

@@ -6,7 +6,7 @@ import {
     QR_IDENTITY_RESTART_PENDING_CODE,
     QrKycState,
 } from '@/constants/kyc.consts'
-import type { FeatureReport, NextAction, RailCapability } from '@/types/capabilities'
+import type { FeatureReport, IdentityVerificationStatus, NextAction, RailCapability } from '@/types/capabilities'
 import { entryAction, VERIFY_ACTION } from '@/features/kyc-features/report'
 import { deriveGate, type GateState } from '@/utils/capability-gate'
 
@@ -191,4 +191,31 @@ export function qrPayIsAPath(state: QrKycState): boolean | undefined {
         default:
             return true
     }
+}
+
+/**
+ * What the failed-scan card offers when the API refuses the scan for identity
+ * (MANTECA_KYC_REQUIRED). The verification step is offered only where it can
+ * change the answer: an ID not yet verified, a verified ID the API asks to
+ * restart, or a QR answer that still asks for a step (the QR start enables the
+ * pool rails). A verified user whose QR answer is already open gets nothing
+ * from it: the start route answers "already approved" and the card would loop.
+ * Only support can fix their account, so the card says so.
+ */
+export type QrKycRefusalStep = 'refused' | 'closed' | 'verify' | 'support'
+
+export function qrKycRefusalStep(input: {
+    /** the QR start answered with a final refusal */
+    isUnlockRefused: boolean
+    /** the ID check ended on a final decision */
+    isTerminalFailure: boolean
+    needsIdentityRestart: boolean
+    identityStatus: IdentityVerificationStatus
+    /** the API's QR answer, before the Pix pay routes force it open */
+    qrGateState: QrKycState
+}): QrKycRefusalStep {
+    if (input.isUnlockRefused) return 'refused'
+    if (input.isTerminalFailure) return 'closed'
+    if (input.needsIdentityRestart || input.identityStatus !== 'verified') return 'verify'
+    return input.qrGateState === QrKycState.PROCEED_TO_PAY ? 'support' : 'verify'
 }

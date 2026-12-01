@@ -112,4 +112,25 @@ describe('Stuck intervention DRY Bruddle drawers', () => {
         expect(screen.getByText(enMessages.stuckBuddy.drawers.activeIssue.descriptionNative)).toBeTruthy()
         mockIsCapacitor = false
     })
+
+    it('ActiveIssueDrawer starts with no category and sends only after the user picks one', () => {
+        const onSubmitBugReport = jest.fn()
+        renderWithIntl(<ActiveIssueDrawer open onClose={jest.fn()} onSubmitBugReport={onSubmitBugReport} />)
+
+        for (const id of ['payment_failed', 'screen_stuck', 'something_wrong']) {
+            expect(screen.getByTestId(`bug-chip-${id}`).getAttribute('aria-pressed')).toBe('false')
+        }
+        const submit = screen.getByTestId('stuck-bug-submit') as HTMLButtonElement
+        expect(submit.disabled).toBe(true)
+        fireEvent.click(submit)
+        expect(onSubmitBugReport).not.toHaveBeenCalled()
+
+        fireEvent.click(screen.getByTestId('bug-chip-screen_stuck'))
+        fireEvent.click(screen.getByTestId('stuck-bug-submit'))
+        expect(onSubmitBugReport).toHaveBeenCalledWith(
+            'screen_stuck',
+            enMessages.stuckBuddy.bugCategories.screenStuck,
+            ''
+        )
+    })
 })
