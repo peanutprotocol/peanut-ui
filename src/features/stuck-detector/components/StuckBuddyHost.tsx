@@ -204,7 +204,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
     // The probe stands exactly where the helper would; it is measured in both arms, so eligibility stays comparable.
     const footprintProbeRef = useRef<HTMLDivElement>(null)
     const [footprintMode, setFootprintMode] = useState<'stuck' | 'whimsy'>('stuck')
-    const coversContent = useFootprintCoversActionable(
+    const { coversContent, roomPx } = useFootprintCoversActionable(
         footprintProbeRef,
         Boolean(surface || demoSurface),
         `${effectiveRoute}:${runtime.stepKey}:${footprintMode}:${clearance}:${nowMs}`
@@ -713,7 +713,8 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
                         aria-hidden
                         data-stuck-ignore="true"
                         data-testid="peanut-buddy-room"
-                        className={twMerge('shrink-0', footprintMode === 'whimsy' ? 'h-28' : 'h-36')}
+                        className="shrink-0"
+                        style={{ height: roomPx }}
                     />,
                     scrollContainer
                 )}

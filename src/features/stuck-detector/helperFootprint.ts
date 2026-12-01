@@ -38,6 +38,8 @@ const ACTIONABLE_SELECTOR = [
     '[role="option"]',
 ].join(',')
 
+const ROOM_GAP_PX = 16
+
 /** Smaller boxes are visually hidden controls (`sr-only` inputs), not something a finger can hit. */
 const MIN_VISIBLE_PX = 4
 
@@ -65,7 +67,8 @@ export function footprintCoversActionable(footprint: Box, root: ParentNode = doc
 }
 
 /**
- * Tracks whether the helper's footprint (an invisible probe at the helper's exact position) covers a control.
+ * Tracks whether the helper's footprint (an invisible probe at the helper's exact position) covers a control,
+ * and how much empty room the page's end needs so that, scrolled there, nothing sits under the footprint.
  * The probe, not the helper, is measured: it exists in both arms and does not vanish when the helper hides,
  * so hiding can never flip the answer and make the helper flicker.
  */
@@ -73,8 +76,9 @@ export function useFootprintCoversActionable(
     probeRef: RefObject<HTMLElement | null>,
     enabled: boolean,
     recheckKey: unknown
-): boolean {
+): { coversContent: boolean; roomPx: number } {
     const [covers, setCovers] = useState(false)
+    const [roomPx, setRoomPx] = useState(0)
 
     useEffect(() => {
         if (!enabled || typeof window === 'undefined') {
@@ -85,7 +89,14 @@ export function useFootprintCoversActionable(
         const measure = () => {
             frame = undefined
             const probe = probeRef.current
-            setCovers(probe ? footprintCoversActionable(probe.getBoundingClientRect()) : false)
+            if (!probe) {
+                setCovers(false)
+                return
+            }
+            const rect = probe.getBoundingClientRect()
+            setCovers(footprintCoversActionable(rect))
+            // from the footprint's top edge to the bottom of the screen, plus a gap
+            setRoomPx(Math.max(0, Math.ceil(window.innerHeight - rect.top)) + ROOM_GAP_PX)
         }
         const schedule = () => {
             if (frame === undefined) frame = window.requestAnimationFrame(measure)
@@ -103,5 +114,5 @@ export function useFootprintCoversActionable(
         }
     }, [probeRef, enabled, recheckKey])
 
-    return covers
+    return { coversContent: covers, roomPx }
 }

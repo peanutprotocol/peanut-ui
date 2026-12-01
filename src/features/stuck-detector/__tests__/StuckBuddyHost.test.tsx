@@ -263,7 +263,9 @@ describe('StuckBuddyHost invariants', () => {
                 noteLocalVerifyFieldError(3)
             })
             expect(screen.queryByTestId('peanut-buddy')).toBeNull()
-            expect(scroller.querySelector('[data-testid="peanut-buddy-room"]')).not.toBeNull()
+            // the room reaches from the footprint's top (0 here) to the screen's bottom, plus a gap
+            const room = scroller.querySelector<HTMLElement>('[data-testid="peanut-buddy-room"]')
+            expect(room?.style.height).toBe(`${window.innerHeight + 16}px`)
 
             // scrolled to the room: no control under the helper any more
             rowButton.remove()
