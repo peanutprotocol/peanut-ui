@@ -1598,7 +1598,7 @@
         },
         "confirmingPayment": {
             "title": "Confirmando pagamento",
-            "description": "Ainda estamos confirmando seu pagamento. Pode levar alguns minutos, e ele vai aparecer em Atividade. Se não chegar, fale com o suporte."
+            "description": "Ainda estamos confirmando seu pagamento. Procure por ele em Atividade. Se não chegar, fale com o suporte."
         },
         "requestAlreadyCovered": "Esta solicitação já está coberta. Não falta nada a pagar."
     },
