@@ -14,7 +14,7 @@ jest.mock('@/components/Global/Drawer', () => ({
 describe('ExitForNowDrawer', () => {
     it('aborts an in-flight onExit signal when unmounted', () => {
         let capturedSignal: AbortSignal | undefined
-        const onExit: ExitForNow = jest.fn((signal: AbortSignal) => {
+        const onExit: ExitForNow = jest.fn((signal?: AbortSignal) => {
             capturedSignal = signal
             return new Promise<void>(() => {})
         })
@@ -29,7 +29,7 @@ describe('ExitForNowDrawer', () => {
 
     it('aborts an in-flight onExit signal when closed externally via open=false', () => {
         let capturedSignal: AbortSignal | undefined
-        const onExit: ExitForNow = jest.fn((signal: AbortSignal) => {
+        const onExit: ExitForNow = jest.fn((signal?: AbortSignal) => {
             capturedSignal = signal
             return new Promise<void>(() => {})
         })
