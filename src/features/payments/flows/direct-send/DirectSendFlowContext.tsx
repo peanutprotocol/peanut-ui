@@ -10,12 +10,14 @@
  *
  */
 
-import React, { createContext, useContext, useMemo, useState, useCallback, type ReactNode } from 'react'
+import React, { createContext, useContext, useEffect, useMemo, useState, useCallback, type ReactNode } from 'react'
 import { useQueryStates } from 'nuqs'
 import { parseAsAmount } from '@/utils/amount-param'
 import { type Address, type Hash } from 'viem'
 import { type TRequestChargeResponse, type PaymentCreationResponse } from '@/services/services.types'
 import type { Person } from '@/lib/person/person.types'
+import { useOptionalAuth } from '@/context/authContext'
+import { readSendDraft, writeSendDraft } from './sendDraft'
 
 // view states
 export type DirectSendFlowView = 'INITIAL' | 'STATUS'
@@ -93,8 +95,14 @@ export const DirectSendFlowProvider: React.FC<SendFlowProviderProps> = ({
     // (TASK-25467). Never the message: it is free text and may hold personal data. A "Send again"
     // draft is only a suggestion until the user types: the URL's own amount wins over it. `usdAmount`
     // stays in memory, so the receipt keeps it after a sent payment clears the URL.
+    // What the user typed for this person and did not send comes back from the session's draft, so
+    // Back from Send and a return keep the amount and the note (blind QA, Release 171).
+    const userId = useOptionalAuth()?.user?.user?.userId ?? null
+    const [savedDraft] = useState(() =>
+        initialRecipient && !initialDraft ? readSendDraft(userId, initialRecipient.username) : null
+    )
     const [{ amount: urlAmount }, setQuery] = useQueryStates({ amount: parseAsAmount })
-    const [draftAmount, setDraftAmount] = useState<string>(initialDraft?.amount ?? '')
+    const [draftAmount, setDraftAmount] = useState<string>(initialDraft?.amount ?? savedDraft?.amount ?? '')
     const amount = urlAmount ?? draftAmount
     const setAmount = useCallback(
         (value: string) => {
@@ -106,15 +114,26 @@ export const DirectSendFlowProvider: React.FC<SendFlowProviderProps> = ({
     const [usdAmount, setUsdAmount] = useState<string>(amount)
     const [currentView, setCurrentView] = useState<DirectSendFlowView>('INITIAL')
     const [recipient, setRecipient] = useState<DirectSendRecipient | null>(initialRecipient ?? null)
-    const [attachment, setAttachment] = useState<DirectSendAttachment>(
-        initialDraft?.message ? { message: initialDraft.message } : {}
-    )
+    const [attachment, setAttachment] = useState<DirectSendAttachment>(() => {
+        const message = initialDraft?.message || savedDraft?.message
+        return message ? { message } : {}
+    })
     const [charge, setCharge] = useState<TRequestChargeResponse | null>(null)
     const [payment, setPayment] = useState<PaymentCreationResponse | null>(null)
     const [txHash, setTxHash] = useState<Hash | null>(null)
     const [error, setError] = useState<DirectSendFlowErrorState>({ showError: false, errorMessage: '' })
     const [isLoading, setIsLoading] = useState<boolean>(false)
     const [isSuccess, setIsSuccess] = useState<boolean>(false)
+
+    const draftUsername = recipient?.username
+    useEffect(() => {
+        if (!draftUsername) return
+        writeSendDraft(
+            userId,
+            draftUsername,
+            isSuccess ? { amount: '', message: '' } : { amount, message: attachment.message ?? '' }
+        )
+    }, [userId, draftUsername, amount, attachment.message, isSuccess])
 
     const resetSendFlow = useCallback(() => {
         setAmount('')
