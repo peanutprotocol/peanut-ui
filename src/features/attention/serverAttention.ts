@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/context/authContext'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
 import type { paths } from '@/types/api.generated'
 import { useJourneyEpoch } from './journeyEpoch'
@@ -177,12 +178,22 @@ export function applyServerFacts(state: JourneyState, server: ServerAttention | 
     }
 }
 
+const serverAttentionDecoder = customDecoder<ServerAttention>(
+    'GET /users/me/attention',
+    (body) => asServerAttention(body) ?? null
+)
+
 async function fetchServerAttention(): Promise<ServerAttention | undefined> {
     const response = await serverFetch('/users/me/attention', { callerReportsFailures: true })
     // an API deployed before the endpoint: the local ranking decides
     if (response.status === 404) return undefined
     if (!response.ok) throw new Error(`attention ${response.status}`)
-    return asServerAttention(await response.json())
+    const decoded = await decodeApiResponse(response, serverAttentionDecoder, {
+        route: '/users/me/attention',
+        method: 'GET',
+        fallbackMessage: 'Invalid attention response',
+    })
+    return decoded.ok ? decoded.data : undefined
 }
 
 export function useServerAttention(): ServerAttention | undefined {
