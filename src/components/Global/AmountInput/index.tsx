@@ -9,7 +9,7 @@ import { Slider } from '../Slider'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { useTranslations } from 'next-intl'
 import { finiteAmountText } from '@/utils/amount-param'
-import { decimalCommaLocale, fromDecimalCommaText, toDecimalCommaText } from '@/utils/amount-notation'
+import { decimalCommaLocale, fromDecimalCommaText, pastedDot, toDecimalCommaText } from '@/utils/amount-notation'
 
 // State is raw decimal text (finiteAmountText). Localized labels never enter arithmetic.
 
@@ -215,7 +215,7 @@ const AmountInput = ({
 
     const alternativeDisplayValue = useMemo(() => {
         if (rawAlternativeAmount === null) return '—'
-        return formatFiniteDisplay(rawAlternativeAmount, 'en-US', {
+        return formatFiniteDisplay(rawAlternativeAmount, decimalCommaLocale(alternativeDisplaySymbol) ?? 'en-US', {
             maximumFractionDigits: denominations[alternativeDisplaySymbol]?.decimals ?? 6,
         })
     }, [rawAlternativeAmount, denominations, alternativeDisplaySymbol])
@@ -434,10 +434,7 @@ const AmountInput = ({
                             placeholder={commaLocale ? '0,00' : '0.00'}
                             onChange={(e) => {
                                 let value = commaLocale
-                                    ? fromDecimalCommaText(
-                                          e.target.value,
-                                          Math.abs(e.target.value.length - fieldText.length) <= 1
-                                      )
+                                    ? fromDecimalCommaText(e.target.value, pastedDot(fieldText, e.target.value))
                                     : e.target.value
                                 // a digit typed after a point the field already shows is not
                                 // ambiguous: "1.23" then "4" is 1.234 to someone who sees the point

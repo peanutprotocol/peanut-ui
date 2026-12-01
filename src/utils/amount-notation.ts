@@ -25,17 +25,35 @@ export function toDecimalCommaText(raw: string): string {
 }
 
 /**
- * Decimal-comma field text back to decimal-point text: dots group, the comma
- * marks the decimals. `typed` is one key added or removed: every dot then is a
- * group dot the field drew, or one the user typed to group. A paste or other
- * bulk change keeps a decimal point it plainly holds: a copied US amount
- * ("1,234.56": a dot after the last comma) or one dot that does not close a
- * group of three ("1234.56"), so it never turns into a hundred times the amount.
+ * Whether an edit of a decimal-comma field pasted text that carries its own dot. Only the inserted part counts:
+ * every other dot is a group dot the field drew, so deleting "45" from "12.345" is 123 and pasting "500" after
+ * "1.000" is 1000500 (review of ui#4441).
  */
-export function fromDecimalCommaText(text: string, typed: boolean): string {
+export function pastedDot(before: string, after: string): boolean {
+    let start = 0
+    while (start < before.length && start < after.length && before[start] === after[start]) start++
+    let end = 0
+    while (
+        end < before.length - start &&
+        end < after.length - start &&
+        before[before.length - 1 - end] === after[after.length - 1 - end]
+    )
+        end++
+    const inserted = after.slice(start, after.length - end)
+    return inserted.length >= 2 && inserted.includes('.')
+}
+
+/**
+ * Decimal-comma field text back to decimal-point text: dots group, the comma
+ * marks the decimals. With `pasted` (`pastedDot`), the text keeps a decimal
+ * point it plainly holds: a copied US amount ("1,234.56": a dot after the last
+ * comma) or one dot that does not close a group of three ("1234.56"), so it
+ * never turns into a hundred times the amount.
+ */
+export function fromDecimalCommaText(text: string, pasted: boolean): string {
     const lastComma = text.lastIndexOf(',')
     if (lastComma !== -1 && text.lastIndexOf('.') > lastComma) return text
-    if (!typed && lastComma === -1) {
+    if (pasted && lastComma === -1) {
         const digits = text.replace(/^[^\d.]+|[^\d.]+$/g, '')
         const oneDot = digits.indexOf('.') === digits.lastIndexOf('.')
         if (oneDot && !/^\d{1,3}(\.\d{3})+$/.test(digits)) return text

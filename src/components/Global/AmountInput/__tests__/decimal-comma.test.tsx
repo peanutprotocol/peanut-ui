@@ -57,6 +57,18 @@ describe.each(['ARS', 'R$', 'COP'])('a %s amount reads the local way', (symbol) 
         expect(primary).toHaveBeenLastCalledWith('1234.56')
     })
 
+    // review of ui#4441: a bulk edit is not a paste of a decimal point; the field's own dots stay group dots
+    it('deleting several digits or pasting digits keeps the field dots as group dots', () => {
+        const { field, primary } = setup(symbol)
+        fireEvent.change(field, { target: { value: '12345' } })
+        expect(field.value).toBe('12.345')
+        fireEvent.change(field, { target: { value: '12.3' } })
+        expect(primary).toHaveBeenLastCalledWith('123')
+        fireEvent.change(field, { target: { value: '1000' } })
+        fireEvent.change(field, { target: { value: '1.000500' } })
+        expect(primary).toHaveBeenLastCalledWith('1000500')
+    })
+
     it('deleting a digit regroups the rest', () => {
         const { field, primary, type } = setup(symbol)
         type('15000')
