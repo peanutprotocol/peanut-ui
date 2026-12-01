@@ -1766,7 +1766,7 @@
             "exchangeRate": "Taxa de câmbio",
             "saveVsCard": "Economia vs. cartão",
             "saveVsCardTooltipArs": "Com o Peanut, seu pagamento é processado pelo Mercado Pago à taxa de câmbio atual de mercado. Cartões estrangeiros podem usar a taxa oficial e acrescentar cerca de 3% em tarifas do emissor.",
-            "noFee": "Sem taxa"
+            "noFee": "Sem taxa extra"
         },
         "success": {
             "youPaid": "Pago para {merchant}",

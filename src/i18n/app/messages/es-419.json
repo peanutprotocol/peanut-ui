@@ -1766,7 +1766,7 @@
             "exchangeRate": "Tipo de cambio",
             "saveVsCard": "Ahorro vs. tarjeta",
             "saveVsCardTooltipArs": "Con Peanut, tu pago se procesa a través de Mercado Pago al tipo de cambio actual del mercado. Las tarjetas extranjeras pueden usar el tipo de cambio oficial y añadir alrededor de un 3% en comisiones del emisor.",
-            "noFee": "Sin comisión"
+            "noFee": "Sin comisión extra"
         },
         "success": {
             "youPaid": "Pagado a {merchant}",
