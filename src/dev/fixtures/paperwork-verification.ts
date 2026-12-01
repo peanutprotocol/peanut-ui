@@ -5,6 +5,7 @@
 
 import type { Fixture } from './types'
 import type { FeatureReportEntry } from '@/types/capabilities'
+import { DUPLICATE_IDENTITY } from './verification'
 
 // A slice of the 858 Peanut job codes (one list for Rain and Bridge): enough to search and to show the popular list.
 const OCCUPATIONS = [
@@ -475,6 +476,16 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/profile': profile('REJECTED'),
         },
     },
+    'paperwork-verification-rejected-duplicate': {
+        capture: { expectSelector: '[data-testid="verify-review-home"]' },
+        route: '/verify',
+        about: 'A final rejection because the ID is on another Peanut account: one account per person, with support for a lost account.',
+        responses: {
+            ...asking('US', answered(US_STEPS)),
+            'GET /users/me': { identityVerification: { oneShot: true, ...DUPLICATE_IDENTITY } },
+            'GET /users/kyc/profile': profile('REJECTED'),
+        },
+    },
     'paperwork-verification-ars-setting-up': {
         capture: { expectSelector: '[data-testid="verify-feature-done"]' },
         route: '/add-money/argentina/manteca',
@@ -628,6 +639,16 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         },
     },
     'paperwork-verification-needs-signup': {
+        views: [
+            {
+                id: 'paperwork-verification-needs-signup-exit',
+                name: 'Setup prelude: the close asks "Exit for now?", the answers not saved yet',
+                flow: 'Verification',
+                route: '/verify',
+                clickTestIds: ['verify-id-exit'],
+                expectSelector: '[data-testid="verify-id-exit-drawer"]',
+            },
+        ],
         route: '/verify',
         about: 'An older account with no residence and no payment plan: signup’s residence screen, then its payment plan, before the questions.',
         responses: {
@@ -697,6 +718,40 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': plan(),
             'GET /users/kyc/profile': profile('NOT_STARTED'),
+        },
+    },
+    // TASK-25133 smoke item 4: the country question after the ID step, with its close
+    'paperwork-verification-document-mismatch': {
+        route: '/verify?step=id',
+        about: 'After the ID step, Sumsub read a German passport for a US resident: the user picks which country the profile is for, or leaves with the close.',
+        sumsub: 'identity-step',
+        // the demo API keeps its user out of the ID check (409) and has no document check
+        completeResponses: [
+            'POST /users/kyc/attempts/vo-attempt/token',
+            'GET /users/kyc/attempts/vo-attempt/document-check',
+        ],
+        capture: {
+            actions: [{ clickSelector: '[data-testid="verify-id-option-PASSPORT-US"]' }],
+            expectSelector: '[data-testid="setup-residence-select-DE"]',
+        },
+        responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': plan(),
+            'GET /users/kyc/profile': profile('NOT_STARTED'),
+            'POST /users/kyc/attempts/vo-attempt/token': {
+                attemptId: 'vo-attempt',
+                token: 'fixture-sdk-token',
+                applicantId: 'fixture-applicant',
+                sdkConfig: {
+                    documentDefinitions: { IDENTITY: { country: 'USA', idDocType: 'PASSPORT' } },
+                    autoSelectDocumentDefinitions: true,
+                },
+            },
+            'GET /users/kyc/attempts/vo-attempt/document-check': {
+                countryMismatch: true,
+                picked: { type: 'PASSPORT', issuingCountry: 'US' },
+                recognised: { type: 'PASSPORT', issuingCountry: 'DE' },
+            },
         },
     },
     // TASK-25133 mock case "new-user": the ID check not started, a German resident who asked for a bank transfer

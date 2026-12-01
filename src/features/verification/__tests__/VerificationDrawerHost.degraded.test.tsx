@@ -22,6 +22,17 @@ const usdGate = { kind: 'fixable-rejection', actionKey: RESIDENCE_ADDRESS_ACTION
 const pixGate = { kind: 'needs-enrollment' }
 const restart: NextAction = { key: 'restart-identity', kind: 'restart-identity', purpose: 'identity_tax_id_missing' }
 
+// the cap-nudge flow reads the limits and the user; it plays no part here
+jest.mock('@/features/limits/useCapNudge', () => ({
+    useCapNudge: () => ({
+        nudge: undefined,
+        showsCta: false,
+        isStarting: false,
+        error: null,
+        start: jest.fn(),
+        sdk: null,
+    }),
+}))
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('../useIdCheckGate', () => ({ useIdCheckGate: () => ({ gate: null, open: jest.fn(), modals: null }) }))
@@ -50,6 +61,7 @@ jest.mock('../verificationDrawerParams', () => ({
     ...jest.requireActual('../verificationDrawerParams'),
     useVerificationDrawer: () => ({ drawer: 'account', subject: mockSubject, open: jest.fn(), close: mockClose }),
 }))
+jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: null }) }))
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 // the closed-row drawer reads half the app; only whether it opens, and with which reason, matters here

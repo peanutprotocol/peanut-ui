@@ -18,18 +18,30 @@ const PLAN_STALE_MS = 30_000
 // Answers stay in memory only; a short life keeps them from outliving the visit.
 const QUESTIONS_GC_MS = 10 * 60_000
 
-const opensFlow = (plan: KycDocumentPlan | null | undefined) =>
+export const opensFlow = (plan: KycDocumentPlan | null | undefined) =>
     plan?.flow === PAPERWORK_VERIFICATION_FLOW && !plan.unavailableReason && !plan.needs?.length
+
+/** The plan read Home loads; the Verification screen's ID check card reads the same one. */
+export const paperworkVerificationPlanQuery = (userId: string | undefined) => ({
+    queryKey: [...PAPERWORK_VERIFICATION_PLAN_QUERY_KEY, userId],
+    queryFn: () => findKycDocumentPlan('home'),
+    staleTime: PLAN_STALE_MS,
+    retry: false,
+    enabled: !!userId,
+})
+
+/** The questions with their saved answers, as /verify opens on them. */
+export const paperworkVerificationQuestionsQuery = (userId: string | undefined) => ({
+    queryKey: [...PAPERWORK_VERIFICATION_QUESTIONS_QUERY_KEY, userId],
+    queryFn: () => getKycQuestions(),
+    staleTime: PLAN_STALE_MS,
+    gcTime: QUESTIONS_GC_MS,
+})
 
 /** Loads what /verify opens on, so it shows its first screen without a wait. */
 export function prefetchPaperworkVerification(queryClient: QueryClient, userId?: string) {
     if (!userId) return
-    void queryClient.prefetchQuery({
-        queryKey: [...PAPERWORK_VERIFICATION_QUESTIONS_QUERY_KEY, userId],
-        queryFn: () => getKycQuestions(),
-        staleTime: PLAN_STALE_MS,
-        gcTime: QUESTIONS_GC_MS,
-    })
+    void queryClient.prefetchQuery(paperworkVerificationQuestionsQuery(userId))
     void queryClient.prefetchQuery({
         queryKey: [...PAPERWORK_VERIFICATION_STATUS_QUERY_KEY, userId],
         queryFn: () => getKycDocumentStatus(),
@@ -52,13 +64,7 @@ export function usePaperworkVerificationStart(): () => Promise<string | null> {
     const queryClient = useQueryClient()
     const router = useRouter()
     // Loads the plan with Home, so most taps resolve from the cache. The read retries itself.
-    const { data: plan } = useQuery({
-        queryKey: [...PAPERWORK_VERIFICATION_PLAN_QUERY_KEY, userId],
-        queryFn: () => findKycDocumentPlan('home'),
-        staleTime: PLAN_STALE_MS,
-        retry: false,
-        enabled: !!userId,
-    })
+    const { data: plan } = useQuery(paperworkVerificationPlanQuery(userId))
     const flowAhead = opensFlow(plan) && !degraded && !isRegionRestricted
     useEffect(() => {
         if (!flowAhead) return

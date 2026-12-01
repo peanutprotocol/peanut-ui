@@ -24,6 +24,7 @@ import { twMerge } from '@/utils/tw'
 import { ExitButton } from './ExitButton'
 import { IdCardScanAnimation } from './IdCardScanAnimation'
 import { DOCUMENT_KEYS } from '../paperworkVerification.utils'
+import type { ExitForNow } from '../exitForNow.types'
 import { useInsetColor } from '../useInsetColor'
 
 const SCREEN_HEIGHT = 'min-h-[calc(100dvh_-_var(--safe-top)_-_var(--safe-bottom))]'
@@ -93,14 +94,12 @@ export function IdentityDocumentScreen({
     progress?: { current: number; total: number }
     onBack: () => void
     /** Leaves the flow; everything up to the ID is already saved. */
-    onExit?: () => void
+    onExit?: ExitForNow
     onContinue: (document: PaperworkVerificationDocument) => void
     onChangeResidence?: () => void
 }) {
     const t = useTranslations('kyc.paperworkVerification')
     const tDocuments = useTranslations('kyc.documents')
-    const tWrapper = useTranslations('kyc.wrapper')
-    const tCommon = useTranslations('common')
     useInsetColor(true)
     const locale = useLocale()
     const document = identityDocuments(plan?.routes[0])[0]
@@ -157,7 +156,6 @@ export function IdentityDocumentScreen({
         [...new Set([away ?? residence, residence].filter((c): c is string => !!c))].map(countryName)
     )
     const [otherOpen, setOtherOpen] = useState(false)
-    const [exitOpen, setExitOpen] = useState(false)
     const [chosen, setChosen] = useState<string | null>(null)
     // Kept after the drawer closes, so its content stays while it slides away.
     const [limited, setLimited] = useState<{ choice: Choice; source: 'list' | 'other' } | null>(null)
@@ -293,16 +291,7 @@ export function IdentityDocumentScreen({
                 ) : (
                     <span />
                 )}
-                {onExit ? (
-                    <ExitButton
-                        onClick={() => {
-                            controls.track('exit', 'open')
-                            setExitOpen(true)
-                        }}
-                    />
-                ) : (
-                    <span />
-                )}
+                {onExit ? <ExitButton screenId="documents" onExit={onExit} /> : <span />}
             </div>
             <div className="setup-hero-background relative h-68 w-full shrink-0 short:h-52">
                 <IdCardScanAnimation className="absolute bottom-2.5 left-1/2 size-55 -translate-x-1/2 short:size-40" />
@@ -395,44 +384,6 @@ export function IdentityDocumentScreen({
                             }}
                         >
                             {t('documentList.backToList')}
-                        </Button>
-                    </div>
-                </DrawerContent>
-            </Drawer>
-            <Drawer
-                open={exitOpen}
-                onOpenChange={(open) => {
-                    if (!open) controls.track('exit', 'dismiss')
-                    setExitOpen(open)
-                }}
-            >
-                <DrawerContent>
-                    <div className="flex flex-col gap-4 pb-4" data-testid="verify-id-exit-drawer">
-                        <DrawerTitle>{tWrapper('exitForNowTitle')}</DrawerTitle>
-                        <p className="text-body-s text-foreground-secondary">{tWrapper('exitForNowDescription')}</p>
-                        <Button
-                            shadowSize="4"
-                            className="w-full"
-                            onClick={() => {
-                                controls.track('exit_verify_now', 'tap')
-                                setExitOpen(false)
-                            }}
-                            data-testid="verify-id-exit-stay"
-                        >
-                            {tCommon('continue')}
-                        </Button>
-                        <Button
-                            variant="secondary"
-                            shadowSize="4"
-                            className="w-full"
-                            onClick={() => {
-                                controls.track('exit_confirm', 'tap')
-                                setExitOpen(false)
-                                onExit?.()
-                            }}
-                            data-testid="verify-id-exit-confirm"
-                        >
-                            {tWrapper('exit')}
                         </Button>
                     </div>
                 </DrawerContent>

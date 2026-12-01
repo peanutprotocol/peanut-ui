@@ -5,7 +5,8 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import Card from '@/components/Global/Card'
 import { KycStatusDrawer } from '@/components/Kyc/KycStatusDrawer'
 import type { IdentityCard } from '@/features/home/homeVerification'
-import { useIdentityRefusalSupport } from '@/features/home/useIdentityRefusalSupport'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
@@ -16,7 +17,7 @@ import { useState } from 'react'
 export function IdentityTaskCard({ kind }: { kind: IdentityCard }) {
     const t = useTranslations('home.verification')
     const tRoot = useTranslations()
-    const contactSupport = useIdentityRefusalSupport()
+    const { rejection, contactSupport } = useIdentityRefusal()
     const [isStatusOpen, setIsStatusOpen] = useState(false)
     // keeps the drawer mounted while the retake it started runs
     const [keepStatusMounted, setKeepStatusMounted] = useState(false)
@@ -28,10 +29,14 @@ export function IdentityTaskCard({ kind }: { kind: IdentityCard }) {
                 <IconBubble icon={retake ? 'user-id' : 'ban'} color={retake ? 'yellow' : 'red'} />
                 <div className="w-full text-center">
                     <div className="text-heading-card">
-                        {retake ? tRoot('home.gettingStarted.selfieRetake') : t('documentsRefusedTitle')}
+                        {retake
+                            ? tRoot('home.gettingStarted.selfieRetake')
+                            : tRoot((rejection.titleKey ?? 'home.verification.documentsRefusedTitle') as never)}
                     </div>
                     <div className="text-body-s text-foreground-secondary">
-                        {retake ? t('selfieRetakeBody') : t('documentsRefusedBody')}
+                        {retake
+                            ? t('selfieRetakeBody')
+                            : tRoot(refusalLineKey(rejection, 'home.verification.documentsRefusedBody') as never)}
                     </div>
                 </div>
                 <Button

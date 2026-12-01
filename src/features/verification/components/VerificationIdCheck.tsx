@@ -7,16 +7,17 @@ import Card from '@/components/Global/Card'
 import { KycStatusDrawer } from '@/components/Kyc/KycStatusDrawer'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { StepTimeline, type StepTimelineRow } from '@/features/paperwork-verification/components/StepTimeline'
 import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
-import { idCheckStage } from '../idCheckStage'
+import { ID_CHECK_STEPS, idCheckStage, nextIdCheckStep } from '../idCheckStage'
+import { useIdCheckProgress } from '../useIdCheckProgress'
 import { waitIsLate } from '../waitIsLate'
-
-const STEPS = ['residence', 'questions', 'photo', 'selfie'] as const
 
 /**
  * The top of the Verification screen (spec 4.3): the ID check's notice while it waits or needs the
@@ -28,7 +29,9 @@ export function VerificationIdCheck() {
     const tRoot = useTranslations()
     const { identity, isTerminalFailure } = useIdentityVerification()
     const stage = idCheckStage(identity, isTerminalFailure)
+    const progress = useIdCheckProgress(stage === 'not_started' || stage === 'part_way')
     const { setIsSupportModalOpen } = useModalsContext()
+    const refusal = useIdentityRefusal()
     const kycFlow = useMultiPhaseKycFlow({})
     const identityCheck = useIdentityCheckStart(kycFlow, { source: 'payment_methods' })
     const [statusOpen, setStatusOpen] = useState(false)
@@ -81,26 +84,41 @@ export function VerificationIdCheck() {
                     <Callout
                         priority="error"
                         data-testid="verification-id-notice"
-                        ctas={[{ label: tRoot('common.contactSupport'), onClick: () => setIsSupportModalOpen(true) }]}
+                        title={refusal.rejection.titleKey ? tRoot(refusal.rejection.titleKey as never) : undefined}
+                        ctas={[{ label: tRoot('common.contactSupport'), onClick: refusal.contactSupport }]}
                     >
-                        {t('notAccepted')}
+                        {tRoot(refusalLineKey(refusal.rejection, 'verification.screen.notAccepted') as never)}
                     </Callout>
                 )
             case 'not_started':
             case 'part_way': {
-                // A check left part way has its residence set; which later step it stopped at is not sent.
-                const started = stage === 'part_way'
-                const rows: StepTimelineRow[] = STEPS.map((key, index) => ({
+                // Until the plan and questions are read, and when a read fails, no step is marked done or next: a
+                // guess would claim a step. The start reads them again, so /verify still opens at the right step;
+                // a failed read keeps the label the identity gives, as the "verify first" gates do (idCheckGate).
+                const known = progress.read === 'read'
+                const next = known
+                    ? ID_CHECK_STEPS.indexOf(nextIdCheckStep(stage, progress.plan, progress.questions))
+                    : -1
+                const started = known ? next > 0 : stage === 'part_way'
+                const rows: StepTimelineRow[] = ID_CHECK_STEPS.map((key, index) => ({
                     key,
                     label: tRoot(`kyc.paperworkVerification.steps.${key}`),
-                    state: started && index === 0 ? 'done' : index === (started ? 1 : 0) ? 'current' : 'next',
+                    state: index < next ? 'done' : index === next ? 'current' : 'next',
                 }))
+                const loading = progress.read === 'loading'
                 return (
                     <Section title={t('idCheckTitle')}>
                         <Card position="solo" className="flex flex-col gap-4 p-4" data-testid="verification-id-check">
                             <StepTimeline rows={rows} doneLabel={tRoot('kyc.paperworkVerification.steps.done')} />
-                            <Button variant="primary" className="w-full" onClick={() => void identityCheck.start()}>
-                                {started ? tRoot('common.continue') : t('start')}
+                            <Button
+                                variant="primary"
+                                className="w-full"
+                                loading={loading}
+                                disabled={loading}
+                                aria-label={loading ? tRoot('loadingStates.loading') : undefined}
+                                onClick={() => void identityCheck.start()}
+                            >
+                                {loading ? null : started ? tRoot('common.continue') : t('start')}
                             </Button>
                         </Card>
                     </Section>

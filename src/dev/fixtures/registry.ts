@@ -923,12 +923,6 @@ const AVENIA_QR_PERK = {
     usageId: 'fixture-perk-usage',
     payoutStatus: 'pending',
 }
-/** Avenia's monthly room on the user's sub-account (GET /users/limits, API-CONTRACT-M5 §5). */
-const AVENIA_LIMITS = {
-    currency: 'BRL',
-    deposit: { brlLeft: '98500.00', usdLeft: '18100.00', blocked: false },
-    payout: { brlLeft: '104200.00', usdLeft: '19150.00', blocked: false },
-}
 /** The payment's history entry (API-CONTRACT-M4 §5): a QR payment to the merchant, provider Avenia. */
 const aveniaQrEntry = (status: string) => ({
     uuid: AVENIA_QR_PAYMENT_ID,
@@ -4415,74 +4409,6 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'A user Avenia rejected (M5): the activation answers refused at once, and Pix shows its refusal with Contact support, no wait and no fall-back.',
         responses: aveniaResponses('first-use', { [ACTIVATE_PIX]: { state: 'refused', reason: 'provider_rejected' } }),
     },
-    'limits-avenia': {
-        route: '/limits/manteca',
-        about: "A user whose Pix routes name Avenia (M5): Avenia's monthly room for BRL, Pix in and Pix out, in place of Manteca's old BRL limit.",
-        responses: aveniaResponses('enabled', {
-            // inside the QR gate too: every Pix route, the pay route included, names Avenia
-            'GET /users/me': {
-                ...aveniaResponses('enabled')['GET /users/me'],
-                capabilities: {
-                    ...aveniaResponses('enabled')['GET /users/me'].capabilities,
-                    routes: [...aveniaRoutes('enabled'), aveniaPayRoute({ state: 'ready' })],
-                },
-            },
-            'GET /users/limits': {
-                manteca: [
-                    {
-                        exchangeCountry: 'BRA',
-                        type: 'EXCHANGE',
-                        asset: 'BRL',
-                        yearlyLimit: '12000',
-                        availableYearlyLimit: '12000',
-                        monthlyLimit: '1000',
-                        availableMonthlyLimit: '1000',
-                    },
-                ],
-                bridge: null,
-                avenia: AVENIA_LIMITS,
-                unavailable: [],
-            },
-        }),
-    },
-    'limits-avenia-qr-on-manteca': {
-        route: '/limits/manteca',
-        about: "Inside Avenia's Pix gate, outside its QR gate (review 2, finding 5): Avenia's room names add money and withdraw only, and QR payments keep Manteca's BRL limit.",
-        responses: aveniaResponses('enabled', {
-            'GET /users/me': {
-                ...aveniaResponses('enabled')['GET /users/me'],
-                capabilities: {
-                    ...aveniaResponses('enabled')['GET /users/me'].capabilities,
-                    routes: [
-                        ...aveniaRoutes('enabled'),
-                        {
-                            operation: 'pay',
-                            method: 'PIX_BR',
-                            provider: 'manteca',
-                            state: 'ready',
-                            candidates: [{ provider: 'manteca', state: 'ready' }],
-                        },
-                    ],
-                },
-            },
-            'GET /users/limits': {
-                manteca: [
-                    {
-                        exchangeCountry: 'BRA',
-                        type: 'EXCHANGE',
-                        asset: 'BRL',
-                        yearlyLimit: '12000',
-                        availableYearlyLimit: '12000',
-                        monthlyLimit: '1000',
-                        availableMonthlyLimit: '1000',
-                    },
-                ],
-                bridge: null,
-                avenia: AVENIA_LIMITS,
-                unavailable: [],
-            },
-        }),
-    },
     'pix-setup-open-failed': {
         route: '/add-money/pix',
         about: 'The first use could not reach the API: the activation says so and offers to try again.',
@@ -5207,7 +5133,6 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
-    limits: { route: '/limits', about: 'Payment limits: the unlocked regions and the crypto note.' },
     // Masked state only ('****' — same span as the digits). Revealing needs a
     // passkey step-up, which no fixture can answer.
     'card-address-required': {
@@ -5831,30 +5756,6 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/history': {
                 entries: [HUGE_HISTORY_ENTRY, { ...HUGE_HISTORY_ENTRY, uuid: 'fixture-small-tx', amount: '1.00' }],
                 hasMore: false,
-            },
-        },
-    },
-    // /limits is a region list; the numbers live one screen deeper, on the
-    // per-provider page. Aim at that page or the big values never reach the shot.
-    'huge-limits': {
-        route: '/limits/manteca',
-        about: 'Eleven-digit ARS monthly caps: checks the number abbreviation and the progress bar.',
-        responses: {
-            'GET /users/limits': {
-                manteca: [
-                    {
-                        exchangeCountry: 'ARG',
-                        type: 'EXCHANGE',
-                        asset: 'ARS',
-                        yearlyLimit: '999999999999',
-                        availableYearlyLimit: '987654321098',
-                        monthlyLimit: '99999999999',
-                        availableMonthlyLimit: '98765432109',
-                    },
-                ],
-                // the API always names both providers; the limits read refuses a body without them
-                bridge: null,
-                unavailable: [],
             },
         },
     },
@@ -7582,11 +7483,6 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/history',
         about: 'Activity fails to load while the rest of the app works.',
         fails: ['GET /users/history'],
-    },
-    'error-limits': {
-        route: '/limits/manteca',
-        about: 'The caps screen when GET /users/limits fails.',
-        fails: ['GET /users/limits'],
     },
 
     ...PAPERWORK_VERIFICATION_FIXTURES,

@@ -9,6 +9,9 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { Icon, type IconName } from '@/components/Global/Icons/Icon'
 import { useModalsContext } from '@/context/ModalsContext'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
+import { useTranslations } from 'next-intl'
 import { useQrPayFlow } from '../QrPayFlowContext'
 
 /**
@@ -17,8 +20,8 @@ import { useQrPayFlow } from '../QrPayFlowContext'
  */
 export function QrPayBlockedView() {
     const t = useAppTranslations('qrPay')
-    const tKyc = useAppTranslations('kyc')
     const tCommon = useAppTranslations('common')
+    const tRoot = useTranslations()
     const {
         view,
         paymentMethodName,
@@ -30,10 +33,12 @@ export function QrPayBlockedView() {
         retryOrderNotReady,
     } = useQrPayFlow()
     const { setIsSupportModalOpen } = useModalsContext()
+    // a final ID decision reads the one rule: a duplicate is explained, and support prefilled, as on every screen
+    const refusal = useIdentityRefusal()
 
-    const supportLink = (
+    const supportLink = (onClick = () => setIsSupportModalOpen(true)) => (
         <button
-            onClick={() => setIsSupportModalOpen(true)}
+            onClick={onClick}
             className="flex w-full items-center justify-center gap-2 text-body-s text-foreground-secondary transition-colors hover:text-black active:text-black"
         >
             <Icon name="peanut-support" size={16} className="text-foreground-secondary" />
@@ -57,7 +62,7 @@ export function QrPayBlockedView() {
                             refused
                                 ? (gate.sumsubFlow.error ?? t('kyc.blockedDescription'))
                                 : isVerificationClosed
-                                  ? tKyc('terminalDescription')
+                                  ? tRoot(refusalLineKey(refusal.rejection, 'kyc.terminalDescription') as never)
                                   : errorInitiatingPayment || t('errors.genericQrDetails')
                         }
                     >
@@ -76,7 +81,11 @@ export function QrPayBlockedView() {
                             {t('maintenance.goBack')}
                         </Button>
                     </CenteredStatusCard>
-                    {initErrorNeedsSupport || isVerificationClosed ? supportLink : null}
+                    {isVerificationClosed
+                        ? supportLink(refusal.contactSupport)
+                        : initErrorNeedsSupport
+                          ? supportLink()
+                          : null}
                 </PageStack.Center>
                 {canVerify ? <SumsubKycModals flow={gate.sumsubFlow} /> : null}
             </PageStack>
@@ -115,7 +124,7 @@ export function QrPayBlockedView() {
                         {t('orderNotReady.cta')}
                     </Button>
                 )}
-                {supportLink}
+                {supportLink()}
             </PageStack.Center>
         </PageStack>
     )

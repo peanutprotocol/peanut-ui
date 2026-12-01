@@ -47,6 +47,7 @@ import {
 import { localizedCountryName } from '@/utils/country-name.utils'
 import { pendingResidenceCountry } from '@/utils/residence-profile'
 import { identityDocuments } from '@/utils/kyc-document-plan.utils'
+import { ExitButton } from './components/ExitButton'
 import { IdentityDocumentScreen } from './components/IdentityDocumentScreen'
 import { QuestionStepScreen, trackSaveOutcome } from './components/QuestionStepScreen'
 import { LoadFailed, VerifyLoading } from './components/LoadScreens'
@@ -55,6 +56,7 @@ import { VerifySetupPrelude } from './components/VerifySetupPrelude'
 import { restoreNativeStatusBar } from './useInsetColor'
 import { ClosedFeaturesNotice, ProofOfAddressScreen, ReviewScreen } from './components/StatusScreens'
 import { StepsScreen } from './components/StepsScreen'
+import { VerifyQuestionLayout } from './components/VerifyLayout'
 import { VerifyStartIntro } from '@/components/Setup/redesign/VerifyStart/VerifyStartIntro'
 import { currentVerifySource } from './verifySource'
 import { markIdentityApproved, verifiedPagePath } from '@/features/add-money/verified/verifiedRows'
@@ -92,12 +94,15 @@ import {
     type VerifyStep,
 } from './paperworkVerification.utils'
 import { saveSteps, type AnswerFormError, type SaveOutcome } from './useAnswerForm'
+import type { UnsavedExit } from './exitForNow.types'
 import { paperworkVerificationFeaturePath, RESIDENCE_NOT_SUPPORTED_PATH } from './paperworkVerificationEntry'
 import { useVerificationOpening } from './useVerificationOpening'
 
 const STATUS_POLL_MS = 15_000
 const REFRESH_EVERY_POLLS = 4
 const SAVE_RETRY_DELAYS_MS = [1_000, 3_000]
+/** How long Exit waits for the queued saves: a working network saves well within it */
+const EXIT_SAVE_WAIT_MS = 5_000
 
 type Candidate = FeatureReverificationEntry & { attemptId: string }
 type CandidateProps = { candidate?: Candidate; startedStatus?: SumsubKycStatus; returnTo?: string | null }
@@ -767,6 +772,37 @@ function PaperworkVerificationSteps({
     // Screens save in order. Address and CUIT wait in place so a field refusal stays with its inputs.
     const saves = useRef<Promise<void>>(Promise.resolve())
     const captureSession = useSessionFence()
+    // Saves that failed after their retries or were refused: an Exit waiting for the queue counts the new ones.
+    const failedSaves = useRef(0)
+    // The close's Exit waits for the queued saves: leaving unmounts the flow, which drops a save not yet sent,
+    // and "Exit for now?" says the progress is saved. At most EXIT_SAVE_WAIT_MS: a dead network's retries take a
+    // minute. Saves not confirmed by then keep the user here, and the drawer says the answers are not saved yet:
+    // the session draft never keeps a tax ID, so leaving would lose it. Once the drawer says so, Exit leaves at
+    // once. Once, and only while the flow is open: a second tap, or a Back that already left, must not move the
+    // user again. Dismissing the drawer cancels it.
+    const leaving = useRef(false)
+    const leave = async (cancelled?: AbortSignal, warned = false): Promise<UnsavedExit | void> => {
+        if (leaving.current) return
+        leaving.current = true
+        cancelled?.addEventListener('abort', () => {
+            leaving.current = false
+        })
+        const session = captureSession()
+        if (warned) return session.current() ? exit() : undefined
+        const failed = failedSaves.current
+        const landed = saves.current.then(
+            () => failedSaves.current === failed,
+            () => false
+        )
+        const saved = await Promise.race([
+            landed,
+            new Promise<false>((resolve) => setTimeout(() => resolve(false), EXIT_SAVE_WAIT_MS)),
+        ])
+        if (cancelled?.aborted || !session.current()) return
+        if (saved) return exit()
+        leaving.current = false
+        return { landed }
+    }
     const queueGeneration = useRef(0)
     useEffect(
         () => () => {
@@ -801,6 +837,7 @@ function PaperworkVerificationSteps({
     }
 
     const saveFailed = (sent: PaperworkVerificationStep[], outcome: SaveOutcome & { ok: false }, navigate: boolean) => {
+        failedSaves.current += 1
         saveRefused.current = true
         const refused = outcome.step ?? outcome.rejected?.step ?? sent[0].id
         // Saves stop at the refused step, so it and every step after it are still unsaved.
@@ -1329,15 +1366,18 @@ function PaperworkVerificationSteps({
     let screen: React.ReactNode = null
     if (documentMismatch) {
         screen = (
-            <ResidenceCompare
-                residence={documentMismatch.declared}
-                nationality={documentMismatch.document}
-                labelOf={(country) => localizedCountryName(locale, country, country)}
-                restrictionSets={null}
-                busy={mismatchBusy}
-                onChoose={(country) => void chooseDocumentCountry(country)}
-                description={t('documentMismatch.description')}
-            />
+            // Leaving here is what keeping the declared country does: the next visit opens the ID choice again.
+            <VerifyQuestionLayout close={<ExitButton screenId="document-mismatch" onExit={leave} />} footer={null}>
+                <ResidenceCompare
+                    residence={documentMismatch.declared}
+                    nationality={documentMismatch.document}
+                    labelOf={(country) => localizedCountryName(locale, country, country)}
+                    restrictionSets={null}
+                    busy={mismatchBusy}
+                    onChoose={(country) => void chooseDocumentCountry(country)}
+                    description={t('documentMismatch.description')}
+                />
+            </VerifyQuestionLayout>
         )
     } else if (showIntro) {
         screen = (
@@ -1371,6 +1411,8 @@ function PaperworkVerificationSteps({
                 startAtStep={startAtStep}
                 startFromEnd={enterLastPage.current === current.id}
                 onBack={backThroughQuestions}
+                // Back walks the questions one by one; the close leaves from any of them, as on the ID screen
+                onExit={leave}
                 onSubmitted={(values, seconds) => submitAnswers(shown, values, seconds)}
                 returned={returned && shown.some((s) => s.id === returned.step) ? returned : undefined}
                 onConflict={onConflict}
@@ -1397,7 +1439,7 @@ function PaperworkVerificationSteps({
                 error={idError}
                 progress={{ current: progressTotal, total: progressTotal }}
                 onBack={backThroughQuestions}
-                onExit={exit}
+                onExit={leave}
                 onContinue={(document) => void startIdentity(document)}
                 onChangeResidence={
                     candidate

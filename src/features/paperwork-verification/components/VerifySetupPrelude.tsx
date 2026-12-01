@@ -18,6 +18,7 @@ import { featuresFromPaymentPlan } from '@/features/setup/paymentChannels'
 import { SETUP_SCREEN_PARAM, useSetupFlow } from '@/hooks/useSetupFlow'
 import { storeDeclaredResidence, storeSecondResidence } from '@/utils/declared-residence.storage'
 import { dispatchBackPress } from '@/utils/back-handler'
+import { ExitButton } from './ExitButton'
 import { VerifyLoading } from './LoadScreens'
 
 const SCREEN_FOR_NEED: Record<KycPlanNeed, ScreenId> = { residence: 'residence', features: 'payment-plan' }
@@ -139,6 +140,8 @@ function PreludeStep({ screens, onExit }: { screens: ScreenId[]; onExit: () => v
             onBack={() => {
                 if (!dispatchBackPress()) (currentIndex === 0 ? onExit : handleBack)()
             }}
+            // these answers are saved only on the last screen, so the drawer says they are not saved yet
+            close={<ExitButton onExit={onExit} screenId={step.screenId} progressSaved={false} />}
             direction={direction}
         >
             <View />

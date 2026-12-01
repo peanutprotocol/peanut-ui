@@ -32,8 +32,8 @@ export function AccountsDrawer({
     providers,
     onLink,
     onOtherWays,
-    onLimits,
     onContactSupport,
+    mantecaHelp,
     onLateWait,
 }: {
     open: boolean
@@ -43,8 +43,9 @@ export function AccountsDrawer({
     /** a row's link: set up, the step, support, or a held account's details */
     onLink: (link: Exclude<AccountLink, 'ask-support'>, row: AccountRow) => void
     onOtherWays: () => void
-    onLimits: () => void
     onContactSupport: () => void
+    /** added to Manteca's info drawer in "Providers and limits" */
+    mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean; onSheetChange?: () => void }
     /** a wait of over a week: support chases it */
     onLateWait: () => void
 }) {
@@ -163,7 +164,9 @@ export function AccountsDrawer({
                             <LinkButton onClick={onLateWait}>{tRoot('verification.late.messageUs')}</LinkButton>
                         )}
                         {model.otherWays && <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>}
-                        <LinkButton onClick={() => setNested('providers')}>{t('providersAndLimits')}</LinkButton>
+                        <LinkButton data-testid="verification-providers-link" onClick={() => setNested('providers')}>
+                            {t('providersAndLimits')}
+                        </LinkButton>
                     </div>
                     <Button variant="primary" className="w-full" onClick={onClose}>
                         {tCommon('gotIt')}
@@ -180,7 +183,7 @@ export function AccountsDrawer({
                     onClose={() => setNested(null)}
                     accountsProvider={providers.accounts}
                     transferProviders={providers.transfers}
-                    onLimits={onLimits}
+                    mantecaHelp={mantecaHelp}
                 />
             </DrawerContent>
         </Drawer>

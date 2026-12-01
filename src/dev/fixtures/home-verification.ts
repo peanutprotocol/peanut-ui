@@ -8,12 +8,27 @@
 
 import type { FeatureReportEntry, NextAction, SignupIntents } from '@/types/capabilities'
 import type { Fixture } from './types'
-import { eurAccount, responses, usdAccount, type State } from './verification'
+import { DUPLICATE_IDENTITY, eurAccount, responses, usdAccount, type State } from './verification'
 
 const ON: FeatureReportEntry = { state: 'on' }
 const READY: FeatureReportEntry = { state: 'ready' }
-const IN_REVIEW: FeatureReportEntry = { state: 'setting_up', inReview: true }
-const REFUSED: FeatureReportEntry = { state: 'refused', reason: 'provider_rejected' }
+/**
+ * The API sends a wait with the time it began, which places its Activity row: two hours ago sits between
+ * the demo payments of today and yesterday. A refusal carries the time it came (api#2352): 30 hours ago
+ * sits between the payments of yesterday and three days ago. Some refusals still come without a time;
+ * REFUSED_NO_TIME keeps that case, whose rows sort last.
+ */
+const IN_REVIEW: FeatureReportEntry = {
+    state: 'setting_up',
+    inReview: true,
+    since: new Date(Date.now() - 2 * 60 * 60_000).toISOString(),
+}
+const REFUSED: FeatureReportEntry = {
+    state: 'refused',
+    reason: 'provider_rejected',
+    since: new Date(Date.now() - 30 * 60 * 60_000).toISOString(),
+}
+const REFUSED_NO_TIME: FeatureReportEntry = { state: 'refused', reason: 'provider_rejected' }
 const ADDRESS: FeatureReportEntry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 
 /** A document the provider asks for that is not the proof of address: Home's card has no name for the step. */
@@ -47,6 +62,7 @@ const IDENTITY = {
     review: { status: 'processing' },
     retake: { status: 'action_required', rejectLabels: ['BAD_SELFIE'] },
     refused: { status: 'failed', canRetry: false },
+    duplicate: DUPLICATE_IDENTITY,
 } as const
 
 interface Case {
@@ -58,6 +74,8 @@ interface Case {
     after?: string
     /** the step the account's entry names, when it is not the proof of address */
     step?: NextAction
+    /** the case differs from another only after onboarding: no `home-checklist-*` fixture of its own */
+    activityOnly?: true
 }
 
 const CASES: Record<string, Case> = {
@@ -86,7 +104,7 @@ const CASES: Record<string, Case> = {
         about: 'A later account: ARS and USD work; the EUR request does not change the checklist.',
         state: { residence: 'AR', local: ON, bank: { USD: ON, EUR: IN_REVIEW }, held: [usdAccount] },
         intent: 'local',
-        after: 'one Activity row: EUR account, Account request, Under review.',
+        after: 'one Activity row under the newest payment: EUR account, Account request, Under review.',
     },
     'nothing-set-up': {
         about: 'Approved, QR only: nothing declared but QR, so Add money is its default line.',
@@ -97,13 +115,20 @@ const CASES: Record<string, Case> = {
         about: 'Waiting on a provider: Add money reads "USD account · Under review".',
         state: { residence: 'DE', bank: { USD: IN_REVIEW, EUR: IN_REVIEW } },
         intent: 'bank',
-        after: 'two Activity rows: the USD and EUR accounts, Under review.',
+        after: 'two Activity rows under the newest payment: the USD and EUR accounts, Under review.',
     },
     'not-approved': {
         about: 'A provider said no: Add money reads "USD account · Not approved"; no card replaces the list.',
         state: { residence: 'DE', bank: { USD: REFUSED, EUR: REFUSED } },
         intent: 'bank',
-        after: 'two Activity rows: the USD and EUR accounts, Not approved.',
+        after: 'the USD and EUR accounts, Not approved, at the time of the refusal: between the payments of yesterday and three days ago.',
+    },
+    'not-approved-no-time': {
+        about: 'A provider said no, and the refusal came without a time.',
+        state: { residence: 'DE', bank: { USD: REFUSED_NO_TIME, EUR: REFUSED_NO_TIME } },
+        intent: 'bank',
+        after: "the USD and EUR accounts, Not approved, with no time: their rows sort below every payment, so Home's five rows leave them out and History lists them last.",
+        activityOnly: true,
     },
     'document-task': {
         about: 'Approved, selfie retake: the Verify row reads "The selfie needs a retake" in yellow; ARS still works.',
@@ -149,7 +174,7 @@ const CASES: Record<string, Case> = {
         about: 'The card issuer reviews the card request: First payment reads "Peanut Card · Under review".',
         state: { residence: 'DE', card: IN_REVIEW },
         intent: 'bankcard',
-        after: 'an Activity row for the card: "Card request", Under review.',
+        after: 'an Activity row for the card under the newest payment: "Card request", Under review.',
     },
     'step-needed': {
         about: 'An account asks for a document that is not the proof of address: Add money reads "USD account · Action needed".',
@@ -164,6 +189,13 @@ const CASES: Record<string, Case> = {
         intent: 'bank',
         identity: IDENTITY.refused,
         after: 'the refusal card: "The documents were not accepted", Contact support.',
+    },
+    'documents-refused-duplicate': {
+        about: 'The ID is on another Peanut account: the one card says the duplicate message every screen shows.',
+        state: { residence: 'DE', identity: 'failed' },
+        intent: 'bank',
+        identity: IDENTITY.duplicate,
+        after: 'the refusal card with the duplicate message, Contact support.',
     },
 }
 
@@ -199,21 +231,24 @@ function homeResponses(c: Case, activated: boolean): Record<string, unknown> {
 
 export const HOME_VERIFICATION_FIXTURES: Record<string, Fixture> = Object.fromEntries(
     Object.entries(CASES).flatMap(([name, c]): [string, Fixture][] => [
-        [
-            `home-checklist-${name}`,
-            {
-                route: '/home',
-                balance: '0',
-                about: `Home during onboarding, mock "${name}": ${c.about}`,
-                responses: homeResponses(c, false),
-                capture: {
-                    expectSelector:
-                        name === 'documents-refused'
-                            ? '[data-testid="home-attention"]'
-                            : '[data-testid="checklist-verify-identity"], [data-testid="checklist-add-money"]',
-                },
-            },
-        ],
+        ...((c.activityOnly
+            ? []
+            : [
+                  [
+                      `home-checklist-${name}`,
+                      {
+                          route: '/home',
+                          balance: '0',
+                          about: `Home during onboarding, mock "${name}": ${c.about}`,
+                          responses: homeResponses(c, false),
+                          capture: {
+                              expectSelector: name.startsWith('documents-refused')
+                                  ? '[data-testid="home-attention"]'
+                                  : '[data-testid="checklist-verify-identity"], [data-testid="checklist-add-money"]',
+                          },
+                      },
+                  ],
+              ]) as [string, Fixture][]),
         ...(c.after
             ? ([
                   [

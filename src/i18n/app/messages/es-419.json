@@ -54,19 +54,6 @@
         "next": "Siguiente",
         "notFound": "No encontrado",
         "countryNotFound": "País no encontrado",
-        "regions": {
-            "europe": "Europa",
-            "north-america": "América del Norte",
-            "latam": "Latinoamérica",
-            "rest-of-the-world": "Resto del mundo",
-            "argentina": "Argentina",
-            "brazil": "Brasil",
-            "mexico": "México",
-            "descriptions": {
-                "argentina": "Solo pagos con QR de Mercado Pago",
-                "brazil": "Solo pagos Pix con QR o clave"
-            }
-        },
         "tryDifferentCountry": "Prueba con otro país.",
         "status": {
             "completed": "Completado",
@@ -368,7 +355,7 @@
             "cardRequest": "Solicitud de tarjeta",
             "proofOfAddressFor": "Necesitamos un comprobante de domicilio para la cuenta en {currency}.",
             "documentsRefusedTitle": "No se aceptaron los documentos",
-            "documentsRefusedBody": "La verificación de identidad no puede continuar.",
+            "documentsRefusedBody": "Si crees que es un error, escríbele a soporte.",
             "selfieRetakeBody": "La verificación de identidad necesita una selfie nueva.",
             "seeDetails": "Ver detalles"
         }
@@ -732,46 +719,11 @@
         }
     },
     "limits": {
-        "title": "Límites de pago",
-        "pageDescription": "Los límites de pago controlan cuánto puedes enviar y recibir. Varían según la región y se reinician cada mes o cada año.",
-        "unlockedRegions": "Regiones desbloqueadas",
-        "lockedRegions": "Regiones bloqueadas",
-        "otherRegions": "Otras regiones",
-        "cardLimits": {
-            "title": "Límites de la tarjeta",
-            "manage": "Administrar límites de la tarjeta",
-            "description": "Tope por transacción para tu Peanut Card."
-        },
-        "fiatLocked": {
-            "title": "Desbloquea pagos fiat",
-            "locked": "Bloqueado",
-            "description": "Confirma tu identidad para desbloquear pagos fiat y ver tus límites.",
-            "cta": "Desbloquear ahora"
-        },
-        "crypto": {
-            "title": "Límites cripto",
-            "noLimits": "Sin límites",
-            "tooltip": "Las transacciones cripto son globales y no dependen de regiones."
-        },
         "provider": {
-            "title": "Límites",
-            "fiatLimits": "Límites fiat:",
-            "addMoneyLimit": "<medium>Agregar dinero:</medium> hasta {amount} por transacción",
-            "withdrawLimit": "<medium>Retiros:</medium> hasta {amount} por transacción",
-            "qrPaymentLimits": "Límites de pagos QR:",
-            "qrPayLimit": "Pagos con QR: hasta {amount} por transacción",
-            "noData": "Datos de límites no disponibles",
-            "totalAllowed": "{asset} total permitido",
-            "remaining": "{period, select, monthly {Restante este mes} other {Restante este año}}",
-            "appliesTo": "Aplica a agregar dinero, retiros y pagos QR",
             "leftThisMonth": "{asset} disponible este mes",
             "roomDeposit": "Agregar dinero",
-            "roomPayout": "{operations, select, withdraw {Retirar} pay {Pagar} other {Retirar y pagar}}"
-        },
-        "period": {
-            "monthly": "Mensual",
-            "yearly": "Anual",
-            "selectAriaLabel": "Seleccionar período"
+            "roomPayout": "{operations, select, withdraw {Retirar} pay {Pagar} other {Retirar y pagar}}",
+            "roomAll": "{operations, select, withdraw {Agregar dinero y retirar} pay {Agregar dinero y pagar} other {Agregar dinero, retirar y pagar}}"
         },
         "capNudge": {
             "description": "Alcanzaste tu límite mensual. Verifica tus ingresos para solicitar uno más alto.",
@@ -779,14 +731,8 @@
             "underReview": "Recibimos la verificación de tus ingresos: nuestro equipo está revisando tu límite."
         },
         "increase": {
-            "cta": "Aumentar límites",
-            "submitted": "Documento enviado a revisión."
+            "cta": "Aumentar límites"
         },
-        "error": {
-            "title": "No pudimos cargar los límites",
-            "description": "Revisa tu conexión e intenta de nuevo."
-        },
-        "docsLink": "Ver más sobre límites",
         "needHigherLimits": "¿Necesitas límites más altos? Contacta soporte.",
         "warningCard": {
             "blockingTitle": "Este monto supera el límite",
@@ -797,8 +743,7 @@
             "withdrawUpToPerTransaction": "Puedes retirar hasta {amount} por transacción.",
             "payUpTo": "Puedes pagar hasta {amount}.",
             "payUpToPerTransaction": "Puedes pagar hasta {amount} por transacción.",
-            "resetsInDays": "Tu límite se restablece en {days, plural, one {# día} other {# días}}.",
-            "checkLimits": "Ver límites"
+            "resetsInDays": "Tu límite se restablece en {days, plural, one {# día} other {# días}}."
         }
     },
     "exchangeRate": {
@@ -3476,6 +3421,7 @@
             "chatWithSupport": "Chatear con soporte",
             "exitForNowTitle": "¿Salir por ahora?",
             "exitForNowDescription": "Puedes retomar donde lo dejaste más tarde. Tu progreso se guarda.",
+            "exitForNowUnsavedDescription": "Tus respuestas aquí aún no están guardadas.",
             "exitAndLoseProgressTitle": "¿Salir y perder el progreso?",
             "exitAndLoseProgressDescription": "Si sales ahora, tendrás que empezar la verificación de identidad desde cero.",
             "exit": "Salir",
@@ -3801,7 +3747,7 @@
                 "description": "No pudimos terminar la verificación ahora. Inténtalo de nuevo en un rato."
             },
             "other_account": {
-                "description": "Este documento ya está vinculado a otra cuenta de Peanut. Inicia sesión en esa cuenta o escríbele a soporte y te ayudamos a resolverlo.",
+                "description": "Este documento está en otra cuenta de Peanut, y cada persona puede tener una. Inicia sesión en ella. Si perdiste el acceso, escríbele a soporte.",
                 "cta": "Iniciar sesión en otra cuenta",
                 "supportMessage": "¡Hola! Mi verificación dice que mis documentos ya están en otra cuenta de Peanut. ¿Me ayudan a resolverlo?"
             },
@@ -4140,6 +4086,7 @@
             "tax": {
                 "title": {
                     "ssn": "¿Cuál es tu número de Seguro Social?",
+                    "cpf": "¿Cuál es tu CPF?",
                     "other": "¿Cuál es tu número fiscal?"
                 },
                 "description": {

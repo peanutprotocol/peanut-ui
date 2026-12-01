@@ -3,7 +3,7 @@
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import DocsLink from '@/components/Global/DocsLink'
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
-import { useLocale, useTranslations } from 'next-intl'
+import { useLocale } from 'next-intl'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 
 export type SetupDocKind = 'terms' | 'privacy' | 'account-recovery' | 'passkeys'
@@ -33,7 +33,6 @@ export function SetupDocsProvider({ children, documents }: { children: ReactNode
     const onCloseRef = useRef<(() => void) | undefined>(undefined)
     const onLinkRef = useRef<(() => void) | undefined>(undefined)
     const locale = helpLocale(useLocale())
-    const tCommon = useTranslations('common')
     const document = active
         ? active === 'terms' || active === 'privacy'
             ? documents[active]
@@ -58,15 +57,8 @@ export function SetupDocsProvider({ children, documents }: { children: ReactNode
             <Drawer open={active !== null} onOpenChange={(isOpen) => !isOpen && close()}>
                 <DrawerContent>
                     <div className="sticky top-0 z-10 bg-white pb-2">
-                        <DrawerHeader className="relative p-0 text-left sm:text-left">
-                            <DrawerTitle className="pr-16">{document?.title}</DrawerTitle>
-                            <button
-                                type="button"
-                                onClick={close}
-                                className="absolute top-0 right-0 text-body-s underline underline-offset-2 focus-visible:outline-[3px] focus-visible:outline-action-focus"
-                            >
-                                {tCommon('close')}
-                            </button>
+                        <DrawerHeader className="p-0 text-left sm:text-left">
+                            <DrawerTitle>{document?.title}</DrawerTitle>
                         </DrawerHeader>
                     </div>
                     <article

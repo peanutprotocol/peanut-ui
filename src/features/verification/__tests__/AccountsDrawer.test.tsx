@@ -9,6 +9,9 @@ import type { AccountRow, AccountsDrawerModel } from '../accountsDrawerModel'
 import { AccountsDrawer } from '../components/AccountsDrawer'
 
 jest.mock('@/components/Provider/ProviderHelp', () => ({ ProviderHelp: () => null }))
+// the nested "Providers and limits" drawer reads the limits and the routes; these cases are about the rows above it
+jest.mock('@/hooks/useLimits', () => ({ useLimits: () => ({ limits: null }) }))
+jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: {} }) }))
 
 const model = (mine: AccountRow[], more: Partial<AccountsDrawerModel> = {}): AccountsDrawerModel => ({
     word: mine[0]?.word ?? null,
@@ -30,7 +33,6 @@ const renderDrawer = (m: AccountsDrawerModel) => {
             model={m}
             providers={{ accounts: 'bridge', transfers: [] }}
             onOtherWays={jest.fn()}
-            onLimits={jest.fn()}
             {...handlers}
         />
     )

@@ -12,14 +12,7 @@ jest.mock('@/components/Provider/ProviderRow', () => ({ ProviderRow: () => null 
 
 const render = (word: StatusWord | null) =>
     renderWithIntl(
-        <CardDrawer
-            open
-            onClose={jest.fn()}
-            word={word}
-            providerId="third-national"
-            onLimits={jest.fn()}
-            onContactSupport={jest.fn()}
-        />
+        <CardDrawer open onClose={jest.fn()} word={word} providerId="third-national" onContactSupport={jest.fn()} />
     )
 
 it.each([
@@ -32,8 +25,9 @@ it.each([
     expect(screen.getByTestId('verification-card-drawer')).toHaveTextContent(body)
 })
 
-it('offers the limits only while the card neither waits nor was refused', () => {
-    render('getting_ready')
+// nothing leads to the old "Payment limits" page (Aleks, 30 Nov 2026)
+it.each(['available', 'getting_ready', 'under_review', 'not_approved'] as const)('%s: no Limits link', (word) => {
+    render(word)
     expect(screen.queryByRole('button', { name: 'Limits' })).toBeNull()
 })
 
@@ -49,7 +43,6 @@ describe('a card wait escalates after a week', () => {
                 word={word}
                 providerId="third-national"
                 since={new Date(Date.now() - daysAgo * DAY).toISOString()}
-                onLimits={jest.fn()}
                 onContactSupport={onContactSupport}
             />
         )

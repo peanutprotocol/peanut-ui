@@ -28,7 +28,8 @@ import { signupIntentsOf } from '@/features/kyc-features/reportFields'
 import { addMoneyRow, firstPaymentCardWord, idCheckRow, postalStepCard } from '@/features/home/homeVerification'
 import { PostalStepCard } from '@/features/home/components/PostalStepCard'
 import { useAccountStep } from '@/features/home/useAccountStep'
-import { useIdentityRefusalSupport } from '@/features/home/useIdentityRefusalSupport'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
 
 interface ActivationCTAsProps {
     onboarding: OnboardingState
@@ -59,9 +60,9 @@ export default function ActivationCTAs({
     onHideBlockedCard,
 }: ActivationCTAsProps) {
     const tGettingStarted = useTranslations('home.gettingStarted')
-    const tVerification = useTranslations('home.verification')
     const tCommon = useTranslations('common')
     const tRegion = useTranslations('kyc.regionRestricted')
+    const tRoot = useTranslations()
     const router = useRouter()
     const { user } = useAuth()
     const { isRegionRestricted, isTerminalFailure, identity } = useIdentityVerification()
@@ -69,7 +70,7 @@ export default function ActivationCTAs({
     const { capabilities } = useCapabilities()
     const { blockedCard, hasIdentityFailure } = useBlockedCard(onboarding)
 
-    const contactSupport = useIdentityRefusalSupport()
+    const { rejection, contactSupport } = useIdentityRefusal()
 
     // A check started here is self-started: its approval ends on the verified page (actions such as the
     // document re-upload are not, and keep their modals).
@@ -125,13 +126,13 @@ export default function ActivationCTAs({
         if (hasIdentityFailure) {
             return {
                 bubble: { icon: 'globe-lock', color: 'blue' },
-                title: tVerification('documentsRefusedTitle'),
-                description: tVerification('documentsRefusedBody'),
+                title: tRoot((rejection.titleKey ?? 'home.verification.documentsRefusedTitle') as never),
+                description: tRoot(refusalLineKey(rejection, 'home.verification.documentsRefusedBody') as never),
                 ctaLabel: tCommon('contactSupport'),
             }
         }
         return null
-    }, [hasIdentityFailure, isRegionRestricted, tRegion, tVerification, tCommon])
+    }, [hasIdentityFailure, isRegionRestricted, rejection, tRegion, tRoot, tCommon])
 
     if (onboarding.step === 'completed' && (!step || !showBlockedCard)) return null
 
@@ -155,6 +156,7 @@ export default function ActivationCTAs({
                     signupPaymentChannel={user?.signupPreferences?.paymentChannel}
                     verification={verification}
                     onAccountStep={accountStep.start}
+                    refusalTitleKey={rejection.titleKey}
                 />
                 {identityCheck.modals}
                 {accountStep.modals}

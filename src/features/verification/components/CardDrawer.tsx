@@ -18,7 +18,6 @@ export function CardDrawer({
     word,
     providerId,
     since,
-    onLimits,
     onContactSupport,
 }: {
     open: boolean
@@ -27,7 +26,6 @@ export function CardDrawer({
     providerId: ProviderId
     /** the card entry's `since`: when the wait last changed; a week without change offers support */
     since?: string
-    onLimits: () => void
     onContactSupport: () => void
 }) {
     const t = useTranslations('verification.drawers')
@@ -57,25 +55,15 @@ export function CardDrawer({
                     <Card position="solo" className="px-4 py-0">
                         <ProviderRow label="cardProvider" providerId={providerId} nested />
                     </Card>
-                    {!refused && !waiting && (
-                        <div>
-                            <LinkButton onClick={onLimits}>{t('limits')}</LinkButton>
-                        </div>
-                    )}
                     {late && (
                         <div>
                             <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
                         </div>
                     )}
                     {refused ? (
-                        <>
-                            <Button variant="primary" className="w-full" onClick={onContactSupport}>
-                                {tCommon('contactSupport')}
-                            </Button>
-                            <div className="mt-2 flex justify-center">
-                                <LinkButton onClick={onClose}>{tCommon('close')}</LinkButton>
-                            </div>
-                        </>
+                        <Button variant="primary" className="w-full" onClick={onContactSupport}>
+                            {tCommon('contactSupport')}
+                        </Button>
                     ) : (
                         <Button variant="primary" className="w-full" onClick={onClose}>
                             {tCommon('gotIt')}

@@ -1,4 +1,7 @@
+import type { PaperworkVerificationQuestions } from '@/app/actions/types/kyc-paperwork-verification.types'
+import { PAPERWORK_VERIFICATION_FLOW, type KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
 import { idCheckLeftPartWay } from '@/features/kyc-features/reportFields'
+import { resumeStep } from '@/features/paperwork-verification/paperworkVerification.utils'
 import type { IdentityVerification } from '@/types/capabilities'
 import { rejectActionOf } from '@/utils/identity-rejection.utils'
 
@@ -37,6 +40,28 @@ export function idCheckStage(identity: IdentityVerification, terminal: boolean):
         case 'failed':
             return identity.canRetry === true ? 'action_needed' : 'region_restricted'
     }
+}
+
+/** The ID check's steps in the order /verify asks them, as the "ID check" card lists them. */
+export const ID_CHECK_STEPS = ['residence', 'questions', 'photo', 'selfie'] as const
+export type IdCheckStep = (typeof ID_CHECK_STEPS)[number]
+
+/**
+ * The step the "ID check" card puts next, from what the server holds: the plan says whether the residence is still
+ * needed, the questions whether every answer is saved. /verify resumes from the same two reads. The photo and the
+ * selfie are sent together, so the photo is the furthest step the card can show. Without a plan on Smart Paperwork
+ * Verification, a check left part way has its residence set.
+ */
+export function nextIdCheckStep(
+    stage: 'not_started' | 'part_way',
+    plan: KycDocumentPlan | null | undefined,
+    questions: PaperworkVerificationQuestions | undefined
+): IdCheckStep {
+    if (plan?.flow !== PAPERWORK_VERIFICATION_FLOW || plan.unavailableReason)
+        return stage === 'part_way' ? 'questions' : 'residence'
+    if (plan.needs?.includes('residence')) return 'residence'
+    if (plan.needs?.length || !questions?.available || resumeStep(questions) !== null) return 'questions'
+    return 'photo'
 }
 
 /**

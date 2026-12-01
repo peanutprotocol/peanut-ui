@@ -194,6 +194,9 @@
         },
         "attention": {
             "label": "Próximos pasos"
+        },
+        "verification": {
+            "documentsRefusedBody": "Si creés que es un error, escribile a soporte."
         }
     },
     "appUpdateAttention": {
@@ -408,15 +411,6 @@
     "limits": {
         "capNudge": {
             "description": "Alcanzaste tu límite mensual. Verificá tus ingresos para solicitar uno más alto."
-        },
-        "pageDescription": "Los límites de pago controlan cuánto podés enviar y recibir. Varían según la región y se reinician cada mes o cada año.",
-        "fiatLocked": {
-            "title": "Desbloqueá pagos fiat",
-            "description": "Confirmá tu identidad para desbloquear pagos fiat y ver tus límites."
-        },
-        "error": {
-            "title": "No pudimos cargar los límites",
-            "description": "Revisá tu conexión e intentá de nuevo."
         },
         "needHigherLimits": "¿Necesitás límites más altos? Contactá soporte.",
         "warningCard": {
@@ -1567,6 +1561,7 @@
         "wrapper": {
             "troubleTitle": "¿Necesitás ayuda?",
             "exitForNowDescription": "Podés retomar donde lo dejaste más tarde. Tu progreso se guarda.",
+            "exitForNowUnsavedDescription": "Tus respuestas acá todavía no están guardadas.",
             "loadError": "No se pudo cargar la verificación. Revisá tu conexión e intentalo de nuevo."
         },
         "provideEmail": {
@@ -1750,7 +1745,7 @@
                 "description": "No pudimos terminar la verificación ahora. Intentalo de nuevo en un rato."
             },
             "other_account": {
-                "description": "Este documento ya está vinculado a otra cuenta de Peanut. Iniciá sesión en esa cuenta o escribile a soporte y te ayudamos a resolverlo."
+                "description": "Este documento está en otra cuenta de Peanut, y cada persona puede tener una. Iniciá sesión en ella. Si perdiste el acceso, escribile a soporte."
             },
             "contact_support": {
                 "description": "No pudimos terminar tu verificación en la app. Escribile a soporte y lo revisamos.",

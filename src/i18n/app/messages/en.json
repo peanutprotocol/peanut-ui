@@ -54,19 +54,6 @@
         "next": "Next",
         "notFound": "Not Found",
         "countryNotFound": "Country not found",
-        "regions": {
-            "europe": "Europe",
-            "north-america": "North America",
-            "latam": "LATAM",
-            "rest-of-the-world": "Rest of the world",
-            "argentina": "Argentina",
-            "brazil": "Brazil",
-            "mexico": "Mexico",
-            "descriptions": {
-                "argentina": "Only Mercado Pago QR payments",
-                "brazil": "Only Pix QR and Pix key payments"
-            }
-        },
         "tryDifferentCountry": "Please try a different country.",
         "status": {
             "completed": "Completed",
@@ -368,7 +355,7 @@
             "cardRequest": "Card request",
             "proofOfAddressFor": "We need a proof of address for the {currency} account.",
             "documentsRefusedTitle": "The documents were not accepted",
-            "documentsRefusedBody": "The ID check cannot continue.",
+            "documentsRefusedBody": "If you think this is a mistake, message support.",
             "selfieRetakeBody": "The ID check needs a new selfie.",
             "seeDetails": "See details"
         }
@@ -732,46 +719,11 @@
         }
     },
     "limits": {
-        "title": "Payment limits",
-        "pageDescription": "Payment limits control how much you can send and receive. Limits vary by region and reset monthly or yearly.",
-        "unlockedRegions": "Unlocked regions",
-        "lockedRegions": "Locked regions",
-        "otherRegions": "Other regions",
-        "cardLimits": {
-            "title": "Card limits",
-            "manage": "Manage card limits",
-            "description": "Transaction cap for your Peanut card."
-        },
-        "fiatLocked": {
-            "title": "Unlock fiat payments",
-            "locked": "Locked",
-            "description": "Confirm your ID to unlock fiat payments and see your limits.",
-            "cta": "Unlock now"
-        },
-        "crypto": {
-            "title": "Crypto limits",
-            "noLimits": "No limits",
-            "tooltip": "Crypto transactions are global and are not affected by regions."
-        },
         "provider": {
-            "title": "Limits",
-            "fiatLimits": "Fiat limits:",
-            "addMoneyLimit": "<medium>Add money:</medium> up to {amount} per transaction",
-            "withdrawLimit": "<medium>Withdrawing:</medium> up to {amount} per transaction",
-            "qrPaymentLimits": "QR payment limits:",
-            "qrPayLimit": "Paying with QR: up to {amount} per transaction",
-            "noData": "Limits data not available",
-            "totalAllowed": "{asset} total allowed",
-            "remaining": "{period, select, monthly {Remaining this month} other {Remaining this year}}",
-            "appliesTo": "Applies to adding money, withdraws and QR payments",
             "leftThisMonth": "{asset} left this month",
             "roomDeposit": "Add money",
-            "roomPayout": "{operations, select, withdraw {Withdraw} pay {Pay} other {Withdraw and pay}}"
-        },
-        "period": {
-            "monthly": "Monthly",
-            "yearly": "Yearly",
-            "selectAriaLabel": "Select period"
+            "roomPayout": "{operations, select, withdraw {Withdraw} pay {Pay} other {Withdraw and pay}}",
+            "roomAll": "{operations, select, withdraw {Add money and withdraw} pay {Add money and pay} other {Add money, withdraw and pay}}"
         },
         "capNudge": {
             "description": "You've hit your monthly limit. Verify your income to request a higher one.",
@@ -779,14 +731,8 @@
             "underReview": "Income verification received. Our team is reviewing your limit."
         },
         "increase": {
-            "cta": "Increase limits",
-            "submitted": "Document sent for review."
+            "cta": "Increase limits"
         },
-        "error": {
-            "title": "Couldn’t load limits",
-            "description": "Check your connection and try again."
-        },
-        "docsLink": "See more about limits",
         "needHigherLimits": "Need higher limits? Contact support.",
         "warningCard": {
             "blockingTitle": "This amount exceeds the limit",
@@ -797,8 +743,7 @@
             "withdrawUpToPerTransaction": "You can withdraw up to {amount} per transaction.",
             "payUpTo": "You can pay up to {amount}.",
             "payUpToPerTransaction": "You can pay up to {amount} per transaction.",
-            "resetsInDays": "Limit resets in {days, plural, one {# day} other {# days}}.",
-            "checkLimits": "Check limits"
+            "resetsInDays": "Limit resets in {days, plural, one {# day} other {# days}}."
         }
     },
     "exchangeRate": {
@@ -3476,6 +3421,7 @@
             "chatWithSupport": "Chat with support",
             "exitForNowTitle": "Exit for now?",
             "exitForNowDescription": "You can pick up where you left off later. Your progress is saved.",
+            "exitForNowUnsavedDescription": "Your answers here aren't saved yet.",
             "exitAndLoseProgressTitle": "Exit and lose progress?",
             "exitAndLoseProgressDescription": "If you exit now, you'll need to start the ID check again from scratch.",
             "exit": "Exit",
@@ -3801,7 +3747,7 @@
                 "description": "We couldn’t finish the check just now. Try again in a little while."
             },
             "other_account": {
-                "description": "This ID is already linked to another Peanut account. Log in to that account, or message support and we’ll help you sort it out.",
+                "description": "This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.",
                 "cta": "Log in to another account",
                 "supportMessage": "Hi! My ID check says my documents are already on another Peanut account. Can you help me sort it out?"
             },
@@ -4140,6 +4086,7 @@
             "tax": {
                 "title": {
                     "ssn": "What’s your Social Security number?",
+                    "cpf": "What’s your CPF?",
                     "other": "What’s your tax number?"
                 },
                 "description": {

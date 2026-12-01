@@ -4,13 +4,15 @@ import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
-import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import { useAccountStep } from '@/features/home/useAccountStep'
+import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
+import { useCapNudge } from '@/features/limits/useCapNudge'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
 import {
     accountEntry,
-    heldAccountWord,
+    accountWord,
     isBankPostalCodeStep,
     offeredStatusWord,
     UNKNOWN_REPORT,
@@ -24,6 +26,7 @@ import { useVerification } from '@/hooks/useVerification'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import type { ProviderId } from '@/types/provider.types'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { providerIdFor } from '@/utils/provider.utils'
 import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { useTranslations } from 'next-intl'
@@ -49,7 +52,6 @@ const CLAIM_HREF = (corridor: string) => `/add-money?method=bank&step=claim&corr
 const DETAILS_HREF = (corridor: string) => `/add-money?method=bank&step=details&corridor=${corridor}`
 const ADD_MONEY_HREF = '/add-money'
 const CRYPTO_DEPOSIT_HREF = '/add-money/crypto'
-const LIMITS_HREF = '/limits'
 
 const isAccountCurrency = (subject: DrawerSubject | null): subject is AccountCurrency =>
     !!subject && (ACCOUNT_CURRENCIES as readonly string[]).includes(subject)
@@ -81,6 +83,7 @@ function VerificationDrawers() {
     const { openSupportWithMessage } = useModalsContext()
     const { capabilities } = useCapabilities()
     const { identity, isTerminalFailure } = useIdentityVerification()
+    const refusal = useIdentityRefusal()
     const { identityVerified: isVerified } = useVerification()
     const residenceIso2s = useResidenceIso2s()
     const { model: accountsModel, deposit } = useAccountsDrawerModel(drawer === 'accounts' || drawer === 'account')
@@ -89,6 +92,9 @@ function VerificationDrawers() {
     const [verificationDown, setVerificationDown] = useState(false)
     const kycFlow = useMultiPhaseKycFlow({})
     const idCheck = useIdCheckGate(kycFlow, 'unlock_payments')
+    // At Manteca's monthly limit, Manteca's info drawer offers "Verify income" (it was on the old limits page).
+    // The SDK opens here, after the drawers close: a modal under an open drawer can be neither seen nor tapped.
+    const capNudge = useCapNudge()
 
     const report = capabilities.features ?? UNKNOWN_REPORT
     const residenceIso2 = residenceIso2s[0]
@@ -126,11 +132,22 @@ function VerificationDrawers() {
         <AfterIdCheckDrawer
             open
             onClose={close}
-            title={lockedTitle(what)}
-            documentsRefused={isTerminalFailure}
-            onContactSupport={() =>
-                support(isTerminalFailure ? 'documents not accepted' : 'ID check in review for over a week')
+            title={
+                isTerminalFailure && refusal.rejection.titleKey
+                    ? tRoot(refusal.rejection.titleKey as never)
+                    : lockedTitle(what)
             }
+            refusedLine={
+                isTerminalFailure
+                    ? tRoot(refusalLineKey(refusal.rejection, 'verification.drawers.afterIdRefused') as never)
+                    : undefined
+            }
+            onContactSupport={() => {
+                // a refusal sends its own reason to support; the late review says only that it is late
+                if (!isTerminalFailure) return support('ID check in review for over a week')
+                close()
+                refusal.contactSupport()
+            }}
             idCheck={idCheck.gate}
             submittedAt={identity.submittedAt}
             // the start navigates: it waits for the drawer's own URL write, as `go` does
@@ -155,7 +172,6 @@ function VerificationDrawers() {
                         onClose={close}
                         word={word}
                         providerId={entryProviderId(report.qr, { feature: 'qr', residenceIso2 })}
-                        onLimits={() => go(LIMITS_HREF)}
                     />
                 )
             }
@@ -169,7 +185,6 @@ function VerificationDrawers() {
                         word={word}
                         providerId={entryProviderId(report.card, { feature: 'card' })}
                         since={report.card.since}
-                        onLimits={() => go(LIMITS_HREF)}
                         onContactSupport={() =>
                             support(word === 'not_approved' ? 'card not approved' : 'card waiting for over a week')
                         }
@@ -181,7 +196,7 @@ function VerificationDrawers() {
                 const feature = isTransfer(subject) ? 'local' : 'bank'
                 const entry = accountEntry(report, feature, subject)
                 const account = deposit.accounts[corridorOf(subject)]
-                const word = isHeld(account) ? heldAccountWord(account!.status, entry) : offeredStatusWord(entry)
+                const word = accountWord(account?.status, entry)
                 if (lockedOut(word)) return afterIdCheck(subject)
                 if (!isAccountDrawerWord(word)) return null
                 return (
@@ -240,8 +255,16 @@ function VerificationDrawers() {
                             else support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
-                        onLimits={() => go(LIMITS_HREF)}
                         onContactSupport={() => support('more accounts')}
+                        mantecaHelp={{
+                            // the Manteca entity whose rail hit its monthly limit: ARS or BRL
+                            providerId: capNudge.nudge ? providerIdFor('manteca', capNudge.nudge.currency) : null,
+                            content: <CapNudgeNotice flow={capNudge} onVerify={() => void capNudge.start(close)} />,
+                            // "Verify income" is then the one primary; "Got it" the tertiary link
+                            hasAction: !!capNudge.nudge && capNudge.showsCta,
+                            // a failed start's message does not wait for the next visit
+                            onSheetChange: capNudge.clearError,
+                        }}
                         onLateWait={() => support('account waiting for over a week')}
                     />
                 )
@@ -256,6 +279,7 @@ function VerificationDrawers() {
             {content()}
             {accountStep.modals}
             {idCheck.modals}
+            {capNudge.sdk}
             <SumsubKycModals flow={kycFlow} />
             <ClosedRowDrawer
                 closed={verificationDown ? { kind: 'verification-down' } : null}

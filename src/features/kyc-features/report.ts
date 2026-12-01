@@ -267,6 +267,20 @@ export function heldAccountWord(status: DepositAccountStatus, entry: FeatureRepo
     }
 }
 
+/**
+ * One account's word: an account the user holds by its own status ({@link heldAccountWord}), any other by
+ * the report's entry. The account drawer and the account's Activity row both read it, so a row never
+ * shows a state its drawer does not (TASK-25133).
+ */
+export function accountWord(
+    heldStatus: DepositAccountStatus | undefined,
+    entry: FeatureReportEntry | undefined
+): StatusWord | null {
+    return heldStatus === undefined || heldStatus === 'unclaimed'
+        ? offeredStatusWord(entry)
+        : heldAccountWord(heldStatus, entry)
+}
+
 /** A route's state read as a feature entry, so a route (the Pix key send) takes the same words. */
 const ROUTE_ENTRY_STATES: Record<Exclude<CapabilityRoute['state'], 'paused'>, FeatureReportEntry['state']> = {
     ready: 'on',

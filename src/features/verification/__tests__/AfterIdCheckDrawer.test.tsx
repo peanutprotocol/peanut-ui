@@ -8,14 +8,14 @@ import messages from '@/i18n/app/messages/en.json'
 import { AfterIdCheckDrawer } from '../components/AfterIdCheckDrawer'
 
 const DAY = 24 * 60 * 60 * 1000
-const renderWait = (submittedDaysAgo: number | null, documentsRefused = false) => {
+const renderWait = (submittedDaysAgo: number | null, refusedLine?: string) => {
     const onContactSupport = jest.fn()
     renderWithIntl(
         <AfterIdCheckDrawer
             open
             onClose={jest.fn()}
             title="USD account"
-            documentsRefused={documentsRefused}
+            refusedLine={refusedLine}
             onContactSupport={onContactSupport}
             idCheck="wait"
             onIdCheck={jest.fn()}
@@ -47,4 +47,12 @@ it('in review for 8 days: says it is late and links to support', () => {
 it('in review with no sent date never escalates', () => {
     renderWait(null)
     expect(screen.queryByText(messages.verification.late.messageUs)).toBeNull()
+})
+
+it('a final refusal says its own line and never reads late', () => {
+    const { drawer } = renderWait(8, messages.verification.drawers.afterIdRefused)
+    expect(drawer).toHaveTextContent(messages.verification.drawers.afterIdRefused)
+    expect(drawer).not.toHaveTextContent(messages.verification.late.body)
+    expect(screen.queryByText(messages.verification.late.messageUs)).toBeNull()
+    expect(screen.getByRole('button', { name: messages.common.contactSupport })).toBeInTheDocument()
 })

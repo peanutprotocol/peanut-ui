@@ -1,5 +1,6 @@
 'use client'
 
+import { type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Icon } from '@/components/Global/Icons/Icon'
@@ -18,12 +19,15 @@ export function ShellTopBar({
     onBack,
     progress,
     showLanguage,
+    close,
     reduced,
 }: {
     showBack: boolean
     onBack?: () => void
     progress: { index: number; total: number } | null
     showLanguage: boolean
+    /** a page's own close, after the language */
+    close?: ReactNode
     reduced: boolean
 }) {
     const t = useTranslations('setup.navigation')
@@ -52,10 +56,20 @@ export function ShellTopBar({
             <div className={twMerge('absolute left-1/2 -translate-x-1/2', fade, !progress && 'opacity-0')}>
                 {progress && <ProgressDots index={progress.index} total={progress.total} reduced={reduced} />}
             </div>
-            <div
-                className={twMerge('flex min-w-10 justify-end', fade, !showLanguage && 'pointer-events-none opacity-0')}
-            >
-                {showLanguage && <SetupLanguageSwitcher />}
+            <div className="flex items-center gap-2">
+                {/* with a close, a step without the language leaves no gap before it */}
+                {(showLanguage || !close) && (
+                    <div
+                        className={twMerge(
+                            'flex min-w-10 justify-end',
+                            fade,
+                            !showLanguage && 'pointer-events-none opacity-0'
+                        )}
+                    >
+                        {showLanguage && <SetupLanguageSwitcher />}
+                    </div>
+                )}
+                {close}
             </div>
         </div>
     )

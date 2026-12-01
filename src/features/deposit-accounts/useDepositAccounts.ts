@@ -464,7 +464,7 @@ function hasAccountStillWaiting(accounts: DepositAccount[] | undefined, polls: R
  * wins, and only then does arrival order decide, so the worst case is
  * arbitrary rather than wrong.
  */
-function preferred(current: DepositAccountView | undefined, next: DepositAccountView): DepositAccountView {
+export function preferred(current: DepositAccountView | undefined, next: DepositAccountView): DepositAccountView {
     if (!current) return next
     if (next.isPrimary !== current.isPrimary) return next.isPrimary ? next : current
     const retiring = (account: DepositAccountView) => account.status === 'retiring'

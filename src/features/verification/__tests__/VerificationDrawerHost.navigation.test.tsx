@@ -15,12 +15,25 @@ let mockDrawer = 'crypto'
 let mockIdCheck: 'start' | 'resume' | 'wait' | null = null
 const mockOpenIdCheck = jest.fn()
 
+// the cap-nudge flow reads the limits and the user; it plays no part here
+jest.mock('@/features/limits/useCapNudge', () => ({
+    useCapNudge: () => ({
+        nudge: undefined,
+        showsCta: false,
+        isStarting: false,
+        error: null,
+        start: jest.fn(),
+        sdk: null,
+    }),
+}))
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('../useIdCheckGate', () => ({
     useIdCheckGate: () => ({ gate: mockIdCheck, open: mockOpenIdCheck, modals: null }),
 }))
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
+// the Accounts drawer mounts "Providers and limits", which reads the limits
+jest.mock('@/hooks/useLimits', () => ({ useLimits: () => ({ limits: null }) }))
 jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: {}, nextActions: [] }) }))
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({ isTerminalFailure: false, identity: {} }),
@@ -40,6 +53,7 @@ jest.mock('../verificationDrawerParams', () => ({
     ...jest.requireActual('../verificationDrawerParams'),
     useVerificationDrawer: () => ({ drawer: mockDrawer, subject: 'bank', open: jest.fn(), close: mockClose }),
 }))
+jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: null }) }))
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 // the closed-row drawer reads half the app and plays no part here

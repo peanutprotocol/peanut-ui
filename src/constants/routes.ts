@@ -39,7 +39,6 @@ export const DEDICATED_ROUTES = [
     'sdk',
     'qr-pay',
     'badges',
-    'limits',
     'recover-funds',
     'card-recovery',
     'recover-wallet',

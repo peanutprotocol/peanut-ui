@@ -298,7 +298,7 @@ describe('ActivationCTAs — an ID check that ended on a final decision', () => 
     it('replaces the checklist with the one card: the documents were not accepted', () => {
         render(<ActivationCTAs onboarding={FAILED} />)
         expect(screen.getByText('The documents were not accepted')).toBeInTheDocument()
-        expect(screen.getByText('The ID check cannot continue.')).toBeInTheDocument()
+        expect(screen.getByText('If you think this is a mistake, message support.')).toBeInTheDocument()
         expect(screen.queryByText('getting-started-checklist')).not.toBeInTheDocument()
     })
 
@@ -310,6 +310,24 @@ describe('ActivationCTAs — an ID check that ended on a final decision', () => 
             expect.stringMatching(/^Hi! My ID check didn’t go through[\s\S]*reason: identity_rejected/)
         )
         expect(mockInitiateKyc).not.toHaveBeenCalled()
+    })
+
+    it('a duplicate filed under regulations too says the duplicate message, as every screen does', () => {
+        mockRejectLabels = ['DUPLICATE', 'REGULATIONS_VIOLATIONS']
+        mockIdentityReason = { code: 'duplicate_account', userMessage: 'On another account.' }
+        render(<ActivationCTAs onboarding={FAILED} />)
+        expect(screen.getByText('Duplicate account')).toBeInTheDocument()
+        expect(screen.queryByText('The documents were not accepted')).toBeNull()
+        expect(
+            screen.getByText(
+                'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            )
+        ).toBeInTheDocument()
+        expect(screen.queryByText('If you think this is a mistake, message support.')).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockOpenSupport).toHaveBeenCalledWith(
+            expect.stringMatching(/documents are already on another Peanut account[\s\S]*reason: duplicate_account/)
+        )
     })
 
     it('a duplicate prefills that case for support', () => {
@@ -324,7 +342,7 @@ describe('ActivationCTAs — an ID check that ended on a final decision', () => 
     it('a cause only support can review is not named', () => {
         mockRejectLabels = ['FORGERY']
         render(<ActivationCTAs onboarding={FAILED} />)
-        expect(screen.getByText('The ID check cannot continue.')).toBeInTheDocument()
+        expect(screen.getByText('If you think this is a mistake, message support.')).toBeInTheDocument()
         expect(screen.queryByText(/forg|altered/i)).toBeNull()
     })
 

@@ -89,10 +89,68 @@ export interface State {
     identity?: Identity
     /** the Pix routes are paused for everyone: a provider's outage, not the Brazil pause */
     pixPaused?: boolean
+    /** an Avenia sub-account from an earlier Pix send; a resident of Brazil with BRL on has one anyway */
+    aveniaAccount?: boolean
+    /** at Manteca's monthly limit: the Manteca rail asks for proof of income (the cap nudge) */
+    mantecaAtLimit?: boolean
+}
+
+/** Manteca's ask at its monthly limit: a source-of-funds document, on the user's Manteca rail. */
+const RAISE_MANTECA_LIMIT = {
+    key: 'sumsub:source_of_funds',
+    kind: 'sumsub',
+    purpose: 'raise-manteca-limit',
+    levelKey: 'source_of_funds',
+}
+const MANTECA_RAIL_AT_LIMIT = {
+    id: 'manteca.bank_transfer_ar',
+    provider: 'manteca',
+    method: 'BANK_TRANSFER_AR',
+    channel: 'bank',
+    country: 'AR',
+    currency: 'ARS',
+    status: 'enabled',
+    hintActions: [RAISE_MANTECA_LIMIT.key],
+}
+
+/** What `GET /users/limits` reads for each provider the user holds an account with. Invented amounts. */
+const BRIDGE_LIMITS = { onRampPerTransaction: '100000', offRampPerTransaction: '100000', asset: 'USD' }
+const MANTECA_ARS_LIMIT = {
+    exchangeCountry: 'ARG',
+    type: 'EXCHANGE',
+    asset: 'ARS',
+    yearlyLimit: '30000000',
+    availableYearlyLimit: '27500000',
+    monthlyLimit: '2500000',
+    availableMonthlyLimit: '1840000',
+}
+const AVENIA_ROOM = {
+    currency: 'BRL',
+    deposit: { brlLeft: '98500.00', usdLeft: '18100.00', blocked: false },
+    payout: { brlLeft: '104200.00', usdLeft: '19150.00', blocked: false },
+}
+
+/** A final rejection because the ID is on another Peanut account; Sumsub files most of them under its umbrella label too. */
+export const DUPLICATE_IDENTITY = {
+    status: 'failed',
+    canRetry: false,
+    rejectType: 'FINAL',
+    rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+    reason: { code: 'duplicate_account' },
+    // the API sends a line with every failed identity; the status drawer keys its Reason row on it
+    actionMessage: 'Your documents are already on another Peanut account.',
 }
 
 /** The ID check as the mock's cases have it; a retake comes after approved documents. */
-type Identity = 'verified' | 'not_started' | 'part_way' | 'processing' | 'processing_late' | 'retake' | 'failed'
+type Identity =
+    | 'verified'
+    | 'not_started'
+    | 'part_way'
+    | 'processing'
+    | 'processing_late'
+    | 'retake'
+    | 'failed'
+    | 'duplicate'
 const IDENTITY: Record<Identity, Record<string, unknown>> = {
     verified: { status: 'verified' },
     not_started: { status: 'not_started' },
@@ -101,6 +159,7 @@ const IDENTITY: Record<Identity, Record<string, unknown>> = {
     processing_late: { status: 'processing', reviewPending: true, submittedAt: LONG_AGO },
     retake: { status: 'action_required', rejectLabels: ['SELFIE_MISMATCH'], rejectType: 'RETRY' },
     failed: { status: 'failed', canRetry: false },
+    duplicate: DUPLICATE_IDENTITY,
 }
 
 /** The mock's three people. Invented: no name, address or document here is real. */
@@ -155,6 +214,7 @@ export function responses(state: State): Record<string, unknown> {
             identityVerification: IDENTITY[identity],
             capabilities: {
                 routes: pixRoutes(residence, verified, state.pixPaused),
+                ...(state.mantecaAtLimit && { rails: [MANTECA_RAIL_AT_LIMIT], nextActions: [RAISE_MANTECA_LIMIT] }),
                 features: {
                     qr: state.qr ?? (verified ? ON : VERIFY),
                     local: {
@@ -170,6 +230,16 @@ export function responses(state: State): Record<string, unknown> {
             },
         },
         'GET /users/deposit-accounts': { depositAccounts: state.held ?? [], claimable: [], accountLimit: 2 },
+        // a provider shows limits only where the user holds an account
+        'GET /users/limits': {
+            bridge: Object.values(bank).some((entry) => entry.state === 'on') ? BRIDGE_LIMITS : null,
+            manteca:
+                ars.state === 'on'
+                    ? [state.mantecaAtLimit ? { ...MANTECA_ARS_LIMIT, availableMonthlyLimit: '0' } : MANTECA_ARS_LIMIT]
+                    : null,
+            avenia: state.aveniaAccount || brl.state === 'on' ? AVENIA_ROOM : null,
+            unavailable: [],
+        },
         // the documents' details exist once they were sent and approved
         'GET /users/kyc/details': {
             name: { first: person.first, last: person.last },
@@ -192,6 +262,15 @@ const fixture = (drawer: string, about: string, state: State, subject?: string):
     responses: responses(state),
     completeResponses: ['GET /users/kyc/details'],
     capture: { expectSelector: '[role="dialog"][data-state="open"]' },
+})
+
+/** The "Providers and limits" drawer, opened from the Accounts drawer. */
+const providers = (about: string, state: State): Fixture => ({
+    ...fixture('accounts', about, state),
+    capture: {
+        actions: [{ clickSelector: '[data-testid="verification-providers-link"]' }],
+        expectSelector: '[data-testid="verification-providers-drawer"]',
+    },
 })
 
 const screen = (about: string, state: State): Fixture => ({
@@ -272,6 +351,11 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'Mock "Documents not accepted": nothing can be set up; support is the one step.',
         { residence: 'DE', identity: 'failed' }
     ),
+    'verification-accounts-documents-refused-duplicate': fixture(
+        'accounts',
+        'The ID is on another Peanut account: the duplicate message every screen shows, and support.',
+        { residence: 'DE', identity: 'duplicate' }
+    ),
     'verification-account-getting-ready': fixture(
         'account',
         'One account, waiting, on an API without inReview: "Our provider is setting this up."',
@@ -301,6 +385,16 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'Mock "A provider said no", the USD drawer: other ways to add money and Contact support.',
         { residence: 'DE', bank: { USD: REFUSED, EUR: REFUSED } },
         'USD'
+    ),
+    'verification-qr-brazil': fixture(
+        'qr',
+        'QR payments for a resident of Brazil: the Limits section, BRL left this month for Pix in and out.',
+        { residence: 'BR', local: ON }
+    ),
+    'verification-qr-argentina': fixture(
+        'qr',
+        'QR payments for a resident of Argentina: the Limits section, ARS left this month for everything at once.',
+        { residence: 'AR', local: ON }
     ),
     'verification-qr': fixture('qr', 'Mock "Approved, QR only": QR payments Available.', {
         residence: 'AR',
@@ -361,6 +455,45 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'accounts',
         'The provider approved USD and no standing account exists yet: USD reads Available with Set up, and the Accounts pill reads Available.',
         { residence: 'DE', bank: { USD: ON } }
+    ),
+    'verification-providers-bridge': providers(
+        'Providers and limits for a user with Bridge accounts only: no total limit is known for Bridge, so no box.',
+        { residence: 'DE', bank: { USD: ON, EUR: ON }, held: [usdAccount, eurAccount] }
+    ),
+    'verification-providers-brazil': providers(
+        'Providers and limits for a resident of Brazil: BRL left this month under Avenia, for Pix in and out.',
+        { residence: 'BR', local: ON }
+    ),
+    'verification-providers-argentina': providers(
+        'Providers and limits for a resident of Argentina: ARS left this month under Manteca, for everything at once.',
+        { residence: 'AR', local: ON }
+    ),
+    'verification-providers-manteca-at-limit': {
+        ...providers(
+            'At Manteca\'s monthly limit: Manteca\'s info drawer offers "Verify income", as the old limits page did.',
+            {
+                residence: 'AR',
+                local: ON,
+                mantecaAtLimit: true,
+            }
+        ),
+        capture: {
+            actions: [
+                { clickSelector: '[data-testid="verification-providers-link"]' },
+                { clickSelector: '[data-testid="verification-providers-drawer"] [data-provider="manteca-ar"]' },
+            ],
+            expectSelector: '[data-testid="cap-nudge-verify"]',
+        },
+    },
+    'verification-providers-all': providers(
+        'Providers and limits with Bridge accounts, the ARS transfer and an earlier Pix send: Manteca and Avenia each show their box.',
+        {
+            residence: 'AR',
+            local: ON,
+            bank: { USD: ON, EUR: ON, GBP: ON, MXN: ON },
+            held: [usdAccount, eurAccount],
+            aveniaAccount: true,
+        }
     ),
     'verification-crypto': fixture('crypto', 'Crypto: always Available, no ID check and no approval.', {
         residence: 'DE',
@@ -430,6 +563,41 @@ export const VERIFICATION_HUB_FIXTURES: Record<string, Fixture> = {
             capture: { expectSelector: '[data-testid="other-ways"]' },
         }
     })(),
+}
+
+/** Questions answered, left at the ID photo (smoke test of 30 Nov, TASK-25133). */
+const questionsAnswered: Fixture = {
+    ...screen('Questions answered, left at the ID photo: two steps done, the photo next, Continue.', {
+        residence: 'DE',
+        identity: 'not_started',
+    }),
+    responses: {
+        ...responses({ residence: 'DE', identity: 'not_started' }),
+        'GET /users/kyc/plan': {
+            available: true,
+            activeAttemptId: 'fixture-verification-attempt',
+            flow: 'verify-once',
+            needs: [],
+        },
+        // nothing sent yet, so the tap resumes /verify at the ID photo
+        'GET /users/kyc/profile': {
+            identity: {
+                verificationId: 'fixture-verification-identity',
+                applicantId: null,
+                canonicalStatus: 'NOT_STARTED',
+                status: 'pending',
+            },
+            attempts: [],
+        },
+        'GET /users/kyc/questions': {
+            available: true,
+            attemptId: 'fixture-verification-attempt',
+            residence: 'DE',
+            steps: [{ id: 'birth', features: ['base'], fields: [], answered: true }],
+            firstUnanswered: null,
+            progress: { done: 1, total: 1 },
+        },
+    },
 }
 
 /** The Verification screen in each of the mock's 16 cases, named `verification-<case>`. */
@@ -504,6 +672,12 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
         residence: 'DE',
         identity: 'part_way',
     }),
+    'verification-questions-answered': questionsAnswered,
+    'verification-questions-read-failed': {
+        ...questionsAnswered,
+        about: 'The questions read fails: the four steps with none marked, and the button the identity gives.',
+        fails: ['GET /users/kyc/questions'],
+    },
     'verification-documents-in-review': screen('Mock "Documents in review": the review notice; nothing set up yet.', {
         residence: 'DE',
         identity: 'processing',
@@ -530,5 +704,9 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
             residence: 'DE',
             identity: 'failed',
         }
+    ),
+    'verification-documents-refused-duplicate': screen(
+        'The ID is on another Peanut account: the notice says the duplicate message every screen shows, with Contact support.',
+        { residence: 'DE', identity: 'duplicate' }
     ),
 }

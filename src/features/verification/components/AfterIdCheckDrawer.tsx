@@ -11,16 +11,16 @@ import { waitIsLate } from '../waitIsLate'
 
 /**
  * What a user taps before the ID check (spec 5.2): it opens after the check. After a final refusal
- * of the documents nothing opens, and support is the one step. Its one button starts the ID check, or
- * continues one left part way or sent back for a retake or a fix; while the sent check is in review it
- * says so (TASK-25514); a week after the documents were sent it says the review is late and links to support,
- * as the account drawers do.
+ * of the documents nothing opens, `refusedLine` says why, and support is the one step. Its one button
+ * starts the ID check, or continues one left part way or sent back for a retake or a fix; while the sent
+ * check is in review it says so (TASK-25514); a week after the documents were sent it says the review is
+ * late and links to support, as the account drawers do.
  */
 export function AfterIdCheckDrawer({
     open,
     onClose,
     title,
-    documentsRefused,
+    refusedLine,
     onContactSupport,
     idCheck,
     onIdCheck,
@@ -29,7 +29,8 @@ export function AfterIdCheckDrawer({
     open: boolean
     onClose: () => void
     title: string
-    documentsRefused: boolean
+    /** set after a final refusal of the documents */
+    refusedLine?: string
     onContactSupport: () => void
     /** where the ID check stands; null keeps "Got it" alone */
     idCheck: IdCheckGate | null
@@ -41,14 +42,14 @@ export function AfterIdCheckDrawer({
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
-    const late = !documentsRefused && idCheck === 'wait' && waitIsLate(submittedAt)
-    const description = documentsRefused
-        ? t('afterIdRefused')
-        : late
-          ? `${tRoot('home.gettingStarted.documentsInReview')}. ${tRoot('verification.late.body')}`
-          : idCheck === 'wait'
-            ? tRoot('verification.screen.inReview')
-            : t('afterIdCheck')
+    const late = !refusedLine && idCheck === 'wait' && waitIsLate(submittedAt)
+    const description =
+        refusedLine ??
+        (late
+            ? `${tRoot('home.gettingStarted.documentsInReview')}. ${tRoot('verification.late.body')}`
+            : idCheck === 'wait'
+              ? tRoot('verification.screen.inReview')
+              : t('afterIdCheck'))
     const idCheckLabel =
         idCheck === 'start'
             ? tRoot('home.gettingStarted.verifyIdentity')
@@ -65,7 +66,7 @@ export function AfterIdCheckDrawer({
                     <IconBubble icon="user-id" color="yellow" />
                     <TitleBlock align="center" title={title} description={description} />
                     {late && <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>}
-                    {documentsRefused ? (
+                    {refusedLine ? (
                         <Button variant="primary" className="w-full" onClick={onContactSupport}>
                             {tCommon('contactSupport')}
                         </Button>

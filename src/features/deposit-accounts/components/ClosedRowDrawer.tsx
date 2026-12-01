@@ -67,7 +67,6 @@ export function ClosedRowDrawer({
     const tAccounts = useTranslations('profile.unlockPayments')
     const tKyc = useTranslations('kyc')
     const tIdentity = useTranslations('identity')
-    const tActivation = useTranslations('home.activation')
     const { openSupportWithMessage } = useModalsContext()
     const restrictions = useResidenceRestrictions()
     const { capabilities } = useCapabilities()
@@ -247,7 +246,7 @@ export function ClosedRowDrawer({
                 })
                 const support = rejection.support
                 return {
-                    title: tActivation('verificationIssue.title'),
+                    title: tRoot((rejection.titleKey ?? 'home.activation.verificationIssue.title') as never),
                     body: tRoot(rejection.descriptionKey as never),
                     cta: {
                         label: tCommon('contactSupport'),

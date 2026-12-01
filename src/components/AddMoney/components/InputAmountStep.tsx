@@ -137,9 +137,7 @@ const InputAmountStep = ({
                 )}
 
                 {/* limits warning/error card */}
-                {limitsCardProps && (
-                    <LimitsWarningCard {...limitsCardProps} flowType="onramp" currency={limitsCurrency} />
-                )}
+                {limitsCardProps && <LimitsWarningCard {...limitsCardProps} />}
 
                 {!rateUnavailable && details}
 

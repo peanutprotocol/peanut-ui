@@ -1,7 +1,6 @@
 'use client'
 
 import { Button } from '@/components/0_Bruddle/Button'
-import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useTranslations } from 'next-intl'
 import type { AccountHolders } from '../accountsDrawerModel'
@@ -45,9 +44,6 @@ export function AccountLimitDrawer({
                     <Button variant="primary" className="w-full" onClick={onContactSupport}>
                         {tCommon('contactSupport')}
                     </Button>
-                    <div className="mt-2 flex justify-center">
-                        <LinkButton onClick={onClose}>{tCommon('close')}</LinkButton>
-                    </div>
                 </div>
             </DrawerContent>
         </Drawer>

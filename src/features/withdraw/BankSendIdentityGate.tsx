@@ -20,6 +20,8 @@ import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useSendFlowOrigin } from '@/hooks/useSendFlowOrigin'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { isIdentityVerified } from '@/utils/verification'
 
 // Six sequential reads with a capped backoff. A websocket approval can arrive
@@ -35,12 +37,15 @@ export function BankSendIdentityGate({ children }: { children: ReactNode }) {
 function IdentityGate({ children }: { children: ReactNode }) {
     const tNav = useTranslations('navigation')
     const tCommon = useTranslations('common')
+    const tRoot = useTranslations()
     const onBack = useSafeBack('/send', { replace: true })
     const control = useKycControl('kyc-status', 'kyc_status')
     const { user, logoutUser, fetchUser } = useAuth()
     const { setIsSupportModalOpen } = useModalsContext()
     const { identity, status, isRegionRestricted, isTerminalFailure, isEmailCollision, needsDocumentRestart } =
         useIdentityVerification()
+    // a final decision reads the one rule: a duplicate is titled and explained as on every other screen
+    const refusal = useIdentityRefusal()
     const { identityVerified: isVerified } = useVerification()
     // No destination has been chosen yet: start the same identity check as
     // Home. Country/provider enrollment remains with the destination's gate.
@@ -128,7 +133,17 @@ function IdentityGate({ children }: { children: ReactNode }) {
                         onRetry={onVerify}
                         isLoading={flow.isLoading}
                         isTerminal={isTerminalFailure}
-                        onContactSupport={onContactSupport}
+                        onContactSupport={isTerminalFailure ? refusal.contactSupport : onContactSupport}
+                        terminalMessage={
+                            isTerminalFailure
+                                ? tRoot(refusalLineKey(refusal.rejection, 'kyc.terminalDescription') as never)
+                                : undefined
+                        }
+                        statusText={
+                            isTerminalFailure && refusal.rejection.titleKey
+                                ? tRoot(refusal.rejection.titleKey as never)
+                                : undefined
+                        }
                     />
                 ) : (
                     <KycActionRequired

@@ -34,7 +34,6 @@ const NOINDEX_ROUTE_PREFIXES = Object.freeze([
     '/add-money',
     '/withdraw',
     '/badges',
-    '/limits',
     '/notifications',
     '/recover-funds',
     '/card-recovery',

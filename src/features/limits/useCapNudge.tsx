@@ -1,10 +1,8 @@
 'use client'
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { Button } from '@/components/0_Bruddle/Button'
-import Card from '@/components/Global/Card'
 import { SumsubKycWrapper } from '@/components/Kyc/SumsubKycWrapper'
 import { KycControlFlowProvider } from '@/features/paperwork-verification/analytics'
 import { startKycAction } from '@/app/actions/sumsub'
@@ -14,7 +12,6 @@ import { useLimits } from '@/hooks/useLimits'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
 import { getUserPreferences, updateUserPreferences } from '@/utils/general.utils'
 import { selectMantecaCapNudge } from '@/utils/capability-gate'
-import { CapNudgeCtaContext } from '../cap-nudge-cta-context'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 
 /**
@@ -42,10 +39,9 @@ const CAP_NUDGE_SUBMITTED_TTL_MS = 10 * 60 * 1000
 const REARM_INTERVAL_MS = 20_000
 
 /**
- * The Manteca cap-nudge — the surface for "you hit your monthly cap, verify your
- * income to raise it". Lives on the limits page, next to the (different)
- * {@link IncreaseLimitsButton} flow, so a capped user is never interrupted
- * mid-payment to be sold a limit raise.
+ * The Manteca cap-nudge flow: "you hit your monthly limit, verify your income to raise it". It reads the
+ * nudge from the Manteca rail, starts the source-of-funds action, and holds the Sumsub SDK (`sdk`, rendered
+ * once by the caller where no drawer covers it).
  *
  * Two states, both non-blocking — the rail stays usable under the cap:
  *   - `raise`        — a fresh cap block: description + a CTA that mints a
@@ -53,20 +49,20 @@ const REARM_INTERVAL_MS = 20_000
  *   - `under-review` — the document is already in. Sumsub accepting it does NOT
  *                      raise the Manteca cap (still a manual support step), so
  *                      this state neither re-asks for the document nor claims
- *                      the limit changed. It renders as copy with no control.
+ *                      the limit changed.
  *
  * Deliberately tiny, for the same reason the card's PoA self-heal is: the
  * multi-phase KYC machinery is bank-onboarding shaped and completes on rail
  * semantics this lifecycle never reaches. Here we need only mint → open →
  * arm the poller → let the backend take over.
  */
-export default function CapNudgeCard() {
-    const t = useTranslations('limits.capNudge')
+export function useCapNudge() {
     const tKyc = useTranslations('kyc')
     const router = useRouter()
     const { rails, nextActions } = useCapabilities()
     const { user, fetchUser } = useAuth()
-    const { refetch: refetchLimits } = useLimits()
+    // only to read them again after a submit: the drawers that show the limits fetch them while open
+    const { refetch: refetchLimits } = useLimits({ enabled: false })
 
     const [token, setToken] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
@@ -117,12 +113,6 @@ export default function CapNudgeCard() {
     const recentlySubmitted = expiresAt !== null && now < expiresAt
     const showsCta = !!nudge && nudge.state === 'raise' && !recentlySubmitted
 
-    const reportCta = useContext(CapNudgeCtaContext)
-    useLayoutEffect(() => {
-        reportCta(showsCta)
-        return () => reportCta(false)
-    }, [reportCta, showsCta])
-
     // Once the backend's own state takes over, drop the local flag: the marker
     // it wrote outlives this device, and leaving ours behind would suppress a
     // later, genuinely new cap block.
@@ -142,31 +132,36 @@ export default function CapNudgeCard() {
         return () => clearInterval(id)
     }, [recentlySubmitted, nudge?.state])
 
-    const start = useCallback(async () => {
-        if (!actionKey || startingRef.current) return
-        startingRef.current = true
-        setIsStarting(true)
-        setError(null)
-        const returnTo = currentReverificationDestination()
-        try {
-            const response = await startKycAction(actionKey)
-            if (owner.current !== userId) return
-            if (response.code === 'feature_reverification_required' && response.entry) {
-                router.push(featureReverificationPath(response.entry, returnTo))
-                return
+    const start = useCallback(
+        async (beforeOpen?: () => unknown) => {
+            if (!actionKey || startingRef.current) return
+            startingRef.current = true
+            setIsStarting(true)
+            setError(null)
+            const returnTo = currentReverificationDestination()
+            try {
+                const response = await startKycAction(actionKey)
+                if (owner.current !== userId) return
+                if (response.code === 'feature_reverification_required' && response.entry) {
+                    router.push(featureReverificationPath(response.entry, returnTo))
+                    return
+                }
+                if (response.error || !response.data?.token) {
+                    // Inline, not silent: a dead primary CTA on a limits screen reads
+                    // as "the raise isn't available to me".
+                    setError(response.error ?? tKyc('errorStartDocVerification'))
+                    return
+                }
+                // the caller may first close what would cover the SDK (the verification drawers)
+                await beforeOpen?.()
+                setToken(response.data.token)
+            } finally {
+                startingRef.current = false
+                setIsStarting(false)
             }
-            if (response.error || !response.data?.token) {
-                // Inline, not silent: a dead primary CTA on a limits screen reads
-                // as "the raise isn't available to me".
-                setError(response.error ?? tKyc('errorStartDocVerification'))
-                return
-            }
-            setToken(response.data.token)
-        } finally {
-            startingRef.current = false
-            setIsStarting(false)
-        }
-    }, [actionKey, tKyc, router, userId])
+        },
+        [actionKey, tKyc, router, userId]
+    )
 
     const refreshToken = useCallback(async (): Promise<string> => {
         if (!actionKey) throw new Error('No cap-nudge action to refresh')
@@ -201,41 +196,20 @@ export default function CapNudgeCard() {
         void refetchLimits()
     }, [fetchUser, refetchLimits])
 
-    if (!nudge) return null
-
-    if (!showsCta) {
-        return (
-            <Card position="solo" className="p-4">
-                <p className="text-body-s text-foreground-secondary">{t('underReview')}</p>
-            </Card>
-        )
-    }
-
-    return (
-        <>
-            <Card position="solo" className="space-y-3 p-4">
-                <p className="text-body-s text-foreground-secondary">{t('description')}</p>
-                <Button
-                    className="w-full"
-                    shadowSize="4"
-                    onClick={() => void start()}
-                    loading={isStarting}
-                    disabled={isStarting}
-                >
-                    {t('cta')}
-                </Button>
-                {error && <p className="text-center text-body-xs text-foreground-error">{error}</p>}
-            </Card>
-
-            <KycControlFlowProvider value="kyc_provider_request">
-                <SumsubKycWrapper
-                    visible={token !== null}
-                    accessToken={token}
-                    onClose={onClose}
-                    onComplete={onSubmit}
-                    onRefreshToken={refreshToken}
-                />
-            </KycControlFlowProvider>
-        </>
+    const sdk = (
+        <KycControlFlowProvider value="kyc_provider_request">
+            <SumsubKycWrapper
+                visible={token !== null}
+                accessToken={token}
+                onClose={onClose}
+                onComplete={onSubmit}
+                onRefreshToken={refreshToken}
+            />
+        </KycControlFlowProvider>
     )
+
+    // a failed start's message belongs to that visit: the host outlives the drawers
+    const clearError = useCallback(() => setError(null), [])
+
+    return { nudge, showsCta, isStarting, error, start, clearError, sdk }
 }

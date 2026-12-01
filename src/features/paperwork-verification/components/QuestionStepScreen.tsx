@@ -28,13 +28,16 @@ import { isE164 } from '../callingCodes'
 import { useAnswerForm, type AnswerFormError, type SaveOutcome } from '../useAnswerForm'
 import {
     addressLineTooShort,
+    leavingKeepsAnswers,
     looksLikeItin,
     questionPages,
     stepComplete,
     whyKeyOf,
 } from '../paperworkVerification.utils'
 import { isZeroTaxId, taxIdOutcome, taxIdVerdict, useTaxIdChecker } from '../taxIdChecks'
+import type { ExitForNow } from '../exitForNow.types'
 import { isSentenceField, QuestionFields } from './QuestionFields'
+import { ExitButton } from './ExitButton'
 import { VerifyFooter, VerifyQuestionLayout } from './VerifyLayout'
 import { WhyWeAskSheet } from './WhyWeAskSheet'
 
@@ -58,16 +61,21 @@ const FORM_ERROR_KEYS: Record<AnswerFormError, string> = {
 export const phonePartner = (steps: PaperworkVerificationStep[]): 'card' | 'local' =>
     steps.find((s) => s.id === 'phone')?.features.includes('card') ? 'card' : 'local'
 
-function useStepHeading(step: PaperworkVerificationStep) {
+function useStepHeading(
+    step: PaperworkVerificationStep
+): { title: string; description?: string; namesTaxId?: boolean } | null {
     const t = useTranslations('kyc.paperworkVerification')
     if (step.fields.some(isSentenceField)) return null
     if (step.id === 'phone')
         return { title: t('titles.phone'), description: t(`descriptions.phone.${phonePartner([step])}`) }
     if (step.id === 'tax') {
-        const ssn = step.fields.find((f) => f.kind === 'taxId')?.format === 'ssn'
+        const format = step.fields.find((f) => f.kind === 'taxId')?.format
+        const kind = format === 'ssn' || format === 'cpf' ? format : 'other'
         return {
-            title: t(ssn ? 'tax.title.ssn' : 'tax.title.other'),
-            description: t(ssn ? 'tax.description.ssn' : 'tax.description.other'),
+            title: t(`tax.title.${kind}`),
+            // "What's your CPF?" says it all: no line under it and no label repeating it (Aleks, smoke test 30 Nov)
+            description: kind === 'cpf' ? undefined : t(`tax.description.${kind}`),
+            namesTaxId: kind === 'cpf',
         }
     }
     // after a name mismatch the step asks the name too; an irregular CPF asks only the CPF
@@ -158,6 +166,7 @@ export function QuestionStepScreen({
     description,
     continueLabel,
     onBack,
+    onExit,
     onSaved,
     onSubmitted,
     returned,
@@ -176,6 +185,8 @@ export function QuestionStepScreen({
     description?: ReactNode
     continueLabel?: string
     onBack?: () => void
+    /** The top-right close: leaves the flow from this screen after "Exit for now?". */
+    onExit?: ExitForNow
     onSaved?: (next: PaperworkVerificationStepId | null, values: Record<string, string>) => void
     /** Continue hands the answers over and moves on; the caller saves them behind the next screen. */
     onSubmitted?: (values: Record<string, string>, secondsOnStep: number) => void | Promise<void>
@@ -410,6 +421,10 @@ export function QuestionStepScreen({
               onChangeResidence()
           }
         : undefined
+    // as Back: a save on its way finishes first, or its answer would land on a flow the user has left
+    const exit: ExitForNow | undefined = onExit
+        ? (cancelled, warned) => (submitting.current ? undefined : onExit(cancelled, warned))
+        : undefined
 
     return (
         <PaperworkVerificationTrackingProvider value={tracking}>
@@ -417,6 +432,14 @@ export function QuestionStepScreen({
                 <VerifyQuestionLayout
                     progress={pageProgress}
                     onBack={back}
+                    close={
+                        exit && (
+                            <ExitButton
+                                onExit={exit}
+                                progressSaved={leavingKeepsAnswers(fields, form.values, !!returned)}
+                            />
+                        )
+                    }
                     footer={
                         <VerifyFooter
                             actions={
@@ -480,6 +503,7 @@ export function QuestionStepScreen({
                             sentenceSize={compact ? 's' : 'm'}
                             sentencesAsHeading={!titled}
                             phonePartner={phonePartner(steps)}
+                            taxIdInTitle={heading?.namesTaxId}
                             sections={steps.map((s) => ({ id: s.id, keys: s.fields.map((f) => f.key) }))}
                         />
                         {/* Return on the last typed field submits, as the CTA does. */}

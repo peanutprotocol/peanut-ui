@@ -1,7 +1,6 @@
 'use client'
 
 import { Button } from '@/components/0_Bruddle/Button'
-import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useTranslations } from 'next-intl'
 import { DrawerStatusHeader } from './DrawerStatusHeader'
@@ -17,7 +16,6 @@ export function CryptoDrawer({
     onDeposit: () => void
 }) {
     const t = useTranslations('verification.drawers')
-    const tCommon = useTranslations('common')
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent className="py-4">
@@ -27,9 +25,6 @@ export function CryptoDrawer({
                     <Button variant="primary" className="w-full" onClick={onDeposit}>
                         {t('depositCrypto')}
                     </Button>
-                    <div className="mt-2 flex justify-center">
-                        <LinkButton onClick={onClose}>{tCommon('close')}</LinkButton>
-                    </div>
                 </div>
             </DrawerContent>
         </Drawer>

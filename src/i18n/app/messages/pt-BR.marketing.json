@@ -41,19 +41,6 @@
         "next": "Avançar",
         "notFound": "Não encontrado",
         "countryNotFound": "País não encontrado",
-        "regions": {
-            "europe": "Europa",
-            "north-america": "América do Norte",
-            "latam": "América Latina",
-            "rest-of-the-world": "Resto do mundo",
-            "argentina": "Argentina",
-            "brazil": "Brasil",
-            "mexico": "México",
-            "descriptions": {
-                "argentina": "Só pagamentos com QR do Mercado Pago",
-                "brazil": "Só pagamentos Pix por QR ou chave"
-            }
-        },
         "tryDifferentCountry": "Tente outro país.",
         "status": {
             "completed": "Concluído",

@@ -20,6 +20,11 @@ jest.mock('@/context/authContext', () => ({
     }),
 }))
 jest.mock('@/hooks/useWebSocket', () => ({ useWebSocket: jest.fn() }))
+// the verification rows read the deposit accounts through react-query, which this file stubs
+const mockNoVerificationRows: unknown[] = []
+jest.mock('@/features/home/useVerificationActivityRows', () => ({
+    useVerificationActivityRows: () => mockNoVerificationRows,
+}))
 jest.mock('@/hooks/useInfiniteScroll', () => ({ useInfiniteScroll: () => ({ loaderRef: { current: null } }) }))
 jest.mock('@/hooks/useTransactionDetailsDrawer', () => ({
     useTransactionDetailsDrawer: () => ({
