@@ -80,11 +80,19 @@ export function BridgeBankOnrampView() {
     } = useBridgeBankFlow()
     const bridgeProviderId = useBridgeProviderId()
     // Peanut's fee on this currency, from the same quote the API charges with;
-    // 0 everywhere but EUR, and on EUR while the fee is off
-    const { peanutFee } = useOnrampQuote({
+    // 0 everywhere but EUR, and on EUR while the fee is off. EUR waits for the
+    // quote: without it the fee line cannot show, and the transfer would carry
+    // a fee the user never saw.
+    const {
+        peanutFee,
+        isLoading: isFeeQuoteLoading,
+        isError: isFeeQuoteError,
+        refetch: refetchFeeQuote,
+    } = useOnrampQuote({
         accountType: currencyToAccountType(localCurrency),
         enabled: localCurrency !== 'USD',
     })
+    const feeQuotePending = localCurrency === 'EUR' && (isFeeQuoteLoading || isFeeQuoteError)
     // the destination's intent; a residence no bank onboards gets the bank-unavailable screen, which names no provider
     const kycProviderId =
         providerForRegionIntent(getBankRegionIntent(selectedCountry)) === 'bridge' ? bridgeProviderId : undefined
@@ -240,10 +248,15 @@ export function BridgeBankOnrampView() {
                             limitsValidation.isBlocking ||
                             // fail closed: without a rate the limit check can't run, so don't
                             // let an unchecked deposit through on a failed FX fetch
-                            (localCurrency !== 'USD' && (isRateLoading || isRateError))
+                            (localCurrency !== 'USD' && (isRateLoading || isRateError)) ||
+                            feeQuotePending
                         }
                         className="w-full"
-                        loading={isCreatingOnramp || (localCurrency !== 'USD' && isRateLoading)}
+                        loading={
+                            isCreatingOnramp ||
+                            (localCurrency !== 'USD' && isRateLoading) ||
+                            (localCurrency === 'EUR' && isFeeQuoteLoading)
+                        }
                     >
                         {tCommon('continue')}
                     </Button>
@@ -253,6 +266,9 @@ export function BridgeBankOnrampView() {
                         limitsBlocking: limitsValidation.isBlocking,
                     }) && <Callout priority="error">{error.errorMessage}</Callout>}
                     {localCurrency !== 'USD' && isRateError && <RateUnavailable onRetry={refetchRate} />}
+                    {localCurrency === 'EUR' && !isRateError && isFeeQuoteError && (
+                        <RateUnavailable onRetry={refetchFeeQuote} />
+                    )}
                 </PageStack.Center>
 
                 <OnrampConfirmationModal

@@ -18,6 +18,7 @@ interface UseOnrampQuoteReturn {
     grossRate: number
     isLoading: boolean
     isError: boolean
+    refetch: () => void
 }
 
 /**
@@ -28,7 +29,7 @@ interface UseOnrampQuoteReturn {
  * states it so the screen can show it as its own row.
  */
 export function useOnrampQuote({ accountType, enabled = true }: UseOnrampQuoteProps): UseOnrampQuoteReturn {
-    const { data, isFetching, isError } = useQuery<OnrampQuoteResponse | null>({
+    const { data, isFetching, isError, refetch } = useQuery<OnrampQuoteResponse | null>({
         queryKey: ['onrampQuote', accountType],
         queryFn: async () => {
             const { data, error } = await getOnrampQuote(accountType)
@@ -48,5 +49,6 @@ export function useOnrampQuote({ accountType, enabled = true }: UseOnrampQuotePr
         peanutFee: isError || !data ? 0 : Math.max(0, Number(data.peanutFee) || 0),
         isLoading: isFetching,
         isError,
+        refetch: () => void refetch(),
     }
 }
