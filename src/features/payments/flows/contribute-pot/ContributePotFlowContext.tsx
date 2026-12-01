@@ -151,10 +151,20 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
     // the amount rides in the URL, so a bank page or /verify opened to add money comes back to this pot
     // with it (TASK-25467). Never the message: it is free text. `usdAmount` stays in memory, so the
     // receipt keeps it after a finished contribution clears the URL.
-    const [{ amount: urlAmount }, setQuery] = useQueryStates({ amount: parseAsAmount })
+    // Add money carries the last suggestion out and back as `?suggested=` (the view's `urlState`): this
+    // provider remounts on return, and an amount that was only the suggestion must still read as one, so
+    // the field takes the fresh remainder instead of a stale figure. Read once; memory owns it after.
+    const [{ amount: urlAmount, suggested: urlSuggested }, setQuery] = useQueryStates({
+        amount: parseAsAmount,
+        suggested: parseAsAmount,
+    })
     const amount = urlAmount ?? ''
     const setAmount = useCallback((value: string) => void setQuery({ amount: value || null }), [setQuery])
-    const [lastSuggestedAmount, setLastSuggestedAmount] = useState<string>('')
+    const [lastSuggestedAmount, setLastSuggestedAmount] = useState<string>(() => urlSuggested ?? '')
+    // read, it leaves the URL: a refresh or a shared link must not take a later typed amount for the suggestion
+    useEffect(() => {
+        if (urlSuggested) void setQuery({ suggested: null })
+    }, [urlSuggested, setQuery])
     const [usdAmount, setUsdAmount] = useState<string>(amount)
 
     // attachment state
