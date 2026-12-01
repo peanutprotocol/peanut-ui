@@ -2380,7 +2380,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
         '01 Landing on the web without keep-web: the store buttons.'
     ),
 
-    'setup-redesign-username-default': setupRedesign('username', '02 Username: a checked suggestion, button off.', {
+    'setup-redesign-username-default': setupRedesign('username', '02 Username: a checked suggestion, button on.', {
         rejects: FREE_SUGGESTIONS,
     }),
     'setup-redesign-username-rolling': setupRedesign('username', '02 Username: the die is rolling.', {
