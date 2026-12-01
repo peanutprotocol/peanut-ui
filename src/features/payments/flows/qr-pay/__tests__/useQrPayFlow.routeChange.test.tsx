@@ -239,6 +239,7 @@ let mockEntry: Record<string, unknown> | undefined
 jest.mock('@/hooks/useHistoryEntry', () => ({ useHistoryEntry: () => ({ data: mockEntry }) }))
 
 import { resolveSpendStrategy, runCollateralSpendPreflight } from '@/hooks/wallet/spendPreflight'
+import { getStuckRuntimeSnapshot } from '@/features/stuck-detector/signalStore'
 import { LoadingStateContextProvider } from '@/context/loadingStates.context'
 import { QrPayPage } from '../QrPayPage'
 
@@ -526,6 +527,8 @@ describe('an Avenia payment waits on its review while the passkey is open', () =
         expect(surface().isLoading).toBe(true)
         expect(surface().loadingState).toBe('Approve transaction')
         expect(mockPixApi.readPayment).not.toHaveBeenCalled()
+        // the Peanut helper stays away while the passkey is open
+        expect(getStuckRuntimeSnapshot().isFlowBusy).toBe(true)
 
         await act(async () => {
             resolveSignature({ receipt: { status: 'success', transactionHash: `0x${'ab'.repeat(32)}`, logs: [] } })
