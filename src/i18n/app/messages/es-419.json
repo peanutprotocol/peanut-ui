@@ -69,7 +69,12 @@
         },
         "exchangeRate": "Tipo de cambio",
         "slideToProceed": "Desliza y continúa",
-        "userAvatarAlt": "Avatar de {username}"
+        "userAvatarAlt": "Avatar de {username}",
+        "pageNotFound": {
+            "title": "Mmm, no encontramos esta página.",
+            "body": "Si te enviamos aquí, <support>avísale a soporte</support> para que lo arreglemos.",
+            "home": "Ir al inicio"
+        }
     },
     "navigation": {
         "home": "Inicio",
@@ -4919,12 +4924,7 @@
         "passkeyBiometryRequired": "Usa Face ID o Touch ID para verificar la passkey e inténtalo de nuevo.",
         "passkeyVerificationIncomplete": "No se completó la verificación con passkey. Inténtalo de nuevo cuando quieras.",
         "passkeySettling": "La última solicitud de passkey todavía se está cerrando. Espera unos segundos e inténtalo de nuevo.",
-        "passkeyStillOpen": "La última solicitud de passkey sigue abierta en este teléfono. Cierra cualquier ventana de passkey e inténtalo de nuevo. Si sigue pasando, cierra y vuelve a abrir la app.",
-        "pageNotFound": {
-            "title": "Mmm, no encontramos esta página.",
-            "body": "Si te enviamos aquí, <support>avísale a soporte</support> para que lo arreglemos.",
-            "home": "Ir al inicio"
-        }
+        "passkeyStillOpen": "La última solicitud de passkey sigue abierta en este teléfono. Cierra cualquier ventana de passkey e inténtalo de nuevo. Si sigue pasando, cierra y vuelve a abrir la app."
     },
     "appLock": {
         "title": "¡Hola de nuevo!",

@@ -57,8 +57,8 @@ describe('global not-found page', () => {
             </NextIntlClientProvider>
         )
 
-        expect(screen.getByRole('heading', { name: ptBR.errors.pageNotFound.title })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: ptBR.common.pageNotFound.title })).toBeInTheDocument()
         expect(screen.getByRole('link', { name: 'avise o suporte' })).toHaveAttribute('href', 'mailto:help@peanut.me')
-        expect(screen.getByRole('link', { name: ptBR.errors.pageNotFound.home })).toHaveAttribute('href', '/')
+        expect(screen.getByRole('link', { name: ptBR.common.pageNotFound.home })).toHaveAttribute('href', '/')
     })
 })

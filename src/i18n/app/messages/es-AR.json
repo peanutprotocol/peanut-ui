@@ -24,7 +24,10 @@
         "fundsOnTheWay": "Fondos en camino",
         "genericError": "Algo salió mal. Intentá de nuevo o contactá soporte.",
         "tryDifferentCountry": "Probá con otro país.",
-        "slideToProceed": "Deslizá y continuá"
+        "slideToProceed": "Deslizá y continuá",
+        "pageNotFound": {
+            "body": "Si te mandamos acá, <support>avisale a soporte</support> para que lo arreglemos."
+        }
     },
     "home": {
         "activation": {
@@ -2251,10 +2254,7 @@
         "passkeyBiometryRequired": "Usá Face ID o Touch ID para verificar la passkey e intentalo de nuevo.",
         "passkeyVerificationIncomplete": "No se completó la verificación con passkey. Intentalo de nuevo cuando quieras.",
         "passkeySettling": "La última solicitud de passkey todavía se está cerrando. Esperá unos segundos e intentalo de nuevo.",
-        "passkeyStillOpen": "La última solicitud de passkey sigue abierta en este teléfono. Cerrá cualquier ventana de passkey e intentalo de nuevo. Si sigue pasando, cerrá y volvé a abrir la app.",
-        "pageNotFound": {
-            "body": "Si te mandamos acá, <support>avisale a soporte</support> para que lo arreglemos."
-        }
+        "passkeyStillOpen": "La última solicitud de passkey sigue abierta en este teléfono. Cerrá cualquier ventana de passkey e intentalo de nuevo. Si sigue pasando, cerrá y volvé a abrir la app."
     },
     "appLock": {
         "prompt": "Desbloqueá para abrir la app.",

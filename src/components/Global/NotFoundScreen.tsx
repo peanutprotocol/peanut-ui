@@ -18,7 +18,7 @@ export default function NotFoundScreen() {
     // Keep their 404 page provider-free; app routes still get the support drawer.
     const modals = useModalsContextOptional()
     // every route sits under an intl provider (marketing or app); the 404 was English for everyone
-    const t = useTranslations('errors.pageNotFound')
+    const t = useTranslations('common.pageNotFound')
     const tCommon = useTranslations('common')
     const supportHref = `mailto:${SUPPORT_EMAIL}`
 
