@@ -131,9 +131,14 @@ test('a typed amount survives the round trip', async () => {
 // TASK-25467: Add money leaves the page (a bank page, /verify) and comes back to the pot URL that
 // useAddMoneyAction builds from `urlState`, so the whole provider mounts again from that URL.
 describe('back from Add money', () => {
+    let lastQuery = ''
     const mountFromUrl = (searchParams: string) => {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        const Nuqs = withNuqsTestingAdapter({ searchParams, hasMemory: true })
+        const Nuqs = withNuqsTestingAdapter({
+            searchParams,
+            hasMemory: true,
+            onUrlUpdate: (update) => (lastQuery = update.queryString),
+        })
         return render(
             <IntlWrapper>
                 <Nuqs>
@@ -162,12 +167,16 @@ describe('back from Add money', () => {
         mockPayAmounts.mockResolvedValue(left('58.51'))
         mountFromUrl('?amount=99.16&suggested=99.16')
         await waitFor(() => expect(field().value).toBe('58.51'))
+        // read once: a refresh after this must not take the amount for a suggestion
+        await waitFor(() => expect(lastQuery).toBe('?amount=58.51'))
     })
 
     test('a typed amount survives', async () => {
         mockPayAmounts.mockResolvedValue(left('58.51'))
         mountFromUrl('?amount=33.05&suggested=99.16')
         await waitFor(() => expect(mockPayAmounts).toHaveBeenCalled())
+        // let the refreshed remainder render before checking it left the typed amount alone
+        await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
         expect(field().value).toBe('33.05')
     })
 })

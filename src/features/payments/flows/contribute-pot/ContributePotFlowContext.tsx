@@ -161,6 +161,10 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
     const amount = urlAmount ?? ''
     const setAmount = useCallback((value: string) => void setQuery({ amount: value || null }), [setQuery])
     const [lastSuggestedAmount, setLastSuggestedAmount] = useState<string>(() => urlSuggested ?? '')
+    // read, it leaves the URL: a refresh or a shared link must not take a later typed amount for the suggestion
+    useEffect(() => {
+        if (urlSuggested) void setQuery({ suggested: null })
+    }, [urlSuggested, setQuery])
     const [usdAmount, setUsdAmount] = useState<string>(amount)
 
     // attachment state
