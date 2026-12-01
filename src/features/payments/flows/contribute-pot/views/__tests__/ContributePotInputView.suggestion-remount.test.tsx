@@ -7,7 +7,7 @@ import React, { type ReactNode } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { IntlWrapper } from '@/test-utils/intl'
-import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
+import { NuqsTestingAdapter, withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import type { TRequestResponse } from '@/services/services.types'
 
 const mockGet = jest.fn()
@@ -167,7 +167,7 @@ describe('back from Add money', () => {
         mockPayAmounts.mockResolvedValue(left('58.51'))
         mountFromUrl('?amount=99.16&suggested=99.16')
         await waitFor(() => expect(field().value).toBe('58.51'))
-        // read once: a refresh after this must not take the amount for a suggestion
+        // read once, it leaves the URL: a refresh must not take a later amount for the old suggestion
         await waitFor(() => expect(lastQuery).toBe('?amount=58.51'))
     })
 
@@ -178,5 +178,40 @@ describe('back from Add money', () => {
         // let the refreshed remainder render before checking it left the typed amount alone
         await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
         expect(field().value).toBe('33.05')
+    })
+
+    // Release 171 QA: tapping a bank in the drawer crashed with React error 185. While the router leaves, this
+    // page still renders and sees the bank page's URL. Any write from it then fed a loop: it must write nothing.
+    // The user's way: no amount typed, the field shows the suggestion, then the URL becomes the bank page's.
+    test('leaving for a bank page with the suggestion shown, the pot writes nothing to the URL', async () => {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        const writes: string[] = []
+        const at = (searchParams: string) => (
+            <IntlWrapper>
+                <NuqsTestingAdapter
+                    searchParams={searchParams}
+                    hasMemory
+                    onUrlUpdate={(u) => writes.push(u.queryString)}
+                >
+                    <QueryClientProvider client={client}>
+                        <ContributePotFlowProvider initialRequest={request}>
+                            <ContributePotInputView />
+                        </ContributePotFlowProvider>
+                    </QueryClientProvider>
+                </NuqsTestingAdapter>
+            </IntlWrapper>
+        )
+        const { rerender } = render(at('?id=request-1'))
+        await waitFor(() => expect(field().value).toBe('99.16'))
+        await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+        writes.length = 0
+
+        await act(async () => {
+            rerender(at('?amount=26.80&returnTo=%2Fpay-request%3Fid%3Drequest-1%26amount%3D99.16%26suggested%3D99.16'))
+        })
+        await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+
+        expect(field().value).toBe('99.16')
+        expect(writes).toEqual([])
     })
 })

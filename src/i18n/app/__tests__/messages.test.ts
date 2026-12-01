@@ -48,6 +48,10 @@ const CONTEXT_DIVERGENT: Record<string, string> = {
     Processing: 'generic in-flight status vs. KYC under-review status (En proceso)',
     Failed: 'generic status vs. KYC status agreeing with "verificación" (Fallido / Fallida)',
     Verified: 'badge/KYC status vs. residence chip agreeing with "residencia" (Verificado / Verificada)',
+    'US dollar': 'rates list label (capitalised) vs. currency name inside a sentence (Dólar / dólar)',
+    'British pound': 'rates list label (capitalised) vs. currency name inside a sentence',
+    'Mexican peso': 'rates list label (capitalised) vs. currency name inside a sentence',
+    'Send {amount}': 'button beside "Withdraw {amount}" (Enviar) vs. instruction to send a deposit (Envía)',
     'Welcome to Peanut!':
         'visible title vs. its spoken form: es shows "¡Bienvenid@ a Peanut!", screen readers get "¡Te damos la bienvenida a Peanut!" (the @ is read as "arroba")',
     'Settings → Passwords → Search "Peanut"': 'iOS and Android name the settings app differently',

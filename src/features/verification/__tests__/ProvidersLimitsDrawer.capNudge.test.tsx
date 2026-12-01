@@ -12,6 +12,7 @@ import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
 import { useCapNudge } from '@/features/limits/useCapNudge'
 import { providerIdFor } from '@/utils/provider.utils'
 import { ProvidersLimitsDrawer } from '../components/ProvidersLimitsDrawer'
+import type { ProviderId } from '@/types/provider.types'
 
 let mockRails: RailCapability[] = []
 let mockNextActions: NextAction[] = []
@@ -55,7 +56,13 @@ const raiseAction: NextAction = {
 }
 
 /** What the verification host passes: the notice of its own cap-nudge flow, the SDK beside it. */
-function Harness({ beforeOpen }: { beforeOpen: () => Promise<void> }) {
+function Harness({
+    beforeOpen,
+    transferProviders = ['manteca-ar', 'manteca-br', 'avenia-br'],
+}: {
+    beforeOpen: () => Promise<void>
+    transferProviders?: ProviderId[]
+}) {
     const flow = useCapNudge()
     return (
         <>
@@ -63,7 +70,7 @@ function Harness({ beforeOpen }: { beforeOpen: () => Promise<void> }) {
                 open
                 onClose={jest.fn()}
                 accountsProvider="bridge-eea"
-                transferProviders={['manteca-ar', 'manteca-br', 'avenia-br']}
+                transferProviders={transferProviders}
                 mantecaHelp={{
                     providerId: flow.nudge ? providerIdFor('manteca', flow.nudge.currency) : null,
                     content: <CapNudgeNotice flow={flow} onVerify={() => void flow.start(beforeOpen)} />,
@@ -150,6 +157,30 @@ describe("Manteca's info drawer in Providers and limits", () => {
         const sheet = screen.getAllByRole('dialog').at(-1) as HTMLElement
         expect(within(sheet).queryByRole('button', { name: 'Verify income' })).not.toBeInTheDocument()
         expect(screen.queryByText(/hit your monthly limit/i)).not.toBeInTheDocument()
+    })
+
+    // Neon risk review, 1 Dec: the old limits page offered this to residents of Brazil, whose BRL row reads
+    // Avenia. Without a Manteca Brazil row the step had nowhere to show.
+    it('a resident of Brazil at the BRL limit gets Manteca Brazil under Limits, not under Transfers', async () => {
+        mockRails = [
+            { ...mantecaRail, method: 'PIX_BR', country: 'BR', currency: 'BRL', hintActions: [raiseAction.key] },
+        ]
+        mockNextActions = [raiseAction]
+        renderWithIntl(<Harness beforeOpen={jest.fn(() => Promise.resolve())} transferProviders={['avenia-br']} />)
+        const drawer = screen.getByTestId('verification-providers-drawer')
+        expect(within(drawer).getAllByText('Transfers')).toHaveLength(1)
+        expect(within(drawer).getAllByText('Limits').length).toBeGreaterThan(0)
+        openInfo('manteca-br')
+        fireEvent.click(screen.getByRole('button', { name: 'Verify income' }))
+        expect(await screen.findByTestId('sumsub-sdk')).toBeInTheDocument()
+    })
+
+    it('below the limit, a resident of Brazil sees no Manteca row', () => {
+        mockRails = []
+        mockNextActions = []
+        renderWithIntl(<Harness beforeOpen={jest.fn()} transferProviders={['avenia-br']} />)
+        const drawer = screen.getByTestId('verification-providers-drawer')
+        expect(drawer.querySelector('[data-provider="manteca-br"]')).toBeNull()
     })
 
     it("at the limit, another provider's info drawer shows no nudge", () => {

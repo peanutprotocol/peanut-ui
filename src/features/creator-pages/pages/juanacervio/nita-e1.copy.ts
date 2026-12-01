@@ -192,7 +192,7 @@ export const NITA_E1_COPY: Record<Locale, NitaE1Copy> = {
         portraitAlt: 'Retrato da Nita',
         post: { name: NAME, meta: '@eudtoxic · nov. 2026', runs: POST_RUNS },
         peanutAlt: 'Peanut',
-        cta: { ios: 'Abrir na App Store', android: 'Abrir no Google Play', other: 'Baixar Peanut' },
+        cta: { ios: 'Abrir na App Store', android: 'Abrir no Google Play', other: 'Baixar o Peanut' },
         invite: 'Com o convite da Nita',
         notABank: 'O Peanut não é um\u00a0banco.',
         how: {

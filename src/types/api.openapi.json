@@ -10530,6 +10530,10 @@
 														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
 														"type": "string"
 													},
+													"paused": {
+														"description": "The rail is paused for everyone: it starts no new transfer until it reopens.",
+														"type": "boolean"
+													},
 													"payer": {
 														"anyOf": [
 															{
@@ -34833,6 +34837,12 @@
 															{
 																"enum": [
 																	"not-open"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"paused"
 																],
 																"type": "string"
 															}

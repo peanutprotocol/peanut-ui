@@ -1,4 +1,5 @@
 import { act, render, renderHook, waitFor } from '@testing-library/react'
+import { renderWithIntl } from '@/test-utils/intl'
 import ExplorerStatePanel from '../ExplorerStatePanel'
 import NetworkCanvas from '../NetworkCanvas'
 import { reciprocityIndex } from '../selectors'
@@ -73,7 +74,7 @@ describe('payment explorer reduced motion', () => {
     })
 
     it('disables the loading spinner animation under reduced motion', () => {
-        const { container } = render(<ExplorerStatePanel title="Loading" detail="Live data" busy />)
+        const { container } = renderWithIntl(<ExplorerStatePanel title="Loading" detail="Live data" busy />)
         expect(container.querySelector('.animate-spin')).toHaveClass('motion-reduce:animate-none')
     })
 

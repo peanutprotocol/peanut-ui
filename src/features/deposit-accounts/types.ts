@@ -84,9 +84,6 @@ export type ClaimableCorridor = DepositAccountsResponse['claimable'][number]
  */
 export type UnavailableCorridor = NonNullable<DepositAccountsResponse['unavailable']>[number]
 
-/** why a corridor is withheld: `identity-required`, `support-required`, `not-offered` */
-export type UnavailableReason = UnavailableCorridor['reason']
-
 /**
  * What stands behind `reason`, where the backend says: the user's own review
  * (`review-action`, `review-pending`, `review-closed`), a restricted residence,

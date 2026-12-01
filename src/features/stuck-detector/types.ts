@@ -70,12 +70,18 @@ export interface StuckDecisionInput {
     passkeyCancelCount: number
     corridorSwitchCount: number
     errorRetryCount: number
+    /** Closes of the ID photo capture without a submit, on `/verify` (rules v2, R1). */
+    idCaptureClosedCount: number
+    /** Active visible dwell since the latest ID capture close. */
+    activeDwellSinceIdCloseMs: number
     /** `null` while wallet balance is still loading (never coerced to 0). */
     balanceUsd: number | null
     hasSpent: boolean
     demoSurface: StuckSurface | null
     /** True once `home_wave` has started entering on the current route so a minor touch/scroll does not unmount it mid-wave. */
     whimsyLatched?: boolean
+    /** Surfaces switched off remotely (the flag's payload): treatment acts as flag off there; empty when absent. */
+    disabledSurfaces?: readonly StuckSurface[]
 }
 
 export type StuckSuppressionReason =
@@ -90,6 +96,7 @@ export type StuckSuppressionReason =
     | 'lifetime_cap_reached'
     | 'cooldown_active'
     | 'below_threshold'
+    | 'surface_off'
 
 export type StuckTriggerReason =
     | 'demo_override'
@@ -97,6 +104,8 @@ export type StuckTriggerReason =
     | 'corridor_bounce'
     | 'deposit_dwell'
     | 'verify_field_loop'
+    | 'verify_id_repeat_close'
+    | 'verify_id_stall_after_close'
     | 'passkey_repeat_cancel'
     | 'passkey_stall_after_cancel'
     | 'funded_no_spend'
@@ -129,3 +138,86 @@ export type StuckInterventionDecision =
           }
           suppressedBy: StuckSuppressionReason
       }
+
+/** The step inside a route that a checkpoint describes (fixed set: never a route parameter). */
+export type StuckStep =
+    | 'screen'
+    | 'picker'
+    | 'deposit_details'
+    | 'account_details'
+    | 'passkey'
+    | 'passkey_help'
+    | 'verify_intro'
+    | 'verify_purpose'
+    | 'verify_work'
+    | 'verify_money'
+    | 'verify_birth'
+    | 'verify_address'
+    | 'verify_phone'
+    | 'verify_declarations'
+    | 'verify_tax'
+    | 'verify_cpf_record'
+    | 'verify_id'
+    | 'verify_review'
+    | 'verify_verified'
+    | 'verify_address_proof'
+
+/** Signals that get a checkpoint row of their own: three of the six rules fire on one. */
+export type StuckCheckpointSignal = 'passkey_cancel' | 'money_failed' | 'verify_field_error' | 'id_capture_closed'
+
+/** What wrote the row: a dwell mark (0, 15, 30, 60 s), a signal, or a rule match that passed every guard. */
+export type StuckCheckpointTrigger = 'time' | 'signal' | 'eligible'
+
+/** The deposit route's class: a fixed label from the route, never the country. */
+export type StuckRailClass = 'bank' | 'manteca' | 'crypto' | 'pix'
+
+export type StuckBalanceBucket = 'unknown' | '0' | 'under_10' | '10_plus'
+
+/**
+ * One `stuck_signal_checkpoint` row: what the browser knew at that moment, the training set for a future
+ * model (mono engineering/analytics/activation/2026-11-28-realtime-stuck-detection/model-design-2026-12.md).
+ * Counters, flags, buckets and fixed labels only: no route parameter, no amount, no free text.
+ */
+export interface StuckCheckpointPayload {
+    trigger: StuckCheckpointTrigger
+    /** The dwell mark for `time` rows; null for the others. */
+    checkpoint_s: number | null
+    trigger_signal: StuckCheckpointSignal | null
+    arm: 'control' | 'treatment'
+    flags_loaded: boolean
+    helper_shown_before: boolean
+    rule_match: Exclude<StuckTriggerReason, 'demo_override'> | null
+    suppressed_by: StuckSuppressionReason | null
+    journey: StuckJourney
+    surface: StuckSurface
+    step: StuckStep
+    platform: string
+    logged_in: boolean
+    release: string
+    is_deposit_details_step: boolean
+    active_dwell_ms: number
+    active_idle_ms: number
+    dwell_since_passkey_cancel_ms: number
+    has_app_error: boolean
+    has_money_failed: boolean
+    has_kyc_blocked: boolean
+    has_rage_taps: boolean
+    local_verify_attempts: number
+    passkey_cancel_count: number
+    corridor_switch_count: number
+    error_retry_count: number
+    balance_bucket: StuckBalanceBucket
+    has_spent: boolean
+    had_session_friction: boolean
+    seen_deposit_details_unfunded: boolean
+    passkey_step_state: PasskeyStepState
+    visit_ordinal: number
+    interaction_count: number
+    details_copy_count: number
+    gate_blocked_seen: boolean
+    rail_unavailable_shown: boolean
+    id_capture_closed_count: number
+    dwell_since_id_close_ms: number
+    add_money_back_count: number
+    rail_class: StuckRailClass | null
+}

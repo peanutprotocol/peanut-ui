@@ -5763,6 +5763,8 @@ export interface paths {
                                 minAmount?: string;
                                 minDeposit?: string;
                                 minPayout?: string;
+                                /** @description The rail is paused for everyone: it starts no new transfer until it reopens. */
+                                paused?: boolean;
                                 payer: "peanut" | "provider";
                                 rails: string[];
                                 residency?: string;
@@ -17320,7 +17322,7 @@ export interface paths {
                                 status: "provisioning" | "active" | "retiring" | "revoked";
                             }[];
                             unavailable: {
-                                cause?: "review-action" | "review-pending" | "not_started" | "setup-pending" | "setup-failed" | "review-closed" | "residence-restricted" | "identity-rejected" | "address-required" | "address-in-review" | "not-open";
+                                cause?: "review-action" | "review-pending" | "not_started" | "setup-pending" | "setup-failed" | "review-closed" | "residence-restricted" | "identity-rejected" | "address-required" | "address-in-review" | "not-open" | "paused";
                                 country: string;
                                 currency: string;
                                 method: string;

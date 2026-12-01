@@ -11,6 +11,7 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
 import { closedOpenRow, virtualAccountRows, type ClosedRow } from '@/features/deposit-accounts/hubRows'
+import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
@@ -139,7 +140,15 @@ export function AddMoneyOptions() {
                                     data-testid={`deposit-account-${row.corridor}`}
                                     title={rail.currency}
                                     leading={<CorridorFlag iso2={rail.flagIso2} />}
-                                    trailing={<StatusPill word={statusWord(currencyEntry(row.corridor))} />}
+                                    trailing={
+                                        <StatusPill
+                                            word={
+                                                isPausedCorridor(deposit.unavailable[row.corridor])
+                                                    ? 'paused'
+                                                    : statusWord(currencyEntry(row.corridor))
+                                            }
+                                        />
+                                    }
                                     chevron
                                     onClick={() => {
                                         if (row.openable) return openAccount(row.corridor)

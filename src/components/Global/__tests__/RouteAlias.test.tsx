@@ -114,14 +114,15 @@ describe('retired profile routes', () => {
             expect(mockReplace).toHaveBeenCalledWith('/settings/verification?verification=account&verificationFor=EUR')
         })
 
-        it("opens the card's drawer when the card issuer asks", () => {
+        // the card screen holds the card's step, as Home's card task does (Neon review of Release 171)
+        it('opens the card screen when the card issuer asks', () => {
             mockCapabilities = {
                 isLoading: false,
                 capabilities: { features: report({}, { state: 'action_required', action: 'rain:document' }) },
             }
             window.history.replaceState(null, '', '/profile/identity-verification')
             render(<IdentityVerificationAlias />)
-            expect(mockReplace).toHaveBeenCalledWith('/settings/verification?verification=card')
+            expect(mockReplace).toHaveBeenCalledWith('/card')
         })
 
         it('waits while the report loads', () => {

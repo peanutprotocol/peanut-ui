@@ -389,7 +389,8 @@
             "about": "Acerca de Peanut",
             "updateAvailable": "Actualización disponible",
             "paymentMethods": "Métodos de pago",
-            "notifications": "Notificaciones"
+            "notifications": "Notificaciones",
+            "partners": "Quién maneja el dinero"
         },
         "logOut": "Cerrar sesión",
         "logOutAllDevices": "Cerrar sesión en todos los dispositivos",
@@ -782,16 +783,16 @@
             "youReceiveLocal": "Recibes en tu banco ({currency})",
             "amountAria": "Monto",
             "changeCurrencyAria": "Cambiar moneda, {currency}",
-            "usdSubline": "Misma moneda · ACH: $0 · Wire saliente: $20",
+            "usdSubline": "ACH: {achFee} · Wire saliente: {wireFee}",
             "updatedAt": "Actualizado {time}",
             "providerFee": "Comisión del proveedor",
             "flatFee": "Comisión fija",
             "wireFee": "Comisión por wire",
-            "achZero": "ACH: $0"
+            "achFee": "ACH: {fee}"
         },
         "compare": {
             "title": "Comparar con otros dólares",
-            "subtitle": "Cripto, MEP, Blue, Tarjeta y Oficial",
+            "subtitle": "Cripto, MEP, blue, tarjeta y oficial",
             "pageTitle": "Otros dólares hoy"
         },
         "allCurrencies": {
@@ -799,12 +800,12 @@
             "subtitle": "ARS, EUR, BRL, USD, GBP, MXN y COP",
             "pageTitle": "Todas las monedas",
             "currencyCol": "Moneda (por 1 USD)",
-            "buySellCol": "Ingresar / Retirar"
+            "buySellCol": "Agregar / Retirar"
         },
         "currencies": {
             "ARS": "Peso argentino",
             "EUR": "Euro",
-            "USD": "Dólar",
+            "USD": "Dólar estadounidense",
             "GBP": "Libra esterlina",
             "MXN": "Peso mexicano",
             "COP": "Peso colombiano",
@@ -820,17 +821,17 @@
             "sourceNote": "Fuente: {source}. Valores indicativos."
         },
         "drawer": {
-            "title": "Cotizaciones {currency}",
-            "subtitleCbu": "Precio fijado por 30 min en esta orden.",
+            "title": "Cotizaciones de {currency}",
+            "subtitleCbu": "Cotización fijada por 30 min en esta orden.",
             "subtitleQr": "Se fija al confirmar el pago.",
-            "subtitleWithdraw": "Fijado para este retiro.",
+            "subtitleWithdraw": "Cotización fijada para este retiro.",
             "subtitleLive": "Cotizaciones indicativas en vivo.",
             "openAria": "Ver detalles del tipo de cambio de {currency}"
         },
         "fees": {
             "sections": {
                 "bankTransfers": "Transferencias bancarias y Pix",
-                "card": "Tarjeta Peanut (Visa)",
+                "card": "Peanut Card (Visa)",
                 "crypto": "Retiros cripto"
             },
             "rows": {
@@ -844,11 +845,11 @@
                 "eurSepaOut": "EUR · SEPA (saliente)"
             },
             "notes": {
-                "bankTransfers": "USD wire ({wireFee}) y Pix para residentes en Brasil ({pixFee}) son comisiones del proveedor.",
+                "bankTransfers": "Wire en USD ({wireFee}) y Pix para residentes en Brasil ({pixFee}) son comisiones del proveedor.",
                 "cardVisa": "Visa puede aplicar su tipo de cambio y comisiones de red en pagos internacionales o en otras monedas.",
-                "cryptoNetworks": "{networks} y más. Otros tokens se convierten a tasa de mercado."
+                "cryptoNetworks": "{networks} y más. Otros tokens se convierten al tipo de cambio de mercado."
             },
-            "fullScheduleLink": "Ver detalle completo de comisiones ↗"
+            "fullScheduleLink": "Comisiones y términos completos ↗"
         }
     },
     "setup": {
@@ -1600,7 +1601,7 @@
         },
         "confirmingPayment": {
             "title": "Confirmando pago",
-            "description": "Todavía estamos confirmando tu pago. Puede tardar unos minutos y aparecerá en Actividad. Si no llega, contacta a soporte."
+            "description": "Todavía estamos confirmando tu pago. Búscalo en Actividad. Si no llega, contacta a soporte."
         },
         "requestAlreadyCovered": "Esta solicitud ya está cubierta. No queda nada por pagar."
     },
@@ -1758,7 +1759,8 @@
                     "description": "Para pagar con QR, nuestro socio de pagos necesita tu nombre completo y el número de tu documento, y no pudimos leerlos en el documento que enviaste. Disculpa el paso extra. Sube tu documento otra vez y listo.",
                     "cta": "Subir documento"
                 }
-            }
+            },
+            "verifiedSetupDescription": "Tu identidad está verificada, pero los pagos con QR aún no están activos para ti."
         },
         "info": {
             "exchangeRate": "Tipo de cambio",
@@ -2200,7 +2202,7 @@
             "notVerifiedBody": "Verifica tu identidad una sola vez para obtener los datos bancarios.",
             "finishSetupTitle": "Falta un paso para la transferencia bancaria",
             "finishSetupBody": "Toca Continuar para terminarlo en Agregar dinero.",
-            "useCryptoInstead": "Mejor agregar dinero con cripto",
+            "useCryptoInstead": "Agregar dinero con cripto",
             "bankSentPending": "Tu transferencia de {amount} está en camino. Te avisamos cuando llegue.",
             "bankSentPendingNoAmount": "Tu transferencia está en camino. Te avisamos cuando llegue.",
             "statusCheckFailedTitle": "No pudimos revisar esta dirección",
@@ -2229,11 +2231,11 @@
             "cryptoDetails": "Desde billeteras o exchanges",
             "openAccount": "Abrir una cuenta bancaria",
             "crypto": "Cripto",
-            "cryptoDescription": "Deposita desde una billetera o exchange",
+            "cryptoDescription": "Desde billeteras o exchanges",
             "bankTransfer": "Transferencia bancaria",
             "bankDetails": "Desde tu cuenta bancaria",
             "kycRequired": "Requiere verificación",
-            "bankTransferDescription": "Desde tu banco",
+            "bankTransferDescription": "Desde tu cuenta bancaria",
             "mercadoPagoOrBank": "Mercado Pago o Banco",
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
@@ -2268,6 +2270,7 @@
             "tooltipEvm": "{count} redes EVM compatibles. Para montos exactos, deposita USDC en Arbitrum. Otras redes/tokens se puentean (±0.1%).",
             "tooltipSol": "Tu dirección de depósito de Solana. Los depósitos se puentean a Arbitrum (variación de ±0.1%).",
             "tooltipTron": "Tu dirección de depósito de Tron. Los depósitos se puentean a Arbitrum (variación de ±0.1%).",
+            "nativeCoin": "Los {coin} enviados aquí no llegan a Peanut.",
             "universalDepositAddress": "Dirección de depósito universal",
             "depositAddress": "Dirección de depósito",
             "supportedNetworks": "Redes compatibles",
@@ -2402,7 +2405,7 @@
         "amountToWithdraw": "Monto a retirar",
         "amountToSend": "Monto a enviar",
         "withdrawBalance": "Retirar {amount}",
-        "sendBalance": "Envía {amount}",
+        "sendBalance": "Enviar {amount}",
         "chooseWithdrawingMethod": "Elige el método de retiro",
         "addAccount": "Agregar cuenta",
         "selectNewMethod": "Elegir otro método",
@@ -3751,7 +3754,7 @@
                 "description": "No pudimos terminar la verificación ahora. Inténtalo de nuevo en un rato."
             },
             "other_account": {
-                "description": "Este documento está en otra cuenta de Peanut, y cada persona puede tener una. Inicia sesión en ella. Si perdiste el acceso, escríbele a soporte.",
+                "description": "Este documento ya está en otra cuenta de Peanut, y cada persona puede tener solo una. Inicia sesión en ella. Si perdiste el acceso, escríbele a soporte.",
                 "cta": "Iniciar sesión en otra cuenta",
                 "supportMessage": "¡Hola! Mi verificación dice que mis documentos ya están en otra cuenta de Peanut. ¿Me ayudan a resolverlo?"
             },
@@ -5253,8 +5256,8 @@
                 "railName": "Faster Payments"
             },
             "ACH_US": {
-                "arrivalDetail": "FedNow y RTP llegan en menos de un minuto, cualquier día. ACH llega en uno a tres días hábiles. Una transferencia wire llega el mismo día.",
-                "arrivalShort": "En menos de un minuto por FedNow o RTP, el mismo día por wire, de 1 a 3 días hábiles por ACH",
+                "arrivalDetail": "ACH tarda de uno a tres días hábiles. Una transferencia wire llega el mismo día.",
+                "arrivalShort": "De 1 a 3 días hábiles por ACH, el mismo día por wire",
                 "railName": "ACH, FedNow, RTP o wire"
             },
             "SPEI_MX": {
@@ -5508,13 +5511,13 @@
             "verifyLoop": "¿Ayuda con la verificación?",
             "setupPasskey": "¿Problemas al guardar la passkey?",
             "homeFunded": "¿Hacemos el primer pago?",
-            "activeIssue": "¿Hubo un problema?"
+            "activeIssue": "¿Algún problema?"
         },
         "ctas": {
             "addMoney": "Ayuda con depósitos",
             "contactSupport": "Contactar soporte",
             "homeFunded": "Ver opciones rápidas",
-            "activeIssue": "Reportar error o chatear"
+            "activeIssue": "Reportar un problema"
         },
         "a11y": {
             "dismiss": "Cerrar ayuda",
@@ -5535,33 +5538,36 @@
         "bugCategories": {
             "paymentFailed": "El pago falló",
             "screenStuck": "Pantalla trabada",
-            "somethingWrong": "Algo se ve mal"
+            "somethingWrong": "Algo no se ve bien"
         },
         "drawers": {
             "addMoney": {
                 "title": "Ayuda con depósitos",
                 "description": "Revisiones rápidas para transferencias bancarias.",
                 "step1": "¿Datos rechazados? Copia el número de cuenta o IBAN completo.",
-                "step2": "¿Enviaste desde otro nombre? Algunas transferencias requieren una cuenta propia.",
+                "step1Ars": "¿Rechazaron el alias? Copia el CBU/CVU completo.",
+                "step2": "¿Lo envió otra persona? Algunas transferencias tienen que salir de una cuenta propia.",
                 "step3": "¿Pasó el tiempo de llegada indicado? Comparte el comprobante con soporte.",
-                "primaryCta": "Copiar mensaje y contactar soporte",
-                "copyMessage": "Necesito ayuda con un depósito por transferencia bancaria en Peanut."
+                "primaryCta": "Contactar soporte"
             },
             "homeFunded": {
                 "title": "Paga en segundos",
                 "description": "Elige la forma más rápida de hacer el primer pago.",
                 "qrCta": "Pagar con QR",
-                "cardCta": "Pedir la Peanut Card",
+                "cardCta": "Pedir la tarjeta",
+                "cardHeldCta": "Paga con la tarjeta",
                 "sendCta": "Enviar dinero",
                 "tertiarySupport": "¿Problemas para pagar? Contactar soporte"
             },
             "activeIssue": {
                 "title": "Reportar un problema",
-                "description": "Abre el chat de soporte en la app con los detalles para ayudarte.",
+                "description": "Envía este reporte al chat de soporte. El equipo responde ahí.",
+                "descriptionNative": "Abre el chat de soporte con este reporte adjunto. Envía un mensaje ahí para que el equipo pueda responder.",
                 "categoryLabel": "Tipo de problema",
                 "noteLabel": "Nota opcional",
                 "notePlaceholder": "Breve nota",
-                "submitCta": "Enviar a soporte"
+                "submitCta": "Enviar a soporte",
+                "submitCtaNative": "Abrir chat de soporte"
             }
         }
     },
@@ -5611,6 +5617,7 @@
             "cardBody": "Paga en tiendas y en línea con la tarjeta.",
             "cardReviewing": "El emisor de la tarjeta está revisando la solicitud. Por ahora no hay nada que hacer.",
             "cardRefused": "El emisor de la tarjeta no aprobó la solicitud.",
+            "cardStepBody": "Necesitamos un paso más para activar la tarjeta.",
             "cryptoTitle": "Cripto",
             "cryptoBody": "Deposita y retira cripto. No necesita verificación de identidad ni aprobación.",
             "depositCrypto": "Depositar cripto",
@@ -5621,7 +5628,69 @@
         "late": {
             "idCheck": "Verificación en revisión",
             "body": "Está tardando más de lo normal.",
-            "messageUs": "Escríbenos y lo revisamos"
+            "messageUs": "Contactar soporte"
+        }
+    },
+    "partners": {
+        "title": "Quién maneja el dinero",
+        "lead": "Peanut no reporta tus pagos a las autoridades fiscales. Responde los pedidos formales de las autoridades según lo exige la ley.",
+        "selfCustody": "Solo tu passkey puede mover el dinero de tu billetera.",
+        "partnersIntro": "Las transferencias bancarias, Pix, los pagos con QR y la tarjeta pasan por un socio. Cada socio procesa solo los pagos que pasan por él, y puede reportar esos pagos cuando la ley de su país lo exige. Los pagos entre usuarios de Peanut no pasan por ningún socio.",
+        "activeHeading": "Para esta cuenta",
+        "othersHeading": "Otros socios",
+        "allHeading": "Socios",
+        "helpLink": "Cómo trabaja Peanut con sus socios",
+        "accounts": {
+            "heading": "Cuentas",
+            "label": "Cuenta en {currency}",
+            "banks": "Bridge abre estas cuentas en los bancos indicados."
+        },
+        "row": {
+            "mantecaAr": {
+                "title": "QR y pesos en Argentina",
+                "body": "Manteca, registrado ante la CNV.",
+                "detail": "Manteca procesa solo tus pagos con QR y tus depósitos y retiros en pesos en Argentina. Está registrado ante la CNV y puede reportar esos pagos a la UIF, ARCA y el BCRA cuando la ley lo exige."
+            },
+            "mantecaBr": {
+                "title": "Pix para no residentes",
+                "body": "Procesado por {brand}.",
+                "detail": "{brand} procesa solo estos pagos Pix, según sus obligaciones en Brasil."
+            },
+            "aveniaBr": {
+                "title": "Pix en Brasil",
+                "body": "Procesado por Avenia.",
+                "detail": "Avenia procesa solo tus pagos Pix en Brasil. Puede reportar esos pagos a la Receita Federal, el COAF y el Banco Central cuando la ley lo exige. Su autorización del Banco Central está en análisis."
+            },
+            "bridgeUs": {
+                "title": "Transferencias bancarias",
+                "body": "Bridge, transmisor de dinero con licencia en EE. UU.",
+                "detail": "Bridge procesa solo tus transferencias bancarias. Es un transmisor de dinero con licencia en EE. UU. y puede reportar esas transferencias al IRS cuando la ley lo exige."
+            },
+            "bridgeEea": {
+                "title": "Transferencias bancarias",
+                "body": "Bridge, con licencia de la CSSF en Luxemburgo.",
+                "detail": "Bridge procesa solo tus transferencias bancarias. Tiene licencia de la CSSF en Luxemburgo y puede reportar esas transferencias a autoridades fiscales y públicas cuando la ley de la UE lo exige."
+            },
+            "bridgeRow": {
+                "title": "Transferencias bancarias",
+                "body": "Procesado por Bridge.",
+                "detail": "Bridge procesa solo tus transferencias bancarias. Es una empresa de las Islas Vírgenes Británicas y puede reportar esas transferencias al IRS y a otras autoridades cuando la ley lo exige."
+            },
+            "bridge": {
+                "title": "Transferencias bancarias",
+                "body": "Procesado por {brand}.",
+                "detail": "{brand} procesa solo tus transferencias bancarias, según sus obligaciones legales."
+            },
+            "thirdNational": {
+                "title": "Peanut Card",
+                "body": "Emitida por Third National. {brand} gestiona el programa y no es un banco.",
+                "detail": "La Peanut Card es emitida por Third National, con licencia en Puerto Rico, bajo licencia de Visa. {brand}, nuestro socio del programa de la tarjeta, gestiona el programa y no es un banco. Gestionan solo tus pagos con tarjeta, según sus obligaciones en EE. UU."
+            },
+            "rhino": {
+                "title": "Cripto entre redes",
+                "body": "{brand}, proveedor de Peanut. Sin cuenta a tu nombre.",
+                "detail": "{brand}, proveedor de Peanut. Sin cuenta a tu nombre."
+            }
         }
     }
 }

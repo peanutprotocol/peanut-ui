@@ -242,14 +242,14 @@ describe('VerificationIdCheck', () => {
         expect(screen.queryByRole('button')).not.toBeInTheDocument()
     })
 
-    it('in review for over a week: says it is late, and "Message us" opens support (Release 171 UX audit R3)', () => {
+    it('in review for over a week: says it is late, and "Contact support" opens support (Release 171 UX audit R3)', () => {
         mockIdentity = { status: 'processing', submittedAt: daysAgo(8) }
         render()
         const notice = screen.getByTestId('verification-id-notice')
         expect(notice).toHaveTextContent('ID check in review')
         expect(notice).toHaveTextContent('This is taking longer than usual.')
         expect(notice).not.toHaveTextContent('Nothing to do for now.')
-        fireEvent.click(screen.getByRole('button', { name: "Message us and we'll chase it" }))
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
         expect(mockOpenSupport).toHaveBeenCalledWith(true)
     })
 

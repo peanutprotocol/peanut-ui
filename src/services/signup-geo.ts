@@ -1,3 +1,4 @@
+import { decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import { getClearEpoch } from '@/utils/auth-token'
 import { isNativeBridge } from '@/utils/capacitor'
@@ -11,6 +12,7 @@ import {
 
 const WINDOW_MS = 24 * 60 * 60_000
 const KEY_PREFIX = 'peanut.signup-geo.v1.'
+const postSignupGeoDecoder = openApiDecoder('POST /users/me/geo')
 type Snapshot = SignupGeo['signup']
 type Pending = { userId: string; expiresAt: number; signup: Snapshot; collecting?: boolean; delivered?: boolean }
 
@@ -154,8 +156,23 @@ export function resumeSignupGeo(userId: string): () => void {
                 stop()
                 return
             }
-            const acknowledged = response.ok && (await response.json()).accepted === true
-            const terminal = response.status === 400 || (response.ok && !acknowledged)
+            let acknowledged = false
+            let terminal = response.status === 400
+            if (response.ok) {
+                const decoded = await decodeApiResponse(response, postSignupGeoDecoder, {
+                    route: '/users/me/geo',
+                    method: 'POST',
+                    fallbackMessage: 'Failed to submit signup geo',
+                })
+                if (decoded.ok) {
+                    acknowledged = decoded.data.accepted === true
+                    terminal = !acknowledged
+                } else if (decoded.kind === 'invalid_shape') {
+                    // Malformed 2xx JSON body — do not loop forever on a schema mismatch.
+                    terminal = true
+                }
+                // `invalid_json` on 2xx retains the durable queue and retries, matching the prior catch path.
+            }
             if (acknowledged || terminal) {
                 attempts = 0
                 await enqueue(async () => {

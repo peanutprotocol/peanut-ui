@@ -97,6 +97,7 @@ import { saveSteps, type AnswerFormError, type SaveOutcome } from './useAnswerFo
 import type { UnsavedExit } from './exitForNow.types'
 import { paperworkVerificationFeaturePath, RESIDENCE_NOT_SUPPORTED_PATH } from './paperworkVerificationEntry'
 import { useVerificationOpening } from './useVerificationOpening'
+import { setStuckVerifyStep } from '@/features/stuck-detector/signalStore'
 
 const STATUS_POLL_MS = 15_000
 const REFRESH_EVERY_POLLS = 4
@@ -759,6 +760,12 @@ function PaperworkVerificationSteps({
     })
     const step = stepper.step
     const goToStep = stepper.goTo
+    // The Peanut helper keys Verify checkpoints by this step (mono model-design-2026-12.md, rules v2 R2).
+    // The intro shows while the stepper already points at the first question: it is a step of its own.
+    useEffect(() => {
+        setStuckVerifyStep(showIntro ? 'intro' : step)
+    }, [showIntro, step])
+    useEffect(() => () => setStuckVerifyStep(null), [])
     useEffect(() => {
         if (!showIntro) return
         introShown.current = true

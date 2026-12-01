@@ -72,7 +72,9 @@ import {
     SUPPORT_ACTIONABLE_FAILURES,
 } from './init-error-classifier'
 import { useQrFailureCopy } from './useQrFailureCopy'
+import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useQrPayKycGate } from './useQrPayKycGate'
+import { qrKycRefusalStep } from './qrKycGate.utils'
 import { deriveQrPayView } from './derive-view'
 import { addMoneyTargetUsd, largestLocalAmountWithinBalance, usdShortfall } from './quote-gap'
 import { readStoredValue, removeStoredValue, writeStoredValue } from '@/utils/safe-storage'
@@ -100,6 +102,7 @@ import type { ProviderId } from '@/types/provider.types'
 import { usePixPayment, type PixPayOutcome } from './usePixPayment'
 import { pixPaidPerk, type PaidReward } from './paidReward'
 import { useQrPayRoute } from './useQrPayRoute'
+import { setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
 
 const MAX_QR_PAYMENT_AMOUNT = '2000'
 const MIN_QR_PAYMENT_AMOUNT = '0.1'
@@ -701,6 +704,23 @@ export function useQrPayFlowController(
     useEffect(() => {
         if (initErrorNeedsVerification) void fetchUser()
     }, [initErrorNeedsVerification, fetchUser])
+    const { status: identityStatus } = useIdentityVerification()
+    const initErrorKycStep = initErrorNeedsVerification
+        ? qrKycRefusalStep({
+              isUnlockRefused: qrGate.sumsubFlow.isQrUnlockRefused,
+              isTerminalFailure: qrGate.isTerminalFailure,
+              needsIdentityRestart: qrGate.needsIdentityRestart,
+              identityStatus,
+              qrGateState: qrGate.kycGateState,
+          })
+        : null
+    // A verification finished from the refusal card makes the refusal stale: scan again.
+    const identityStatusRef = useRef(identityStatus)
+    useEffect(() => {
+        const wasVerified = identityStatusRef.current === 'verified'
+        identityStatusRef.current = identityStatus
+        if (initErrorNeedsVerification && !wasVerified && identityStatus === 'verified') void refetchPaymentLock()
+    }, [identityStatus, initErrorNeedsVerification, refetchPaymentLock])
     // Manteca's init refused a Pix code because Manteca no longer serves it for this user: moved to
     // another provider, its BRL switched off (503), or the route's refusal (403). The capabilities are
     // read again, and the page follows the route: the pay routes, the pause, or the refusal (M5).
@@ -775,6 +795,12 @@ export function useQrPayFlowController(
             setLoadingState('Idle')
         }
     }, [isSuccess, errorMessage, setLoadingState])
+
+    // The Peanut helper must not appear while this scan loads, signs or pays.
+    useEffect(() => {
+        setStuckFlowBusy(isLoading, 'qr-pay')
+    }, [isLoading])
+    useEffect(() => () => setStuckFlowBusy(false, 'qr-pay'), [])
 
     // Reopening the app onto a past QR URL (last merchant, expired lock) is stale —
     // after a real absence, drop the user on home so they can start fresh.
@@ -1760,7 +1786,7 @@ export function useQrPayFlowController(
         errorMessage: flowErrorMessage,
         errorInitiatingPayment,
         initErrorNeedsSupport,
-        initErrorNeedsVerification,
+        initErrorKycStep,
         isBlockingError,
         balanceErrorMessage,
         isShortOfBalance: !!balanceError?.shortOfBalance,

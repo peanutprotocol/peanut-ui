@@ -418,10 +418,6 @@ export const areEvmAddressesEqual = (address1: string, address2: string): boolea
     return getAddress(address1) === getAddress(address2)
 }
 
-export const isAddressZero = (address: string): boolean => {
-    return areEvmAddressesEqual(address, NATIVE_TOKEN_ADDRESS)
-}
-
 export const isNativeCurrency = (address: string) => {
     if (nativeCurrencyAddresses.includes(address.toLowerCase())) {
         return true
@@ -528,15 +524,6 @@ export const getUserPreferences = (userId: string | undefined): UserPreferences 
         Sentry.captureException(error)
         console.error('Error getting user preferences:', error)
         return undefined
-    }
-}
-
-export const estimateIfIsStableCoinFromPrice = (tokenPrice: number) => {
-    // if the tokenprice is between .995 and 1.005, return 1
-    if (tokenPrice >= 0.995 && tokenPrice <= 1.005) {
-        return true
-    } else {
-        return false
     }
 }
 

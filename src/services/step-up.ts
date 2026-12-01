@@ -13,6 +13,7 @@
  */
 
 import { startAuthentication } from '@simplewebauthn/browser'
+import { customDecoder, decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import { getNativeRpId, isCapacitor } from '@/utils/capacitor'
 import { guardPasskeyCeremony, isCeremonyGuardError } from '@/utils/passkeyCeremony.utils'
@@ -22,6 +23,17 @@ import { beginCeremonyTiming, startCeremonyPhase, type CeremonyTiming } from '@/
 import { clearCachedStepUpToken, getCachedStepUpToken, setCachedStepUpToken } from './step-up-cache'
 
 export const STEP_UP_HEADER = 'x-step-up-token'
+
+type StepUpAuthOptions = Parameters<typeof startAuthentication>[0]
+
+const stepUpOptionsDecoder = customDecoder<StepUpAuthOptions>('POST /auth/step-up/options', (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const record = body as Record<string, unknown>
+    if (typeof record.challenge !== 'string' || record.challenge.length === 0) return null
+    return body as StepUpAuthOptions
+})
+
+const stepUpVerifyDecoder = openApiDecoder('POST /auth/step-up/verify')
 
 export class StepUpError extends Error {
     constructor(message: string) {
@@ -79,9 +91,17 @@ export async function getStepUpToken(): Promise<string> {
                     : 'Could not start verification.'
             )
         }
-        const options = await optionsResponse.json()
+        const decodedOptions = await decodeApiResponse(optionsResponse, stepUpOptionsDecoder, {
+            route: '/auth/step-up/options',
+            method: 'POST',
+            fallbackMessage: 'Could not start verification.',
+        })
+        if (!decodedOptions.ok) {
+            throw new StepUpError('Could not start verification.')
+        }
+        const options = decodedOptions.data
         try {
-            timing?.bindChallenge(options?.challenge)
+            timing?.bindChallenge(options.challenge)
         } catch {}
 
         // Same guard class as login (TASK-21782): a step-up racing the async shim
@@ -114,7 +134,15 @@ export async function getStepUpToken(): Promise<string> {
             throw new StepUpError('Could not confirm it is you.')
         }
 
-        const { token, expiresIn } = (await verifyResponse.json()) as { token: string; expiresIn: number }
+        const decodedVerify = await decodeApiResponse(verifyResponse, stepUpVerifyDecoder, {
+            route: '/auth/step-up/verify',
+            method: 'POST',
+            fallbackMessage: 'Could not confirm it is you.',
+        })
+        if (!decodedVerify.ok) {
+            throw new StepUpError('Could not confirm it is you.')
+        }
+        const { token, expiresIn } = decodedVerify.data
         setCachedStepUpToken(token, expiresIn)
         return token
     } catch (error) {

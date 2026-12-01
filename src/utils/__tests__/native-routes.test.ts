@@ -616,6 +616,12 @@ describe('native-routes', () => {
                 expect(deepLinkToNativePath('/add-money/us')).toBe('/add-money/us')
             })
 
+            it('sends the retired /limits page and its provider pages to Home', () => {
+                expect(deepLinkToNativePath('https://peanut.me/limits')).toBe('/home')
+                expect(deepLinkToNativePath('/limits/manteca')).toBe('/home')
+                expect(deepLinkToNativePath('/limits?region=brazil')).toBe('/home')
+            })
+
             it('returns null for web-only roots so the caller opens them in the in-app browser', () => {
                 expect(deepLinkToNativePath('https://peanut.me/help')).toBeNull()
                 // retired /quests: reserved in STATIC_REDIRECT_ROUTES, so it must

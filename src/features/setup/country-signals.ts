@@ -3,6 +3,7 @@
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { rawDeviceTag } from '@/i18n/app/locale-store'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { getApiBaseUrl } from '@/utils/capacitor'
 import { normalizeCountrySignal } from '@/utils/country-signal'
 import { getStoreCountry, type StoreCountry } from '@/utils/store-country'
@@ -95,6 +96,11 @@ export function recordSetupIpCountry(country: string | null) {
     publish({ ipCountry: normalizeCountrySignal(country) })
 }
 
+const edgeCountryDecoder = customDecoder<{ country: string | null }>('GET /api/geo-country', (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    return { country: normalizeCountrySignal('country' in body ? (body as { country?: unknown }).country : null) }
+})
+
 /** The Vercel edge country of the request IP, uncached; null on failure or after the timeout. */
 export async function fetchEdgeCountry(): Promise<string | null> {
     const controller = new AbortController()
@@ -107,10 +113,12 @@ export async function fetchEdgeCountry(): Promise<string | null> {
                 cache: 'no-store',
             }).then(async (response) => {
                 if (!response.ok) return null
-                const body: unknown = await response.json()
-                return normalizeCountrySignal(
-                    body && typeof body === 'object' && 'country' in body ? body.country : null
-                )
+                const decoded = await decodeApiResponse(response, edgeCountryDecoder, {
+                    route: '/api/geo-country',
+                    method: 'GET',
+                    fallbackMessage: 'Invalid geo-country response',
+                })
+                return decoded.ok ? decoded.data.country : null
             }),
             new Promise<null>((resolve) => {
                 timeout = setTimeout(() => {

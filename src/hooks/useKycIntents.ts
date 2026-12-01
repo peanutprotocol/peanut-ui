@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import type { paths } from '@/types/api.generated'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 
 export type KycIntents = paths['/config/kyc-intents']['get']['responses'][200]['content']['application/json']['intents']
@@ -18,14 +19,21 @@ const parseIntents = (json: unknown): KycIntents | null => {
         : null
 }
 
+const kycIntentsDecoder = customDecoder<KycIntents>('GET /config/kyc-intents', parseIntents)
+
 async function fetchKycIntents(residence: string): Promise<KycIntents> {
     // public config: no auth, so it must not queue behind token hydration
     const res = await apiFetch(`/config/kyc-intents?residence=${encodeURIComponent(residence)}`, {
         includeAuth: false,
     })
-    const intents = res.ok ? parseIntents(await res.json()) : null
-    if (!intents) throw new Error('KYC intents unavailable')
-    return intents
+    if (!res.ok) throw new Error('KYC intents unavailable')
+    const decoded = await decodeApiResponse(res, kycIntentsDecoder, {
+        route: '/config/kyc-intents',
+        method: 'GET',
+        fallbackMessage: 'KYC intents unavailable',
+    })
+    if (!decoded.ok) throw new Error('KYC intents unavailable')
+    return decoded.data
 }
 
 /**

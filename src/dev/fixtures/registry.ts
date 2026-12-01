@@ -29,6 +29,7 @@ import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_HUB_FIXTURES, VERIFICATION_S
 import { ADD_MONEY_VERIFICATION_FIXTURES } from './add-money-verification'
 import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 import { HOME_VERIFICATION_FIXTURES } from './home-verification'
+import { PARTNERS_FIXTURES } from './partners'
 import { DEMO_ADDRESS, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
 import {
     EMPTY_PIX_WITHDRAW_DRAFT,
@@ -1823,7 +1824,7 @@ const ARS_TOP_UP_RESIDENT = {
 const NO_HELD_ACCOUNTS = { 'GET /users/deposit-accounts': { depositAccounts: [] } }
 const VERIFIED_WAIT = { key: 'provider-wait', kind: 'wait' }
 const VERIFIED_TOS = { key: 'bridge-tos', kind: 'accept-tos' }
-type VerifiedEntry = { state: string; action?: string }
+type VerifiedEntry = { state: string; action?: string; reason?: string }
 const verifiedUser = (
     country: 'AR' | 'BR',
     local: Record<string, VerifiedEntry>,
@@ -3735,6 +3736,40 @@ export const FIXTURES: Record<string, Fixture> = {
                 }
             ),
         },
+    },
+    // Release 171: the Pix route asks for its first use, but BRL holds the address step; the tap opens that step
+    'verified-brazil-address-required': {
+        route: '/verified',
+        geoCountry: 'BR',
+        about: 'Verified page in Brazil with the ID approved and no approved residence: BRL reads Verify address and its step opens the address check, never the identity check.',
+        responses: {
+            ...NO_HELD_ACCOUNTS,
+            'GET /users/me': verifiedUser(
+                'BR',
+                {
+                    BRL: {
+                        state: 'action_required',
+                        reason: 'residence_unresolved',
+                        action: 'sumsub:address_of_residence',
+                    },
+                },
+                { state: 'setting_up', action: VERIFIED_WAIT.key },
+                {
+                    nextActions: [
+                        VERIFIED_WAIT,
+                        VERIFIED_TOS,
+                        {
+                            key: 'sumsub:address_of_residence',
+                            kind: 'sumsub',
+                            purpose: 'residence_address_required',
+                            levelKey: 'address_of_residence',
+                        },
+                    ],
+                    routes: aveniaRoutes('first-use'),
+                }
+            ),
+        },
+        capture: { actions: [{ clickSelector: '[data-testid="verified-method-pix"]' }] },
     },
     'add-money-crypto': { route: '/add-money/crypto', about: 'Crypto deposit: the network picker.' },
     // TASK-21375: Argentina's bank transfer and Mercado Pago open the same
@@ -7492,6 +7527,7 @@ export const FIXTURES: Record<string, Fixture> = {
     ...VERIFICATION_HUB_FIXTURES,
     ...ADD_MONEY_VERIFICATION_FIXTURES,
     ...HOME_VERIFICATION_FIXTURES,
+    ...PARTNERS_FIXTURES,
     ...KYC_FEATURE_ACTIVATION_FIXTURES,
     // The local account refused because the residence's Pix comes from its route (M5): under the ARS title the
     // line names the residence, not Pix (a Brazil resident on the Argentina page).

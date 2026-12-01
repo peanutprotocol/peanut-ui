@@ -4,6 +4,8 @@ import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
+import type { ClosedRow } from '@/features/deposit-accounts/hubRows'
+import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
 import { useCapNudge } from '@/features/limits/useCapNudge'
@@ -41,6 +43,7 @@ import {
     type AccountCurrency,
     type DrawerSubject,
 } from '../verificationDrawerParams'
+import { CARD_HREF } from '../verificationRoutes'
 import { AccountDrawer, isAccountDrawerWord } from './AccountDrawer'
 import { AccountsDrawer } from './AccountsDrawer'
 import { AfterIdCheckDrawer } from './AfterIdCheckDrawer'
@@ -89,7 +92,8 @@ function VerificationDrawers() {
     const { model: accountsModel, deposit } = useAccountsDrawerModel(drawer === 'accounts' || drawer === 'account')
     const accountStep = useAccountStep(drawer === 'accounts' || drawer === 'account')
     const isKycDegraded = useKycDegraded()
-    const [verificationDown, setVerificationDown] = useState(false)
+    // why a row cannot be used, once its drawer closed: verification is down, or the rail is paused
+    const [closedRow, setClosedRow] = useState<ClosedRow | null>(null)
     const kycFlow = useMultiPhaseKycFlow({})
     const idCheck = useIdCheckGate(kycFlow, 'unlock_payments')
     // At Manteca's monthly limit, Manteca's info drawer offers "Verify income" (it was on the old limits page).
@@ -111,7 +115,7 @@ function VerificationDrawers() {
         close()
         // During a verification outage the proof-of-address step would open the provider's broken flow,
         // and no start modal stands in front of it to show the outage: say it here, as Money settings did.
-        if (isKycDegraded) return setVerificationDown(true)
+        if (isKycDegraded) return setClosedRow({ kind: 'verification-down' })
         accountStep.start(currency)
     }
 
@@ -185,6 +189,7 @@ function VerificationDrawers() {
                         word={word}
                         providerId={entryProviderId(report.card, { feature: 'card' })}
                         since={report.card.since}
+                        onStep={() => go(CARD_HREF)}
                         onContactSupport={() =>
                             support(word === 'not_approved' ? 'card not approved' : 'card waiting for over a week')
                         }
@@ -195,7 +200,17 @@ function VerificationDrawers() {
                 if (!isAccountCurrency(subject) || deposit.isLoading) return null
                 const feature = isTransfer(subject) ? 'local' : 'bank'
                 const entry = accountEntry(report, feature, subject)
-                const account = deposit.accounts[corridorOf(subject)]
+                const corridor = corridorOf(subject)
+                // a paused rail's accounts are not listed: a holder's account reads the pause, not "Not set up"
+                if (isPausedCorridor(deposit.unavailable?.[corridor]))
+                    return (
+                        <ClosedRowDrawer
+                            closed={{ kind: 'paused', corridor }}
+                            onClose={close}
+                            onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
+                        />
+                    )
+                const account = deposit.accounts[corridor]
                 const word = accountWord(account?.status, entry)
                 if (lockedOut(word)) return afterIdCheck(subject)
                 if (!isAccountDrawerWord(word)) return null
@@ -252,7 +267,11 @@ function VerificationDrawers() {
                             else if (link === 'details') go(DETAILS_HREF(row.corridor))
                             else if (link === 'hub') go(BANK_HUB_PATH)
                             else if (link === 'step') step(row.currency)
-                            else support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
+                            else if (link === 'paused') {
+                                close()
+                                setClosedRow({ kind: 'paused', corridor: row.corridor })
+                            } else
+                                support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
@@ -282,8 +301,8 @@ function VerificationDrawers() {
             {capNudge.sdk}
             <SumsubKycModals flow={kycFlow} />
             <ClosedRowDrawer
-                closed={verificationDown ? { kind: 'verification-down' } : null}
-                onClose={() => setVerificationDown(false)}
+                closed={closedRow}
+                onClose={() => setClosedRow(null)}
                 onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
             />
         </>

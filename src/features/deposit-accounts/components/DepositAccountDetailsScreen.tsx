@@ -1,11 +1,13 @@
 'use client'
 
+import { useEffect } from 'react'
 import { Button } from '@/components/0_Bruddle/Button'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import EmptyState from '@/components/Global/EmptyStates/EmptyState'
 import NavHeader from '@/components/Global/NavHeader'
+import { setStuckAccountDetailsActive } from '@/features/stuck-detector/signalStore'
 import type { DepositAccountView, DepositRail } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { DepositAccountDetailsBody } from './DepositAccountDetailsBody'
@@ -40,6 +42,11 @@ export function DepositAccountDetailsScreen({
     onContactSupport: () => void
 }) {
     const { t } = useDepositAccountCopy()
+    // the Peanut helper's checkpoint rows name this step; no helper rule fires here
+    useEffect(() => {
+        setStuckAccountDetailsActive(true)
+        return () => setStuckAccountDetailsActive(false)
+    }, [])
 
     if (account.status === 'revoked') {
         return (

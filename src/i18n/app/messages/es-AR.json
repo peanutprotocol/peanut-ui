@@ -28,7 +28,6 @@
     },
     "home": {
         "activation": {
-            "verificationIssue": {},
             "spendChooser": {
                 "title": "Elegí cómo gastar",
                 "payWithCard": "Pagá con la tarjeta",
@@ -167,7 +166,8 @@
         "pendingTasks": {
             "verifyTitleCorridor": "Verificá para habilitar {corridor}",
             "verifyDescription": "Hacé una verificación rápida con nuestro socio de pagos para habilitar las transferencias bancarias.",
-            "verifyDescriptionAdvisory": "Hacé una verificación rápida con nuestro socio de pagos para mantener disponibles las transferencias bancarias."
+            "verifyDescriptionAdvisory": "Hacé una verificación rápida con nuestro socio de pagos para mantener disponibles las transferencias bancarias.",
+            "tosDescription": "Aceptá los términos de nuestro proveedor para habilitar las transferencias bancarias."
         },
         "drawers": {
             "shareBankDetailsDescription": "Recibí pagos en EUR, USD y más con datos bancarios."
@@ -924,7 +924,7 @@
             "description": "Todavía faltan {remaining}. Envialos a la dirección de abajo."
         },
         "confirmingPayment": {
-            "description": "Todavía estamos confirmando tu pago. Puede tardar unos minutos y aparecerá en Actividad. Si no llega, contactá a soporte."
+            "description": "Todavía estamos confirmando tu pago. Buscalo en Actividad. Si no llega, contactá a soporte."
         }
     },
     "claim": {
@@ -1000,7 +1000,8 @@
                 "unreadable": {
                     "description": "Para pagar con QR, nuestro socio de pagos necesita tu nombre completo y el número de tu documento, y no pudimos leerlos en el documento que enviaste. Disculpá el paso extra. Subí tu documento otra vez y listo."
                 }
-            }
+            },
+            "verifiedSetupDescription": "Tu identidad está verificada, pero los pagos con QR todavía no están activos para vos."
         },
         "success": {
             "earnedHoldToClaim": "¡Ganaste ${amount}! Mantené presionado para reclamar tu recompensa.",
@@ -1236,7 +1237,6 @@
             "pixDetails": "Escaneá o copiá el código",
             "cryptoDetails": "Desde billeteras o exchanges",
             "openAccount": "Abrir una cuenta bancaria",
-            "cryptoDescription": "Depositá desde una billetera o exchange",
             "pix": "Pix",
             "pixDescription": "Transferencias instantáneas en reales"
         },
@@ -1257,6 +1257,7 @@
         "crypto": {
             "sendTokensToAddress": "Enviá tokens a esta dirección de <b>{network}</b>",
             "tooltipEvm": "{count} redes EVM compatibles. Para montos exactos, depositá USDC en Arbitrum. Otras redes/tokens se puentean (±0.1%).",
+            "nativeCoin": "Los {coin} que mandes acá no llegan a Peanut.",
             "selectNetworkType": "Seleccioná el tipo de red",
             "warningTitle": "Enviá solo a redes compatibles",
             "bridgingVarianceNote": "Los depósitos se puentean a Arbitrum y pueden variar un poco (±0.1%).",
@@ -1266,9 +1267,8 @@
         },
         "manteca": {
             "sendOnlyOwnAccountTitle": "Enviá solo desde una cuenta a tu nombre",
-            "transferExpiredDescription": "Esta orden de depósito venció. ¿Ya enviaste plata? Contactá a soporte.",
-            "orderFailedDescription": "Esta orden de depósito no se completó. ¿Ya enviaste plata? Contactá a soporte.",
-            "supportOrderPrefill": "La orden de depósito en pesos {orderId} terminó. Puede que haya enviado plata.",
+            "transferExpiredDescription": "Esta orden de depósito venció. ¿Ya enviaste dinero? Contactá a soporte.",
+            "orderFailedDescription": "Esta orden de depósito no se completó. ¿Ya enviaste dinero? Contactá a soporte.",
             "detailsComeNext": "Después vas a ver los datos bancarios. Sirven por 30 minutos.",
             "startNewDeposit": "Iniciar un nuevo depósito",
             "shareOwnAccountOnly": "Envialo solo desde una cuenta bancaria a mi nombre. Las transferencias desde cuentas de terceros no se pueden acreditar.",
@@ -1308,7 +1308,6 @@
         }
     },
     "withdraw": {
-        "sendBalance": "Enviá {amount}",
         "reviewUpdatedQuote": "Revisá la cotización actualizada para continuar.",
         "chooseWithdrawingMethod": "Elegí el método de retiro",
         "currencyList": {
@@ -1745,7 +1744,7 @@
                 "description": "No pudimos terminar la verificación ahora. Intentalo de nuevo en un rato."
             },
             "other_account": {
-                "description": "Este documento está en otra cuenta de Peanut, y cada persona puede tener una. Iniciá sesión en ella. Si perdiste el acceso, escribile a soporte."
+                "description": "Este documento ya está en otra cuenta de Peanut, y cada persona puede tener solo una. Iniciá sesión en ella. Si perdiste el acceso, escribile a soporte."
             },
             "contact_support": {
                 "description": "No pudimos terminar tu verificación en la app. Escribile a soporte y lo revisamos.",
@@ -2428,13 +2427,17 @@
         },
         "drawers": {
             "addMoney": {
-                "step1": "¿Rechazaron el alias? Copiá el CVU o número de cuenta completo.",
-                "step2": "¿Enviaste desde otro nombre? Algunas transferencias requieren una cuenta propia.",
+                "step1": "¿Rechazaron los datos? Copiá el número de cuenta o IBAN completo.",
+                "step1Ars": "¿Rechazaron el alias? Copiá el CBU/CVU completo.",
                 "step3": "¿Pasó el tiempo de llegada indicado? Compartí el comprobante con soporte."
             },
             "homeFunded": {
                 "title": "Pagá en segundos",
-                "description": "Elegí la forma más rápida de hacer el primer pago."
+                "description": "Elegí la forma más rápida de hacer el primer pago.",
+                "cardHeldCta": "Pagá con la tarjeta"
+            },
+            "activeIssue": {
+                "descriptionNative": "Abre el chat de soporte con este reporte adjunto. Enviá un mensaje ahí para que el equipo pueda responder."
             }
         }
     },
@@ -2444,9 +2447,6 @@
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
-        },
-        "late": {
-            "messageUs": "Escribinos y lo revisamos"
         }
     }
 }

@@ -8,6 +8,7 @@ import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import DepositProcessingScreen from '../components/DepositProcessingScreen'
 import SupportedEvmNetworksCard from '../components/SupportedEvmNetworksCard'
 import SupportedTokensRow from '../components/SupportedTokensRow'
+import { NativeCoinWarning } from '../components/NativeCoinWarning'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { Tabs } from '@/components/0_Bruddle/Tabs'
 import Loading from '@/components/Global/Loading'
@@ -256,7 +257,10 @@ const RhinoDepositView = ({
                         <CopyField text={depositAddressData.depositAddress} />
 
                         <Callout priority="attention">
-                            <SupportedTokensRow network={chainType} />
+                            <div className="flex flex-col gap-2">
+                                <SupportedTokensRow network={chainType} />
+                                <NativeCoinWarning network={chainType} />
+                            </div>
                         </Callout>
 
                         <div className="flex w-full flex-col gap-1">
