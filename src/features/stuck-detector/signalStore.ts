@@ -69,9 +69,6 @@ export interface StuckRuntimeSnapshot {
     accountDetailsActive: boolean
     /** The Verify flow's current step, reported by the flow. */
     verifyStep: StuckStep | null
-    /** Bumped on each signal that gets its own checkpoint row; `lastSignal` names it. */
-    signalSeq: number
-    lastSignal: StuckCheckpointSignal | null
     /** Bumped every time state mutates so `useSyncExternalStore` re-renders cleanly. */
     version: number
 }
@@ -114,8 +111,6 @@ const createInitialState = (now = Date.now()): StuckRuntimeSnapshot => ({
     gateBlockedSeen: false,
     railUnavailableShown: false,
     helperShownInSession: false,
-    signalSeq: 0,
-    lastSignal: null,
     idCaptureClosedCount: 0,
     activeDwellSinceIdCloseMs: 0,
     addMoneyBackCount: 0,
@@ -190,6 +185,34 @@ function notify(): void {
     subscribers.forEach((fn) => fn())
 }
 
+type CheckpointSignalListener = (signal: StuckCheckpointSignal, snapshot: StuckRuntimeSnapshot) => void
+const checkpointSignalListeners = new Set<CheckpointSignalListener>()
+
+/**
+ * One checkpoint row per signal, with the state right after it. Announced per signal, not read from a render,
+ * so two signals in one task still give two rows. Delivered in a microtask: signals can arrive inside PostHog's
+ * `before_send`, and the row is itself a PostHog capture.
+ */
+export function subscribeCheckpointSignals(listener: CheckpointSignalListener): () => void {
+    checkpointSignalListeners.add(listener)
+    return () => {
+        checkpointSignalListeners.delete(listener)
+    }
+}
+
+function announceCheckpointSignal(signal: StuckCheckpointSignal): void {
+    const snapshot = state
+    queueMicrotask(() => {
+        checkpointSignalListeners.forEach((listener) => {
+            try {
+                listener(signal, snapshot)
+            } catch {
+                // a logging failure never breaks the caller
+            }
+        })
+    })
+}
+
 function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
     const nextFlags = { ...state.flags }
     let passkeyCancelCount = state.passkeyCancelCount
@@ -198,11 +221,10 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
     let hadSessionFriction = state.hadSessionFriction
     let lastErrorCode = state.lastErrorCode
     let gateBlockedSeen = state.gateBlockedSeen
-    let lastSignal = state.lastSignal
-    let signalSeq = state.signalSeq
     let idCaptureClosedCount = state.idCaptureClosedCount
     let activeDwellSinceIdCloseMs = state.activeDwellSinceIdCloseMs
     let addMoneyBackCount = state.addMoneyBackCount
+    let rowSignal: StuckCheckpointSignal | null = null
 
     switch (kind) {
         case 'appError':
@@ -220,8 +242,7 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
             hadSessionFriction = true
             errorRetryCount += 1
             lastErrorCode = eventName
-            lastSignal = 'money_failed'
-            signalSeq += 1
+            rowSignal = 'money_failed'
             break
         case 'kycBlocked':
             nextFlags.kycBlocked = true
@@ -232,8 +253,7 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
             passkeyCancelCount += 1
             activeDwellSincePasskeyCancelMs = 0
             lastErrorCode = eventName
-            lastSignal = 'passkey_cancel'
-            signalSeq += 1
+            rowSignal = 'passkey_cancel'
             break
         case 'gateBlocked':
             gateBlockedSeen = true
@@ -241,8 +261,7 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
         case 'idCaptureClosed':
             idCaptureClosedCount += 1
             activeDwellSinceIdCloseMs = 0
-            lastSignal = 'id_capture_closed'
-            signalSeq += 1
+            rowSignal = 'id_capture_closed'
             break
         case 'idCaptureSubmitted':
             idCaptureClosedCount = 0
@@ -265,13 +284,12 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
         errorRetryCount,
         lastErrorCode,
         gateBlockedSeen,
-        lastSignal,
-        signalSeq,
         idCaptureClosedCount,
         activeDwellSinceIdCloseMs,
         addMoneyBackCount,
     }
     notify()
+    if (rowSignal) announceCheckpointSignal(rowSignal)
 }
 
 function ensureTapSubscription(): void {
@@ -305,8 +323,6 @@ function maybeResetStaleSession(now: number): void {
         isFlowBusy: busySources.size > 0,
         verifyStep: state.verifyStep,
         accountDetailsActive: state.accountDetailsActive,
-        // a checkpoint row's signal survives the reset only as history, never as a new row
-        signalSeq: state.signalSeq,
         version: state.version,
     })
 }
@@ -496,10 +512,9 @@ export function noteLocalVerifyFieldError(attemptsOnField: number): void {
         flags: { ...state.flags, kycBlocked: true },
         hadSessionFriction: true,
         lastErrorCode: 'verify_field_error',
-        lastSignal: 'verify_field_error',
-        signalSeq: state.signalSeq + 1,
     }
     notify()
+    announceCheckpointSignal('verify_field_error')
 }
 
 /** Resets local verify error attempts when the field becomes valid or the step advances. */

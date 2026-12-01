@@ -456,16 +456,16 @@ describe('StuckBuddyHost invariants', () => {
             expect(getStuckRuntimeSnapshot().sessionNudgeShown).toBe(true)
         })
 
-        it('2 passkey cancels give 2 signal rows and 1 eligible row, all with the same fields', () => {
+        it('2 passkey cancels give 2 signal rows and 1 eligible row, all with the same fields', async () => {
             mockPathname = '/setup'
             renderHost()
             act(() => {
                 setPasskeyStepState('ready')
             })
-            act(() => {
+            await act(async () => {
                 noteStuckAnalyticsEvent(ANALYTICS_EVENTS.SIGNUP_PASSKEY_FAILED)
             })
-            act(() => {
+            await act(async () => {
                 noteStuckAnalyticsEvent(ANALYTICS_EVENTS.SIGNUP_PASSKEY_FAILED)
             })
 
@@ -487,6 +487,39 @@ describe('StuckBuddyHost invariants', () => {
             )
             const keys = Object.keys(checkpoints()[0]).sort()
             for (const row of [...signalRows, ...eligibleRows]) expect(Object.keys(row).sort()).toEqual(keys)
+        })
+
+        // Chip on #4432: two signals before React renders still give two rows, each with its own state.
+        it('two money failures in one task give two signal rows, each with the state right after it', async () => {
+            mockPathname = '/card'
+            renderHost()
+            await act(async () => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.DEPOSIT_FAILED)
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.DEPOSIT_FAILED)
+            })
+            const signalRows = checkpoints().filter((row) => row.trigger === 'signal')
+            expect(signalRows.map((row) => row.error_retry_count)).toEqual([1, 2])
+            expect(signalRows.map((row) => row.trigger_signal)).toEqual(['money_failed', 'money_failed'])
+        })
+
+        // Chip on #4432: the helper's controls exist only in treatment, so their key presses never count.
+        it('a key press on the helper is not an interaction; one on the page is', () => {
+            mockPathname = '/add-money/germany/bank'
+            renderHost()
+            const helperButton = document.createElement('button')
+            const helper = document.createElement('div')
+            helper.setAttribute('data-stuck-ignore', 'true')
+            helper.appendChild(helperButton)
+            document.body.appendChild(helper)
+            act(() => {
+                helperButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+            })
+            expect(getStuckRuntimeSnapshot().interactionCount).toBe(0)
+            act(() => {
+                document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))
+            })
+            expect(getStuckRuntimeSnapshot().interactionCount).toBe(1)
+            helper.remove()
         })
 
         it('keys time rows by step and visit: bank details get their own 0 s row, and a return is visit 2 (P8)', () => {
@@ -554,23 +587,23 @@ describe('StuckBuddyHost invariants', () => {
             )
         })
 
-        it('2 ID capture closes make the Verify rule eligible, with a signal row each; a submit clears the count (R1)', () => {
+        it('2 ID capture closes make the Verify rule eligible, with a signal row each; a submit clears the count (R1)', async () => {
             const closeId = () =>
-                act(() => {
+                act(async () => {
                     noteStuckAnalyticsEvent(ANALYTICS_EVENTS.KYC_PV_IDENTITY_CLOSED)
                 })
             renderHost()
             act(() => {
                 setStuckVerifyStep('id')
             })
-            closeId()
+            await closeId()
             act(() => {
                 noteStuckAnalyticsEvent(ANALYTICS_EVENTS.KYC_PV_IDENTITY_SUBMITTED)
             })
-            closeId()
+            await closeId()
             expect(eligibleEvents()).toHaveLength(0)
 
-            closeId()
+            await closeId()
             expect(eligibleEvents()).toHaveLength(1)
             expect(eligibleEvents()[0][1]).toEqual(
                 expect.objectContaining({ surface: 'verify_loop', reason: 'verify_id_repeat_close', arm: 'control' })
