@@ -1,4 +1,5 @@
 import type { UsdPayoutRailFees } from './services.types'
+import { isRecord } from '@/utils/is-record'
 
 type UsdPayoutRail = UsdPayoutRailFees['rails'][number]['rail']
 
@@ -9,9 +10,6 @@ const isKnownRail = (rail: string): rail is UsdPayoutRail => Object.hasOwn(KNOWN
 
 // A non-negative decimal: `Number()` of anything else is NaN, which shows a wire as free and unblocked.
 const isUsdAmount = (value: unknown): value is string => typeof value === 'string' && /^\d+(\.\d+)?$/.test(value)
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
  * The body of GET /bridge/offramp/rail-fees as the OpenAPI type, or null when

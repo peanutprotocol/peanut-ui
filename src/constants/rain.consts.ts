@@ -50,16 +50,6 @@ export const rainCoordinatorAbi = [
     },
 ] as const
 
-export const rainCollateralAbi = [
-    {
-        inputs: [],
-        name: 'adminNonce',
-        outputs: [{ name: '', type: 'uint256' }],
-        stateMutability: 'view',
-        type: 'function',
-    },
-] as const
-
 /**
  * EIP-712 parameters for the admin `Withdraw` signature. Verified on-chain
  * by Rain's coordinator via `SignatureChecker.isValidSignatureNow` against
