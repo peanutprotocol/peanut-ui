@@ -1390,7 +1390,8 @@
         "payResidence": "Los pagos con Pix aún no están disponibles donde vivís.",
         "unavailable": "Pix no está disponible en este momento. Intentá de nuevo pronto.",
         "setup": {
-            "notAvailable": "No se pudo configurar Pix. Contactá a soporte."
+            "notAvailable": "No se pudo configurar Pix. Contactá a soporte.",
+            "slowDescription": "Nuestro socio de pagos todavía no respondió. Intentá de nuevo o escribile a soporte si sigue pasando."
         },
         "deposit": {
             "youGet": "Recibís ≈ {amount}",

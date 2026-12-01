@@ -2627,7 +2627,9 @@
             "reviewing": "Our payment partner is checking your verification.",
             "verifyCta": "Verify identity",
             "title": "Set up Pix",
-            "notAvailable": "Pix could not be set up. Contact support."
+            "notAvailable": "Pix could not be set up. Contact support.",
+            "slowTitle": "This is taking longer than usual",
+            "slowDescription": "Our payment partner has not answered yet. Try again, or message support if it keeps happening."
         },
         "deposit": {
             "startNew": "Start a new deposit",
