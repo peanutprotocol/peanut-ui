@@ -80,6 +80,10 @@ export function classifyMantecaHistoryEntries(
  * 5xx responses from `complete-with-signed-tx` proven to occur before broadcast
  * or after a confirmed on-chain revert (peanut-api-ts `src/routes/manteca/withdraw.ts`).
  *
+ * `MANTECA_TEMPORARILY_UNAVAILABLE` is intentionally excluded: `mantecaPublicError`
+ * also emits it post-broadcast when a corporate account refuses after UserOp
+ * funding, so it must fail closed and route to recovery.
+ *
  * Every other 5xx (including `Manteca withdraw failed`, `Withdraw cancelled`,
  * `Unexpected error`, Fastify unhandled 500s, proxy JSON 502/503/504 bodies,
  * or any newly added 5xx) fails closed and routes to recovery so `pendingSend`
@@ -88,7 +92,6 @@ export function classifyMantecaHistoryEntries(
 const DEFINITE_PRE_BROADCAST_5XX_CODES: ReadonlySet<string> = new Set([
     API_ERROR_CODES.USER_OP_REVERTED,
     API_ERROR_CODES.USER_OP_REJECTED,
-    API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE,
     API_ERROR_CODES.PROVIDER_REJECTED,
     API_ERROR_CODES.PROVIDER_UNAVAILABLE,
     API_ERROR_CODES.MANTECA_KYC_REQUIRED,

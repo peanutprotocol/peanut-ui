@@ -243,12 +243,21 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
         expect(isAmbiguousMantecaSubmitResult({ status: 503 })).toBe(true)
         expect(isAmbiguousMantecaSubmitResult({ error: 'Request Timeout', status: 408 })).toBe(true)
 
+        // Post-broadcast corporate-account 500 from mantecaPublicError also fails closed
+        expect(
+            isAmbiguousMantecaSubmitResult({
+                error: 'Transfers temporarily unavailable',
+                code: API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE,
+                status: 500,
+            })
+        ).toBe(true)
+        expect(
+            isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE, status: 503 })
+        ).toBe(true)
+
         // Proven pre-broadcast / confirmed-reverted 5xx responses remain final
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.USER_OP_REVERTED, status: 500 })).toBe(false)
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.USER_OP_REJECTED, status: 500 })).toBe(false)
-        expect(
-            isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE, status: 503 })
-        ).toBe(false)
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.PROVIDER_REJECTED, status: 500 })).toBe(false)
         expect(isAmbiguousMantecaSubmitResult({ error: 'CLAIM_STORE_UNAVAILABLE', status: 503 })).toBe(false)
         expect(isAmbiguousMantecaSubmitResult({ error: 'Failed to broadcast UserOp', status: 500 })).toBe(false)
