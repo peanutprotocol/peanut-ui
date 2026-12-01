@@ -12,10 +12,10 @@ export interface SendDraft {
     message: string
 }
 
-const sendDraftKey = (userId: string | null, username: string) =>
-    `peanut:send-draft:${userId ?? 'guest'}:${username.toLowerCase()}`
+/** Signed-in accounts only: a guest has no draft, so no draft can pass between a guest and an account. */
+const sendDraftKey = (userId: string, username: string) => `peanut:send-draft:${userId}:${username.toLowerCase()}`
 
-export function readSendDraft(userId: string | null, username: string): SendDraft | null {
+export function readSendDraft(userId: string, username: string): SendDraft | null {
     try {
         const raw = readStoredValue(sendDraftKey(userId, username), 'sessionStorage')
         if (!raw) return null
@@ -32,7 +32,7 @@ export function readSendDraft(userId: string | null, username: string): SendDraf
 }
 
 /** An empty draft is no draft: it is removed, so a sent or cleared form opens empty next time. */
-export function writeSendDraft(userId: string | null, username: string, draft: SendDraft): void {
+export function writeSendDraft(userId: string, username: string, draft: SendDraft): void {
     const key = sendDraftKey(userId, username)
     if (!draft.amount && !draft.message) {
         removeStoredValue(key, 'sessionStorage')

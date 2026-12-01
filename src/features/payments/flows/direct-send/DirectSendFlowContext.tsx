@@ -97,15 +97,18 @@ export const DirectSendFlowProvider: React.FC<SendFlowProviderProps> = ({
     // stays in memory, so the receipt keeps it after a sent payment clears the URL.
     // What the user typed for this person and did not send comes back from the session's draft, so
     // Back from Send and a return keep the amount and the note (blind QA, Release 171).
-    // The draft is read and written only once auth has answered: a guest key read during a cold load
-    // must never land in, or be shown to, the account that then signs in.
+    // A draft belongs to one signed-in account: the one auth names once it has answered. It is never read or
+    // written for a guest (a failed /users/me or a locked app also reads as no user), and nothing typed under
+    // one account is written under another when the account changes on this page.
     const auth = useOptionalAuth()
     const authSettled = !auth?.isFetchingUser
     const userId = auth?.user?.user?.userId ?? null
+    const [draftOwner, setDraftOwner] = useState<string | null | undefined>(authSettled ? userId : undefined)
     const [savedDraft] = useState(() =>
-        initialRecipient && !initialDraft && authSettled ? readSendDraft(userId, initialRecipient.username) : null
+        initialRecipient && !initialDraft && authSettled && userId
+            ? readSendDraft(userId, initialRecipient.username)
+            : null
     )
-    const [draftLoaded, setDraftLoaded] = useState(authSettled)
     const [{ amount: urlAmount }, setQuery] = useQueryStates({ amount: parseAsAmount })
     const [draftAmount, setDraftAmount] = useState<string>(initialDraft?.amount ?? savedDraft?.amount ?? '')
     const amount = urlAmount ?? draftAmount
@@ -131,9 +134,9 @@ export const DirectSendFlowProvider: React.FC<SendFlowProviderProps> = ({
     const [isSuccess, setIsSuccess] = useState<boolean>(false)
 
     useEffect(() => {
-        if (draftLoaded || !authSettled) return
-        setDraftLoaded(true)
-        if (!initialRecipient || initialDraft) return
+        if (draftOwner !== undefined || !authSettled) return
+        setDraftOwner(userId)
+        if (!userId || !initialRecipient || initialDraft) return
         const saved = readSendDraft(userId, initialRecipient.username)
         if (!saved) return
         // what the user typed while auth was loading wins over the saved draft
@@ -142,17 +145,17 @@ export const DirectSendFlowProvider: React.FC<SendFlowProviderProps> = ({
             setUsdAmount((typed) => typed || saved.amount)
         }
         if (saved.message) setAttachment((typed) => (typed.message ? typed : { ...typed, message: saved.message }))
-    }, [draftLoaded, authSettled, userId, initialRecipient, initialDraft, urlAmount])
+    }, [draftOwner, authSettled, userId, initialRecipient, initialDraft, urlAmount])
 
     const draftUsername = recipient?.username
     useEffect(() => {
-        if (!draftLoaded || !draftUsername) return
+        if (!draftOwner || draftOwner !== userId || !draftUsername) return
         writeSendDraft(
-            userId,
+            draftOwner,
             draftUsername,
             isSuccess ? { amount: '', message: '' } : { amount, message: attachment.message ?? '' }
         )
-    }, [draftLoaded, userId, draftUsername, amount, attachment.message, isSuccess])
+    }, [draftOwner, userId, draftUsername, amount, attachment.message, isSuccess])
 
     const resetSendFlow = useCallback(() => {
         setAmount('')
