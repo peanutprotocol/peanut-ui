@@ -1,10 +1,11 @@
 'use client'
 
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion, useIsPresent, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import { twMerge } from '@/utils/tw'
+import { HELPER_CLEARANCE_CLASS, HELPER_POSITION_CLASS, type HelperClearance } from '../helperFootprint'
 import type { StuckBuddyPose } from '../types'
 import { PeanutBuddyMascot } from './PeanutBuddyMascot'
 
@@ -21,7 +22,7 @@ interface PeanutBuddyProps {
     dismissLabel: string
     mascotLabel: string
     /** Offset bottom clearance so Peanut always docks cleanly above BottomNav or a pinned CTA footer. */
-    clearance: 'bottom-nav' | 'footer' | 'setup-footer'
+    clearance: HelperClearance
     /**
      * Playful Home-idle cameo mode (no speech bubble): Peanut walks in, does a friendly Disney
      * hop-wave for ~9s, and walks cheerfully back off the right edge unless tapped.
@@ -34,12 +35,6 @@ interface PeanutBuddyProps {
     onAutoLeave?: () => void
     /** Fired when a stuck prompt has been on screen for `IGNORED_AUTO_HIDE_MS` with no tap. */
     onIgnored?: () => void
-}
-
-const CLEARANCE_CLASS: Record<PeanutBuddyProps['clearance'], string> = {
-    'bottom-nav': 'bottom-[calc(5.5rem_+_var(--safe-bottom))]',
-    footer: 'bottom-[calc(6.5rem_+_var(--safe-bottom))]',
-    'setup-footer': 'bottom-[calc(9.5rem_+_var(--safe-bottom))]',
 }
 
 /**
@@ -65,6 +60,8 @@ export function PeanutBuddy({
     onIgnored,
 }: PeanutBuddyProps) {
     const reducedMotion = Boolean(useReducedMotion())
+    // Leaving (a guard fired, a control slid under it): no tap may land on the helper during its exit animation.
+    const isPresent = useIsPresent()
     const [bubbleVisible, setBubbleVisible] = useState(reducedMotion && !whimsy)
     const [whimsyLanded, setWhimsyLanded] = useState(false)
     const [whimsyExiting, setWhimsyExiting] = useState(false)
@@ -208,8 +205,10 @@ export function PeanutBuddy({
                         }
             }
             className={twMerge(
-                'pointer-events-none fixed right-3 z-10 flex max-w-[calc(100vw-1.5rem)] items-end gap-2 md:right-6',
-                CLEARANCE_CLASS[clearance]
+                'pointer-events-none z-10 flex max-w-[calc(100vw-1.5rem)] items-end gap-2',
+                HELPER_POSITION_CLASS,
+                HELPER_CLEARANCE_CLASS[clearance],
+                !isPresent && '[&_*]:pointer-events-none!'
             )}
         >
             {!whimsy && (

@@ -13,7 +13,11 @@ on:
     # Remove it from all three allowlists once the DS branch merges to dev.
     push:
         branches: [main, dev, feat/design-system, tech-debt]
+    # A draft PR runs no jobs (backdoor-scan's `if:`): the dev -> main release PR
+    # stays a draft while fixes merge, so each dev merge does not re-run the
+    # whole suite. ready_for_review starts the full run on the head.
     pull_request:
+        types: [opened, synchronize, reopened, ready_for_review]
         branches: [main, dev, develop, feat/design-system, tech-debt]
     workflow_dispatch:
 
@@ -32,8 +36,10 @@ permissions:
     contents: read
 
 jobs:
-    # Runs first; every job below waits for it (backdoor-scan.yml).
+    # Runs first; every job below waits for it (backdoor-scan.yml), so skipping
+    # it on a draft PR skips them all.
     backdoor-scan:
+        if: github.event_name != 'pull_request' || !github.event.pull_request.draft
         uses: ./.github/workflows/backdoor-scan.yml
         secrets:
             TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
@@ -1647,6 +1653,11 @@ jobs:
         steps:
             - name: Verify all required jobs passed
               run: |
+                  # Red, never skipped: a skipped required check passes the ruleset.
+                  if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}" == "true" ]]; then
+                      echo "::error::Draft PR: CI did not run. Mark the PR ready for review to run it."
+                      exit 1
+                  fi
                   human_authors_skip="${{ github.event_name != 'pull_request' && needs['human-authors'].result == 'skipped' }}"
                   not_ok=0
                   for result in ${{ join(needs.*.result, ' ') }}; do
