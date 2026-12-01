@@ -213,9 +213,11 @@ export function DepositAccountsFlow({
     // Reported per corridor and per gate kind, because "blocked" as one number
     // cannot tell a queue waiting on a provider from users with a button to press.
     const gateBlocked = !isLoading && !isError && screen !== 'list' && resolved !== screen && gate.kind !== 'ready'
+    const gateReasonCode = 'reason' in gate ? gate.reason?.code : undefined
+    const gatePendingSince = gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined
     useEffect(() => {
-        if (gateBlocked) trackGateBlocked(corridor, gate.kind)
-    }, [gateBlocked, corridor, gate.kind])
+        if (gateBlocked) trackGateBlocked(corridor, gate.kind, gateReasonCode, gatePendingSince)
+    }, [gateBlocked, corridor, gate.kind, gateReasonCode, gatePendingSince])
 
     const resumeReady =
         !!resumeCorridor &&
