@@ -4445,7 +4445,8 @@
         "amountInput": {
             "balance": "Balance:",
             "useFullBalance": "Use full balance: {balance}",
-            "switchCurrency": "Switch currency"
+            "switchCurrency": "Switch currency",
+            "otherCurrency": "This amount is in {currency}, not {sign}. Type it in {currency}."
         },
         "tokenSelector": {
             "selectAToken": "Select a token",
