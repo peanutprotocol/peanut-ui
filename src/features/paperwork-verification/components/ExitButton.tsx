@@ -6,6 +6,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
 import { useKycControl } from '../analytics'
+import type { ExitForNow } from '../exitForNow.types'
 import { ExitForNowDrawer } from './ExitForNowDrawer'
 
 /** The page's own close, top right: it asks "Exit for now?", then leaves the flow. It never closes a drawer. */
@@ -14,7 +15,7 @@ export function ExitButton({
     screenId,
     progressSaved,
 }: {
-    onExit: (cancelled?: AbortSignal) => void | Promise<void>
+    onExit: ExitForNow
     screenId?: string
     progressSaved?: boolean
 }) {

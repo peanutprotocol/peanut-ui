@@ -34,6 +34,7 @@ import {
     whyKeyOf,
 } from '../paperworkVerification.utils'
 import { isZeroTaxId, taxIdOutcome, taxIdVerdict, useTaxIdChecker } from '../taxIdChecks'
+import type { ExitForNow } from '../exitForNow.types'
 import { isSentenceField, QuestionFields } from './QuestionFields'
 import { ExitButton } from './ExitButton'
 import { VerifyFooter, VerifyQuestionLayout } from './VerifyLayout'
@@ -184,7 +185,7 @@ export function QuestionStepScreen({
     continueLabel?: string
     onBack?: () => void
     /** The top-right close: leaves the flow from this screen after "Exit for now?". */
-    onExit?: (cancelled?: AbortSignal) => void | Promise<void>
+    onExit?: ExitForNow
     onSaved?: (next: PaperworkVerificationStepId | null, values: Record<string, string>) => void
     /** Continue hands the answers over and moves on; the caller saves them behind the next screen. */
     onSubmitted?: (values: Record<string, string>, secondsOnStep: number) => void | Promise<void>

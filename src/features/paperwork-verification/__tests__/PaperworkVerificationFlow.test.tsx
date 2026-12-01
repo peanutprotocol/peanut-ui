@@ -702,8 +702,9 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
 
     // PR review (TASK-25133): the waiting Exit ran once per tap, and still ran after the user had left.
     describe('Exit while the save settles', () => {
+        type SaveAnswer = Awaited<ReturnType<typeof saveKycAnswers>>
         const continueWithSlowSave = async () => {
-            let finish!: (outcome: Awaited<ReturnType<typeof saveKycAnswers>>) => void
+            let finish!: (outcome: SaveAnswer) => void
             mockSave.mockReturnValueOnce(
                 new Promise((resolve) => {
                     finish = resolve
@@ -714,13 +715,23 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
             fireEvent.click(continueButton())
             await screen.findByTestId('verify-input-taxId')
             await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1))
-            return { view, finish: () => act(async () => finish({ kind: 'saved', next: 'tax' })) }
+            return {
+                view,
+                finish: (outcome: SaveAnswer = { kind: 'saved', next: 'tax' }) => act(async () => finish(outcome)),
+            }
         }
         const tapExit = () => {
             fireEvent.click(screen.getByTestId('verify-id-exit'))
             fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
         }
         const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+        const drawer = () => within(screen.getByTestId('verify-id-exit-drawer'))
+        const savedLine = 'You can pick up where you left off later. Your progress is saved.'
+        const unsavedLine = "Your answers here aren't saved yet."
+        const passTheBound = () =>
+            act(async () => {
+                await jest.advanceTimersByTimeAsync(5_000)
+            })
 
         it('a second tap does nothing: Exit shows it is waiting, and a save that lands leaves at once, once', async () => {
             const { finish } = await continueWithSlowSave()
@@ -736,19 +747,82 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
             expect(mockExit).toHaveBeenCalledTimes(1)
         })
 
-        // PR review (TASK-25133): on a dead network the retries held the user up to a minute per queued save.
-        it('a save that never settles lets Exit leave after the bound', async () => {
+        // PR review (TASK-25133): on a dead network the retries held the user up to a minute per queued save; then
+        // Exit left after the bound and lost the answer, a tax ID above all, which the session draft never keeps.
+        it('a save still on its way at the bound keeps the user, says so, and a second Exit leaves at once', async () => {
             await continueWithSlowSave()
             jest.useFakeTimers()
             try {
                 tapExit()
-                await act(async () => jest.advanceTimersByTime(4_000))
+                expect(drawer().getByText(savedLine)).toBeVisible()
+                await passTheBound()
                 expect(mockExit).not.toHaveBeenCalled()
-                await act(async () => jest.advanceTimersByTime(1_500))
+                expect(drawer().getByText(unsavedLine)).toBeVisible()
+                expect(drawer().queryByText(savedLine)).not.toBeInTheDocument()
+                expect(drawer().getByTestId('verify-id-exit-confirm')).toBeEnabled()
+
+                fireEvent.click(drawer().getByTestId('verify-id-exit-confirm'))
                 expect(mockExit).toHaveBeenCalledTimes(1)
             } finally {
                 jest.useRealTimers()
             }
+        })
+
+        it('a save that lands while the drawer says not saved brings the saved line back', async () => {
+            const { finish } = await continueWithSlowSave()
+            jest.useFakeTimers()
+            try {
+                tapExit()
+                await passTheBound()
+                expect(drawer().getByText(unsavedLine)).toBeVisible()
+
+                await finish()
+                expect(drawer().getByText(savedLine)).toBeVisible()
+                expect(mockExit).not.toHaveBeenCalled()
+                fireEvent.click(drawer().getByTestId('verify-id-exit-confirm'))
+                expect(mockExit).toHaveBeenCalledTimes(1)
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('a save that fails after its retries keeps the user: back on its question with the retry message only', async () => {
+            mockSave.mockResolvedValue({ kind: 'retry' })
+            await startFlow()
+            await screen.findByTestId('verify-pick-annualSalary')
+            jest.useFakeTimers()
+            try {
+                fireEvent.click(continueButton())
+                await screen.findByTestId('verify-input-taxId')
+                tapExit()
+                await passTheBound()
+                expect(mockSave).toHaveBeenCalledTimes(3)
+                expect(mockExit).not.toHaveBeenCalled()
+                expect(screen.getByTestId('verify-pick-annualSalary')).toBeInTheDocument()
+                expect(screen.getByTestId('verify-form-error')).toHaveTextContent('We couldn’t save that.')
+                // the drawer left with the screen it opened on: the question's message is the one shown
+                expect(screen.queryByTestId('verify-id-exit-drawer')).not.toBeInTheDocument()
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('a save refused after the user went Back keeps the drawer open on the unsaved line', async () => {
+            const { finish } = await continueWithSlowSave()
+            await settleStepUrl()
+            fireEvent.click(screen.getByTestId('verify-back'))
+            await screen.findByTestId('verify-pick-annualSalary')
+            await settleStepUrl()
+
+            tapExit()
+            await finish({ kind: 'invalid', errors: { annualSalary: 'invalid_option' } })
+            await waitFor(() => expect(drawer().getByText(unsavedLine)).toBeVisible())
+            expect(drawer().getByTestId('verify-id-exit-confirm')).toBeEnabled()
+            await settle()
+            expect(mockExit).not.toHaveBeenCalled()
+
+            fireEvent.click(drawer().getByTestId('verify-id-exit-confirm'))
+            expect(mockExit).toHaveBeenCalledTimes(1)
         })
 
         it('closing the drawer while Exit waits calls the exit off, and the user stays', async () => {

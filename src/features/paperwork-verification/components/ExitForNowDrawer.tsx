@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/Global/Drawer'
 import { useKycControl } from '../analytics'
+import type { ExitForNow, UnsavedExit } from '../exitForNow.types'
 
 /** "Exit for now?" behind the page's close (ExitButton): Continue stays on the step, Exit leaves the flow. */
 export function ExitForNowDrawer({
@@ -16,9 +17,8 @@ export function ExitForNowDrawer({
 }: {
     open: boolean
     onOpenChange: (open: boolean) => void
-    /** a promise when the exit waits (a save on its way): Exit shows it loading until then, and closing the
-     * drawer meanwhile aborts `cancelled`, so the user stays */
-    onExit: (cancelled?: AbortSignal) => void | Promise<void>
+    /** a promise when the exit waits (a save on its way): Exit shows it loading until then */
+    onExit: ExitForNow
     /** the analytics id of the screen; inside a question screen its provider gives it */
     screenId?: string
     /** false where leaving drops this screen's answers (the setup prelude saves only at its end) */
@@ -29,11 +29,15 @@ export function ExitForNowDrawer({
     const controls = useKycControl(screenId)
     const [leaving, setLeaving] = useState(false)
     const pending = useRef<AbortController | null>(null)
+    // an Exit that waited and did not leave: the drawer says the answers are not saved until they land, and the
+    // next Exit leaves at once
+    const [held, setHeld] = useState<{ exit: UnsavedExit; landed: boolean } | null>(null)
     // Continue, a tap outside, a swipe or Back: the user stays, and an exit still waiting is called off
     const close = () => {
         pending.current?.abort()
         pending.current = null
         setLeaving(false)
+        setHeld(null)
         onOpenChange(false)
     }
     return (
@@ -48,8 +52,12 @@ export function ExitForNowDrawer({
             <DrawerContent>
                 <div className="flex flex-col gap-4 pb-4" data-testid="verify-id-exit-drawer">
                     <DrawerTitle>{tWrapper('exitForNowTitle')}</DrawerTitle>
-                    <p className="text-body-s text-foreground-secondary">
-                        {tWrapper(progressSaved ? 'exitForNowDescription' : 'exitForNowUnsavedDescription')}
+                    <p className="text-body-s text-foreground-secondary" aria-live="polite">
+                        {tWrapper(
+                            progressSaved && (!held || held.landed)
+                                ? 'exitForNowDescription'
+                                : 'exitForNowUnsavedDescription'
+                        )}
                     </p>
                     <Button
                         shadowSize="4"
@@ -69,17 +77,30 @@ export function ExitForNowDrawer({
                         onClick={() => {
                             if (pending.current) return
                             controls.track('exit_confirm', 'tap')
+                            if (held) {
+                                held.exit.leave()
+                                setHeld(null)
+                                return onOpenChange(false)
+                            }
                             const controller = new AbortController()
                             const waiting = onExit(controller.signal)
                             if (!waiting) return onOpenChange(false)
                             pending.current = controller
                             setLeaving(true)
-                            void waiting.finally(() => {
+                            const settle = (unsaved?: UnsavedExit | void) => {
                                 if (pending.current !== controller) return
                                 pending.current = null
                                 setLeaving(false)
-                                onOpenChange(false)
-                            })
+                                if (!unsaved) return onOpenChange(false)
+                                setHeld({ exit: unsaved, landed: false })
+                                void unsaved.landed.then((landed) => {
+                                    if (landed)
+                                        setHeld((current) =>
+                                            current?.exit === unsaved ? { ...current, landed } : current
+                                        )
+                                })
+                            }
+                            void waiting.then(settle, () => settle())
                         }}
                         disabled={leaving}
                         loading={leaving}

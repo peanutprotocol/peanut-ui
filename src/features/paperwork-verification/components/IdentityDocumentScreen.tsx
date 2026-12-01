@@ -24,6 +24,7 @@ import { twMerge } from '@/utils/tw'
 import { ExitButton } from './ExitButton'
 import { IdCardScanAnimation } from './IdCardScanAnimation'
 import { DOCUMENT_KEYS } from '../paperworkVerification.utils'
+import type { ExitForNow } from '../exitForNow.types'
 import { useInsetColor } from '../useInsetColor'
 
 const SCREEN_HEIGHT = 'min-h-[calc(100dvh_-_var(--safe-top)_-_var(--safe-bottom))]'
@@ -93,7 +94,7 @@ export function IdentityDocumentScreen({
     progress?: { current: number; total: number }
     onBack: () => void
     /** Leaves the flow; everything up to the ID is already saved. */
-    onExit?: (cancelled?: AbortSignal) => void | Promise<void>
+    onExit?: ExitForNow
     onContinue: (document: PaperworkVerificationDocument) => void
     onChangeResidence?: () => void
 }) {

@@ -94,6 +94,7 @@ import {
     type VerifyStep,
 } from './paperworkVerification.utils'
 import { saveSteps, type AnswerFormError, type SaveOutcome } from './useAnswerForm'
+import type { UnsavedExit } from './exitForNow.types'
 import { paperworkVerificationFeaturePath, RESIDENCE_NOT_SUPPORTED_PATH } from './paperworkVerificationEntry'
 import { useVerificationOpening } from './useVerificationOpening'
 
@@ -771,23 +772,41 @@ function PaperworkVerificationSteps({
     // Screens save in order. Address and CUIT wait in place so a field refusal stays with its inputs.
     const saves = useRef<Promise<void>>(Promise.resolve())
     const captureSession = useSessionFence()
+    // Saves that failed after their retries or were refused: an Exit waiting for the queue counts the new ones.
+    const failedSaves = useRef(0)
     // The close's Exit waits for the queued saves: leaving unmounts the flow, which drops a save not yet sent,
     // and "Exit for now?" says the progress is saved. At most EXIT_SAVE_WAIT_MS: a dead network's retries take a
-    // minute, and the answers stay in the session draft. Once, and only while the flow is open: a second tap,
-    // or a Back that already left, must not move the user again. Dismissing the drawer cancels it.
+    // minute. Saves not confirmed by then keep the user here, and the drawer says the answers are not saved yet:
+    // the session draft never keeps a tax ID, so leaving would lose it. Once, and only while the flow is open: a
+    // second tap, or a Back that already left, must not move the user again. Dismissing the drawer cancels it.
     const leaving = useRef(false)
-    const leave = async (cancelled?: AbortSignal) => {
+    const leave = async (cancelled?: AbortSignal): Promise<UnsavedExit | void> => {
         if (leaving.current) return
         leaving.current = true
         cancelled?.addEventListener('abort', () => {
             leaving.current = false
         })
         const session = captureSession()
-        await Promise.race([
-            saves.current.catch(() => undefined),
-            new Promise((resolve) => setTimeout(resolve, EXIT_SAVE_WAIT_MS)),
+        const failed = failedSaves.current
+        const landed = saves.current.then(
+            () => failedSaves.current === failed,
+            () => false
+        )
+        const saved = await Promise.race([
+            landed,
+            new Promise<false>((resolve) => setTimeout(() => resolve(false), EXIT_SAVE_WAIT_MS)),
         ])
-        if (!cancelled?.aborted && session.current()) exit()
+        if (cancelled?.aborted || !session.current()) return
+        if (saved) return exit()
+        leaving.current = false
+        return {
+            landed,
+            leave: () => {
+                if (leaving.current || !session.current()) return
+                leaving.current = true
+                exit()
+            },
+        }
     }
     const queueGeneration = useRef(0)
     useEffect(
@@ -823,6 +842,7 @@ function PaperworkVerificationSteps({
     }
 
     const saveFailed = (sent: PaperworkVerificationStep[], outcome: SaveOutcome & { ok: false }, navigate: boolean) => {
+        failedSaves.current += 1
         saveRefused.current = true
         const refused = outcome.step ?? outcome.rejected?.step ?? sent[0].id
         // Saves stop at the refused step, so it and every step after it are still unsaved.
