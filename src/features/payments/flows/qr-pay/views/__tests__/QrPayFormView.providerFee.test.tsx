@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import en from '@/i18n/app/messages/en.json'
 import { PROVIDERS } from '@/constants/providers.consts'
@@ -26,13 +26,22 @@ jest.mock('@/features/limits/utils', () => ({
 jest.mock('@/hooks/useCardMarkupRate', () => ({
     useCardMarkupRate: () => ({ data: { rate: 0.05, source: 'static' } }),
 }))
-jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
+jest.mock('@/context/ModalsContext', () => ({
+    useModalsContext: () => ({ openSupportWithMessage: jest.fn() }),
+    useModalsContextOptional: () => null,
+}))
 jest.mock('@/components/Provider/ProviderHelp', () => ({
     ProviderHelp: ({ providerId }: { providerId: string }) => <span>help {providerId}</span>,
 }))
+const mockOpenAddMoney = jest.fn()
+let mockBankSent: { usd: number | null } | undefined
 let mockProviderFee: string | null = null
 let mockShownRate: number | null = null
 let mockHideRate = false
+let mockBalanceErrorMessage: string | null = null
+let mockIsShortOfBalance = false
+let mockIsLoading = false
+let mockIsBlockingError = false
 jest.mock('../../QrPayFlowContext', () => ({
     useQrPayFlow: () => ({
         qrPayment: null,
@@ -65,13 +74,20 @@ jest.mock('../../QrPayFlowContext', () => ({
         usdAmount: '18.52',
         errorMessage: null,
         errorInitiatingPayment: null,
-        isBlockingError: false,
-        balanceErrorMessage: null,
+        isBlockingError: mockIsBlockingError,
+        balanceErrorMessage: mockBalanceErrorMessage,
+        isShortOfBalance: mockIsShortOfBalance,
+        addMoney: {
+            gapUsd: 6.9,
+            open: mockOpenAddMoney,
+            bankSent: mockBankSent,
+            drawer: <div data-testid="add-money-drawer" />,
+        },
         rateUnavailable: false,
         retryRate: jest.fn(),
         shouldBlockPay: false,
-        isLoading: false,
-        loadingState: 'idle',
+        isLoading: mockIsLoading,
+        loadingState: mockIsLoading ? 'Approve transaction' : 'Idle',
         quoteUpdatedNotice: null,
         isQuoteRecovering: false,
         amountInputRevision: 0,
@@ -88,6 +104,12 @@ describe('QrPayFormView', () => {
         mockProviderFee = null
         mockShownRate = null
         mockHideRate = false
+        mockBalanceErrorMessage = null
+        mockIsShortOfBalance = false
+        mockIsLoading = false
+        mockIsBlockingError = false
+        mockOpenAddMoney.mockClear()
+        mockBankSent = undefined
     })
 
     // the shared form (ruling 2026-11-12): the look the Pix withdrawal copies
@@ -102,7 +124,7 @@ describe('QrPayFormView', () => {
         // BRL has no card comparison, even when a backend still publishes a rate (pricing.md B-4)
         expect(screen.queryByText(en.qrPay.info.saveVsCard)).toBeNull()
         expect(screen.queryByText('~$0.93')).toBeNull()
-        expect(screen.getByText(en.common.sponsoredByPeanut)).toBeInTheDocument()
+        expect(screen.queryByText(en.common.sponsoredByPeanut)).toBeNull()
         expect(screen.getByText(PROVIDERS['manteca-br'].brand)).toBeInTheDocument()
         expect(screen.getByRole('button', { name: en.navigation.pay })).toBeEnabled()
     })
@@ -134,5 +156,48 @@ describe('QrPayFormView', () => {
         renderWithIntl(<QrPayFormView />)
         expect(screen.queryByText(en.qrPay.info.exchangeRate)).toBeNull()
         expect(screen.queryByText(/^1 USD =/)).toBeNull()
+    })
+
+    // TASK-25444, then TASK-25467: a short balance adds the gap in place, in the drawer, and keeps the error
+    it('offers "Add $X" in place of Pay when the balance is short; it opens the add-money drawer', () => {
+        mockBalanceErrorMessage = en.errors.notEnoughBalanceAddFunds
+        mockIsShortOfBalance = true
+        renderWithIntl(<QrPayFormView />)
+        expect(screen.getByText(en.errors.notEnoughBalanceAddFunds)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: en.navigation.pay })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Add $6.90' }))
+        expect(mockOpenAddMoney).toHaveBeenCalledTimes(1)
+        expect(screen.getByTestId('add-money-drawer')).toBeInTheDocument()
+    })
+
+    it('"I\'ve sent the transfer": the note and a waiting Pay replace the error and "Add $X"', () => {
+        mockBalanceErrorMessage = en.errors.notEnoughBalanceAddFunds
+        mockIsShortOfBalance = true
+        mockBankSent = { usd: 6.9 }
+        renderWithIntl(<QrPayFormView />)
+        expect(screen.getByTestId('qr-pay-add-money-bank-sent')).toHaveTextContent('$6.90 transfer')
+        expect(screen.queryByText(en.errors.notEnoughBalanceAddFunds)).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Add $6.90' })).toBeNull()
+        expect(screen.getByRole('button', { name: en.navigation.pay })).toBeDisabled()
+        fireEvent.click(screen.getByText(en.addMoney.anotherWay))
+        expect(mockOpenAddMoney).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the in-flight Pay button while a payment is loading, even if the balance reads short', () => {
+        mockBalanceErrorMessage = en.errors.notEnoughBalanceAddFunds
+        mockIsShortOfBalance = true
+        mockIsLoading = true
+        renderWithIntl(<QrPayFormView />)
+        expect(screen.queryByRole('button', { name: 'Add $6.90' })).toBeNull()
+        expect(screen.getByTestId('qr-pay-confirm')).toBeInTheDocument()
+    })
+
+    it('keeps the disabled Pay when something other than the balance blocks it: adding money would not unblock it', () => {
+        mockBalanceErrorMessage = en.errors.notEnoughBalanceAddFunds
+        mockIsShortOfBalance = true
+        mockIsBlockingError = true
+        renderWithIntl(<QrPayFormView />)
+        expect(screen.queryByRole('button', { name: 'Add $6.90' })).toBeNull()
+        expect(screen.getByRole('button', { name: en.navigation.pay })).toBeDisabled()
     })
 })

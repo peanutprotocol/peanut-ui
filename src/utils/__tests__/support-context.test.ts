@@ -104,7 +104,7 @@ describe('buildCardSummary', () => {
     it('reports application state, collateral and issued cards', () => {
         const withCard = overview({
             cards: [{ last4: '1234', status: 'active' }],
-        } as Partial<RainCardOverview>)
+        } as unknown as Partial<RainCardOverview>)
         expect(buildCardSummary(withCard)).toBe(
             'application:approved · rail:ENABLED · limit $500 · due $0 · ··1234:active'
         )
@@ -220,7 +220,6 @@ describe('normalizeSupportRoute', () => {
 
     it('keeps routes whose segments name a thing, not a person', () => {
         expect(normalizeSupportRoute('/withdraw/manteca')).toBe('/withdraw/manteca')
-        expect(normalizeSupportRoute('/limits/bridge')).toBe('/limits/bridge')
         expect(normalizeSupportRoute('/home')).toBe('/home')
     })
 

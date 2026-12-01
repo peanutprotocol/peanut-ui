@@ -32,6 +32,20 @@ describe('performance analytics templates', () => {
         expect(apiRouteTemplate(path)).toBe(expected)
     })
 
+    it.each([
+        ['/users/deposit-accounts', '/users/deposit-accounts'],
+        ['/users/kyc/plan?attemptId=5909f76c-fded-43dd-a828-c073d8561ccf', '/users/kyc/plan'],
+        ['/users/kyc/features', '/users/kyc/features'],
+        ['/users/kyc/identity/refresh?attemptId=secret', '/users/kyc/identity/refresh'],
+        ['/users/kyc/answers/address?feature=bank', '/users/kyc/answers/:step'],
+        ['/users/kyc/attempts/5909f76c-fded-43dd-a828-c073d8561ccf/token', '/users/kyc/attempts/:attemptId/token'],
+        ['/users/kyc/attempts/5909f76c/document-check', '/users/kyc/attempts/:attemptId/document-check'],
+        ['/users/kyc/features/bank/activate', '/users/kyc/features/:feature/activate'],
+        ['/users/kyc-intents', '/users/kyc-intents'],
+    ])('names the add-money and verification route %s (TASK-25448)', (path, expected) => {
+        expect(apiRouteTemplate(path)).toBe(expected)
+    })
+
     it('names fixed screen states without exporting their dynamic values', () => {
         expect(screenTemplate('/home', '?drawer=add')).toBe('/home#add')
         expect(screenTemplate('/add-money', '?country=germany&view=bank')).toBe('/add-money/:id/bank')

@@ -19,8 +19,11 @@ import { useFeatureFlags } from '@/hooks/useFeatureFlag'
 import { useGeoLocation } from '@/hooks/useGeoLocation'
 import { useArrivalPrompt } from '@/features/home/useArrivalPrompt'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useVerification } from '@/hooks/useVerification'
 import { useNotifications } from '@/hooks/useNotifications'
-import { useProviderRejection } from '@/hooks/useProviderRejection'
+import { useBlockedCard } from '@/hooks/useBlockedCard'
+import { homeDueTasks, identityCard, postalStepCard } from '@/features/home/homeVerification'
+import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { useTransactionHistory } from '@/hooks/useTransactionHistory'
 import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
@@ -45,7 +48,7 @@ import { showVerifyCTA } from '@/utils/home-carousel.utils'
 import { findActiveCard } from '@/components/Card/cardState.utils'
 import { POST_SIGNUP_ACTIONS } from '@/components/Global/PostSignupActionManager/post-signup-action.consts'
 import { consentApi, type ConsentStatusResponse } from '@/services/consent'
-import { LEGAL_DOCUMENT_VERSIONS } from '@/constants/legal-versions.generated'
+import { legalPolicyForSlug } from '@/constants/legal-policies'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { isSameRoute } from '@/constants/routes'
 import { selectHomeTasks } from '@/utils/bridge-tasks.utils'
@@ -133,16 +136,14 @@ export function cardOfferFacts(input: {
 
 export type OutdatedDocument = { slug: string; currentVersion: string }
 
-/** The documents that need acceptance and that this client can display. */
+/** The documents that need acceptance and that this client can link to, at the API's current version. */
 export function outdatedConsentDocuments(status: ConsentStatusResponse | undefined): OutdatedDocument[] | undefined {
     if (!status) return undefined
     if (!status.needsReConsent) return []
     // the wire shape is trusted nowhere else in render: a malformed response reads as nothing to accept
     if (!Array.isArray(status.documents)) return []
     return status.documents
-        .filter(
-            (d) => !!d && d.needsAcceptance === true && typeof d.slug === 'string' && d.slug in LEGAL_DOCUMENT_VERSIONS
-        )
+        .filter((d) => !!d && d.needsAcceptance === true && typeof d.slug === 'string' && !!legalPolicyForSlug(d.slug))
         .map((d) => ({ slug: d.slug, currentVersion: String(d.currentVersion) }))
 }
 
@@ -203,8 +204,8 @@ export interface JourneyInputs {
     onboarding: JourneyState['onboarding']
     blockedCardId: string | null
     dueTasks: number
-    blockedIdentityRestart?: boolean
-    dueTasksWhileRestartVisible?: number
+    homeIdentityCard: JourneyState['homeIdentityCard']
+    homePostalStep: boolean
     cardLoaded: boolean
     cardNeedsSetup: boolean
     activeCardId: string | null
@@ -265,8 +266,8 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         onboarding: input.onboarding,
         blockedCardId: input.blockedCardId,
         dueTasks: input.dueTasks,
-        blockedIdentityRestart: input.blockedIdentityRestart,
-        dueTasksWhileRestartVisible: input.dueTasksWhileRestartVisible,
+        homeIdentityCard: input.homeIdentityCard,
+        homePostalStep: input.homePostalStep,
         card: {
             loaded: input.cardLoaded,
             needsSetup: input.cardNeedsSetup,
@@ -331,9 +332,10 @@ export function useJourneyState(): JourneyState {
     const pathname = usePathname()
     const isHomeRoute = isSameRoute(pathname, '/home')
     const onHome = isHomeRoute || isSameRoute(pathname, '/dev/attention')
-    const { status, isVerified, needsAction, isTerminalFailure, isRegionRestricted } = useIdentityVerification()
+    const { identity, status, needsAction, isTerminalFailure, isRegionRestricted } = useIdentityVerification()
+    const { identityVerified: isVerified } = useVerification()
     const { onboarding, isActivated, isLoading: onboardingLoading } = useActivationStatus()
-    const { blockedCard } = useProviderRejection(onboarding)
+    const { blockedCard } = useBlockedCard(onboarding)
     const { capabilities, nextActions, rails, channelOf, isLoading: capabilitiesLoading } = useCapabilities()
     const serverAttention = useServerAttention()
     const { overview, isLoading: overviewLoading } = useRainCardOverview()
@@ -431,23 +433,21 @@ export function useJourneyState(): JourneyState {
         'dueTasks',
         () =>
             visibleHomeTasks(
-                homeTasks.largeTasks,
+                homeDueTasks(homeTasks.largeTasks, capabilities.features ?? UNKNOWN_REPORT),
                 userId ? getUserPreferences(userId)?.pendingVerificationTasksDismissed : []
             ).length,
         0
     )
-    const blockedIdentityRestart = blockedCard?.kind === 'restart-identity'
-    const dueTasksWhileRestartVisible = blockedIdentityRestart
-        ? fact(
-              'restartDueTasks',
-              () =>
-                  visibleHomeTasks(
-                      selectHomeTasks(nextActions, capabilities.features, undefined, true).largeTasks,
-                      userId ? getUserPreferences(userId)?.pendingVerificationTasksDismissed : []
-                  ).length,
-              dueTasks
-          )
-        : undefined
+    const homeIdentityCard = fact(
+        'homeIdentityCard',
+        () => identityCard({ identity, isTerminalFailure, isRegionRestricted }),
+        null
+    )
+    const homePostalStep = fact(
+        'homePostalStep',
+        () => !!postalStepCard({ report: capabilities.features ?? UNKNOWN_REPORT, identityVerified: isVerified }),
+        false
+    )
     const documentSlideKey = homeTasks.documentSlide?.key ?? null
 
     // the same gate the QR pay page reads, so the two never disagree
@@ -560,8 +560,8 @@ export function useJourneyState(): JourneyState {
                     onboarding: onboardingLoading ? null : onboarding,
                     blockedCardId: blockedCard?.ctaId ?? null,
                     dueTasks,
-                    blockedIdentityRestart,
-                    dueTasksWhileRestartVisible,
+                    homeIdentityCard,
+                    homePostalStep,
                     cardLoaded: !overviewLoading,
                     cardNeedsSetup: fact('cardNeedsSetup', () => cardNeedsSetup(overview), false),
                     activeCardId: fact('activeCard', () => findActiveCard(overview)?.id ?? null, null),
@@ -621,8 +621,8 @@ export function useJourneyState(): JourneyState {
             onboardingLoading,
             blockedCard?.ctaId,
             dueTasks,
-            blockedIdentityRestart,
-            dueTasksWhileRestartVisible,
+            homeIdentityCard,
+            homePostalStep,
             overview,
             overviewLoading,
             setupPath,

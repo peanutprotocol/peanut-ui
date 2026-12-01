@@ -10,7 +10,7 @@
  * `gate.kind === 'loading'` no-op forever (dead button until remount).
  */
 import React from 'react'
-import { renderHook, act } from '@testing-library/react'
+import { renderHook, act, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 
 // ---------- module-level mocks ----------
@@ -58,6 +58,7 @@ jest.mock('@/utils/general.utils', () => ({
 
 jest.mock('@/utils/bridge-accounts.utils', () => ({
     getBridgeChainName: () => 'arbitrum',
+    isUsableSavedAccount: () => true,
 }))
 
 // mutable country so the GB/MX rail-minimum cases can flip the destination.
@@ -181,9 +182,23 @@ jest.mock('@/hooks/useEeaUpliftFunnel', () => ({
 }))
 
 const mockFetchUser = jest.fn()
+// the saved accounts a `?account=` id is looked up in; null is a user still loading
+let mockAccounts: Array<{ id: string; type: string }> | null = []
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ user: { user: { bridgeCustomerId: 'cust-1' } }, fetchUser: mockFetchUser }),
+    useAuth: () => ({
+        user: mockAccounts && { user: { bridgeCustomerId: 'cust-1', userId: 'u1' }, accounts: mockAccounts },
+        fetchUser: mockFetchUser,
+    }),
 }))
+
+// where a signed user op stands on chain, as the double-send recovery reads it
+const mockReadUserOpOutcome = jest.fn()
+jest.mock('@/utils/userop-outcome', () => ({
+    readUserOpOutcome: (...args: unknown[]) => mockReadUserOpOutcome(...args),
+}))
+// the OFFRAMP intent the recovery reads
+const mockApiFetch = jest.fn()
+jest.mock('@/utils/api-fetch', () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }))
 
 const mockCreateOfframp = jest.fn()
 const mockConfirmOfframp = jest.fn()
@@ -225,6 +240,7 @@ import posthog from 'posthog-js'
 import { useBridgeOfframpFlow } from '../useBridgeOfframpFlow'
 import { useWithdrawAmount } from '../useWithdrawAmount'
 import { SpendRecoveryAbortedError } from '@/hooks/wallet/signSpendRetry'
+import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
 
 // ---------- helpers ----------
 
@@ -245,6 +261,12 @@ const armHappyOfframp = () => {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    window.localStorage.clear()
+    mockReadUserOpOutcome.mockReset().mockResolvedValue('unknown')
+    mockApiFetch.mockReset().mockResolvedValue({
+        ok: true,
+        json: async () => ({ extraData: { intentStatus: 'PENDING' } }),
+    })
     mockGateKind = 'ready'
     mockAdvisory = undefined
     mockBalance = 100n * 10n ** 6n
@@ -258,6 +280,7 @@ beforeEach(() => {
     mockSpeedsReady = true
     mockPointsCalls.length = 0
     mockBankAccount = bankAccount
+    mockAccounts = []
     mockIsBankFromSend = false
     mockQuote = null
     mockQuoteError = false
@@ -307,6 +330,7 @@ describe('useBridgeOfframpFlow — submit path (Chip review round 4)', () => {
         expect(mockSendMoney).toHaveBeenCalledWith('0xdead', '50', {
             kind: 'FIAT_OFFRAMP',
             fundsIntentId: 'offramp-intent-1',
+            onBroadcast: expect.any(Function),
         })
         expect(mockConfirmOfframp).toHaveBeenCalledWith('tr-1', '0xtx')
     })
@@ -584,6 +608,65 @@ describe('useBridgeOfframpFlow — context-loss recovery preserves the URL amoun
         expect(mockRouterReplace).toHaveBeenCalledWith('/withdraw/us?method=bank&amount=50&step=form')
     })
 
+    // TASK-25467: the way back from adding money on another page names the account by id
+    it('an account named by id in the URL is picked again, with no recovery redirect', () => {
+        mockBankAccount = null
+        mockAccounts = [{ id: 'acct-1', type: 'us' }]
+        renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
+
+        expect(mockSetSelectedBankAccount).toHaveBeenCalledWith(mockAccounts[0])
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+    })
+
+    it('waits for the user before giving up on the account the URL names', () => {
+        mockBankAccount = null
+        mockAccounts = null
+        renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+    })
+
+    // Kush on ui#4341: "Add bank account again" must also drop the id, or the recovery waits on it forever
+    it('"Add bank account again" drops the URL account too, so the recovery sends the user to the form', async () => {
+        mockAccounts = [{ id: 'acct-1', type: 'us' }]
+        const urls: string[] = []
+        mockCreateOfframp.mockResolvedValue({
+            error: 'Account not usable',
+            code: 'BANK_ACCOUNT_NOT_USABLE',
+            status: 409,
+        })
+        const view = renderHook(() => useBridgeOfframpFlow(), {
+            wrapper: ({ children }: { children: React.ReactNode }) => (
+                <NuqsTestingAdapter
+                    searchParams={{ amount: '50', step: 'review', account: 'acct-1' }}
+                    onUrlUpdate={(e) => urls.push(e.queryString)}
+                >
+                    {children}
+                </NuqsTestingAdapter>
+            ),
+        })
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+        expect(view.result.current.onAddBankAccountAgain).toBeDefined()
+        act(() => view.result.current.onAddBankAccountAgain!())
+        expect(mockSetSelectedBankAccount).toHaveBeenCalledWith(null)
+        await waitFor(() => expect(urls.at(-1)).not.toContain('account='))
+    })
+
+    it('an id that names no saved account recovers as before', () => {
+        mockBankAccount = null
+        renderFlow({ amount: '50', step: 'review', account: 'gone' })
+        expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
+        expect(mockRouterReplace).toHaveBeenCalledWith('/withdraw/us?amount=50&step=form')
+    })
+
+    it('"Withdraw $<balance>": the amount becomes the balance in USD and a typed bank amount goes', async () => {
+        const view = renderFlow({ destinationAmount: '50', step: 'review' })
+        act(() => view.result.current.setAmountUsd('64.10'))
+        expect(view.result.current.amountToWithdraw).toBe('64.10')
+        expect(view.result.current.bankAmount).toBeNull()
+    })
+
     it('no amount at all: recovery to the flow entry keeps only the send marker', () => {
         mockIsBankFromSend = true
         renderFlow({ step: 'review' })
@@ -705,6 +788,7 @@ describe('useBridgeOfframpFlow — bank amount typed in its currency (TASK-23054
         expect(mockSendMoney).toHaveBeenCalledWith('0xdead', '2233.39', {
             kind: 'FIAT_OFFRAMP',
             fundsIntentId: 'offramp-intent-1',
+            onBroadcast: expect.any(Function),
         })
     })
 
@@ -964,5 +1048,133 @@ describe('useBridgeOfframpFlow — USD speed: standard ACH, same-day ACH or wire
         const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
 
         expect(view.result.current.usdSpeed).toBeNull()
+    })
+})
+
+/**
+ * Replays the ChargeSendFlow.tla counterexamples on the Bridge withdrawal
+ * (verification/tla/ChargeSendFlow.tla). The transfer is
+ * created before the deposit is sent; each trace ended, before the shared
+ * guard, with a second transfer and a second deposit for one withdrawal.
+ */
+describe('useBridgeOfframpFlow — a lost answer is read back, never sent again', () => {
+    const OP = { userOpHash: `0x${'ab'.repeat(32)}`, nonce: '7' }
+    const MARKER_KEY = 'peanut:pendingChargeSend:u1:withdraw-bridge:ext-1'
+    const armTransfer = () =>
+        mockCreateOfframp.mockResolvedValue({
+            data: { depositInstructions: { toAddress: '0xdead' }, transferId: 'tr-1', intentId: 'offramp-intent-1' },
+        })
+
+    it('a send that failed after its broadcast is found on chain and confirmed: one transfer, one deposit', async () => {
+        armTransfer()
+        mockSendMoney.mockImplementation(
+            async (_to: string, _amount: string, opts: { onBroadcast?: (b: unknown) => void }) => {
+                opts.onBroadcast?.({ via: 'wallet', userOp: OP })
+                throw markSpendMayHaveBroadcast(new Error('bundler request timed out'))
+            }
+        )
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        mockConfirmOfframp.mockResolvedValue({})
+        const view = renderFlow({ amount: '50', step: 'review' })
+
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+        expect(mockApiFetch).toHaveBeenCalledWith('/history/offramp-intent-1?kind=OFFRAMP')
+        expect(mockConfirmOfframp).toHaveBeenCalledWith('tr-1', '0xfound')
+        await waitFor(() => expect(view.result.current.step).toBe('success'))
+        expect(view.result.current.executedAmountUsd).toBe('50')
+        expect(mockSetError).not.toHaveBeenCalledWith(expect.objectContaining({ showError: true }))
+        expect(posthog.capture).not.toHaveBeenCalledWith('withdraw_failed', expect.anything())
+        expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    it('a confirm that fails after the deposit is retried by the recovery; a second confirm of it counts', async () => {
+        armTransfer()
+        mockSendMoney.mockResolvedValue({ receipt: null, userOpHash: undefined, txHash: '0xtx' })
+        mockConfirmOfframp
+            .mockResolvedValueOnce({ error: 'Request timed out' })
+            .mockResolvedValue({ error: 'Transfer has already been confirmed', code: 'TRANSFER_ALREADY_CONFIRMED' })
+        const view = renderFlow({ amount: '50', step: 'review' })
+
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+        expect(mockConfirmOfframp).toHaveBeenCalledTimes(2)
+        expect(mockConfirmOfframp).toHaveBeenLastCalledWith('tr-1', '0xtx')
+        await waitFor(() => expect(view.result.current.step).toBe('success'))
+        expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    // dev showed "Transfer processing … within 30 minutes, please contact support" here; the view keys it on sentTxHash
+    it('a confirm that keeps failing after the deposit keeps the deposit hash for the transfer-processing copy', async () => {
+        jest.useFakeTimers()
+        try {
+            armTransfer()
+            mockSendMoney.mockResolvedValue({ receipt: null, userOpHash: undefined, txHash: '0xtx' })
+            mockConfirmOfframp.mockResolvedValue({ error: 'Internal Server Error' })
+            const view = renderFlow({ amount: '50', step: 'review' })
+            await act(async () => {
+                view.result.current.handleCreateAndInitiateOfframp()
+                await jest.advanceTimersByTimeAsync(65_000)
+            })
+
+            expect(view.result.current.isPaymentStatusUnknown).toBe(true)
+            expect(view.result.current.sentTxHash).toBe('0xtx')
+            expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
+            view.unmount()
+        } finally {
+            jest.clearAllTimers()
+            jest.useRealTimers()
+        }
+    })
+
+    it('while the deposit may still land, the withdrawal stays off and the confirming screen shows', async () => {
+        jest.useFakeTimers()
+        try {
+            armTransfer()
+            mockSendMoney.mockImplementation(
+                async (_to: string, _amount: string, opts: { onBroadcast?: (b: unknown) => void }) => {
+                    opts.onBroadcast?.({ via: 'wallet', userOp: OP })
+                    throw markSpendMayHaveBroadcast(new Error('fetch failed'))
+                }
+            )
+            const view = renderFlow({ amount: '50', step: 'review' })
+            await act(async () => {
+                view.result.current.handleCreateAndInitiateOfframp()
+                await jest.advanceTimersByTimeAsync(65_000)
+            })
+
+            expect(view.result.current.isPaymentStatusUnknown).toBe(true)
+            expect(view.result.current.isSubmitReady).toBe(false)
+            expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
+            await act(async () => {
+                view.result.current.handleCreateAndInitiateOfframp()
+                await jest.advanceTimersByTimeAsync(0)
+            })
+            expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+            expect(mockSendMoney).toHaveBeenCalledTimes(1)
+            view.unmount()
+        } finally {
+            jest.clearAllTimers()
+            jest.useRealTimers()
+        }
+    })
+
+    it('two taps in one tick create one transfer and send one deposit', async () => {
+        armHappyOfframp()
+        const view = renderFlow({ amount: '50', step: 'review' })
+
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+        expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
     })
 })

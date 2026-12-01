@@ -34,10 +34,24 @@ const PROD_ALLOWED_DEV_ROUTES = [
     ...(LOTTIE_PROFILE_ENABLED ? ['/dev/lottie-profile'] : []),
 ]
 
+// Next routes the decoded path, but nextUrl.pathname and usePathname keep the
+// percent-encoding, so /%64ev/full-graph reached the dev page past both gates
+// (TASK-25371). Decode the unreserved characters before matching. Decoding only
+// those never throws on a malformed sequence.
+function decodeUnreserved(pathname: string): string {
+    return pathname.replace(/%([0-9a-f]{2})/gi, (escape, hex: string) => {
+        const char = String.fromCharCode(parseInt(hex, 16))
+        return /[A-Za-z0-9._~-]/.test(char) ? char : escape
+    })
+}
+
 // True for any /dev path that must not answer on peanut.me. One check for both
 // route groups — `src/app/dev/*` and `src/app/(mobile-ui)/dev/*`.
-export function isBlockedDevRoute(pathname: string): boolean {
+export function isBlockedDevRoute(rawPathname: string): boolean {
+    const pathname = decodeUnreserved(rawPathname)
     if (pathname !== '/dev' && !pathname.startsWith('/dev/')) return false
+    // A dot segment could walk from an allowed route to a blocked one.
+    if (pathname.split('/').some((segment) => segment === '.' || segment === '..')) return true
     return !PROD_ALLOWED_DEV_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
 }
 

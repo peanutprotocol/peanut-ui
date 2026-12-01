@@ -1,3 +1,7 @@
+// the amount step's add-money action (TASK-25467) reads the add-money readiness; its own tests cover it
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'legacy-user' } } }) }))
 /**
  * Manteca withdraw — submit-time balance/limits gates (Chip review round 5).
@@ -308,9 +312,6 @@ jest.mock('@/context/ModalsContext', () => ({
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({ rails: [], nextActions: undefined, capabilities: { routes: [] } }),
 }))
-jest.mock('@/hooks/useIdentityVerification', () => ({
-    useIdentityVerification: () => ({ isVerified: true }),
-}))
 let mockMantecaRejection: unknown = { state: 'none', userMessage: null }
 jest.mock('@/utils/provider-rejection.utils', () => ({
     deriveProviderRejection: () => mockMantecaRejection,
@@ -377,9 +378,9 @@ jest.mock('@/hooks/useLimits', () => ({
     useLimits: () => ({ mantecaLimits: null, refetch: jest.fn() }),
 }))
 let mockVerifiedForCountry = true
-jest.mock('@/utils/regions.utils', () => ({
-    ...jest.requireActual('@/utils/regions.utils'),
-    isVerifiedForCountry: () => mockVerifiedForCountry,
+jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({}) }))
+jest.mock('@/hooks/useVerification', () => ({
+    useVerification: () => ({ identityVerified: true, canUse: () => mockVerifiedForCountry }),
 }))
 jest.mock('@/hooks/useCurrency', () => ({
     useCurrency: () => ({

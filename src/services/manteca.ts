@@ -9,6 +9,9 @@ import { serverFetch } from '@/utils/api-fetch'
 import { ApiError, apiErrorFromResponse } from '@/services/api-error'
 import { isNetworkLayerFailure } from '@/utils/network-triage'
 import { jsonStringify } from '@/utils/general.utils'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { pointerFragment } from '@/utils/json-shape'
+import { MantecaDepositOutcomeUnknownError, parseMantecaDeposit } from './manteca-deposit'
 import type { Address } from 'viem'
 import type { SignUserOperationReturnType } from '@zerodev/sdk/actions'
 import type { paths } from '@/types/api.generated'
@@ -172,6 +175,16 @@ export type WithdrawPriceLock = {
     legalEntity?: string
 }
 
+/**
+ * A transport, timeout, abort, or non-JSON gateway failure: the caller's catch
+ * triages it (TASK-21956) or recovers it, so it is rethrown, never flattened
+ * into `{ error }` with its raw text.
+ */
+const isTransportOrGatewayFailure = (error: unknown) =>
+    isNetworkLayerFailure(error) ||
+    (error instanceof Error &&
+        (error.name === 'MutationResponseTimeoutError' || error.name === 'AbortError' || error instanceof SyntaxError))
+
 export const mantecaApi = {
     initiateQrPayment: async (data: QrPaymentRequest, options?: { timeoutMs?: number }): Promise<QrPaymentLock> => {
         const response = await serverFetch('/manteca/qr-payment/init', {
@@ -298,41 +311,26 @@ export const mantecaApi = {
 
         return validateNumericResponse(await response.json())
     },
-    deposit: async (
-        params: CreateMantecaOnrampParams
-    ): Promise<{ data?: MantecaDepositResponseData; error?: string; code?: string }> => {
-        try {
-            const response = await serverFetch('/manteca/deposit', {
-                method: 'POST',
-                body: jsonStringify({
-                    amount: params.amount,
-                    isUsdDenominated: params.isUsdDenominated,
-                    currency: params.currency,
-                    chargeId: params.chargeId,
-                }),
-            })
-
-            const data = await response.json()
-
-            if (!response.ok) {
-                console.log('error', response)
-                // A refusal's `error` is the generic "Unexpected error"; what
-                // it means is in `code` (PROVIDER_REJECTED).
-                return {
-                    error: data.error || 'Failed to create on-ramp transfer for guest.',
-                    ...(typeof data.code === 'string' ? { code: data.code } : {}),
-                }
-            }
-
-            return { data }
-        } catch (error) {
-            console.log('error', error)
-            console.error('Error calling create manteca on-ramp API:', error)
-            if (error instanceof Error) {
-                return { error: error.message }
-            }
-            return { error: 'An unexpected error occurred.' }
+    deposit: async (params: CreateMantecaOnrampParams): Promise<MantecaDepositResponseData> => {
+        const response = await serverFetch('/manteca/deposit', {
+            method: 'POST',
+            body: jsonStringify({
+                amount: params.amount,
+                isUsdDenominated: params.isUsdDenominated,
+                currency: params.currency,
+                chargeId: params.chargeId,
+            }),
+        })
+        // A refusal's text is the generic "Unexpected error"; what it means is in `code`
+        // (PROVIDER_REJECTED, MANTECA_ACCOUNT_REJECTED). The status tells a server error from a refusal.
+        if (!response.ok) throw await apiErrorFromResponse(response, 'Failed to create the Manteca deposit order.')
+        // A 200 the app cannot read is not a failed create: the API may have opened the order.
+        const order = parseMantecaDeposit(await response.json())
+        if (!order.ok) {
+            reportApiContractError('/manteca/deposit', 'POST', pointerFragment(order.pointer), response.status)
+            throw new MantecaDepositOutcomeUnknownError()
         }
+        return order.value
     },
 
     // the user's newest unpaid deposit order in this currency, so the app shows it
@@ -344,7 +342,20 @@ export const mantecaApi = {
             if (!response.ok) {
                 return { error: data.error || 'Failed to fetch the open deposit order.' }
             }
-            return { data: data.data ?? null }
+            // only an explicit null means no open order; a body without `data` is no answer
+            if (data.data === null) return { data: null }
+            // a failed read: the amount step offers no open order and asks again before it creates one
+            const order = parseMantecaDeposit(data.data)
+            if (!order.ok) {
+                reportApiContractError(
+                    '/manteca/deposit/open',
+                    'GET',
+                    pointerFragment(`/data${order.pointer}`),
+                    response.status
+                )
+                return { error: 'The open deposit order has the wrong shape.' }
+            }
+            return { data: order.value }
         } catch (error) {
             return { error: error instanceof Error ? error.message : 'An unexpected error occurred.' }
         }
@@ -416,7 +427,7 @@ export const mantecaApi = {
             console.error('Error calling manteca withdraw init API:', error)
             // See withdrawWithSignedTx: a flattened transport error skips the
             // page's withdraw_step:lock-rate triage capture entirely.
-            if (isNetworkLayerFailure(error)) throw error
+            if (isTransportOrGatewayFailure(error)) throw error
             if (error instanceof Error) {
                 return { error: error.message }
             }
@@ -510,22 +521,62 @@ export const mantecaApi = {
                 timeoutMs: 120_000, // long-running signed-tx submission, mirrors completeQrPaymentWithSignedTx
             })
 
-            const result = await response.json()
+            const result: unknown = await response.json()
+            const payload =
+                result !== null && typeof result === 'object' && !Array.isArray(result)
+                    ? (result as Record<string, unknown>)
+                    : null
             if (!response.ok) {
+                const errorText =
+                    typeof payload?.error === 'string' && payload.error.length > 0 ? payload.error : undefined
+                const errorCode =
+                    typeof payload?.code === 'string' && payload.code.length > 0 ? payload.code : undefined
+                if (response.status >= 500 && !errorText && !errorCode) {
+                    reportApiContractError(
+                        '/manteca/withdraw/complete-with-signed-tx',
+                        'POST',
+                        !payload ? 'invalid_shape:/' : 'invalid_shape:/error',
+                        response.status
+                    )
+                    // An unreadable or unstructured 5xx (e.g. proxy JSON null or {})
+                    // after broadcast is an unknown outcome: throw SyntaxError so
+                    // recovery runs instead of returning a generic error that clears
+                    // the pending-send guard.
+                    throw new SyntaxError('Malformed Manteca withdraw error response')
+                }
                 return {
-                    error: result.error || 'Failed to complete withdraw.',
-                    message: result.message,
-                    ...(typeof result.code === 'string' ? { code: result.code } : {}),
+                    error: errorText ?? 'Failed to complete withdraw.',
+                    message: typeof payload?.message === 'string' ? payload.message : undefined,
+                    status: response.status,
+                    ...(errorCode ? { code: errorCode } : {}),
                 }
             }
 
-            return { data: result }
+            if (!payload || typeof payload.id !== 'string' || typeof payload.status !== 'string') {
+                reportApiContractError(
+                    '/manteca/withdraw/complete-with-signed-tx',
+                    'POST',
+                    !payload
+                        ? 'invalid_shape:/'
+                        : typeof payload.id !== 'string'
+                          ? 'invalid_shape:/id'
+                          : 'invalid_shape:/status',
+                    response.status
+                )
+                // Signed funds may already have moved; throw SyntaxError so
+                // isTransportOrGatewayFailure rethrows and triggers recovery
+                // instead of claiming false success or clearing the pay guard.
+                throw new SyntaxError('Malformed Manteca withdraw response')
+            }
+
+            return { data: payload as MantecaWithdrawResponse['data'] }
         } catch (error) {
             console.error('Error calling manteca withdraw complete-with-signed-tx API:', error)
-            // Transport failures must reach the caller's catch: flattening them
-            // into { error } sends the page down its result.error branch, which
-            // returns before the network-triage capture ever runs (TASK-21956).
-            if (isNetworkLayerFailure(error)) throw error
+            // Transport, timeout, abort, and non-JSON gateway error pages must
+            // reach the caller's catch: flattening them into { error } sends
+            // the page down its result.error branch, skipping both network
+            // triage (TASK-21956) and double-send recovery.
+            if (isTransportOrGatewayFailure(error)) throw error
             if (error instanceof Error) {
                 return { error: error.message }
             }

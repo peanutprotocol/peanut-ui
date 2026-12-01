@@ -25,11 +25,12 @@ test('capture checkpoints follow the merged app locale catalogs', () => {
 
 // p72 opens the fold on the profile Accounts page in every capture locale
 test('the open-an-account fold is clicked by its localized name', () => {
+    // the captures still pass the old English; the fold is now titled "Open an account"
     const expected = {
-        en: 'Open new account',
-        'es-419': 'Abrir cuenta nueva',
-        'es-AR': 'Abrir cuenta nueva',
-        'pt-BR': 'Abrir nova conta',
+        en: 'Open an account',
+        'es-419': 'Abrir una cuenta',
+        'es-AR': 'Abrir una cuenta',
+        'pt-BR': 'Abrir uma conta',
     }
     for (const [locale, label] of Object.entries(expected)) {
         assert.equal(localizedCaptureText(locale, source)('Open new account'), label)
@@ -52,12 +53,12 @@ test('the contributors drawer opens by its localized label in every app locale',
 
 test('the idle withdrawal balance checkpoint follows the target locale', () => {
     for (const [locale, label] of Object.entries({
-        en: 'Not enough balance. Add funds to continue.',
-        'es-419': 'Saldo insuficiente. Agrega fondos para continuar.',
-        'es-AR': 'Saldo insuficiente. Agregá fondos para continuar.',
-        'pt-BR': 'Saldo insuficiente. Adicione fundos para continuar.',
+        en: 'Not enough balance. Add money to continue.',
+        'es-419': 'Saldo insuficiente. Agrega dinero para continuar.',
+        'es-AR': 'Saldo insuficiente. Agregá dinero para continuar.',
+        'pt-BR': 'Saldo insuficiente. Adicione dinheiro para continuar.',
     }))
-        assert.equal(localizedCaptureText(locale, source)('Not enough balance. Add funds to continue.'), label)
+        assert.equal(localizedCaptureText(locale, source)('Not enough balance. Add money to continue.'), label)
 })
 
 test('capture copy is read from the requested source checkout', () => {

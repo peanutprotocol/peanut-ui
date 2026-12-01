@@ -1,11 +1,11 @@
 import { EUROPE_GLOBE_ICON, LATAM_GLOBE_ICON, NORTH_AMERICA_GLOBE_ICON, REST_OF_WORLD_GLOBE_ICON } from '@/assets/icons'
 import { getFlagUrl } from '@/constants/countryCurrencyMapping'
 import { type KYCRegionIntent } from '@/app/actions/types/sumsub.types'
-import { type RailCapability, type RailOperation } from '@/types/capabilities'
+import { type RailCapability } from '@/types/capabilities'
 import { BRIDGE_ALPHA3_TO_ALPHA2, type CountryData } from '@/components/AddMoney/consts'
-import { isMantecaSupportedCountryCode } from '@/constants/manteca.consts'
 import { type ResidenceRestrictionSets } from '@/utils/residence-restriction-sets'
 import { deriveResidenceRestrictionsFrom } from '@/utils/residence-restrictions'
+import { hasAnyEnabledRail } from '@/utils/verification'
 import type { StaticImageData } from 'next/image'
 
 /**
@@ -36,10 +36,8 @@ const MANTECA_SUPPORTED_REGIONS = ['LATAM']
 const BRIDGE_SUPPORTED_REGIONS = ['North America', 'Europe']
 
 /** Internal region identifier, NOT display copy — `deriveRegionAccess` branches
- *  on it, so it must stay English. Display copy is localized at the render site
- *  from the region's `path` (see `useRegionLabel`); exported so the one caller
- *  that builds a synthetic rest-of-world region does not retype the string. */
-export const REST_OF_THE_WORLD_REGION = 'Rest of the world'
+ *  on it, so it must stay English. */
+const REST_OF_THE_WORLD_REGION = 'Rest of the world'
 
 const SUPPORTED_REGIONS: Region[] = [
     {
@@ -188,7 +186,7 @@ const hasFunctionalRail = (rails: RailCapability[], provider: 'bridge' | 'mantec
  *       Old: `isSumsubApproved ? (regionIntent==='LATAM' || isMantecaApproved) : isMantecaApproved`.
  *       The regionIntent==='LATAM' optimism = a Manteca rail exists but hasn't
  *       enabled yet ⇒ `pending`/`requires-info`, covered by hasFunctionalRail.
- *   - Rest of the world ← `isKycApproved` (any enabled rail).
+ *   - Rest of the world ← `hasAnyEnabledRail` (any enabled rail).
  *       CONTRACT GAP (flagged): old gate was `isSumsubApproved` alone. Sumsub has
  *       NO rail in the capability model; the established proxy across this migration
  *       is "any enabled rail ⇒ identity cleared at least once". DIVERGENCE: a
@@ -209,11 +207,10 @@ export function deriveRegionAccess(rails: RailCapability[]): { unlockedRegions: 
     const hasManteca = hasFunctionalRail(rails, 'manteca')
     // LATAM is unlocked by any provider that serves it: Avenia's BRL account counts as Manteca's does
     const hasLatam = hasManteca || hasFunctionalRail(rails, 'avenia')
-    const isKycApproved = rails.some((rail) => rail.status === 'enabled')
     const isBridgeEnabled = rails.some((rail) => rail.provider === 'bridge' && rail.status === 'enabled')
 
     const isRegionUnlocked = (regionName: string): boolean => {
-        if (regionName === REST_OF_THE_WORLD_REGION) return isKycApproved
+        if (regionName === REST_OF_THE_WORLD_REGION) return hasAnyEnabledRail(rails)
         if (BRIDGE_SUPPORTED_REGIONS.includes(regionName)) return hasBridge
         if (MANTECA_SUPPORTED_REGIONS.includes(regionName)) return hasLatam
         return false
@@ -263,23 +260,6 @@ export const getBankRegionIntent = (
     return getRegionIntent(RAIL_COUNTRY_TO_REGION_PATH[countryCode ?? ''] ?? country?.region ?? 'rest-of-the-world')
 }
 
-/**
- * Region picker paths with a mid-flight bank rail (`pending` = BE provisioning,
- * `requires-info` = user must finish ToS/proof). Scoped per region via the
- * rail's jurisdiction — a pending PIX_BR rail badges 'latam' only, not every
- * locked region (the old page-level any-bank-rail-pending boolean did).
- */
-export function pendingBankRailRegionPaths(rails: RailCapability[]): Set<string> {
-    const paths = new Set<string>()
-    for (const rail of rails) {
-        if (rail.channel !== 'bank') continue
-        if (rail.status !== 'pending' && rail.status !== 'requires-info') continue
-        const path = RAIL_COUNTRY_TO_REGION_PATH[rail.country.toUpperCase()]
-        if (path) paths.add(path)
-    }
-    return paths
-}
-
 // precompute bridge alpha2 values for O(1) lookup
 const BRIDGE_ALPHA2_SET = new Set(Object.values(BRIDGE_ALPHA3_TO_ALPHA2))
 
@@ -294,26 +274,4 @@ const BRIDGE_ALPHA2_SET = new Set(Object.values(BRIDGE_ALPHA3_TO_ALPHA2))
 export const isBridgeSupportedCountry = (code: string): boolean => {
     const upper = code.toUpperCase()
     return upper === 'US' || upper === 'MX' || upper in BRIDGE_ALPHA3_TO_ALPHA2 || BRIDGE_ALPHA2_SET.has(upper)
-}
-
-/**
- * True when the user may run `op` on a bank rail in `countryCode` — provider-blind.
- *
- *   - LATAM country (AR/BR/…): the bank rail for that country with `op`
- *     enabled. The operation matters: a pool-tier rail enables `pay` only,
- *     so every verified user can pay a Pix key while adding money (`deposit`)
- *     and withdrawing to an own account (`withdraw`) need the full account.
- *   - Other countries: any enabled bank rail.
- */
-export function isVerifiedForCountry(rails: RailCapability[], countryCode: string, op: RailOperation): boolean {
-    const upper = countryCode.toUpperCase()
-    if (isMantecaSupportedCountryCode(upper)) {
-        return rails.some(
-            (rail) =>
-                rail.channel === 'bank' &&
-                rail.country.toUpperCase() === upper &&
-                (rail.operations?.[op] ?? rail.status) === 'enabled'
-        )
-    }
-    return rails.some((rail) => rail.channel === 'bank' && rail.status === 'enabled')
 }

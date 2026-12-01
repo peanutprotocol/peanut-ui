@@ -2,8 +2,8 @@
  * Back never loops (TASK-23054).
  *
  * A back control that pushed its parent left the child under it in history,
- * so the next back reopened the child: Accounts and payments → account
- * details → back → Accounts and payments → back → account details again.
+ * so the next back reopened the child: a list → its details → back → the
+ * list → back → the details again.
  * Flow exits now rewind to the page they were opened from, and NavHeader's
  * default back pops history, so each back press moves one page outward and
  * browser back from the destination never re-enters the flow.
@@ -40,32 +40,20 @@ test.describe('back navigation', () => {
         await suppressBalanceWarning(page)
     })
 
-    test('accounts → account details → back leaves to settings, not details', async ({ page }) => {
+    test('settings → verification → Accounts drawer → back leaves to settings, then Home', async ({ page }) => {
         await page.goto('/home?__fixture=get-paid', { waitUntil: 'domcontentloaded' })
         await page.locator('a[href="/settings"]').first().click({ timeout: 60_000 })
         await page.waitForURL((url) => url.pathname === '/settings')
-        await page.locator('a[href="/profile/payments"]').click()
-        await page.waitForURL((url) => url.pathname === '/profile/payments')
-        await page.getByRole('button').and(page.getByTestId('method-row-bank-account')).click()
-        await page.waitForURL((url) => url.pathname === '/profile/accounts')
+        await page.locator('a[href="/settings/verification"]').click()
+        await page.waitForURL((url) => url.pathname === '/settings/verification')
+        await page.getByTestId('verification-row-accounts').click()
+        await expect(page.getByTestId('verification-accounts-drawer')).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(page.getByTestId('verification-accounts-drawer')).toBeHidden()
 
-        await page.getByTestId('deposit-account-SEPA_EU').click()
-        await page.waitForURL(
-            (url) =>
-                url.pathname === '/add-money' &&
-                url.searchParams.get('step') === 'details' &&
-                url.searchParams.get('returnTo') === '/profile/accounts'
-        )
-
-        await navBack(page)
-        await page.waitForURL((url) => url.pathname === '/profile/accounts')
-        await expect(page.getByTestId('deposit-account-SEPA_EU')).toBeVisible()
-
-        await navBack(page)
-        await page.waitForURL((url) => url.pathname === '/profile/payments')
         await navBack(page)
         await page.waitForURL((url) => url.pathname === '/settings')
-        // Browser back from settings goes further out, not into the flow.
+        // Browser back from settings goes further out, not into the screen it left.
         await page.goBack()
         await page.waitForURL(/\/home/)
         expect(pathOf(page)).toBe('/home')
@@ -78,27 +66,14 @@ test.describe('back navigation', () => {
         await page.goto('/home?__fixture=get-paid', { waitUntil: 'domcontentloaded' })
         await page.locator('a[href="/settings"]').first().click({ timeout: 60_000 })
         await page.waitForURL((url) => url.pathname === '/settings')
-        await page.locator('a[href="/profile/payments"]').click()
-        await page.waitForURL((url) => url.pathname === '/profile/payments')
-        await page.getByRole('button').and(page.getByTestId('method-row-bank-account')).click()
-        await page.waitForURL((url) => url.pathname === '/profile/accounts')
-        await page.getByTestId('deposit-account-SEPA_EU').click()
-        await page.waitForURL(
-            (url) =>
-                url.pathname === '/add-money' &&
-                url.searchParams.get('step') === 'details' &&
-                url.searchParams.get('returnTo') === '/profile/accounts'
-        )
+        await page.locator('a[href="/settings/verification"]').click()
+        await page.waitForURL((url) => url.pathname === '/settings/verification')
 
         await page.goBack()
-        await page.waitForURL((url) => url.pathname === '/profile/accounts')
+        await page.waitForURL((url) => url.pathname === '/settings')
         await page.goForward()
-        await page.waitForURL(/step=details/)
+        await page.waitForURL((url) => url.pathname === '/settings/verification')
 
-        await navBack(page)
-        await page.waitForURL((url) => url.pathname === '/profile/accounts')
-        await navBack(page)
-        await page.waitForURL((url) => url.pathname === '/profile/payments')
         await navBack(page)
         await page.waitForURL((url) => url.pathname === '/settings')
         await page.goBack()
@@ -106,18 +81,17 @@ test.describe('back navigation', () => {
         expect(pathOf(page)).toBe('/home')
     })
 
-    test('ready bank account picker: back lands on closed Home and does not reopen the picker', async ({ page }) => {
+    test('bank transfer from the Add drawer: back lands on closed Home and does not reopen the drawer', async ({
+        page,
+    }) => {
         await blockExternal(page, 'home-add-drawer')
         await page.addInitScript(seenOnceModals)
         await page.goto('/home?__fixture=home-add-drawer', { waitUntil: 'domcontentloaded' })
         // The same test ID is a picker link while funding readiness is loading.
         const add = page.getByRole('button').and(page.getByTestId('home-submenu-add'))
         await add.click({ timeout: 60_000 })
-        await page.getByTestId('home-drawer-add-account').click()
-        await page.waitForURL(
-            (url) => url.pathname === '/add-money/options' && url.searchParams.get('method') === 'account'
-        )
-        expect(new URL(page.url()).searchParams.get('ready')).toBe('1')
+        await page.getByTestId('home-drawer-add-bank').click()
+        await page.waitForURL((url) => url.pathname === '/add-money' && url.searchParams.get('method') === 'bank')
         await expect(page.getByTestId('deposit-account-SEPA_EU')).toBeVisible()
 
         await navBack(page)

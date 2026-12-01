@@ -1,8 +1,38 @@
 import { corridorHasTopUp } from './countryRoutes'
-import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS, isClaimable } from '@/features/deposit-accounts/rails'
+import { ARS_ADD_MONEY_PATH, DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS, isClaimable } from '@/features/deposit-accounts/rails'
 import { residenceAllows } from '@/features/deposit-accounts/residenceGate'
+import { askedBankAccounts, groupWord } from '@/features/kyc-features/accountsGroup'
+import { accountEntry, offeredStatusWord, type StatusWord } from '@/features/kyc-features/report'
+import type { FeatureReport } from '@/types/capabilities'
+import { PIX_ADD_MONEY_PATH } from '@/features/pix/pix.routes'
+import { rewriteMethodPath } from '@/utils/native-routes'
+import { withReturnTo } from '@/utils/return-to.utils'
 
-export type AddMoneyMethod = 'account' | 'bank' | 'pix' | 'ars' | 'crypto' | 'more'
+/** The rows of the Add picker, Home's Add drawer and the card's funding step. */
+export type AddMoneyPickerMethod = 'ars' | 'pix' | 'bank' | 'crypto'
+
+/** the bank hub: its country list routes to the reusable account or the one-time transfer (`useDepositCountryRouting`) */
+export const BANK_HUB_PATH = '/add-money?method=bank'
+
+/**
+ * Where a row goes. `returnTo` is where its flow comes back to. The bank hub shares /add-money's path, so it
+ * cannot return to the picker: it takes `bankReturnTo`, where the picker itself would return (none: Home).
+ */
+export function addMoneyMethodHref(
+    method: AddMoneyPickerMethod,
+    returnTo: string,
+    bankReturnTo: string | null
+): string {
+    if (method === 'bank') return bankReturnTo ? withReturnTo(BANK_HUB_PATH, bankReturnTo) : BANK_HUB_PATH
+    // Pix and ARS have one currency each, so they open the deposit, not a chooser of one row
+    const path =
+        method === 'crypto'
+            ? '/add-money/crypto'
+            : method === 'pix'
+              ? PIX_ADD_MONEY_PATH
+              : rewriteMethodPath(ARS_ADD_MONEY_PATH)
+    return withReturnTo(path, returnTo)
+}
 
 /**
  * Where the Pix row stands on both Add lists, Home's drawer and the Add picker, read from the API's Pix
@@ -80,20 +110,12 @@ export function resolveAddMoneyMethods(input: {
     if (input.pixDepositOffered && !input.brazilPaused && !ready.pix.includes('BRL')) ready.pix.push('BRL')
     const pixRow = pixRowPlace({ ...input, pixReady: ready.pix.length > 0 })
     const arsRow = arsRowShown({ ...input, arsReady: ready.ars.length > 0 })
-    const drawerMethods: AddMoneyMethod[] = []
-    // Bank accounts show wherever the user can hold or open one (the owner, 15 Nov), as on the picker:
-    // the row alone never moves a user to the drawer, which still needs something ready or a payment.
+    // Bank accounts count wherever the user can hold or open one (the owner, 15 Nov). A row alone never
+    // moves a user to the drawer, which still needs something ready or a payment. A ready one-time transfer
+    // makes the user returning but is no usable method on its own: it sits behind the bank row.
     const accountsOffered = input.standingEnabled || ready.account.length > 0
-    if (arsRow) drawerMethods.push('ars')
-    if (pixRow === 'first') drawerMethods.push('pix')
-    if (accountsOffered) drawerMethods.push('account')
-    // A one-time bank transfer is never a drawer row (the owner, 15 Nov): the picker's bank row, behind
-    // "More ways to add money", reaches it. A ready one still makes the user returning.
-    if (pixRow === 'after-bank') drawerMethods.push('pix')
-    if (input.cryptoReady) drawerMethods.push('crypto')
-    const usable = drawerMethods.length > 0
-    if (usable && returning) drawerMethods.push('more')
-    const pickerMethods: AddMoneyMethod[] = []
+    const usable = arsRow || pixRow !== null || accountsOffered || input.cryptoReady
+    const pickerMethods: AddMoneyPickerMethod[] = []
     if (arsRow) pickerMethods.push('ars')
     if (pixRow === 'first') pickerMethods.push('pix')
     // One bank row for everybody (the owner, 25 Nov, Release 170.2): it opens the bank hub, where a
@@ -103,9 +125,74 @@ export function resolveAddMoneyMethods(input: {
     if (pixRow === 'after-bank') pickerMethods.push('pix')
     pickerMethods.push('crypto')
     return {
+        // the Home drawer lists the same rows as the picker (Kush, 27 Nov); `entry` only says which one opens
         entry: usable && returning ? ('drawer' as const) : ('picker' as const),
         ready,
-        drawerMethods,
         pickerMethods,
+    }
+}
+
+/**
+ * The bank row of the Add lists (TASK-25133, spec 6.5), read from the word of the bank accounts the
+ * user asked for (`askedBankAccounts`):
+ * - `before-id-check`: nothing asked and the ID check not done; the row opens the drawer that says why.
+ * - `not-asked`: verified, nothing asked; the row opens the bank hub, which leads with the residence's own account.
+ * - `works`: one account is Available; the row is today's bank transfer.
+ * - `status`: the asked accounts wait or need something; the row shows the word as a pill.
+ * - `unknown`: no report, or no bank account is offered here; the row is today's bank transfer.
+ */
+export type BankRowState =
+    | { kind: 'before-id-check' | 'not-asked' | 'works' | 'unknown' }
+    | { kind: 'status'; word: Exclude<StatusWord, 'available' | 'not_set_up'> }
+
+/** A local transfer row (ARS, Pix): its word, and whether it opens only after the ID check. */
+export interface LocalRowState {
+    word: StatusWord | null
+    beforeIdCheck: boolean
+}
+
+export interface AddMoneyRowStates {
+    bank: BankRowState
+    ars: LocalRowState
+    pix: LocalRowState
+}
+
+/**
+ * Where each row of the Add lists stands, in the six words of the verification screens. The words
+ * come from `offeredStatusWord`; `held` is the word of each standing account the user holds, by currency
+ * (`heldAccountWord`).
+ */
+export function addMoneyRowStates(input: {
+    report: FeatureReport | undefined
+    held: Readonly<Partial<Record<string, StatusWord>>>
+    identityVerified: boolean
+}): AddMoneyRowStates {
+    const { report, held, identityVerified } = input
+    const opensAfterIdCheck = (word: StatusWord | null) => !identityVerified && (word === null || word === 'not_set_up')
+    const local = (currency: 'ARS' | 'BRL'): LocalRowState => {
+        const word = held[currency] ?? (report ? offeredStatusWord(accountEntry(report, 'local', currency)) : null)
+        return { word, beforeIdCheck: opensAfterIdCheck(word) }
+    }
+    return { bank: bankRowState(report, held, opensAfterIdCheck), ars: local('ARS'), pix: local('BRL') }
+}
+
+function bankRowState(
+    report: FeatureReport | undefined,
+    held: Readonly<Partial<Record<string, StatusWord>>>,
+    opensAfterIdCheck: (word: StatusWord | null) => boolean
+): BankRowState {
+    if (!report) return { kind: 'unknown' }
+    const asked = askedBankAccounts(report, held)
+    const word = groupWord(asked.map((account) => account.word))
+    if (opensAfterIdCheck(word)) return { kind: 'before-id-check' }
+    switch (word) {
+        case null:
+            return { kind: 'unknown' }
+        case 'not_set_up':
+            return { kind: 'not-asked' }
+        case 'available':
+            return { kind: 'works' }
+        default:
+            return { kind: 'status', word }
     }
 }

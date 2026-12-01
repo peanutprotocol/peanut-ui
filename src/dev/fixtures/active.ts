@@ -23,6 +23,14 @@ export function fixtureHref(route: string, name: string): string {
 // browser to prove fixture mode actually engaged before taking a screenshot.
 export const FIXTURE_STORAGE_KEY = 'peanut_fixture'
 const JWT_COOKIE = 'jwt-token'
+/** The fake session a fixture tab carries. No API knows it; the server never sends it to one (server-respond.ts). */
+export const FIXTURE_SESSION_TOKEN = 'fixture'
+/**
+ * The running fixture's name, for the Next server: it cannot read the tab's
+ * sessionStorage, and the receipt routes it serves read the fixture's entries
+ * (server-respond.ts). Origin-wide, so the last tab to start a fixture names it.
+ */
+export const FIXTURE_COOKIE = 'peanut_fixture'
 
 // sessionStorage, not React state or a URL param alone: the app does a lot of
 // nuqs/router navigation and the param is dropped on the first route change,
@@ -36,7 +44,19 @@ function stored(): string | null {
     }
 }
 
+// answers served per fixture sequence; a fixture's start and end reset them,
+// so reopening it plays its polled states from the first one again
+const sequenceTurns = new Map<string, number>()
+
+/** The next turn of a fixture sequence (Fixture.sequences), from 0. */
+export function nextSequenceTurn(key: string): number {
+    const turn = sequenceTurns.get(key) ?? 0
+    sequenceTurns.set(key, turn + 1)
+    return turn
+}
+
 function activate(name: string): void {
+    sequenceTurns.clear()
     try {
         window.sessionStorage.setItem(FIXTURE_STORAGE_KEY, name)
     } catch {}
@@ -44,7 +64,8 @@ function activate(name: string): void {
     // auth-token.ts). Every API answer is faked, so an opaque value is enough —
     // no real JWT, no login call. Only set it when absent: the cookie is
     // origin-wide, so overwriting would destroy a real session in every tab.
-    if (jwtCookieValue() === null) document.cookie = `${JWT_COOKIE}=fixture; path=/`
+    if (jwtCookieValue() === null) document.cookie = `${JWT_COOKIE}=${FIXTURE_SESSION_TOKEN}; path=/`
+    document.cookie = `${FIXTURE_COOKIE}=${encodeURIComponent(name)}; path=/`
 }
 
 function jwtCookieValue(): string | null {
@@ -55,13 +76,15 @@ function jwtCookieValue(): string | null {
 /** Drops the fixture and the fake session, so the tab behaves normally again. */
 export function clearFixture(): void {
     if (typeof window === 'undefined') return
+    sequenceTurns.clear()
     try {
         window.sessionStorage.removeItem(FIXTURE_STORAGE_KEY)
     } catch {}
+    document.cookie = `${FIXTURE_COOKIE}=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT`
     // only remove the cookie this module wrote — ensureActiveFixture runs on
     // every API call, so while ?__fixture=off sits in the URL an unguarded
     // delete would keep destroying a freshly created real session.
-    if (jwtCookieValue() === 'fixture') {
+    if (jwtCookieValue() === FIXTURE_SESSION_TOKEN) {
         document.cookie = `${JWT_COOKIE}=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT`
     }
 }

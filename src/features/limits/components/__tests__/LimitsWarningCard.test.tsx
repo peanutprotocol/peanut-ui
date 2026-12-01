@@ -1,184 +1,47 @@
-jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
-
 /**
- * The blocking Add Money card is rendered for both Manteca currencies. These
- * tests keep the native route failure visible and prove the pointer-events
- * diagnostic captures the state on both sides of the attempted push.
+ * The limit warning of the amount screens (add money, withdraw, QR payments). It says what is left and
+ * offers support; it never leads to the old "Payment limits" page (Aleks, 30 Nov 2026: "we should never
+ * ever redirect to that page").
  */
 /** @jest-environment jsdom */
 import React from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import LimitsWarningCard from '../LimitsWarningCard'
 
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
-
-const mockPush = jest.fn()
-const mockCapture = jest.fn()
-var native = true
-
-jest.mock('next/navigation', () => ({
-    useRouter: () => ({ push: mockPush }),
-}))
-
 jest.mock('next-intl', () => ({
-    useTranslations: (namespace: string) => (key: string) => {
-        const copy: Record<string, string> = {
-            'limits.warningCard.checkLimits': 'Check limits',
-            'common.genericError': 'Something went wrong. Please try again or contact support.',
-            'common.tryAgain': 'Try again',
-        }
-        return copy[`${namespace}.${key}`] ?? key
-    },
+    useTranslations: (namespace: string) => (key: string, values?: { amount?: string }) =>
+        `${namespace}.${key}${values?.amount ? ` ${values.amount}` : ''}`,
 }))
-
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ openSupportWithMessage: jest.fn() }),
+    useModalsContextOptional: () => null,
 }))
+jest.mock('@/components/Global/Icons/Icon', () => ({ Icon: () => null }))
 
-jest.mock('@/features/limits/utils', () => ({
-    LIMITS_COPY: {
-        SUPPORT_MESSAGE: 'Hi, I would like to increase my payment limits.',
-    },
-}))
-
-jest.mock('@/utils/capacitor', () => ({
-    isCapacitor: () => native,
-}))
-
-jest.mock('posthog-js', () => ({
-    __esModule: true,
-    default: { capture: (...args: unknown[]) => mockCapture(...args) },
-}))
-
-jest.mock('@/constants/analytics.consts', () => ({
-    ANALYTICS_EVENTS: { LIMITS_CHECK_LINK_NAVIGATION: 'limits_check_link_navigation' },
-}))
-
-jest.mock('@/components/0_Bruddle/Callout', () => ({
-    Callout: ({ children, title }: { children: React.ReactNode; title: string }) => (
-        <section>
-            <h2>{title}</h2>
-            {children}
-        </section>
-    ),
-}))
-
-jest.mock('@/components/0_Bruddle/BulletList', () => ({
-    BulletList: ({ items }: { items: React.ReactNode[] }) => (
-        <ul>
-            {items.map((item, index) => (
-                <li key={index}>{item}</li>
-            ))}
-        </ul>
-    ),
-}))
-
-jest.mock('@/components/Global/Icons/Icon', () => ({
-    Icon: () => null,
-}))
-
-const renderBlockingCard = (currency: 'ARS' | 'BRL') =>
-    render(
-        <LimitsWarningCard
-            type="error"
-            title="This amount exceeds the limit"
-            items={[
-                {
-                    text: 'Check limits',
-                    isLink: true,
-                    href: '/limits',
-                    kind: 'check-limits',
-                },
-            ]}
-            flowType="onramp"
-            currency={currency}
-            showSupportLink={false}
-        />
-    )
-
-describe('LimitsWarningCard native navigation', () => {
-    beforeEach(() => {
-        jest.useFakeTimers()
-        jest.clearAllMocks()
-        native = true
-        document.body.style.pointerEvents = 'none'
-    })
-
-    afterEach(() => {
-        jest.useRealTimers()
-        document.body.style.pointerEvents = ''
-        window.history.replaceState({}, '', '/')
-    })
-
-    test.each([false, true])('provides exactly one Check limits action when supplied=%s', (supplied) => {
+describe('LimitsWarningCard', () => {
+    test.each(['error', 'attention'] as const)('a %s card has no link to the old Payment limits page', (type) => {
         render(
             <LimitsWarningCard
-                type="error"
+                type={type}
                 title="This amount exceeds the limit"
-                items={
-                    supplied
-                        ? [{ text: 'Check limits', isLink: true, href: '/limits', kind: 'check-limits' }]
-                        : [{ text: 'You can pay up to $500 today.' }]
-                }
-                showSupportLink={false}
+                items={[
+                    {
+                        text: 'You can withdraw up to $2,000.',
+                        kind: 'limit-amount',
+                        amount: '$2,000',
+                        flowType: 'offramp',
+                    },
+                    { text: 'Limit resets in 3 days.', kind: 'reset-days', days: 3 },
+                ]}
+                showSupportLink
             />
         )
 
-        const actions = screen.getAllByRole('button', { name: 'Check limits' })
-        expect(actions).toHaveLength(1)
-        fireEvent.click(actions[0])
-        expect(mockPush).toHaveBeenCalledWith('/limits')
-    })
-
-    test.each(['ARS', 'BRL'] as const)(
-        'records native %s navigation state and offers recovery when push is swallowed',
-        (currency) => {
-            mockPush.mockImplementation(() => {
-                document.body.style.pointerEvents = 'auto'
-            })
-            renderBlockingCard(currency)
-
-            fireEvent.click(screen.getByRole('button', { name: 'Check limits' }))
-            expect(mockPush).toHaveBeenCalledWith('/limits')
-            expect(screen.getByRole('button', { name: 'Check limits' })).toHaveClass('pointer-events-auto')
-            expect(mockCapture).toHaveBeenNthCalledWith(
-                1,
-                'limits_check_link_navigation',
-                expect.objectContaining({
-                    currency,
-                    native: true,
-                    outcome: 'attempted',
-                    pointer_events_before: 'none',
-                })
-            )
-
-            act(() => jest.advanceTimersByTime(1500))
-
-            expect(mockCapture).toHaveBeenLastCalledWith(
-                'limits_check_link_navigation',
-                expect.objectContaining({
-                    currency,
-                    outcome: 'failed',
-                    pointer_events_after: 'auto',
-                    pointer_events_changed: true,
-                })
-            )
-            expect(screen.getByText('Something went wrong. Please try again or contact support.')).toBeVisible()
-            expect(screen.getByRole('button', { name: 'Try again' })).toHaveClass('pointer-events-auto')
-        }
-    )
-
-    test('records completion when the native route reaches /limits/', () => {
-        mockPush.mockImplementation(() => window.history.pushState({}, '', '/limits/'))
-        renderBlockingCard('ARS')
-
-        fireEvent.click(screen.getByRole('button', { name: 'Check limits' }))
-        act(() => jest.advanceTimersByTime(1500))
-
-        expect(mockCapture).toHaveBeenLastCalledWith(
-            'limits_check_link_navigation',
-            expect.objectContaining({ outcome: 'completed', pointer_events_after: 'none' })
-        )
-        expect(screen.queryByText('Something went wrong. Please try again or contact support.')).not.toBeInTheDocument()
+        expect(screen.getByText('limits.warningCard.withdrawUpTo $2,000')).toBeInTheDocument()
+        expect(screen.getByText('limits.warningCard.resetsInDays')).toBeInTheDocument()
+        expect(screen.queryByText(/checkLimits/)).not.toBeInTheDocument()
+        expect(screen.queryByRole('link')).not.toBeInTheDocument()
+        expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['limits.needHigherLimits'])
     })
 })

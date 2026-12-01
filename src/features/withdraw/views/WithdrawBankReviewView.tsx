@@ -30,6 +30,8 @@ import RateUnavailable from '@/components/Global/RateUnavailable'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
 import { UsdPayoutSpeedChoice } from '@/features/withdraw/components/UsdPayoutSpeedChoice'
 import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '@/features/withdraw/usd-payout-speed'
+import type { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
+import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 
 /** What the Arrives row says for each USD speed. */
 const USD_ARRIVAL_KEY = {
@@ -52,11 +54,8 @@ interface WithdrawBankReviewViewProps {
     isLoading: boolean
     /** false while the spendable balance or the rail-minimum FX rate loads — submit stays disabled (Chip rounds 3+5). */
     isSubmitReady: boolean
-    /** On-chain leg already fired — never offer Retry (double-pay). */
-    submittedTxHash: string | null
     error: { showError: boolean; errorMessage: string }
     balanceErrorMessage: string | null
-    confirmPendingCopy: string
     /** The limits of the rail's reference field; null when the rail takes none. */
     referenceSpec: BankReferenceSpec | null
     /** `withdraw.bank` key for the rail's payout note; null when we have nothing true to say. */
@@ -67,7 +66,6 @@ interface WithdrawBankReviewViewProps {
     referenceProblem: BankReferenceProblem | null
     onReferenceChange: (reference: string) => void
     onSubmit: () => void
-    onDone: () => void
     /** Set while the quote's last refresh failed: the amounts stay, submit waits for a fresh quote. */
     onRetryQuote?: () => void
     /** Set when the provider refused the saved account for good: add it again replaces Retry. */
@@ -82,6 +80,11 @@ interface WithdrawBankReviewViewProps {
         feeUsd: string
         receivedUsd: string
     } | null
+    /** A short balance adds the gap here (TASK-25467); the drawer and the "on its way" note come with it. */
+    addMoney: ReturnType<typeof useAddMoneyAction>
+    /** "Withdraw $<balance>": the balance it offers, undefined to hide it */
+    spendBalanceUsd?: number
+    onSpendBalance: (usd: number) => void
 }
 
 /** Review step of the Bridge bank withdraw — dumb view, logic in useBridgeOfframpFlow. */
@@ -94,10 +97,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     verificationDeadline,
     isLoading,
     isSubmitReady,
-    submittedTxHash,
     error,
     balanceErrorMessage,
-    confirmPendingCopy,
     referenceSpec,
     payoutNoteKey,
     payoutDefaultReferenceNoteKey,
@@ -105,11 +106,13 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     referenceProblem,
     onReferenceChange,
     onSubmit,
-    onDone,
     onRetryQuote,
     onAddBankAccountAgain,
     usdSpeed,
     providerId,
+    addMoney,
+    spendBalanceUsd,
+    onSpendBalance,
 }) => {
     // a half-typed reference is not an error yet — name the problem on blur
     const [referenceTouched, setReferenceTouched] = useState(false)
@@ -176,7 +179,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     options={usdSpeed.options}
                     selected={usdSpeed.selected}
                     onSelect={usdSpeed.onSelect}
-                    disabled={isLoading || !!submittedTxHash}
+                    disabled={isLoading}
                 />
             )}
 
@@ -295,7 +298,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                         value={reference}
                         maxLength={referenceSpec.maxLength}
                         // the transfer is created with the reference; it cannot change after
-                        disabled={isLoading || !!submittedTxHash}
+                        disabled={isLoading}
                         onChange={(e) => onReferenceChange(e.target.value)}
                         onBlur={() => setReferenceTouched(true)}
                         className="text-body-s"
@@ -303,16 +306,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Field>
             )}
 
-            {onRetryQuote && !submittedTxHash && <RateUnavailable onRetry={onRetryQuote} />}
-            {submittedTxHash ? (
-                // On-chain leg already fired. Even if confirmOfframp failed
-                // we must NOT offer Retry — it would re-run sendMoney() and
-                // double-pay (Sentry PEANUT-UI-QH9). Surface the in-progress
-                // state and a Done button that takes the user home.
-                <Button shadowSize="4" className="w-full" onClick={onDone}>
-                    {tCommon('done')}
-                </Button>
-            ) : error.showError && onAddBankAccountAgain ? (
+            {onRetryQuote && <RateUnavailable onRetry={onRetryQuote} />}
+            {error.showError && onAddBankAccountAgain ? (
                 <Button shadowSize="4" className="w-full" onClick={onAddBankAccountAgain}>
                     {t('withdrawToBank')}
                 </Button>
@@ -332,32 +327,36 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     {tCommon('retry')}
                 </Button>
             ) : (
-                <Button
-                    icon="arrow-up"
-                    loading={isLoading}
-                    iconSize={12}
-                    shadowSize="4"
-                    onClick={onSubmit}
-                    disabled={
-                        isLoading || !bankAccount || !!balanceErrorMessage || !isSubmitReady || !!referenceProblem
-                    }
-                    className="w-full"
+                <WithdrawAddMoneyActions
+                    short={!!balanceErrorMessage}
+                    addMoney={addMoney}
+                    balanceUsd={spendBalanceUsd}
+                    onSpendBalance={onSpendBalance}
+                    fromSendFlow={fromSendFlow}
+                    testId="withdraw-bank-add-money"
                 >
-                    {tNav(fromSendFlow ? 'send' : 'withdraw')}
-                </Button>
+                    <Button
+                        icon="arrow-up"
+                        loading={isLoading}
+                        iconSize={12}
+                        shadowSize="4"
+                        onClick={onSubmit}
+                        disabled={
+                            isLoading || !bankAccount || !!balanceErrorMessage || !isSubmitReady || !!referenceProblem
+                        }
+                        className="w-full"
+                    >
+                        {tNav(fromSendFlow ? 'send' : 'withdraw')}
+                    </Button>
+                </WithdrawAddMoneyActions>
             )}
-            {submittedTxHash ? (
-                <Callout priority="info" title={t('bank.transferProcessing')}>
-                    {confirmPendingCopy}
+            {error.showError && (
+                <Callout priority="error">
+                    <CooldownErrorText message={error.errorMessage} />
                 </Callout>
-            ) : (
-                error.showError && (
-                    <Callout priority="error">
-                        <CooldownErrorText message={error.errorMessage} />
-                    </Callout>
-                )
             )}
-            {balanceErrorMessage && <Callout priority="error">{balanceErrorMessage}</Callout>}
+            {/* a bank transfer on its way replaces the low-balance error with its note */}
+            {balanceErrorMessage && !addMoney.bankSent && <Callout priority="error">{balanceErrorMessage}</Callout>}
         </div>
     )
 }

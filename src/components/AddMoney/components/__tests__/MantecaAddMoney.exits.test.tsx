@@ -66,7 +66,13 @@ jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => nu
 jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
 
 const mockDeposit = jest.fn()
-jest.mock('@/services/manteca', () => ({ mantecaApi: { deposit: (...a: unknown[]) => mockDeposit(...a) } }))
+// no open order: the amount step creates an order only once that lookup has answered
+jest.mock('@/services/manteca', () => ({
+    mantecaApi: {
+        deposit: (...a: unknown[]) => mockDeposit(...a),
+        getOpenDeposit: async () => ({ data: null }),
+    },
+}))
 
 jest.mock('@/hooks/useCurrency', () => ({ useCurrency: () => ({ symbol: 'R$', price: 5 }) }))
 const mockCapabilityBlock = () =>
@@ -80,12 +86,14 @@ jest.mock('@/hooks/useCapabilities', () => ({
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ openSupportWithMessage: jest.fn() }),
 }))
-jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({ isVerified: true }) }))
+jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({}) }))
+jest.mock('@/hooks/useVerification', () => ({
+    useVerification: () => ({ identityVerified: true, canUse: () => true }),
+}))
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({ isLoading: false, error: null }) }))
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
     useLimitsValidation: () => ({ currency: 'ARS' }),
 }))
-jest.mock('@/utils/regions.utils', () => ({ isVerifiedForCountry: () => true }))
 // The API report is for this residence.
 let mockResidence = 'AR'
 jest.mock('@/utils/provider-rejection.utils', () => ({ deriveProviderRejection: () => ({ state: 'none' }) }))
@@ -114,7 +122,7 @@ beforeEach(() => {
     mockResidence = 'AR'
     Object.keys(queryState).forEach((k) => delete queryState[k])
     Object.assign(queryState, { amount: '250', currency: 'ARS' })
-    mockDeposit.mockResolvedValue({ data: { id: 'syn-1', details: {}, stages: {} } })
+    mockDeposit.mockResolvedValue({ id: 'syn-1', details: {}, stages: {} })
 })
 
 describe('MantecaAddMoney — ARS/CVU exit', () => {

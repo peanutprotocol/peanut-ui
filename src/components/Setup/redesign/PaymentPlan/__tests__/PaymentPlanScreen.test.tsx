@@ -599,6 +599,17 @@ describe('08 Payment plan: dev cases kept', () => {
         })
     })
 
+    // Release 171 QA: the pill draws the Peanut Card as the app does elsewhere, a yellow bubble, not a bare outline
+    it('a chosen card shows the yellow card bubble in the pill; Pix its bare logo', async () => {
+        const view = render({ residenceCountry: 'BR' })
+        await view.choose('funding', label('fundBrlBank'))
+        await view.choose('payment', label('payCard'))
+        expect(rowMark(view.pill('payment')).className).toContain('bg-background-icon-bubble-yellow')
+        const pix = rowMark(view.pill('funding'))
+        expect(pix.logo).toBe(true)
+        expect(pix.className).not.toMatch(/\bbg-/)
+    })
+
     it('P3-40 with restriction lists unknown the served intents decide: the bank and card can be picked, no restricted report', async () => {
         mockSetsSettled = false
         const view = render({ residenceCountry: 'PT' })

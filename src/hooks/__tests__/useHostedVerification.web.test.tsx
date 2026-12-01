@@ -83,4 +83,28 @@ describe('useHostedVerification (web)', () => {
         expect(hook.result.current.isStarting).toBe(false)
         expect(hook.result.current.error).toBeNull()
     })
+
+    it('falls back to this tab when the browser refuses to navigate the reserved tab (TASK-22169)', async () => {
+        const tab = {
+            opener: {} as unknown,
+            closed: false,
+            close: jest.fn(),
+            location: {
+                set href(_url: string) {
+                    throw new DOMException('Navigation is blocked.', 'SecurityError')
+                },
+            },
+        }
+        jest.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const hook = renderHook(() => useHostedVerification('bridge-hosted'))
+
+        await act(async () => {
+            await hook.result.current.start()
+        })
+
+        expect(tab.close).toHaveBeenCalled()
+        expect(assign).toHaveBeenCalledWith(HOSTED_URL)
+        expect(hook.result.current.error).toBeNull()
+    })
 })

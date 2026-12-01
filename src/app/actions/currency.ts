@@ -3,6 +3,7 @@ import { AccountType } from '@/interfaces/interfaces'
 import { mantecaApi } from '@/services/manteca'
 import { unstable_cache } from '@/utils/no-cache'
 import * as Sentry from '@/utils/sentry-lazy'
+import { isRecord } from '@/utils/is-record'
 import { BRIDGE_CURRENCIES, MANTECA_CURRENCIES } from '@/constants/quotable-currencies.consts'
 
 const BRIDGE_ACCOUNT_TYPE: Record<string, AccountType> = {
@@ -68,7 +69,7 @@ const quoteBridge = async (currencyCode: string): Promise<{ buy: number; sell: n
 }
 
 const quoteManteca = async (currencyCode: string): Promise<{ buy: number; sell: number }> => {
-    let response: Awaited<ReturnType<typeof mantecaApi.getPrices>>
+    let response: unknown
     try {
         response = await mantecaApi.getPrices({ asset: 'USDC', against: currencyCode }, { callerReportsFailures: true })
     } catch (error) {
@@ -77,11 +78,14 @@ const quoteManteca = async (currencyCode: string): Promise<{ buy: number; sell: 
         const failure = error instanceof SyntaxError ? 'invalid_rate' : transportFailure(error)
         throw new FxRateUnavailableError('manteca', currencyCode, failure)
     }
+    // `null` or a string body read as no rate, with this report, not a TypeError past it (PEANUT-UI-V2X)
+    if (!isRecord(response)) throw new FxRateUnavailableError('manteca', currencyCode, 'invalid_rate')
     // Manteca moved the effective rate under `effectivePrice.{buy,sell}` on 2026-07-01
     // (previously top-level `effectiveBuy`/`effectiveSell`). Read the new shape first and
     // fall back to the legacy fields so a provider rollback can't re-break pricing.
-    const effectiveBuy = response.effectivePrice?.buy ?? response.effectiveBuy
-    const effectiveSell = response.effectivePrice?.sell ?? response.effectiveSell
+    const effectivePrice = isRecord(response.effectivePrice) ? response.effectivePrice : {}
+    const effectiveBuy = effectivePrice.buy ?? response.effectiveBuy
+    const effectiveSell = effectivePrice.sell ?? response.effectiveSell
     return {
         buy: assertPositiveRate('manteca', currencyCode, Number(effectiveBuy)),
         sell: assertPositiveRate('manteca', currencyCode, Number(effectiveSell)),

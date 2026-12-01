@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocale, useTranslations } from 'next-intl'
 import { parseAsString, parseAsStringEnum, useQueryStates } from 'nuqs'
@@ -76,6 +76,8 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
     const [usdAmount, setUsdAmount] = useState('')
     const [brlAmount, setBrlAmount] = useState('')
     const [isCreating, setIsCreating] = useState(false)
+    // state updates on the next render, so a burst of taps would each read false and create a deposit each
+    const createInFlightRef = useRef(false)
     const [error, setError] = useState<string | null>(null)
 
     // The route states the provider's minimum: an amount under it is refused here, before any quote.
@@ -105,9 +107,10 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
     const startNewDeposit = useCallback(() => void setUrlState({ step: 'inputAmount', intentId: null }), [setUrlState])
 
     const handleSubmit = useCallback(async () => {
-        if (isCreating) return
+        if (createInFlightRef.current) return
         const amountBrl = toApiDecimal(brlAmount, 2)
         if (!amountBrl) return
+        createInFlightRef.current = true
         setError(null)
         setIsCreating(true)
         posthog.capture(ANALYTICS_EVENTS.DEPOSIT_AMOUNT_ENTERED, {
@@ -152,10 +155,10 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
                           : tShared('unavailable')
             )
         } finally {
+            createInFlightRef.current = false
             setIsCreating(false)
         }
     }, [
-        isCreating,
         brlAmount,
         usdAmount,
         setUrlState,
@@ -176,7 +179,11 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
                 onBack={onBack}
                 onDone={leaveToHome}
                 onNewDeposit={startNewDeposit}
-                onComplete={() => void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })}
+                onComplete={() => {
+                    void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
+                    // the success view says the balance has it; the cached balanceOf would lag up to 30 s
+                    void queryClient.invalidateQueries({ queryKey: ['balance'] })
+                }}
             />
         )
     }

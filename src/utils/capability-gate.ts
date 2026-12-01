@@ -25,6 +25,7 @@ import type {
     FeatureReportEntry,
 } from '@/types/capabilities'
 import type { IUserProfile } from '@/interfaces/interfaces'
+import { isIdentityVerified } from '@/utils/verification'
 import { IDENTITY_REGION_RESTRICTED_CODE } from '@/constants/kyc.consts'
 import {
     entryAction,
@@ -318,7 +319,10 @@ const CAP_NUDGE_RAISE_LEVEL = 'source_of_funds'
  *                      Manteca raised the cap (that is still a manual support
  *                      step). Non-actionable by construction: no key to start.
  */
-export type MantecaCapNudge = { state: 'raise'; actionKey: string } | { state: 'under-review' }
+/** `currency` is the currency of the Manteca rail that hit its monthly limit: ARS or BRL, one Manteca entity each. */
+export type MantecaCapNudge =
+    | { state: 'raise'; actionKey: string; currency: string }
+    | { state: 'under-review'; currency: string }
 
 /**
  * Select the Manteca cap-nudge from the capability block.
@@ -339,7 +343,7 @@ export type MantecaCapNudge = { state: 'raise'; actionKey: string } | { state: '
  */
 export function selectMantecaCapNudge(rails: RailCapability[], nextActions: NextAction[]): MantecaCapNudge | undefined {
     const byKey = new Map(nextActions.map((action) => [action.key, action]))
-    let underReview = false
+    let underReview: string | null = null
 
     for (const rail of rails) {
         if (rail.provider !== 'manteca') continue
@@ -358,13 +362,13 @@ export function selectMantecaCapNudge(rails: RailCapability[], nextActions: Next
                 action.key === CAP_NUDGE_RAISE_KEY ||
                 action.levelKey === CAP_NUDGE_RAISE_LEVEL
             if (action.kind === 'sumsub' && isSourceOfFunds) {
-                return { state: 'raise', actionKey: action.key }
+                return { state: 'raise', actionKey: action.key, currency: rail.currency }
             }
-            if (action.kind === 'wait' && action.purpose === CAP_NUDGE_REVIEW_PURPOSE) underReview = true
+            if (action.kind === 'wait' && action.purpose === CAP_NUDGE_REVIEW_PURPOSE) underReview ??= rail.currency
         }
     }
 
-    return underReview ? { state: 'under-review' } : undefined
+    return underReview ? { state: 'under-review', currency: underReview } : undefined
 }
 
 /**
@@ -380,7 +384,7 @@ export interface CapabilityState {
      * reads the rails, as it did before the report.
      */
     features?: FeatureReport
-    /** identityVerification.status === 'verified' — NOT any-rail-enabled. */
+    /** The identity check passed ({@link isIdentityVerified}), NOT any-rail-enabled. */
     identityVerified?: boolean
     /** The identity check's hold, for a fallback that has no report: a hold only support can lift. */
     identityHold?: SupportCase
@@ -448,7 +452,7 @@ export function capabilityStateForProfile(user: IUserProfile | null | undefined,
         rails: user?.capabilities?.rails ?? [],
         nextActions: user?.capabilities?.nextActions ?? [],
         features: user?.capabilities?.features,
-        identityVerified: user?.identityVerification?.status === 'verified',
+        identityVerified: isIdentityVerified(user?.identityVerification),
         identityHold: identityHoldOf(user?.identityVerification),
         identityRejection:
             user?.identityVerification?.status === 'failed'
@@ -486,6 +490,8 @@ export function deriveGate(state: CapabilityState, op: RailOperation, scope: Gat
     if (state.isLoading) return { kind: 'loading' }
     if (!state.features) return deriveGateFromRails(state, op, scope)
     const entry = reportEntry(state.features, op, scope, state.rails)
+    // A hold only support can lift outranks every non-working feature entry: no verify, restart or email step clears it.
+    if (state.identityHold && entry.state !== 'on') return supportCaseGate(state.identityHold, undefined, null)
     // A verified identity with no account of this kind to open is an enrollment, not a new identity check.
     if (isUnmappedEntry(entry) && state.identityVerified) return { kind: 'needs-enrollment' }
     // A failed identity has nothing to verify again: the API's identity entry, read where the report has no account.
@@ -668,6 +674,7 @@ export function gateFromEntry(
             if (action?.kind === 'restart-identity') return { kind: 'restart-identity', userMessage, reason }
             if (action?.kind === 'provide-email') return { kind: 'provide-email', userMessage, reason }
             if (action?.kind === 'accept-tos') return { kind: 'accept-tos', tosUrl: action.tosUrl, userMessage, reason }
+            if (action?.kind === 'contact-support') return { kind: 'blocked-rejection', userMessage, reason }
             return {
                 kind: 'fixable-rejection',
                 userMessage,
@@ -682,6 +689,8 @@ export function gateFromEntry(
                 return { kind: 'blocked-rejection', userMessage, reason, byIdentity: true }
             return { kind: 'blocked-rejection', userMessage, reason }
         }
+        default:
+            return { kind: 'blocked-rejection', userMessage, reason }
     }
 }
 

@@ -168,6 +168,10 @@ function mapDeepLinkPath(parsed: URL): string | null {
         return appendParams('/app', extraParams)
     }
 
+    // Retired Payment limits page (ui#4349): an old link opens Home, not the
+    // recipient catch-all's "We don't know any @limits".
+    if (segments[0] === 'limits') return '/home'
+
     if (segments[0] === 'send' && segments[1]) {
         return appendParams(sendUrl(decodeURIComponent(segments.slice(1).join('/'))), extraParams)
     }
@@ -304,7 +308,6 @@ export const NATIVE_EXPORT_ROOTS: ReadonlySet<string> = new Set([
     'fix-card-signature',
     'history',
     'home',
-    'limits',
     // full maintenance sends every user here (TASK-24130)
     'maintenance',
     'pay-request',
@@ -320,6 +323,7 @@ export const NATIVE_EXPORT_ROOTS: ReadonlySet<string> = new Set([
     'send',
     'settings',
     'setup',
+    'verified',
     'verify',
     'withdraw',
 ])

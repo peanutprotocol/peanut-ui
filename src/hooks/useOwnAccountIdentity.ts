@@ -4,9 +4,15 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/context/authContext'
 import { OWN_ACCOUNT_IDENTITY, VERIFIED_ADDRESS } from '@/constants/query.consts'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import { verifiedAddressApi } from '@/services/verified-address'
 import { type IBridgeAccount } from '@/interfaces/interfaces'
+
+const bridgeExternalAccountsDecoder = customDecoder<IBridgeAccount[]>(
+    'GET /bridge/customers/{id}/external-accounts',
+    (body) => (Array.isArray(body) ? (body as IBridgeAccount[]) : null)
+)
 
 /** The address the bank form asks for, in the form's own field names. */
 export interface OwnAccountAddress {
@@ -128,8 +134,12 @@ export function useOwnAccountIdentity(enabled: boolean = true, isOwnAccount: boo
                 signal,
             })
             if (!response.ok) return []
-            const accounts: IBridgeAccount[] = await response.json()
-            return Array.isArray(accounts) ? accounts : []
+            const decoded = await decodeApiResponse(response, bridgeExternalAccountsDecoder, {
+                route: '/bridge/customers/{id}/external-accounts',
+                method: 'GET',
+                fallbackMessage: 'Could not load external accounts',
+            })
+            return decoded.ok ? decoded.data : []
         },
     })
 

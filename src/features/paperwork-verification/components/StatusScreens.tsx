@@ -127,7 +127,10 @@ export function ReviewScreen({
         <VerifyCelebrationLayout
             pose="sad"
             title={
-                copy?.title ?? t(policyHold ? 'policyHold.title' : onRetry ? 'failed.title' : 'failed.terminalTitle')
+                copy?.title ??
+                (!policyHold && !onRetry && rejection.titleKey
+                    ? tRoot(rejection.titleKey as never)
+                    : t(policyHold ? 'policyHold.title' : onRetry ? 'failed.title' : 'failed.terminalTitle'))
             }
             description={
                 copy?.description ??

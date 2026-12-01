@@ -1,6 +1,9 @@
 /** @jest-environment jsdom */
 import { fireEvent, screen } from '@testing-library/react'
-import { renderWithIntl } from '@/test-utils/intl'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import type { ReactElement } from 'react'
+import { renderWithIntl as renderIntl } from '@/test-utils/intl'
+import type { AddMoneyRowStates } from '../addMoneyMethods'
 import { isCapacitor } from '@/utils/capacitor'
 import { AddMoneyPicker } from '../AddMoneyPicker'
 
@@ -9,9 +12,19 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), use
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
 let mockPickerMethods = ['pix', 'bank', 'crypto']
+let mockMethodsLoading = false
+const AVAILABLE = { word: 'available', beforeIdCheck: false } as const
+let mockRows: AddMoneyRowStates
 jest.mock('../useAddMoneyReadiness', () => ({
-    useAddMoneyReadiness: () => ({ pickerMethods: mockPickerMethods }),
+    useAddMoneyReadiness: () => ({
+        pickerMethods: mockPickerMethods,
+        isLoading: mockMethodsLoading,
+        residenceIso2s: [],
+        rows: mockRows,
+        standingEnabled: true,
+    }),
 }))
+const renderWithIntl = (ui: ReactElement) => renderIntl(<NuqsTestingAdapter>{ui}</NuqsTestingAdapter>)
 jest.mock('@/utils/capacitor', () => ({
     ...jest.requireActual('@/utils/capacitor'),
     isCapacitor: jest.fn(() => false),
@@ -22,7 +35,17 @@ const tap = (key: string) => fireEvent.click(screen.getByTestId(`add-money-metho
 beforeEach(() => {
     mockPush.mockClear()
     mockPickerMethods = ['pix', 'bank', 'crypto']
+    mockMethodsLoading = false
+    mockRows = { bank: { kind: 'unknown' }, ars: AVAILABLE, pix: AVAILABLE }
     jest.mocked(isCapacitor).mockReturnValue(false)
+})
+
+// Aleks, 26 Nov (TASK-25444): Pix or ARS appeared above Bank transfer after the rows were tappable
+it('shows no tappable row until the methods resolve', () => {
+    mockMethodsLoading = true
+    renderWithIntl(<AddMoneyPicker onBack={jest.fn()} origin={null} />)
+    expect(screen.getByTestId('add-money-methods-loading')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryAllByTestId(/^add-money-method-/)).toHaveLength(0)
 })
 
 // Aleks, 2026-11-16 (TASK-25033): Pix opened a "Pix" screen with one BRL row to tap again.
@@ -50,7 +73,6 @@ describe('the bank row', () => {
             'add-money-method-crypto',
         ])
         expect(screen.getByTestId('add-money-method-bank')).toHaveTextContent('Bank transfer')
-        expect(screen.getByTestId('add-money-method-bank')).toHaveTextContent('From your bank account')
         expect(document.body).not.toHaveTextContent(/temporary|one-time|open a bank account/i)
     })
 
@@ -83,12 +105,11 @@ describe('the ARS row', () => {
         mockPickerMethods = ['ars', 'bank', 'crypto']
     })
 
-    it('leads the list as ARS with the AR flag, saying it is paid from Mercado Pago or a bank', () => {
+    it('leads the list as ARS with the AR flag', () => {
         renderWithIntl(<AddMoneyPicker onBack={jest.fn()} origin={null} />)
         const rows = screen.getAllByTestId(/^add-money-method-/)
         expect(rows[0]).toHaveAttribute('data-testid', 'add-money-method-ars')
         expect(rows[0]).toHaveTextContent('ARS')
-        expect(rows[0]).toHaveTextContent('From your Mercado Pago or bank account')
         expect(decodeURIComponent(rows[0].querySelector('img')?.getAttribute('src') ?? '')).toContain('/flags/ar.svg')
     })
 

@@ -2,7 +2,7 @@ jest.mock('@/components/0_Bruddle/Toast', () => ({ useToast: () => ({ error: jes
 import { serverFetch } from '@/utils/api-fetch'
 import { setAuthToken } from '@/utils/auth-token'
 import posthog from 'posthog-js'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -289,6 +289,17 @@ describe('feature re-verification candidate', () => {
         )
     })
 
+    // Smoke test 30 Nov (TASK-25133): every question screen of the ID check has the close that leaves the flow.
+    it('a candidate question screen has the close; Exit in "Exit for now?" leaves without saving', async () => {
+        renderFlow('', { candidate, returnTo })
+        await screen.findByTestId('verify-pick-annualSalary')
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
+        expect(mockSave).not.toHaveBeenCalled()
+        expect(mockReplace).not.toHaveBeenCalledWith(returnTo)
+    })
+
     it('resumes pending, reuploads on RETRY, and returns only when the candidate passes', async () => {
         jest.useFakeTimers()
         mockQuestions.mockResolvedValue({
@@ -462,7 +473,7 @@ describe('canonical identity recovery acceptance', () => {
             await act(async () => {
                 await jest.advanceTimersByTimeAsync(15_000)
             })
-            if (next === 'APPROVED') expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+            if (next === 'APPROVED') await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
             else {
                 const title =
                     next === 'ACTION_REQUIRED' ? 'We need another look at your ID' : 'We couldn’t verify your ID'
@@ -529,8 +540,10 @@ describe('canonical identity recovery acceptance', () => {
         mockStatus.mockResolvedValue('REVERIFYING')
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         renderFlow()
+        // a replaced identity is not a first approval: it keeps the verified step (ruling of 29 Nov)
         expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
         expect(screen.queryByTestId('verify-review-home')).not.toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
     })
 
     // The API takes a rejected attempt off the flow: questions unavailable, no plan flow.
@@ -654,10 +667,29 @@ describe('form protocol failure copy acceptance', () => {
     )
 })
 
-describe('identity-session hand-back recovery', () => {
-    it('a handed-back identity token routes Home without opening the SDK', async () => {
+describe('identity-session refusal recovery', () => {
+    it('a residence refusal on start opens the terminal screen route without an SDK', async () => {
         mockQuestions.mockResolvedValue(build({ purpose: true, money: true, tax: true }, null))
-        mockToken.mockResolvedValue({ kind: 'handed-back' } as never)
+        mockToken.mockResolvedValue({ kind: 'residence-not-supported' })
+        await startFlow()
+        fireEvent.click(await screen.findByTestId('verify-id-option-PASSPORT-US'))
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verify?reason=residence_not_supported'))
+        expect(screen.queryByText('sumsub-submit')).not.toBeInTheDocument()
+    })
+
+    it('a residence refusal on refresh closes the SDK and opens the terminal screen route', async () => {
+        mockStatus.mockResolvedValue('ACTION_REQUIRED')
+        mockToken.mockResolvedValueOnce(session()).mockResolvedValueOnce({ kind: 'residence-not-supported' })
+        renderFlow()
+        fireEvent.click(await screen.findByRole('button', { name: /try again/i }))
+        fireEvent.click(await screen.findByText('sumsub-refresh'))
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verify?reason=residence_not_supported'))
+        await waitFor(() => expect(screen.queryByText('sumsub-submit')).not.toBeInTheDocument())
+    })
+
+    it('an existing verification conflict on start routes Home without opening the SDK', async () => {
+        mockQuestions.mockResolvedValue(build({ purpose: true, money: true, tax: true }, null))
+        mockToken.mockResolvedValue({ kind: 'existing-verification' })
         await startFlow()
         fireEvent.click(await screen.findByTestId('verify-id-option-PASSPORT-US'))
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'))
@@ -666,9 +698,9 @@ describe('identity-session hand-back recovery', () => {
         expect(mockToken).toHaveBeenCalledTimes(1)
     })
 
-    it('a handed-back token refresh closes the stale SDK and routes Home', async () => {
+    it('an existing verification conflict on refresh closes the stale SDK and routes Home', async () => {
         mockStatus.mockResolvedValue('ACTION_REQUIRED')
-        mockToken.mockResolvedValueOnce(session()).mockResolvedValueOnce({ kind: 'handed-back' } as never)
+        mockToken.mockResolvedValueOnce(session()).mockResolvedValueOnce({ kind: 'existing-verification' })
         renderFlow()
         fireEvent.click(await screen.findByRole('button', { name: /try again/i }))
         fireEvent.click(await screen.findByText('sumsub-refresh'))
@@ -700,6 +732,7 @@ describe('a submitted replacement waits for its own approval', () => {
         })
         expect(mockStatus.mock.calls.length).toBeGreaterThan(reads)
         expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
     })
 
     it('an SDK submission with stored REVERIFYING stays in review until APPROVED', async () => {
@@ -721,5 +754,6 @@ describe('a submitted replacement waits for its own approval', () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
         expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
     })
 })

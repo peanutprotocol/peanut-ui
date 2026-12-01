@@ -180,3 +180,39 @@ describe('AmountInput full-balance fill', () => {
         expect(useFullBalance()).toBeNull()
     })
 })
+
+// TASK-25467: withdraw's "Withdraw $<balance>" asks the field for the same fill as the balance row
+describe('AmountInput fill on request', () => {
+    const tree = (request: number, onBalanceFilled = jest.fn(), setPrimaryAmount = jest.fn()) => (
+        <AmountInput
+            setPrimaryAmount={setPrimaryAmount}
+            primaryDenomination={USDC}
+            hideCurrencyToggle
+            walletBalance="12.34"
+            balanceFillAmount={12.345678}
+            initialAmount="20"
+            onBalanceFilled={onBalanceFilled}
+            fillBalanceRequest={request}
+        />
+    )
+
+    it('a new request fills the balance floored to cents, once', () => {
+        const onBalanceFilled = jest.fn()
+        const view = renderWithIntl(tree(0, onBalanceFilled))
+        const field = screen.getByRole('textbox') as HTMLInputElement
+        expect(field.value).toBe('20')
+
+        view.rerender(tree(1, onBalanceFilled))
+        expect(field.value).toBe('12.34')
+        expect(onBalanceFilled).toHaveBeenCalledTimes(1)
+        view.rerender(tree(1, onBalanceFilled))
+        expect(onBalanceFilled).toHaveBeenCalledTimes(1)
+    })
+
+    it('a field mounted after a request keeps the amount it is given', () => {
+        const onBalanceFilled = jest.fn()
+        renderWithIntl(tree(3, onBalanceFilled))
+        expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('20')
+        expect(onBalanceFilled).not.toHaveBeenCalled()
+    })
+})

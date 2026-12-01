@@ -15,8 +15,10 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
 }))
 const mockInitiateKyc = jest.fn()
 const mockRestartIdentity = jest.fn()
+let mockFlowOptions: { onIdentityVerified?: () => void } = {}
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
+    useMultiPhaseKycFlow: (options: typeof mockFlowOptions) => ({
+        ...((mockFlowOptions = options), {}),
         handleInitiateKyc: mockInitiateKyc,
         handleRestartIdentity: mockRestartIdentity,
         isLoading: false,
@@ -30,9 +32,12 @@ jest.mock('@/context/ModalsContext', () => ({
     useModalsContextOptional: () => undefined,
 }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ logoutUser: jest.fn() }) }))
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+const mockPush = jest.fn()
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('../KYCStatusDrawerItem', () => ({
-    KYCStatusDrawerItem: ({ status }: { status: string }) => <div data-testid={`status-${status}`} />,
+    KYCStatusDrawerItem: ({ status, customText }: { status: string; customText?: string }) => (
+        <div data-testid={`status-${status}`}>{customText}</div>
+    ),
 }))
 jest.mock('use-haptic', () => ({ useHaptic: () => ({ triggerHaptic: jest.fn() }) }))
 jest.mock('@/hooks/useLongPress', () => ({
@@ -122,6 +127,51 @@ describe('KycStatusDrawer — a rejected imported identity', () => {
     })
 })
 
+// TASK-25133 item 8: a final rejection reads the one rule, so the drawer says what every other screen says.
+describe('KycStatusDrawer — a final rejection', () => {
+    const failed = (identity: Partial<UseIdentityVerificationResult['identity']>) => {
+        mockIdentity = {
+            status: 'failed',
+            identity: { status: 'failed', canRetry: false, rejectType: 'FINAL', ...identity },
+            isRegionRestricted: false,
+            isTerminalFailure: true,
+            isEmailCollision: false,
+        }
+        render(<KycStatusDrawer isOpen onClose={jest.fn()} />)
+    }
+
+    it('a duplicate filed under regulations too says the duplicate message and prefills that case', () => {
+        failed({
+            rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+            reason: { code: 'duplicate_account', userMessage: 'On another account.' },
+            actionMessage: 'On another account.',
+        })
+        expect(
+            screen.getByText(
+                'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            )
+        ).toBeInTheDocument()
+        expect(screen.getByTestId('status-failed')).toHaveTextContent('Duplicate account')
+        expect(screen.queryByText(/regulatory|can’t verify you/i)).toBeNull()
+        // the badge names the duplicate, so no Reason row repeats it or says the generic line
+        expect(screen.getAllByText('Duplicate account')).toHaveLength(1)
+        expect(screen.queryByText('Reason')).toBeNull()
+        expect(screen.queryByText("We couldn't verify your identity. Please contact support.")).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
+            expect.stringMatching(/documents are already on another Peanut account[\s\S]*reason: duplicate_account/)
+        )
+    })
+
+    it('the regulations label alone keeps its message', () => {
+        failed({ rejectLabels: ['REGULATIONS_VIOLATIONS'], actionMessage: 'Not approved.' })
+        expect(screen.getByText(/We can’t verify you for Peanut right now/)).toBeInTheDocument()
+        expect(screen.getByText('Reason')).toBeInTheDocument()
+        expect(screen.getByText("We couldn't verify your identity. Please contact support.")).toBeInTheDocument()
+        expect(screen.getByTestId('status-failed')).toBeEmptyDOMElement()
+    })
+})
+
 // api#1776: an approval with no identity document on file reads action_required.
 // The start route answers "already approved" for it and opens nothing, so the
 // button must restart the identity check.
@@ -163,5 +213,24 @@ describe('KycStatusDrawer — processing', () => {
         render(<KycStatusDrawer isOpen onClose={jest.fn()} />)
         expect(screen.queryByText(/not available/i)).not.toBeInTheDocument()
         expect(screen.queryByText('Submitted')).not.toBeInTheDocument()
+    })
+})
+
+// Kush, add-money slice 1: resuming the check from Home's status drawer is self-started, so its approval ends on
+// the verified page (the hook's own test covers which approvals call onIdentityVerified)
+describe('KycStatusDrawer — a resumed check ends on the verified page', () => {
+    it('closes the drawer and opens /verified on approval', () => {
+        const onClose = jest.fn()
+        mockIdentity = {
+            status: 'action_required',
+            identity: { status: 'action_required', rejectLabels: [] },
+            isRegionRestricted: false,
+            isTerminalFailure: false,
+            isEmailCollision: false,
+        }
+        render(<KycStatusDrawer isOpen onClose={onClose} />)
+        mockFlowOptions.onIdentityVerified?.()
+        expect(onClose).toHaveBeenCalled()
+        expect(mockPush).toHaveBeenCalledWith('/verified')
     })
 })

@@ -157,7 +157,8 @@ describe('instruction rows', () => {
         const accepts = instructionRows(byCurrency('USD').instructions!, ROW_LABELS, RAIL_LABELS).find(
             (row) => row.key === 'accepts'
         )
-        expect(accepts?.value).toBe('ACH · FedNow · Wire')
+        // Bridge's `fednow` covers RTP too (TASK-25580)
+        expect(accepts?.value).toBe('ACH · FedNow · RTP · Wire')
         expect(accepts?.copyable).toBe(false)
     })
 })

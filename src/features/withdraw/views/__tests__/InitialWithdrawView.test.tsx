@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { WithdrawFlowProvider, useWithdrawFlow } from '@/features/withdraw/WithdrawFlowContext'
@@ -177,12 +178,14 @@ function TestHarness({
     )
 
     return (
-        <WithdrawFlowProvider>
-            <tokenSelectorContext.Provider value={tokenContext}>
-                <button onClick={() => setSelectedChainID('8453')}>switch network</button>
-                <InitialWithdrawView onContinue={onContinue} />
-            </tokenSelectorContext.Provider>
-        </WithdrawFlowProvider>
+        <NuqsTestingAdapter>
+            <WithdrawFlowProvider>
+                <tokenSelectorContext.Provider value={tokenContext}>
+                    <button onClick={() => setSelectedChainID('8453')}>switch network</button>
+                    <InitialWithdrawView onContinue={onContinue} />
+                </tokenSelectorContext.Provider>
+            </WithdrawFlowProvider>
+        </NuqsTestingAdapter>
     )
 }
 
@@ -235,14 +238,16 @@ const renderMountHarness = (prefillAddress?: string, { networkUnconfirmed = fals
     const setSelectedTokenAddress = jest.fn()
     render(
         <IntlWrapper>
-            <WithdrawFlowProvider>
-                <MountSeeder
-                    prefillAddress={prefillAddress}
-                    networkUnconfirmed={networkUnconfirmed}
-                    setSelectedChainID={setSelectedChainID}
-                    setSelectedTokenAddress={setSelectedTokenAddress}
-                />
-            </WithdrawFlowProvider>
+            <NuqsTestingAdapter>
+                <WithdrawFlowProvider>
+                    <MountSeeder
+                        prefillAddress={prefillAddress}
+                        networkUnconfirmed={networkUnconfirmed}
+                        setSelectedChainID={setSelectedChainID}
+                        setSelectedTokenAddress={setSelectedTokenAddress}
+                    />
+                </WithdrawFlowProvider>
+            </NuqsTestingAdapter>
         </IntlWrapper>
     )
     return { setSelectedChainID, setSelectedTokenAddress }
@@ -272,13 +277,15 @@ function TronHarness() {
         [selectedChainID, selectedTokenAddress]
     )
     return (
-        <WithdrawFlowProvider>
-            <tokenSelectorContext.Provider value={tokenContext}>
-                <output data-testid="chain">{selectedChainID}</output>
-                <output data-testid="token">{selectedTokenAddress}</output>
-                <InitialWithdrawView onContinue={jest.fn()} />
-            </tokenSelectorContext.Provider>
-        </WithdrawFlowProvider>
+        <NuqsTestingAdapter>
+            <WithdrawFlowProvider>
+                <tokenSelectorContext.Provider value={tokenContext}>
+                    <output data-testid="chain">{selectedChainID}</output>
+                    <output data-testid="token">{selectedTokenAddress}</output>
+                    <InitialWithdrawView onContinue={jest.fn()} />
+                </tokenSelectorContext.Provider>
+            </WithdrawFlowProvider>
+        </NuqsTestingAdapter>
     )
 }
 

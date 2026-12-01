@@ -21,6 +21,7 @@ const ctx = {
     setCharge: jest.fn(),
     setPayment: jest.fn(),
     setTxHash: jest.fn(),
+    setAmount: jest.fn(),
     setIsSuccess: jest.fn(),
     setCurrentView: jest.fn(),
     refetchRequestPot: jest.fn(),
@@ -79,11 +80,14 @@ test.each(['address', 'userId'])(
         expect(mockSendMoney).toHaveBeenCalledWith(ctx.recipient.address, '10', {
             kind: 'REQUEST_PAY',
             chargeId: 'charge-1',
+            onBroadcast: expect.any(Function),
         })
         expect(mockRecordPayment).toHaveBeenCalledWith(
             expect.objectContaining({ chargeId: 'charge-1', txHash: '0xhash', payerAddress: wallet })
         )
         expect(ctx.setIsSuccess).toHaveBeenCalledWith(true)
+        // the paid amount leaves the URL, so a return never offers it again (TASK-25467)
+        expect(ctx.setAmount).toHaveBeenCalledWith('')
     }
 )
 
@@ -94,7 +98,11 @@ test('a peer contribution still creates, sends and records', async () => {
         expect(await result.current.executeContribution()).toEqual({ success: true })
     })
     expect(mockCreateCharge).toHaveBeenCalledTimes(1)
-    expect(mockSendMoney).toHaveBeenCalledWith(peer, '10', { kind: 'REQUEST_PAY', chargeId: 'charge-1' })
+    expect(mockSendMoney).toHaveBeenCalledWith(peer, '10', {
+        kind: 'REQUEST_PAY',
+        chargeId: 'charge-1',
+        onBroadcast: expect.any(Function),
+    })
     expect(mockRecordPayment).toHaveBeenCalledTimes(1)
 })
 
@@ -114,6 +122,7 @@ test('a cancelled card re-approval ends the attempt without a failure message', 
     expect(ctx.setError).not.toHaveBeenCalledWith(expect.objectContaining({ showError: true }))
     expect(mockRecordPayment).not.toHaveBeenCalled()
     expect(ctx.setIsSuccess).not.toHaveBeenCalled()
+    expect(ctx.setAmount).not.toHaveBeenCalled()
     // The spinner still has to stop: the user is back on the same screen.
     expect(ctx.setIsLoading).toHaveBeenLastCalledWith(false)
 })

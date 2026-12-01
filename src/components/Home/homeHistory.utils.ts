@@ -30,9 +30,9 @@ export function upsertEntryByUuid<T extends { uuid: string }>(entries: T[], entr
 /**
  * Sorts entries newest-first and keeps the top `limit`, so the freshest
  * items always win regardless of the merge order of fetched, websocket,
- * and synthetic rows.
+ * and synthetic rows. An entry without a time sorts below every dated one.
  */
-export function selectRecentEntries<T extends { timestamp: Date | string }>(
+export function selectRecentEntries<T extends { timestamp?: Date | string }>(
     entries: T[],
     limit: number = RECENT_ACTIVITY_LIMIT
 ): T[] {

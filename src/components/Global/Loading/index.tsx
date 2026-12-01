@@ -1,5 +1,8 @@
+'use client'
+
 import { LOGO } from '@/assets/brand'
 import Image from 'next/image'
+import { useTranslations } from 'next-intl'
 import { twMerge } from '@/utils/tw'
 
 /** 'spinner' = inline border spinner (buttons, rows). 'mascot' = screen-level
@@ -22,6 +25,7 @@ type LoadingProps =
       }
 
 const Loading = ({ className, variant = 'spinner', coverFullScreen = false, message }: LoadingProps) => {
+    const t = useTranslations('common')
     if (variant === 'mascot') {
         return (
             <div role="status" className="w-full flex-col items-center justify-center self-center text-center">
@@ -35,7 +39,7 @@ const Loading = ({ className, variant = 'spinner', coverFullScreen = false, mess
                     <div className="animate-spin">
                         <Image src={LOGO} alt="Peanut mascot" className="h-10 w-auto" />
                         {/* one accessible copy: the visible caption announces when present */}
-                        {!message && <span className="sr-only">Loading...</span>}
+                        {!message && <span className="sr-only">{t('loading')}</span>}
                     </div>
                     {message && <div className="mt-6 text-center font-medium">{message}</div>}
                 </div>
@@ -48,7 +52,7 @@ const Loading = ({ className, variant = 'spinner', coverFullScreen = false, mess
             className={`inline-block aspect-square animate-spin rounded-full border-2 border-solid border-current border-e-transparent align-middle ${className ?? 'h-4 w-4'}`}
             role="status"
         >
-            <span className="sr-only">Loading...</span>
+            <span className="sr-only">{t('loading')}</span>
         </div>
     )
 }

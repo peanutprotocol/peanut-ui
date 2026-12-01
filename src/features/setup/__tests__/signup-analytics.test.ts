@@ -16,6 +16,8 @@ describe('classifySignupEntryFlow', () => {
         ['/home', 'default'],
         ['%2Fadd-money', 'add-money'],
         ['/add-money/us/bank', 'add-money'],
+        ['/settings/verification', 'identity-verification'],
+        ['%2Fsettings%2Fverification%3Fverification%3Daccounts', 'identity-verification'],
         ['/profile/accounts', 'identity-verification'],
         ['%2Fprofile%2Faccounts%2Fadditional', 'identity-verification'],
         ['/profile/payments', 'identity-verification'],

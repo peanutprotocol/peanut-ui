@@ -1,3 +1,4 @@
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import { captureMessage } from '@/utils/sentry-lazy'
 import { restoreSignupValue, storeSignupValue } from './signup-storage'
@@ -50,6 +51,11 @@ export type UsernameReservationResult = 'reserved' | 'taken' | 'refused' | 'inva
 
 const RESERVED_REASON = 'This username is reserved'
 
+const reservationErrorBodyDecoder = customDecoder<Record<string, unknown>>(
+    'POST /users/username/reservations',
+    (body) => (body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null)
+)
+
 export async function reserveUsername(username: string): Promise<UsernameReservationResult> {
     try {
         let token = await getUsernameHoldToken()
@@ -64,13 +70,27 @@ export async function reserveUsername(username: string): Promise<UsernameReserva
                 callerReportsFailures: true,
             })
             if (response.ok) return 'reserved'
-            const body = await response.json().catch(() => ({}))
-            if (response.status === 409 && ['USERNAME_TAKEN', 'USERNAME_RESERVED'].includes(body?.code)) return 'taken'
-            if (response.status === 400 && body?.code === 'USERNAME_RESERVED') return 'refused'
+            const decoded = await decodeApiResponse(response, reservationErrorBodyDecoder, {
+                route: '/users/username/reservations',
+                method: 'POST',
+                fallbackMessage: 'Username reservation failed',
+            })
+            const rawBody = decoded.ok ? decoded.data : decoded.kind === 'http' ? decoded.body : undefined
+            const body =
+                rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+                    ? (rawBody as { code?: unknown; reason?: unknown })
+                    : {}
+            if (
+                response.status === 409 &&
+                typeof body.code === 'string' &&
+                ['USERNAME_TAKEN', 'USERNAME_RESERVED'].includes(body.code)
+            )
+                return 'taken'
+            if (response.status === 400 && body.code === 'USERNAME_RESERVED') return 'refused'
             // Text fallback for the API before it sent USERNAME_RESERVED on this 400.
-            if (response.status === 400 && body?.code === 'USERNAME_INVALID')
-                return body?.reason === RESERVED_REASON ? 'refused' : 'invalid'
-            if (response.status === 400 && body?.code === 'HOLD_TOKEN_REQUIRED' && attempt === 0) {
+            if (response.status === 400 && body.code === 'USERNAME_INVALID')
+                return body.reason === RESERVED_REASON ? 'refused' : 'invalid'
+            if (response.status === 400 && body.code === 'HOLD_TOKEN_REQUIRED' && attempt === 0) {
                 token = await getUsernameHoldToken(true)
                 continue
             }

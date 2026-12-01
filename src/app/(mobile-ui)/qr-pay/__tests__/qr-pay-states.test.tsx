@@ -65,6 +65,17 @@ const mockRouterReplace = jest.fn()
 const mockSearchParams = new Map<string, string>()
 
 // these users are on today's flow: the unlock offer shows (the verify-once redirect has its own tests)
+// the add-money drawer has its own suites; these cover the page states
+const mockOpenAddMoney = jest.fn()
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: () => ({
+        gapUsd: undefined,
+        openAddMoney: mockOpenAddMoney,
+        isOpen: false,
+        bankSent: undefined,
+        drawer: null,
+    }),
+}))
 jest.mock('@/features/paperwork-verification/usePaperworkVerificationRedirect', () => ({
     usePaperworkVerificationRedirect: () => false,
 }))
@@ -141,7 +152,11 @@ jest.mock('@/assets/icons', () => ({
 const mockUseCapabilities = jest.fn()
 let mockIsRegionRestricted = false
 jest.mock('@/hooks/useIdentityVerification', () => ({
-    useIdentityVerification: () => ({ isRegionRestricted: mockIsRegionRestricted }),
+    useIdentityVerification: () => ({
+        isRegionRestricted: mockIsRegionRestricted,
+        identity: { status: 'not_started' },
+        isTerminalFailure: false,
+    }),
 }))
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => mockUseCapabilities(),
@@ -352,6 +367,8 @@ jest.mock('@/utils/general.utils', () => ({
     isTxReverted: jest.fn(() => false),
     saveRedirectUrl: jest.fn(),
     formatCurrency: jest.fn((v: any) => v?.toString() ?? ''),
+    // real: Add money builds its returnTo through it
+    sanitizeRedirectURL: jest.requireActual('@/utils/cookie-url.utils').sanitizeRedirectURL,
 }))
 
 jest.mock('@/utils/perk.utils', () => ({
@@ -631,7 +648,6 @@ function capabilitiesForGate(state: GateState, opts: GateOptions = {}) {
                       ),
         },
         isLoading: state === 'loading',
-        isKycApproved: payEnabled,
         canDo: (_op: string, o?: { provider?: string }) =>
             payEnabled && (o?.provider === undefined || o.provider === 'manteca'),
         railsForProvider: (provider: string) => rails.filter((r) => r.provider === provider),
@@ -833,6 +849,39 @@ describe('GROUP 1: Loading & KYC Gate', () => {
         expect(modal).toBeInTheDocument()
         expect(screen.getByText('Unlock QR payments')).toBeInTheDocument()
         expect(screen.getByText('Verify identity')).toBeInTheDocument()
+    })
+
+    // The ID check returns to the same /qr-pay URL (QrPayKycGateView). Keeping the scan never pays by itself:
+    // no price lock while the gate is shut, a fresh one on return, and Pay waits for a tap. A merchant charge
+    // that expired meanwhile ends on its own line: "Expired merchant charge names the cashier action" below.
+    test('back from the ID check, the same scan shows the form and nothing is paid without a tap', async () => {
+        const scan = { qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' }
+        setCapabilitiesGate('requires_identity_verification')
+        const gated = renderQrPay(scan)
+        expect(screen.getByText('Unlock QR payments')).toBeInTheDocument()
+        expect(mockMantecaApi.initiateQrPayment).not.toHaveBeenCalled()
+        gated.unmount()
+
+        mockMantecaApi.initiateQrPayment.mockResolvedValue({
+            code: 'LOCK123',
+            type: 'QR3_PAYMENT',
+            paymentRecipientName: 'Kiosco Pepe',
+            paymentAssetAmount: '1200',
+            paymentAsset: 'ARS',
+            paymentPrice: '1200',
+            paymentAgainstAmount: '1',
+            paymentAgainst: 'USD',
+            expireAt: LIVE_QUOTE_EXPIRY,
+            expiresInMs: LIVE_QUOTE_TTL_MS,
+        })
+        setCapabilitiesGate('proceed_to_pay')
+        renderQrPay(scan)
+
+        expect(await screen.findByText('Kiosco Pepe')).toBeInTheDocument()
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Pay' })).toBeEnabled())
+        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
+        expect(mockSignSpend).not.toHaveBeenCalled()
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
     })
 
     // Pool QR pay is residence-agnostic, so the offer is legitimate for almost
@@ -1269,7 +1318,7 @@ describe('GROUP 2: Payment Form States', () => {
         expect(screen.getByRole('button', { name: 'Pay' })).toBeInTheDocument()
     })
 
-    test('Insufficient balance shows pay button disabled + error', async () => {
+    test('Insufficient balance shows the error and Add money in place of Pay', async () => {
         // Payment needs ~$18.4 but the displayed spendable is only $5, so the gate
         // (hasSufficientSpendableBalance) returns false. Revived from skip once the
         // gate moved onto the shared hook predicate (the original mock-shape drift).
@@ -1294,7 +1343,10 @@ describe('GROUP 2: Payment Form States', () => {
             expect(errorAlert).toBeInTheDocument()
             expect(errorAlert).toHaveTextContent('Your balance is $13.40 short. Add money to continue.')
         })
-        expect(screen.getByRole('button', { name: 'Pay' })).toBeDisabled()
+        // TASK-25444, then TASK-25467: the balance is the one blocker, so the way on is adding money in place
+        expect(screen.queryByRole('button', { name: 'Pay' })).toBeNull()
+        fireEvent.click(screen.getByTestId('qr-pay-add-money'))
+        expect(mockOpenAddMoney).toHaveBeenCalledTimes(1)
     })
 
     test.skip('Below minimum amount shows ErrorAlert', async () => {
@@ -2574,31 +2626,38 @@ describe('GROUP 5: Error States', () => {
     ])(
         '%s fails fast with copy that names the real cause',
         async (code, copy) => {
-            mockMantecaApi.initiateQrPayment.mockRejectedValue(new Error(code))
+            jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] })
+            try {
+                mockMantecaApi.initiateQrPayment.mockRejectedValue(new Error(code))
 
-            renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
+                renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
 
-            await waitFor(() => {
-                expect(screen.getByText(copy)).toBeInTheDocument()
-            })
+                await waitFor(() => {
+                    expect(screen.getByText(copy)).toBeInTheDocument()
+                })
 
-            /*
-             * Past the 3s backoff, not just to the copy. The copy comes from the
-             * classifier's code table while the retry gate is a separate call, so
-             * asserting the call count inside waitFor's 1s cap proved nothing: only
-             * one call had been made at that instant whether or not the code was
-             * treated as deterministic. Drop a code from the table and this now
-             * fails — with three extra POSTs and three orphaned Manteca locks.
-             */
-            await new Promise((resolve) => setTimeout(resolve, 4_000))
-            expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
-            expect(screen.queryByText(/still fetching details/i)).not.toBeInTheDocument()
-            /*
-             * None of these is an outage. A capped user told "MercadoPago is having
-             * issues" has nothing to act on — product/providers/fiat/README.md
-             * records one sitting blocked for three days behind exactly that.
-             */
-            expect(screen.queryByText(/currently experiencing issues/i)).not.toBeInTheDocument()
+                /*
+                 * Past the 3s backoff, not just to the copy. The copy comes from the
+                 * classifier's code table while the retry gate is a separate call, so
+                 * asserting the call count inside waitFor's 1s cap proved nothing: only
+                 * one call had been made at that instant whether or not the code was
+                 * treated as deterministic. Drop a code from the table and this now
+                 * fails — with three extra POSTs and three orphaned Manteca locks.
+                 */
+                await act(async () => {
+                    await jest.advanceTimersByTimeAsync(4_000)
+                })
+                expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
+                expect(screen.queryByText(/still fetching details/i)).not.toBeInTheDocument()
+                /*
+                 * None of these is an outage. A capped user told "MercadoPago is having
+                 * issues" has nothing to act on — product/providers/fiat/README.md
+                 * records one sitting blocked for three days behind exactly that.
+                 */
+                expect(screen.queryByText(/currently experiencing issues/i)).not.toBeInTheDocument()
+            } finally {
+                jest.useRealTimers()
+            }
         },
         20_000
     )
@@ -2803,19 +2862,26 @@ describe('GROUP 5: Error States', () => {
      * cannot help them.
      */
     it('a refused idempotency key tells the user to scan again, not to contact support', async () => {
-        mockMantecaApi.initiateQrPayment.mockRejectedValue(
-            Object.assign(new Error('key reused'), { name: 'ApiError', status: 409, code: 'QR_INIT_KEY_MISMATCH' })
-        )
+        jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] })
+        try {
+            mockMantecaApi.initiateQrPayment.mockRejectedValue(
+                Object.assign(new Error('key reused'), { name: 'ApiError', status: 409, code: 'QR_INIT_KEY_MISMATCH' })
+            )
 
-        renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
+            renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
 
-        const message = await screen.findByText(/scan the QR code again/i)
-        expect(message).toBeInTheDocument()
-        expect(screen.queryByText(/contact support/i)).not.toBeInTheDocument()
+            const message = await screen.findByText(/scan the QR code again/i)
+            expect(message).toBeInTheDocument()
+            expect(screen.queryByText(/contact support/i)).not.toBeInTheDocument()
 
-        // Deterministic: one POST, not four.
-        await new Promise((resolve) => setTimeout(resolve, 4_000))
-        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
+            // Deterministic: one POST, not four.
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(4_000)
+            })
+            expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
+        } finally {
+            jest.useRealTimers()
+        }
     }, 20_000)
 
     /*
@@ -2875,28 +2941,35 @@ describe('GROUP 5: Error States', () => {
     // The KYC rejection's stable discriminant is its `code`; its `error` is a
     // plain sentence the backend can reword at any time.
     it('routes the KYC rejection on its wire code, and does not retry it', async () => {
-        mockMantecaApi.initiateQrPayment.mockRejectedValue(
-            Object.assign(new Error('some reworded backend sentence'), {
-                name: 'ApiError',
-                status: 400,
-                code: 'MANTECA_KYC_REQUIRED',
+        jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] })
+        try {
+            mockMantecaApi.initiateQrPayment.mockRejectedValue(
+                Object.assign(new Error('some reworded backend sentence'), {
+                    name: 'ApiError',
+                    status: 400,
+                    code: 'MANTECA_KYC_REQUIRED',
+                })
+            )
+
+            renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
+
+            await waitFor(() => {
+                expect(screen.getByText(/verifying your identity/i)).toBeInTheDocument()
             })
-        )
 
-        renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
-
-        await waitFor(() => {
-            expect(screen.getByText(/verifying your identity/i)).toBeInTheDocument()
-        })
-
-        /*
-         * Past the 3s backoff, not just to the copy. The result effect reads the
-         * wire code, so the KYC message appeared on attempt one either way — an
-         * assertion made before the first retry could fire passed while three
-         * more POSTs were still scheduled against a deterministic rejection.
-         */
-        await new Promise((resolve) => setTimeout(resolve, 4_000))
-        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
+            /*
+             * Past the 3s backoff, not just to the copy. The result effect reads the
+             * wire code, so the KYC message appeared on attempt one either way — an
+             * assertion made before the first retry could fire passed while three
+             * more POSTs were still scheduled against a deterministic rejection.
+             */
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(4_000)
+            })
+            expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
+        } finally {
+            jest.useRealTimers()
+        }
     }, 20_000)
 
     // TASK-23747: the capabilities said the user could pay, the API refused the

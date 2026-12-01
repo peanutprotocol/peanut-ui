@@ -509,6 +509,8 @@ describe('native-routes', () => {
                 '/profile?open=residence&returnTo=%2Fcard',
                 '/settings',
                 '/settings/details',
+                '/settings/verification',
+                '/settings/verification?verification=accounts',
                 '/settings/language',
                 '/settings/notifications',
             ])('keeps %s on its exported Settings page or compatibility alias', (route) => {
@@ -612,6 +614,12 @@ describe('native-routes', () => {
             it('keeps the static add-money subroutes instead of rewriting them to ?country=', () => {
                 expect(deepLinkToNativePath('/add-money/crypto')).toBe('/add-money/crypto')
                 expect(deepLinkToNativePath('/add-money/us')).toBe('/add-money/us')
+            })
+
+            it('sends the retired /limits page and its provider pages to Home', () => {
+                expect(deepLinkToNativePath('https://peanut.me/limits')).toBe('/home')
+                expect(deepLinkToNativePath('/limits/manteca')).toBe('/home')
+                expect(deepLinkToNativePath('/limits?region=brazil')).toBe('/home')
             })
 
             it('returns null for web-only roots so the caller opens them in the in-app browser', () => {

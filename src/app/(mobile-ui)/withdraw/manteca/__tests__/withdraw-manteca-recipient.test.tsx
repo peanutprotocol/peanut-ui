@@ -18,6 +18,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 // ---------- module-level mocks ----------
 
 const mockSearchParams = new Map<string, string>()
+// the amount step's add-money action (TASK-25467) reads the add-money readiness; its own tests cover it
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
 jest.mock('next/navigation', () => ({
     useSearchParams: () => ({ get: (key: string) => mockSearchParams.get(key) ?? null }),
     useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }),
@@ -53,18 +57,22 @@ jest.mock('@/hooks/useFriendlyError', () => ({
 jest.mock('@/hooks/wallet/usePendingTransactions', () => ({
     usePendingTransactions: () => ({ hasPendingTransactions: false }),
 }))
-jest.mock('@/hooks/useIdentityVerification', () => ({
-    useIdentityVerification: () => ({ isVerified: true }),
+jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({}) }))
+jest.mock('@/hooks/useVerification', () => ({
+    useVerification: () => ({ identityVerified: true, canUse: () => true }),
 }))
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({ rails: [], nextActions: [], capabilities: { routes: [] } }),
 }))
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ user: { user: { userId: 'user-1' } }, isAuthed: true, fetchUser: jest.fn() }),
+    useAuth: () => ({
+        user: { user: { userId: 'user-1' }, accounts: [{ id: 'qa-ar-1', type: 'manteca', identifier: 'qa.account' }] },
+        isAuthed: true,
+        fetchUser: jest.fn(),
+    }),
 }))
 jest.mock('@/utils/regions.utils', () => ({
     ...jest.requireActual('@/utils/regions.utils'),
-    isVerifiedForCountry: () => true,
     deriveProviderRejection: () => null,
 }))
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
@@ -177,8 +185,7 @@ function renderPage() {
     mockSearchParams.clear()
     mockSearchParams.set('country', 'argentina')
     mockSearchParams.set('method', 'bank')
-    mockSearchParams.set('destination', 'qa.account')
-    mockSearchParams.set('isSavedAccount', 'true')
+    mockSearchParams.set('account', 'qa-ar-1')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const view = () => (
         <NuqsTestingAdapter searchParams={Object.fromEntries(mockSearchParams)}>

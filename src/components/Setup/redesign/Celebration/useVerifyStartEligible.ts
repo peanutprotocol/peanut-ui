@@ -7,7 +7,7 @@ import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import { isDemoMode } from '@/utils/demo'
 
 /**
- * Whether the Celebration shows Verify now and Remind me later, which lead to the Verify start (war room
+ * Whether the Celebration shows Verify identity and Remind me later, which lead to the Verify start (war room
  * 2026-11-16: people verify in their first session or never). Only a default sign-up gets them: a claim link or
  * another deep link keeps the redirect to where the person was going, and so does demo mode. It needs an open door:
  * a region-restricted ID, or a residence with neither bank rails nor the card, keeps the redirect. Once shown, the

@@ -54,6 +54,12 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         captureState: ['closed=card-restricted', 'reason=geo-blocked', 'residence=US', 'state=NY'],
         expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
     },
+    'deposit-account-limit-held': {
+        name: 'Account limit drawer — the held accounts lead, each opening its details',
+        path: 'features/deposit-accounts/components/ClosedRowDrawer.tsx',
+        captureState: ['closed=account-limit', 'limit=2', 'held=SEPA_EU, ACH_US'],
+        expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
+    },
     'deposit-address-launch-loading': {
         expectsLoading: true,
         name: 'Bank address check — opening',
@@ -577,20 +583,14 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
     '89-f-withdraw-review-insufficient': {
         name: 'Withdrawal review — insufficient balance before confirmation',
         path: 'features/withdraw/views/ConfirmWithdrawView.tsx',
-        captureState: ['insufficientBalance=true', 'processing=false', 'alreadySpent=false'],
+        captureState: ['insufficientBalance=true', 'processing=false'],
         expectSelector: '[data-testid="withdraw-insufficient-balance"]',
     },
     '90-f-withdraw-review-processing': {
         expectsLoading: true,
         name: 'Withdrawal review — processing after balance refresh',
         path: 'features/withdraw/views/ConfirmWithdrawView.tsx',
-        captureState: ['insufficientBalance=true', 'processing=true', 'alreadySpent=false'],
-        expectSelector: '[data-testid="app-page-surface-content"] button',
-    },
-    '91-f-withdraw-review-spent': {
-        name: 'Withdrawal review — already spent after balance refresh',
-        path: 'features/withdraw/views/ConfirmWithdrawView.tsx',
-        captureState: ['insufficientBalance=true', 'processing=false', 'alreadySpent=true'],
+        captureState: ['insufficientBalance=true', 'processing=true'],
         expectSelector: '[data-testid="app-page-surface-content"] button',
     },
     '92-f-deposit-account-closed': {

@@ -13,9 +13,11 @@ import { useEffect, useState } from 'react'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { LOCALE_LABELS } from '@/i18n/app/config'
 import { useAppLocale } from '@/i18n/app/locale-context'
-import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { isProviderVerified } from '@/features/kyc-features/providerVerified'
+import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { useCardSurfaceAccess } from '@/hooks/useCardSurfaceAccess'
+import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
+import { PARTNERS_HREF } from '@/features/partners/partners.routes'
 import STAR_STRAIGHT_ICON from '@/assets/icons/starStraight.svg'
 import Image from 'next/image'
 import { useQueryState } from 'nuqs'
@@ -50,13 +52,12 @@ export const Profile = () => {
     }, [avatarPickerOpen])
     const router = useRouter()
     const onBack = useSafeBack('/home')
-    // Profile "verified" reflects identity verification only (the human was ID-verified) — NOT
-    // rail approval. Switched from `useCapabilities().isKycApproved` (any enabled rail, including
-    // Rain) to the provider-blind identityVerification projection, which today mirrors Sumsub
-    // applicant state. Bridge/Manteca rail approval does NOT flip this badge.
-    const { isVerified: isUserSumsubKycApproved } = useIdentityVerification()
-    const { showCardSurface: showCardMenuItem, cardHref } = useCardSurfaceAccess()
+    // The check mark beside the user's own name is per provider (TASK-25133, spec 3 rule 7): on once one
+    // provider account works or the card is available. The public profile keeps "ID verified" (spec 9.6).
+    const { capabilities } = useCapabilities()
+    const isProviderVerifiedUser = isProviderVerified(capabilities.features)
     const t = useAppTranslations('profile')
+    const tVerification = useAppTranslations('verification.screen')
     const { locale } = useAppLocale()
     const { pendingBundle, storeUpdateRequired } = useOtaUpdate()
     const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false)
@@ -102,24 +103,28 @@ export const Profile = () => {
                 <ProfileHeader
                     name={displayName}
                     username={username}
-                    isVerified={isUserSumsubKycApproved}
+                    isVerified={isProviderVerifiedUser}
                     onChangeAvatar={() => setAvatarPickerOpen(true)}
                 />
                 {avatarPickerMounted && <AvatarPicker open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen} />}
                 <div className="space-y-4">
                     <ListGroup>
                         <ProfileMenuItem
-                            icon="wallet"
-                            label={t('menu.paymentMethods')}
-                            href="/profile/payments"
-                            // same chip treatment as the card row's "New!" — a
-                            // pulsing dot was a second attention language on
-                            // one screen.
-                            badge={isUserSumsubKycApproved ? undefined : t('menu.unlockBadge')}
+                            icon="smile"
+                            label={t('menu.inviteFriends')}
+                            onClick={openInviteFriendsModal}
                         />
-                        {showCardMenuItem && (
-                            <ProfileMenuItem icon="credit-card" label={t('menu.peanutCard')} href={cardHref} />
-                        )}
+                        <ProfileMenuItem icon="achievements" label={t('menu.yourBadges')} href="/badges" />
+                        <ProfileMenuItem
+                            icon={<Image src={STAR_STRAIGHT_ICON} alt={t('menu.starAlt')} width={20} height={20} />}
+                            label={t('menu.points')}
+                            href="/rewards"
+                        />
+                    </ListGroup>
+
+                    {/* Verification is the one entry for where the ID check and each payment method stand (TASK-25133) */}
+                    <ListGroup>
+                        <ProfileMenuItem icon="badge" label={tVerification('title')} href={VERIFICATION_HREF} />
                         <ProfileMenuItem icon="file-text" label={t('menu.statements')} href="/profile/statements" />
                         <ProfileMenuItem
                             icon="exchange"
@@ -127,21 +132,7 @@ export const Profile = () => {
                             href="/profile/exchange-rate"
                             iconClassName="size-4"
                         />
-                    </ListGroup>
-
-                    <ListGroup>
-                        <ProfileMenuItem
-                            icon="smile"
-                            label={t('menu.inviteFriends')}
-                            onClick={openInviteFriendsModal}
-                        />
-                        <ProfileMenuItem icon="user" label={t('menu.profile')} href="/settings/details" />
-                        <ProfileMenuItem icon="achievements" label={t('menu.yourBadges')} href="/badges" />
-                        <ProfileMenuItem
-                            icon={<Image src={STAR_STRAIGHT_ICON} alt={t('menu.starAlt')} width={20} height={20} />}
-                            label={t('menu.points')}
-                            href="/rewards"
-                        />
+                        <ProfileMenuItem icon="shield" label={t('menu.partners')} href={PARTNERS_HREF} />
                     </ListGroup>
 
                     <ListGroup>
@@ -158,6 +149,9 @@ export const Profile = () => {
                             href="/profile/backup"
                             onClick={() => router.push('/profile/backup')}
                         />
+                    </ListGroup>
+
+                    <ListGroup>
                         {/* help center is web-only content — DocsLink localizes
                             the path and opens the in-app browser in Capacitor */}
                         <ProfileMenuItem icon="question-mark" label={t('menu.help')} href="/en/help" isDocsLink />

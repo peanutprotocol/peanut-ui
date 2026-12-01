@@ -10,7 +10,6 @@ import {
     savePaperworkVerificationFeatures,
     type FeatureIntentsResult,
 } from '@/app/actions/kyc-paperwork-verification'
-import { isKycFlowHandedBack } from '@/app/actions/kyc-flow-hand-back'
 import { getKycDocumentPlan } from '@/app/actions/kyc-workflow'
 import type {
     PaperworkQuestionsFeature,
@@ -164,7 +163,8 @@ export function AddFeatureQuestions({
                 )
                 setState({ kind: 'asking', screens, at: 0, residence: questions.residence })
             } catch (error) {
-                if (isKycFlowHandedBack(error)) return onBackRef.current()
+                const failure = error as { status?: number; code?: string } | null
+                if (failure?.status === 409 && failure.code === 'existing_verification') return onBackRef.current()
                 track(ANALYTICS_EVENTS.KYC_PV_LOAD_FAILED)
                 setState({ kind: 'failed' })
             }
@@ -261,6 +261,8 @@ export function AddFeatureQuestions({
                 title={feature === 'local' ? t('addLater.title.local') : undefined}
                 startFromEnd={state.fromBack}
                 onBack={() => (state.at ? setState({ ...state, at: state.at - 1, fromBack: true }) : onBack())}
+                // each screen saves on Continue, so the close leaves from any of them, as on /verify
+                onExit={onBack}
                 onSaved={(_next, values) => {
                     if (state.at < state.screens.length - 1) {
                         const screens = state.screens.map((screen, i) =>

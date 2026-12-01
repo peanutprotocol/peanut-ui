@@ -25,17 +25,19 @@ import { BadgeStatusItem } from '@/components/Badges/BadgeStatusItem'
 import { isBadgeHistoryItem, type BadgeHistoryEntry } from '@/components/Badges/badge.types'
 import { useUserInteractions } from '@/hooks/useUserInteractions'
 import { completeHistoryEntry } from '@/utils/history.utils'
-import {
-    RECENT_ACTIVITY_FETCH_LIMIT,
-    RECENT_ACTIVITY_LIMIT,
-    selectRecentEntries,
-    upsertEntryByUuid,
-} from './homeHistory.utils'
+import { RECENT_ACTIVITY_FETCH_LIMIT, RECENT_ACTIVITY_LIMIT, upsertEntryByUuid } from './homeHistory.utils'
 import { formatUnits } from 'viem'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { Icon } from '../Global/Icons/Icon'
 import { displayableBadges } from '@/constants/badges.consts'
+import { VerificationActivityRow } from '@/features/home/components/VerificationActivityRow'
+import { useVerificationActivityRows } from '@/features/home/useVerificationActivityRows'
+import {
+    isVerificationActivityEntry,
+    mergeVerificationRows,
+    type VerificationActivityEntry,
+} from '@/features/home/verificationActivityEntry'
 
 /** Kinds that affect the user's wallet balance. Hoisted to module scope to avoid re-allocation. */
 const BALANCE_AFFECTING_KINDS: ReadonlySet<IntentKind> = new Set<IntentKind>([
@@ -157,9 +159,9 @@ const HomeHistory = ({
     )
 
     // Combine fetched history with real-time updates
-    const [combinedEntries, setCombinedEntries] = useState<Array<HistoryEntry | KycHistoryEntry | BadgeHistoryEntry>>(
-        []
-    )
+    const [combinedEntries, setCombinedEntries] = useState<
+        Array<HistoryEntry | KycHistoryEntry | BadgeHistoryEntry | VerificationActivityEntry>
+    >([])
 
     // get all the user ids from the combined entries to check for interactions
     const userIds = useMemo(() => {
@@ -168,7 +170,8 @@ const HomeHistory = ({
             new Set(
                 combinedEntries
                     .map((entry) => {
-                        if (isKycStatusItem(entry) || isBadgeHistoryItem(entry)) return null
+                        if (isKycStatusItem(entry) || isBadgeHistoryItem(entry) || isVerificationActivityEntry(entry))
+                            return null
                         if (entry.userRole === 'SENDER') return entry.recipientAccount.userId
                         if (entry.userRole === 'RECIPIENT') return entry.senderAccount?.userId
                         return null
@@ -180,6 +183,8 @@ const HomeHistory = ({
 
     // fetch the interaction status for the user ids
     const { interactions } = useUserInteractions(userIds)
+    // after the first payment, a wait or a refusal is one Activity row at its own time (TASK-25133)
+    const verificationRows = useVerificationActivityRows(isViewingOwnHistory)
 
     useEffect(() => {
         if (!isLoading && historyData?.entries) {
@@ -188,7 +193,9 @@ const HomeHistory = ({
             // Process entries asynchronously to handle completeHistoryEntry
             const processEntries = async () => {
                 // Start with the fetched entries
-                const entries: Array<HistoryEntry | KycHistoryEntry | BadgeHistoryEntry> = [...historyData.entries]
+                const entries: Array<HistoryEntry | KycHistoryEntry | BadgeHistoryEntry | VerificationActivityEntry> = [
+                    ...historyData.entries,
+                ]
 
                 // inject badge entries using user's badges (newest first) and earnedAt chronology
                 // filter out beta tester badge — it creates confusing first impressions for new users
@@ -264,7 +271,7 @@ const HomeHistory = ({
                 // Check cancellation before setting state
                 if (cancelled) return
 
-                setCombinedEntries(selectRecentEntries(entries, RECENT_ACTIVITY_LIMIT))
+                setCombinedEntries(mergeVerificationRows(entries, verificationRows, { limit: RECENT_ACTIVITY_LIMIT }))
             }
 
             processEntries()
@@ -275,7 +282,7 @@ const HomeHistory = ({
             }
         }
         return undefined
-    }, [historyData, liveEntries, user, isLoading, isViewingOwnHistory])
+    }, [historyData, liveEntries, user, isLoading, isViewingOwnHistory, verificationRows])
 
     // Memoize per-row drawer projection — `mapTransactionDataForDrawer`
     // dispatches a strategy + builds derived view-model state per call;
@@ -287,6 +294,7 @@ const HomeHistory = ({
             (entry): entry is HistoryEntry =>
                 !isKycStatusItem(entry) &&
                 !isBadgeHistoryItem(entry) &&
+                !isVerificationActivityEntry(entry) &&
                 String(entry.type) === 'REQUEST' &&
                 entry.userRole === 'SENDER' &&
                 entry.status === 'NEW'
@@ -296,7 +304,7 @@ const HomeHistory = ({
     const drawerByUuid = useMemo(() => {
         const m = new Map<string, ReturnType<typeof mapTransactionDataForDrawer>>()
         for (const item of combinedEntries) {
-            if (isKycStatusItem(item) || isBadgeHistoryItem(item)) continue
+            if (isKycStatusItem(item) || isBadgeHistoryItem(item) || isVerificationActivityEntry(item)) continue
             if (!m.has(item.uuid)) m.set(item.uuid, mapTransactionDataForDrawer(item))
         }
         return m
@@ -441,6 +449,10 @@ const HomeHistory = ({
                     // useIdentityVerification() — the entry is just a timeline marker.
                     if (isKycStatusItem(item)) {
                         return <KycStatusItem key={item.uuid} position={position} />
+                    }
+
+                    if (isVerificationActivityEntry(item)) {
+                        return <VerificationActivityRow key={item.uuid} row={item.row} position={position} />
                     }
 
                     // render badge milestone entries

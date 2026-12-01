@@ -3,6 +3,8 @@
 import { Button } from '@/components/0_Bruddle/Button'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import { ListGroup } from '@/components/0_Bruddle/ListGroup'
+import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { useAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
@@ -15,11 +17,13 @@ import { useTranslations } from 'next-intl'
 import { DRAWER_CLOSE_MS } from '../drawer'
 import type { ClosedRow } from '../hubRows'
 import { DEPOSIT_RAILS } from '../rails'
+import type { DepositCorridor } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import { buildContactSupportMessage } from '@/utils/contact-support.utils'
 import { identityRejection, rejectionSupportMessage } from '@/utils/identity-rejection.utils'
+import { CorridorFlag } from './CorridorFlag'
 
 /** the residence-gated corridors' own copy, keyed by corridor */
 const RESIDENCE_COPY = {
@@ -41,6 +45,8 @@ export function ClosedRowDrawer({
     onChangeResidence,
     onPayQr,
     onRetry,
+    heldAccounts = [],
+    onOpenAccount,
 }: {
     /** the tapped row and why it is closed; null keeps the drawer shut */
     closed: ClosedRow | null
@@ -50,6 +56,10 @@ export function ClosedRowDrawer({
     onPayQr?: () => void
     /** reads the accounts again, for a row the backend could not check */
     onRetry?: () => void
+    /** the accounts the user holds: at the limit they are the way to add money */
+    heldAccounts?: DepositCorridor[]
+    /** opens a held account's details */
+    onOpenAccount?: (corridor: DepositCorridor) => void
 }) {
     const { t } = useDepositAccountCopy()
     const tCommon = useTranslations('common')
@@ -57,7 +67,6 @@ export function ClosedRowDrawer({
     const tAccounts = useTranslations('profile.unlockPayments')
     const tKyc = useTranslations('kyc')
     const tIdentity = useTranslations('identity')
-    const tActivation = useTranslations('home.activation')
     const { openSupportWithMessage } = useModalsContext()
     const restrictions = useResidenceRestrictions()
     const { capabilities } = useCapabilities()
@@ -73,8 +82,11 @@ export function ClosedRowDrawer({
 
     function drawerContent(row: ClosedRow): {
         title: string
-        body: string
-        cta: { label: string; act?: () => void }
+        body?: string
+        /** absent where the held accounts are the way on */
+        cta?: { label: string; act?: () => void }
+        /** the held accounts, each opening its details */
+        accounts?: DepositCorridor[]
         /** a tertiary link under the primary */
         link?: { label: string; act: () => void }
     } {
@@ -152,17 +164,20 @@ export function ClosedRowDrawer({
                               : tKyc(kycFeatureRefusalCopy(row.reason), { feature: tKyc('documents.card') }),
                     cta: { label: tCommon('gotIt') },
                 }
-            // the limit copy the claim step shows, so the two cannot drift
-            case 'account-limit':
-                return {
-                    title: t('gate.limitTitle', { count: row.limit }),
-                    body: t('gate.limitBody'),
-                    cta: {
-                        label: tCommon('contactSupport'),
-                        // English on purpose: it is for the support agent, not the user
-                        act: () => openSupportWithMessage(`Account limit reached (${row.limit})`),
-                    },
+            // the claim step's limit title, so the two cannot drift. The accounts already held are how
+            // money comes in, so they lead and support follows (TASK-25508); with none to list, only
+            // support can change it
+            case 'account-limit': {
+                const title = t('gate.limitTitle', { count: row.limit })
+                const support = {
+                    label: tCommon('contactSupport'),
+                    // English on purpose: it is for the support agent, not the user
+                    act: () => openSupportWithMessage(`Account limit reached (${row.limit})`),
                 }
+                return heldAccounts.length > 0 && onOpenAccount
+                    ? { title, body: t('gate.limitBodyHeld'), accounts: heldAccounts, link: support }
+                    : { title, cta: support }
+            }
             // the API cannot tell a region refusal from "not opened yet", so the
             // drawer names both: support can check, and a move is one tap away
             case 'not-offered-here':
@@ -185,13 +200,26 @@ export function ClosedRowDrawer({
                     cta: { label: tCommon('gotIt') },
                     link: { label: t('details.residenceCta'), act: onChangeResidence },
                 }
-            // nothing about the user, so nothing for them or support to do
+            // nothing about the user: the corridor is not open to them yet
             case 'not-open':
                 return {
-                    title: t('gate.notYetTitle'),
+                    title: t('list.notOpenTitle'),
                     body: t('list.notOpenBody', { currency: DEPOSIT_RAILS[row.corridor].currency }),
                     cta: { label: tCommon('gotIt') },
                 }
+            case 'paused': {
+                const currency = DEPOSIT_RAILS[row.corridor].currency
+                return {
+                    title: t('list.railPausedTitle', { currency }),
+                    body: t('list.railPausedBody', { currency }),
+                    // held accounts are paused too, so a holder may well have questions
+                    cta: {
+                        label: tCommon('contactSupport'),
+                        // English on purpose: it is for the support agent, not the user
+                        act: () => openSupportWithMessage(`Accounts paused: ${row.corridor}`),
+                    },
+                }
+            }
             case 'residence-missing':
                 return {
                     title: tAccounts('residence.unknown'),
@@ -216,7 +244,7 @@ export function ClosedRowDrawer({
                 })
                 const support = rejection.support
                 return {
-                    title: tActivation('verificationIssue.title'),
+                    title: tRoot((rejection.titleKey ?? 'home.activation.verificationIssue.title') as never),
                     body: tRoot(rejection.descriptionKey as never),
                     cta: {
                         label: tCommon('contactSupport'),
@@ -251,20 +279,40 @@ export function ClosedRowDrawer({
                         <IconBubble icon="globe-lock" color="gray" className="mb-4" />
                         <DrawerHeader className="w-full gap-2 p-0 text-center sm:text-center">
                             <DrawerTitle data-testid="closed-row-title">{content.title}</DrawerTitle>
-                            <DrawerDescription>{content.body}</DrawerDescription>
+                            {content.body && <DrawerDescription>{content.body}</DrawerDescription>}
                         </DrawerHeader>
                         <div className="mt-6 flex w-full flex-col items-center gap-6">
-                            <Button
-                                variant="primary"
-                                className="w-full"
-                                onClick={() => {
-                                    onClose()
-                                    // the next sheet opens once this one has slid out
-                                    if (content.cta.act) setTimeout(content.cta.act, DRAWER_CLOSE_MS)
-                                }}
-                            >
-                                {content.cta.label}
-                            </Button>
+                            {content.accounts && (
+                                <ListGroup className="w-full text-left">
+                                    {content.accounts.map((corridor) => (
+                                        <ListItem
+                                            key={corridor}
+                                            leading={<CorridorFlag iso2={DEPOSIT_RAILS[corridor].flagIso2} />}
+                                            title={DEPOSIT_RAILS[corridor].currency}
+                                            chevron
+                                            onClick={() => {
+                                                onClose()
+                                                setTimeout(() => onOpenAccount?.(corridor), DRAWER_CLOSE_MS)
+                                            }}
+                                            data-testid={`limit-held-${corridor}`}
+                                        />
+                                    ))}
+                                </ListGroup>
+                            )}
+                            {content.cta && (
+                                <Button
+                                    variant="primary"
+                                    className="w-full"
+                                    onClick={() => {
+                                        onClose()
+                                        // the next sheet opens once this one has slid out
+                                        const act = content.cta?.act
+                                        if (act) setTimeout(act, DRAWER_CLOSE_MS)
+                                    }}
+                                >
+                                    {content.cta.label}
+                                </Button>
+                            )}
                             {content.link && (
                                 <LinkButton
                                     onClick={() => {

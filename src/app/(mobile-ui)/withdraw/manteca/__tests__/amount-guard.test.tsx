@@ -7,9 +7,26 @@ import { parseUnits } from 'viem'
 import MantecaWithdrawFlow from '../page'
 
 const mockPush = jest.fn()
-let mockParams = 'country=argentina&method=bank-transfer&isSavedAccount=true&destination=qa.account'
+let mockParams = 'country=argentina&method=bank-transfer&account=qa-ar-1'
 let mockBalance: bigint | undefined = parseUnits('10', 6)
 // The first-use activation has its own tests; the amount screen behind it is what these cover.
+// the amount step's add-money action (TASK-25467) reads the add-money readiness; its own tests cover it
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({
+        user: {
+            user: { userId: 'user-1' },
+            accounts: [
+                { id: 'qa-ar-1', type: 'manteca', identifier: 'qa.account' },
+                { id: 'acct-qa', type: 'manteca', identifier: 'qa.account' },
+            ],
+        },
+        isAuthed: true,
+        fetchUser: jest.fn(),
+    }),
+}))
 jest.mock('@/features/paperwork-verification/KycFeatureActivationGate', () => ({
     KycFeatureActivationGate: ({ children }: { children: React.ReactNode }) => children,
 }))
@@ -23,7 +40,11 @@ jest.mock('@/features/kill-switches/kill-switches-store', () => {
     return { getKillSwitches: () => killSwitches, subscribeKillSwitches: () => () => {} }
 })
 jest.mock('@/hooks/wallet/useWallet', () => ({
-    useWallet: () => ({ spendableBalance: mockBalance, formattedSpendableBalance: '10.00' }),
+    useWallet: () => ({
+        spendableBalance: mockBalance,
+        spendableBalanceDecimal: mockBalance === undefined ? undefined : Number(mockBalance) / 1e6,
+        formattedSpendableBalance: '10.00',
+    }),
 }))
 jest.mock('@/hooks/wallet/useSignSpendBundle', () => ({ useSignSpendBundle: () => ({ signSpend: jest.fn() }) }))
 jest.mock('@/hooks/wallet/useStaleSessionGuard', () => ({ useStaleSessionGuard: () => jest.fn() }))
@@ -35,11 +56,15 @@ jest.mock('@/hooks/useCurrency', () => ({
 }))
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: jest.fn(), openSupportWithMessage: jest.fn() }),
+    useModalsContextOptional: () => null,
 }))
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({ rails: [], nextActions: [], capabilities: { routes: [] } }),
 }))
-jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({ isVerified: true }) }))
+jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({}) }))
+jest.mock('@/hooks/useVerification', () => ({
+    useVerification: () => ({ identityVerified: true, canUse: () => true }),
+}))
 jest.mock('@/hooks/wallet/usePendingTransactions', () => ({
     usePendingTransactions: () => ({ hasPendingTransactions: false }),
 }))
@@ -51,7 +76,6 @@ jest.mock('@/features/limits/utils', () => ({
     getLimitsWarningCardProps: () => null,
     isBrUserEligibleForLimitIncrease: () => false,
 }))
-jest.mock('@/utils/regions.utils', () => ({ isVerifiedForCountry: () => true }))
 jest.mock('@/hooks/usePointsCalculation', () => ({ usePointsCalculation: () => ({}) }))
 jest.mock('@/hooks/usePointsConfetti', () => ({ usePointsConfetti: () => {} }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
@@ -72,12 +96,16 @@ jest.mock('@/features/pix/usePixPayBlock', () => ({ usePixPayBlock: () => mockPi
 jest.mock('@/features/brazil-pause/components/BrazilPausedScreen', () => ({
     BrazilPausedScreen: ({ block }: { block: string }) => <div data-testid="brazil-paused-screen" data-block={block} />,
 }))
-jest.mock('@/services/manteca', () => ({ mantecaApi: {} }))
+// the price lock Continue asks for before the review; never a withdrawal
+const mockInitiateWithdraw = jest.fn()
+jest.mock('@/services/manteca', () => ({
+    mantecaApi: { initiateWithdraw: (...args: unknown[]) => mockInitiateWithdraw(...args) },
+}))
 
 beforeEach(() => {
     mockPixBlock = null
     mockBalance = parseUnits('10', 6)
-    mockParams = 'country=argentina&method=bank-transfer&isSavedAccount=true&destination=qa.account'
+    mockParams = 'country=argentina&method=bank-transfer&account=qa-ar-1'
 })
 function setup() {
     renderWithIntl(
@@ -107,15 +135,35 @@ test('keeps a positive local amount below the USD precision blocked, including a
 test('blocks an amount above the balance and allows an amount within it', () => {
     const field = setup()
     fireEvent.change(field, { target: { value: '24000' } })
-    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    // TASK-25467: a short balance offers to add money in place of Continue; it withdraws nothing
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('withdraw-manteca-add-money')).toBeInTheDocument()
     expect(screen.getByText(/not enough balance/i)).toBeInTheDocument()
     fireEvent.change(field, { target: { value: '6000' } })
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
 })
 
+// Kush on TASK-25467: one tap fills the balance and runs Continue, which only locks a price for the review
+test('"Withdraw $<balance>" fills the balance and continues to the price lock in one tap', async () => {
+    mockInitiateWithdraw.mockReset().mockResolvedValue({ error: 'stop here' })
+    const field = setup()
+    fireEvent.change(field, { target: { value: '24000' } })
+    await act(async () => fireEvent.click(screen.getByTestId('withdraw-manteca-add-money-spend-balance')))
+
+    await waitFor(() => expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1))
+    // the balance, in USD as the user asked for everything, never the $20 typed
+    expect(mockInitiateWithdraw).toHaveBeenCalledWith({ amount: '10', currency: 'ARS' })
+})
+
 // TASK-22589: the amount is the last step now, so this flow is entered without
 // one and collects it here in the local currency.
 test('a saved destination opens the amount step', () => {
+    setup()
+    expect(screen.getByText(/amount to withdraw/i)).toBeInTheDocument()
+})
+
+test('a saved account named by its id (links from the ui#4201 bundle) also opens the amount step', () => {
+    mockParams = 'country=argentina&method=bank-transfer&account=acct-qa'
     setup()
     expect(screen.getByText(/amount to withdraw/i)).toBeInTheDocument()
 })

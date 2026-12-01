@@ -926,7 +926,7 @@ test.describe('sign-up redesign journeys', () => {
             const remindLater = (page: Page) =>
                 page.getByRole('button', { name: copy('en', 'setupRedesign.verifyStart.remindLater') })
 
-            test('Celebration: Verify now and Remind me later, no redirect; Remind me later opens Home', async ({
+            test('Celebration: Verify identity and Remind me later, no redirect; Remind me later opens Home', async ({
                 page,
                 context,
                 baseURL,
@@ -941,7 +941,7 @@ test.describe('sign-up redesign journeys', () => {
                 await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).toBe('/home')
             })
 
-            test("Celebration → Verify now opens Verify start on /verify, or today's check over the Celebration", async ({
+            test("Celebration → Verify identity opens Verify start on /verify, or today's check over the Celebration", async ({
                 page,
                 context,
                 baseURL,

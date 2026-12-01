@@ -1,0 +1,310 @@
+'use client'
+
+import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
+import { useModalsContext } from '@/context/ModalsContext'
+import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
+import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
+import type { ClosedRow } from '@/features/deposit-accounts/hubRows'
+import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
+import { useAccountStep } from '@/features/home/useAccountStep'
+import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
+import { useCapNudge } from '@/features/limits/useCapNudge'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
+import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
+import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
+import {
+    accountEntry,
+    accountWord,
+    isBankPostalCodeStep,
+    offeredStatusWord,
+    UNKNOWN_REPORT,
+    type StatusWord,
+} from '@/features/kyc-features/report'
+import { entryProviderId } from '@/features/kyc-features/reportFields'
+import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
+import { useCapabilities } from '@/hooks/useCapabilities'
+import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useVerification } from '@/hooks/useVerification'
+import { useKycDegraded } from '@/hooks/useKycDegraded'
+import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import type { ProviderId } from '@/types/provider.types'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
+import { providerIdFor } from '@/utils/provider.utils'
+import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
+import { useTranslations } from 'next-intl'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { corridorOf } from '../accountsDrawerModel'
+import { useAccountsDrawerModel } from '../useAccountsDrawerModel'
+import { useIdCheckGate } from '../useIdCheckGate'
+import {
+    ACCOUNT_CURRENCIES,
+    useVerificationDrawer,
+    type AccountCurrency,
+    type DrawerSubject,
+} from '../verificationDrawerParams'
+import { CARD_HREF } from '../verificationRoutes'
+import { AccountDrawer, isAccountDrawerWord } from './AccountDrawer'
+import { AccountsDrawer } from './AccountsDrawer'
+import { AfterIdCheckDrawer } from './AfterIdCheckDrawer'
+import { CardDrawer } from './CardDrawer'
+import { CryptoDrawer } from './CryptoDrawer'
+import { QrPaymentsDrawer } from './QrPaymentsDrawer'
+
+const CLAIM_HREF = (corridor: string) => `/add-money?method=bank&step=claim&corridor=${corridor}`
+const DETAILS_HREF = (corridor: string) => `/add-money?method=bank&step=details&corridor=${corridor}`
+const ADD_MONEY_HREF = '/add-money'
+const CRYPTO_DEPOSIT_HREF = '/add-money/crypto'
+
+const isAccountCurrency = (subject: DrawerSubject | null): subject is AccountCurrency =>
+    !!subject && (ACCOUNT_CURRENCIES as readonly string[]).includes(subject)
+const isTransfer = (currency: string) => (TRANSFER_CURRENCIES as readonly string[]).includes(currency)
+
+/**
+ * The verification drawers, mounted once for the whole app (TASK-25133, spec 5). Any page opens one
+ * by its URL parameters (`useVerificationDrawer`), so Home, Add money and the Verification screen
+ * open the same drawers. The host also mounts the account steps (`useAccountStep`), so the
+ * proof-of-address step starts from any page.
+ *
+ * Nothing mounts before the first drawer opens, and it stays mounted afterwards: a step started from
+ * a drawer runs on after the drawer closes.
+ */
+export function VerificationDrawerHost() {
+    const { drawer } = useVerificationDrawer()
+    const [mounted, setMounted] = useState(false)
+    useEffect(() => {
+        if (drawer) setMounted(true)
+    }, [drawer])
+    return mounted ? <VerificationDrawers /> : null
+}
+
+function VerificationDrawers() {
+    const { drawer, subject, close } = useVerificationDrawer()
+    const t = useTranslations('verification.drawers')
+    const tRoot = useTranslations()
+    const router = useRouter()
+    const { openSupportWithMessage } = useModalsContext()
+    const { capabilities } = useCapabilities()
+    const { identity, isTerminalFailure } = useIdentityVerification()
+    const refusal = useIdentityRefusal()
+    const { identityVerified: isVerified } = useVerification()
+    const residenceIso2s = useResidenceIso2s()
+    const { model: accountsModel, deposit } = useAccountsDrawerModel(drawer === 'accounts' || drawer === 'account')
+    const accountStep = useAccountStep(drawer === 'accounts' || drawer === 'account')
+    const isKycDegraded = useKycDegraded()
+    // why a row cannot be used, once its drawer closed: verification is down, or the rail is paused
+    const [closedRow, setClosedRow] = useState<ClosedRow | null>(null)
+    const kycFlow = useMultiPhaseKycFlow({})
+    const idCheck = useIdCheckGate(kycFlow, 'unlock_payments')
+    // At Manteca's monthly limit, Manteca's info drawer offers "Verify income" (it was on the old limits page).
+    // The SDK opens here, after the drawers close: a modal under an open drawer can be neither seen nor tapped.
+    const capNudge = useCapNudge()
+
+    const report = capabilities.features ?? UNKNOWN_REPORT
+    const residenceIso2 = residenceIso2s[0]
+    const locked = !isVerified
+    // the push waits for the drawer's own URL write: a nuqs write that lands after router.push starts makes
+    // Next drop the navigation, and "Set up" then went nowhere (the trap of TASK-24960)
+    const go = (href: string) => void close().then(() => router.push(href))
+    // English on purpose: the line is for the support agent
+    const support = (what: string) => {
+        close()
+        openSupportWithMessage(`Verification: ${what}`)
+    }
+    const step = (currency: string) => {
+        close()
+        // During a verification outage the proof-of-address step would open the provider's broken flow,
+        // and no start modal stands in front of it to show the outage: say it here, as Money settings did.
+        if (isKycDegraded) return setClosedRow({ kind: 'verification-down' })
+        accountStep.start(currency)
+    }
+
+    const lockedTitle = (what: DrawerSubject | null) => {
+        if (isAccountCurrency(what)) return isTransfer(what) ? what : t('accountName', { currency: what })
+        switch (what) {
+            case 'qr':
+                return tRoot('kyc.documents.qr')
+            case 'card':
+                return tRoot('card.entry.navTitle')
+            case 'bank':
+                return t('bankTitle')
+            default:
+                return tRoot('depositAccounts.list.heldTitle')
+        }
+    }
+    const afterIdCheck = (what: DrawerSubject | null) => (
+        <AfterIdCheckDrawer
+            open
+            onClose={close}
+            title={
+                isTerminalFailure && refusal.rejection.titleKey
+                    ? tRoot(refusal.rejection.titleKey as never)
+                    : lockedTitle(what)
+            }
+            refusedLine={
+                isTerminalFailure
+                    ? tRoot(refusalLineKey(refusal.rejection, 'verification.drawers.afterIdRefused') as never)
+                    : undefined
+            }
+            onContactSupport={() => {
+                // a refusal sends its own reason to support; the late review says only that it is late
+                if (!isTerminalFailure) return support('ID check in review for over a week')
+                close()
+                refusal.contactSupport()
+            }}
+            idCheck={idCheck.gate}
+            submittedAt={identity.submittedAt}
+            // the start navigates: it waits for the drawer's own URL write, as `go` does
+            onIdCheck={() => void close().then(idCheck.open)}
+        />
+    )
+    /** before the ID check, what has no state of its own yet opens the "after the ID check" drawer */
+    const lockedOut = (word: StatusWord | null) => locked && (word === null || word === 'not_set_up')
+
+    const content = () => {
+        switch (drawer) {
+            case 'after-id-check':
+                return afterIdCheck(subject)
+            case 'crypto':
+                return <CryptoDrawer open onClose={close} onDeposit={() => go(CRYPTO_DEPOSIT_HREF)} />
+            case 'qr': {
+                const word = offeredStatusWord(report.qr)
+                if (lockedOut(word)) return afterIdCheck('qr')
+                return (
+                    <QrPaymentsDrawer
+                        open
+                        onClose={close}
+                        word={word}
+                        providerId={entryProviderId(report.qr, { feature: 'qr', residenceIso2 })}
+                    />
+                )
+            }
+            case 'card': {
+                const word = offeredStatusWord(report.card)
+                if (lockedOut(word)) return afterIdCheck('card')
+                return (
+                    <CardDrawer
+                        open
+                        onClose={close}
+                        word={word}
+                        providerId={entryProviderId(report.card, { feature: 'card' })}
+                        since={report.card.since}
+                        onStep={() => go(CARD_HREF)}
+                        onContactSupport={() =>
+                            support(word === 'not_approved' ? 'card not approved' : 'card waiting for over a week')
+                        }
+                    />
+                )
+            }
+            case 'account': {
+                if (!isAccountCurrency(subject) || deposit.isLoading) return null
+                const feature = isTransfer(subject) ? 'local' : 'bank'
+                const entry = accountEntry(report, feature, subject)
+                const corridor = corridorOf(subject)
+                // a paused rail's accounts are not listed: a holder's account reads the pause, not "Not set up"
+                if (isPausedCorridor(deposit.unavailable?.[corridor]))
+                    return (
+                        <ClosedRowDrawer
+                            closed={{ kind: 'paused', corridor }}
+                            onClose={close}
+                            onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
+                        />
+                    )
+                const account = deposit.accounts[corridor]
+                const word = accountWord(account?.status, entry)
+                if (lockedOut(word)) return afterIdCheck(subject)
+                if (!isAccountDrawerWord(word)) return null
+                return (
+                    <AccountDrawer
+                        open
+                        onClose={close}
+                        title={lockedTitle(subject)}
+                        word={word}
+                        providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
+                        addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
+                        postalStep={isBankPostalCodeStep(entry)}
+                        reasonCode={entry.reason}
+                        since={entry.since}
+                        onStep={() => step(subject)}
+                        onOtherWays={() => go(ADD_MONEY_HREF)}
+                        onContactSupport={() =>
+                            support(
+                                `${subject} account ${word === 'closed' ? 'closed' : word === 'not_approved' ? 'not approved' : 'waiting for over a week'}`
+                            )
+                        }
+                    />
+                )
+            }
+            case 'accounts': {
+                const model = accountsModel
+                if (!model) return null
+                if (lockedOut(model.word)) return afterIdCheck('accounts')
+                const pixRoute = capabilities.routes?.find(
+                    (route) => route.operation === 'withdraw' && route.method === 'PIX_BR'
+                )
+                const transferProviders: ProviderId[] = [
+                    ...model.transfers.map((row) =>
+                        entryProviderId(accountEntry(report, 'local', row.currency), {
+                            feature: 'local',
+                            currency: row.currency,
+                            residenceIso2,
+                        })
+                    ),
+                    ...(model.arsPay ? [entryProviderId(report.qr, { feature: 'qr', residenceIso2 })] : []),
+                    ...(model.pixSend ? [providerIdFor(pixRoute?.provider, 'BRL')] : []),
+                ].filter((id, index, all): id is ProviderId => !!id && all.indexOf(id) === index)
+                return (
+                    <AccountsDrawer
+                        open
+                        onClose={close}
+                        model={model}
+                        providers={{
+                            accounts: entryProviderId(report.bank, { feature: 'bank', residenceIso2 }),
+                            transfers: transferProviders,
+                        }}
+                        onLink={(link, row) => {
+                            if (link === 'set-up') go(CLAIM_HREF(row.corridor))
+                            else if (link === 'details') go(DETAILS_HREF(row.corridor))
+                            else if (link === 'hub') go(BANK_HUB_PATH)
+                            else if (link === 'step') step(row.currency)
+                            else if (link === 'paused') {
+                                close()
+                                setClosedRow({ kind: 'paused', corridor: row.corridor })
+                            } else
+                                support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
+                        }}
+                        onOtherWays={() => go(ADD_MONEY_HREF)}
+                        onContactSupport={() => support('more accounts')}
+                        mantecaHelp={{
+                            // the Manteca entity whose rail hit its monthly limit: ARS or BRL
+                            providerId: capNudge.nudge ? providerIdFor('manteca', capNudge.nudge.currency) : null,
+                            content: <CapNudgeNotice flow={capNudge} onVerify={() => void capNudge.start(close)} />,
+                            // "Verify income" is then the one primary; "Got it" the tertiary link
+                            hasAction: !!capNudge.nudge && capNudge.showsCta,
+                            // a failed start's message does not wait for the next visit
+                            onSheetChange: capNudge.clearError,
+                        }}
+                        onLateWait={() => support('account waiting for over a week')}
+                    />
+                )
+            }
+            default:
+                return null
+        }
+    }
+
+    return (
+        <>
+            {content()}
+            {accountStep.modals}
+            {idCheck.modals}
+            {capNudge.sdk}
+            <SumsubKycModals flow={kycFlow} />
+            <ClosedRowDrawer
+                closed={closedRow}
+                onClose={() => setClosedRow(null)}
+                onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
+            />
+        </>
+    )
+}

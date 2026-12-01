@@ -51,6 +51,9 @@ const withheldFor = (
  * QA 2026-09-24 (QA-03/04/15): "Accounts" lists only accounts the user
  * holds. The rest sit under "Open new account".
  */
+/** these tests read what a tap does; the pill's word is `statusWord`'s, tested beside it */
+const NO_WORDS = { brl: null, ars: null, usd: null, mxn: null, sepa: null }
+
 describe('virtualAccountRows', () => {
     it('keeps a Bridge postal block openable from Accounts', () => {
         const gates = gatesAll()
@@ -111,6 +114,23 @@ describe('virtualAccountRows', () => {
             ['SPEI_MX', true],
             ['BANK_TRANSFER_CO', true],
             ['FASTER_PAYMENTS_GB', false],
+        ])
+    })
+
+    // Release 171 review round 2: Add money's bank row opens this list, so the residence's own account leads it
+    it("leads with the residence's own account, and only where it opens", () => {
+        const lead = (homeCorridor: DepositCorridor, over: Parameters<typeof input>[0] = {}) =>
+            virtualAccountRows(input(over), true, false, homeCorridor).open.map((row) => row.corridor)
+
+        expect(lead('SPEI_MX')).toEqual(['SPEI_MX', 'SEPA_EU', 'FASTER_PAYMENTS_GB', 'ACH_US', 'BANK_TRANSFER_CO'])
+        // COP paused: the API answers not-open, and the row stays with the ones that only explain themselves
+        const copPaused = { unavailable: { BANK_TRANSFER_CO: notOffered('BANK_TRANSFER_CO') } }
+        expect(lead('BANK_TRANSFER_CO', copPaused)).toEqual([
+            'SEPA_EU',
+            'FASTER_PAYMENTS_GB',
+            'ACH_US',
+            'SPEI_MX',
+            'BANK_TRANSFER_CO',
         ])
     })
 
@@ -249,8 +269,9 @@ describe('a withheld corridor with its cause', () => {
             (row) => row.corridor === 'SEPA_EU'
         )!
 
-    it.each(['review-action', 'review-pending', 'not_started'] as const)(
-        'opens the claim step, whose gate drawer names the review, for %s',
+    // setup-pending: 30 Nov (ACH_US), an account still being set up after verification read "not offered here"
+    it.each(['review-action', 'review-pending', 'setup-pending', 'address-in-review', 'not_started'] as const)(
+        'opens the claim step, whose gate drawer names the step or the wait, for %s',
         (cause) => {
             expect(rowFor(withheldFor('SEPA_EU', cause)).openable).toBe(true)
         }
@@ -294,6 +315,7 @@ describe('a withheld corridor with its cause', () => {
 describe('otherWaysRows', () => {
     const rows = buildBankRows({
         bankChips: { brl: 'active', ars: 'notAvailable', usd: 'active', mxn: 'unlock', sepa: 'active' },
+        bankWords: NO_WORDS,
         closedBecause: { ars: 'residence' },
         residenceIso2: 'PT',
         isEuropeResidence: true,
@@ -314,6 +336,7 @@ describe('otherWaysRows', () => {
     it('lists a currency once: a bank row it cannot use yet goes where the account row answers for it', () => {
         const pending = buildBankRows({
             bankChips: { brl: 'active', ars: 'notAvailable', usd: 'processing', mxn: 'attention', sepa: 'processing' },
+            bankWords: NO_WORDS,
             closedBecause: { ars: 'residence' },
             residenceIso2: 'PT',
             isEuropeResidence: true,
@@ -408,6 +431,7 @@ describe('a refused identity', () => {
     it('sends a bank row the identity holds to the same drawer, and leaves a residence refusal alone', () => {
         const [brl] = buildBankRows({
             bankChips: { brl: 'attention', ars: 'notAvailable', usd: 'unlock', mxn: 'unlock', sepa: 'unlock' },
+            bankWords: NO_WORDS,
             closedBecause: { ars: 'residence' },
             residenceIso2: 'BR',
             isEuropeResidence: false,
@@ -427,6 +451,7 @@ describe('a refused identity', () => {
     it('sends a BRL row its Pix route refuses to the route drawer', () => {
         const [brl] = buildBankRows({
             bankChips: { brl: 'notAvailable', ars: 'unlock', usd: 'unlock', mxn: 'unlock', sepa: 'unlock' },
+            bankWords: NO_WORDS,
             closedBecause: { brl: 'pix-route' },
             residenceIso2: 'BR',
             isEuropeResidence: false,
@@ -441,6 +466,7 @@ describe('closedBankRow', () => {
         labelKey: 'ars',
         concept: 'bank',
         chip: 'unlock',
+        word: 'not_set_up',
         corridor: 'BANK_TRANSFER_AR',
         regionPath: 'latam',
         ...over,

@@ -11,6 +11,7 @@ import {
     isSettledConversion,
     receiptConvertedAmount,
     receiptExchangeRate,
+    receiptDepositFee,
     receiptProviderFee,
 } from '@/components/TransactionDetails/receipt-conversion.utils'
 import { maskAccountIdentifier } from '@/utils/account-mask.utils'
@@ -172,6 +173,7 @@ export function buildReceiptPdfModel(
     // Money, the provider last (receipt-rows ruling)
     push(t('common.exchangeRate'), receiptExchangeRate(transaction))
     push(t('pix.withdraw.fee'), receiptProviderFee(transaction))
+    push(t('common.peanutFee'), receiptDepositFee(transaction))
 
     // The network fee a crypto withdrawal settled, and what arrived. Only a
     // charged fee is printed: the document records what happened, and a

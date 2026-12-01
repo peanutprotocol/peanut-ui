@@ -9,7 +9,7 @@ import { trackAddressStepApproved, trackAddressStepStarted, trackDetailsViewed, 
 import { addressStepOf, type AddressStepState } from '../addressStep'
 import { offerPushPrompt } from '@/hooks/useNotifications'
 import { PUSH_PROMPT_TRIGGERS } from '@/constants/push-prompt.consts'
-import { claimErrorKey, claimErrorOffersSupport } from '../claimErrors'
+import { claimErrorKey, claimErrorOffersSupport, claimRailPaused } from '../claimErrors'
 import { DEPOSIT_ACCOUNT_PARAMS, DEPOSIT_CORRIDORS, type DepositAccountScreen } from '../params'
 import { DEPOSIT_RAILS, isClaimable } from '../rails'
 import { DRAWER_CLOSE_MS } from '../drawer'
@@ -26,6 +26,7 @@ import type {
 } from '../types'
 import type { DepositClaimError } from '../useDepositAccounts'
 import type { EndorsementReview } from '../useEndorsementReview'
+import type { IdCheckGate } from '@/features/verification/idCheckStage'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import NavHeader from '@/components/Global/NavHeader'
@@ -69,6 +70,8 @@ export interface DepositAccountsFlowProps {
     userName: string
     claimingCorridor?: DepositCorridor
     claimError?: DepositClaimError
+    /** Clears a latched claim failure (such as RAIL_PAUSED) when leaving or re-entering a corridor. */
+    onClearClaimError?: () => void
     /** leaving the flow entirely — the list is a destination now, not a tab root */
     onExit: () => void
     onClaim: (corridor: DepositCorridor) => void
@@ -95,6 +98,11 @@ export interface DepositAccountsFlowProps {
      * needed and offers support.
      */
     review?: EndorsementReview
+    /**
+     * Where the user's ID check stands (`idCheckGate`). A "Verify identity" gate continues a check
+     * left part way and waits on one in review, instead of asking again (TASK-25514).
+     */
+    idCheck?: IdCheckGate | null
 }
 
 /** The drawer each address-step state opens. */
@@ -128,6 +136,7 @@ export function DepositAccountsFlow({
     userName,
     claimingCorridor,
     claimError,
+    onClearClaimError,
     onExit,
     onClaim,
     onResolveGate,
@@ -135,6 +144,7 @@ export function DepositAccountsFlow({
     onContactSupport,
     onTopUp,
     review,
+    idCheck,
 }: DepositAccountsFlowProps) {
     const [{ step: screen, corridor, screen: legacyStep }, setParams] = useQueryStates(DEPOSIT_ACCOUNT_PARAMS)
     // The typed parser answers its default for a corridor it does not know, so a
@@ -172,7 +182,14 @@ export function DepositAccountsFlow({
     useEffect(() => {
         if (screen === 'list' && !legacyStep) visitedList.current = true
     }, [screen, legacyStep])
-    const back = () => (visitedList.current ? setParams({ step: 'list' }) : onExit())
+    const back = () => {
+        onClearClaimError?.()
+        if (visitedList.current) {
+            void setParams({ step: 'list' })
+            return
+        }
+        onExit()
+    }
     const { t, railName, claimErrorBody } = useDepositAccountCopy()
     const rail = DEPOSIT_RAILS[corridor]
     const account = accounts[corridor]
@@ -206,9 +223,11 @@ export function DepositAccountsFlow({
     // Reported per corridor and per gate kind, because "blocked" as one number
     // cannot tell a queue waiting on a provider from users with a button to press.
     const gateBlocked = !isLoading && !isError && screen !== 'list' && resolved !== screen && gate.kind !== 'ready'
+    const gateReasonCode = 'reason' in gate ? gate.reason?.code : undefined
+    const gatePendingSince = gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined
     useEffect(() => {
-        if (gateBlocked) trackGateBlocked(corridor, gate.kind)
-    }, [gateBlocked, corridor, gate.kind])
+        if (gateBlocked) trackGateBlocked(corridor, gate.kind, gateReasonCode, gatePendingSince)
+    }, [gateBlocked, corridor, gate.kind, gateReasonCode, gatePendingSince])
 
     const resumeReady =
         !!resumeCorridor &&
@@ -339,7 +358,7 @@ export function DepositAccountsFlow({
     const residenceRestricted =
         unavailable?.[corridor]?.cause === 'residence-restricted' && rawGateNotice?.action !== 'residence-restricted'
     const postalCorrection = rail.provider === 'bridge' && getGateReasonCode(gate) === 'invalid_bank_postal_code'
-    const gateNotice =
+    const corridorNotice =
         postalCorrection && rawGateNotice
             ? rawGateNotice
             : addressStep
@@ -355,6 +374,17 @@ export function DepositAccountsFlow({
                       : rawGateNotice?.action === 'finish-review' && !canFinishReview
                         ? { ...rawGateNotice, action: 'finish-review-support' as const }
                         : rawGateNotice
+    // "Verify identity" for a user whose ID check is under way: continue it where it stopped, or wait
+    // on its review. Asking again sent them back to the start (TASK-25514).
+    const idCheckAction =
+        corridorNotice?.action === 'verify' && gate.kind === 'needs-identity'
+            ? idCheck === 'resume'
+                ? ('resume-id' as const)
+                : idCheck === 'wait'
+                  ? ('id-in-review' as const)
+                  : undefined
+            : undefined
+    const gateNotice = corridorNotice && idCheckAction ? { ...corridorNotice, action: idCheckAction } : corridorNotice
     // The gate belongs to this corridor only while the user cannot open it. The
     // drawer stays mounted after it closes (`?step=list`, same corridor), so
     // it slides out instead of vanishing.
@@ -426,6 +456,7 @@ export function DepositAccountsFlow({
     const view = gateOpen ? 'list' : resolved
 
     const openCorridor = (next: DepositCorridor) => {
+        onClearClaimError?.()
         setOpeningCorridor(undefined)
         setResumeCorridor(undefined)
         const nextAccount = accounts[next]
@@ -445,6 +476,7 @@ export function DepositAccountsFlow({
     if (view === 'claim') {
         // a failure on another corridor is not this screen's news
         const failure = claimError?.corridor === corridor ? claimError : undefined
+        const paused = !!failure && claimRailPaused(failure.code)
         return (
             <ClaimAccountScreen
                 rail={rail}
@@ -454,11 +486,12 @@ export function DepositAccountsFlow({
                 // the localized sentence for the wire code, never the backend's own
                 error={failure && claimErrorBody(failure.code, failure.status)}
                 onContactSupport={
-                    failure && claimErrorOffersSupport(claimErrorKey(failure.code, failure.status))
+                    failure && (paused || claimErrorOffersSupport(claimErrorKey(failure.code, failure.status)))
                         ? () => onContactSupport(corridor, 'blocked')
                         : undefined
                 }
                 isUnavailable={failure?.unavailable}
+                isPaused={paused}
                 // no screen change here: once the account exists, resolveScreen
                 // moves the user on by itself, and if it never does the error
                 // renders on this screen rather than nowhere

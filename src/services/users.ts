@@ -12,6 +12,9 @@ import { chargesApi } from './charges'
 import { type CreateChargeRequest, type TCharge } from './services.types'
 import { BASE_URL } from '@/constants/general.consts'
 import { ApiError, apiErrorFromResponse } from '@/services/api-error'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { pointerFragment } from '@/utils/json-shape'
+import { parsePublicProfile } from './public-profile'
 
 type ApiAccount = {
     identifier: string
@@ -97,7 +100,18 @@ export const usersApi = {
         // An unknown or deactivated handle 404s. Resolving with that body let the
         // error pass as a profile, and the person cache kept it for minutes.
         if (!response.ok) throw await apiErrorFromResponse(response, 'Failed to fetch user')
-        return await response.json()
+        // a failed read: the send screen shows "user not found", and the URL parser resolves no wallet
+        const profile = parsePublicProfile(await response.json())
+        if (!profile.ok) {
+            reportApiContractError(
+                '/users/username/{username}',
+                'GET',
+                pointerFragment(profile.pointer),
+                response.status
+            )
+            throw new Error('The profile has the wrong shape.')
+        }
+        return profile.value
     },
 
     getInteractionStatus: async (userIds: string[]): Promise<Record<string, boolean>> => {

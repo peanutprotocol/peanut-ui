@@ -16,6 +16,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { hasNativeBridgeStep, selectBridgeTasks } from '@/utils/bridge-tasks.utils'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
+import { BANK_ACCOUNT_HREF } from '@/utils/unlock-payments.utils'
 
 /**
  * "What to expect" screen in front of Bridge's hosted verification (Persona).
@@ -47,7 +48,7 @@ import { useKycControl } from '@/features/paperwork-verification/analytics'
  * same button in silence — that silence is what sent users through the check
  * again and again (TASK-22818).
  */
-const IDENTITY_ROUTE = '/profile/accounts'
+const IDENTITY_ROUTE = BANK_ACCOUNT_HREF
 
 export const AdditionalVerificationView = (): React.JSX.Element => {
     const { track } = useKycControl('hosted-check', 'kyc_provider_request')

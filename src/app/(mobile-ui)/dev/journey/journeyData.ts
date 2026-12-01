@@ -12,6 +12,7 @@
  */
 
 import type { FunnelState, InAppSurface, JourneyFinding } from './journeyTypes'
+import { VERIFICATION_ACCOUNTS_HREF } from '@/features/verification/verificationRoutes'
 
 // Dev-only tool: the sandbox API origin is hardcoded on purpose (the __dev
 // endpoints set CORS * and only exist when DEV_EMAIL_PREVIEW=true locally).
@@ -30,15 +31,17 @@ export const FUNNEL_STATES: FunnelState[] = [
         id: 'access-pre-kyc',
         label: 'Application, pre-KYC',
         description: 'Card application started, identity verification not approved yet.',
-        specStages: ['verify'],
+        // finish_verify's nudge is kyc.reminder, listed under the push reminders
+        specStages: ['start_verify', 'finish_verify'],
         includesWelcome: true,
+        includesReminder: true,
         includesPushReminder: true,
     },
     {
         id: 'kycd-no-card',
         label: "KYC'd, no card",
         description: 'Sumsub approved, no (non-canceled) Rain card yet.',
-        specStages: ['create_card'],
+        specStages: ['add_money', 'no_method'],
     },
     {
         id: 'application-in-flight',
@@ -52,7 +55,8 @@ export const FUNNEL_STATES: FunnelState[] = [
         id: 'card-active-unfunded',
         label: 'Card active, unfunded',
         description: 'ACTIVE card, no completed ONRAMP/CRYPTO_DEPOSIT.',
-        specStages: ['fund'],
+        specStages: [],
+        noEmailReason: 'add_money (column 3) nudges every verified, unfunded user, card or not (api#2307).',
     },
     {
         id: 'funded-no-spend',
@@ -76,7 +80,10 @@ export const IN_APP_SURFACES: InAppSurface[] = [
         kind: 'step',
         name: 'Getting-started checklist',
         copy: '"Get started" — Create account ✓ · Verify identity · Add money · First payment',
-        cta: { label: 'row tap', dest: '/profile/accounts | Add drawer | first-payment chooser, /card or QR scanner' },
+        cta: {
+            label: 'row tap',
+            dest: `${VERIFICATION_ACCOUNTS_HREF} | Add drawer | first-payment chooser, /card or QR scanner`,
+        },
         condition:
             'Home until the first payment (resolveOnboarding, utils/activation-step.utils.ts). Verify: identity verified; "In review" on the subtitle while processing. Add money: any money received (milestone funded) or any wallet/collateral balance. First payment: API isActivated (card spend or QR pay); the row exists when the card or QR pay is open (selectFirstPaymentRoute). QR pay is open to every user in any country once verified, unless the capabilities block it, so only a user with no card AND blocked QR pay has three rows and completes at Add money. While card eligibility is unknown the row holds its place. Replaced only by the region-restricted card or a provider rejection.',
         sourceFile: 'src/components/Home/GettingStartedChecklist.tsx',
@@ -132,7 +139,7 @@ export const IN_APP_SURFACES: InAppSurface[] = [
         kind: 'carousel',
         name: 'Carousel: KYC prompt',
         copy: '"Unlock QR code payments"',
-        cta: { label: 'tap', dest: '/profile/accounts' },
+        cta: { label: 'tap', dest: VERIFICATION_ACCOUNTS_HREF },
         condition: '!hasKycApproval && !inFlight && card not eligible',
         sourceFile: 'src/features/attention/registry.ts',
         states: ['no-access'],
@@ -203,7 +210,7 @@ export const IN_APP_SURFACES: InAppSurface[] = [
         name: 'WelcomeUnlockDrawer',
         copy: '"🎉 You\'re unlocked" + channel bullets',
         cta: { label: 'Start sending money', dest: 'closes modal (once)' },
-        condition: 'home; isKycApproved && !activationCelebratedAt',
+        condition: 'home; hasAnyEnabledRail && !activationCelebratedAt',
         sourceFile: 'src/components/Home/WelcomeUnlockDrawer/index.tsx',
         states: ['kycd-no-card'],
     },

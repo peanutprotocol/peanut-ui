@@ -12,6 +12,7 @@ import {
     fieldErrorKey,
     formatTaxId,
     initialValues,
+    leavingKeepsAnswers,
     looksLikeItin,
     markSaved,
     nationalityOf,
@@ -506,6 +507,28 @@ describe('a masked tax number', () => {
 
     it('is never sent even when the API drops the masked flag', () => {
         expect(stepPayload([tax({ masked: undefined })], { taxId: '•••• 1234' })).toEqual({})
+    })
+})
+
+// PR review (TASK-25133): the session draft never keeps the tax number, so leaving with one typed loses it.
+describe('leavingKeepsAnswers', () => {
+    const tax = (value: string | null) => field('taxId', { kind: 'taxId', format: 'cuit', value })
+    const street = field('street', { kind: 'text', value: null })
+
+    it('a typed tax number that is not the saved one is lost', () => {
+        expect(leavingKeepsAnswers([tax(null)], { taxId: '20-12345678-6' }, false)).toBe(false)
+        expect(leavingKeepsAnswers([tax('•••• 1234')], { taxId: '20-12345678-6' }, false)).toBe(false)
+    })
+
+    it('the saved number, masked or saved in this visit, an emptied field and other answers are kept', () => {
+        expect(leavingKeepsAnswers([tax('•••• 1234')], { taxId: '•••• 1234' }, false)).toBe(true)
+        expect(leavingKeepsAnswers([tax('20-12345678-6')], { taxId: ' 20-12345678-6 ' }, false)).toBe(true)
+        expect(leavingKeepsAnswers([tax(null)], { taxId: '  ' }, false)).toBe(true)
+        expect(leavingKeepsAnswers([street, tax(null)], { street: 'Main St 1', taxId: '' }, false)).toBe(true)
+    })
+
+    it('a refused or failed save not sent again is lost', () => {
+        expect(leavingKeepsAnswers([street], { street: 'Main St 1' }, true)).toBe(false)
     })
 })
 

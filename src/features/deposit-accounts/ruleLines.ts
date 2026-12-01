@@ -1,3 +1,4 @@
+import { formatFeePercent } from '@/utils/fee-percent'
 import type { DepositRules, DepositSenderTerms } from './types'
 
 /**
@@ -30,6 +31,7 @@ export type DepositRuleKey =
     | 'minimum'
     | 'maximum'
     | 'monthlyLimit'
+    | 'depositFee'
     | 'stateRestricted'
     | 'ownName'
 
@@ -98,6 +100,9 @@ export function depositRuleLines(
             key: 'monthlyLimit',
             values: { limit: formatMoney(rules.monthlyLimit.amount, rules.monthlyLimit.currency) },
         })
+    }
+    if (rules?.feePercent) {
+        lines.push({ key: 'depositFee', values: { percent: formatFeePercent(rules.feePercent) } })
     }
 
     return lines

@@ -35,16 +35,16 @@ jest.mock('@/hooks/useCapabilities', () => ({
         isLoading: false,
     }),
 }))
+jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: false }) }))
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({
         status: undefined,
-        isVerified: false,
         needsAction: false,
         isTerminalFailure: false,
         isRegionRestricted: false,
     }),
 }))
-jest.mock('@/hooks/useProviderRejection', () => ({ useProviderRejection: () => ({ blockedCard: null }) }))
+jest.mock('@/hooks/useBlockedCard', () => ({ useBlockedCard: () => ({ blockedCard: null }) }))
 jest.mock('@/hooks/useRainCardOverview', () => ({
     useRainCardOverview: () => ({
         overview: { cards: [{ id: 'card-1', status: 'ACTIVE' }], status: {} },

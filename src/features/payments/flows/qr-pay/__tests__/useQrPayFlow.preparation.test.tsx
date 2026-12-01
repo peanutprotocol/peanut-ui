@@ -17,7 +17,7 @@
  */
 import React from 'react'
 import posthog from 'posthog-js'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { IntlWrapper } from '@/test-utils/intl'
@@ -61,7 +61,8 @@ jest.mock('@/hooks/useRainCardOverview', () => ({
     RAIN_CARD_OVERVIEW_QUERY_KEY: 'rain-card-overview',
 }))
 jest.mock('@/hooks/wallet/useStaleSessionGuard', () => ({ useStaleSessionGuard: () => () => false }))
-jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
+const mockLeaveToHome = jest.fn()
+jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => mockLeaveToHome }))
 jest.mock('@/hooks/usePointsCalculation', () => ({
     usePointsCalculation: () => ({ pointsData: null, pointsDivRef: { current: null } }),
 }))
@@ -91,7 +92,6 @@ jest.mock('@/features/payments/flows/qr-pay/useQrPayKycGate', () => {
             shouldBlockPay: false,
             qrKycUserMessage: null,
             qrKycActionKey: null,
-            isKycApproved: true,
             sumsubFlow: {},
         }),
     }
@@ -1200,6 +1200,7 @@ describe('a lock above the balance', () => {
             surface!.setAmount(shownUsd!)
         })
         expect(surface?.balanceErrorMessage).toBeNull()
+        expect(surface?.isShortOfBalance).toBe(false)
     })
 
     test('typed amount, live balance below what the form showed: the wait copy stays until the balance is really short', async () => {
@@ -1220,6 +1221,7 @@ describe('a lock above the balance', () => {
         mockUseWallet.mockReturnValue({ address: ACCOUNT, balance: 500_000_000n, spendableBalance: 500_000_000n })
         refresh()
         await waitFor(() => expect(surface?.balanceErrorMessage).toBe(en.errors.notEnoughBalanceAddFunds))
+        expect(surface?.isShortOfBalance).toBe(true)
         expect(surface?.errorMessage).toBeNull()
     })
 
@@ -1242,6 +1244,203 @@ describe('a lock above the balance', () => {
         await waitFor(() =>
             expect(surface?.balanceErrorMessage).toBe('Your balance is $0.01 short. Add money to continue.')
         )
+        expect(surface?.isShortOfBalance).toBe(true)
         expect(surface?.errorMessage).toBeNull()
+    })
+
+    // Add money is offered only where the balance is what refuses the amount (TASK-25444).
+    test('typed amount over the cap and the balance: the cap error shows and Add money is not offered', async () => {
+        await typeOpenAmount()
+        await act(async () => {
+            surface!.setAmount('2500')
+        })
+        expect(surface?.balanceErrorMessage).toBe(en.qrPay.errors.maxQrAmount.replace('{amount}', '2000'))
+        expect(surface?.isShortOfBalance).toBe(false)
+
+        await act(async () => {
+            surface!.setAmount('600')
+        })
+        expect(surface?.balanceErrorMessage).toBe(en.errors.notEnoughBalanceAddFunds)
+        expect(surface?.isShortOfBalance).toBe(true)
+    })
+})
+
+// TASK-25467: a short balance adds the gap in place; funding re-reads the price and never pays
+describe('add money in place', () => {
+    const SHORT = 3_200_000n
+    const wallet = (spendable: bigint, settled = true) => ({
+        address: ACCOUNT,
+        balance: spendable,
+        spendableBalance: spendable,
+        isSpendableBalanceSettled: settled,
+    })
+    let hidden = false
+    let now = 1_000_000
+    beforeAll(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+    })
+    beforeEach(() => {
+        hidden = false
+        now = Date.now()
+        jest.spyOn(Date, 'now').mockImplementation(() => now)
+        sessionStorage.clear()
+        mockUseWallet.mockReturnValue(wallet(SHORT))
+        // a queued lock another suite left unused must not answer this scan
+        mockMantecaApi.initiateQrPayment.mockReset()
+        mockMantecaApi.initiateQrPayment.mockResolvedValue(lockFixture())
+    })
+    afterEach(() => {
+        jest.mocked(Date.now).mockRestore()
+    })
+    const awayFor = (ms: number) => {
+        act(() => {
+            hidden = true
+            document.dispatchEvent(new Event('visibilitychange'))
+        })
+        now += ms
+        act(() => {
+            hidden = false
+            document.dispatchEvent(new Event('visibilitychange'))
+        })
+    }
+
+    test('a $10 lock with $3.20 spendable: short, and "Add $X" is the USD amount plus 1% less the balance', async () => {
+        renderFlow()
+        await waitForLockedForm()
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+        expect(surface?.balanceErrorMessage).toBeTruthy()
+        expect(surface?.addMoney.gapUsd).toBe(6.9)
+    })
+
+    test('the 30 s Home redirect waits while the drawer is open, and still fires without it', async () => {
+        renderFlow()
+        await waitForLockedForm()
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+        act(() => surface!.addMoney.open())
+        awayFor(60_000)
+        expect(mockLeaveToHome).not.toHaveBeenCalled()
+
+        cleanup()
+        renderFlow()
+        await waitForLockedForm()
+        awayFor(60_000)
+        expect(mockLeaveToHome).toHaveBeenCalledTimes(1)
+    })
+
+    test('funded with an expired lock: the price is quoted again and shown, and nothing is signed or sent', async () => {
+        const { refresh } = renderFlow()
+        await waitForLockedForm()
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+        act(() => surface!.addMoney.open())
+
+        // the deposit lands after the lock ran out
+        now += 200_000
+        mockMantecaApi.initiateQrPayment.mockResolvedValueOnce(lockFixture({ code: 'LOCK_FRESH' }))
+        mockUseWallet.mockReturnValue(wallet(10_100_000n))
+        refresh()
+
+        await waitFor(() => expect(surface?.paymentLock?.code).toBe('LOCK_FRESH'))
+        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(2)
+        expect(surface?.quoteUpdatedNotice).toBe(en.qrPay.reviewUpdatedQuote)
+        expect(surface?.isShortOfBalance).toBe(false)
+        expect(surface?.balanceErrorMessage).toBeNull()
+        expect(fakeClient.account.signUserOperation).not.toHaveBeenCalled()
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
+        expect(mockCapture).toHaveBeenCalledWith('qr_pay_add_money_came_back_funded', {
+            in_drawer: true,
+            method: null,
+        })
+    })
+
+    test('funded with a live lock: its price holds, no new quote, and Pay waits for a tap', async () => {
+        const { refresh } = renderFlow()
+        await waitForLockedForm()
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+        act(() => surface!.addMoney.open())
+        mockUseWallet.mockReturnValue(wallet(10_100_000n))
+        refresh()
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(false))
+        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
+    })
+
+    test('funded mid-refetch is not funded: no re-quote until the balance reads settle', async () => {
+        const { refresh } = renderFlow()
+        await waitForLockedForm()
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+        act(() => surface!.addMoney.open())
+        now += 200_000
+        mockUseWallet.mockReturnValue(wallet(10_100_000n, false))
+        refresh()
+        await act(async () => {})
+        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
+    })
+
+    // human review on ui#4339: with no price yet the target reads $0, which must not count as funded
+    test('back before the price loads: the price check waits for a price, then runs once funded', async () => {
+        const first = renderFlow()
+        await waitForLockedForm()
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+        act(() => surface!.addMoney.open())
+        // a bank page: the flow unmounts
+        first.unmount()
+
+        // back, still short, and the scan has not answered yet
+        let answer!: (lock: unknown) => void
+        mockMantecaApi.initiateQrPayment.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+        const { refresh } = renderFlow()
+        await act(async () => {})
+        expect(surface?.paymentLock).toBeNull()
+        await act(async () => answer(lockFixture()))
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+
+        // the deposit lands after the lock ran out: the price is quoted again
+        now += 200_000
+        mockMantecaApi.initiateQrPayment.mockResolvedValueOnce(lockFixture({ code: 'LOCK_FRESH' }))
+        mockUseWallet.mockReturnValue(wallet(10_100_000n))
+        refresh()
+        await waitFor(() => expect(surface?.paymentLock?.code).toBe('LOCK_FRESH'))
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
+    })
+
+    // Chip on ui#4339: where session storage is blocked, funding on the same screen still re-reads the price
+    test('storage blocked: funded on the same screen, an expired lock is still quoted again', async () => {
+        const blocked = () => {
+            throw new Error('SecurityError')
+        }
+        const set = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+        const get = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+        try {
+            const { refresh } = renderFlow()
+            await waitForLockedForm()
+            await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+            act(() => surface!.addMoney.open())
+            now += 200_000
+            mockMantecaApi.initiateQrPayment.mockResolvedValueOnce(lockFixture({ code: 'LOCK_FRESH' }))
+            mockUseWallet.mockReturnValue(wallet(10_100_000n))
+            refresh()
+            await waitFor(() => expect(surface?.paymentLock?.code).toBe('LOCK_FRESH'))
+            expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
+        } finally {
+            set.mockRestore()
+            get.mockRestore()
+        }
+    })
+
+    test('open amount, funded: the rate is read again', async () => {
+        mockMantecaApi.initiateQrPayment.mockResolvedValueOnce(lockFixture({ code: '', paymentAgainstAmount: '0' }))
+        const { refresh } = renderFlow()
+        await waitFor(() => expect(surface?.currency).toBeDefined())
+        await act(async () => {
+            surface!.handleCurrencyAmountChange('12000')
+            surface!.setAmount('10')
+        })
+        await waitFor(() => expect(surface?.isShortOfBalance).toBe(true))
+        const reads = jest.mocked(getCurrencyPrice).mock.calls.length
+        act(() => surface!.addMoney.open())
+        mockUseWallet.mockReturnValue(wallet(10_100_000n))
+        refresh()
+        await waitFor(() => expect(jest.mocked(getCurrencyPrice).mock.calls.length).toBe(reads + 1))
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
     })
 })

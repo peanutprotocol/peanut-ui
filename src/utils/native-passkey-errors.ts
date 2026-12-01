@@ -39,7 +39,12 @@ const CREDENTIAL_MISSING = /^\[50156\] Cannot find credential/i
 export function nativePasskeyFailure(error: unknown): NativePasskeyFailure | undefined {
     const message = messageOf(error)
     // Specific platform reasons precede the plugin's generic NotAllowedError name.
-    if (/Unable to verify webcredentials association of .+ with domain /i.test(message))
+    // iOS could not fetch the apple-app-site-association file; Android could not
+    // check Digital Asset Links for the RP ID. Both pass on a later try.
+    if (
+        /Unable to verify webcredentials association of .+ with domain /i.test(message) ||
+        /RP ID cannot be validated/i.test(message)
+    )
         return 'association_unavailable'
     if (/Application with identifier .+ is not associated with domain /i.test(message)) return 'association_mismatch'
     if (/^The operation couldn.t be completed\. Device must be unlocked to perform request\.?$/.test(message))

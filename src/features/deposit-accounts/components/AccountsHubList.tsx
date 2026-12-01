@@ -9,7 +9,9 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Section } from '@/components/0_Bruddle/Section'
 import Badge from '@/components/Global/Badges/Badge'
 import MoreInfo from '@/components/Global/MoreInfo'
-import { rowStatusBadge } from '@/components/Profile/views/RowStatusBadge'
+import { accountEntry, heldAccountWord, statusWord, UNKNOWN_REPORT } from '@/features/kyc-features/report'
+import { StatusPill } from '@/features/kyc-features/StatusPill'
+import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { twMerge } from '@/utils/tw'
 import type { UnlockRow } from '@/utils/unlock-payments.utils'
@@ -17,7 +19,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { addressStepOf } from '../addressStep'
 import { trackAddressStepViewed } from '../analytics'
-import { isWaitView, needsIdentity } from '../depositGate'
+import { residenceAccountCorridor } from '../countryCorridor'
 import {
     bankRowRefusedByIdentity,
     closedBankRow,
@@ -29,8 +31,8 @@ import {
     type HubAccounts,
     type OpenAccountRow,
 } from '../hubRows'
+import { isPausedCorridor } from '../pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, isClaimable } from '../rails'
-import { canShare } from '../resolveScreen'
 import { SKELETON_PULSE } from '../skeleton'
 import type { DepositCorridor } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
@@ -95,11 +97,11 @@ export function AccountsHubList({
 }) {
     const { t, railName } = useDepositAccountCopy()
     const tRows = useTranslations('profile.unlockPayments')
-    const tCommon = useTranslations('common')
     const locale = useLocale()
     const [closed, setClosed] = useState<ClosedRow | null>(null)
     const residenceIso2s = useResidenceIso2s()
     const { isTerminalFailure: identityFailed } = useIdentityVerification()
+    const { capabilities } = useCapabilities()
 
     const isLoading = !!accounts?.isLoading
     const isError = !!accounts?.isError
@@ -107,7 +109,7 @@ export function AccountsHubList({
         corridorMatchesSearch(corridor, searchTerm, locale, name)
 
     const { held, open } = accounts
-        ? virtualAccountRows(accounts, claimsEnabled, identityFailed)
+        ? virtualAccountRows(accounts, claimsEnabled, identityFailed, residenceAccountCorridor(residenceIso2s))
         : { held: [], open: [] }
     const shownHeld = held.filter((corridor) => matches(corridor, railName(corridor)))
     const shownOpen = open.filter((row) => matches(row.corridor, railName(row.corridor)))
@@ -143,98 +145,23 @@ export function AccountsHubList({
         (row) => !row.corridor || matches(row.corridor, tRows(`rows.${row.labelKey}`))
     )
 
+    // One word per account (TASK-25133): a held account reads its own status, one to open its currency's entry.
+    const report = capabilities.features ?? UNKNOWN_REPORT
+    const currencyEntry = (corridor: DepositCorridor) => accountEntry(report, 'bank', DEPOSIT_RAILS[corridor].currency)
     const heldBadge = (corridor: DepositCorridor) => {
         const account = accounts?.accounts[corridor]
-        if (account?.status === 'unavailable') return <Badge status="neutral" customText={t('list.badgeNotOffered')} />
-        if (account?.timedOut) return <Badge status="failed" />
-        switch (account?.status) {
-            case 'active':
-            case 'retiring':
-                // "Ready" means a payer can be handed these details today — the
-                // same answer the details footer gives
-                return (
-                    <Badge
-                        status="completed"
-                        customText={
-                            accounts && canShare(account, accounts.gates[corridor])
-                                ? t('list.badgeReady')
-                                : t('list.badgeActive')
-                        }
-                    />
-                )
-            case 'provisioning':
-                return <Badge status="pending" />
-            // a terminal-bad state: error red, never the green "closed" style
-            case 'revoked':
-                return <Badge status="failed" customText={t('list.badgeRevoked')} />
-            default:
-                return null
-        }
+        return account && <StatusPill word={heldAccountWord(account.status, currencyEntry(corridor))} />
     }
 
-    const actionNeededBadge = <Badge status="pending" customText={t('list.badgeActionNeeded')} />
-    const underReviewBadge = <Badge status="pending" customText={t('list.badgeUnderReview')} />
-
-    /** Where an account the user could open stands. A fact with no tone is `neutral` (Konrad, 2026-09-23). */
+    // the rail is paused for everyone, a holder's account included: the row says so whatever else holds
+    const paused = (corridor: DepositCorridor) => isPausedCorridor(accounts?.unavailable?.[corridor])
     const openBadge = (row: OpenAccountRow) => {
-        const { corridor, view, openable, unchecked, identityRefused } = row
-        // the tap gives the one-time transfer, which the limit does not touch: nothing to flag
-        if (limitTopUp(row)) return null
-        // at the limit the cap is the answer for every row, before any other reason
-        if (capFirst(corridor)) return <Badge status="neutral" customText={t('list.badgeLimitReached')} />
-        // a refused identity holds every corridor; support can review it, so it is not "Not available"
-        if (identityRefused) return actionNeededBadge
-        // no verdict from the backend: nothing else about the row is known, the gate included
-        if (unchecked) return <Badge status="neutral" customText={t('list.badgeNotOffered')} />
-        const withheld = accounts?.unavailable?.[corridor]
-        if (withheld?.cause === 'not_started') return <Badge status="processing" customText={t('list.badgeSetUp')} />
-        const reason = withheld?.reason
-        // the app's one "contact support" string, so the badge cannot drift
-        // from the buttons that do the same thing
-        if (reason === 'support-required') return <Badge status="neutral" customText={tCommon('contactSupport')} />
-        const gate = accounts?.gates[corridor]
-        if (reason === 'identity-required' || (reason === undefined && needsIdentity(gate)))
-            return <Badge status="pending" customText={t('list.badgeVerifyId')} />
-        if (reason === undefined && gate?.kind === 'fixable-rejection') return actionNeededBadge
-        // a read that failed says nothing about what the user holds; the notice above owns it
-        if (isError) return null
-        switch (withheld?.cause) {
-            // the user's own review waits on them; the tap starts what clears it
-            case 'review-action':
-            // no residence approved yet: the tap asks for the address where they live
-            case 'address-required':
-                return actionNeededBadge
-            // a reviewer acts next (design.md, "rows the user cannot act on")
-            case 'review-pending':
-            case 'address-in-review':
-                return underReviewBadge
-            // the account is being opened after verification; support takes over if it doesn't finish
-            case 'setup-pending':
-                return <Badge status="pending" customText={t('list.badgeSettingUp')} />
-        }
-        if (!openable) return <Badge status="neutral" customText={t('list.badgeNotOffered')} />
-        switch (accounts?.claimable?.[corridor]?.blockedBy) {
-            // the provider is reviewing the corridor the user asked for
-            case 'endorsement-pending':
-                return underReviewBadge
-            // the review waits on the user; the screen behind says what is needed
-            case 'endorsement-required':
-                return actionNeededBadge
-            // the tap explains the limit and offers support
-            case 'account-limit':
-                return <Badge status="neutral" customText={t('list.badgeLimitReached')} />
-        }
-        // the tap opens the wait drawer. "Under review" only when a provider or a
-        // reviewer acts next; our own setup in flight is "Setting up" (design.md, rows)
-        if (isWaitView(view))
-            return view.notice?.kind === 'waiting-on-provider' ||
-                view.notice?.reasonCode === 'requirements_in_review' ? (
-                underReviewBadge
-            ) : (
-                <Badge status="processing" customText={t('list.badgeSettingUp')} />
-            )
-        // an action the user can take now: the info tone (hugo, 2026-09-25)
-        return <Badge status="processing" customText={t('list.badgeSetUp')} />
+        if (paused(row.corridor)) return <StatusPill word="paused" />
+        // the tap gives the one-time transfer, which the limit does not touch: nothing to flag.
+        // At the limit the tap explains the cap, and a read that failed, or a corridor the backend gave
+        // no verdict on, says nothing about the row.
+        if (limitTopUp(row) || capFirst(row.corridor) || isError || row.unchecked) return null
+        return <StatusPill word={statusWord(currencyEntry(row.corridor))} />
     }
 
     /*
@@ -268,6 +195,7 @@ export function AccountsHubList({
     const limitTopUp = (row: OpenAccountRow) =>
         (atLimit || accounts?.claimable?.[row.corridor]?.blockedBy === 'account-limit') &&
         !row.identityRefused &&
+        !paused(row.corridor) &&
         accounts?.unavailable?.[row.corridor]?.cause !== 'residence-restricted'
             ? topUpAtLimit?.(row.corridor)
             : undefined
@@ -325,21 +253,15 @@ export function AccountsHubList({
         const label = tRows(`rows.${row.labelKey}`)
         const identityRefused = bankRowRefusedByIdentity(row, bankIdentity(row))
         const verifyPix = row.corridor === 'PIX_BR' && row.chip === 'unlock' && !identityRefused && onVerifyPix
+        // a refused identity holds the row whatever its own entry says, and only support lifts it
+        const word = identityRefused ? 'not_approved' : row.word
         return (
             <ListItem
                 key={row.id}
                 // a bank row with no country flag still names a bank
                 leading={row.flag ? <CorridorFlag iso2={row.flag} /> : <IconBubble {...CONCEPT_ICONS.bank} size="s" />}
                 title={row.currency ?? label}
-                trailing={
-                    verifyPix ? (
-                        <Badge status="pending" customText={t('list.badgeVerifyId')} />
-                    ) : (
-                        rowStatusBadge(identityRefused ? { ...row, chip: 'attention' } : row, tRows)
-                    )
-                }
-                body={row.note && tRows(row.note)}
-                bodyWrap
+                trailing={<StatusPill word={word} />}
                 chevron
                 onClick={() => {
                     const reason = closedBankRow(row, isKycDegraded, bankIdentity(row))
@@ -450,6 +372,9 @@ export function AccountsHubList({
                 onClose={() => setClosed(null)}
                 onChangeResidence={onChangeResidence}
                 onRetry={accounts?.onRetry}
+                // only an active account has details that take money now; one provisioning or revoked does not
+                heldAccounts={held.filter((corridor) => accounts?.accounts[corridor]?.status === 'active')}
+                onOpenAccount={accounts?.onOpen}
             />
         </>
     )

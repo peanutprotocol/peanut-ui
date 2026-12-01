@@ -8,6 +8,7 @@ import { PROVIDERS } from '@/constants/providers.consts'
 import { openExternalUrl } from '@/utils/capacitor'
 import { ProviderFinePrint } from '../ProviderFinePrint'
 import { ProviderRow } from '../ProviderRow'
+import { ProviderSheet } from '../ProviderSheet'
 
 jest.mock('@/utils/capacitor', () => ({
     ...jest.requireActual('@/utils/capacitor'),
@@ -228,6 +229,13 @@ describe('ProviderSheet relationship line', () => {
                 'When you accept the card terms, your relationship is directly with Third National.'
             )
         ).toBeInTheDocument()
+    })
+
+    it('leaves it out where the opener cannot know the relationship (the partners screen)', () => {
+        withIntl(<ProviderSheet providerId="avenia-br" open onClose={() => {}} hideRelationship />)
+        const sheet = screen.getByRole('dialog')
+        expect(within(sheet).queryByText(relationship)).not.toBeInTheDocument()
+        expect(within(sheet).queryByText(/When you accept/)).not.toBeInTheDocument()
     })
 
     it('leaves it out for rhino, where peanut is the customer', () => {

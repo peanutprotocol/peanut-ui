@@ -1,0 +1,288 @@
+import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
+import { formatAmountNumber } from '@/utils/currency'
+import type { FxFeeSchedule } from '@/utils/fx.utils'
+
+export type RatesDirection = 'add' | 'withdraw'
+
+/** Fallback display order when no user residence matches a supported local rail (EUR first; USD 1:1 kept). */
+const DEFAULT_CURRENCY_ORDER: readonly SupportedExchangeCurrency[] = ['EUR', 'ARS', 'BRL', 'USD', 'GBP', 'MXN', 'COP']
+
+const COUNTRY_TO_CURRENCY: Readonly<Record<string, SupportedExchangeCurrency>> = {
+    AR: 'ARS',
+    BR: 'BRL',
+    MX: 'MXN',
+    CO: 'COP',
+    GB: 'GBP',
+    UK: 'GBP',
+    US: 'USD',
+}
+
+/** Currencies that support QR payments in addition to bank withdrawals. */
+export const QR_ENABLED_CURRENCIES: ReadonlySet<SupportedExchangeCurrency> = new Set(['ARS', 'BRL'])
+
+/** Currencies with local-market USD benchmarks (`GET /fx/reference`). */
+export const BENCHMARK_CURRENCIES: ReadonlySet<SupportedExchangeCurrency> = new Set(['ARS'])
+
+/** `exchangeRate` catalogue key for each currency's name (the currency list and the converter's picker). */
+export const CURRENCY_NAME_KEY = {
+    ARS: 'currencies.ARS',
+    EUR: 'currencies.EUR',
+    USD: 'currencies.USD',
+    GBP: 'currencies.GBP',
+    MXN: 'currencies.MXN',
+    COP: 'currencies.COP',
+    BRL: 'currencies.BRL',
+} as const satisfies Record<SupportedExchangeCurrency, string>
+
+export const DEFAULT_INPUT_AMOUNT: Readonly<Record<SupportedExchangeCurrency, string>> = {
+    ARS: '100000',
+    EUR: '500',
+    USD: '500',
+    GBP: '500',
+    MXN: '5000',
+    COP: '500000',
+    BRL: '500',
+}
+
+export function defaultCurrencyForCountry(countryCode: string | null | undefined): SupportedExchangeCurrency {
+    const normalized = countryCode?.trim().toUpperCase()
+    if (normalized && Object.hasOwn(COUNTRY_TO_CURRENCY, normalized)) {
+        return COUNTRY_TO_CURRENCY[normalized]
+    }
+    return 'EUR'
+}
+
+/**
+ * Adaptable currency order: puts the user's primary local currency first
+ * (`AR → ARS`, `BR → BRL`, otherwise `EUR` first), keeping `USD` (1:1) visible.
+ */
+export function getOrderedCurrencies(countryCode: string | null | undefined): SupportedExchangeCurrency[] {
+    const primary = defaultCurrencyForCountry(countryCode)
+    return [primary, ...DEFAULT_CURRENCY_ORDER.filter((code) => code !== primary)]
+}
+
+/**
+ * Pure bilateral conversion:
+ * - `add`: local currency → USD balance (subtracts any flat local-currency fee before converting).
+ * - `withdraw`: USD balance → local currency (subtracts any mandatory flat local-currency fee from proceeds).
+ */
+export function convertCurrencyAmount(params: {
+    amount: number
+    rate: number
+    direction: RatesDirection
+    flatFeeLocal?: number
+}): number {
+    const { amount, rate, direction, flatFeeLocal = 0 } = params
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(rate) || rate <= 0) return 0
+    if (direction === 'add') {
+        return Math.max(0, (amount - flatFeeLocal) / rate)
+    }
+    return Math.max(0, amount * rate - flatFeeLocal)
+}
+
+/**
+ * Parse a user-typed decimal string respecting locale grouping while tolerating
+ * dot-decimal entry (e.g. `0.5`, `12.34`) on Spanish and Portuguese keyboards.
+ */
+export function parseLocaleAmount(raw: string, locale: string): number {
+    const cleaned = raw.replace(/[^\d.,]/g, '')
+    if (!cleaned) return 0
+    const usesCommaDecimal = locale.startsWith('es') || locale.startsWith('pt')
+    const hasDot = cleaned.includes('.')
+    const hasComma = cleaned.includes(',')
+
+    let normalized: string
+    if (hasDot && hasComma) {
+        // Whichever separator appears last is the decimal separator.
+        normalized =
+            cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')
+                ? cleaned.replace(/\./g, '').replace(',', '.')
+                : cleaned.replace(/,/g, '')
+    } else if (hasComma) {
+        const commaCount = (cleaned.match(/,/g) ?? []).length
+        if (usesCommaDecimal) {
+            normalized = commaCount > 1 ? cleaned.replace(/,/g, '') : cleaned.replace(',', '.')
+        } else {
+            // In English, treat `1,500` or multiple commas as thousands; `0,5` or `12,34` as decimal.
+            const isThousands = commaCount > 1 || /^[1-9]\d{0,2},\d{3}$/.test(cleaned)
+            normalized = isThousands ? cleaned.replace(/,/g, '') : cleaned.replace(',', '.')
+        }
+    } else if (hasDot) {
+        const dotCount = (cleaned.match(/\./g) ?? []).length
+        if (usesCommaDecimal) {
+            // In es/pt, treat `100.000` or `1.500` as thousands grouping; treat `0.5`, `0.500`, `12.34` as decimal.
+            const isThousands = dotCount > 1 || /^[1-9]\d{0,2}\.\d{3}$/.test(cleaned)
+            normalized = isThousands ? cleaned.replace(/\./g, '') : cleaned
+        } else {
+            normalized = dotCount > 1 ? cleaned.replace(/\./g, '') : cleaned
+        }
+    } else {
+        normalized = cleaned
+    }
+
+    const parsed = Number.parseFloat(normalized)
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
+}
+
+/**
+ * Static fallback mirroring `peanut-api-ts/src/fx/fees.ts` so the Fees tab stays
+ * accurate if `/fx/fees` has not rolled out to an environment yet or times out.
+ */
+export const FALLBACK_FEE_SCHEDULE: FxFeeSchedule = {
+    bankTransfers: [
+        {
+            id: 'usd-deposit',
+            currency: 'USD',
+            rails: ['ach_push', 'fednow', 'wire'],
+            direction: 'deposit',
+            flatFee: '0',
+            payer: 'peanut',
+        },
+        {
+            id: 'usd-ach-out',
+            currency: 'USD',
+            rails: ['ach', 'ach_same_day'],
+            direction: 'withdraw',
+            flatFee: '0',
+            payer: 'peanut',
+        },
+        {
+            id: 'usd-wire-out',
+            currency: 'USD',
+            rails: ['wire'],
+            direction: 'withdraw',
+            flatFee: '20.00',
+            payer: 'provider',
+            minAmount: '21.00',
+        },
+        {
+            id: 'eur-sepa',
+            currency: 'EUR',
+            rails: ['sepa'],
+            direction: 'both',
+            flatFee: '0',
+            payer: 'peanut',
+        },
+        {
+            id: 'gbp-fps',
+            currency: 'GBP',
+            rails: ['faster_payments'],
+            direction: 'both',
+            flatFee: '0',
+            payer: 'peanut',
+        },
+        {
+            id: 'mxn-spei',
+            currency: 'MXN',
+            rails: ['spei'],
+            direction: 'both',
+            flatFee: '0',
+            payer: 'peanut',
+        },
+        {
+            id: 'cop-local',
+            currency: 'COP',
+            rails: ['bre_b'],
+            direction: 'both',
+            flatFee: '0',
+            payer: 'peanut',
+        },
+        {
+            id: 'ars-local',
+            currency: 'ARS',
+            rails: ['cbu_cvu', 'qr'],
+            direction: 'both',
+            flatFee: '0',
+            payer: 'peanut',
+        },
+        {
+            id: 'brl-pix-br',
+            currency: 'BRL',
+            rails: ['pix'],
+            direction: 'both',
+            flatFee: '0.75',
+            payer: 'provider',
+            residency: 'BR',
+            minDeposit: '20',
+            minPayout: '5',
+        },
+    ],
+    card: {
+        issuanceUsd: '0',
+        monthlyUsd: '0',
+        topUpUsd: '0',
+        peanutPaymentFeePct: '0',
+        thirdPartyNote: 'visa_network',
+    },
+    crypto: {
+        depositsUsd: '0',
+        peanutFeeUsd: '0',
+        otherNetworksDeliveryFee: 'live_quote',
+        networkFeeWithdrawals: [
+            { chain: 'SOLANA', flatFeeUsd: '0.50', pctFee: '0.0007', minWithdrawalUsd: '1.00' },
+            { chain: 'TRON', flatFeeUsd: '1.40', pctFee: '0.0007', minWithdrawalUsd: '10.10' },
+            { chain: 'ETHEREUM', flatFeeUsd: '1.50', pctFee: '0.0007', minWithdrawalUsd: '5.05' },
+        ],
+    },
+    generatedAt: '2026-11-27T00:00:00.000Z',
+}
+
+/**
+ * Peanut's percentage fee on money coming in, as a fraction (0.003), or null
+ * when none applies: only adding money, and only where the schedule states one
+ * (EUR, while the EUR deposit fee is on).
+ */
+export function getDepositPctFee(
+    schedule: FxFeeSchedule,
+    currency: SupportedExchangeCurrency,
+    direction: RatesDirection
+): number | null {
+    if (direction !== 'add') return null
+    const row = schedule.bankTransfers.find((entry) => entry.currency === currency && entry.depositPctFee)
+    const fee = Number(row?.depositPctFee)
+    return Number.isFinite(fee) && fee > 0 ? fee : null
+}
+
+/** Find a non-zero flat fee for the converter card (returns null when $0 so no zero-fee row renders). */
+export function getActiveFlatFeeForCurrency(
+    schedule: FxFeeSchedule,
+    currency: SupportedExchangeCurrency,
+    direction: RatesDirection,
+    userCountryCode?: string | null
+): { amount: number; currency: string; payer: 'peanut' | 'provider'; railHint?: string } | null {
+    const isBrResident = userCountryCode?.trim().toUpperCase() === 'BR'
+    // the schedule names adding money 'deposit'
+    const rowDirection = direction === 'add' ? 'deposit' : 'withdraw'
+    for (const row of schedule.bankTransfers) {
+        if (row.currency !== currency) continue
+        if (row.direction !== 'both' && row.direction !== rowDirection) continue
+        if (row.residency === 'BR' && !isBrResident) continue
+        const amount = Number(row.flatFee)
+        if (Number.isFinite(amount) && amount > 0) {
+            return {
+                amount,
+                currency: row.currency,
+                payer: row.payer,
+                railHint: row.id === 'usd-wire-out' ? 'wire' : undefined,
+            }
+        }
+    }
+    return null
+}
+
+/** A flat fee as the fee list shows it: "$0", "$20", "€0.50". */
+export function formatMoneyFee(amountStr: string, symbol: string, locale: string): string {
+    const n = Number(amountStr)
+    if (!Number.isFinite(n) || n === 0) return `${symbol}0`
+    const hasCents = Math.abs(n % 1) > 1e-6
+    return `${symbol}${formatAmountNumber(n, hasCents ? 2 : 0, hasCents ? 2 : 0, locale)}`
+}
+
+/** The USD withdrawal fees by ACH and by wire, from the schedule the Fees tab shows. */
+export function usdPayoutFees(schedule: FxFeeSchedule, locale: string): { ach: string; wire: string } {
+    const flatFee = (id: string) => schedule.bankTransfers.find((row) => row.id === id)?.flatFee ?? '0'
+    return {
+        ach: formatMoneyFee(flatFee('usd-ach-out'), '$', locale),
+        wire: formatMoneyFee(flatFee('usd-wire-out'), '$', locale),
+    }
+}

@@ -18,6 +18,7 @@ import { useMemo } from 'react'
 import { ROUTE_NOT_FOUND_ERROR } from '@/constants/general.consts'
 import { useTranslations } from 'next-intl'
 import { savedAddressLabel } from '@/utils/saved-address.utils'
+import { WithdrawShortfallActions, type WithdrawShortfall } from '../components/WithdrawShortfallActions'
 
 interface WithdrawConfirmViewProps {
     amount: string
@@ -75,13 +76,8 @@ interface WithdrawConfirmViewProps {
     saveAddressPrompt?: React.ReactNode
     /** Extra gate for the CTA — e.g. "Save to favorites" ticked with no nickname yet. */
     confirmDisabled?: boolean
-    /**
-     * Funds already left the wallet for this charge and only the bookkeeping
-     * failed, so Retry replays the record and spends nothing. The balance and
-     * minimum gates are about spending, and a full-balance withdrawal trips
-     * them once the wallet empties — they must not disable the recovery.
-     */
-    alreadySpent?: boolean
+    /** Offered while `insufficientBalance` blocks: "Add $X" and "Withdraw $<balance>" (TASK-25467). */
+    shortfall?: WithdrawShortfall
 }
 
 export default function ConfirmWithdrawView({
@@ -102,11 +98,11 @@ export default function ConfirmWithdrawView({
     showHighFeeWarning = false,
     insufficientBalance = false,
     belowMinimumMessage = null,
-    alreadySpent = false,
     isFromSendFlow = false,
     toNickname = null,
     saveAddressPrompt = null,
     confirmDisabled = false,
+    shortfall: offeredShortfall,
 }: WithdrawConfirmViewProps) {
     const t = useTranslations('withdraw')
     const tNav = useTranslations('navigation')
@@ -119,10 +115,8 @@ export default function ConfirmWithdrawView({
         tokenSymbol: token.symbol,
     })
 
-    // After this charge spends, a lower live balance is expected. Only a new
-    // spend needs affordability validation; processing keeps the CTA locked
-    // while the balance refreshes and payment recording finishes.
-    const balanceBlocksConfirmation = insufficientBalance && !alreadySpent
+    // only while the balance is what blocks, the same moment the not-enough-balance note shows
+    const shortfall = insufficientBalance && !isProcessing && !error ? offeredShortfall : undefined
 
     const displayReceived = useMemo<string | null>(() => {
         if (!isCrossChain || !receiveAmount || !resolvedTokenSymbol) return null
@@ -244,11 +238,16 @@ export default function ConfirmWithdrawView({
                                   ? t('confirm.networkFeeChargedInfo')
                                   : t('confirm.networkFeeInfo')
                         }
+                        hideBottomBorder={!(isCrossChain && (isCalculating || totalPayDisplay))}
                     />
                     {isCrossChain && (isCalculating || totalPayDisplay) && (
-                        <PaymentInfoRow label={t('confirm.youPay')} value={totalPayDisplay} loading={isCalculating} />
+                        <PaymentInfoRow
+                            hideBottomBorder
+                            label={t('confirm.youPay')}
+                            value={totalPayDisplay}
+                            loading={isCalculating}
+                        />
                     )}
-                    <PaymentInfoRow hideBottomBorder label={tCommon('peanutFee')} value="$0" />
                 </Card>
 
                 {showHighFeeWarning && <Callout priority="info">{t('confirm.highFeeWarning')}</Callout>}
@@ -266,15 +265,10 @@ export default function ConfirmWithdrawView({
                         }}
                         // Retry replaces the confirm CTA, so it has to carry the
                         // same gates — otherwise a failed send is a way past
-                        // them, and the money moves anyway. Once the spend has
-                        // landed there is nothing left to gate: Retry only
-                        // replays the record.
-                        disabled={
-                            isProcessing ||
-                            (alreadySpent
-                                ? confirmDisabled
-                                : insufficientBalance || !!belowMinimumMessage || confirmDisabled)
-                        }
+                        // them, and the money moves anyway. A send that may
+                        // have moved money keeps isProcessing on until its
+                        // recovery ends.
+                        disabled={isProcessing || insufficientBalance || !!belowMinimumMessage || confirmDisabled}
                         loading={false}
                         className="w-full"
                         icon="retry"
@@ -282,27 +276,30 @@ export default function ConfirmWithdrawView({
                         {tCommon('retry')}
                     </Button>
                 ) : (
-                    <Button
-                        variant="primary"
-                        shadowSize="4"
-                        onClick={onConfirm}
-                        disabled={
-                            isProcessing ||
-                            isCalculating ||
-                            balanceBlocksConfirmation ||
-                            !!belowMinimumMessage ||
-                            confirmDisabled
-                        }
-                        loading={isProcessing}
-                        className="w-full"
-                    >
-                        {isProcessing
-                            ? tLoading(isFromSendFlow ? 'sending' : 'withdrawing')
-                            : tNav(isFromSendFlow ? 'send' : 'withdraw')}
-                    </Button>
+                    <WithdrawShortfallActions shortfall={shortfall}>
+                        <Button
+                            variant="primary"
+                            shadowSize="4"
+                            onClick={onConfirm}
+                            disabled={
+                                isProcessing ||
+                                isCalculating ||
+                                insufficientBalance ||
+                                !!belowMinimumMessage ||
+                                confirmDisabled
+                            }
+                            loading={isProcessing}
+                            className="w-full"
+                        >
+                            {isProcessing
+                                ? tLoading(isFromSendFlow ? 'sending' : 'withdrawing')
+                                : tNav(isFromSendFlow ? 'send' : 'withdraw')}
+                        </Button>
+                    </WithdrawShortfallActions>
                 )}
 
-                {balanceBlocksConfirmation && !isProcessing && !error && (
+                {/* a send in progress lowers the balance it is checked against */}
+                {insufficientBalance && !isProcessing && !error && !shortfall?.bankSent && (
                     <Callout priority="error" data-testid="withdraw-insufficient-balance">
                         {tErrors('notEnoughBalanceAddFunds')}
                     </Callout>

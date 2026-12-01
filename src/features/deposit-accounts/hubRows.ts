@@ -8,6 +8,7 @@ import { localizedCurrencyName } from '@/utils/currency-name.utils'
 import { corridorsForCountry } from './countryCorridor'
 import { depositGateView, isDepositBlock, isWaitView, offersVerification, type DepositGateView } from './depositGate'
 import { DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, isClaimable } from './rails'
+import { isPausedCorridor } from './pausedCorridor'
 import { isHeld } from './resolveScreen'
 import type {
     ClaimableCorridor,
@@ -77,15 +78,19 @@ export function canTopUp(corridor: DepositCorridor, gates: Record<DepositCorrido
  * A held account always opens: the gate governs opening a new one, not reading
  * one that exists, and revoked details still explain returned payments. An
  * account the user could open sits last when the tap can only explain why it
- * cannot be opened ("always have grey items at bottom", Hugo). `sort` is
- * stable, so each group keeps catalogue order and the list does not reshuffle
- * as the reads land.
+ * cannot be opened ("always have grey items at bottom", Hugo). Among the ones
+ * that open, the residence's own account leads (Release 171 review round 2:
+ * Add money's bank row opens this list, not that account's claim screen).
+ * `sort` is stable, so each group keeps catalogue order and the list does not
+ * reshuffle as the reads land.
  */
 export function virtualAccountRows(
     { corridors, accounts, claimable, unavailable, gates }: VirtualAccountsInput,
     claimsEnabled: boolean,
     /** the identity check ended on a final rejection (`isTerminalFailure`) */
-    identityFailed = false
+    identityFailed = false,
+    /** the one account the residence opens at home (`residenceAccountCorridor`) */
+    homeCorridor?: DepositCorridor
 ): { held: DepositCorridor[]; open: OpenAccountRow[] } {
     const accountCorridors = DEPOSIT_RAIL_ORDER.filter((corridor) => isClaimable(DEPOSIT_RAILS[corridor]))
     const held = accountCorridors.filter((corridor) => isHeld(accounts[corridor]))
@@ -109,8 +114,9 @@ export function virtualAccountRows(
                 openable: !unchecked && !identityRefused && isOpenable(corridor, view, unavailable, gates),
             }
         })
-        .sort((a, b) => Number(b.openable) - Number(a.openable))
-    return { held, open }
+    // the home account leads only where it opens: a paused one (COP) stays with the grey rows
+    const rank = (row: OpenAccountRow) => (row.openable ? (row.corridor === homeCorridor ? 2 : 1) : 0)
+    return { held, open: open.sort((a, b) => rank(b) - rank(a)) }
 }
 
 /**
@@ -132,16 +138,14 @@ function isOpenable(
     gates: Record<DepositCorridor, GateState>
 ): boolean {
     const withheld = unavailable?.[corridor]
+    // a pause holds every step the gate could offer
+    if (isPausedCorridor(withheld)) return false
     if (
         DEPOSIT_RAILS[corridor].provider === 'bridge' &&
         getGateReasonCode(gates[corridor]) === 'invalid_bank_postal_code'
     )
         return true
-    // the user's own review holds the corridor: the claim step's gate drawer
-    // names it and starts the action that clears it
-    if (withheld?.cause === 'not_started') return true
-    if (withheld?.reason === 'not-offered') return reviewHolds(withheld.cause) || addressHolds(withheld.cause)
-    if (withheld !== undefined) return true
+    if (withheld !== undefined) return withheldStillOpens(withheld)
     return (
         view.claimable ||
         (view.notice !== undefined && isDepositBlock(view.notice.kind)) ||
@@ -173,6 +177,27 @@ function refusedByIdentity(
     if (!withheldForIdentity) return false
     if (isIdentityRefusal(gate)) return true
     return identityFailed && (gate?.kind === 'needs-identity' || withheld !== undefined)
+}
+
+/**
+ * A corridor the backend withholds: does the claim step still take the user somewhere? It does when the
+ * user's own setup, review or address step holds the corridor (the step's gate drawer names it, waits
+ * on it or starts the action that clears it). It does not for a plain "not offered": the residence, or a
+ * corridor not launched.
+ */
+export function withheldStillOpens(withheld: UnavailableCorridor): boolean {
+    if (withheld.cause === 'not_started') return true
+    if (withheld.reason === 'not-offered')
+        return setupHolds(withheld.cause) || reviewHolds(withheld.cause) || addressHolds(withheld.cause)
+    return true
+}
+
+/**
+ * the provider is still opening the rail after verification: the claim step's wait drawer says so and the
+ * accounts read polls until it lands. The "not offered" drawer read this as a refusal (30 Nov, ACH_US).
+ */
+function setupHolds(cause: UnavailableCause | undefined): boolean {
+    return cause === 'setup-pending'
 }
 
 /** a review the user can act on or wait for, which the claim step explains */
@@ -249,6 +274,8 @@ export type ClosedRow =
     | { kind: 'residence-restricted'; corridor: DepositCorridor }
     /** nothing about the user: the corridor is not open to them yet */
     | { kind: 'not-open'; corridor: DepositCorridor }
+    /** ops paused the rail: nobody opens it, and the accounts held on it are paused too */
+    | { kind: 'paused'; corridor: DepositCorridor }
     /** the identity was refused; support reviews it. `reason` is the gate's, where it names one */
     | { kind: 'identity-rejected'; reason?: CapabilityReason }
 
@@ -279,6 +306,8 @@ export function closedOpenRow(
         gate?: GateState
     }
 ): ClosedRow {
+    // a pause holds the account the user may already have, so it is the first thing to say
+    if (isPausedCorridor(context.unavailable)) return { kind: 'paused', corridor: row.corridor }
     if (context.reachedLimit !== undefined) return { kind: 'account-limit', limit: context.reachedLimit }
     if (row.identityRefused) return identityRejectedRow(context.gate)
     if (row.unchecked) return { kind: 'unchecked', corridor: row.corridor }

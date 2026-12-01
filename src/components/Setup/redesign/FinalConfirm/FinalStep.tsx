@@ -8,7 +8,7 @@ import { FinalConfirmScreen } from './FinalConfirmScreen'
 
 /**
  * The last step (`advantage-control`): confirm the account, then celebrate it, on one step as on dev. The
- * Celebration's Verify now leaves sign-up for the one verify screen (Verify start on /verify).
+ * Celebration's Verify identity leaves sign-up for the one verify screen (Verify start on /verify).
  */
 export function FinalStep({ onComplete }: StepComponentProps) {
     const { signupCompleted } = useSetupFlowContext()

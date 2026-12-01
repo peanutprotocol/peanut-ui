@@ -25,6 +25,7 @@ import { CLAIMABLE_USD_PREVIEW, DEPOSIT_RAIL_POLICY } from '@/features/deposit-a
 import type { DepositAccount } from '@/features/deposit-accounts/types'
 import type { RainCardFunding, RainFundingAccess } from '@/services/rain'
 import type { NotificationPreferences } from '@/services/notifications'
+import type { UsdPayoutRailFees } from '@/services/services.types'
 import type { KycIntents } from '@/hooks/useKycIntents'
 import { REQUIRED_API_CONTRACTS } from '@/constants/api-contracts.json'
 
@@ -818,6 +819,21 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
         pattern: '/fx/rate',
         handler: () => json({ error: 'FX_UNAVAILABLE', message: 'Exchange rates are unavailable.' }, 503),
     },
+    {
+        method: 'GET',
+        pattern: '/fx/rates',
+        handler: () => json({ error: 'FX_UNAVAILABLE', message: 'Exchange rates are unavailable.' }, 503),
+    },
+    {
+        method: 'GET',
+        pattern: '/fx/fees',
+        handler: () => json({ error: 'FX_UNAVAILABLE', message: 'Fee schedule is unavailable.' }, 503),
+    },
+    {
+        method: 'GET',
+        pattern: '/fx/reference',
+        handler: () => json({ error: 'FX_REFERENCE_UNAVAILABLE', message: 'Benchmarks are unavailable.' }, 404),
+    },
 
     // The QR payment form asks for the card-vs-local-rail markup. The demo has
     // no live observations, and 404 is the API's "nothing to compare" answer,
@@ -872,6 +888,20 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
         handler: () => ({
             transferId: 'demo-transfer',
             depositInstructions: { toAddress: DEMO_ADDRESS, blockchainMemo: '' },
+        }),
+    },
+    {
+        // the default `{}` is not a fee table (PEANUT-UI-V2F)
+        method: 'GET',
+        pattern: '/bridge/offramp/rail-fees',
+        handler: (): UsdPayoutRailFees => ({
+            currency: 'USD',
+            minimumAfterFeeUsd: '1.00',
+            rails: [
+                { rail: 'ach', feeUsd: '0.00' },
+                { rail: 'ach_same_day', feeUsd: '0.00' },
+                { rail: 'wire', feeUsd: '20.00' },
+            ],
         }),
     },
     { method: 'POST', pattern: '/bridge/transfers/:transferId/confirm', handler: () => ({ success: true }) },
@@ -1119,7 +1149,18 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
     {
         method: 'GET',
         pattern: '/points/invites',
-        handler: () => ({ invitees: [], summary: { totalInvited: 0, totalPointsEarned: 0 } }),
+        handler: () => ({
+            invitees: [],
+            summary: {
+                totalInvites: 0,
+                verifiedInvites: 0,
+                pendingInvites: 0,
+                totalDirectPoints: 0,
+                totalContributedPoints: 0,
+                multiplier: 1,
+                totalLifetimeEarnedUsd: 0,
+            },
+        }),
     },
     { method: 'GET', pattern: '/badge/catalog', handler: () => ({ badges: DEMO_BADGE_CATALOG }) },
 

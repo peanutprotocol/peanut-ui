@@ -81,23 +81,6 @@ describe('screen catalogue', () => {
         ])
     })
 
-    it('opens the Brazilian resident details drawers by test id', () => {
-        const clickTestIds = (id: string) => SCREENS.find((screen) => screen.id === id)?.clickTestIds
-        expect(clickTestIds('profile-brazil-bank-details')).toEqual(['bank-row-brl'])
-        expect(clickTestIds('profile-brazil-qr-details')).toEqual(['method-row-qr-pay'])
-    })
-
-    it('waits for the open drawer title, never the first dialog on the page', () => {
-        for (const [id, title] of [
-            ['profile-brazil-bank-details', 'closed-row-title'],
-            ['profile-brazil-qr-details', 'payment-method-details-title'],
-        ]) {
-            expect(SCREENS.find((screen) => screen.id === id)?.expectSelector).toBe(
-                `[role="dialog"][data-state="open"] [data-testid="${title}"]`
-            )
-        }
-    })
-
     it('derives every fixture capture from the fixture, including states without checkpoints', () => {
         const byId = new Map(SCREENS.map((screen) => [screen.id, screen]))
         for (const [id, fixture] of Object.entries(FIXTURES)) {

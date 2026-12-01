@@ -21,14 +21,18 @@ import { API_ERROR_CODES, ApiError } from './api-error'
 import { kycClientHeaders } from '@/utils/kyc-client-headers'
 import type { FeatureReverificationConflict } from '@/app/actions/types/kyc-reverification.types'
 import { featureReverificationConflict } from '@/utils/kyc-reverification'
-import type { AcceptedLegalDocument } from '@/services/consent'
 import type { paths } from '@/types/api.generated'
+import type { RailStatus, RainCardStatus } from '@/constants/api-enums.generated'
+import { parseRainCardFunding } from './rain-card-funding'
+import { parseRainCardOverview } from './rain-card-overview'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { pointerFragment } from '@/utils/json-shape'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 export interface RainCardApplicationStatus {
     hasApplication: boolean
-    railStatus?: string
+    railStatus?: RailStatus
     applicationStatus?: string
     rainUserId?: string
     /** Collateral proxy address. */
@@ -122,7 +126,7 @@ export interface RainCardSummary {
     last4: string
     expiryMonth: number
     expiryYear: number
-    status: string
+    status: RainCardStatus
     network: string
     issuedAt: string
     /** Whether the user has granted the one-time session-key permission
@@ -160,6 +164,11 @@ export interface RainCardOverview {
      */
     balanceUnavailable?: boolean
     cards: RainCardSummary[]
+    /**
+     * The /card state the API decides (peanut-api-ts `rain/card-state.ts`). Read it through
+     * `servedCardState`. Optional only while an API before peanut-api-ts#2238 can answer.
+     */
+    cardState?: paths['/rain/cards']['get']['responses'][200]['content']['application/json']['cardState']
 }
 
 /**
@@ -676,7 +685,13 @@ export class RainVerificationReverificationError extends Error {
 export const rainApi = {
     /** Authoritative card-section state: status + balance + cards. */
     getOverview: async (): Promise<RainCardOverview> => {
-        return rainRequest<RainCardOverview>({ method: 'GET', path: '/rain/cards' })
+        // a failed read: the card screens show their load error, the balance keeps the card out of the sum
+        const overview = parseRainCardOverview(await rainRequest<unknown>({ method: 'GET', path: '/rain/cards' }))
+        if (!overview.ok) {
+            reportApiContractError('/rain/cards', 'GET', pointerFragment(overview.pointer), 200)
+            throw new Error('The card overview has the wrong shape.')
+        }
+        return overview.value
     },
 
     resumeVerification: async (
@@ -721,7 +736,15 @@ export const rainApi = {
      * proxy on the configured chain.
      */
     getCardFunding: async (): Promise<RainCardFunding> => {
-        return rainRequest<RainCardFunding>({ method: 'GET', path: '/rain/cards/funding', noStore: true })
+        // a failed read: the funding state stays unknown, and an unknown state signs nothing
+        const funding = parseRainCardFunding(
+            await rainRequest<unknown>({ method: 'GET', path: '/rain/cards/funding', noStore: true })
+        )
+        if (!funding.ok) {
+            reportApiContractError('/rain/cards/funding', 'GET', pointerFragment(funding.pointer), 200)
+            throw new Error('The card funding state has the wrong shape.')
+        }
+        return funding.value
     },
 
     /**
@@ -958,10 +981,6 @@ export const rainApi = {
         opts: {
             termsAccepted?: boolean
             confirmedResidenceCountry?: string
-            /** Consent-ledger echo: the legal documents the agreement screen
-             *  actually displayed (slug + version + hash), so the backend
-             *  records what the user was shown. Only sent with acceptance. */
-            acceptedDocuments?: AcceptedLegalDocument[]
             /** Legacy re-issue only: the card permission signed right before the
              *  application, for a user whose collateral contracts already exist. */
             serializedApproval?: string
@@ -970,9 +989,6 @@ export const rainApi = {
         const body: Record<string, unknown> = { termsAccepted: opts.termsAccepted === true }
         if (opts.confirmedResidenceCountry) body.confirmedResidenceCountry = opts.confirmedResidenceCountry
         if (opts.serializedApproval) body.serializedApproval = opts.serializedApproval
-        if (opts.termsAccepted === true && opts.acceptedDocuments?.length) {
-            body.acceptedDocuments = opts.acceptedDocuments
-        }
         try {
             return await rainRequest<ApplyForCardResponse>(
                 {

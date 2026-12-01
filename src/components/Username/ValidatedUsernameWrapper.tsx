@@ -25,10 +25,12 @@
 
 import { useState, useEffect, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { verifyPeanutUsername } from '@/lib/validation/recipient'
+import { lookUpPeanutUsername, type UsernameLookup } from '@/lib/validation/recipient'
 import type { ValidationErrorViewProps } from '@/components/Payment/Views/Error.validation.view'
 import ValidationErrorView from '@/components/Payment/Views/Error.validation.view'
 import Loading from '@/components/Global/Loading'
+import CenteredStatusCard from '@/components/Global/EmptyStates/CenteredStatusCard'
+import { Button } from '@/components/0_Bruddle/Button'
 
 interface ValidatedUsernameWrapperProps {
     username: string
@@ -44,41 +46,25 @@ export function ValidatedUsernameWrapper({
     loadingClassName = 'flex min-h-inherit w-full items-center justify-center',
 }: ValidatedUsernameWrapperProps) {
     const t = useTranslations('payment')
-    const [isInvalid, setIsInvalid] = useState(false)
-    const [isValidating, setIsValidating] = useState(false)
-    const [isValidated, setIsValidated] = useState(false)
+    const tCommon = useTranslations('common')
+    const [lookup, setLookup] = useState<UsernameLookup | null>(null)
+    // a new attempt after a failed lookup; the effect re-runs on it
+    const [attempt, setAttempt] = useState(0)
 
     // validate username before showing children
     useEffect(() => {
         let isMounted = true
-
-        const validateUsername = async () => {
-            setIsValidating(true)
-            setIsInvalid(false)
-
-            const isValid = await verifyPeanutUsername(username)
-
-            if (!isMounted) return
-
-            if (!isValid) {
-                setIsInvalid(true)
-                setIsValidated(false)
-            } else {
-                setIsValidated(true)
-            }
-
-            setIsValidating(false)
-        }
-
-        validateUsername()
-
+        setLookup(null)
+        void lookUpPeanutUsername(username).then((result) => {
+            if (isMounted) setLookup(result)
+        })
         return () => {
             isMounted = false
         }
-    }, [username])
+    }, [username, attempt])
 
     // show loading while validating
-    if (isValidating) {
+    if (lookup === null) {
         return (
             <div className={loadingClassName}>
                 <Loading variant="mascot" />
@@ -86,10 +72,29 @@ export function ValidatedUsernameWrapper({
         )
     }
 
+    // a failed lookup says nothing about the user: offer a retry, never "we don't know them"
+    if (lookup === 'failed') {
+        return (
+            <div className="mx-auto space-y-8 h-full w-full self-center md:w-6/12">
+                <CenteredStatusCard title={t('errorPage.title')}>
+                    <Button
+                        variant="primary"
+                        shadowSize="4"
+                        size="small"
+                        onClick={() => setAttempt((count) => count + 1)}
+                        data-testid="username-lookup-retry"
+                    >
+                        {tCommon('tryAgain')}
+                    </Button>
+                </CenteredStatusCard>
+            </div>
+        )
+    }
+
     // show error if validation failed. the strings are translated at render,
     // not stored at validation time: IntlCore swaps the locale catalog in
     // asynchronously, so a stored translation could stay English on cold loads.
-    if (isInvalid) {
+    if (lookup === 'unknown') {
         return (
             <div className="mx-auto space-y-8 h-full w-full self-center md:w-6/12">
                 <ValidationErrorView
@@ -102,15 +107,6 @@ export function ValidatedUsernameWrapper({
                     supportMessageTemplate={t('validation.unknownUser.supportTemplate')}
                     {...errorProps}
                 />
-            </div>
-        )
-    }
-
-    // show children only after successful validation
-    if (!isValidated) {
-        return (
-            <div className={loadingClassName}>
-                <Loading variant="mascot" />
             </div>
         )
     }

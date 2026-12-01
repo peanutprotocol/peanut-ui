@@ -55,6 +55,10 @@ jest.mock('@/features/paperwork-verification/KycFeatureActivationGate', () => ({
 jest.mock('@/features/pix/components/PixAccountOpening', () => ({
     PixAccountOpening: () => <div>account opening</div>,
 }))
+// its states by where the ID check stands: PixVerifyScreen.test.tsx
+jest.mock('@/features/pix/components/PixVerifyScreen', () => ({
+    PixVerifyScreen: () => <div>pix verify screen</div>,
+}))
 
 import { PixSetup } from '../components/PixSetup'
 
@@ -73,8 +77,8 @@ describe('PixSetup', () => {
 
     it('sends a user whose identity is not verified to the identity check first', () => {
         renderSetup(route({ action: 'verify' }))
-        fireEvent.click(screen.getByRole('button', { name: en.pix.setup.verifyCta }))
-        expect(mockPush).toHaveBeenCalledWith('/verify')
+        expect(screen.getByText('pix verify screen')).toBeInTheDocument()
+        expect(mockPush).not.toHaveBeenCalled()
     })
 
     // TASK-24947: Avenia relies on our verification, so its account opens with no tap and no terms

@@ -349,6 +349,10 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
                         {isVerificationDeposit ? (
                             // the money went back to the sender: design.md "Returned", grey neutral
                             <Badge status="neutral" customText={t('returnedStatus')} />
+                        ) : showStatusChip && status && transaction.extraDataForDrawer?.awaitingTransfer ? (
+                            // a one-time bank deposit whose money has not arrived: the receipt's words, so the
+                            // feed does not read as a deposit already on its way (ui#4360)
+                            <Badge status={status} customText={t('notReceivedStatus')} />
                         ) : (
                             showStatusChip && status && <Badge type="icon" status={status} />
                         )}

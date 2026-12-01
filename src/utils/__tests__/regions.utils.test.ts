@@ -3,8 +3,6 @@ import {
     deriveRegionAccess,
     getBankRegionIntent,
     getRegionIntent,
-    isVerifiedForCountry,
-    pendingBankRailRegionPaths,
     providerForRegionIntent,
     regionIntentForResidence,
 } from '../regions.utils'
@@ -65,60 +63,6 @@ describe('providerForRegionIntent', () => {
     })
 })
 
-describe('pendingBankRailRegionPaths', () => {
-    const rail = (overrides: Partial<RailCapability>): RailCapability => ({
-        id: 'bridge.ach_us',
-        provider: 'bridge',
-        method: 'ACH_US',
-        channel: 'bank',
-        country: 'US',
-        currency: 'USD',
-        status: 'enabled',
-        ...overrides,
-    })
-
-    it('badges only the region whose bank rail is mid-flight', () => {
-        // the regression: a pending AR rail used to badge Europe + North America too
-        const paths = pendingBankRailRegionPaths([
-            rail({ id: 'manteca.bank_transfer_ar', provider: 'manteca', country: 'AR', status: 'pending' }),
-            rail({ id: 'bridge.ach_us', country: 'US', status: 'enabled' }),
-        ])
-        expect(paths).toEqual(new Set(['latam']))
-    })
-
-    it('maps each bank-rail jurisdiction to its region path', () => {
-        const paths = pendingBankRailRegionPaths([
-            rail({ id: 'bridge.sepa_eu', country: 'EU', status: 'requires-info' }),
-            rail({ id: 'bridge.faster_payments_gb', country: 'GB', status: 'pending' }),
-            rail({ id: 'bridge.spei_mx', country: 'MX', status: 'pending' }),
-            rail({ id: 'manteca.pix_br', provider: 'manteca', country: 'BR', status: 'requires-info' }),
-        ])
-        expect(paths).toEqual(new Set(['europe', 'north-america', 'latam']))
-    })
-
-    it('ignores non-bank channels and settled rails', () => {
-        const paths = pendingBankRailRegionPaths([
-            rail({
-                id: 'rain.card_rain',
-                provider: 'rain',
-                method: 'CARD_RAIN',
-                channel: 'card',
-                country: 'GLOBAL',
-                status: 'pending',
-            }),
-            rail({
-                id: 'manteca.mercadopago_qr_ar',
-                provider: 'manteca',
-                channel: 'qr-only',
-                country: 'AR',
-                status: 'pending',
-            }),
-            rail({ id: 'bridge.ach_us', country: 'US', status: 'blocked' }),
-        ])
-        expect(paths.size).toBe(0)
-    })
-})
-
 describe('regionIntentForResidence', () => {
     it('routes LATAM residences to Manteca and everything Bridge-served to the Bridge levels', () => {
         expect(regionIntentForResidence('BR', RESIDENCE_RESTRICTION_SETS)).toBe('LATAM')
@@ -138,54 +82,6 @@ describe('regionIntentForResidence', () => {
     it('routes a Bridge banking exclusion to the provider-less level', () => {
         expect(regionIntentForResidence('JP', RESIDENCE_RESTRICTION_SETS)).toBe('ROW')
         expect(regionIntentForResidence('dz', RESIDENCE_RESTRICTION_SETS)).toBe('ROW')
-    })
-})
-
-/**
- * QA 2026-09-24 (QA-12): a verified user who is not Brazilian holds the Pix
- * rail at pool tier — `pay` on, `deposit` and `withdraw` waiting on a full
- * account. Reading `deposit` for every flow told them Pix was closed while
- * they could pay any Pix key.
- */
-describe('isVerifiedForCountry reads the operation the flow runs', () => {
-    const pixRail = (operations: RailCapability['operations']): RailCapability => ({
-        id: 'manteca.pix_br',
-        provider: 'manteca',
-        method: 'PIX_BR',
-        channel: 'bank',
-        country: 'BR',
-        currency: 'BRL',
-        status: 'enabled',
-        operations,
-    })
-    const poolTier = [pixRail({ pay: 'enabled', deposit: 'requires-info', withdraw: 'requires-info' })]
-    const fullTier = [pixRail({ pay: 'enabled', deposit: 'enabled', withdraw: 'enabled' })]
-
-    it('pool tier: paying a Pix key is open, adding and own-account withdraw are not', () => {
-        expect(isVerifiedForCountry(poolTier, 'BR', 'pay')).toBe(true)
-        expect(isVerifiedForCountry(poolTier, 'BR', 'deposit')).toBe(false)
-        expect(isVerifiedForCountry(poolTier, 'BR', 'withdraw')).toBe(false)
-    })
-
-    it('full tier: every operation is open', () => {
-        for (const op of ['pay', 'deposit', 'withdraw'] as const) {
-            expect(isVerifiedForCountry(fullTier, 'br', op)).toBe(true)
-        }
-    })
-
-    it('a rail with no per-operation split answers every operation with its status', () => {
-        const arRail: RailCapability = {
-            ...pixRail(undefined),
-            id: 'manteca.bank_transfer_ar',
-            country: 'AR',
-            currency: 'ARS',
-        }
-        expect(isVerifiedForCountry([arRail], 'AR', 'withdraw')).toBe(true)
-        expect(isVerifiedForCountry([{ ...arRail, status: 'pending' }], 'AR', 'withdraw')).toBe(false)
-    })
-
-    it("another country's rail never answers for this one", () => {
-        expect(isVerifiedForCountry(fullTier, 'AR', 'withdraw')).toBe(false)
     })
 })
 

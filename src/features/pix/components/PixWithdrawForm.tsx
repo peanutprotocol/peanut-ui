@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type ComponentProps, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { PIX } from '@/assets/payment-apps'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -21,6 +21,7 @@ import type { ProviderId } from '@/types/provider.types'
 import { formatBankAmount } from '@/utils/currency'
 import { pixKeyOwnerDetails } from '@/utils/pix.utils'
 import { formatPixKey } from '@/utils/pix-key-format.utils'
+import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 
 /** How the form's amount field starts: the amount already typed, in the denomination it was typed in. */
 export interface PixWithdrawAmountSeed {
@@ -57,6 +58,7 @@ export function PixWithdrawForm({
     isSubmitting,
     canConfirm,
     onConfirm,
+    addMoneyActions,
 }: {
     title: string
     onBack: () => void
@@ -101,6 +103,8 @@ export function PixWithdrawForm({
     isSubmitting: boolean
     canConfirm: boolean
     onConfirm: () => void
+    /** A short balance adds the gap here (TASK-25467): "Add $X" and "Withdraw $<balance>" in place of Confirm. */
+    addMoneyActions?: Omit<ComponentProps<typeof WithdrawAddMoneyActions>, 'children'>
 }) {
     const t = useTranslations('pix.withdraw')
     const tCommon = useTranslations('common')
@@ -138,6 +142,18 @@ export function PixWithdrawForm({
           display && Number(display.fixedFeeBrl) > 0
           ? formatBankAmount(display.fixedFeeBrl, 'BRL')
           : null
+
+    const confirm = (
+        <Button
+            variant="primary"
+            className="w-full"
+            loading={isSubmitting}
+            disabled={!canConfirm || isSubmitting}
+            onClick={onConfirm}
+        >
+            {tCommon('confirm')}
+        </Button>
+    )
 
     return (
         <PageStack>
@@ -194,15 +210,11 @@ export function PixWithdrawForm({
                     providerId={providerId}
                 />
 
-                <Button
-                    variant="primary"
-                    className="w-full"
-                    loading={isSubmitting}
-                    disabled={!canConfirm || isSubmitting}
-                    onClick={onConfirm}
-                >
-                    {tCommon('confirm')}
-                </Button>
+                {addMoneyActions ? (
+                    <WithdrawAddMoneyActions {...addMoneyActions}>{confirm}</WithdrawAddMoneyActions>
+                ) : (
+                    confirm
+                )}
             </PageStack.Center>
         </PageStack>
     )
