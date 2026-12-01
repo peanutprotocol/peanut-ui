@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { useModalsContextOptional } from '@/context/ModalsContext'
@@ -9,6 +10,7 @@ import { ReplacementDocumentAction } from '@/features/paperwork-verification/Rep
 import { VerifyFooter, VerifyHeroLayout } from '@/features/paperwork-verification/components/VerifyLayout'
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { isLocalResidenceRefusal } from '@/features/kyc-features/report'
+import { noteRailUnavailableShown } from '@/features/stuck-detector/signalStore'
 
 export function CurrencyRefusalScreen({
     currency,
@@ -28,6 +30,8 @@ export function CurrencyRefusalScreen({
     const t = useTranslations('common')
     const controls = useKycControl('feature-status', 'kyc_status')
     const modals = useModalsContextOptional()
+    // the Peanut helper's checkpoint records that a bank rail was refused (S3)
+    useEffect(() => noteRailUnavailableShown(), [])
     const reasonKey = reasonCodeKey(reason)
     const titleKey = refusalTitleKey(reason)
     // A local refusal for the residence names the residence under a currency title: the Pix line

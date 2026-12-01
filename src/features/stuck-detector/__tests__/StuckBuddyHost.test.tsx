@@ -11,8 +11,10 @@ import {
     evaluateIdleTick,
     getStuckRuntimeSnapshot,
     noteLocalVerifyFieldError,
+    noteRailUnavailableShown,
     resetStuckRuntimeForTests,
     setDepositDetailsStepActive,
+    setPasskeyStepState,
 } from '../signalStore'
 import { noteStuckAnalyticsEvent } from '../signalTap'
 
@@ -61,9 +63,21 @@ jest.mock('framer-motion', () => {
     }
 })
 
+let mockFlagsLoaded = true
+let mockFlagListener: (() => void) | null = null
+
 jest.mock('posthog-js', () => ({
     __esModule: true,
     default: {
+        get featureFlags() {
+            return { hasLoadedFlags: mockFlagsLoaded }
+        },
+        onFeatureFlags: jest.fn((listener: () => void) => {
+            mockFlagListener = listener
+            return () => {
+                mockFlagListener = null
+            }
+        }),
         capture: jest.fn(),
         has_opted_out_capturing: jest.fn(() => mockOptedOut),
         get_session_replay_url: jest.fn(() => 'https://eu.posthog.com/replay/test'),
@@ -135,6 +149,8 @@ describe('StuckBuddyHost invariants', () => {
         mockOptedOut = false
         mockReducedMotion = true
         mockBalance = BigInt(0)
+        mockFlagsLoaded = true
+        mockFlagListener = null
     })
 
     it('logs control-arm stuck_buddy_eligible and checkpoint without rendering UI or writing localStorage when flag is off', () => {
@@ -321,5 +337,136 @@ describe('StuckBuddyHost invariants', () => {
         })
         expect(getStuckRuntimeSnapshot().activeIdleMs).toBeLessThan(60_000)
         expect(screen.getByTestId('peanut-buddy-whimsy')).toBeTruthy()
+    })
+
+    describe('checkpoint rows (model-design-2026-12 C1-C7, S1-S3)', () => {
+        const checkpoints = () =>
+            (posthog.capture as jest.Mock).mock.calls
+                .filter(([event]) => event === ANALYTICS_EVENTS.STUCK_SIGNAL_CHECKPOINT)
+                .map(([, props]) => props as Record<string, unknown>)
+        const eligibleEvents = () =>
+            (posthog.capture as jest.Mock).mock.calls.filter(
+                ([event]) => event === ANALYTICS_EVENTS.STUCK_BUDDY_ELIGIBLE
+            )
+
+        it('logs no eligibility before the flags load, then logs it once they do (P7)', () => {
+            mockFlagsLoaded = false
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(eligibleEvents()).toHaveLength(0)
+            expect(getStuckRuntimeSnapshot().sessionNudgeShown).toBe(false)
+            expect(checkpoints()[0]).toEqual(expect.objectContaining({ flags_loaded: false, arm: 'control' }))
+
+            act(() => {
+                mockFlagListener?.()
+            })
+            expect(eligibleEvents()).toHaveLength(1)
+            expect(getStuckRuntimeSnapshot().sessionNudgeShown).toBe(true)
+        })
+
+        it('2 passkey cancels give 2 signal rows and 1 eligible row, all with the same fields', () => {
+            mockPathname = '/setup'
+            renderHost()
+            act(() => {
+                setPasskeyStepState('ready')
+            })
+            act(() => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.SIGNUP_PASSKEY_FAILED)
+            })
+            act(() => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.SIGNUP_PASSKEY_FAILED)
+            })
+
+            const signalRows = checkpoints().filter((row) => row.trigger === 'signal')
+            const eligibleRows = checkpoints().filter((row) => row.trigger === 'eligible')
+            expect(signalRows).toHaveLength(2)
+            expect(eligibleRows).toHaveLength(1)
+            expect(signalRows.map((row) => row.trigger_signal)).toEqual(['passkey_cancel', 'passkey_cancel'])
+            expect(signalRows[1]).toEqual(
+                expect.objectContaining({
+                    passkey_cancel_count: 2,
+                    rule_match: 'passkey_repeat_cancel',
+                    step: 'passkey',
+                })
+            )
+            // the eligible row holds the state at the match, before the session cap is spent
+            expect(eligibleRows[0]).toEqual(
+                expect.objectContaining({ rule_match: 'passkey_repeat_cancel', suppressed_by: null, arm: 'control' })
+            )
+            const keys = Object.keys(checkpoints()[0]).sort()
+            for (const row of [...signalRows, ...eligibleRows]) expect(Object.keys(row).sort()).toEqual(keys)
+        })
+
+        it('keys time rows by step and visit: bank details get their own 0 s row, and a return is visit 2 (P8)', () => {
+            mockPathname = '/add-money/germany/bank'
+            renderHost()
+            act(() => {
+                setDepositDetailsStepActive(true)
+            })
+            act(() => {
+                setDepositDetailsStepActive(false)
+            })
+            act(() => {
+                setDepositDetailsStepActive(true)
+            })
+            const rows = checkpoints().filter((row) => row.trigger === 'time' && row.checkpoint_s === 0)
+            expect(rows.map((row) => [row.step, row.visit_ordinal])).toEqual([
+                ['screen', 1],
+                ['deposit_details', 1],
+                ['screen', 2],
+                ['deposit_details', 2],
+            ])
+        })
+
+        it('treatment spends the session cap at eligibility, as control does, and keeps its buddy on screen (P8)', () => {
+            mockFlagEnabled = true
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(eligibleEvents()).toHaveLength(1)
+            expect(getStuckRuntimeSnapshot().sessionNudgeShown).toBe(true)
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+            expect(checkpoints().find((row) => row.trigger === 'eligible')).toEqual(
+                expect.objectContaining({ arm: 'treatment', helper_shown_before: false })
+            )
+        })
+
+        it('copy taps, key presses, the gate and a refused rail move their fields (S1-S3, C6)', () => {
+            mockPathname = '/add-money/germany/bank'
+            renderHost()
+            act(() => {
+                setDepositDetailsStepActive(true)
+            })
+            const copy = document.createElement('button')
+            copy.setAttribute('data-copy-control', 'true')
+            // the real copy button stops propagation; the capture listener still sees the tap
+            copy.addEventListener('click', (event) => event.stopPropagation())
+            document.body.appendChild(copy)
+            act(() => {
+                copy.click()
+                copy.click()
+                window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_GATE_BLOCKED)
+                noteRailUnavailableShown()
+            })
+            act(() => {
+                evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 15_000)
+            })
+            const row = checkpoints().find((r) => r.trigger === 'time' && r.checkpoint_s === 15)
+            expect(row).toEqual(
+                expect.objectContaining({
+                    step: 'deposit_details',
+                    details_copy_count: 2,
+                    interaction_count: 3,
+                    gate_blocked_seen: true,
+                    rail_unavailable_shown: true,
+                    balance_bucket: '0',
+                })
+            )
+            copy.remove()
+        })
     })
 })

@@ -19,6 +19,7 @@ import { useWallet } from '@/hooks/wallet/useWallet'
 import { getPlatform } from '@/utils/capacitor'
 import { useAnyAppOverlayOpen } from '@/utils/overlay-visibility'
 import { redactSupportText } from '@/utils/support-context'
+import { buildCheckpointPayload } from '../buildCheckpointPayload'
 import { decideStuckIntervention } from '../decideIntervention'
 import { readStuckMemory, recordSurfaceActionCooldown, recordSurfaceDismissal } from '../memory'
 import {
@@ -32,16 +33,27 @@ import {
     clearActiveImpression,
     evaluateIdleTick,
     getStuckRuntimeSnapshot,
+    markHelperLanded,
     markSeenDepositDetailsUnfundedInSession,
     markSessionNudgeShown,
     markSessionWhimsyShown,
+    noteDepositDetailsCopy,
     noteElementClick,
     noteUserActivity,
+    noteUserInteraction,
     setStuckDocumentVisible,
     setStuckRoute,
+    stuckStepOf,
     subscribeStuckRuntime,
 } from '../signalStore'
-import type { BugReportCategory, StuckSurface } from '../types'
+import type {
+    BugReportCategory,
+    StuckCheckpointSignal,
+    StuckCheckpointTrigger,
+    StuckDecisionInput,
+    StuckMemory,
+    StuckSurface,
+} from '../types'
 import { useKeyboardOpen } from '../useKeyboardOpen'
 import { ActiveIssueDrawer } from './ActiveIssueDrawer'
 import { AddMoneyHelpDrawer } from './AddMoneyHelpDrawer'
@@ -53,6 +65,14 @@ const MIN_UNFUNDED_EXIT_DWELL_MS = 10_000
 const CHECKPOINT_SECONDS = [0, 15, 30, 60] as const
 const IS_PROD_DOMAIN = BASE_URL === 'https://peanut.me'
 const DIRECT_SUPPORT_SURFACES = new Set<StuckSurface>(['verify_loop', 'setup_passkey'])
+const RELEASE = process.env.NEXT_PUBLIC_GIT_COMMIT_HASH || 'unknown'
+
+/** Only treatment writes the memory, so any record in it means the helper showed on this device before. */
+const memoryHasHistory = (memory: StuckMemory) =>
+    memory.lifetimeDismissCount > 0 || memory.globalQuietUntil > 0 || Object.keys(memory.dismissedUntil).length > 0
+
+const posthogFlagsLoaded = () =>
+    Boolean((posthog as unknown as { featureFlags?: { hasLoadedFlags?: boolean } }).featureFlags?.hasLoadedFlags)
 
 interface StuckBuddyCoreProps {
     variant: 'app' | 'setup'
@@ -104,6 +124,13 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
     const journey = useMemo(() => journeyForPath(effectiveRoute), [effectiveRoute])
     // nonProdBypass: staging/preview/local run the buddy at 100% for QA; production (peanut.me) strictly obeys PostHog (default false).
     const uiEnabled = Boolean(demoSurface) || isFlagEnabled('stuck-buddy-interventions', { nonProdBypass: true })
+    const arm = uiEnabled ? 'treatment' : 'control'
+    // Flags read false until PostHog answers: until then a session is neither arm, so nothing is logged as eligible.
+    const [flagsLoaded, setFlagsLoaded] = useState(posthogFlagsLoaded)
+    useEffect(() => {
+        if (flagsLoaded || typeof posthog.onFeatureFlags !== 'function') return
+        return posthog.onFeatureFlags(() => setFlagsLoaded(true))
+    }, [flagsLoaded])
 
     // Run keyboard guard identically in BOTH control and treatment arms so holdout eligibility is apples-to-apples.
     const isKeyboardOpen = useKeyboardOpen(Boolean(surface || demoSurface))
@@ -150,22 +177,25 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
             const target = event.target as HTMLElement | null
             const ignored = Boolean(target?.closest?.('[data-stuck-ignore="true"]'))
             noteElementClick(event.target, event.clientX, event.clientY, ignored)
+            if (target?.closest?.('[data-copy-control="true"]')) noteDepositDetailsCopy()
         }
         const onActivity = () => noteUserActivity()
+        const onKey = () => noteUserInteraction()
 
         document.addEventListener('visibilitychange', onVisibility)
         // `scroll` does not bubble, so capture phase is required to catch `#scrollable-content` scrolling.
         document.addEventListener('scroll', onActivity, { capture: true, passive: true })
-        window.addEventListener('click', onClick, { passive: true })
-        window.addEventListener('keydown', onActivity, { passive: true })
+        // Capture phase: copy buttons stop propagation, and their taps still count.
+        window.addEventListener('click', onClick, { capture: true, passive: true })
+        window.addEventListener('keydown', onKey, { passive: true })
         window.addEventListener('input', onActivity, { passive: true })
         window.addEventListener('touchmove', onActivity, { passive: true })
 
         return () => {
             document.removeEventListener('visibilitychange', onVisibility)
             document.removeEventListener('scroll', onActivity, { capture: true })
-            window.removeEventListener('click', onClick)
-            window.removeEventListener('keydown', onActivity)
+            window.removeEventListener('click', onClick, { capture: true })
+            window.removeEventListener('keydown', onKey)
             window.removeEventListener('input', onActivity)
             window.removeEventListener('touchmove', onActivity)
         }
@@ -182,94 +212,139 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
         return () => window.clearInterval(interval)
     }, [effectiveRoute, surface, demoSurface])
 
-    // Leak-free browser-feature checkpoint logging (entry, 15s, 30s, 60s of active visible dwell)
-    // so any future mid-session model trains strictly on real browser-observable features.
-    const loggedCheckpointsRef = useRef<Set<string>>(new Set())
-    useEffect(() => {
-        if (isStuckExcludedPath(effectiveRoute) || !surface || analyticsOptedOut) return
-        const dwellSeconds = runtime.activeDwellMs / 1000
-        for (const cp of CHECKPOINT_SECONDS) {
-            if (dwellSeconds < cp) continue
-            const key = `${effectiveRoute}:${cp}`
-            if (loggedCheckpointsRef.current.has(key)) continue
-            loggedCheckpointsRef.current.add(key)
-            posthog.capture(ANALYTICS_EVENTS.STUCK_SIGNAL_CHECKPOINT, {
-                checkpoint_s: cp,
-                journey,
-                surface,
-                platform: getPlatform(),
-                logged_in: Boolean(userId),
-                is_deposit_details_step: runtime.isDepositDetailsStep,
-                active_dwell_ms: Math.round(runtime.activeDwellMs),
-                active_idle_ms: Math.round(runtime.activeIdleMs),
-                has_app_error: runtime.flags.appError,
-                has_money_failed: runtime.flags.moneyFailed,
-                has_kyc_blocked: runtime.flags.kycBlocked,
-                has_rage_taps: runtime.flags.rageTaps,
-                local_verify_attempts: runtime.localVerifyAttempts,
-                passkey_cancel_count: runtime.passkeyCancelCount,
-                corridor_switch_count: runtime.corridorSwitchCount,
-                error_retry_count: runtime.errorRetryCount,
-            })
-        }
-    }, [effectiveRoute, surface, journey, analyticsOptedOut, userId, runtime])
-
     const activeImpressionMatchesCurrentRoute =
         runtime.activeImpressionKey !== null && runtime.activeImpressionKey.startsWith(`${effectiveRoute}:`)
     const activeImpressionIsWhimsy = runtime.activeImpressionKey === `${effectiveRoute}:home_wave`
 
+    // The state as both arms see it. The real decision below adds what only treatment has; the checkpoint
+    // reads this one, so its rule fields are the same in both arms.
+    const policyInput = useMemo(
+        (): StuckDecisionInput => ({
+            surface,
+            uiEnabled,
+            isProdDomain: IS_PROD_DOMAIN,
+            dismissedThisVisit: false,
+            isDepositDetailsStep: runtime.isDepositDetailsStep,
+            activeDwellMs: runtime.activeDwellMs,
+            activeDwellSincePasskeyCancelMs: runtime.activeDwellSincePasskeyCancelMs,
+            activeIdleMs: runtime.activeIdleMs,
+            flags: runtime.flags,
+            hadSessionFriction: runtime.hadSessionFriction,
+            seenDepositDetailsUnfundedInSession: runtime.seenDepositDetailsUnfundedInSession,
+            memory,
+            nowMs,
+            sessionNudgeShown: runtime.sessionNudgeShown,
+            sessionWhimsyShown: runtime.sessionWhimsyShown,
+            hasOverlayOpen: anyOverlayOpen,
+            isKeyboardOpen,
+            isFlowBusy: runtime.isFlowBusy,
+            passkeyStepState: runtime.passkeyStepState,
+            localVerifyAttempts: runtime.localVerifyAttempts,
+            passkeyCancelCount: runtime.passkeyCancelCount,
+            corridorSwitchCount: runtime.corridorSwitchCount,
+            errorRetryCount: runtime.errorRetryCount,
+            balanceUsd,
+            hasSpent,
+            demoSurface,
+            whimsyLatched: false,
+        }),
+        [surface, uiEnabled, runtime, memory, nowMs, anyOverlayOpen, isKeyboardOpen, balanceUsd, hasSpent, demoSurface]
+    )
+
     const decision = useMemo(
         () =>
             decideStuckIntervention({
-                surface,
-                uiEnabled,
-                isProdDomain: IS_PROD_DOMAIN,
+                ...policyInput,
                 dismissedThisVisit,
-                isDepositDetailsStep: runtime.isDepositDetailsStep,
-                activeDwellMs: runtime.activeDwellMs,
-                activeDwellSincePasskeyCancelMs: runtime.activeDwellSincePasskeyCancelMs,
-                activeIdleMs: runtime.activeIdleMs,
-                flags: runtime.flags,
-                hadSessionFriction: runtime.hadSessionFriction,
-                seenDepositDetailsUnfundedInSession: runtime.seenDepositDetailsUnfundedInSession,
-                memory,
-                nowMs,
                 // Once an impression lands, keep THAT buddy mounted for this visit, while blocking any second buddy on later routes.
                 sessionNudgeShown:
                     runtime.sessionNudgeShown && !(activeImpressionMatchesCurrentRoute && !activeImpressionIsWhimsy),
                 sessionWhimsyShown: runtime.sessionWhimsyShown && !activeImpressionIsWhimsy,
                 hasOverlayOpen: anyOverlayOpen || drawerSurface !== null,
-                isKeyboardOpen,
-                isFlowBusy: runtime.isFlowBusy,
-                passkeyStepState: runtime.passkeyStepState,
-                localVerifyAttempts: runtime.localVerifyAttempts,
-                passkeyCancelCount: runtime.passkeyCancelCount,
-                corridorSwitchCount: runtime.corridorSwitchCount,
-                errorRetryCount: runtime.errorRetryCount,
-                balanceUsd,
-                hasSpent,
-                demoSurface,
                 whimsyLatched: whimsyLatchedRoute === effectiveRoute,
             }),
         [
-            surface,
-            uiEnabled,
+            policyInput,
             dismissedThisVisit,
-            runtime,
-            memory,
-            nowMs,
+            runtime.sessionNudgeShown,
+            runtime.sessionWhimsyShown,
             activeImpressionMatchesCurrentRoute,
             activeImpressionIsWhimsy,
             anyOverlayOpen,
             drawerSurface,
-            isKeyboardOpen,
-            balanceUsd,
-            hasSpent,
-            demoSurface,
             whimsyLatchedRoute,
             effectiveRoute,
         ]
     )
+
+    // Browser-only checkpoint rows, the training set for a future model. One builder writes every row
+    // (mono engineering/analytics/activation/2026-11-28-realtime-stuck-detection/model-design-2026-12.md).
+    const checkpointContext = {
+        surface,
+        journey,
+        arm,
+        flagsLoaded,
+        helperShownBefore: runtime.helperShownInSession || memoryHasHistory(memory),
+        loggedIn: Boolean(userId),
+        runtime,
+        balanceUsd,
+        hasSpent,
+        policyInput,
+        skip: isStuckExcludedPath(effectiveRoute) || analyticsOptedOut,
+    } as const
+    const checkpointContextRef = useRef(checkpointContext)
+    checkpointContextRef.current = checkpointContext
+    const emitCheckpoint = useCallback(
+        (trigger: StuckCheckpointTrigger, checkpointS: number | null, triggerSignal: StuckCheckpointSignal | null) => {
+            const ctx = checkpointContextRef.current
+            if (ctx.skip || !ctx.surface) return
+            posthog.capture(
+                ANALYTICS_EVENTS.STUCK_SIGNAL_CHECKPOINT,
+                buildCheckpointPayload({
+                    trigger,
+                    checkpointS,
+                    triggerSignal,
+                    arm: ctx.arm,
+                    flagsLoaded: ctx.flagsLoaded,
+                    helperShownBefore: ctx.helperShownBefore,
+                    journey: ctx.journey,
+                    surface: ctx.surface,
+                    step: stuckStepOf(ctx.runtime),
+                    platform: getPlatform(),
+                    loggedIn: ctx.loggedIn,
+                    release: RELEASE,
+                    runtime: ctx.runtime,
+                    balanceUsd: ctx.balanceUsd,
+                    hasSpent: ctx.hasSpent,
+                    decisionInput: ctx.policyInput,
+                })
+            )
+        },
+        []
+    )
+
+    // Time rows at 0, 15, 30 and 60 s of visible dwell, once per step visit: the amount step and the bank
+    // details on one route are two steps, and a second visit to a step gets its own rows.
+    const loggedCheckpointsRef = useRef<Set<string>>(new Set())
+    useEffect(() => {
+        if (!surface || !runtime.stepKey) return
+        const dwellSeconds = runtime.activeDwellMs / 1000
+        for (const cp of CHECKPOINT_SECONDS) {
+            if (dwellSeconds < cp) continue
+            const key = `${runtime.stepKey}#${runtime.visitOrdinal}:${cp}`
+            if (loggedCheckpointsRef.current.has(key)) continue
+            loggedCheckpointsRef.current.add(key)
+            emitCheckpoint('time', cp, null)
+        }
+    }, [surface, runtime.stepKey, runtime.visitOrdinal, runtime.activeDwellMs, emitCheckpoint])
+
+    // Signal rows: three of the six rules fire on an event, so a row holds the state at that moment.
+    const loggedSignalSeqRef = useRef(runtime.signalSeq)
+    useEffect(() => {
+        if (runtime.signalSeq === loggedSignalSeqRef.current) return
+        loggedSignalSeqRef.current = runtime.signalSeq
+        if (runtime.lastSignal) emitCheckpoint('signal', null, runtime.lastSignal)
+    }, [runtime.signalSeq, runtime.lastSignal, emitCheckpoint])
 
     // Latch `home_wave` once it begins entering on this route so a minor touch/scroll does not unmount
     // Peanut mid-walk or mid-wave; release immediately if any hard safety guard interrupts.
@@ -284,10 +359,11 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
         }
     }, [hardGuardActive, decision, whimsyLatchedRoute, effectiveRoute])
 
-    // Holdout comparability: log `stuck_buddy_eligible` identically in BOTH treatment and control arms,
-    // applying the same once-per-session virtual cap in control so neither arm double-counts a session.
+    // Holdout comparability: both arms log `stuck_buddy_eligible` and spend the session cap at the same moment,
+    // the rule match, never later when the mascot lands. Nothing is logged before the flags load (P7).
     const eligibleLoggedRef = useRef<string | null>(null)
     useEffect(() => {
+        if (!flagsLoaded) return
         const eligibleMatch =
             decision.show && decision.eligible
                 ? { surface: decision.surface, mode: decision.mode, reason: decision.reason, arm: 'treatment' as const }
@@ -298,12 +374,17 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
         const key = `${effectiveRoute}:${eligibleMatch.surface}:${eligibleMatch.reason}:${eligibleMatch.arm}`
         if (eligibleLoggedRef.current === key) return
         eligibleLoggedRef.current = key
-        if (eligibleMatch.arm === 'control') {
-            if (eligibleMatch.mode === 'whimsy') {
-                markSessionWhimsyShown()
-            } else {
-                markSessionNudgeShown()
-            }
+        // The row describes the state at the match, before the cap below is spent.
+        emitCheckpoint('eligible', null, null)
+        // In treatment the key keeps this buddy mounted while it walks in; control has nothing on screen.
+        const impressionKey =
+            eligibleMatch.arm === 'treatment'
+                ? `${effectiveRoute}:${eligibleMatch.mode === 'whimsy' ? 'home_wave' : eligibleMatch.surface}`
+                : undefined
+        if (eligibleMatch.mode === 'whimsy') {
+            markSessionWhimsyShown(impressionKey)
+        } else {
+            markSessionNudgeShown(impressionKey)
         }
         posthog.capture(ANALYTICS_EVENTS.STUCK_BUDDY_ELIGIBLE, {
             surface: eligibleMatch.surface,
@@ -312,13 +393,14 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
             arm: eligibleMatch.arm,
             journey,
         })
-    }, [decision, effectiveRoute, journey])
+    }, [decision, effectiveRoute, journey, flagsLoaded, emitCheckpoint])
 
     const shownLoggedRef = useRef<string | null>(null)
     const whimsyLandedRef = useRef(false)
     const handleImpression = useCallback(() => {
         if (!decision.show) return
         if (!decision.isDemo) {
+            markHelperLanded()
             if (decision.mode === 'whimsy') {
                 whimsyLandedRef.current = true
                 markSessionWhimsyShown(`${effectiveRoute}:home_wave`)

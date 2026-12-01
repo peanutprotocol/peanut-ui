@@ -82,6 +82,7 @@ const CopyToClipboard = forwardRef<CopyToClipboardRef, Props>(
                     size={buttonSize}
                     className={className}
                     onClick={handleCopy}
+                    data-copy-control="true"
                     icon={copied ? 'check' : 'copy'}
                     variant="secondary"
                 >
@@ -112,6 +113,8 @@ const CopyToClipboard = forwardRef<CopyToClipboardRef, Props>(
                 type="button"
                 aria-label={t('copyField.copy')}
                 onClick={handleCopy}
+                // read by the Peanut helper's checkpoint (copy taps on transfer details)
+                data-copy-control="true"
                 className={twMerge(
                     'relative inline-flex cursor-pointer items-center justify-center transition-opacity duration-instant after:absolute after:-inset-4 hover:opacity-80 focus-visible:outline-[3px] focus-visible:outline-action-focus active:opacity-60',
                     className

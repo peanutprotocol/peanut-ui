@@ -129,3 +129,59 @@ export type StuckInterventionDecision =
           }
           suppressedBy: StuckSuppressionReason
       }
+
+/** The step inside a route that a checkpoint describes (fixed set: never a route parameter). */
+export type StuckStep = 'screen' | 'deposit_details' | 'passkey' | 'passkey_help'
+
+/** Signals that get a checkpoint row of their own: three of the six rules fire on one. */
+export type StuckCheckpointSignal = 'passkey_cancel' | 'money_failed' | 'verify_field_error'
+
+/** What wrote the row: a dwell mark (0, 15, 30, 60 s), a signal, or a rule match that passed every guard. */
+export type StuckCheckpointTrigger = 'time' | 'signal' | 'eligible'
+
+export type StuckBalanceBucket = 'unknown' | '0' | 'under_10' | '10_plus'
+
+/**
+ * One `stuck_signal_checkpoint` row: what the browser knew at that moment, the training set for a future
+ * model (mono engineering/analytics/activation/2026-11-28-realtime-stuck-detection/model-design-2026-12.md).
+ * Counters, flags, buckets and fixed labels only: no route parameter, no amount, no free text.
+ */
+export interface StuckCheckpointPayload {
+    trigger: StuckCheckpointTrigger
+    /** The dwell mark for `time` rows; null for the others. */
+    checkpoint_s: number | null
+    trigger_signal: StuckCheckpointSignal | null
+    arm: 'control' | 'treatment'
+    flags_loaded: boolean
+    helper_shown_before: boolean
+    rule_match: Exclude<StuckTriggerReason, 'demo_override'> | null
+    suppressed_by: StuckSuppressionReason | null
+    journey: StuckJourney
+    surface: StuckSurface
+    step: StuckStep
+    platform: string
+    logged_in: boolean
+    release: string
+    is_deposit_details_step: boolean
+    active_dwell_ms: number
+    active_idle_ms: number
+    dwell_since_passkey_cancel_ms: number
+    has_app_error: boolean
+    has_money_failed: boolean
+    has_kyc_blocked: boolean
+    has_rage_taps: boolean
+    local_verify_attempts: number
+    passkey_cancel_count: number
+    corridor_switch_count: number
+    error_retry_count: number
+    balance_bucket: StuckBalanceBucket
+    has_spent: boolean
+    had_session_friction: boolean
+    seen_deposit_details_unfunded: boolean
+    passkey_step_state: PasskeyStepState
+    visit_ordinal: number
+    interaction_count: number
+    details_copy_count: number
+    gate_blocked_seen: boolean
+    rail_unavailable_shown: boolean
+}
