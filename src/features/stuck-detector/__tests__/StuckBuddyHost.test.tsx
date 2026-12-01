@@ -94,12 +94,8 @@ jest.mock('@/hooks/useFeatureFlag', () => ({
     useFeatureFlags: () => (flag: string) => flag === 'stuck-buddy-interventions' && mockFlagEnabled,
 }))
 
-jest.mock('@/hooks/useResidenceRestrictions', () => ({
-    useResidenceRestrictions: () => ({ banking: false, card: false }),
-}))
-
-jest.mock('@/hooks/useIdentityVerification', () => ({
-    useIdentityVerification: () => ({ isRegionRestricted: false }),
+jest.mock('@/features/attention/AttentionProvider', () => ({
+    useAttentionOptional: () => ({ state: { onboarding: { firstPaymentRoute: 'qr', cardHeld: false } } }),
 }))
 
 jest.mock('@/hooks/wallet/useWallet', () => ({

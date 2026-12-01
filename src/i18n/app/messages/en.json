@@ -5544,6 +5544,7 @@
                 "description": "Pick the fastest way to make a first payment.",
                 "qrCta": "Pay by QR",
                 "cardCta": "Get the card",
+                "cardHeldCta": "Pay with the card",
                 "sendCta": "Send money",
                 "tertiarySupport": "Something blocking a payment? Contact support"
             },

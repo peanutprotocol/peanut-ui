@@ -2431,7 +2431,8 @@
             },
             "homeFunded": {
                 "title": "Pagá en segundos",
-                "description": "Elegí la forma más rápida de hacer el primer pago."
+                "description": "Elegí la forma más rápida de hacer el primer pago.",
+                "cardHeldCta": "Pagá con la tarjeta"
             }
         }
     },
