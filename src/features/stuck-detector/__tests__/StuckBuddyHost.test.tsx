@@ -5,6 +5,7 @@ import posthog from 'posthog-js'
 import * as Sentry from '@sentry/nextjs'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import enMessages from '@/i18n/app/messages/en.json'
+import { IGNORED_AUTO_HIDE_MS } from '../components/PeanutBuddy'
 import { StuckBuddyHost } from '../components/StuckBuddyHost'
 import { readStuckMemory } from '../memory'
 import {
@@ -176,6 +177,74 @@ describe('StuckBuddyHost invariants', () => {
         const mem = readStuckMemory('u-host-test')
         expect(mem.lifetimeDismissCount).toBe(1)
         expect(mem.dismissedUntil.verify_loop).toBeGreaterThan(Date.now())
+    })
+
+    it('an ignored prompt leaves after 30 s and silences only its own surface, with no dismissal counted', () => {
+        jest.useFakeTimers()
+        try {
+            mockFlagEnabled = true
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+
+            act(() => {
+                jest.advanceTimersByTime(IGNORED_AUTO_HIDE_MS - 1_000)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+
+            act(() => {
+                jest.advanceTimersByTime(1_000)
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+
+            const mem = readStuckMemory('u-host-test')
+            expect(mem.dismissedUntil.verify_loop).toBeGreaterThan(Date.now())
+            expect(mem.lifetimeDismissCount).toBe(0)
+            expect(mem.globalQuietUntil).toBe(0)
+            expect(posthog.capture).toHaveBeenCalledWith(
+                ANALYTICS_EVENTS.STUCK_BUDDY_IGNORED,
+                expect.objectContaining({ surface: 'verify_loop', reason: 'verify_field_loop' })
+            )
+            expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.STUCK_BUDDY_DISMISSED, expect.anything())
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('counts only visible time toward the 30 s: a prompt left behind for the bank app is not ignored', () => {
+        jest.useFakeTimers()
+        const setVisibility = (state: 'visible' | 'hidden') => {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+            document.dispatchEvent(new Event('visibilitychange'))
+        }
+        try {
+            mockFlagEnabled = true
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            act(() => {
+                jest.advanceTimersByTime(10_000)
+                setVisibility('hidden')
+                jest.advanceTimersByTime(120_000)
+            })
+            act(() => {
+                setVisibility('visible')
+                jest.advanceTimersByTime(19_000)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+            expect(readStuckMemory('u-host-test').dismissedUntil.verify_loop).toBeUndefined()
+
+            act(() => {
+                jest.advanceTimersByTime(1_000)
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+        } finally {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+            jest.useRealTimers()
+        }
     })
 
     it('catches non-bubbling scroll inside #scrollable-content so scrolling resets idle (N2a)', () => {
