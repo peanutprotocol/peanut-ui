@@ -389,7 +389,8 @@
             "about": "Acerca de Peanut",
             "updateAvailable": "Actualización disponible",
             "paymentMethods": "Métodos de pago",
-            "notifications": "Notificaciones"
+            "notifications": "Notificaciones",
+            "partners": "Quién maneja el dinero"
         },
         "logOut": "Cerrar sesión",
         "logOutAllDevices": "Cerrar sesión en todos los dispositivos",
@@ -1598,7 +1599,7 @@
         },
         "confirmingPayment": {
             "title": "Confirmando pago",
-            "description": "Todavía estamos confirmando tu pago. Puede tardar unos minutos y aparecerá en Actividad. Si no llega, contacta a soporte."
+            "description": "Todavía estamos confirmando tu pago. Búscalo en Actividad. Si no llega, contacta a soporte."
         },
         "requestAlreadyCovered": "Esta solicitud ya está cubierta. No queda nada por pagar."
     },
@@ -5507,7 +5508,7 @@
             "addMoney": "Ayuda con depósitos",
             "contactSupport": "Contactar soporte",
             "homeFunded": "Ver opciones rápidas",
-            "activeIssue": "Reportar error o chatear"
+            "activeIssue": "Reportar un problema"
         },
         "a11y": {
             "dismiss": "Cerrar ayuda",
@@ -5537,8 +5538,7 @@
                 "step1": "¿Datos rechazados? Copia el número de cuenta o IBAN completo.",
                 "step2": "¿Lo envió otra persona? Algunas transferencias tienen que salir de una cuenta propia.",
                 "step3": "¿Pasó el tiempo de llegada indicado? Comparte el comprobante con soporte.",
-                "primaryCta": "Copiar mensaje y contactar soporte",
-                "copyMessage": "Necesito ayuda con un depósito por transferencia bancaria en Peanut."
+                "primaryCta": "Contactar soporte"
             },
             "homeFunded": {
                 "title": "Paga en segundos",
@@ -5616,6 +5616,68 @@
             "idCheck": "Verificación en revisión",
             "body": "Está tardando más de lo normal.",
             "messageUs": "Contactar soporte"
+        }
+    },
+    "partners": {
+        "title": "Quién maneja el dinero",
+        "lead": "Peanut no reporta tus pagos a las autoridades fiscales. Responde los pedidos formales de las autoridades según lo exige la ley.",
+        "selfCustody": "Solo tu passkey puede mover el dinero de tu billetera.",
+        "partnersIntro": "Las transferencias bancarias, Pix, los pagos con QR y la tarjeta pasan por un socio. Cada socio procesa solo los pagos que pasan por él, y puede reportar esos pagos cuando la ley de su país lo exige. Los pagos entre usuarios de Peanut no pasan por ningún socio.",
+        "activeHeading": "Para esta cuenta",
+        "othersHeading": "Otros socios",
+        "allHeading": "Socios",
+        "helpLink": "Cómo trabaja Peanut con sus socios",
+        "accounts": {
+            "heading": "Cuentas",
+            "label": "Cuenta en {currency}",
+            "banks": "Bridge abre estas cuentas en los bancos indicados."
+        },
+        "row": {
+            "mantecaAr": {
+                "title": "QR y pesos en Argentina",
+                "body": "Manteca, registrado ante la CNV.",
+                "detail": "Manteca procesa solo tus pagos con QR y tus depósitos y retiros en pesos en Argentina. Está registrado ante la CNV y puede reportar esos pagos a la UIF, ARCA y el BCRA cuando la ley lo exige."
+            },
+            "mantecaBr": {
+                "title": "Pix para no residentes",
+                "body": "Procesado por {brand}.",
+                "detail": "{brand} procesa solo estos pagos Pix, según sus obligaciones en Brasil."
+            },
+            "aveniaBr": {
+                "title": "Pix en Brasil",
+                "body": "Procesado por Avenia.",
+                "detail": "Avenia procesa solo tus pagos Pix en Brasil. Puede reportar esos pagos a la Receita Federal, el COAF y el Banco Central cuando la ley lo exige. Su autorización del Banco Central está en análisis."
+            },
+            "bridgeUs": {
+                "title": "Transferencias bancarias",
+                "body": "Bridge, transmisor de dinero con licencia en EE. UU.",
+                "detail": "Bridge procesa solo tus transferencias bancarias. Es un transmisor de dinero con licencia en EE. UU. y puede reportar esas transferencias al IRS cuando la ley lo exige."
+            },
+            "bridgeEea": {
+                "title": "Transferencias bancarias",
+                "body": "Bridge, con licencia de la CSSF en Luxemburgo.",
+                "detail": "Bridge procesa solo tus transferencias bancarias. Tiene licencia de la CSSF en Luxemburgo y puede reportar esas transferencias a autoridades fiscales y públicas cuando la ley de la UE lo exige."
+            },
+            "bridgeRow": {
+                "title": "Transferencias bancarias",
+                "body": "Procesado por Bridge.",
+                "detail": "Bridge procesa solo tus transferencias bancarias. Es una empresa de las Islas Vírgenes Británicas y puede reportar esas transferencias al IRS y a otras autoridades cuando la ley lo exige."
+            },
+            "bridge": {
+                "title": "Transferencias bancarias",
+                "body": "Procesado por {brand}.",
+                "detail": "{brand} procesa solo tus transferencias bancarias, según sus obligaciones legales."
+            },
+            "thirdNational": {
+                "title": "Peanut Card",
+                "body": "Emitida por Third National. {brand} gestiona el programa y no es un banco.",
+                "detail": "La Peanut Card es emitida por Third National, con licencia en Puerto Rico, bajo licencia de Visa. {brand}, nuestro socio del programa de la tarjeta, gestiona el programa y no es un banco. Gestionan solo tus pagos con tarjeta, según sus obligaciones en EE. UU."
+            },
+            "rhino": {
+                "title": "Cripto entre redes",
+                "body": "{brand}, proveedor de Peanut. Sin cuenta a tu nombre.",
+                "detail": "{brand}, proveedor de Peanut. Sin cuenta a tu nombre."
+            }
         }
     }
 }

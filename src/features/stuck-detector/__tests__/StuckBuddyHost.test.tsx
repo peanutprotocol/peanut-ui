@@ -1,3 +1,4 @@
+import React from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import posthog from 'posthog-js'
@@ -217,6 +218,35 @@ describe('StuckBuddyHost invariants', () => {
         expect(getStuckRuntimeSnapshot().seenDepositDetailsUnfundedInSession).toBe(false)
 
         unmount()
+        expect(getStuckRuntimeSnapshot().seenDepositDetailsUnfundedInSession).toBe(true)
+        expect(window.localStorage.length).toBe(0)
+    })
+
+    it('records seenDepositDetailsUnfundedInSession when the user leaves bank details for another route (route change resets dwell in the same commit)', () => {
+        mockFlagEnabled = false
+        mockPathname = '/add-money/germany/bank'
+        // The details screen sets the step from its own effect, so its unmount cleanup runs in the same commit as the host's route effect.
+        const DepositDetails = () => {
+            React.useEffect(() => {
+                setDepositDetailsStepActive(true)
+                return () => setDepositDetailsStepActive(false)
+            }, [])
+            return null
+        }
+        const tree = (showDetails: boolean) => (
+            <NextIntlClientProvider locale="en" messages={enMessages}>
+                <StuckBuddyHost />
+                {showDetails && <DepositDetails />}
+            </NextIntlClientProvider>
+        )
+        const { rerender } = render(tree(true))
+        act(() => {
+            evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 12_000)
+        })
+        expect(getStuckRuntimeSnapshot().seenDepositDetailsUnfundedInSession).toBe(false)
+
+        mockPathname = '/home'
+        rerender(tree(false))
         expect(getStuckRuntimeSnapshot().seenDepositDetailsUnfundedInSession).toBe(true)
         expect(window.localStorage.length).toBe(0)
     })

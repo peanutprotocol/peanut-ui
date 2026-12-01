@@ -201,3 +201,20 @@ describe('isSameRoute', () => {
         expect(isSameRoute(undefined, '/home')).toBe(false)
     })
 })
+
+// Neon risk review, 1 Dec: after ui#4349 removed the Payment limits page,
+// /limits fell into the recipient catch-all ("We don't know any @limits").
+describe('retired /limits page', () => {
+    test('is reserved, so the catch-all never reads it as a username', () => {
+        expect(isReservedRoute('/limits')).toBe(true)
+        expect(isReservedRoute('/limits/manteca')).toBe(true)
+    })
+    test('redirects to Home on the web', () => {
+        const redirects: Array<{ source: string; destination: string }> = JSON.parse(
+            fs.readFileSync(path.resolve(__dirname, '../../../redirects.json'), 'utf8')
+        )
+        for (const source of ['/limits', '/limits/:path*']) {
+            expect(redirects.find((r) => r.source === source)?.destination).toBe('/home')
+        }
+    })
+})

@@ -7,6 +7,7 @@ import { DOCUMENT_CACHE_PATTERNS } from '@/constants/cache.consts'
 import { loadingStateContext } from '@/context/loadingStates.context'
 import { usePendingTransactions } from '@/hooks/wallet/usePendingTransactions'
 import { useZeroDevFlow } from '@/hooks/useZeroDevFlow'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { isCapacitor } from '@/utils/capacitor'
 import { isStandalonePwa, purgeCaches } from '@/utils/cache.utils'
 
@@ -30,6 +31,13 @@ import { isStandalonePwa, purgeCaches } from '@/utils/cache.utils'
  */
 
 const VERSION_ENDPOINT = '/api/version'
+
+const versionPayloadDecoder = customDecoder<{ commit?: string }>('GET /api/version', (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const commit = (body as { commit?: unknown }).commit
+    if (commit !== undefined && typeof commit !== 'string') return null
+    return { commit }
+})
 
 // Read inside a function rather than at module scope: Next inlines
 // NEXT_PUBLIC_* wherever it appears, so this is still a build-time constant in
@@ -172,7 +180,13 @@ export function useStaleDeploymentReload() {
         try {
             const response = await fetch(VERSION_ENDPOINT, { cache: 'no-store' })
             if (!response.ok) return
-            const { commit } = (await response.json()) as { commit?: string }
+            const decoded = await decodeApiResponse(response, versionPayloadDecoder, {
+                route: VERSION_ENDPOINT,
+                method: 'GET',
+                fallbackMessage: 'Invalid version response',
+            })
+            if (!decoded.ok) return
+            const { commit } = decoded.data
             if (!commit || commit === 'unknown') return
 
             if (commit === buildCommit()) {

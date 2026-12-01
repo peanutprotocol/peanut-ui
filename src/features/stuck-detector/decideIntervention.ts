@@ -167,6 +167,8 @@ export function decideStuckIntervention(input: StuckDecisionInput): StuckInterve
         if (input.memory.lifetimeDismissCount >= LIFETIME_DISMISS_CAP) {
             return { show: false, suppressedBy: 'lifetime_cap_reached' }
         }
+        // A wave never follows real help the user just dismissed or acted on; the wave itself never sets this quiet period.
+        if (input.memory.globalQuietUntil > input.nowMs) return { show: false, suppressedBy: 'cooldown_active' }
         const waveCooldown = input.memory.dismissedUntil.home_wave ?? 0
         if (waveCooldown > input.nowMs) return { show: false, suppressedBy: 'cooldown_active' }
     } else {

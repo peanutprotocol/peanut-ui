@@ -27,3 +27,16 @@ it('does not copy an echoed private code into the query error', async () => {
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(result.current.error).toEqual(new Error('Failed to fetch redirect QR status'))
 })
+it('accepts a claimed QR response whose nullable claimedAt is null', async () => {
+    const data = { claimed: true, available: false, redirectUrl: 'https://peanut.me/claim#p=secret', claimedAt: null }
+    fetch.mockResolvedValue({ ok: true, json: async () => data } as Response)
+    const { result } = renderHook(() => useRedirectQrStatus('ClaimedCode12345'), { wrapper })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.data).toEqual(data)
+})
+it('rejects malformed 200 responses with the static redacted error', async () => {
+    fetch.mockResolvedValue({ ok: true, json: async () => ({ claimed: 'yes', available: false }) } as Response)
+    const { result } = renderHook(() => useRedirectQrStatus('private-code'), { wrapper })
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.error).toEqual(new Error('Failed to fetch redirect QR status'))
+})

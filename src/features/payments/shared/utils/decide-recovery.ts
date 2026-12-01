@@ -17,6 +17,8 @@ export interface RecoveryRead {
     canRecord: boolean
     /** This recovery already tried to book the hash once. */
     recordTried: boolean
+    /** Every tap opens a new order (a send link: a new deposit), so Pay again never repeats this one. */
+    newOrderPerSend?: boolean
     now: number
     /** When this recovery stops waiting and shows the confirming screen. */
     deadline: number
@@ -27,11 +29,14 @@ export interface RecoveryRead {
  * and `Wait` are steps inside one model action.
  * - `Recover`: proof. The order is booked (`completed`), or nothing moved (`not-sent`).
  * - `RecoverRecord`: money moved and the order is unbooked: book the hash.
- * - `RecoverTimeout`: the deadline passed, or money moved into a closed order:
- *   the confirming screen shows and the marker stays (`sent` once money
- *   moved, else `in-flight`).
- * - `ReleaseWarned`: no proof past the wait window: Pay comes back with the
- *   "could not be confirmed" error (`unconfirmed`).
+ * - `RecoverTimeout`: the deadline passed, money moved into a closed order, or
+ *   money moved and the wait window passed: the confirming screen shows and
+ *   the marker stays (`sent` once money moved, else `in-flight`).
+ * - `ReleaseWarned`: no proof and no known transfer past the wait window: Pay
+ *   comes back with the "could not be confirmed" error (`unconfirmed`).
+ * - `ReleaseSent`: a known transfer past the wait window, in a flow where each
+ *   tap opens a new order: it shows as sent, and Pay comes back for a new
+ *   order. This one is never sent again.
  * - `ReadUserOps`: no hash is known: read each saved op on chain, then decide again.
  * - `Wait`: read the order and the chain again after {@link RECOVERY_INTERVAL_MS}.
  *
@@ -44,6 +49,7 @@ export type RecoveryAction = (
     | { action: 'RecoverTimeout'; outcome: 'sent'; txHash: Hash }
     | { action: 'RecoverTimeout'; outcome: 'in-flight'; txHash?: undefined }
     | { action: 'ReleaseWarned' }
+    | { action: 'ReleaseSent'; txHash: Hash }
     | { action: 'ReadUserOps' }
     | { action: 'Wait' }
 ) & { foundTxHash?: Hash }
@@ -69,6 +75,7 @@ export function decideRecovery({
     outcomes,
     canRecord,
     recordTried,
+    newOrderPerSend,
     now,
     deadline,
 }: RecoveryRead): RecoveryAction {
@@ -98,25 +105,24 @@ export function decideRecovery({
     const found = foundTxHash ? { foundTxHash } : {}
     const pastWaitWindow = isPastWaitWindow(send, now)
     if (txHash) {
-        // Money left the wallet: a closed order cannot book it, and the
-        // confirming screen sends the payer to support if it never shows.
-        if (order?.state === 'closed') {
-            return pastWaitWindow
-                ? { action: 'ReleaseWarned', ...found }
-                : { action: 'RecoverTimeout', outcome: 'sent', txHash, ...found }
-        }
+        // Money left the wallet, so Pay never comes back for this order, not
+        // even past the wait window: that would send it twice. The confirming
+        // screen sends the payer to support if it never shows, and a closed
+        // order cannot book it.
+        const sent = { action: 'RecoverTimeout', outcome: 'sent', txHash, ...found } as const
+        if (order?.state === 'closed') return sent
         // `unbooked` means no payment was recorded. The owner answers a
         // repeated hash idempotently, so every recovery tries once more.
         if (canRecord && order?.state === 'unbooked' && !recordTried) {
             return { action: 'RecoverRecord', txHash, ...found }
         }
+        // A flow whose every tap opens a new order lets the payer start one;
+        // a hold on it would block every later order for good.
+        if (pastWaitWindow && newOrderPerSend) return { action: 'ReleaseSent', txHash, ...found }
+        return pastWaitWindow || now + RECOVERY_INTERVAL_MS > deadline ? sent : { action: 'Wait', ...found }
     }
     // Nothing proved either way within a day: Pay comes back, with the warning.
-    if (pastWaitWindow) return { action: 'ReleaseWarned', ...found }
-    if (now + RECOVERY_INTERVAL_MS > deadline) {
-        return txHash
-            ? { action: 'RecoverTimeout', outcome: 'sent', txHash, ...found }
-            : { action: 'RecoverTimeout', outcome: 'in-flight' }
-    }
-    return { action: 'Wait', ...found }
+    if (pastWaitWindow) return { action: 'ReleaseWarned' }
+    if (now + RECOVERY_INTERVAL_MS > deadline) return { action: 'RecoverTimeout', outcome: 'in-flight' }
+    return { action: 'Wait' }
 }
