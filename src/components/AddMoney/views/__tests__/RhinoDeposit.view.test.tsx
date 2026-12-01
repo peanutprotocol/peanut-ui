@@ -178,12 +178,14 @@ describe('RhinoDepositView after a short deposit', () => {
 // TASK-25234: TRX or SOL sent to a stablecoin-only address never arrives, and Rhino sends no webhook.
 describe('RhinoDepositView native coin warning', () => {
     it.each([
-        ['TRON', en.addMoney.crypto.nativeCoinTron],
-        ['SOL', en.addMoney.crypto.nativeCoinSol],
-    ] as const)('names the network coin that does not arrive on %s', (chainType, text) => {
+        ['TRON', 'TRX'],
+        ['SOL', 'SOL'],
+    ] as const)('names the network coin that does not arrive on %s', (chainType, coin) => {
         renderView(5, { chainType })
 
-        expect(screen.getByTestId('native-coin-warning')).toHaveTextContent(text)
+        expect(screen.getByTestId('native-coin-warning')).toHaveTextContent(
+            en.addMoney.crypto.nativeCoin.replace('{coin}', coin)
+        )
     })
 
     it('shows no coin warning on EVM, which takes ETH', () => {

@@ -254,8 +254,8 @@ describe('the address shows only on the API\'s own "not started" and a fresh bal
 // TASK-25234: TRX or SOL sent to a stablecoin-only address never arrives.
 describe('the address names the network coin that does not arrive', () => {
     it.each([
-        ['TRON', 'nativeCoinTron'],
-        ['SOL', 'nativeCoinSol'],
+        ['TRON', 'nativeCoin(TRX)'],
+        ['SOL', 'nativeCoin(SOL)'],
     ] as const)('on %s', async (network, key) => {
         renderView(network)
         await screen.findByTestId('card-add-money-address')

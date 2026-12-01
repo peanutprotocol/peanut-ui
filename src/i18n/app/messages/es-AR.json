@@ -1257,8 +1257,7 @@
         "crypto": {
             "sendTokensToAddress": "Enviá tokens a esta dirección de <b>{network}</b>",
             "tooltipEvm": "{count} redes EVM compatibles. Para montos exactos, depositá USDC en Arbitrum. Otras redes/tokens se puentean (±0.1%).",
-            "nativeCoinTron": "Enviá solo USDT. Los TRX que mandes acá no llegan a Peanut.",
-            "nativeCoinSol": "Enviá solo USDC o USDT. Los SOL que mandes acá no llegan a Peanut.",
+            "nativeCoin": "Los {coin} que mandes acá no llegan a Peanut.",
             "selectNetworkType": "Seleccioná el tipo de red",
             "warningTitle": "Enviá solo a redes compatibles",
             "bridgingVarianceNote": "Los depósitos se puentean a Arbitrum y pueden variar un poco (±0.1%).",
