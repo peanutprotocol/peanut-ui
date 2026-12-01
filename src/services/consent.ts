@@ -1,3 +1,4 @@
+import { decodeApiResponseOrThrow, openApiDecoder } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 
 /**
@@ -20,11 +21,17 @@ export interface ConsentStatusResponse {
     needsReConsent: boolean
 }
 
+const CONSENT_STATUS_DECODER = openApiDecoder('GET /users/consent/status')
+const CONSENT_ACCEPT_DECODER = openApiDecoder('POST /users/consent/accept')
+
 export const consentApi = {
     getStatus: async (): Promise<ConsentStatusResponse> => {
         const response = await apiFetch('/users/consent/status', { method: 'GET' })
-        if (!response.ok) throw new Error(`Failed to load consent status (${response.status})`)
-        return await response.json()
+        return decodeApiResponseOrThrow(response, CONSENT_STATUS_DECODER, {
+            route: '/users/consent/status',
+            method: 'GET',
+            fallbackMessage: `Failed to load consent status (${response.status})`,
+        })
     },
 
     /** Re-consent. `version` is the status endpoint's `currentVersion`; the API
@@ -34,7 +41,10 @@ export const consentApi = {
             method: 'POST',
             body: JSON.stringify({ documents }),
         })
-        if (!response.ok) throw new Error(`Failed to record acceptance (${response.status})`)
-        return await response.json()
+        return decodeApiResponseOrThrow(response, CONSENT_ACCEPT_DECODER, {
+            route: '/users/consent/accept',
+            method: 'POST',
+            fallbackMessage: `Failed to record acceptance (${response.status})`,
+        })
     },
 }
