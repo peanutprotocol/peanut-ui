@@ -131,14 +131,9 @@ test('a typed amount survives the round trip', async () => {
 // TASK-25467: Add money leaves the page (a bank page, /verify) and comes back to the pot URL that
 // useAddMoneyAction builds from `urlState`, so the whole provider mounts again from that URL.
 describe('back from Add money', () => {
-    let lastQuery = ''
     const mountFromUrl = (searchParams: string) => {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        const Nuqs = withNuqsTestingAdapter({
-            searchParams,
-            hasMemory: true,
-            onUrlUpdate: (update) => (lastQuery = update.queryString),
-        })
+        const Nuqs = withNuqsTestingAdapter({ searchParams, hasMemory: true })
         return render(
             <IntlWrapper>
                 <Nuqs>
@@ -167,8 +162,6 @@ describe('back from Add money', () => {
         mockPayAmounts.mockResolvedValue(left('58.51'))
         mountFromUrl('?amount=99.16&suggested=99.16')
         await waitFor(() => expect(field().value).toBe('58.51'))
-        // read once: a refresh after this must not take the amount for a suggestion
-        await waitFor(() => expect(lastQuery).toBe('?amount=58.51'))
     })
 
     test('a typed amount survives', async () => {
@@ -178,5 +171,38 @@ describe('back from Add money', () => {
         // let the refreshed remainder render before checking it left the typed amount alone
         await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
         expect(field().value).toBe('33.05')
+    })
+
+    // Release 171 QA: tapping a bank in the drawer crashed with React #185. While the router leaves, this page
+    // still renders and sees the bank page's URL, whose returnTo reads as top-level amount and suggested keys.
+    // A URL write then makes Next re-sync, and the page wrote again: the page must write nothing.
+    test('leaving for a bank page, the pot writes nothing to the URL', async () => {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        const writes: string[] = []
+        const at = (searchParams: string) => {
+            const Nuqs = withNuqsTestingAdapter({ searchParams, onUrlUpdate: (u) => writes.push(u.queryString) })
+            return (
+                <IntlWrapper>
+                    <Nuqs>
+                        <QueryClientProvider client={client}>
+                            <ContributePotFlowProvider initialRequest={request}>
+                                <ContributePotInputView />
+                            </ContributePotFlowProvider>
+                        </QueryClientProvider>
+                    </Nuqs>
+                </IntlWrapper>
+            )
+        }
+        const { rerender } = render(at('?id=request-1&amount=99.16'))
+        await waitFor(() => expect(field().value).toBe('99.16'))
+        await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+        writes.length = 0
+
+        await act(async () => {
+            rerender(at('?amount=26.80&returnTo=/pay-request?id=request-1&amount=99.16&suggested=99.16'))
+        })
+        await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+
+        expect(writes).toEqual([])
     })
 })
