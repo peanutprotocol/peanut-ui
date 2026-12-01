@@ -5620,10 +5620,10 @@
     "partners": {
         "title": "Quem movimenta o dinheiro",
         "peanut": {
-            "heading": "O Peanut é um software autocustodial",
-            "selfCustody": "Só a sua passkey pode movimentar o dinheiro da sua carteira. O Peanut não pode guardar, movimentar nem congelar esse dinheiro.",
-            "noLicense": "O Peanut não tem licença financeira. Não é um banco nem uma instituição financeira.",
-            "partners": "Nossos parceiros processam transferências bancárias, Pix, pagamentos por QR e o cartão, e os reportam conforme as próprias regras."
+            "heading": "Nossos parceiros processam e reportam seus pagamentos",
+            "selfCustody": "O Peanut não guarda nem movimenta seu dinheiro e não tem licença. Só a sua passkey movimenta o dinheiro da sua carteira.",
+            "noLicense": "O Peanut não é uma instituição financeira e não tem dever de reporte como tal. Compartilha dados com autoridades quando a lei exige.",
+            "partners": "Cada parceiro é a entidade licenciada ou registrada para o que processa, e reporta conforme as próprias regras."
         },
         "activeHeading": "Para esta conta",
         "othersHeading": "Outros parceiros",
@@ -5633,39 +5633,39 @@
         "row": {
             "mantecaAr": {
                 "title": "Pagamentos por QR e pesos na Argentina",
-                "body": "{brand} · Registrada na CNV e no BCRA, na Argentina"
+                "body": "{brand}, registrada na CNV. Reporta à UIF e compartilha dados com o BCRA e a ARCA quando a lei exige."
             },
             "mantecaBr": {
                 "title": "Pix para não residentes no Brasil",
-                "body": "{brand} · Brasil"
+                "body": "{brand}. Conforme as obrigações da {brand} no Brasil."
             },
             "aveniaBr": {
                 "title": "Pix no Brasil",
-                "body": "{brand} · Autorização pedida ao Banco Central, em análise"
+                "body": "{brand}, autorização do Banco Central em análise. Reporta à Receita Federal, ao COAF e ao Banco Central."
             },
             "bridgeUs": {
                 "title": "Transferências bancárias em USD, EUR e mais",
-                "body": "{brand} · Licenças de transmissor de dinheiro em estados dos EUA"
+                "body": "{brand}, transmissora de dinheiro licenciada nos EUA. Reporta ao IRS quando a lei exige e segue as regras do FinCEN."
             },
             "bridgeEea": {
                 "title": "Transferências bancárias em USD, EUR e mais",
-                "body": "{brand} · Licenciada pela CSSF em Luxemburgo"
+                "body": "{brand}, licenciada pela CSSF em Luxemburgo. Reporta a autoridades fiscais e públicas quando a lei da UE exige."
             },
             "bridgeRow": {
                 "title": "Transferências bancárias em USD, EUR e mais",
-                "body": "{brand} · Empresa nas Ilhas Virgens Britânicas"
+                "body": "{brand}, empresa das Ilhas Virgens Britânicas. Reporta ao IRS e a outras autoridades quando a lei exige."
             },
             "bridge": {
                 "title": "Transferências bancárias em USD, EUR e mais",
-                "body": "{brand}"
+                "body": "{brand}. Conforme as obrigações legais da {brand}."
             },
             "thirdNational": {
                 "title": "Peanut Card",
-                "body": "Emitido pela Third National, licenciada em Porto Rico. A {brand} gerencia o programa e não é um banco."
+                "body": "Emitido pela Third National, licenciada em Porto Rico. A {brand} gerencia o programa e não é um banco. Conforme as obrigações delas nos EUA."
             },
             "rhino": {
                 "title": "Cripto entre redes",
-                "body": "{brand} · Fornecedor do Peanut. Sem conta no seu nome."
+                "body": "{brand}, fornecedor do Peanut. Sem conta no seu nome."
             }
         }
     }
