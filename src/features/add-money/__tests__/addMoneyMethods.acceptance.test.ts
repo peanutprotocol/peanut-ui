@@ -26,6 +26,7 @@ describe('resolveAddMoneyMethods', () => {
             entry: 'drawer',
             ready: { account: [], transfer: [], pix: [], ars: [] },
             pickerMethods: ['bank', 'crypto'],
+            pixPaused: false,
         })
     })
 
@@ -149,6 +150,13 @@ describe('resolveAddMoneyMethods', () => {
                 pixDepositRouteOpen: false,
             })
             expect(result.pickerMethods).not.toContain('pix')
+            // the list shows it as Paused instead (blind QA, release 171), and it moves nobody to the drawer
+            expect(result.pixPaused).toBe(true)
+        })
+
+        it('the Brazil pause shows no paused Pix to a user who never had Pix', () => {
+            const result = resolve({ ...returning, residenceIso2s: ['AR'], brazilPaused: true })
+            expect(result.pixPaused).toBe(false)
         })
 
         it('a refused route gets no Pix row for a resident of Brazil', () => {

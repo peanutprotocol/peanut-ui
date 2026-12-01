@@ -124,11 +124,19 @@ export function resolveAddMoneyMethods(input: {
     pickerMethods.push('bank')
     if (pixRow === 'after-bank') pickerMethods.push('pix')
     pickerMethods.push('crypto')
+    // The Brazil pause keeps the row a resident or a past Pix depositor had, as Paused, and the Pix page says
+    // why (blind QA, release 171: a row that vanished read as a bug, while a paused COP showed). The row is no
+    // usable method, so it moves nobody to the drawer and stays out of pickerMethods.
+    const pixPaused =
+        pixRow === null &&
+        input.brazilPaused &&
+        (input.residenceIso2s.includes('BR') || input.readyTopUps.includes('BRL'))
     return {
         // the Home drawer lists the same rows as the picker (Kush, 27 Nov); `entry` only says which one opens
         entry: usable && returning ? ('drawer' as const) : ('picker' as const),
         ready,
         pickerMethods,
+        pixPaused,
     }
 }
 
