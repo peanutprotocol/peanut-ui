@@ -25,13 +25,13 @@ import {
     closedBankRow,
     closedOpenRow,
     corridorMatchesSearch,
-    isPausedCorridor,
     otherWaysRows,
     virtualAccountRows,
     type ClosedRow,
     type HubAccounts,
     type OpenAccountRow,
 } from '../hubRows'
+import { isPausedCorridor } from '../pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, isClaimable } from '../rails'
 import { SKELETON_PULSE } from '../skeleton'
 import type { DepositCorridor } from '../types'

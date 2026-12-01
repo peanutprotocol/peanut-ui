@@ -8,6 +8,7 @@ import { localizedCurrencyName } from '@/utils/currency-name.utils'
 import { corridorsForCountry } from './countryCorridor'
 import { depositGateView, isDepositBlock, isWaitView, offersVerification, type DepositGateView } from './depositGate'
 import { DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, isClaimable } from './rails'
+import { isPausedCorridor } from './pausedCorridor'
 import { isHeld } from './resolveScreen'
 import type {
     ClaimableCorridor,
@@ -130,11 +131,6 @@ export function virtualAccountRows(
  * a transfer instead, or when a verification step the user can take stands in
  * the way.
  */
-/** Ops paused the corridor's rail: nobody opens it, and the accounts held on it are paused too. */
-export function isPausedCorridor(withheld: UnavailableCorridor | undefined): boolean {
-    return withheld?.cause === 'paused'
-}
-
 function isOpenable(
     corridor: DepositCorridor,
     view: DepositGateView,

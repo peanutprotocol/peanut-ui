@@ -1,7 +1,7 @@
 import { reportEntry } from '@/features/kyc-features/report'
 import type { FeatureReport, RailCapability } from '@/types/capabilities'
 import { DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, railIdFor } from './rails'
-import { isPausedCorridor } from './hubRows'
+import { isPausedCorridor } from './pausedCorridor'
 import { isHeld } from './resolveScreen'
 import type { ClaimableCorridor, DepositAccountView, DepositCorridor, UnavailableCorridor } from './types'
 

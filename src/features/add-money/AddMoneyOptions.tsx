@@ -10,12 +10,8 @@ import NavHeader from '@/components/Global/NavHeader'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
-import {
-    closedOpenRow,
-    isPausedCorridor,
-    virtualAccountRows,
-    type ClosedRow,
-} from '@/features/deposit-accounts/hubRows'
+import { closedOpenRow, virtualAccountRows, type ClosedRow } from '@/features/deposit-accounts/hubRows'
+import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'

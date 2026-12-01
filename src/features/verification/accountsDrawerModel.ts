@@ -13,7 +13,8 @@ import {
     routeWord,
     type StatusWord,
 } from '@/features/kyc-features/report'
-import { isPausedCorridor, withheldStillOpens } from '@/features/deposit-accounts/hubRows'
+import { withheldStillOpens } from '@/features/deposit-accounts/hubRows'
+import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
