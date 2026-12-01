@@ -42,11 +42,43 @@ export type PendingSendOutcome = 'completed' | 'sent' | 'not-sent' | 'in-flight'
 const RECOVERY_WINDOW_MS = 60_000
 
 // Per page load, shared by every screen of a flow: an intent with a send
-// running here is not resumed, and one recovery runs per intent.
-const sending = new Set<string>()
-const recovering = new Set<string>()
+// running here is not resumed, and one recovery runs per intent. Each entry
+// carries its attempt/run token so a stale cleanup can never delete a newer
+// attempt's latch for the same key.
+const sending = new Map<string, symbol>()
+const recovering = new Map<string, symbol>()
 // claimed by a screen of this page and not begun yet
-const claiming = new Set<string>()
+const claiming = new Map<string, symbol>()
+
+// Notifies any mounted hook viewing `key` when a module-level latch clears, so
+// a screen that skipped resume while an older send/recovery was still unwinding
+// (e.g. A -> B -> A, A -> null -> A, or unmount -> remount) resumes immediately
+// instead of staying wedged on `isPending = true`.
+const latchVersions = new Map<string, number>()
+const latchListeners = new Map<string, Set<() => void>>()
+
+function notifyLatchChange(key: string): void {
+    latchVersions.set(key, (latchVersions.get(key) ?? 0) + 1)
+    latchListeners.get(key)?.forEach((fn) => fn())
+}
+
+function subscribeLatch(key: string | null, listener: () => void): () => void {
+    if (!key) return () => {}
+    let listeners = latchListeners.get(key)
+    if (!listeners) {
+        listeners = new Set()
+        latchListeners.set(key, listeners)
+    }
+    listeners.add(listener)
+    return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) latchListeners.delete(key)
+    }
+}
+
+function readLatchVersion(key: string | null): number {
+    return key ? (latchVersions.get(key) ?? 0) : 0
+}
 
 interface PendingChargeSendOptions {
     /** What one payment is for, such as `direct-send:<recipient address>`. Null until known. */
@@ -125,27 +157,55 @@ export function usePendingChargeSend({
         () => (key ? readPendingChargeSendRaw(key) : null),
         () => null
     )
-    const [isRecovering, setIsRecovering] = useState(false)
+    const subscribeKeyLatch = useCallback((onChange: () => void) => subscribeLatch(key, onChange), [key])
+    const latchVersion = useSyncExternalStore(
+        subscribeKeyLatch,
+        () => readLatchVersion(key),
+        () => 0
+    )
+    const [recoveringEpoch, setRecoveringEpoch] = useState<number | null>(null)
+    // `unknownFlagEpoch` tracks which mounted intent epoch currently owns
+    // `isPaymentStatusUnknown = true` (both mid-recovery and after a terminal
+    // `sent` / `in-flight` outcome), so switching intents on a mounted screen
+    // always clears the old intent's flag before the new intent resumes.
+    // `inFlightUnknownFlag` is true only while recovery is still in flight, so
+    // unmounting mid-recovery resets context state while unmounting after a
+    // finished `sent` / `in-flight` transition preserves it for the status view.
+    const unknownFlagEpoch = useRef<number | null>(null)
+    const inFlightUnknownFlag = useRef(false)
+    const setIsPaymentStatusUnknownRef = useRef(setIsPaymentStatusUnknown)
+    setIsPaymentStatusUnknownRef.current = setIsPaymentStatusUnknown
 
     const hasLeftScreen = useRef(false)
     useEffect(() => {
         hasLeftScreen.current = false
         return () => {
             hasLeftScreen.current = true
+            if (inFlightUnknownFlag.current) {
+                inFlightUnknownFlag.current = false
+                unknownFlagEpoch.current = null
+                setIsPaymentStatusUnknownRef.current?.(false)
+            }
         }
     }, [])
 
     // Rendered state lags a tap: two taps in one tick both see Pay on. The
     // claim also writes a marker before the first await, so another tab's Pay
     // goes off while this tab creates the order; `begin` fills it in.
-    const claimed = useRef(false)
-    const postSend = useRef(false)
+    // Scoped per key so a captured callback from an earlier intent on a mounted
+    // screen can never clear or overwrite a newer intent's claim, post-send
+    // signal, or active chargeId.
+    const slotKey = key ?? ''
+    const claimedKeys = useRef(new Set<string>())
+    const postSendKeys = useRef(new Set<string>())
+    const attemptChargeIds = useRef(new Map<string, string>())
+    const attemptTokens = useRef(new Map<string, symbol>())
     const readOrderRef = useRef(readOrder)
     readOrderRef.current = readOrder
     const recordPaymentRef = useRef(recordPayment)
     recordPaymentRef.current = recordPayment
     const claim = useCallback(() => {
-        if (claimed.current) return false
+        if (claimedKeys.current.has(slotKey)) return false
         if (key && (claiming.has(key) || sending.has(key) || recovering.has(key))) return false
         // Refuses exactly when `isPending` keeps Pay off (the model's CanTap):
         // an abandoned claim, another tab's past its lease, counts as cleared
@@ -153,9 +213,12 @@ export function usePendingChargeSend({
         // only once per screen, so Pay came back and did nothing.
         const held = key ? readPendingChargeSend(key) : null
         if (held && !isAbandonedClaim(held)) return false
-        claimed.current = true
+        const token = Symbol('attempt')
+        claimedKeys.current.add(slotKey)
+        postSendKeys.current.delete(slotKey)
+        attemptTokens.current.set(slotKey, token)
         if (key) {
-            claiming.add(key)
+            claiming.set(key, token)
             writePendingChargeSend(key, {
                 chargeId: '',
                 owner: thisTab(),
@@ -165,14 +228,22 @@ export function usePendingChargeSend({
             })
         }
         return true
-    }, [key])
+    }, [key, slotKey])
     const release = useCallback(() => {
-        if (claimed.current && key) claiming.delete(key)
-        claimed.current = false
+        const token = attemptTokens.current.get(slotKey)
+        const ownedClaim = claimedKeys.current.has(slotKey) && token !== undefined
+        if (ownedClaim && key && claiming.get(key) === token) {
+            claiming.delete(key)
+            notifyLatchChange(key)
+        }
+        claimedKeys.current.delete(slotKey)
+        attemptTokens.current.delete(slotKey)
         // an attempt that ended before `begin` leaves its claim behind
-        const send = key ? readPendingChargeSend(key) : null
-        if (key && send && !send.chargeId && send.owner === thisTab()) writePendingChargeSend(key, null)
-    }, [key])
+        if (ownedClaim && key) {
+            const send = readPendingChargeSend(key)
+            if (send && !send.chargeId && send.owner === thisTab()) writePendingChargeSend(key, null)
+        }
+    }, [key, slotKey])
 
     const update = useCallback(
         (change: (send: PendingChargeSend) => PendingChargeSend) => {
@@ -187,13 +258,14 @@ export function usePendingChargeSend({
     // waits for the next visit instead of starting over here. Changing intents
     // on a mounted screen resets the latch for the new key.
     const hasResumed = useRef(false)
-    const attemptChargeId = useRef<string | null>(null)
+    const keyEpoch = useRef(0)
     const prevKey = useRef<string | null>(key)
     if (prevKey.current !== key) {
         prevKey.current = key
+        keyEpoch.current += 1
         hasResumed.current = false
-        attemptChargeId.current = null
     }
+    const isRecovering = recoveringEpoch !== null && recoveringEpoch === keyEpoch.current
 
     const begin = useCallback(
         (chargeId: string, intentId?: string) => {
@@ -205,11 +277,13 @@ export function usePendingChargeSend({
             if (held && held.owner !== undefined && held.owner !== thisTab() && !isAbandonedClaim(held)) {
                 throw new Error('This payment is already in progress in another tab')
             }
-            hasResumed.current = true
-            postSend.current = false
-            attemptChargeId.current = chargeId
+            if (prevKey.current === key) hasResumed.current = true
+            postSendKeys.current.delete(key)
+            attemptChargeIds.current.set(key, chargeId)
+            const token = attemptTokens.current.get(key) ?? Symbol('attempt')
+            attemptTokens.current.set(key, token)
             claiming.delete(key)
-            sending.add(key)
+            sending.set(key, token)
             writePendingChargeSend(key, {
                 chargeId,
                 ...(intentId ? { intentId } : {}),
@@ -229,7 +303,7 @@ export function usePendingChargeSend({
         (broadcast: SpendBroadcast) => {
             if (!key) return
             const held = readPendingChargeSend(key)
-            if (!held || held.owner !== thisTab() || held.chargeId !== attemptChargeId.current) {
+            if (!held || held.owner !== thisTab() || held.chargeId !== attemptChargeIds.current.get(key)) {
                 throw new Error('This payment is no longer held on this device')
             }
             update((send) => {
@@ -244,10 +318,10 @@ export function usePendingChargeSend({
     // The money already left: a refused write keeps the marker on this page.
     const markSent = useCallback(
         (txHash: Hash) => {
-            postSend.current = true
+            postSendKeys.current.add(slotKey)
             update((send) => ({ ...send, txHash }))
         },
-        [update]
+        [slotKey, update]
     )
 
     /**
@@ -256,26 +330,42 @@ export function usePendingChargeSend({
      * failure still routes to recovery instead of wiping the double-send guard.
      */
     const markPostSend = useCallback(() => {
-        postSend.current = true
-    }, [])
+        postSendKeys.current.add(slotKey)
+    }, [slotKey])
 
     const clear = useCallback(() => {
-        claimed.current = false
-        postSend.current = false
+        const token = attemptTokens.current.get(slotKey)
+        claimedKeys.current.delete(slotKey)
+        postSendKeys.current.delete(slotKey)
+        attemptChargeIds.current.delete(slotKey)
+        attemptTokens.current.delete(slotKey)
         if (!key) return
-        claiming.delete(key)
-        sending.delete(key)
+        let freed = false
+        if (token !== undefined && claiming.get(key) === token) {
+            claiming.delete(key)
+            freed = true
+        }
+        if (token !== undefined && sending.get(key) === token) {
+            sending.delete(key)
+            freed = true
+        }
+        if (freed) notifyLatchChange(key)
+        // Never wipe a live marker owned by a newer in-tab attempt when this
+        // call holds no attempt token (e.g. a duplicate clear()).
+        if (token === undefined && (claiming.has(key) || sending.has(key))) return
         // another tab's claim may have replaced this attempt's marker
         const send = readPendingChargeSend(key)
         if (send && send.owner !== undefined && send.owner !== thisTab()) return
         writePendingChargeSend(key, null)
-    }, [key])
+    }, [key, slotKey])
 
     /** The failure came after the send left this device: the money may have moved. */
     const mayHaveSent = useCallback(
         (error: unknown) =>
-            postSend.current || spendMayHaveBroadcast(error) || !!(key && readPendingChargeSend(key)?.txHash),
-        [key]
+            postSendKeys.current.has(slotKey) ||
+            spendMayHaveBroadcast(error) ||
+            !!(key && readPendingChargeSend(key)?.txHash),
+        [key, slotKey]
     )
 
     // `markerKey` is the intent's key, or one of its kept sends (keptSendKey).
@@ -289,7 +379,11 @@ export function usePendingChargeSend({
                 txHash?: Hash,
                 ends = outcome === 'completed' || outcome === 'not-sent' || outcome === 'unconfirmed'
             ) => {
+                inFlightUnknownFlag.current = false
+                const keepsUnknown = outcome === 'sent' || outcome === 'in-flight'
+                unknownFlagEpoch.current = keepsUnknown ? keyEpoch.current : null
                 if (markerKey && ends) writePendingChargeSend(markerKey, null)
+                if (ends) postSendKeys.current.delete(slotKey)
                 if (outcome === 'not-sent' || outcome === 'unconfirmed') {
                     setIsPaymentStatusUnknown?.(false)
                     setError({
@@ -307,13 +401,45 @@ export function usePendingChargeSend({
                 }
                 return outcome
             }
+            // A captured recovery invoked after the screen left or switched to
+            // another intent must leave the old marker intact for a later visit
+            // and never touch the new intent's UI, while still releasing this
+            // attempt's own in-memory send/claim token so a revisit can resume.
+            if (hasLeftScreen.current || prevKey.current !== key) {
+                if (key) {
+                    const ownerToken = attemptTokens.current.get(key)
+                    if (ownerToken !== undefined) {
+                        let freed = false
+                        if (sending.get(key) === ownerToken) {
+                            sending.delete(key)
+                            freed = true
+                        }
+                        if (claiming.get(key) === ownerToken) {
+                            claiming.delete(key)
+                            freed = true
+                        }
+                        if (attemptTokens.current.get(key) === ownerToken) {
+                            attemptTokens.current.delete(key)
+                            claimedKeys.current.delete(key)
+                        }
+                        if (freed) notifyLatchChange(key)
+                    }
+                }
+                return 'cancelled'
+            }
             // Without a marker nothing can be looked up: the safe answer is the
             // confirming screen, never Pay again.
             if (!key || !markerKey) return finish('in-flight')
             if (recovering.has(key)) return 'in-flight'
-            recovering.add(key)
-            setIsRecovering(true)
+            const startEpoch = keyEpoch.current
+            const runToken = Symbol('recover')
+            const ownerToken = attemptTokens.current.get(key)
+            const isStale = () => hasLeftScreen.current || keyEpoch.current !== startEpoch
+            recovering.set(key, runToken)
+            setRecoveringEpoch(startEpoch)
             setIsSuccess?.(false)
+            inFlightUnknownFlag.current = true
+            unknownFlagEpoch.current = startEpoch
             setIsPaymentStatusUnknown?.(true)
             try {
                 const deadline = Date.now() + RECOVERY_WINDOW_MS
@@ -322,7 +448,7 @@ export function usePendingChargeSend({
                     let send = readPendingChargeSend(markerKey)
                     if (!send) return finish('in-flight')
                     const order = await readOrderRef.current(send).catch(() => null)
-                    if (hasLeftScreen.current) return 'cancelled'
+                    if (isStale()) return 'cancelled'
                     order?.show?.()
                     const read = {
                         send,
@@ -337,7 +463,7 @@ export function usePendingChargeSend({
                         const outcomes = await Promise.all(
                             send.userOps.map((op) => (walletAddress ? readUserOpOutcome(op, walletAddress) : 'unknown'))
                         )
-                        if (hasLeftScreen.current) return 'cancelled'
+                        if (isStale()) return 'cancelled'
                         next = decideRecovery({ ...read, outcomes, now: Date.now() })
                     }
                     if (next.foundTxHash) {
@@ -365,7 +491,7 @@ export function usePendingChargeSend({
                                 (show) => ({ show }),
                                 () => null
                             )
-                            if (hasLeftScreen.current) return 'cancelled'
+                            if (isStale()) return 'cancelled'
                             if (recorded) {
                                 recorded.show?.()
                                 return finish('completed', next.txHash)
@@ -374,20 +500,37 @@ export function usePendingChargeSend({
                         }
                         case 'Wait':
                             await new Promise((resolve) => setTimeout(resolve, RECOVERY_INTERVAL_MS))
-                            if (hasLeftScreen.current) return 'cancelled'
+                            if (isStale()) return 'cancelled'
                             continue
                     }
                 }
             } finally {
-                recovering.delete(key)
-                sending.delete(key)
-                claiming.delete(key)
-                claimed.current = false
-                setIsRecovering(false)
+                let freed = false
+                if (recovering.get(key) === runToken) {
+                    recovering.delete(key)
+                    freed = true
+                }
+                if (ownerToken !== undefined) {
+                    if (sending.get(key) === ownerToken) {
+                        sending.delete(key)
+                        freed = true
+                    }
+                    if (claiming.get(key) === ownerToken) {
+                        claiming.delete(key)
+                        freed = true
+                    }
+                    if (attemptTokens.current.get(key) === ownerToken) {
+                        attemptTokens.current.delete(key)
+                        claimedKeys.current.delete(key)
+                    }
+                }
+                if (freed) notifyLatchChange(key)
+                setRecoveringEpoch((cur) => (cur === startEpoch ? null : cur))
             }
         },
         [
             key,
+            slotKey,
             walletAddress,
             newOrderPerSend,
             setIsSuccess,
@@ -411,6 +554,17 @@ export function usePendingChargeSend({
         )
         return () => clearTimeout(timer)
     }, [raw, leaseEnded])
+
+    // Clear a dangling `isPaymentStatusUnknown(true)` set by an earlier intent
+    // (either mid-recovery or after a terminal `sent` / `in-flight` outcome)
+    // before the resume effect below can start a new recovery.
+    useEffect(() => {
+        if (unknownFlagEpoch.current !== null && unknownFlagEpoch.current !== keyEpoch.current) {
+            inFlightUnknownFlag.current = false
+            unknownFlagEpoch.current = null
+            setIsPaymentStatusUnknown?.(false)
+        }
+    }, [key, setIsPaymentStatusUnknown])
 
     useEffect(() => {
         if (!canResume || !key || hasResumed.current || claiming.has(key) || sending.has(key) || recovering.has(key)) {
@@ -443,7 +597,7 @@ export function usePendingChargeSend({
         if (send.userOps.length > 0 && !walletAddress) return
         hasResumed.current = true
         void recover()
-    }, [canResume, key, walletAddress, newOrderPerSend, recover, recoverFrom, leaseEnded])
+    }, [canResume, key, walletAddress, newOrderPerSend, recover, recoverFrom, leaseEnded, latchVersion])
 
     const marker = parsePendingChargeSend(raw)
     const isLocal = !!key && (claiming.has(key) || sending.has(key) || recovering.has(key))
