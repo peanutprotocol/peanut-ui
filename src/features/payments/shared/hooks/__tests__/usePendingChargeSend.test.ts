@@ -182,3 +182,64 @@ it('a send still nowhere when the window ends keeps the payment off, and a revis
     expect(setters.setIsSuccess).toHaveBeenLastCalledWith(true)
     second.unmount()
 })
+
+it('switching intent mid-recovery cancels the stale recovery without touching the new intent UI or claim', async () => {
+    let resolveOrderA!: (value: SendOrderRead) => void
+    const showA = jest.fn()
+    readOrder.mockImplementationOnce(
+        () =>
+            new Promise<SendOrderRead>((resolve) => {
+                resolveOrderA = resolve
+            })
+    )
+
+    const { result, rerender, unmount } = renderHookWithIntl(
+        ({ intent }: { intent: string | null }) =>
+            usePendingChargeSend({
+                intent,
+                walletAddress: WALLET,
+                readOrder,
+                recordPayment,
+                canResume: true,
+                ...setters,
+            }),
+        { initialProps: { intent: 'withdraw:dest-a' as string | null } }
+    )
+
+    let recoveryA!: Promise<string>
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+        result.current.begin('order-a')
+        result.current.onBroadcast({ via: 'backend' })
+        recoveryA = result.current.recover()
+    })
+    expect(result.current.isRecovering).toBe(true)
+
+    // User switches to another intent on the same mounted screen while intent A is awaiting readOrder
+    rerender({ intent: 'withdraw:dest-b' })
+    expect(result.current.isRecovering).toBe(false)
+
+    // Clear setter calls from recoveryA startup so we can assert zero stale writes after key change
+    jest.clearAllMocks()
+
+    // User starts a tap claim on intent B while intent A's promise resolves
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+    })
+
+    let outcomeA: string | undefined
+    await act(async () => {
+        resolveOrderA({ state: 'completed', show: showA })
+        outcomeA = await recoveryA
+    })
+
+    expect(outcomeA).toBe('cancelled')
+    expect(showA).not.toHaveBeenCalled()
+    expect(setters.setCurrentView).not.toHaveBeenCalled()
+    expect(setters.setIsSuccess).not.toHaveBeenCalled()
+    expect(setters.setError).not.toHaveBeenCalled()
+    // Intent B's claim must still be held (not cleared by intent A's finally block)
+    expect(result.current.claim()).toBe(false)
+    act(() => result.current.release())
+    unmount()
+})

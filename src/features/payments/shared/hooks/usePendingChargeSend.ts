@@ -125,7 +125,7 @@ export function usePendingChargeSend({
         () => (key ? readPendingChargeSendRaw(key) : null),
         () => null
     )
-    const [isRecovering, setIsRecovering] = useState(false)
+    const [recoveringEpoch, setRecoveringEpoch] = useState<number | null>(null)
 
     const hasLeftScreen = useRef(false)
     useEffect(() => {
@@ -188,12 +188,17 @@ export function usePendingChargeSend({
     // on a mounted screen resets the latch for the new key.
     const hasResumed = useRef(false)
     const attemptChargeId = useRef<string | null>(null)
+    const keyEpoch = useRef(0)
     const prevKey = useRef<string | null>(key)
     if (prevKey.current !== key) {
         prevKey.current = key
+        keyEpoch.current += 1
         hasResumed.current = false
         attemptChargeId.current = null
+        claimed.current = false
+        postSend.current = false
     }
+    const isRecovering = recoveringEpoch !== null && recoveringEpoch === keyEpoch.current
 
     const begin = useCallback(
         (chargeId: string, intentId?: string) => {
@@ -311,8 +316,10 @@ export function usePendingChargeSend({
             // confirming screen, never Pay again.
             if (!key || !markerKey) return finish('in-flight')
             if (recovering.has(key)) return 'in-flight'
+            const startEpoch = keyEpoch.current
+            const isStale = () => hasLeftScreen.current || keyEpoch.current !== startEpoch
             recovering.add(key)
-            setIsRecovering(true)
+            setRecoveringEpoch(startEpoch)
             setIsSuccess?.(false)
             setIsPaymentStatusUnknown?.(true)
             try {
@@ -322,7 +329,7 @@ export function usePendingChargeSend({
                     let send = readPendingChargeSend(markerKey)
                     if (!send) return finish('in-flight')
                     const order = await readOrderRef.current(send).catch(() => null)
-                    if (hasLeftScreen.current) return 'cancelled'
+                    if (isStale()) return 'cancelled'
                     order?.show?.()
                     const read = {
                         send,
@@ -337,7 +344,7 @@ export function usePendingChargeSend({
                         const outcomes = await Promise.all(
                             send.userOps.map((op) => (walletAddress ? readUserOpOutcome(op, walletAddress) : 'unknown'))
                         )
-                        if (hasLeftScreen.current) return 'cancelled'
+                        if (isStale()) return 'cancelled'
                         next = decideRecovery({ ...read, outcomes, now: Date.now() })
                     }
                     if (next.foundTxHash) {
@@ -365,7 +372,7 @@ export function usePendingChargeSend({
                                 (show) => ({ show }),
                                 () => null
                             )
-                            if (hasLeftScreen.current) return 'cancelled'
+                            if (isStale()) return 'cancelled'
                             if (recorded) {
                                 recorded.show?.()
                                 return finish('completed', next.txHash)
@@ -374,7 +381,7 @@ export function usePendingChargeSend({
                         }
                         case 'Wait':
                             await new Promise((resolve) => setTimeout(resolve, RECOVERY_INTERVAL_MS))
-                            if (hasLeftScreen.current) return 'cancelled'
+                            if (isStale()) return 'cancelled'
                             continue
                     }
                 }
@@ -382,8 +389,10 @@ export function usePendingChargeSend({
                 recovering.delete(key)
                 sending.delete(key)
                 claiming.delete(key)
-                claimed.current = false
-                setIsRecovering(false)
+                if (!isStale()) {
+                    claimed.current = false
+                }
+                setRecoveringEpoch((cur) => (cur === startEpoch ? null : cur))
             }
         },
         [
