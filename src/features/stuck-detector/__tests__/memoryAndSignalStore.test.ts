@@ -111,6 +111,19 @@ describe('stuck-detector signalStore & signalTap', () => {
         expect(getStuckRuntimeSnapshot().corridorSwitchCount).toBe(2)
     })
 
+    it('counts only errors shown to the user as retries or friction, not mirrored background `$exception` events', () => {
+        setStuckRoute('/withdraw', T0)
+        noteStuckAnalyticsEvent('$exception')
+        noteStuckAnalyticsEvent('$exception')
+        expect(getStuckRuntimeSnapshot().flags.appError).toBe(true)
+        expect(getStuckRuntimeSnapshot().errorRetryCount).toBe(0)
+        expect(getStuckRuntimeSnapshot().hadSessionFriction).toBe(false)
+
+        noteStuckAnalyticsEvent(ANALYTICS_EVENTS.BACKEND_ERROR_SHOWN)
+        expect(getStuckRuntimeSnapshot().errorRetryCount).toBe(1)
+        expect(getStuckRuntimeSnapshot().hadSessionFriction).toBe(true)
+    })
+
     it('tracks dwell since passkey cancel (N11), ref-counts busy sources (B5), and clears verify attempts when fixed (N10)', () => {
         setStuckRoute('/setup', T0)
         setPasskeyStepState('ready', T0)

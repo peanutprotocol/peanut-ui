@@ -5507,7 +5507,7 @@
             "addMoney": "Deposit help",
             "contactSupport": "Contact support",
             "homeFunded": "See quick options",
-            "activeIssue": "Report bug or chat"
+            "activeIssue": "Report an issue"
         },
         "a11y": {
             "dismiss": "Dismiss helper",
@@ -5537,8 +5537,7 @@
                 "step1": "Details rejected? Copy the full account number or IBAN.",
                 "step2": "Someone else sent it? Some transfers must come from your own account.",
                 "step3": "Past the arrival time on screen? Share the bank receipt with support.",
-                "primaryCta": "Copy message and contact support",
-                "copyMessage": "Need help with a bank transfer deposit in Peanut."
+                "primaryCta": "Contact support"
             },
             "homeFunded": {
                 "title": "Pay in seconds",

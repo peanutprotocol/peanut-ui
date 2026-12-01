@@ -194,6 +194,26 @@ describe('decideStuckIntervention', () => {
         if (stalledAfterCancel.show) expect(stalledAfterCancel.reason).toBe('passkey_stall_after_cancel')
     })
 
+    it('keeps the home_wave cameo quiet during the 24h quiet period that real help sets on dismiss or action', () => {
+        const quiet = decideStuckIntervention(
+            baseInput({
+                surface: 'home_wave',
+                activeIdleMs: HOME_IDLE_WAVE_MS,
+                memory: { ...createDefaultStuckMemory(), globalQuietUntil: NOW + GLOBAL_QUIET_COOLDOWN_MS },
+            })
+        )
+        expect(quiet).toEqual({ show: false, suppressedBy: 'cooldown_active' })
+
+        const afterQuiet = decideStuckIntervention(
+            baseInput({
+                surface: 'home_wave',
+                activeIdleMs: HOME_IDLE_WAVE_MS,
+                memory: { ...createDefaultStuckMemory(), globalQuietUntil: NOW - 1 },
+            })
+        )
+        expect(afterQuiet).toMatchObject({ show: true, surface: 'home_wave', mode: 'whimsy' })
+    })
+
     it('keeps home_wave session cap separate from stuck-help session cap and triggers home_funded identically in both arms on session friction', () => {
         // After a whimsy wave earlier in the session, real payment failure help STILL shows!
         const helpAfterWave = decideStuckIntervention(

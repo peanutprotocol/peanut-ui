@@ -201,13 +201,12 @@ export function PeanutBuddy({
                                 onClick={onDismiss}
                                 aria-label={dismissLabel}
                                 data-testid="peanut-buddy-dismiss"
-                                className="-mt-1 -mr-1 w-10 shrink-0 text-foreground-secondary"
+                                className="-mt-1 -mr-1 size-11 shrink-0 text-foreground-secondary"
                             />
                         </div>
                         <Button
                             type="button"
                             variant="primary"
-                            size="small"
                             shadowSize="2"
                             onClick={onAction}
                             data-testid="peanut-buddy-cta"
