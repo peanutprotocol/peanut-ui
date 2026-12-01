@@ -1,7 +1,15 @@
 import { getUsernameHoldToken } from '@/features/setup/username-reservation'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 
 const SUGGESTIBLE = /^[a-z][a-z0-9]{3,11}$/
+
+const inviterSuggestionsDecoder = customDecoder<string[]>('POST /users/username/suggest', (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const suggestions = (body as { suggestions?: unknown }).suggestions
+    if (!Array.isArray(suggestions)) return null
+    return suggestions.filter((name): name is string => typeof name === 'string').slice(0, 2)
+})
 
 /**
  * WAITING FOR ITS API ROUTE: `POST /users/username/suggest` does not exist yet (TASK-24908, "Invite step: suggest
@@ -26,9 +34,12 @@ export async function fetchInviterSuggestions(username: string): Promise<string[
             callerReportsFailures: true,
         })
         if (!response.ok) return []
-        const body: { suggestions?: unknown } = await response.json()
-        if (!Array.isArray(body.suggestions)) return []
-        return body.suggestions.filter((name): name is string => typeof name === 'string').slice(0, 2)
+        const decoded = await decodeApiResponse(response, inviterSuggestionsDecoder, {
+            route: '/users/username/suggest',
+            method: 'POST',
+            fallbackMessage: 'Invalid inviter suggestions response',
+        })
+        return decoded.ok ? decoded.data : []
     } catch {
         return []
     }
