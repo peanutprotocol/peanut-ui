@@ -227,6 +227,22 @@ export const FALLBACK_FEE_SCHEDULE: FxFeeSchedule = {
     generatedAt: '2026-11-27T00:00:00.000Z',
 }
 
+/**
+ * Peanut's percentage fee on money coming in, as a fraction (0.003), or null
+ * when none applies: only adding money, and only where the schedule states one
+ * (EUR, while the EUR deposit fee is on).
+ */
+export function getDepositPctFee(
+    schedule: FxFeeSchedule,
+    currency: SupportedExchangeCurrency,
+    direction: RatesDirection
+): number | null {
+    if (direction !== 'add') return null
+    const row = schedule.bankTransfers.find((entry) => entry.currency === currency && entry.depositPctFee)
+    const fee = Number(row?.depositPctFee)
+    return Number.isFinite(fee) && fee > 0 ? fee : null
+}
+
 /** Find a non-zero flat fee for the converter card (returns null when $0 so no zero-fee row renders). */
 export function getActiveFlatFeeForCurrency(
     schedule: FxFeeSchedule,

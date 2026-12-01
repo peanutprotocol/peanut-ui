@@ -9,6 +9,7 @@
 // responses were checked against production on 2026-04-16. That file is gone;
 // this registry replaced it.
 
+import { FALLBACK_FEE_SCHEDULE } from '@/features/rates-fees/rates-fees.utils'
 import { OPEN_DIALOG, HOME_ADD_DRAWER_CHECKPOINT, type Fixture } from './types'
 import ATTENTION_POLICY from '@/features/attention/catalogue.generated.json'
 import { DOWNLOAD_PROMPT_FIXTURE } from './active'
@@ -7557,3 +7558,120 @@ export const FIXTURES: Record<string, Fixture> = {
         },
     },
 }
+
+// The EUR deposit fee (0.3% on euros coming in) as the API states it once it is on. Each one is the
+// fixture without "-fee" plus the fee, so the two read side by side: account terms, the one-off top-up,
+// the receipt and Rates & fees.
+const EUR_FEE_QUOTE = {
+    from: 'eur',
+    to: 'usd',
+    grossRate: '1.16000000',
+    netRate: '1.15652000',
+    peanutFee: '0.0030',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+}
+const EUR_FEE_SCHEDULE = {
+    ...FALLBACK_FEE_SCHEDULE,
+    bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+        row.id === 'eur-sepa' ? { ...row, depositPctFee: '0.003' } : row
+    ),
+}
+// €1,000 in, €3 fee, €997 converted at 0.8621 EUR per USD
+const EUR_FEE_DEPOSIT_ENTRY = {
+    ...RECEIVED_DEPOSIT_ENTRY,
+    uuid: 'fixture-eur-deposit-fee',
+    status: 'COMPLETED',
+    amount: '1156.48',
+    senderAccount: { identifier: 'bank', type: 'BANK_IBAN', isUser: true },
+    currency: { amount: '1000', code: 'EUR' },
+    extraData: {
+        kind: 'ONRAMP',
+        provider: 'BRIDGE',
+        usdAmount: '1156.48',
+        receipt: { exchange_rate: '0.8621', developer_fee: '3.0' },
+        depositFeeEur: '3.00',
+    },
+}
+const EUR_NO_FEE_DEPOSIT_ENTRY = {
+    ...EUR_FEE_DEPOSIT_ENTRY,
+    uuid: 'fixture-eur-deposit',
+    amount: '1159.95',
+    extraData: {
+        kind: 'ONRAMP',
+        provider: 'BRIDGE',
+        usdAmount: '1159.95',
+        receipt: { exchange_rate: '0.8621', developer_fee: '0.0' },
+    },
+}
+Object.assign(FIXTURES, {
+    'get-paid-details-eur-fee': {
+        ...FIXTURES['get-paid-details-eur'],
+        about: 'Euro details with the EUR deposit fee on: the 0.3% line sits beside the card.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'GET /users/deposit-accounts': {
+                depositAccounts: [
+                    { ...DEPOSIT_ACCOUNT_EUR, rules: { ...DEPOSIT_ACCOUNT_EUR.rules, feePercent: '0.3' } },
+                ],
+            },
+        },
+    },
+    'add-money-bank-eur': {
+        route: '/add-money/germany/bank?step=inputAmount&amount=1000',
+        about: 'One-off euro top-up of €1,000 with the fee off: no fee line, then the bank details.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'POST /bridge/onramp/create': {
+                ...EUR_ONRAMP,
+                depositInstructions: { ...EUR_ONRAMP.depositInstructions, amount: '1000.00' },
+            },
+            'GET /bridge/onramp/quote': { ...EUR_FEE_QUOTE, netRate: EUR_FEE_QUOTE.grossRate, peanutFee: '0.0000' },
+        },
+    },
+    'add-money-bank-eur-fee': {
+        route: '/add-money/germany/bank?step=inputAmount&amount=1000',
+        about: 'One-off euro top-up of €1,000 with the fee on: "Peanut fee: 0.3% (€3)" before Continue and on the details.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'POST /bridge/onramp/create': {
+                ...EUR_ONRAMP,
+                depositInstructions: { ...EUR_ONRAMP.depositInstructions, amount: '1000.00' },
+            },
+            'GET /bridge/onramp/quote': EUR_FEE_QUOTE,
+        },
+    },
+    'history-bank-deposit-eur': {
+        route: '/history?tx=fixture-eur-deposit',
+        about: 'The same €1,000 EUR deposit with the fee off: no Peanut fee row.',
+        responses: {
+            'GET /users/history': { entries: [EUR_NO_FEE_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-eur-deposit': EUR_NO_FEE_DEPOSIT_ENTRY,
+        },
+    },
+    'history-bank-deposit-eur-fee': {
+        route: '/history?tx=fixture-eur-deposit-fee',
+        about: 'A settled €1,000 EUR deposit that paid the 0.3% fee: the receipt has a Peanut fee row of €3.',
+        responses: {
+            'GET /users/history': { entries: [EUR_FEE_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-eur-deposit-fee': EUR_FEE_DEPOSIT_ENTRY,
+        },
+    },
+    'profile-exchange-rate-fees-eur-fee': {
+        ...FIXTURES['profile-exchange-rate-fees'],
+        about: 'Rates & fees, fees tab, with the EUR deposit fee on: EUR · SEPA splits into in (0.3%) and out (€0).',
+        responses: { 'GET /fx/fees': EUR_FEE_SCHEDULE },
+        completeResponses: ['GET /fx/fees'],
+    },
+    'profile-exchange-rate-eur-add': {
+        ...FIXTURES['profile-exchange-rate'],
+        route: '/profile/exchange-rate?cur=EUR&dir=add',
+        about: 'Rates & fees converter, adding euros, with the fee off.',
+    },
+    'profile-exchange-rate-eur-add-fee': {
+        ...FIXTURES['profile-exchange-rate'],
+        route: '/profile/exchange-rate?cur=EUR&dir=add',
+        about: 'Rates & fees converter, adding euros, with the fee on: a Peanut fee row, and the estimate net of it.',
+        responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': EUR_FEE_SCHEDULE },
+        completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
+    },
+} satisfies Record<string, Fixture>)

@@ -840,7 +840,9 @@
                 "cardIssuance": "Issuance, monthly fee and adding money",
                 "cardPayments": "Card payments",
                 "cryptoL2Withdrawals": "Other L2s and networks",
-                "cryptoL2Quoted": "Shown in quote"
+                "cryptoL2Quoted": "Shown in quote",
+                "eurSepaIn": "EUR · SEPA (in)",
+                "eurSepaOut": "EUR · SEPA (out)"
             },
             "notes": {
                 "bankTransfers": "USD wire ({wireFee}) and Pix for residents of Brazil ({pixFee}) are provider fees.",
@@ -2394,7 +2396,9 @@
             "title": "ID verified",
             "titleBankReady": "{count, plural, one {Account available} other {Accounts available}}",
             "sub": "{variant, select, bankReady {{count, plural, one {Your {accounts} account is open.} other {Your {accounts} accounts are open.}} Add money.} other {Add money to start paying with Peanut.}}"
-        }
+        },
+        "eurDepositFee": "Peanut fee: {percent} of each euro deposit",
+        "eurDepositFeeAmount": "Peanut fee: {fee}"
     },
     "withdraw": {
         "reviewUpdatedQuote": "Review the updated quote to continue.",
@@ -5419,6 +5423,10 @@
             "monthlyLimit": {
                 "line": "Monthly limit: {limit} equivalent",
                 "why": "This limit applies across payments to your account. Contact support if you need a higher limit."
+            },
+            "depositFee": {
+                "line": "Peanut fee: {percent} of each payment in",
+                "why": "Peanut keeps {percent} of each euro payment into this account. The rest is converted to USD at the exchange rate and added to your balance."
             }
         },
         "errors": {

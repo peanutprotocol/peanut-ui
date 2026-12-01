@@ -840,7 +840,9 @@
                 "cardIssuance": "Emisión, mantenimiento y recarga",
                 "cardPayments": "Pagos con tarjeta",
                 "cryptoL2Withdrawals": "Otras L2 y redes",
-                "cryptoL2Quoted": "Según cotización"
+                "cryptoL2Quoted": "Según cotización",
+                "eurSepaIn": "EUR · SEPA (entrante)",
+                "eurSepaOut": "EUR · SEPA (saliente)"
             },
             "notes": {
                 "bankTransfers": "Wire en USD ({wireFee}) y Pix para residentes en Brasil ({pixFee}) son comisiones del proveedor.",
@@ -2394,7 +2396,9 @@
             "title": "Identidad verificada",
             "titleBankReady": "{count, plural, one {Cuenta disponible} other {Cuentas disponibles}}",
             "sub": "{variant, select, bankReady {{count, plural, one {Tu cuenta en {accounts} está abierta.} other {Tus cuentas en {accounts} están abiertas.}} Agrega dinero.} other {Agrega dinero para empezar a pagar con Peanut.}}"
-        }
+        },
+        "eurDepositFee": "Comisión de Peanut: {percent} de cada depósito en euros",
+        "eurDepositFeeAmount": "Comisión de Peanut: {fee}"
     },
     "withdraw": {
         "reviewUpdatedQuote": "Revisa la cotización actualizada para continuar.",
@@ -5419,6 +5423,10 @@
             "monthlyLimit": {
                 "line": "Límite mensual: equivalente a {limit}",
                 "why": "Este límite se aplica al total de pagos recibidos en tu cuenta. Contacta a soporte si necesitas un límite mayor."
+            },
+            "depositFee": {
+                "line": "Comisión de Peanut: {percent} de cada pago recibido",
+                "why": "Peanut retiene el {percent} de cada pago en euros que llega a esta cuenta. El resto se convierte a USD al tipo de cambio y se suma a tu saldo."
             }
         },
         "errors": {

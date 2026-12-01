@@ -28,6 +28,7 @@ import { setDepositDetailsStepActive } from '@/features/stuck-detector/signalSto
 import { useHistoryEntry } from '@/hooks/useHistoryEntry'
 import { useDepositSuccessEntry } from '@/features/add-money/useDepositSuccessEntry'
 import { BankDepositSuccessView } from '@/features/add-money/components/BankDepositSuccessView'
+import { formatDepositFee } from '@/utils/fee-percent'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 
 /**
@@ -114,11 +115,15 @@ export default function AddMoneyBankDetails({ onBack }: AddMoneyBankDetailsProps
     const isUk = rail === 'faster_payments'
     const isMexico = rail === 'spei'
 
-    // Onramp quote returns the net deposit-side rate (Peanut's developer fee
-    // is currently 0, so net === gross), so `sourceAmount * exchangeRate`
+    // Onramp quote returns the net deposit-side rate (Peanut's fee, the EUR
+    // deposit fee on EUR, is already inside it), so `sourceAmount * exchangeRate`
     // projects the real USDC the user will receive — matching the "Recipient
     // Gets" figure on bridge offramp + ExchangeRateWidget.
-    const { netRate: exchangeRate, isLoading: isLoadingExchangeRate } = useOnrampQuote({
+    const {
+        netRate: exchangeRate,
+        peanutFee,
+        isLoading: isLoadingExchangeRate,
+    } = useOnrampQuote({
         accountType: currencyToAccountType(onrampCurrency),
         enabled: true,
     })
@@ -364,6 +369,14 @@ export default function AddMoneyBankDetails({ onBack }: AddMoneyBankDetailsProps
                             hideBottomBorder
                         />
                     ))}
+                    {peanutFee > 0 && (
+                        <PaymentInfoRow
+                            label={tCommon('peanutFee')}
+                            value={formatDepositFee(parseAmountToNumber(amount), onrampCurrency, peanutFee)}
+                            allowCopy={false}
+                            hideBottomBorder
+                        />
+                    )}
                     {isNonUsdCurrency && (
                         <PaymentInfoRow
                             loading={isLoadingExchangeRate}

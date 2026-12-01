@@ -153,6 +153,17 @@ jest.mock('@/hooks/useCurrency', () => ({
 }))
 
 const mockUseExchangeRate = jest.fn()
+// the EUR fee quote: no fee, so the screens are the ones these tests pin
+jest.mock('@/hooks/useOnrampQuote', () => ({
+    useOnrampQuote: () => ({
+        netRate: 1,
+        grossRate: 1,
+        peanutFee: 0,
+        isLoading: false,
+        isError: false,
+        refetch: jest.fn(),
+    }),
+}))
 jest.mock('@/hooks/useExchangeRate', () => ({
     useExchangeRate: (...args: any[]) => mockUseExchangeRate(...args),
 }))
@@ -227,6 +238,7 @@ jest.mock('@/services/rhino', () => ({
 
 // Bridge utils
 jest.mock('@/utils/bridge.utils', () => ({
+    currencyToAccountType: jest.fn(() => 'iban'),
     getCurrencyConfig: jest.fn((_countryId: string, _flow: string) => ({
         currency: 'usd',
     })),

@@ -502,6 +502,8 @@ export interface TransactionDetails {
         receipt?: DrawerReceipt
         /** A settled Avenia Pix entry's fees in reais, beside `receipt.exchange_rate` (both or neither). */
         providerFeeBrl?: string
+        /** A Bridge EUR deposit's Peanut fee in euros (the EUR deposit fee); absent when none. */
+        depositFeeEur?: string
         /** Card-payment specifics — populated for Rain CARD_SPEND / card-refund
          *  entries only. Drives the merchant hero, status timeline, decline
          *  reason, and "Adjusted from $X" settlement note in the drawer. */
@@ -957,6 +959,7 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
                 uiStatus === 'pending',
             receipt: entry.extraData?.receipt as DrawerReceipt | undefined,
             providerFeeBrl: (entry.extraData?.receipt && entry.extraData.providerFeeBrl) || undefined,
+            depositFeeEur: entry.extraData?.depositFeeEur || undefined,
         },
         sourceView: 'history',
         points: entry.points,

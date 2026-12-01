@@ -30,6 +30,7 @@ import {
     receiptConversionLine,
     receiptConvertedAmount,
     receiptExchangeRate,
+    receiptDepositFee,
     receiptProviderFee,
 } from './receipt-conversion.utils'
 import { usesCompletedTimestampLabel } from './transaction-predicates'
@@ -122,6 +123,7 @@ export function ReceiptDetailsCard({
     const exchangeRate = receiptExchangeRate(transaction)
     // Avenia: the flat fee as its own row beside the rate, the variable fees inside it (TASK-24967)
     const providerFee = receiptProviderFee(transaction)
+    const depositFee = receiptDepositFee(transaction)
 
     const feeDisplay = transaction.fee !== undefined ? formatBankAmount(transaction.fee, 'USD') : 'N/A'
 
@@ -220,6 +222,8 @@ export function ReceiptDetailsCard({
                 )}
 
                 {providerFee && <DataRow label={tPix('fee')} value={providerFee} />}
+
+                {depositFee && <DataRow label={tCommon('peanutFee')} value={depositFee} />}
 
                 {rowVisibilityConfig.networkFee && transaction.networkFeeDetails && (
                     <DataRow

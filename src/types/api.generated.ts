@@ -5756,6 +5756,7 @@ export interface paths {
                         "application/json": {
                             bankTransfers: {
                                 currency: string;
+                                depositPctFee?: string;
                                 direction: "deposit" | "withdraw" | "both";
                                 flatFee: string;
                                 id: string;
@@ -6552,6 +6553,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             extraData?: {
+                                /** @description On a Bridge EUR deposit (EUR account or one-off top-up): the EUR deposit fee Bridge withheld, in euros to the cent. Absent when none. The receipt shows it as its own Peanut fee row. */
+                                depositFeeEur?: string;
                                 /** @description The intent’s own status, finer than the entry’s status. On a withdrawal: AWAITING_USER_ACTION is not signed yet, PROCESSING is signed and not confirmed. */
                                 intentStatus?: "PENDING" | "AWAITING_USER_ACTION" | "AWAITING_SETTLEMENT" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED" | "REFUNDED";
                                 /**
@@ -15251,6 +15254,7 @@ export interface paths {
                                 };
                                 railId: string;
                                 rules?: {
+                                    feePercent?: string;
                                     max?: {
                                         amount: string;
                                         currency: string;
@@ -17214,6 +17218,7 @@ export interface paths {
                                     pending: string[];
                                 };
                                 rules?: {
+                                    feePercent?: string;
                                     max?: {
                                         amount: string;
                                         currency: string;
@@ -17278,6 +17283,7 @@ export interface paths {
                                 };
                                 railId: string;
                                 rules?: {
+                                    feePercent?: string;
                                     max?: {
                                         amount: string;
                                         currency: string;
@@ -17392,6 +17398,7 @@ export interface paths {
                                 };
                                 railId: string;
                                 rules?: {
+                                    feePercent?: string;
                                     max?: {
                                         amount: string;
                                         currency: string;

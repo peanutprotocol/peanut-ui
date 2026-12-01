@@ -17,13 +17,15 @@ import { DepositRuleList, RuleWithInfo } from './DepositRuleList'
  * about third-party payers and waits behind the toggle; these decide whether
  * the account works for the user at all, so they stay beside the card. The
  * minimum is one of them: a smaller deposit is neither added nor returned
- * (TASK-23245).
+ * (TASK-23245). So is Peanut's fee: every payment in pays it, and the holder
+ * reads it before handing the details out.
  */
 const GATE_RULE_KEYS: ReadonlySet<DepositRuleKey> = new Set<DepositRuleKey>([
     'ownName',
     'stateRestricted',
     'ownAccountNo',
     'minimum',
+    'depositFee',
 ])
 
 /**

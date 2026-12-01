@@ -12,6 +12,10 @@ import { render, screen, fireEvent } from '@testing-library/react'
 const mockOnBack = jest.fn()
 let mockFlow: Record<string, any> = {}
 jest.mock('../../useBridgeBankFlow', () => ({ useBridgeBankFlow: () => mockFlow }))
+// the EUR fee quote; no fee, so the screen is the one these tests pin
+jest.mock('@/hooks/useOnrampQuote', () => ({
+    useOnrampQuote: () => ({ peanutFee: 0, isLoading: false, isError: false, refetch: jest.fn() }),
+}))
 
 // Surface the child's back control as a button so the test can fire it.
 jest.mock('@/components/AddMoney/components/AddMoneyBankDetails', () => ({
@@ -28,6 +32,7 @@ beforeEach(() => {
         setUrlState: jest.fn(),
         user: {},
         selectedCountry: { id: 'DE' },
+        localCurrency: 'EUR',
         onBack: mockOnBack,
         gate: { kind: 'ready' },
         onrampData: { transferId: 't1' },

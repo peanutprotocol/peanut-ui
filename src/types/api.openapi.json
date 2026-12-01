@@ -10485,6 +10485,10 @@
 														"pattern": "^[A-Z]{3,4}$",
 														"type": "string"
 													},
+													"depositPctFee": {
+														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+														"type": "string"
+													},
 													"direction": {
 														"anyOf": [
 															{
@@ -11731,6 +11735,10 @@
 										"extraData": {
 											"additionalProperties": true,
 											"properties": {
+												"depositFeeEur": {
+													"description": "On a Bridge EUR deposit (EUR account or one-off top-up): the EUR deposit fee Bridge withheld, in euros to the cent. Absent when none. The receipt shows it as its own Peanut fee row.",
+													"type": "string"
+												},
 												"intentStatus": {
 													"anyOf": [
 														{
@@ -29782,6 +29790,9 @@
 												},
 												"rules": {
 													"properties": {
+														"feePercent": {
+															"type": "string"
+														},
 														"max": {
 															"properties": {
 																"amount": {
@@ -34198,6 +34209,9 @@
 													},
 													"rules": {
 														"properties": {
+															"feePercent": {
+																"type": "string"
+															},
 															"max": {
 																"properties": {
 																	"amount": {
@@ -34528,6 +34542,9 @@
 													},
 													"rules": {
 														"properties": {
+															"feePercent": {
+																"type": "string"
+															},
 															"max": {
 																"properties": {
 																	"amount": {
@@ -35077,6 +35094,9 @@
 												},
 												"rules": {
 													"properties": {
+														"feePercent": {
+															"type": "string"
+														},
 														"max": {
 															"properties": {
 																"amount": {

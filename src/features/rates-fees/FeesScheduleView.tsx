@@ -6,6 +6,7 @@ import { DataRow } from '@/components/0_Bruddle/DataRow'
 import DocsLink from '@/components/Global/DocsLink'
 import { CHAIN_REGISTRY } from '@/constants/chainRegistry.consts'
 import { formatAmountNumber } from '@/utils/currency'
+import { formatFeePercent } from '@/utils/fee-percent'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
 import { formatMoneyFee, usdPayoutFees } from './rates-fees.utils'
 
@@ -33,9 +34,7 @@ const CHAIN_DISPLAY_NAMES: Readonly<Record<string, string>> = {
 }
 
 function formatCryptoNetworkFee(flatFeeUsd: string, pctFee: string): string {
-    const pct = Number(pctFee) * 100
-    const pctFormatted = Number.isFinite(pct) ? pct.toFixed(2).replace(/0+$/, '').replace(/\.$/, '') : '0'
-    return `$${flatFeeUsd} + ${pctFormatted}%`
+    return `$${flatFeeUsd} + ${formatFeePercent(Number(pctFee) * 100)}`
 }
 
 /**
@@ -71,6 +70,8 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     })
     const openLocalCurrencies = localRows.filter((row) => !row.paused).map((row) => row.currency)
     const pausedLocalCurrencies = localRows.filter((row) => row.paused).map((row) => row.currency)
+    // Peanut's fee on euros coming in; absent while it is off
+    const eurDepositPctFee = byId.get('eur-sepa')?.depositPctFee
     const pixBrRaw = Number(byId.get('brl-pix-br')?.flatFee ?? '0.75')
     const pixBrFee = `R$ ${formatAmountNumber(pixBrRaw, 2, 2, locale)}`
 
@@ -88,7 +89,17 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                 <Card className="divide-y divide-dashed divide-border-default px-4">
                     <DataRow label="USD · ACH" value={feeOrPaused('usd-ach-out', usdAchFee)} />
                     <DataRow label={t('rows.usdWireOut')} value={feeOrPaused('usd-wire-out', usdWireFee)} />
-                    <DataRow label="EUR · SEPA" value={feeOrPaused('eur-sepa', eurSepaFee)} />
+                    {eurDepositPctFee && !byId.get('eur-sepa')?.paused ? (
+                        <>
+                            <DataRow
+                                label={t('rows.eurSepaIn')}
+                                value={formatFeePercent(Number(eurDepositPctFee) * 100)}
+                            />
+                            <DataRow label={t('rows.eurSepaOut')} value={eurSepaFee} />
+                        </>
+                    ) : (
+                        <DataRow label="EUR · SEPA" value={feeOrPaused('eur-sepa', eurSepaFee)} />
+                    )}
                     {openLocalCurrencies.length > 0 && <DataRow label={openLocalCurrencies.join(' · ')} value="$0" />}
                     {pausedLocalCurrencies.map((currency) => (
                         <DataRow key={currency} label={currency} value={tStatus('paused')} />

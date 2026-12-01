@@ -218,6 +218,8 @@ export interface HistoryEntryExtraData {
     /** A settled Avenia Pix entry: its flat fee in reais, sent only with `receipt.exchange_rate`,
      *  which holds the variable fees (TASK-24967). */
     providerFeeBrl?: string | null
+    /** A Bridge EUR deposit: Peanut's EUR deposit fee as Bridge withheld it, in euros; absent when none. */
+    depositFeeEur?: string | null
     /** Server-authenticated delivery proof from Rhino's BRIDGE_EXECUTED
      *  webhook. Both fields appear together and only after destination finality. */
     destinationTxHash?: string
