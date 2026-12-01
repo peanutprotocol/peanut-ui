@@ -45,6 +45,7 @@ export function QrPayFormView() {
         merchantTaxId,
         recipientBankName,
         providerFee,
+        noFee,
         providerId,
         amountFixed,
         shownRate,
@@ -224,6 +225,7 @@ export function QrPayFormView() {
                         rate={hideRate ? undefined : { price: shownRate ?? currency.price, code: currency.code }}
                         savings={savings}
                         providerFee={providerFee}
+                        noFee={noFee}
                         providerId={providerId}
                     />
 

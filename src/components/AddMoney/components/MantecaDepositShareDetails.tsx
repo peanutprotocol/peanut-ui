@@ -5,7 +5,6 @@ import NavHeader from '@/components/Global/NavHeader'
 import { useParams } from 'next/navigation'
 import { useEffect, useMemo } from 'react'
 import { setDepositDetailsStepActive } from '@/features/stuck-detector/signalStore'
-import { Accordion } from '@/components/0_Bruddle/Accordion'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Badge from '@/components/Global/Badges/Badge'
 import { useExpiryCountdown } from '@/hooks/useExpiryCountdown'
@@ -272,33 +271,28 @@ const MantecaDepositShareDetails = ({
                         )}
                     </Card>
                 </Section>
-                {/* rate, fees and arrival keep today's values, folded so the details lead */}
-                <Accordion type="single" collapsible>
-                    <Accordion.Item value="rate-fees">
-                        <Accordion.Trigger title={t('manteca.rateFeesArrival')} />
-                        <Accordion.Content className="divide-y divide-dashed divide-border-default py-0">
-                            <DataRow
-                                label={
-                                    <span className="flex items-center gap-1">
-                                        {t('manteca.exchangeRate')}
-                                        <RateHelpTrigger
-                                            currency={currencySymbol}
-                                            lockedRate={Number(exchangeRate)}
-                                            lockMode="cbu"
-                                        />
-                                    </span>
-                                }
-                                value={`1 USD = ${formatFiatRate(exchangeRate, locale)} ${currencySymbol}`}
-                            />
-                            <DataRow
-                                label={t('manteca.providerFees')}
-                                value={networkFees}
-                                moreInfoText={t('manteca.providerFeesInfo')}
-                            />
-                            <DataRow label={tWithdraw('bank.arrives')} value={t('manteca.etaInstant')} />
-                        </Accordion.Content>
-                    </Accordion.Item>
-                </Accordion>
+                {/* rate, fee and arrival stay open: the fee shows before the user sends money (blind QA, release 171) */}
+                <Card className="divide-y divide-dashed divide-border-default px-4 py-0">
+                    <DataRow
+                        label={
+                            <span className="flex items-center gap-1">
+                                {t('manteca.exchangeRate')}
+                                <RateHelpTrigger
+                                    currency={currencySymbol}
+                                    lockedRate={Number(exchangeRate)}
+                                    lockMode="cbu"
+                                />
+                            </span>
+                        }
+                        value={`1 USD = ${formatFiatRate(exchangeRate, locale)} ${currencySymbol}`}
+                    />
+                    <DataRow
+                        label={t('manteca.providerFees')}
+                        value={networkFees}
+                        moreInfoText={t('manteca.providerFeesInfo')}
+                    />
+                    <DataRow label={tWithdraw('bank.arrives')} value={t('manteca.etaInstant')} />
+                </Card>
                 {/* the one warning, next to the button where the user acts */}
                 <Callout priority="attention" title={t('manteca.sendOnlyOwnAccountTitle')}>
                     {t('manteca.sendOnlyOwnAccountDescription')}
