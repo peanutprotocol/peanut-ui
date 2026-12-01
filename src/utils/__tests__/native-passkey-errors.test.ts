@@ -45,6 +45,15 @@ it.each(CASES)('classifies %s before the generic NotAllowedError', (message, rea
     expect(friendlyError(new Error('SDK wrapper', { cause: error }))).toEqual({ kind: 'code', code: displayCode })
 })
 
+// TASK-24293: Android reports a failed Digital Asset Links check as a plain Error
+// (Sentry, 31 Oct). Unclassified, a login cleared the saved session and showed a generic error.
+it('classifies the Android RP ID refusal as association unavailable', () => {
+    const error = new Error('RP ID cannot be validated.')
+    expect(nativePasskeyFailure(error)).toBe('association_unavailable')
+    expect(classifyPasskeyError(error).code).toBe('PASSKEY_ASSOCIATION_UNAVAILABLE')
+    expect(friendlyError(error)).toEqual({ kind: 'code', code: 'passkeyAssociationUnavailable' })
+})
+
 it('does not label camera or clipboard permission denial as a native passkey failure', () => {
     const error = new DOMException('Permission denied', 'NotAllowedError')
     expect(nativePasskeyFailure(error)).toBeUndefined()
