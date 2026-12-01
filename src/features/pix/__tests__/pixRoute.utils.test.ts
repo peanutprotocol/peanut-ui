@@ -13,7 +13,7 @@ import {
     withPixRoute,
 } from '../pixRoute.utils'
 import { pixDepositCodeUrl } from '../pix.routes'
-import type { CapabilityRoute } from '@/types/capabilities'
+import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
 import { LOCAL_SERVED_ELSEWHERE_REASON } from '@/features/kyc-features/report'
 import { DEMO_USER } from '@/constants/demo-data'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
@@ -276,7 +276,7 @@ describe('pixCorridorGate', () => {
         reason: 'residence_unresolved',
         action: RESIDENCE_ADDRESS_ACTION_KEY,
     }
-    const report = (BRL: object) => {
+    const report = (BRL: FeatureReportEntry): FeatureReport => {
         const features = DEMO_USER.capabilities!.features!
         return { ...features, local: { ...features.local, accounts: { ...features.local.accounts, BRL } } }
     }
