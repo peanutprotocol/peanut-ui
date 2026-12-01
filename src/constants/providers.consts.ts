@@ -69,8 +69,9 @@ export const PROVIDERS: Record<ProviderId, ProviderRecord> = {
         registeredOffice: ['República de la India 2781', 'CABA'],
         taxId: 'CUIT 30-71678854-3',
         // QR payments run through Plus Billetera S.A. (manteca.dev/es/licenses; BCRA PSP register, 2026-12-01)
+        // registers' own names, as the CNV line already is: no English inside a Spanish or Portuguese sheet
         regulator:
-            'CNV: Proveedor de Servicios de Activos Virtuales (PSAV) No. 21 · QR payments: Plus Billetera S.A., BCRA PSP No. 34.533',
+            'CNV: Proveedor de Servicios de Activos Virtuales (PSAV) No. 21 · BCRA: Proveedor de Servicios de Pago (PSP) No. 34.533, Plus Billetera S.A.',
         role: 'mantecaAr',
         userContract: true,
         termsUrl: 'https://manteca.dev/es/tyc/arg/crypto',
@@ -103,7 +104,7 @@ export const PROVIDERS: Record<ProviderId, ProviderRecord> = {
         legalName: 'AVENIA SOCIEDADE PRESTADORA DE SERVICOS DE ATIVOS VIRTUAIS LTDA',
         registeredOffice: ['Rua Tabapuã 82, conj. 301 e 302, Itaim Bibi', 'São Paulo, SP 04533-000'],
         taxId: 'CNPJ 50.224.164/0001-70',
-        regulator: 'BCB: authorization requested under Resolution BCB 520/2025, under review',
+        regulator: 'BCB: pedido de autorização em exame (Resolução BCB 520/2025)',
         role: 'aveniaBr',
         userContract: true,
         // confirm in writing from Avenia: the address comes from a partner's terms that point to it, not from Avenia
