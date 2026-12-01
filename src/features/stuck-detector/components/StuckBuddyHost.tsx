@@ -155,7 +155,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
     // nonProdBypass: staging/preview/local run the buddy at 100% for QA; production (peanut.me) strictly obeys PostHog (default false).
     const uiEnabled = Boolean(demoSurface) || isFlagEnabled('stuck-buddy-interventions', { nonProdBypass: true })
     const arm = uiEnabled ? 'treatment' : 'control'
-    // Re-read when flags load: `isFlagEnabled` gets a new identity on every flag-load event.
+    // The per-surface off switch, read again whenever flags load.
     const disabledSurfaces = useMemo(
         () =>
             parseDisabledSurfaces(
@@ -163,6 +163,8 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
                     ? posthog.getFeatureFlagPayload('stuck-buddy-interventions')
                     : null
             ),
+        // `isFlagEnabled` IS the reactivity trigger (useFeatureFlags): a new identity per flag-load event.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
         [isFlagEnabled]
     )
     // Flags read false until PostHog answers: until then a session is neither arm, so nothing is logged as eligible.
