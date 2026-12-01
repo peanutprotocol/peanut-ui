@@ -5621,7 +5621,7 @@
         "title": "Quién maneja el dinero",
         "lead": "Peanut no reporta tus pagos a las autoridades fiscales. Responde los pedidos formales de las autoridades según lo exige la ley.",
         "selfCustody": "Solo tu passkey puede mover el dinero de tu billetera.",
-        "partnersIntro": "Las transferencias bancarias, Pix, los pagos con QR y la tarjeta pasan por un socio. Cada socio ve solo los pagos que procesa, y puede reportar esos pagos cuando la ley de su país lo exige. Los pagos entre usuarios de Peanut no pasan por ningún socio.",
+        "partnersIntro": "Las transferencias bancarias, Pix, los pagos con QR y la tarjeta pasan por un socio. Cada socio procesa solo los pagos que pasan por él, y puede reportar esos pagos cuando la ley de su país lo exige. Los pagos entre usuarios de Peanut no pasan por ningún socio.",
         "activeHeading": "Para esta cuenta",
         "othersHeading": "Otros socios",
         "allHeading": "Socios",

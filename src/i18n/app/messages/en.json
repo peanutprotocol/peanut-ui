@@ -5621,7 +5621,7 @@
         "title": "Who handles the money",
         "lead": "Peanut doesn't report your payments to tax authorities. It answers formal requests from authorities as the law requires.",
         "selfCustody": "Only your passkey can move the money in your wallet.",
-        "partnersIntro": "Bank transfers, Pix, QR payments and the card go through a partner. Each partner sees only the payments it processes, and can report those when its country's law requires it. Payments between Peanut users don't go through a partner.",
+        "partnersIntro": "Bank transfers, Pix, QR payments and the card go through a partner. Each partner processes only the payments that go through it, and can report those when its country's law requires it. Payments between Peanut users don't go through a partner.",
         "activeHeading": "For this account",
         "othersHeading": "Other partners",
         "allHeading": "Partners",

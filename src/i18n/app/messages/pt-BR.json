@@ -5621,7 +5621,7 @@
         "title": "Quem movimenta o dinheiro",
         "lead": "O Peanut não reporta seus pagamentos às autoridades fiscais. Ele responde a pedidos formais de autoridades conforme a lei exige.",
         "selfCustody": "Só a sua passkey pode movimentar o dinheiro da sua carteira.",
-        "partnersIntro": "Transferências bancárias, Pix, pagamentos por QR e o cartão passam por um parceiro. Cada parceiro vê só os pagamentos que processa e pode reportar esses pagamentos quando a lei do país dele exige. Pagamentos entre usuários do Peanut não passam por nenhum parceiro.",
+        "partnersIntro": "Transferências bancárias, Pix, pagamentos por QR e o cartão passam por um parceiro. Cada parceiro processa só os pagamentos que passam por ele e pode reportar esses pagamentos quando a lei do país dele exige. Pagamentos entre usuários do Peanut não passam por nenhum parceiro.",
         "activeHeading": "Para esta conta",
         "othersHeading": "Outros parceiros",
         "allHeading": "Parceiros",
