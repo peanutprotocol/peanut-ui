@@ -42,6 +42,7 @@ beforeEach(() => {
         initErrorNeedsSupport: false,
         initErrorKycStep: 'verify',
     })
+    flow.gate.isTerminalFailure = false
     mockIdentity = { status: 'failed', canRetry: false, rejectLabels: ['FORGERY'] }
 })
 
@@ -99,6 +100,16 @@ describe('QrPayBlockedView — failed scan', () => {
         fireEvent.click(screen.getByRole('button', { name: en.common.contactSupport }))
         expect(mockSetSupportOpen).toHaveBeenCalledWith(true)
         expect(screen.getByRole('button', { name: en.qrPay.maintenance.goBack })).toBeInTheDocument()
+    })
+
+    it('a refused QR start on a final ID decision keeps the prefilled support entry', () => {
+        flow.initErrorKycStep = 'refused'
+        flow.gate.isTerminalFailure = true
+        renderWithIntl(<QrPayBlockedView />)
+
+        expect(screen.getByText(en.qrPay.kyc.blockedDescription)).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.qrPay.havingTrouble }))
+        expect(mockOpenSupport).toHaveBeenCalled()
     })
 
     it('any other refusal keeps the card as it was', () => {

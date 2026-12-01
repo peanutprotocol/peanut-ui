@@ -297,6 +297,7 @@ describe('qrKycRefusalStep', () => {
     it('an ID not verified yet starts the verification', () => {
         expect(qrKycRefusalStep({ ...verifiedOpen, identityStatus: 'not_started' })).toBe('verify')
         expect(qrKycRefusalStep({ ...verifiedOpen, identityStatus: 'action_required' })).toBe('verify')
+        expect(qrKycRefusalStep({ ...verifiedOpen, identityStatus: 'processing' })).toBe('verify')
     })
 
     it('a verified ID the API asks to restart restarts it', () => {

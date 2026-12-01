@@ -713,6 +713,13 @@ export function useQrPayFlowController(
               qrGateState: qrGate.kycGateState,
           })
         : null
+    // A verification finished from the refusal card makes the refusal stale: scan again.
+    const identityStatusRef = useRef(identityStatus)
+    useEffect(() => {
+        const wasVerified = identityStatusRef.current === 'verified'
+        identityStatusRef.current = identityStatus
+        if (initErrorNeedsVerification && !wasVerified && identityStatus === 'verified') void refetchPaymentLock()
+    }, [identityStatus, initErrorNeedsVerification, refetchPaymentLock])
     // Manteca's init refused a Pix code because Manteca no longer serves it for this user: moved to
     // another provider, its BRL switched off (503), or the route's refusal (403). The capabilities are
     // read again, and the page follows the route: the pay routes, the pause, or the refusal (M5).

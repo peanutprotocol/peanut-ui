@@ -53,6 +53,8 @@ export function QrPayBlockedView() {
         const refused = initErrorKycStep === 'refused'
         const canVerify = initErrorKycStep === 'verify'
         const isVerificationClosed = initErrorKycStep === 'closed'
+        // a final QR-start refusal on a final ID decision keeps the prefilled support entry
+        const offersRefusalSupport = isVerificationClosed || (refused && gate.isTerminalFailure)
         const needsAccountSupport = initErrorKycStep === 'support'
         return (
             <PageStack>
@@ -89,13 +91,14 @@ export function QrPayBlockedView() {
                             {t('maintenance.goBack')}
                         </Button>
                     </CenteredStatusCard>
-                    {isVerificationClosed
+                    {offersRefusalSupport
                         ? supportLink(refusal.contactSupport)
                         : initErrorNeedsSupport
                           ? supportLink()
                           : null}
                 </PageStack.Center>
-                {canVerify ? <SumsubKycModals flow={gate.sumsubFlow} /> : null}
+                {/* kept through the flip to support: a verification that just passed must close its own modals */}
+                {canVerify || needsAccountSupport ? <SumsubKycModals flow={gate.sumsubFlow} /> : null}
             </PageStack>
         )
     }
