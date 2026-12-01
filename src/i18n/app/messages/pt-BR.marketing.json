@@ -124,7 +124,7 @@
         "passkeyStillOpen": "A última solicitação de passkey ainda está aberta neste celular. Feche qualquer janela de passkey e tente de novo. Se continuar acontecendo, feche e abra o app de novo."
     },
     "migration": {
-        "downloadPeanut": "Baixar Peanut",
+        "downloadPeanut": "Baixar o Peanut",
         "downloadPrompt": {
             "earlyTitle": "O app do Peanut chegou!",
             "earlyDescription": "O Peanut agora é um app, na App Store e no Google Play. Mesma conta, experiência mais rápida e avisos na hora em que o dinheiro cai.",
