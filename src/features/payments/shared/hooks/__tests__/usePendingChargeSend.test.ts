@@ -293,3 +293,129 @@ it('an earlier intent calling begin() after switching intents cannot clear the n
     act(() => result.current.clear())
     unmount()
 })
+
+it('a captured recover() invoked after switching intents returns cancelled without touching the new intent UI', async () => {
+    const showA = jest.fn()
+    readOrder.mockResolvedValue({ state: 'completed', show: showA })
+
+    const { result, rerender, unmount } = renderHookWithIntl(
+        ({ intent }: { intent: string | null }) =>
+            usePendingChargeSend({
+                intent,
+                walletAddress: WALLET,
+                readOrder,
+                recordPayment,
+                canResume: true,
+                ...setters,
+            }),
+        { initialProps: { intent: 'withdraw:dest-a' as string | null } }
+    )
+
+    const recoverA = result.current.recover
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+        result.current.begin('order-a')
+        result.current.onBroadcast({ via: 'backend' })
+    })
+
+    // Switch intents BEFORE intent A's captured recover() is invoked
+    rerender({ intent: 'withdraw:dest-b' })
+    jest.clearAllMocks()
+
+    let outcomeA: string | undefined
+    await act(async () => {
+        outcomeA = await recoverA()
+    })
+
+    expect(outcomeA).toBe('cancelled')
+    expect(readOrder).not.toHaveBeenCalled()
+    expect(showA).not.toHaveBeenCalled()
+    expect(setters.setCurrentView).not.toHaveBeenCalled()
+    expect(result.current.isRecovering).toBe(false)
+    // Intent A's marker stays persisted for a later visit
+    expect(window.localStorage.getItem('peanut:pendingChargeSend:u1:withdraw:dest-a')).not.toBeNull()
+    unmount()
+})
+
+it('a completed recovery clears the per-key post-send signal before a later claim on the same intent', async () => {
+    readOrder.mockResolvedValue({ state: 'completed' })
+
+    const { result, rerender, unmount } = renderHookWithIntl(
+        ({ intent }: { intent: string | null }) =>
+            usePendingChargeSend({
+                intent,
+                walletAddress: WALLET,
+                readOrder,
+                recordPayment,
+                canResume: true,
+                ...setters,
+            }),
+        { initialProps: { intent: 'withdraw:dest-a' as string | null } }
+    )
+
+    await act(async () => {
+        expect(result.current.claim()).toBe(true)
+        result.current.begin('order-a')
+        result.current.onBroadcast({ via: 'backend' })
+        result.current.markPostSend()
+        expect(await result.current.recover()).toBe('completed')
+    })
+
+    // Switch away and back to intent A; a new unsent claim that fails before begin() must not read post-send
+    rerender({ intent: 'withdraw:dest-b' })
+    rerender({ intent: 'withdraw:dest-a' })
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+    })
+    expect(result.current.mayHaveSent(new Error('createCharge 400'))).toBe(false)
+    act(() => result.current.release())
+    unmount()
+})
+
+it('cycling A -> B -> A while A recovery is in flight never lets stale finally wipe a newer claim token', async () => {
+    let resolveOrderA!: (value: SendOrderRead) => void
+    readOrder.mockImplementationOnce(
+        () =>
+            new Promise<SendOrderRead>((resolve) => {
+                resolveOrderA = resolve
+            })
+    )
+
+    const { result, rerender, unmount } = renderHookWithIntl(
+        ({ intent }: { intent: string | null }) =>
+            usePendingChargeSend({
+                intent,
+                walletAddress: WALLET,
+                readOrder,
+                recordPayment,
+                canResume: true,
+                ...setters,
+            }),
+        { initialProps: { intent: 'withdraw:dest-a' as string | null } }
+    )
+
+    let recoveryA!: Promise<string>
+    act(() => {
+        expect(result.current.claim()).toBe(true)
+        result.current.begin('order-a')
+        result.current.onBroadcast({ via: 'backend' })
+        recoveryA = result.current.recover()
+    })
+
+    // Cycle A -> B -> A while recoveryA is still awaiting readOrder
+    rerender({ intent: 'withdraw:dest-b' })
+    rerender({ intent: 'withdraw:dest-a' })
+
+    // While recoveryA is still in flight, A remains guarded against a duplicate tap
+    expect(result.current.claim()).toBe(false)
+
+    // Stale recoveryA resolves: returns cancelled and releases only its own token
+    let outcomeA: string | undefined
+    await act(async () => {
+        resolveOrderA({ state: 'completed' })
+        outcomeA = await recoveryA
+    })
+    expect(outcomeA).toBe('cancelled')
+    expect(setters.setIsSuccess).not.toHaveBeenCalledWith(true)
+    unmount()
+})
