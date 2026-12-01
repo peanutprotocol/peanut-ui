@@ -8,6 +8,8 @@ import { type CardPosition } from '@/components/Global/Card/card.utils'
 import { ProviderSheet } from '@/components/Provider/ProviderSheet'
 import { PROVIDERS } from '@/constants/providers.consts'
 import type { ProviderId } from '@/types/provider.types'
+import { BridgeAccountsList } from './BridgeAccountsList'
+import { BRIDGE_IDS } from './partnersForUser'
 import { PARTNER_ROWS, partnerIcon } from './partnerRows'
 
 interface PartnerRowProps {
@@ -15,25 +17,36 @@ interface PartnerRowProps {
     position?: CardPosition
 }
 
-/** One partner: what it does, who it is and where it is licensed. A tap opens its legal details. */
+/**
+ * One partner: what it does, and whom it reports to. A tap opens its legal details, led by the full
+ * line (registration, licence, reporting) the row shortens; Bridge's adds the bank behind each account.
+ */
 export const PartnerRow = ({ providerId, position }: PartnerRowProps) => {
     const t = useTranslations('partners.row')
     const [open, setOpen] = useState(false)
     const { copy } = PARTNER_ROWS[providerId]
+    const { brand } = PROVIDERS[providerId]
 
     return (
         <>
             <ListItem
                 leading={<IconBubble {...partnerIcon(providerId)} size="s" />}
                 title={t(`${copy}.title`)}
-                body={t(`${copy}.body`, { brand: PROVIDERS[providerId].brand })}
+                body={t(`${copy}.body`, { brand })}
                 bodyWrap
                 chevron
                 position={position}
                 onClick={() => setOpen(true)}
                 data-testid={`partner-${providerId}`}
             />
-            <ProviderSheet providerId={providerId} open={open} onClose={() => setOpen(false)} />
+            <ProviderSheet
+                providerId={providerId}
+                open={open}
+                onClose={() => setOpen(false)}
+                summary={t(`${copy}.detail`, { brand })}
+            >
+                {open && BRIDGE_IDS.includes(providerId) && <BridgeAccountsList />}
+            </ProviderSheet>
         </>
     )
 }

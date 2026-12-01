@@ -5619,9 +5619,10 @@
     },
     "partners": {
         "title": "Quem movimenta o dinheiro",
-        "peanut": {
-            "heading": "Nossos parceiros processam e reportam seus pagamentos",
-            "selfCustody": "O Peanut não guarda nem movimenta seu dinheiro e não tem licença. Só a sua passkey movimenta o dinheiro da sua carteira.",
+        "lead": "Nossos parceiros processam e reportam os pagamentos. O Peanut não guarda nem movimenta dinheiro e não tem licença.",
+        "role": {
+            "title": "Função do Peanut",
+            "selfCustody": "Só a sua passkey movimenta o dinheiro da sua carteira.",
             "noLicense": "O Peanut não é uma instituição financeira e não tem dever de reporte como tal. Compartilha dados com autoridades quando a lei exige.",
             "partners": "Cada parceiro é a entidade licenciada ou registrada para o que processa, e reporta conforme as próprias regras."
         },
@@ -5629,43 +5630,56 @@
         "othersHeading": "Outros parceiros",
         "allHeading": "Parceiros",
         "helpLink": "Como o Peanut trabalha com parceiros",
-        "termsLink": "Termos de serviço",
+        "accounts": {
+            "heading": "Contas",
+            "label": "Conta em {currency}",
+            "reporting": "A Bridge abre estas contas nos bancos indicados e reporta sobre elas conforme os próprios termos."
+        },
         "row": {
             "mantecaAr": {
-                "title": "Pagamentos por QR e pesos na Argentina",
-                "body": "{brand}, registrada na CNV. Reporta à UIF e compartilha dados com o BCRA e a ARCA quando a lei exige."
+                "title": "QR e pesos na Argentina",
+                "body": "A Manteca reporta à UIF e compartilha dados com o BCRA e a ARCA quando a lei exige.",
+                "detail": "{brand}, registrada na CNV. Reporta à UIF e compartilha dados com o BCRA e a ARCA quando a lei exige."
             },
             "mantecaBr": {
-                "title": "Pix para não residentes no Brasil",
-                "body": "{brand}. Conforme as obrigações da {brand} no Brasil."
+                "title": "Pix para não residentes",
+                "body": "{brand}. Conforme as obrigações da {brand} no Brasil.",
+                "detail": "{brand}. Conforme as obrigações da {brand} no Brasil."
             },
             "aveniaBr": {
                 "title": "Pix no Brasil",
-                "body": "{brand}, autorização do Banco Central em análise. Reporta à Receita Federal, ao COAF e ao Banco Central."
+                "body": "A Avenia reporta à Receita Federal, ao COAF e ao Banco Central. A autorização do Banco Central está em análise.",
+                "detail": "{brand}, autorização do Banco Central em análise. Reporta à Receita Federal, ao COAF e ao Banco Central."
             },
             "bridgeUs": {
-                "title": "Transferências bancárias em USD, EUR e mais",
-                "body": "{brand}, transmissora de dinheiro licenciada nos EUA. Reporta ao IRS quando a lei exige e segue as regras do FinCEN."
+                "title": "Transferências bancárias",
+                "body": "A Bridge reporta ao IRS quando a lei exige e segue as regras do FinCEN.",
+                "detail": "{brand}, transmissora de dinheiro licenciada nos EUA. Reporta ao IRS quando a lei exige e segue as regras do FinCEN."
             },
             "bridgeEea": {
-                "title": "Transferências bancárias em USD, EUR e mais",
-                "body": "{brand}, licenciada pela CSSF em Luxemburgo. Reporta a autoridades fiscais e públicas quando a lei da UE exige."
+                "title": "Transferências bancárias",
+                "body": "A Bridge reporta a autoridades fiscais e públicas quando a lei da UE exige.",
+                "detail": "{brand}, licenciada pela CSSF em Luxemburgo. Reporta a autoridades fiscais e públicas quando a lei da UE exige."
             },
             "bridgeRow": {
-                "title": "Transferências bancárias em USD, EUR e mais",
-                "body": "{brand}, empresa das Ilhas Virgens Britânicas. Reporta ao IRS e a outras autoridades quando a lei exige."
+                "title": "Transferências bancárias",
+                "body": "A Bridge reporta ao IRS e a outras autoridades quando a lei exige.",
+                "detail": "{brand}, empresa das Ilhas Virgens Britânicas. Reporta ao IRS e a outras autoridades quando a lei exige."
             },
             "bridge": {
-                "title": "Transferências bancárias em USD, EUR e mais",
-                "body": "{brand}. Conforme as obrigações legais da {brand}."
+                "title": "Transferências bancárias",
+                "body": "{brand}. Conforme as obrigações legais da {brand}.",
+                "detail": "{brand}. Conforme as obrigações legais da {brand}."
             },
             "thirdNational": {
                 "title": "Peanut Card",
-                "body": "Emitido pela Third National, licenciada em Porto Rico. A {brand} gerencia o programa e não é um banco. Conforme as obrigações delas nos EUA."
+                "body": "Emitido pela Third National; a {brand} gerencia o programa. Conforme as obrigações delas nos EUA.",
+                "detail": "O Peanut Card é emitido pela Third National, licenciada em Porto Rico, sob licença da Visa. A {brand}, nossa parceira do programa do cartão, gerencia o programa e não é um banco. Conforme as obrigações delas nos EUA."
             },
             "rhino": {
                 "title": "Cripto entre redes",
-                "body": "{brand}, fornecedor do Peanut. Sem conta no seu nome."
+                "body": "{brand}, fornecedor do Peanut. Sem conta no seu nome.",
+                "detail": "{brand}, fornecedor do Peanut. Sem conta no seu nome."
             }
         }
     }

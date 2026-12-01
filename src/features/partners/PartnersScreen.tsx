@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { LINK_BUTTON_CLASSES } from '@/components/0_Bruddle/LinkButton'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
+import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Section } from '@/components/0_Bruddle/Section'
 import DocsLink from '@/components/Global/DocsLink'
 import NavHeader from '@/components/Global/NavHeader'
@@ -11,13 +12,13 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { PartnerRow } from './PartnerRow'
 import { partnersForUser } from './partnersForUser'
-import { PeanutRoleCard } from './PeanutRoleCard'
+import { PeanutRoleAccordion } from './PeanutRoleAccordion'
 
 export const PARTNERS_HELP_HREF = '/en/help/who-handles-the-money'
 
 /**
- * Who Peanut is and which licensed partners process the user's money, the ones that serve this
- * user first. Spec and sources: mono local/compliance-section/proposal.md (Hugo, 2026-12-01).
+ * Who reports the user's money, and to whom: a one-sentence answer, Peanut's role behind a toggle,
+ * then the partners that serve this user first. Spec: mono local/compliance-section/design-spec.md.
  */
 export const PartnersScreen = () => {
     const t = useTranslations('partners')
@@ -31,9 +32,12 @@ export const PartnersScreen = () => {
     })
 
     return (
-        <div className="flex min-h-[inherit] flex-col gap-6 pb-6">
+        <PageStack gap="6">
             <NavHeader title={t('title')} onPrev={onBack} />
-            <PeanutRoleCard />
+            <div className="flex flex-col gap-3">
+                <p className="text-body-m text-foreground-primary">{t('lead')}</p>
+                <PeanutRoleAccordion />
+            </div>
             {active.length > 0 && (
                 <Section title={t('activeHeading')}>
                     <ListGroup>
@@ -50,15 +54,12 @@ export const PartnersScreen = () => {
                     ))}
                 </ListGroup>
             </Section>
-            <div className="flex flex-col items-center gap-4">
-                {/* DocsLink keeps the locale and the in-app browser; the chrome is LinkButton's */}
+            {/* DocsLink keeps the locale and the in-app browser; the chrome is LinkButton's */}
+            <div className="flex justify-center">
                 <DocsLink href={PARTNERS_HELP_HREF} className={LINK_BUTTON_CLASSES}>
                     {t('helpLink')}
                 </DocsLink>
-                <DocsLink href="/terms" openInDrawer className={LINK_BUTTON_CLASSES}>
-                    {t('termsLink')}
-                </DocsLink>
             </div>
-        </div>
+        </PageStack>
     )
 }

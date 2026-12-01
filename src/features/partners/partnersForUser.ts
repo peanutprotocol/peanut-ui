@@ -14,7 +14,7 @@ export interface PartnersForUser {
 /** The partner that serves a residence's local money: it leads the list for a resident. */
 const LOCAL_HOME: Partial<Record<ProviderId, string>> = { 'manteca-ar': 'AR', 'avenia-br': 'BR' }
 
-const BRIDGE_IDS: readonly ProviderId[] = ['bridge-us', 'bridge-eea', 'bridge-row', 'bridge']
+export const BRIDGE_IDS: readonly ProviderId[] = ['bridge-us', 'bridge-eea', 'bridge-row', 'bridge']
 
 /**
  * The order of the list: the residence's local partner, then bank transfers, then the card, then the
