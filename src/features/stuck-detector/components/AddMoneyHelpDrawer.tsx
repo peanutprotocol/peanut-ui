@@ -8,11 +8,13 @@ import { StuckDrawerShell } from './StuckDrawerShell'
 
 interface AddMoneyHelpDrawerProps {
     open: boolean
+    /** The ARS corridor shows a CBU (and takes an alias); every other bank corridor shows an account number or IBAN. */
+    isArsCorridor: boolean
     onClose: () => void
     onContactSupport: (topic: string) => void
 }
 
-export function AddMoneyHelpDrawer({ open, onClose, onContactSupport }: AddMoneyHelpDrawerProps) {
+export function AddMoneyHelpDrawer({ open, isArsCorridor, onClose, onContactSupport }: AddMoneyHelpDrawerProps) {
     const t = useTranslations('stuckBuddy')
     const tCommon = useTranslations('common')
 
@@ -27,7 +29,11 @@ export function AddMoneyHelpDrawer({ open, onClose, onContactSupport }: AddMoney
             testId="stuck-drawer-add_money"
         >
             <NumberedList
-                items={[t('drawers.addMoney.step1'), t('drawers.addMoney.step2'), t('drawers.addMoney.step3')]}
+                items={[
+                    t(isArsCorridor ? 'drawers.addMoney.step1Ars' : 'drawers.addMoney.step1'),
+                    t('drawers.addMoney.step2'),
+                    t('drawers.addMoney.step3'),
+                ]}
             />
             <div className="flex w-full flex-col items-center gap-6 pt-2">
                 <Button

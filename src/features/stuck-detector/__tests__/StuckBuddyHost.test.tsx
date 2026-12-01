@@ -5,6 +5,7 @@ import posthog from 'posthog-js'
 import * as Sentry from '@sentry/nextjs'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import enMessages from '@/i18n/app/messages/en.json'
+import { IGNORED_AUTO_HIDE_MS } from '../components/PeanutBuddy'
 import { StuckBuddyHost } from '../components/StuckBuddyHost'
 import { readStuckMemory } from '../memory'
 import {
@@ -23,6 +24,7 @@ let mockFlagEnabled = false
 let mockOptedOut = false
 let mockReducedMotion = true
 let mockBalance = BigInt(0)
+let mockIsActivated = false
 const mockRouterPush = jest.fn()
 const mockOpenSupportWithMessage = jest.fn()
 const mockSetIsQRScannerOpen = jest.fn()
@@ -91,7 +93,7 @@ jest.mock('@sentry/nextjs', () => ({
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         user: {
-            user: { userId: 'u-host-test', isActivated: false },
+            user: { userId: 'u-host-test', isActivated: mockIsActivated },
             residence: { verified: { country: 'AR' } },
         },
     }),
@@ -108,12 +110,8 @@ jest.mock('@/hooks/useFeatureFlag', () => ({
     useFeatureFlags: () => (flag: string) => flag === 'stuck-buddy-interventions' && mockFlagEnabled,
 }))
 
-jest.mock('@/hooks/useResidenceRestrictions', () => ({
-    useResidenceRestrictions: () => ({ banking: false, card: false }),
-}))
-
-jest.mock('@/hooks/useIdentityVerification', () => ({
-    useIdentityVerification: () => ({ isRegionRestricted: false }),
+jest.mock('@/features/attention/AttentionProvider', () => ({
+    useAttentionOptional: () => ({ state: { onboarding: { firstPaymentRoute: 'qr', cardHeld: false } } }),
 }))
 
 jest.mock('@/hooks/wallet/useWallet', () => ({
@@ -151,6 +149,7 @@ describe('StuckBuddyHost invariants', () => {
         mockBalance = BigInt(0)
         mockFlagsLoaded = true
         mockFlagListener = null
+        mockIsActivated = false
     })
 
     it('logs control-arm stuck_buddy_eligible and checkpoint without rendering UI or writing localStorage when flag is off', () => {
@@ -194,6 +193,74 @@ describe('StuckBuddyHost invariants', () => {
         const mem = readStuckMemory('u-host-test')
         expect(mem.lifetimeDismissCount).toBe(1)
         expect(mem.dismissedUntil.verify_loop).toBeGreaterThan(Date.now())
+    })
+
+    it('an ignored prompt leaves after 30 s and silences only its own surface, with no dismissal counted', () => {
+        jest.useFakeTimers()
+        try {
+            mockFlagEnabled = true
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+
+            act(() => {
+                jest.advanceTimersByTime(IGNORED_AUTO_HIDE_MS - 1_000)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+
+            act(() => {
+                jest.advanceTimersByTime(1_000)
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+
+            const mem = readStuckMemory('u-host-test')
+            expect(mem.dismissedUntil.verify_loop).toBeGreaterThan(Date.now())
+            expect(mem.lifetimeDismissCount).toBe(0)
+            expect(mem.globalQuietUntil).toBe(0)
+            expect(posthog.capture).toHaveBeenCalledWith(
+                ANALYTICS_EVENTS.STUCK_BUDDY_IGNORED,
+                expect.objectContaining({ surface: 'verify_loop', reason: 'verify_field_loop' })
+            )
+            expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.STUCK_BUDDY_DISMISSED, expect.anything())
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('counts only visible time toward the 30 s: a prompt left behind for the bank app is not ignored', () => {
+        jest.useFakeTimers()
+        const setVisibility = (state: 'visible' | 'hidden') => {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+            document.dispatchEvent(new Event('visibilitychange'))
+        }
+        try {
+            mockFlagEnabled = true
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            act(() => {
+                jest.advanceTimersByTime(10_000)
+                setVisibility('hidden')
+                jest.advanceTimersByTime(120_000)
+            })
+            act(() => {
+                setVisibility('visible')
+                jest.advanceTimersByTime(19_000)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+            expect(readStuckMemory('u-host-test').dismissedUntil.verify_loop).toBeUndefined()
+
+            act(() => {
+                jest.advanceTimersByTime(1_000)
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+        } finally {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+            jest.useRealTimers()
+        }
     })
 
     it('catches non-bubbling scroll inside #scrollable-content so scrolling resets idle (N2a)', () => {
@@ -278,6 +345,7 @@ describe('StuckBuddyHost invariants', () => {
         })
 
         fireEvent.click(screen.getByTestId('peanut-buddy-cta'))
+        fireEvent.click(screen.getByTestId('bug-chip-payment_failed'))
         fireEvent.change(screen.getByLabelText('Optional note'), {
             target: { value: 'Pix 123.456.789-00 failed on https://peanut.me/claim#p=topsecret123' },
         })
@@ -315,6 +383,25 @@ describe('StuckBuddyHost invariants', () => {
 
         expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
         expect(mockRouterPush).not.toHaveBeenCalledWith('/qr-pay')
+    })
+
+    it('a wave tap by a user who has paid before opens plain support chat, never a preset bug report', () => {
+        mockFlagEnabled = true
+        mockPathname = '/home'
+        mockBalance = BigInt(25_000_000)
+        mockIsActivated = true
+        mockReducedMotion = false
+        renderHost()
+
+        const t0 = getStuckRuntimeSnapshot().lastTickAt
+        act(() => {
+            evaluateIdleTick(t0 + 30_000)
+            evaluateIdleTick(t0 + 60_000)
+        })
+        fireEvent.click(screen.getByTestId('peanut-buddy-mascot-btn'))
+
+        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith('')
+        expect(screen.queryByTestId('stuck-drawer-active_issue')).toBeNull()
     })
 
     it('keeps home_wave mounted when user touchmove/scroll resets activeIdleMs after entry', () => {
