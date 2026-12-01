@@ -84,10 +84,30 @@ export function classifyMantecaHistoryEntries(
 const AFTER_BROADCAST_FAILURES: ReadonlySet<string> = new Set(['Manteca withdraw failed', 'Withdraw cancelled'])
 
 /**
+ * The 409s a signed-funding submit answers while a send for it may still move money
+ * (peanut-api-ts src/routes/manteca/withdraw.ts, also through POST /pix/withdraw/submit):
+ * the funding attempt is confirming (`FUNDING_PENDING_CONFIRMATION`), the card leg is
+ * (`WITHDRAWAL_PENDING_CONFIRMATION`, Rain's answer passed through), or the card
+ * reservation moved after a send may have started elsewhere (no code, only this text).
+ */
+const STILL_CONFIRMING_CODES: ReadonlySet<string> = new Set([
+    API_ERROR_CODES.FUNDING_PENDING_CONFIRMATION,
+    API_ERROR_CODES.WITHDRAWAL_PENDING_CONFIRMATION,
+])
+const RAIN_RESERVATION_LOST = 'Rain reservation expired or no longer owned'
+
+/** A 4xx that does not prove "nothing sent": the submit's funding may still land. */
+export function isSubmitStillConfirming(answer: { code?: string; error?: string }): boolean {
+    return (
+        (answer.code !== undefined && STILL_CONFIRMING_CODES.has(answer.code)) || answer.error === RAIN_RESERVATION_LOST
+    )
+}
+
+/**
  * Whether a Manteca withdraw response represents an ambiguous outcome where the
  * signed UserOp / funding leg may have moved on-chain and recovery must take
- * over instead of clearing the pay guard. A 4xx is a refusal before anything
- * moved, so it stays final.
+ * over instead of clearing the pay guard. Any other 4xx is a refusal before
+ * anything moved, so it stays final.
  */
 export function isAmbiguousMantecaSubmitResult(result: { error?: string; code?: string; status?: number }): boolean {
     return (
@@ -96,7 +116,7 @@ export function isAmbiguousMantecaSubmitResult(result: { error?: string; code?: 
             result.status >= 500 &&
             result.error !== undefined &&
             AFTER_BROADCAST_FAILURES.has(result.error)) ||
-        result.code === API_ERROR_CODES.FUNDING_PENDING_CONFIRMATION ||
+        isSubmitStillConfirming(result) ||
         result.code === 'USER_OP_RECEIPT_TIMEOUT'
     )
 }

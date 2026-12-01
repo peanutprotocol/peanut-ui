@@ -13,12 +13,15 @@
      submission's success.
    - An unsaved (`new`) hold read in the tab that sent it knows its destination: that tab
      keeps it in session storage, tied to the order (`sameTab`), and matches only its own row.
-   - Ambiguous submit outcomes (`USER_OP_RECEIPT_TIMEOUT`, `FUNDING_PENDING_CONFIRMATION`,
-     `Unexpected error`, and a 5xx `Manteca withdraw failed` / `Withdraw cancelled`, which the
-     API answers after it broadcast the funding leg) must route to recovery and keep the guard
-     held until chain/Rain proof (`not_sent`) or aged `ReleaseWarned`. The 5xx order failures
-     are abstracted into `funding_pending`: the money may have moved and no order is proven.
-   - `clean_fail` is a definite refusal: a 4xx, or a failure proven before broadcast.
+   - Ambiguous submit outcomes (`USER_OP_RECEIPT_TIMEOUT`, `Unexpected error`, a 5xx
+     `Manteca withdraw failed` / `Withdraw cancelled`, which the API answers after it broadcast
+     the funding leg, and the still-confirming 409s: `FUNDING_PENDING_CONFIRMATION`,
+     `WITHDRAWAL_PENDING_CONFIRMATION`, `Rain reservation expired or no longer owned`) must route
+     to recovery and keep the guard held until chain/Rain proof (`not_sent`) or aged
+     `ReleaseWarned`. All but the receipt timeout are abstracted into `funding_pending`: the money
+     may have moved and no order is proven. The 409s are the same answers through
+     POST /pix/withdraw/submit (src/features/pix/usePixWithdrawSubmit.ts, `isSubmitStillConfirming`).
+   - `clean_fail` is a definite refusal: any other 4xx, or a failure proven before broadcast.
 
    Mode = "fixed"                          All guards enforced.
    Mode = "buggy_unsaved_match"            `destination = null` matches another device's
@@ -26,7 +29,9 @@
    Mode = "buggy_accounts_race"            Saved-account hold reads before `accountsLoaded`
                                            and degrades destination to null -> mis-matches.
    Mode = "buggy_receipt_timeout_clears"   `USER_OP_RECEIPT_TIMEOUT` clears pay guard instead
-                                           of calling recover -> double send possible. *)
+                                           of calling recover -> double send possible.
+   Mode = "buggy_pending_conflict_clears"  A still-confirming 409 is read as a 4xx refusal and
+                                           clears the guard -> double send possible. *)
 
 EXTENDS Naturals
 
@@ -94,7 +99,8 @@ SubmitReturns(out) ==
     /\ IF out = "clean_fail"
        THEN /\ guardActive' = FALSE
             /\ screen' = "failed"
-       ELSE IF out = "receipt_timeout" /\ Mode = "buggy_receipt_timeout_clears"
+       ELSE IF \/ (out = "receipt_timeout" /\ Mode = "buggy_receipt_timeout_clears")
+               \/ (out = "funding_pending" /\ Mode = "buggy_pending_conflict_clears")
             THEN /\ guardActive' = FALSE
                  /\ screen' = "failed"
             ELSE /\ screen' = "recovering"
@@ -161,5 +167,7 @@ Spec == Init /\ [][Next]_vars
 NoCrossDeviceFalseCompletion == ~falseSuccess
 NoDoubleSendAfterReceiptTimeout ==
     (submitOutcome = "receipt_timeout" /\ chainProof # "not_sent" /\ screen # "warned" /\ screen # "success") => guardActive
+NoDoubleSendWhileFundingPending ==
+    (submitOutcome = "funding_pending" /\ chainProof # "not_sent" /\ screen # "warned" /\ screen # "success") => guardActive
 
 =============================================================================

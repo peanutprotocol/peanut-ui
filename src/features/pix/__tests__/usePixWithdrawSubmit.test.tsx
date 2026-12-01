@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { decodeFunctionData, erc20Abi, parseAbi } from 'viem'
 import { ApiError } from '@/services/api-error'
+import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
 import { BALANCE_DECREASE, SEND_MONEY } from '@/constants/query.consts'
 
 const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
@@ -475,6 +476,24 @@ describe('usePixWithdrawSubmit', () => {
             expect(sentMark()).toBe('1')
         })
 
+        // a card spend's session-key try crossed and failed ambiguously, then the passkey fallback was dismissed
+        it('is never signed again after a dismissed passkey when an earlier try of the send may have broadcast', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            mockSendTransactions.mockRejectedValue(markSpendMayHaveBroadcast(dismissed()))
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+
+            expect(result.current.canSignOpened).toBe(false)
+            expect(mockSendTransactions).toHaveBeenCalledTimes(1)
+            expect(sentMark()).toBe('1')
+        })
+
         it('is not signed again once the quote has expired', async () => {
             mockInit.mockResolvedValue(initResponse({ quoteExpiresAt: new Date(Date.now() + 50).toISOString() }))
             mockSendTransactions.mockImplementationOnce(async () => {
@@ -679,6 +698,37 @@ describe('usePixWithdrawSubmit', () => {
                 expect(JSON.parse(pendingMark()!)).toMatchObject({ priceLockCode: 'lock-1' })
                 unmount()
             }
+        })
+
+        // peanut-api-ts src/routes/manteca/withdraw.ts: 409s answered while the funding may still land
+        it.each([
+            [
+                'FUNDING_PENDING_CONFIRMATION',
+                new ApiError('Still confirming.', { status: 409, code: 'FUNDING_PENDING_CONFIRMATION' }),
+            ],
+            [
+                'WITHDRAWAL_PENDING_CONFIRMATION',
+                new ApiError('Still confirming.', { status: 409, code: 'WITHDRAWAL_PENDING_CONFIRMATION' }),
+            ],
+            ['a lost card reservation', new ApiError('Rain reservation expired or no longer owned', { status: 409 })],
+        ])('reads a 409 %s as not confirmed and keeps the mark, so Confirm cannot send again', async (_, failure) => {
+            mockInit.mockResolvedValue(transferInit())
+            mockSignSpend.mockResolvedValue(artifact)
+            mockSubmitTransfer.mockRejectedValueOnce(failure)
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            await act(async () => {
+                await result.current.confirmOpened()
+                await result.current.submit(REQUEST, display)
+            })
+
+            expect(result.current.phase).toBe('unconfirmed')
+            expect(result.current.canSignOpened).toBe(false)
+            expect(JSON.parse(pendingMark()!)).toMatchObject({ priceLockCode: 'lock-1' })
+            expect(mockSubmitTransfer).toHaveBeenCalledTimes(1)
         })
 
         // quota, private mode or blocked storage: the guard against a second payout cannot hold
