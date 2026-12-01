@@ -25,50 +25,74 @@ describe('Stuck intervention DRY Bruddle drawers', () => {
     it('AddMoneyHelpDrawer opens support with the deposit topic and copies nothing', () => {
         const onContactSupport = jest.fn()
         const onClose = jest.fn()
-        renderWithIntl(<AddMoneyHelpDrawer open onClose={onClose} onContactSupport={onContactSupport} />)
+        renderWithIntl(
+            <AddMoneyHelpDrawer open isArsCorridor={false} onClose={onClose} onContactSupport={onContactSupport} />
+        )
 
         fireEvent.click(screen.getByTestId('stuck-drawer-primary'))
         expect(onContactSupport).toHaveBeenCalledWith(enMessages.stuckBuddy.supportTopics.addMoney)
         expect(onClose).toHaveBeenCalledTimes(1)
     })
 
-    it('HomeFundedDrawer gates QR Pay and Peanut Card CTAs by regional eligibility and opens the QR scanner', () => {
-        const onNavigate = jest.fn()
-        const onOpenQrScanner = jest.fn()
-        const onContactSupport = jest.fn()
-
-        // US/EU user: card available, QR pay unavailable -> Card + Send (never QR).
+    it('AddMoneyHelpDrawer names the alias and CVU only on the ARS corridor', () => {
         const { unmount } = renderWithIntl(
-            <HomeFundedDrawer
-                open
-                canUseQrPay={false}
-                canUseCard={true}
-                onClose={jest.fn()}
-                onOpenQrScanner={onOpenQrScanner}
-                onNavigate={onNavigate}
-                onContactSupport={onContactSupport}
-            />
+            <AddMoneyHelpDrawer open isArsCorridor={false} onClose={jest.fn()} onContactSupport={jest.fn()} />
         )
-        expect(screen.queryByTestId('stuck-drawer-qr')).toBeNull()
-        expect(screen.getByTestId('stuck-drawer-card')).toBeTruthy()
-        expect(screen.getByTestId('stuck-drawer-send')).toBeTruthy()
+        expect(screen.getByText(enMessages.stuckBuddy.drawers.addMoney.step1)).toBeTruthy()
+        expect(screen.queryByText(enMessages.stuckBuddy.drawers.addMoney.step1Ars)).toBeNull()
         unmount()
 
-        // LATAM user with both enabled -> QR opens scanner (never bare /qr-pay) + Card.
+        renderWithIntl(<AddMoneyHelpDrawer open isArsCorridor onClose={jest.fn()} onContactSupport={jest.fn()} />)
+        expect(screen.getByText(enMessages.stuckBuddy.drawers.addMoney.step1Ars)).toBeTruthy()
+        expect(screen.queryByText(enMessages.stuckBuddy.drawers.addMoney.step1)).toBeNull()
+    })
+
+    // The drawer follows the server's first-payment route, as the Home checklist does: a funded SEPA user
+    // whose QR route is closed must not see "Pay by QR" first.
+    it.each([
+        ['card_qr', false, ['stuck-drawer-card', 'stuck-drawer-qr']],
+        ['card', false, ['stuck-drawer-card', 'stuck-drawer-send']],
+        ['qr', false, ['stuck-drawer-qr', 'stuck-drawer-send']],
+        ['none', false, ['stuck-drawer-send']],
+        ['pending', false, ['stuck-drawer-send']],
+        [null, false, ['stuck-drawer-send']],
+    ] as const)('HomeFundedDrawer on route %s offers %#', (route, cardHeld, expected) => {
+        renderWithIntl(
+            <HomeFundedDrawer
+                open
+                firstPaymentRoute={route}
+                cardHeld={cardHeld}
+                onClose={jest.fn()}
+                onOpenQrScanner={jest.fn()}
+                onNavigate={jest.fn()}
+                onContactSupport={jest.fn()}
+            />
+        )
+        const offered = screen
+            .getAllByRole('button')
+            .map((button) => button.getAttribute('data-testid'))
+            .filter((id): id is string => !!id?.startsWith('stuck-drawer-'))
+        expect(offered).toEqual(expected)
+    })
+
+    it('HomeFundedDrawer says "pay with" to a card holder and opens the QR scanner, never bare /qr-pay', () => {
+        const onNavigate = jest.fn()
+        const onOpenQrScanner = jest.fn()
         const onClose = jest.fn()
         renderWithIntl(
             <HomeFundedDrawer
                 open
-                canUseQrPay={true}
-                canUseCard={true}
+                firstPaymentRoute="card_qr"
+                cardHeld
                 onClose={onClose}
                 onOpenQrScanner={onOpenQrScanner}
                 onNavigate={onNavigate}
-                onContactSupport={onContactSupport}
+                onContactSupport={jest.fn()}
             />
         )
-        expect(screen.getByTestId('stuck-drawer-qr')).toBeTruthy()
-        expect(screen.getByTestId('stuck-drawer-card')).toBeTruthy()
+        expect(screen.getByTestId('stuck-drawer-card').textContent).toBe(
+            enMessages.stuckBuddy.drawers.homeFunded.cardHeldCta
+        )
 
         fireEvent.click(screen.getByTestId('stuck-drawer-qr'))
         expect(onClose).toHaveBeenCalledTimes(1)
