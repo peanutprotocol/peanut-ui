@@ -27,7 +27,7 @@ The Peanut Card is a virtual Visa card for spending your Peanut balance wherever
 
 ## Send & receive money
 
-- **Peanut Links** — put money in a shareable link or QR. The recipient claims it with no Peanut account needed; works over WhatsApp, email, or any messenger. Unclaimed links are reclaimable; claimed is final.
+- **Peanut Links** — put money in a shareable link or QR. The recipient can claim to a crypto wallet with no Peanut account; claiming into a Peanut balance, a bank account, PIX or Mercado Pago needs a free Peanut account. Works over WhatsApp, email, or any messenger. Unclaimed links are reclaimable; claimed is final.
 - **Peanut Requests** — a collection link for splitting bills, tips, or donations; multiple people can contribute, instantly to your balance.
 - **Direct transfers** between Peanut accounts are instant and free.
 - **Direct bank transfers** — send from your balance straight to any third-party bank account (and receive into your balance) via SEPA, ACH, SPEI, or Faster Payments. No link required.
