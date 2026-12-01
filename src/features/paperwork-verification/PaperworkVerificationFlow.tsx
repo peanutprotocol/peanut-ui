@@ -777,16 +777,18 @@ function PaperworkVerificationSteps({
     // The close's Exit waits for the queued saves: leaving unmounts the flow, which drops a save not yet sent,
     // and "Exit for now?" says the progress is saved. At most EXIT_SAVE_WAIT_MS: a dead network's retries take a
     // minute. Saves not confirmed by then keep the user here, and the drawer says the answers are not saved yet:
-    // the session draft never keeps a tax ID, so leaving would lose it. Once, and only while the flow is open: a
-    // second tap, or a Back that already left, must not move the user again. Dismissing the drawer cancels it.
+    // the session draft never keeps a tax ID, so leaving would lose it. Once the drawer says so, Exit leaves at
+    // once. Once, and only while the flow is open: a second tap, or a Back that already left, must not move the
+    // user again. Dismissing the drawer cancels it.
     const leaving = useRef(false)
-    const leave = async (cancelled?: AbortSignal): Promise<UnsavedExit | void> => {
+    const leave = async (cancelled?: AbortSignal, warned = false): Promise<UnsavedExit | void> => {
         if (leaving.current) return
         leaving.current = true
         cancelled?.addEventListener('abort', () => {
             leaving.current = false
         })
         const session = captureSession()
+        if (warned) return session.current() ? exit() : undefined
         const failed = failedSaves.current
         const landed = saves.current.then(
             () => failedSaves.current === failed,
@@ -799,14 +801,7 @@ function PaperworkVerificationSteps({
         if (cancelled?.aborted || !session.current()) return
         if (saved) return exit()
         leaving.current = false
-        return {
-            landed,
-            leave: () => {
-                if (leaving.current || !session.current()) return
-                leaving.current = true
-                exit()
-            },
-        }
+        return { landed }
     }
     const queueGeneration = useRef(0)
     useEffect(

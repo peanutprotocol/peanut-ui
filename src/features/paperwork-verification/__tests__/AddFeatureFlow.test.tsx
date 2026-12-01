@@ -670,6 +670,31 @@ describe('AddFeatureQuestions: a saved tax number', () => {
         fireEvent.click(screen.getByTestId('verify-continue'))
         await waitFor(() => expect(mockSave).toHaveBeenCalledWith('tax', { taxId: '20-12345678-6' }, 'local', 'user-a'))
     })
+
+    // PR review (TASK-25133): the session draft never keeps the tax number, so "Exit for now?" says so when it is typed
+    it('"Exit for now?" says saved for the saved or emptied number, not for a typed one, which Exit leaves at once', async () => {
+        mockQuestions.mockResolvedValue(withTax())
+        const onBack = jest.fn()
+        renderWithIntl(<AddFeatureQuestions feature="local" requiredStep="tax" onBack={onBack} onDone={jest.fn()} />)
+        await screen.findByTestId('verify-input-taxId')
+        const openExit = () => {
+            fireEvent.click(screen.getByTestId('verify-id-exit'))
+            return within(screen.getByTestId('verify-id-exit-drawer'))
+        }
+        const saved = 'You can pick up where you left off later. Your progress is saved.'
+        expect(openExit().getByText(saved)).toBeVisible()
+        fireEvent.click(screen.getByTestId('verify-id-exit-stay'))
+        fireEvent.click(screen.getByTestId('verify-tax-replace'))
+        expect(openExit().getByText(saved)).toBeVisible()
+        fireEvent.click(screen.getByTestId('verify-id-exit-stay'))
+
+        fireEvent.change(screen.getByTestId('verify-input-taxId'), { target: { value: '20123456786' } })
+        const drawer = openExit()
+        expect(drawer.getByText("Your answers here aren't saved yet.")).toBeVisible()
+        fireEvent.click(drawer.getByTestId('verify-id-exit-confirm'))
+        expect(onBack).toHaveBeenCalledTimes(1)
+        expect(mockSave).not.toHaveBeenCalled()
+    })
 })
 
 describe("Avenia's CPF record step after a data rejection", () => {

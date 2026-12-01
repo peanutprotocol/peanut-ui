@@ -21,7 +21,8 @@ export function ExitForNowDrawer({
     onExit: ExitForNow
     /** the analytics id of the screen; inside a question screen its provider gives it */
     screenId?: string
-    /** false where leaving drops this screen's answers (the setup prelude saves only at its end) */
+    /** false where leaving drops an answer of this screen: the setup prelude saves only at its end; a question
+     * screen can hold a typed tax number or a refused save */
     progressSaved?: boolean
 }) {
     const tWrapper = useTranslations('kyc.wrapper')
@@ -29,9 +30,11 @@ export function ExitForNowDrawer({
     const controls = useKycControl(screenId)
     const [leaving, setLeaving] = useState(false)
     const pending = useRef<AbortController | null>(null)
-    // an Exit that waited and did not leave: the drawer says the answers are not saved until they land, and the
-    // next Exit leaves at once
+    // an Exit that waited and did not leave: the drawer says the answers are not saved until they land
     const [held, setHeld] = useState<{ exit: UnsavedExit; landed: boolean } | null>(null)
+    const saved = progressSaved && (!held || held.landed)
+    // once the drawer has said the answers are not saved, Exit leaves without waiting
+    const warned = !progressSaved || !!held
     // Continue, a tap outside, a swipe or Back: the user stays, and an exit still waiting is called off
     const close = () => {
         pending.current?.abort()
@@ -53,11 +56,7 @@ export function ExitForNowDrawer({
                 <div className="flex flex-col gap-4 pb-4" data-testid="verify-id-exit-drawer">
                     <DrawerTitle>{tWrapper('exitForNowTitle')}</DrawerTitle>
                     <p className="text-body-s text-foreground-secondary" aria-live="polite">
-                        {tWrapper(
-                            progressSaved && (!held || held.landed)
-                                ? 'exitForNowDescription'
-                                : 'exitForNowUnsavedDescription'
-                        )}
+                        {tWrapper(saved ? 'exitForNowDescription' : 'exitForNowUnsavedDescription')}
                     </p>
                     <Button
                         shadowSize="4"
@@ -77,21 +76,16 @@ export function ExitForNowDrawer({
                         onClick={() => {
                             if (pending.current) return
                             controls.track('exit_confirm', 'tap')
-                            if (held) {
-                                held.exit.leave()
-                                setHeld(null)
-                                return onOpenChange(false)
-                            }
                             const controller = new AbortController()
-                            const waiting = onExit(controller.signal)
-                            if (!waiting) return onOpenChange(false)
+                            const waiting = onExit(controller.signal, warned)
+                            if (!waiting) return close()
                             pending.current = controller
                             setLeaving(true)
                             const settle = (unsaved?: UnsavedExit | void) => {
                                 if (pending.current !== controller) return
                                 pending.current = null
                                 setLeaving(false)
-                                if (!unsaved) return onOpenChange(false)
+                                if (!unsaved) return close()
                                 setHeld({ exit: unsaved, landed: false })
                                 void unsaved.landed.then((landed) => {
                                     if (landed)

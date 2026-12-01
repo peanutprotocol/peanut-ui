@@ -802,6 +802,12 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
                 expect(screen.getByTestId('verify-form-error')).toHaveTextContent('We couldn’t save that.')
                 // the drawer left with the screen it opened on: the question's message is the one shown
                 expect(screen.queryByTestId('verify-id-exit-drawer')).not.toBeInTheDocument()
+
+                // PR review (TASK-25133): the close on that question said the progress was saved, and left
+                fireEvent.click(screen.getByTestId('verify-id-exit'))
+                expect(drawer().getByText(unsavedLine)).toBeVisible()
+                fireEvent.click(drawer().getByTestId('verify-id-exit-confirm'))
+                expect(mockExit).toHaveBeenCalledTimes(1)
             } finally {
                 jest.useRealTimers()
             }
@@ -847,6 +853,60 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
             await finish()
             await settle()
             expect(mockExit).not.toHaveBeenCalled()
+        })
+    })
+
+    // PR review (TASK-25133): a tax number typed and not yet sent was lost on Exit, which said the progress was saved.
+    // The session draft keeps every other answer, never the tax number.
+    describe('"Exit for now?" says saved only when leaving loses no answer', () => {
+        const savedLine = 'You can pick up where you left off later. Your progress is saved.'
+        const unsavedLine = "Your answers here aren't saved yet."
+        const openExit = () => {
+            fireEvent.click(screen.getByTestId('verify-id-exit'))
+            return within(screen.getByTestId('verify-id-exit-drawer'))
+        }
+
+        it('a typed tax number not sent yet: not saved, and Exit leaves on the first tap', async () => {
+            mockQuestions.mockResolvedValue(build({ money: true }, 'tax'))
+            await startFlow()
+            fireEvent.change(await screen.findByTestId('verify-input-taxId'), { target: { value: '412550198' } })
+            const drawer = openExit()
+            expect(drawer.getByText(unsavedLine)).toBeVisible()
+            expect(drawer.queryByText(savedLine)).not.toBeInTheDocument()
+            fireEvent.click(drawer.getByTestId('verify-id-exit-confirm'))
+            expect(mockExit).toHaveBeenCalledTimes(1)
+            expect(mockSave).not.toHaveBeenCalled()
+        })
+
+        it('an empty or emptied tax field is saved progress', async () => {
+            mockQuestions.mockResolvedValue(build({ money: true }, 'tax'))
+            await startFlow()
+            const input = await screen.findByTestId('verify-input-taxId')
+            expect(openExit().getByText(savedLine)).toBeVisible()
+            fireEvent.click(screen.getByTestId('verify-id-exit-stay'))
+
+            fireEvent.change(input, { target: { value: '412550198' } })
+            fireEvent.change(input, { target: { value: '' } })
+            expect(openExit().getByText(savedLine)).toBeVisible()
+        })
+
+        it('the saved tax number, shown masked and untouched, is saved progress', async () => {
+            const saved = build({ money: true, tax: true }, null)
+            saved.steps[2].fields[0].value = '•••• 0198'
+            mockQuestions.mockResolvedValue(saved)
+            renderFlow('?step=id')
+            expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
+            fireEvent.click(screen.getByTestId('verify-back'))
+            expect(await screen.findByTestId('verify-input-taxId')).toHaveValue('•••• 0198')
+            expect(openExit().getByText(savedLine)).toBeVisible()
+        })
+
+        it('another answer edited is saved progress: the session draft keeps it', async () => {
+            mockQuestions.mockResolvedValue(withAddressAndPhone(false))
+            await startFlow()
+            fireEvent.change(await screen.findByTestId('verify-input-street'), { target: { value: 'Main St 1' } })
+            fireEvent.change(screen.getByTestId('verify-input-phone'), { target: { value: '+1 415 555 0132' } })
+            expect(openExit().getByText(savedLine)).toBeVisible()
         })
     })
 

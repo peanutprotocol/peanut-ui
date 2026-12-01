@@ -28,6 +28,7 @@ import { isE164 } from '../callingCodes'
 import { useAnswerForm, type AnswerFormError, type SaveOutcome } from '../useAnswerForm'
 import {
     addressLineTooShort,
+    leavingKeepsAnswers,
     looksLikeItin,
     questionPages,
     stepComplete,
@@ -421,7 +422,9 @@ export function QuestionStepScreen({
           }
         : undefined
     // as Back: a save on its way finishes first, or its answer would land on a flow the user has left
-    const exit = onExit ? (cancelled?: AbortSignal) => (submitting.current ? undefined : onExit(cancelled)) : undefined
+    const exit: ExitForNow | undefined = onExit
+        ? (cancelled, warned) => (submitting.current ? undefined : onExit(cancelled, warned))
+        : undefined
 
     return (
         <PaperworkVerificationTrackingProvider value={tracking}>
@@ -429,7 +432,14 @@ export function QuestionStepScreen({
                 <VerifyQuestionLayout
                     progress={pageProgress}
                     onBack={back}
-                    close={exit && <ExitButton onExit={exit} />}
+                    close={
+                        exit && (
+                            <ExitButton
+                                onExit={exit}
+                                progressSaved={leavingKeepsAnswers(fields, form.values, !!returned)}
+                            />
+                        )
+                    }
                     footer={
                         <VerifyFooter
                             actions={
