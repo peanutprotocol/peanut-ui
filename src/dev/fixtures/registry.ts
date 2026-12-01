@@ -7556,6 +7556,17 @@ const EUR_FEE_DEPOSIT_ENTRY = {
         depositFeeEur: '3.00',
     },
 }
+const EUR_NO_FEE_DEPOSIT_ENTRY = {
+    ...EUR_FEE_DEPOSIT_ENTRY,
+    uuid: 'fixture-eur-deposit',
+    amount: '1159.95',
+    extraData: {
+        kind: 'ONRAMP',
+        provider: 'BRIDGE',
+        usdAmount: '1159.95',
+        receipt: { exchange_rate: '0.8621', developer_fee: '0.0' },
+    },
+}
 Object.assign(FIXTURES, {
     'get-paid-details-eur-fee': {
         ...FIXTURES['get-paid-details-eur'],
@@ -7591,6 +7602,14 @@ Object.assign(FIXTURES, {
                 depositInstructions: { ...EUR_ONRAMP.depositInstructions, amount: '1000.00' },
             },
             'GET /bridge/onramp/quote': EUR_FEE_QUOTE,
+        },
+    },
+    'history-bank-deposit-eur': {
+        route: '/history?tx=fixture-eur-deposit',
+        about: 'The same €1,000 EUR deposit with the fee off: no Peanut fee row.',
+        responses: {
+            'GET /users/history': { entries: [EUR_NO_FEE_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-eur-deposit': EUR_NO_FEE_DEPOSIT_ENTRY,
         },
     },
     'history-bank-deposit-eur-fee': {
