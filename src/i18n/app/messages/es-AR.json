@@ -2427,7 +2427,7 @@
         "drawers": {
             "addMoney": {
                 "step1": "¿Rechazaron los datos? Copiá el número de cuenta o IBAN completo.",
-                "step1Ars": "¿Rechazaron el alias? Copiá el CBU completo.",
+                "step1Ars": "¿Rechazaron el alias? Copiá el CBU/CVU completo.",
                 "step3": "¿Pasó el tiempo de llegada indicado? Compartí el comprobante con soporte."
             },
             "homeFunded": {

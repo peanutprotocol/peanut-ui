@@ -119,7 +119,8 @@ const createInitialState = (now = Date.now()): StuckRuntimeSnapshot => ({
     version: 0,
 })
 
-const VERIFY_STEP_LABEL: Record<VerifyStep, StuckStep> = {
+const VERIFY_STEP_LABEL: Record<VerifyStep | 'intro', StuckStep> = {
+    intro: 'verify_intro',
     purpose: 'verify_purpose',
     work: 'verify_work',
     money: 'verify_money',
@@ -463,10 +464,18 @@ export function setStuckAccountDetailsActive(active: boolean, now = Date.now()):
 }
 
 /** The Verify flow reports its step, so Verify rows describe one screen each (rules v2, R2). */
-export function setStuckVerifyStep(step: VerifyStep | null, now = Date.now()): void {
+export function setStuckVerifyStep(step: VerifyStep | 'intro' | null, now = Date.now()): void {
     const next = step ? VERIFY_STEP_LABEL[step] : null
     if (state.verifyStep === next) return
-    state = withStepEntry({ ...state, verifyStep: next, lastTickAt: now })
+    // Leaving the ID step ends the capture attempt: an approval that skips the submit event must not keep
+    // the close count armed on the next Verify step (Chip on #4434).
+    const leftIdStep = state.verifyStep === 'verify_id' && next !== 'verify_id'
+    state = withStepEntry({
+        ...state,
+        verifyStep: next,
+        lastTickAt: now,
+        ...(leftIdStep ? { idCaptureClosedCount: 0, activeDwellSinceIdCloseMs: 0 } : {}),
+    })
     notify()
 }
 

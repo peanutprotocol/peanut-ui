@@ -761,9 +761,10 @@ function PaperworkVerificationSteps({
     const step = stepper.step
     const goToStep = stepper.goTo
     // The Peanut helper keys Verify checkpoints by this step (mono model-design-2026-12.md, rules v2 R2).
+    // The intro shows while the stepper already points at the first question: it is a step of its own.
     useEffect(() => {
-        setStuckVerifyStep(step)
-    }, [step])
+        setStuckVerifyStep(showIntro ? 'intro' : step)
+    }, [showIntro, step])
     useEffect(() => () => setStuckVerifyStep(null), [])
     useEffect(() => {
         if (!showIntro) return
