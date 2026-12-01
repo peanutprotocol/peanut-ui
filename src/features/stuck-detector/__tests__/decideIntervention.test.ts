@@ -52,6 +52,8 @@ const baseInput = (overrides: Partial<StuckDecisionInput> = {}): StuckDecisionIn
     sessionWhimsyShown: false,
     hasOverlayOpen: false,
     isKeyboardOpen: false,
+    isCopying: false,
+    coversContent: false,
     isFlowBusy: false,
     passkeyStepState: 'inactive',
     localVerifyAttempts: 0,
@@ -79,6 +81,46 @@ describe('decideStuckIntervention', () => {
         expect(decideStuckIntervention(baseInput({ demoSurface: 'add_money', isFlowBusy: true }))).toEqual({
             show: false,
             suppressedBy: 'flow_busy',
+        })
+    })
+
+    it('stays away while the user copies details, in demo mode too', () => {
+        expect(decideStuckIntervention(baseInput({ isCopying: true }))).toEqual({
+            show: false,
+            suppressedBy: 'copying',
+        })
+        expect(decideStuckIntervention(baseInput({ demoSurface: 'add_money', isCopying: true }))).toEqual({
+            show: false,
+            suppressedBy: 'copying',
+        })
+    })
+
+    it('never stands on a control or an input, in demo mode too', () => {
+        expect(decideStuckIntervention(baseInput({ coversContent: true }))).toEqual({
+            show: false,
+            suppressedBy: 'covers_content',
+        })
+        expect(decideStuckIntervention(baseInput({ demoSurface: 'home_wave', coversContent: true }))).toEqual({
+            show: false,
+            suppressedBy: 'covers_content',
+        })
+    })
+
+    it('reports covers_content only when the helper would otherwise show, and before the arm split', () => {
+        // no rule match: nothing to make room for
+        expect(decideStuckIntervention(baseInput({ coversContent: true, activeDwellMs: 1_000 }))).toEqual({
+            show: false,
+            suppressedBy: 'below_threshold',
+        })
+        // a cap wins: no room either
+        expect(decideStuckIntervention(baseInput({ coversContent: true, sessionNudgeShown: true }))).toEqual({
+            show: false,
+            suppressedBy: 'already_nudged_session',
+        })
+        // control waits for a clear spot exactly like treatment, so both log eligibility at the same moment
+        expect(decideStuckIntervention(baseInput({ coversContent: true, uiEnabled: false }))).toEqual({
+            show: false,
+            suppressedBy: 'covers_content',
         })
     })
 

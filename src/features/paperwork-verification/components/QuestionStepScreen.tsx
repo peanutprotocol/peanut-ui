@@ -40,6 +40,7 @@ import { isSentenceField, QuestionFields } from './QuestionFields'
 import { ExitButton } from './ExitButton'
 import { VerifyFooter, VerifyQuestionLayout } from './VerifyLayout'
 import { WhyWeAskSheet } from './WhyWeAskSheet'
+import { useStepTapGuard } from '@/hooks/useStepTapGuard'
 
 const FORM_ERROR_KEYS: Record<AnswerFormError, string> = {
     retry: 'errors.retry',
@@ -266,6 +267,8 @@ export function QuestionStepScreen({
         if (rejected >= 0) setPage(rejected)
     }
     const page = Math.min(pageIndex, pages.length - 1)
+    // Pages change in the same tap as Continue: a double tap must not land on the next page's controls.
+    useStepTapGuard(page)
     const visibleFields = pages[page]
     const pageProgress = progress && {
         current: progress.current + page,

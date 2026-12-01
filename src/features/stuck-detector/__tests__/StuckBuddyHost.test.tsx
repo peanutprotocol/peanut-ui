@@ -6,6 +6,7 @@ import * as Sentry from '@sentry/nextjs'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import enMessages from '@/i18n/app/messages/en.json'
 import { IGNORED_AUTO_HIDE_MS } from '../components/PeanutBuddy'
+import { COPY_QUIET_MS } from '../decideIntervention'
 import { StuckBuddyHost } from '../components/StuckBuddyHost'
 import { readStuckMemory } from '../memory'
 import {
@@ -43,6 +44,8 @@ jest.mock('nuqs', () => ({
     useQueryStates: () => [{ country: null, view: null, stuck_demo: null }],
 }))
 
+let mockIsPresent = true
+
 jest.mock('framer-motion', () => {
     const stripMotionProps = ({
         initial: _initial,
@@ -54,6 +57,7 @@ jest.mock('framer-motion', () => {
     }: Record<string, unknown>) => rest
     return {
         AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+        useIsPresent: () => mockIsPresent,
         useReducedMotion: () => mockReducedMotion,
         motion: {
             aside: ({ children, ...props }: Record<string, unknown>) => (
@@ -232,6 +236,123 @@ describe('StuckBuddyHost invariants', () => {
                 expect.objectContaining({ surface: 'verify_loop', reason: 'verify_field_loop' })
             )
             expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.STUCK_BUDDY_DISMISSED, expect.anything())
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('never stands on a control: it waits, and the page gets room at its end where it can stand', async () => {
+        mockFlagEnabled = true
+        const scroller = document.createElement('div')
+        scroller.id = 'scrollable-content'
+        const rowButton = document.createElement('button')
+        scroller.append(rowButton)
+        document.body.append(scroller)
+        // jsdom has no layout: put every box on the same full-screen rect, so the row sits under the helper
+        const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+            top: 0,
+            left: 0,
+            right: 375,
+            bottom: 667,
+            width: 375,
+            height: 667,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+        } as DOMRect)
+        try {
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+            // the room reaches from the footprint's top (0 here) to the screen's bottom, plus a gap
+            const room = scroller.querySelector<HTMLElement>('[data-testid="peanut-buddy-room"]')
+            expect(room?.style.height).toBe(`${window.innerHeight + 16}px`)
+
+            // scrolled to the room: no control under the helper any more
+            rowButton.remove()
+            await act(async () => {
+                scroller.dispatchEvent(new Event('scroll'))
+                await new Promise((resolve) => requestAnimationFrame(resolve))
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+        } finally {
+            rect.mockRestore()
+            scroller.remove()
+        }
+    })
+
+    it('hides as soon as a control renders under it, with no scroll or tap (Chip on ui#4439)', async () => {
+        mockFlagEnabled = true
+        const full = {
+            top: 0,
+            left: 0,
+            right: 375,
+            bottom: 667,
+            width: 375,
+            height: 667,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+        } as DOMRect
+        const empty = { ...full, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect
+        // only the probe and the late control have a box: nothing else sits under the helper
+        const rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: HTMLElement
+        ) {
+            return this.dataset.testid === 'peanut-buddy-footprint' || this.dataset.late === 'true' ? full : empty
+        })
+        try {
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+
+            const late = document.createElement('button')
+            late.dataset.late = 'true'
+            await act(async () => {
+                document.body.append(late)
+                await new Promise((resolve) => setTimeout(resolve, 0))
+                await new Promise((resolve) => requestAnimationFrame(resolve))
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+            late.remove()
+        } finally {
+            rect.mockRestore()
+        }
+    })
+
+    it('steps away while the user copies details and comes back once they stop', () => {
+        jest.useFakeTimers()
+        try {
+            mockFlagEnabled = true
+            renderHost()
+            act(() => {
+                noteLocalVerifyFieldError(3)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
+
+            act(() => {
+                noteStuckCopy()
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+
+            // a selection copy (long press, Ctrl+C) counts as copying too
+            act(() => {
+                jest.advanceTimersByTime(COPY_QUIET_MS - 5_000)
+                document.dispatchEvent(new Event('copy'))
+            })
+            act(() => {
+                jest.advanceTimersByTime(COPY_QUIET_MS - 5_000)
+            })
+            expect(screen.queryByTestId('peanut-buddy')).toBeNull()
+
+            act(() => {
+                jest.advanceTimersByTime(10_000)
+            })
+            expect(screen.getByTestId('peanut-buddy')).toBeTruthy()
         } finally {
             jest.useRealTimers()
         }

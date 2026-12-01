@@ -3,6 +3,7 @@
 import { useCallback, useEffect } from 'react'
 import { parseAsStringEnum, useQueryState } from 'nuqs'
 import type { FlowStepper, FlowStepperOptions } from './useFlowStepper.types'
+import { useStepTapGuard } from './useStepTapGuard'
 
 /**
  * URL-backed step cursor for multi-step flows (design.md "multi-step flow").
@@ -57,6 +58,9 @@ export function useFlowStepper<Step extends string>(options: FlowStepperOptions<
     useEffect(() => {
         if (step !== rawStep) void setStep(step === defaultStep ? null : step, { history: 'replace' })
     }, [step, rawStep, defaultStep, setStep])
+
+    // A double tap on a CTA must not carry its second tap into the next step's screen.
+    useStepTapGuard(step)
 
     const goTo = useCallback(
         // The default step is represented by a clean URL (no param). The
