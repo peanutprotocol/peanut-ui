@@ -75,9 +75,9 @@ const rows: Row[] = [
         { action: 'RecoverTimeout', outcome: 'sent', txHash: HELD, foundTxHash: HELD },
     ],
     [
-        'owner hash, order closed, past the wait window',
+        'owner hash, order closed, past the wait window: support, never Pay',
         { send: send(), order: { state: 'closed', txHash: HELD }, now: STARTED + DAY_MS + 1 },
-        { action: 'ReleaseWarned', foundTxHash: HELD },
+        { action: 'RecoverTimeout', outcome: 'sent', txHash: HELD, foundTxHash: HELD },
     ],
 
     // the chain: an op executed
@@ -243,14 +243,24 @@ const rows: Row[] = [
         { action: 'RecoverRecord', txHash: SENT },
     ],
     [
-        'hash, PENDING charge, record tried, past the wait window',
+        'hash, PENDING charge, record tried, past the wait window: support, never Pay',
         {
             send: send({ txHash: SENT }),
             order: { state: chargeOrderState('PENDING') },
             recordTried: true,
             now: STARTED + DAY_MS + 1,
         },
-        { action: 'ReleaseWarned' },
+        { action: 'RecoverTimeout', outcome: 'sent', txHash: SENT },
+    ],
+    [
+        'hash, PENDING charge, the flow does not book, past the wait window: support, never Pay',
+        {
+            send: send({ txHash: SENT }),
+            order: { state: chargeOrderState('PENDING') },
+            canRecord: false,
+            now: STARTED + DAY_MS + 1,
+        },
+        { action: 'RecoverTimeout', outcome: 'sent', txHash: SENT },
     ],
     [
         'hash, FAILED charge',
@@ -258,9 +268,30 @@ const rows: Row[] = [
         { action: 'RecoverTimeout', outcome: 'sent', txHash: SENT },
     ],
     [
-        'hash, CANCELLED charge, past the wait window',
+        'hash, CANCELLED charge, past the wait window: support, never Pay',
         { send: send({ txHash: SENT }), order: { state: chargeOrderState('CANCELLED') }, now: STARTED + DAY_MS + 1 },
-        { action: 'ReleaseWarned' },
+        { action: 'RecoverTimeout', outcome: 'sent', txHash: SENT },
+    ],
+    [
+        'hash, charge settling, past the wait window: support, never Pay',
+        { send: send({ txHash: SENT }), order: { state: chargeOrderState('PROCESSING') }, now: STARTED + DAY_MS + 1 },
+        { action: 'RecoverTimeout', outcome: 'sent', txHash: SENT },
+    ],
+    [
+        'hash, the order read failed, past the wait window: support, never Pay',
+        { send: send({ txHash: SENT }), order: null, now: STARTED + DAY_MS + 1 },
+        { action: 'RecoverTimeout', outcome: 'sent', txHash: SENT },
+    ],
+    [
+        'op executed, order unbooked, record tried, past the wait window: support, never Pay',
+        {
+            send: send(),
+            order: { state: 'unbooked' },
+            outcomes: [{ executed: EXECUTED }],
+            recordTried: true,
+            now: STARTED + DAY_MS + 1,
+        },
+        { action: 'RecoverTimeout', outcome: 'sent', txHash: EXECUTED, foundTxHash: EXECUTED },
     ],
     [
         'hash, charge settling',

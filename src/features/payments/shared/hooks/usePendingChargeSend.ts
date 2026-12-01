@@ -87,7 +87,8 @@ interface PendingChargeSendOptions {
  *    round's decision is `decideRecovery`, named after the model's actions. Pay
  *    comes back when it is proven that nothing moved; a failed read proves
  *    nothing. The marker goes then, once the order is booked, or, past the
- *    wait window with no proof, with the "could not be confirmed" error.
+ *    wait window with no proof and no known transfer, with the "could not be
+ *    confirmed" error. A known transfer keeps the marker at any age.
  * 4. While a marker exists, `isPending` keeps Pay off, and a reload resumes
  *    the recovery. Another tab's unsent claim keeps it off for its lease only.
  */
@@ -268,7 +269,8 @@ export function usePendingChargeSend({
     const recover = useCallback(async (): Promise<PendingSendOutcome> => {
         const finish = (outcome: Exclude<PendingSendOutcome, 'cancelled'>, txHash?: Hash) => {
             // A booked order, proof that nothing moved, or the end of the wait
-            // window ends the guard. `sent` keeps it: the order may still book it.
+            // window with no known transfer ends the guard. `sent` keeps it: the
+            // order may still book it, and Pay again could send it twice.
             const ends = outcome === 'completed' || outcome === 'not-sent' || outcome === 'unconfirmed'
             if (key && ends) writePendingChargeSend(key, null)
             if (outcome === 'not-sent' || outcome === 'unconfirmed') {

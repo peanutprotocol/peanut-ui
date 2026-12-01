@@ -61,11 +61,12 @@ export function chargeOrderState(status: string | null | undefined): SendOrderSt
 const PREFIX = 'peanut:pendingChargeSend:'
 /**
  * How long a hold may last without proof. Past it, recovery that proves
- * neither a booked charge nor that nothing moved drops the marker and offers
- * Pay again with the "could not be confirmed" error (`unconfirmed`, the
- * ReleaseWarned action in the model). Nothing else bounds an op that is still
- * valid, a card-balance send whose charge stays open, or money that moved
- * into a charge that never books.
+ * neither a booked charge nor that nothing moved, and knows no transfer, drops
+ * the marker and offers Pay again with the "could not be confirmed" error
+ * (`unconfirmed`, the ReleaseWarned action in the model). Nothing else bounds
+ * an op that is still valid or a card-balance send whose charge stays open.
+ * A known transfer (a hash) is never released by age: the money moved, so the
+ * hold stays and the confirming screen sends the payer to support.
  */
 const WAIT_WINDOW_MS = 24 * 60 * 60 * 1000
 export const isPastWaitWindow = (send: PendingChargeSend, now: number) => now - send.startedAt > WAIT_WINDOW_MS
