@@ -13,14 +13,15 @@
      submission's success.
    - An unsaved (`new`) hold read in the tab that sent it knows its destination: that tab
      keeps it in session storage, tied to the order (`sameTab`), and matches only its own row.
-   - Ambiguous submit outcomes (`USER_OP_RECEIPT_TIMEOUT`, `Unexpected error`, a 5xx
-     `Manteca withdraw failed` / `Withdraw cancelled`, which the API answers after it broadcast
-     the funding leg, and the still-confirming 409s: `FUNDING_PENDING_CONFIRMATION`,
-     `WITHDRAWAL_PENDING_CONFIRMATION`, `Rain reservation expired or no longer owned`) must route
-     to recovery and keep the guard held until chain/Rain proof (`not_sent`) or aged
-     `ReleaseWarned`. All but the receipt timeout are abstracted into `funding_pending`: the money
-     may have moved and no order is proven. The 409s are the same answers through
-     POST /pix/withdraw/submit (src/features/pix/usePixWithdrawSubmit.ts, `isSubmitStillConfirming`).
+   - Ambiguous submit outcomes (`USER_OP_RECEIPT_TIMEOUT`, `Unexpected error`, `408`, any
+     `5xx` not proven pre-broadcast/reverted — including `Manteca withdraw failed`, `Withdraw
+     cancelled`, unhandled 500s, and proxy 502/503/504 JSON — and the still-confirming 409s:
+     `FUNDING_PENDING_CONFIRMATION`, `WITHDRAWAL_PENDING_CONFIRMATION`, `Rain reservation
+     expired or no longer owned`) must route to recovery and keep the guard held until
+     chain/Rain proof (`not_sent`) or aged `ReleaseWarned`. All but the receipt timeout are
+     abstracted into `funding_pending`: the money may have moved and no order is proven. The
+     409s are the same answers through POST /pix/withdraw/submit
+     (src/features/pix/usePixWithdrawSubmit.ts, `isSubmitStillConfirming`).
    - `clean_fail` is a definite refusal: any other 4xx, or a failure proven before broadcast.
 
    Mode = "fixed"                          All guards enforced.

@@ -230,12 +230,29 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
         expect(isAmbiguousMantecaSubmitResult({})).toBe(false)
     })
 
-    it('a 5xx order failure after broadcast is ambiguous; the same label on a 4xx is final', () => {
+    it('fails closed on 408 and unrecognized 5xx while keeping proven pre-broadcast 5xx and 4xx final', () => {
         for (const error of ['Manteca withdraw failed', 'Withdraw cancelled']) {
             expect(isAmbiguousMantecaSubmitResult({ error, status: 500 })).toBe(true)
             expect(isAmbiguousMantecaSubmitResult({ error, status: 400 })).toBe(false)
             expect(isAmbiguousMantecaSubmitResult({ error })).toBe(false)
         }
+        // Unrecognized 5xx (Fastify 500, proxy 502/503/504 JSON) and 408 fail closed
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Internal Server Error', status: 500 })).toBe(true)
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Bad Gateway', status: 502 })).toBe(true)
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Gateway Timeout', status: 504 })).toBe(true)
+        expect(isAmbiguousMantecaSubmitResult({ status: 503 })).toBe(true)
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Request Timeout', status: 408 })).toBe(true)
+
+        // Proven pre-broadcast / confirmed-reverted 5xx responses remain final
+        expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.USER_OP_REVERTED, status: 500 })).toBe(false)
+        expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.USER_OP_REJECTED, status: 500 })).toBe(false)
+        expect(
+            isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE, status: 503 })
+        ).toBe(false)
+        expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.PROVIDER_REJECTED, status: 500 })).toBe(false)
+        expect(isAmbiguousMantecaSubmitResult({ error: 'CLAIM_STORE_UNAVAILABLE', status: 503 })).toBe(false)
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Failed to broadcast UserOp', status: 500 })).toBe(false)
+
         expect(isAmbiguousMantecaSubmitResult({ error: 'Duplicate transaction', status: 400 })).toBe(false)
     })
 })
