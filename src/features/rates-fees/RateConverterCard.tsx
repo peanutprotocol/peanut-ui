@@ -8,14 +8,13 @@ import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
-import { formatAmountNumber } from '@/utils/currency'
+import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
 import type { FxBulkRateEntry, FxFeeSchedule } from '@/utils/fx.utils'
 import {
     convertCurrencyAmount,
     getActiveFlatFeeForCurrency,
     parseLocaleAmount,
     QR_ENABLED_CURRENCIES,
-    RATE_DECIMALS,
     type RatesDirection,
 } from './rates-fees.utils'
 import { RatesCurrencyPicker } from './RatesCurrencyPicker'
@@ -55,7 +54,6 @@ export function RateConverterCard({
     const locale = useLocale()
     const isAdd = direction === 'add'
     const isUsd = currency === 'USD'
-    const dec = RATE_DECIMALS[currency]
     const hasQr = QR_ENABLED_CURRENCIES.has(currency)
 
     const usdFlag = getCurrencyFlagUrl('USD')
@@ -82,13 +80,8 @@ export function RateConverterCard({
               })
             : null
 
-    const outDecimals = isAdd ? 2 : dec > 2 ? 2 : dec
     const formattedOutput =
-        convertedAmount !== null
-            ? formatAmountNumber(convertedAmount, outDecimals, outDecimals, locale)
-            : rateLoading
-              ? '…'
-              : '—'
+        convertedAmount !== null ? formatAmountNumber(convertedAmount, 2, 2, locale) : rateLoading ? '…' : '—'
 
     const formatFlatFeeValue = () => {
         if (!activeFlatFee) return null
@@ -185,7 +178,7 @@ export function RateConverterCard({
                     {isUsd
                         ? '1 USD = 1 USD'
                         : activeRate
-                          ? `1 USD = ${formatAmountNumber(activeRate, dec, dec, locale)} ${currency}`
+                          ? `1 USD = ${formatFiatRate(activeRate, locale)} ${currency}`
                           : rateLoading
                             ? '…'
                             : t('widget.rateUnavailable')}
@@ -196,8 +189,8 @@ export function RateConverterCard({
                         : oppositeRate
                           ? [
                                 isAdd
-                                    ? `${hasQr ? t('direction.withdrawQrShort') : t('direction.withdrawShort')}: ${formatAmountNumber(oppositeRate, dec, dec, locale)} ${currency}`
-                                    : `${t('direction.addShort')}: ${formatAmountNumber(oppositeRate, dec, dec, locale)} ${currency}`,
+                                    ? `${hasQr ? t('direction.withdrawQrShort') : t('direction.withdrawShort')}: ${formatFiatRate(oppositeRate, locale)} ${currency}`
+                                    : `${t('direction.addShort')}: ${formatFiatRate(oppositeRate, locale)} ${currency}`,
                                 updatedTime ? t('converter.updatedAt', { time: updatedTime }) : null,
                             ]
                                 .filter(Boolean)
