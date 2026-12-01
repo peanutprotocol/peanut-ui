@@ -38,4 +38,6 @@ export interface CrispInitPayload {
     tokenId?: string
     userData?: CrispUserData
     prefilledMessage?: string
+    /** Set when the user sent `prefilledMessage` as a report: the web proxy posts it as their message, once. */
+    reportId?: string
 }

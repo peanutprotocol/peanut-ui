@@ -5,6 +5,11 @@ import { ActiveIssueDrawer } from '../components/ActiveIssueDrawer'
 import { AddMoneyHelpDrawer } from '../components/AddMoneyHelpDrawer'
 import { HomeFundedDrawer } from '../components/HomeFundedDrawer'
 
+let mockIsCapacitor = false
+jest.mock('@/utils/capacitor', () => ({
+    isCapacitor: () => mockIsCapacitor,
+}))
+
 jest.mock('@/components/Global/Drawer', () => ({
     Drawer: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? <div>{children}</div> : null),
     DrawerContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -111,6 +116,25 @@ describe('Stuck intervention DRY Bruddle drawers', () => {
 
         expect(onSubmitBugReport).toHaveBeenCalledWith('screen_stuck', 'Screen stuck', 'Stuck on QR screen')
         expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    // Native Crisp cannot send for the user, so the native button promises only what it does.
+    it('ActiveIssueDrawer says "send" on web and "open the chat" on native', () => {
+        mockIsCapacitor = false
+        const { unmount } = renderWithIntl(<ActiveIssueDrawer open onClose={jest.fn()} onSubmitBugReport={jest.fn()} />)
+        expect(screen.getByTestId('stuck-bug-submit').textContent).toBe(
+            enMessages.stuckBuddy.drawers.activeIssue.submitCta
+        )
+        expect(screen.getByText(enMessages.stuckBuddy.drawers.activeIssue.description)).toBeTruthy()
+        unmount()
+
+        mockIsCapacitor = true
+        renderWithIntl(<ActiveIssueDrawer open onClose={jest.fn()} onSubmitBugReport={jest.fn()} />)
+        expect(screen.getByTestId('stuck-bug-submit').textContent).toBe(
+            enMessages.stuckBuddy.drawers.activeIssue.submitCtaNative
+        )
+        expect(screen.getByText(enMessages.stuckBuddy.drawers.activeIssue.descriptionNative)).toBeTruthy()
+        mockIsCapacitor = false
     })
 
     it('ActiveIssueDrawer starts with no category and sends only after the user picks one', () => {

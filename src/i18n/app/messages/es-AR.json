@@ -2435,6 +2435,9 @@
                 "title": "Pagá en segundos",
                 "description": "Elegí la forma más rápida de hacer el primer pago.",
                 "cardHeldCta": "Pagá con la tarjeta"
+            },
+            "activeIssue": {
+                "descriptionNative": "Abre el chat de soporte con este reporte adjunto. Enviá un mensaje ahí para que el equipo pueda responder."
             }
         }
     },

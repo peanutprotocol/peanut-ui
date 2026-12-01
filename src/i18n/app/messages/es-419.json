@@ -5553,11 +5553,13 @@
             },
             "activeIssue": {
                 "title": "Reportar un problema",
-                "description": "Abre el chat de soporte en la app con los detalles para ayudarte.",
+                "description": "Envía este reporte al chat de soporte. El equipo responde ahí.",
+                "descriptionNative": "Abre el chat de soporte con este reporte adjunto. Envía un mensaje ahí para que el equipo pueda responder.",
                 "categoryLabel": "Tipo de problema",
                 "noteLabel": "Nota opcional",
                 "notePlaceholder": "Breve nota",
-                "submitCta": "Enviar a soporte"
+                "submitCta": "Enviar a soporte",
+                "submitCtaNative": "Abrir chat de soporte"
             }
         }
     },

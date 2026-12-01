@@ -5553,11 +5553,13 @@
             },
             "activeIssue": {
                 "title": "Report an issue",
-                "description": "Opens in-app support chat with your details so the team can help.",
+                "description": "Sends this report to the support chat. The team replies there.",
+                "descriptionNative": "Opens the support chat with this report attached. Send a message there so the team can reply.",
                 "categoryLabel": "Issue category",
                 "noteLabel": "Optional note",
                 "notePlaceholder": "Short note",
-                "submitCta": "Send to support"
+                "submitCta": "Send to support",
+                "submitCtaNative": "Open support chat"
             }
         }
     },

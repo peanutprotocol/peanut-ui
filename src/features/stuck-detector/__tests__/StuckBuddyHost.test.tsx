@@ -27,6 +27,7 @@ let mockBalance = BigInt(0)
 let mockIsActivated = false
 const mockRouterPush = jest.fn()
 const mockOpenSupportWithMessage = jest.fn()
+const mockSendSupportReport = jest.fn()
 const mockSetIsQRScannerOpen = jest.fn()
 
 jest.mock('next/navigation', () => ({
@@ -102,6 +103,7 @@ jest.mock('@/context/authContext', () => ({
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContextOptional: () => ({
         openSupportWithMessage: mockOpenSupportWithMessage,
+        sendSupportReport: mockSendSupportReport,
         setIsQRScannerOpen: mockSetIsQRScannerOpen,
     }),
 }))
@@ -363,9 +365,11 @@ describe('StuckBuddyHost invariants', () => {
         const sentryExtra = (Sentry.captureMessage as jest.Mock).mock.calls[0][1].extra as Record<string, unknown>
         expect(sentryExtra).not.toHaveProperty('note')
 
-        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
+        // sent as the user's message, not only prefilled: a closed chat must not lose the report
+        expect(mockSendSupportReport).toHaveBeenCalledWith(
             'Bug report (Payment failed) on /card: Pix 123.456.789-00 failed on https://peanut.me/claim'
         )
+        expect(mockOpenSupportWithMessage).not.toHaveBeenCalled()
     })
 
     it('opens QRScanner via ModalsContext (never bare /qr-pay route) when HomeFundedDrawer QR CTA is tapped', () => {
