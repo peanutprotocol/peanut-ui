@@ -467,6 +467,18 @@ describe('04 Invite: Continue and Skip', () => {
         expect(mockAcceptInvite).not.toHaveBeenCalled()
     })
 
+    // blind QA, release 171 (rafael 13): an invite link opened but not chosen left the step empty
+    it('an opened invite link fills the field, checked at once, so Continue takes it', async () => {
+        stashAcquisitionInvite('alice')
+        renderInvite()
+        expect(field()).toHaveValue('alice')
+        await advance(0)
+        expect(mockValidateInviter).toHaveBeenCalledWith('alice')
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('alice')
+        expect(mockHandleNext).toHaveBeenCalledTimes(1)
+    })
+
     it('P2-27 Skip never clears an invite-link stash or a tracked-link stash', async () => {
         stashInvite('bob', EInviteType.PAYMENT_LINK)
         const first = renderInvite()
