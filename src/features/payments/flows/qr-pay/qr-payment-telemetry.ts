@@ -1,6 +1,7 @@
 import posthog from 'posthog-js'
 import { boundedPixQrHost, type PixQrHost } from '@/utils/pix-qr-host'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { emitStuckSignal } from '@/features/stuck-detector/signalTap'
 import type { ProviderCode } from '@/types/capabilities'
 
 /**
@@ -61,6 +62,9 @@ export interface QrPaymentAttemptTelemetry {
 }
 
 export const QR_PAYMENT_STAGE_SCHEMA_VERSION = 1
+
+/** The `lastErrorCode` a failed QR attempt leaves in the helper's bug report. */
+export const QR_PAYMENT_FAILED_SIGNAL = 'qr_payment_failed'
 
 /**
  * Who serves the payment, as the API names it (Manteca's QR routes, or the provider the pay route
@@ -131,6 +135,11 @@ export function createQrPaymentAttemptTelemetry(context: {
             })
         } catch {
             // Analytics must never delay or fail a payment.
+        }
+        // QR failures are a stage outcome, not a `*_failed` event, so the Peanut helper hears them here.
+        // Direct, not through PostHog's before_send, so it also works with capture off.
+        if (name === 'attempt_finished' && detail?.outcome === 'failed') {
+            emitStuckSignal('moneyFailed', QR_PAYMENT_FAILED_SIGNAL)
         }
     }
 

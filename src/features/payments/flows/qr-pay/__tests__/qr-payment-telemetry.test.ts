@@ -10,7 +10,8 @@ import posthog from 'posthog-js'
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
-import { boundedQrType, createQrPaymentAttemptTelemetry } from '../qr-payment-telemetry'
+import { getStuckRuntimeSnapshot, resetStuckRuntimeForTests } from '@/features/stuck-detector/signalStore'
+import { boundedQrType, createQrPaymentAttemptTelemetry, QR_PAYMENT_FAILED_SIGNAL } from '../qr-payment-telemetry'
 
 const mockCapture = posthog.capture as jest.Mock
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -118,4 +119,39 @@ test('a throwing analytics client cannot break the payment', () => {
     const t = createQrPaymentAttemptTelemetry({ qrType: 'PIX' })
     expect(() => t.stage('pay_clicked')).not.toThrow()
     expect(() => t.stage('attempt_finished', { outcome: 'failed' })).not.toThrow()
+})
+
+describe('QR attempt outcome reaches the Peanut helper', () => {
+    beforeEach(() => {
+        resetStuckRuntimeForTests()
+        // the store subscribes to the signal tap on first read
+        getStuckRuntimeSnapshot()
+    })
+
+    it('a failed attempt marks money failed on the QR screen, with the QR code as the last error', () => {
+        const attempt = createQrPaymentAttemptTelemetry({ qrType: 'QR3' })
+        attempt.stage('pay_clicked')
+        expect(getStuckRuntimeSnapshot().flags.moneyFailed).toBe(false)
+
+        attempt.stage('attempt_finished', { outcome: 'failed' })
+        const runtime = getStuckRuntimeSnapshot()
+        expect(runtime.flags.moneyFailed).toBe(true)
+        expect(runtime.errorRetryCount).toBe(1)
+        expect(runtime.lastErrorCode).toBe(QR_PAYMENT_FAILED_SIGNAL)
+    })
+
+    it.each(['success', 'cancelled', 'pending', 'unknown'] as const)('a %s attempt is not a failure', (outcome) => {
+        createQrPaymentAttemptTelemetry({ qrType: 'PIX', pixQrHost: 'basspago' }).stage('attempt_finished', {
+            outcome,
+        })
+        expect(getStuckRuntimeSnapshot().flags.moneyFailed).toBe(false)
+    })
+
+    it('still signals when the analytics client throws', () => {
+        mockCapture.mockImplementation(() => {
+            throw new Error('posthog down')
+        })
+        createQrPaymentAttemptTelemetry({ qrType: 'QR3' }).stage('attempt_finished', { outcome: 'failed' })
+        expect(getStuckRuntimeSnapshot().flags.moneyFailed).toBe(true)
+    })
 })
