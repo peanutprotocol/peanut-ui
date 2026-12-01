@@ -495,15 +495,38 @@ describe('10 Notifications: control opt-out (dev ports)', () => {
         expect(JSON.stringify(capture.mock.calls)).not.toContain('private opt-out failure')
     })
 
-    it('an account change during the opt-out save does not advance', async () => {
+    it('an account change during the opt-out save does not advance and releases shared setup loading', async () => {
         let finish!: () => void
         mockSave.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
         const view = render()
         fireEvent.click(notNow(view.container))
         await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1))
+        expect(view.flow().isLoading).toBe(true)
         otherAccount()
         await act(async () => finish())
         expect(mockNext).not.toHaveBeenCalled()
+        expect(view.flow().isLoading).toBe(false)
+    })
+
+    it('unmounting mid-save releases SetupFlowContext.isLoading so other setup steps do not lock', async () => {
+        let finish!: () => void
+        mockSave.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
+        let showScreen = true
+        const Host = () => (
+            <QueryClientProvider client={queryClient}>
+                {showScreen ? <NotificationsScreen /> : <div data-testid="next-step" />}
+            </QueryClientProvider>
+        )
+        const view = renderRedesign(<Host />, { screenId: 'notification-permission' })
+        fireEvent.click(notNow(view.container))
+        await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1))
+        expect(view.flow().isLoading).toBe(true)
+        showScreen = false
+        view.rerenderSame()
+        await waitFor(() => expect(screen.getByTestId('next-step')).toBeInTheDocument())
+        expect(view.flow().isLoading).toBe(false)
+        await act(async () => finish())
+        expect(view.flow().isLoading).toBe(false)
     })
 })
 

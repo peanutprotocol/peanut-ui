@@ -771,7 +771,6 @@ module.exports = [
             'src/services/charges.ts',
             'src/services/consent.ts',
             'src/services/country-waitlist.ts',
-            'src/services/deposit-accounts.ts',
             'src/services/invites.ts',
             'src/services/manteca.ts',
             'src/services/notifications.ts',

@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/Global/Drawer'
@@ -30,8 +30,27 @@ export function ExitForNowDrawer({
     const controls = useKycControl(screenId)
     const [leaving, setLeaving] = useState(false)
     const pending = useRef<AbortController | null>(null)
+    const mounted = useRef(true)
     // an Exit that waited and did not leave: the drawer says the answers are not saved until they land
     const [held, setHeld] = useState<{ exit: UnsavedExit; landed: boolean } | null>(null)
+
+    useEffect(() => {
+        mounted.current = true
+        return () => {
+            mounted.current = false
+            pending.current?.abort()
+            pending.current = null
+        }
+    }, [])
+
+    useEffect(() => {
+        if (!open) {
+            pending.current?.abort()
+            pending.current = null
+            setLeaving(false)
+            setHeld(null)
+        }
+    }, [open])
     const saved = progressSaved && (!held || held.landed)
     // once the drawer has said the answers are not saved, Exit leaves without waiting
     const warned = !progressSaved || !!held
@@ -88,7 +107,7 @@ export function ExitForNowDrawer({
                                 if (!unsaved) return close()
                                 setHeld({ exit: unsaved, landed: false })
                                 void unsaved.landed.then((landed) => {
-                                    if (landed)
+                                    if (mounted.current && landed)
                                         setHeld((current) =>
                                             current?.exit === unsaved ? { ...current, landed } : current
                                         )
