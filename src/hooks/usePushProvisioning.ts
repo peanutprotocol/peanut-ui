@@ -57,7 +57,10 @@ export function isTerminalWalletFailure({ status, code, mppErrorCode }: WalletFa
 
 function isPasskeyCancel(error: unknown): boolean {
     if (error instanceof StepUpError) return false
-    if (nativePasskeyFailure(error) === 'canceled') return true
+    // A named native refusal ("[50156] Cannot find credential") is a failure the
+    // person must see and the fallback must count, though the plugin names it NotAllowedError.
+    const native = nativePasskeyFailure(error)
+    if (native) return native === 'canceled'
     const name = typeof error === 'object' && error !== null && 'name' in error ? error.name : undefined
     // Not AbortError: api-fetch uses it for cancelled and timed-out requests.
     return name === 'NotAllowedError'
