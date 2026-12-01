@@ -170,6 +170,13 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     // Dismissing the gate must not re-open it on the next render — same
     // one-shot prompt contract as QrPayKycGateView's kycPromptDismissed.
     const [kycGateDismissed, setKycGateDismissed] = useState(false)
+    const mountedRef = useRef(true)
+    useEffect(() => {
+        mountedRef.current = true
+        return () => {
+            mountedRef.current = false
+        }
+    }, [])
     const isUserMantecaKycApprovedForCountry = selectedCountry ? canUse('deposit', selectedCountry.id) : false
     const { order: openDeposit, unsettled: openDepositUnsettled } = useOpenMantecaDeposit(
         selectedCountry?.currency,
@@ -317,6 +324,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             // show an open order, and create one only on an explicit "none".
             if (openDepositUnsettled || recheckOpenOrderRef.current) {
                 const open = await mantecaApi.getOpenDeposit(selectedCountry.currency)
+                if (!mountedRef.current) return
                 if (open.data) {
                     recheckOpenOrderRef.current = false
                     setDepositDetails(open.data)
@@ -343,6 +351,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                 isUsdDenominated,
                 currency: selectedCountry.currency,
             })
+            if (!mountedRef.current) return
             posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
                 amount_usd: usdAmount,
                 method_type: 'manteca',
@@ -351,11 +360,13 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             setDepositDetails(depositData)
             setUrlState({ step: 'depositDetails' })
         } catch (error) {
+            if (!mountedRef.current) return
             // The create may have opened the order (an unreadable 200, a timeout, a transport failure, a 5xx).
             // Show the open order if there is one; never create a second one blind (Manteca would cancel the
             // first). Until a lookup answers, the next tap asks again before it creates anything.
             if (isDepositOutcomeUnknown(error)) {
                 const open = await mantecaApi.getOpenDeposit(selectedCountry.currency)
+                if (!mountedRef.current) return
                 if (open.data) {
                     posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
                         amount_usd: usdAmount,

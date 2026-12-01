@@ -47,7 +47,7 @@ const BODY = record({
             currency: text,
             status: text,
             matching: record({ sender: text, nameOnAccount: optional(text) }),
-            instructions: optional(record({ paymentRails: list(text) })),
+            instructions: optional(record({ accountHolderName: optional(text), paymentRails: list(text) })),
             rules: RULES,
         })
     ),
@@ -61,6 +61,7 @@ const BODY = record({
                     method: text,
                     matching: record({ sender: text }),
                     rules: RULES,
+                    requirements: optional(record({ issues: optional(list(text)) })),
                 })
             )
         )

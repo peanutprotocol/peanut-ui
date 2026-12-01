@@ -53,6 +53,7 @@ it('a final refusal says its own line and never reads late', () => {
     const { drawer } = renderWait(8, messages.verification.drawers.afterIdRefused)
     expect(drawer).toHaveTextContent(messages.verification.drawers.afterIdRefused)
     expect(drawer).not.toHaveTextContent(messages.verification.late.body)
-    expect(screen.queryByText(messages.verification.late.messageUs)).toBeNull()
+    // the late link reads "Contact support" too: the only one is the refusal's own button
+    expect(screen.getAllByText(messages.common.contactSupport)).toHaveLength(1)
     expect(screen.getByRole('button', { name: messages.common.contactSupport })).toBeInTheDocument()
 })

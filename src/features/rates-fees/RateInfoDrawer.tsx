@@ -10,10 +10,10 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import { Icon } from '@/components/Global/Icons/Icon'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import { toSupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
-import { formatAmountNumber } from '@/utils/currency'
+import { formatFiatRate } from '@/utils/currency'
 import { twMerge } from '@/utils/tw'
 import { MarketBenchmarksList } from './MarketBenchmarksList'
-import { BENCHMARK_CURRENCIES, QR_ENABLED_CURRENCIES, RATE_DECIMALS } from './rates-fees.utils'
+import { BENCHMARK_CURRENCIES, QR_ENABLED_CURRENCIES } from './rates-fees.utils'
 import { useAllDisplayRates, useReferenceBenchmarks } from './useRatesAndFees'
 
 export type RateLockMode = 'cbu' | 'qr' | 'withdraw' | 'indicative'
@@ -55,7 +55,6 @@ export function RateInfoDrawer({
 
     const code = currency.toUpperCase()
     const supported = toSupportedExchangeCurrency(code)
-    const decimals = supported ? RATE_DECIMALS[supported] : 2
     const flagUrl = getCurrencyFlagUrl(code)
     const hasBenchmarks = supported !== null && BENCHMARK_CURRENCIES.has(supported)
     const hasQr = supported !== null && QR_ENABLED_CURRENCIES.has(supported)
@@ -71,9 +70,7 @@ export function RateInfoDrawer({
     const sellRate = (lockMode === 'qr' || lockMode === 'withdraw') && lockedRate ? lockedRate : entry?.sellRate
 
     const formatRate = (value: number | undefined) =>
-        value && Number.isFinite(value)
-            ? `1 USD = ${formatAmountNumber(value, decimals, decimals, locale)} ${code}`
-            : '—'
+        value && Number.isFinite(value) ? `1 USD = ${formatFiatRate(value, locale)} ${code}` : '—'
     const ratesUnavailable = !ratesLoading && !buyRate && !sellRate
 
     return (

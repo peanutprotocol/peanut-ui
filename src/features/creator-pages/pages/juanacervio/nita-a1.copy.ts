@@ -291,7 +291,7 @@ export const NITA_A1_COPY: Record<Locale, NitaA1Copy> = {
         benefit: 'Receba dos EUA e da Europa. Gaste na Argentina com o saldo.',
         postMeta: 'Publicado no X · nov. 2026',
         postAdded: 'Cores e números: Peanut.',
-        cta: { ios: 'Abrir na App Store', android: 'Abrir no Google Play', other: 'Baixar Peanut' },
+        cta: { ios: 'Abrir na App Store', android: 'Abrir no Google Play', other: 'Baixar o Peanut' },
         inviteLead: 'Com o ',
         inviteName: 'convite da Nita',
         more: '↓ O que ela disse, ponto por ponto',

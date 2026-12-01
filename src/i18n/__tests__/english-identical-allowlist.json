@@ -10,6 +10,10 @@
         }
     },
     "app": {
+        "exchangeRate.fees.sections.card": {
+            "locales": ["es-419", "es-AR", "pt-BR"],
+            "reason": "Peanut Card is never translated (content/_system/guidelines/partners/rain/card-naming.md); Visa is a brand"
+        },
         "profile.backup.changePhoneModal.iphoneToIphoneTitle": {
             "locales": ["es-419", "es-AR", "pt-BR"],
             "reason": "iPhone platform name in a short title, no words to translate"

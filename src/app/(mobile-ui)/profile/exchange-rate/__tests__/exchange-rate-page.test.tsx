@@ -255,7 +255,7 @@ describe('Rates & Fees tabs and sub-views', () => {
         mockQuery.tab = 'fees'
         renderPage()
 
-        expect(screen.getByText('USD · ACH / FedNow')).toBeInTheDocument()
+        expect(screen.getByText('USD · ACH')).toBeInTheDocument()
         expect(screen.getByText('$20')).toBeInTheDocument()
         expect(screen.getByText('€0')).toBeInTheDocument()
         expect(screen.getByText('R$ 0.75')).toBeInTheDocument()
@@ -284,5 +284,17 @@ describe('Rates & Fees tabs and sub-views', () => {
 
         expect(screen.getByTestId('currency-row-BRL')).toBeInTheDocument()
         expect(screen.getByTestId('currency-row-USD')).toHaveTextContent('1:1')
+    })
+
+    it('shows every fiat rate with exactly two decimals (design.md → amounts)', () => {
+        mockQuery.view = 'all'
+        renderPage()
+
+        expect(screen.getByTestId('currency-row-EUR')).toHaveTextContent('0.93')
+        expect(screen.getByTestId('currency-row-EUR')).not.toHaveTextContent('0.928')
+        expect(screen.getByTestId('currency-row-GBP')).toHaveTextContent('0.79')
+        expect(screen.getByTestId('currency-row-GBP')).not.toHaveTextContent('0.794')
+        expect(screen.getByTestId('currency-row-COP')).toHaveTextContent('4,415.00')
+        expect(screen.getByTestId('currency-row-COP')).toHaveTextContent('4,350.00')
     })
 })

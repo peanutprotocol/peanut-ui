@@ -61,6 +61,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
         isError,
         claimingCorridor,
         claimError,
+        clearClaimError,
         claim,
         refetch,
     } = useDepositAccounts({ onVerificationRequired: verifyCorridor })
@@ -90,6 +91,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
                 userName={user?.user.fullName || user?.user.username || ''}
                 claimingCorridor={claimingCorridor}
                 claimError={claimError}
+                onClearClaimError={clearClaimError}
                 onExit={onExit}
                 onClaim={claim}
                 onResolveGate={resolveGate}

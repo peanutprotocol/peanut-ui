@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Field } from '@/components/0_Bruddle/Field'
 import { Callout } from '@/components/0_Bruddle/Callout'
@@ -12,6 +13,7 @@ import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
 import { getLimitsWarningCardProps, type LimitCurrency } from '@/features/limits/utils'
 import type { LimitValidationResult } from '@/features/limits/hooks/useLimitsValidation'
 import { useTranslations } from 'next-intl'
+import { scrollClearOfBottomNav } from '@/utils/bottom-nav-clearance.utils'
 
 type ICurrency = ReturnType<typeof useCurrency>
 
@@ -70,6 +72,14 @@ const InputAmountStep = ({
 }: InputAmountStepProps) => {
     const t = useTranslations('addMoney')
     const tCommon = useTranslations('common')
+
+    // The flow error renders under Continue. On a short phone (320×568) it lands half behind the
+    // bottom nav right after the tap, so the person sees no reason why nothing happened (TASK-25084).
+    const flowError = error && !limitsValidation?.isBlocking ? error : null
+    const flowErrorRef = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+        if (flowError) scrollClearOfBottomNav(flowErrorRef.current)
+    }, [flowError])
 
     // The rate fetch can hold this screen for tens of seconds on a slow mobile
     // network. Keep the header mounted so "back" always works instead of the
@@ -161,11 +171,13 @@ const InputAmountStep = ({
                 </Button>
                 {/* fine print sits under the CTA, never between the amount and the button */}
                 {providerFinePrint}
-                {/* only show error if limits blocking card is not displayed (warnings can coexist) */}
-                {error && !limitsValidation?.isBlocking && (
-                    <Callout priority="error" data-testid="error-alert">
-                        {error}
-                    </Callout>
+                {/* hidden while the limits card blocks (flowError); warnings can coexist */}
+                {flowError && (
+                    <div ref={flowErrorRef}>
+                        <Callout priority="error" data-testid="error-alert">
+                            {flowError}
+                        </Callout>
+                    </div>
                 )}
                 {/* not gated on `error`/limits like the alert above: the retry is the only
                     way to clear the rate block that disables Continue (dev #2843) */}

@@ -24,7 +24,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { printableUsdc } from '@/utils/balance.utils'
-import { formatAmountNumber } from '@/utils/currency'
+import { formatFiatRate } from '@/utils/currency'
 import { getExchangeRateWidgetRedirectRoute } from '@/utils/exchangeRateWidget.utils'
 import { useNativePlatform } from '@/utils/native-platform'
 import { deriveRegionAccess } from '@/utils/regions.utils'
@@ -37,7 +37,6 @@ import {
     BENCHMARK_CURRENCIES,
     DEFAULT_INPUT_AMOUNT,
     defaultCurrencyForCountry,
-    RATE_DECIMALS,
     type RatesDirection,
 } from './rates-fees.utils'
 import { useAllDisplayRates, useFeeSchedule, useReferenceBenchmarks } from './useRatesAndFees'
@@ -166,8 +165,6 @@ export function RatesAndFeesScreen() {
     const headerTitle =
         subView === 'compare' ? t('compare.pageTitle') : subView === 'all' ? t('allCurrencies.pageTitle') : t('title')
 
-    const dec = RATE_DECIMALS[activeCurrency]
-
     return (
         <PageContainer>
             <PageStack>
@@ -252,7 +249,7 @@ export function RatesAndFeesScreen() {
                                         label={t('direction.addShort')}
                                         value={
                                             rateEntry
-                                                ? `1 USD = ${formatAmountNumber(rateEntry.buyRate, dec, dec, locale)} ${activeCurrency}`
+                                                ? `1 USD = ${formatFiatRate(rateEntry.buyRate, locale)} ${activeCurrency}`
                                                 : ''
                                         }
                                         loading={ratesLoading && !rateEntry}
@@ -261,7 +258,7 @@ export function RatesAndFeesScreen() {
                                         label={t('direction.withdrawQrShort')}
                                         value={
                                             rateEntry
-                                                ? `1 USD = ${formatAmountNumber(rateEntry.sellRate, dec, dec, locale)} ${activeCurrency}`
+                                                ? `1 USD = ${formatFiatRate(rateEntry.sellRate, locale)} ${activeCurrency}`
                                                 : ''
                                         }
                                         loading={ratesLoading && !rateEntry}

@@ -1,0 +1,114 @@
+/** @jest-environment jsdom */
+import { ApiError } from '@/services/api-error'
+import { claimDepositAccount, fetchDepositAccounts } from '@/services/deposit-accounts'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { INVALID_RESPONSE_SHAPE_CODE } from '@/utils/api-decode'
+import { apiFetch } from '@/utils/api-fetch'
+
+jest.mock('@/utils/api-fetch', () => ({ apiFetch: jest.fn() }))
+jest.mock('@/utils/api-contracts', () => ({ reportApiContractError: jest.fn() }))
+jest.mock('@/utils/kyc-client-headers', () => ({ kycClientHeaders: () => ({}) }))
+
+const mockApiFetch = apiFetch as jest.MockedFunction<typeof apiFetch>
+const mockReportContract = reportApiContractError as jest.MockedFunction<typeof reportApiContractError>
+
+beforeEach(() => jest.clearAllMocks())
+
+describe('deposit-accounts service decode boundary', () => {
+    it('decodes a valid GET /users/deposit-accounts snapshot cleanly', async () => {
+        const account = {
+            id: 'acc-1',
+            railId: 'bridge.sepa_eu',
+            country: 'PT',
+            currency: 'EUR',
+            status: 'active',
+            isPrimary: true,
+            matching: { nameOnAccount: 'user', sender: 'anyone' },
+            instructions: { accountHolderName: 'Alice', paymentRails: ['sepa'] },
+        }
+        mockApiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => ({
+                depositAccounts: [account],
+                claimable: [],
+                unavailable: [],
+                accountLimit: 2,
+                accountsHeld: 1,
+            }),
+        } as unknown as Response)
+
+        await expect(fetchDepositAccounts()).resolves.toEqual({
+            accounts: [account],
+            claimable: [],
+            unavailable: [],
+            accountLimit: 2,
+            accountsHeld: 1,
+        })
+        expect(mockReportContract).not.toHaveBeenCalled()
+    })
+
+    it('reports malformed 200 shape from GET /users/deposit-accounts through reportApiContractError', async () => {
+        mockApiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => ({}),
+        } as unknown as Response)
+
+        await expect(fetchDepositAccounts()).rejects.toMatchObject({
+            name: 'ApiError',
+            code: INVALID_RESPONSE_SHAPE_CODE,
+            message: 'The deposit accounts have the wrong shape.',
+        })
+        expect(mockReportContract).toHaveBeenCalledWith('/users/deposit-accounts', 'GET', '#/depositAccounts', 200)
+    })
+
+    it('reports invalid JSON from GET /users/deposit-accounts through reportApiContractError', async () => {
+        mockApiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => {
+                throw new SyntaxError('Unexpected token <')
+            },
+        } as unknown as Response)
+
+        await expect(fetchDepositAccounts()).rejects.toMatchObject({
+            name: 'ApiError',
+            code: INVALID_RESPONSE_SHAPE_CODE,
+            message: 'The deposit accounts have the wrong shape.',
+        })
+        expect(mockReportContract).toHaveBeenCalledWith('/users/deposit-accounts', 'GET', 'invalid_json:/', 200)
+    })
+
+    it.each([
+        ['null', null],
+        ['empty object', {}],
+        ['unknown outcome', { outcome: 'surprise' }],
+    ])(
+        'rejects malformed 200 %s from POST /users/deposit-accounts with INVALID_RESPONSE_SHAPE',
+        async (_label, body) => {
+            mockApiFetch.mockResolvedValue({
+                ok: true,
+                status: 200,
+                json: async () => body,
+            } as unknown as Response)
+
+            const err = await claimDepositAccount('SEPA_EU').catch((e: unknown) => e)
+            expect(err).toBeInstanceOf(ApiError)
+            expect(err).toMatchObject({ code: INVALID_RESPONSE_SHAPE_CODE })
+            expect(mockReportContract).toHaveBeenCalledWith('/users/deposit-accounts', 'POST', expect.any(String), 200)
+        }
+    )
+
+    it('accepts a valid POST /users/deposit-accounts response', async () => {
+        const body = { outcome: 'endorsement_pending' as const }
+        mockApiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => body,
+        } as unknown as Response)
+
+        await expect(claimDepositAccount('SEPA_EU')).resolves.toEqual(body)
+        expect(mockReportContract).not.toHaveBeenCalled()
+    })
+})

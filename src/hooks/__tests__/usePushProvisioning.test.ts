@@ -369,6 +369,31 @@ describe('usePushProvisioning', () => {
         })
     })
 
+    // TASK-25320: Google Password Manager refusing the check is not the person dismissing it.
+    it('counts a named native passkey refusal as a failure toward the fallback, not a cancel', async () => {
+        const refusal = () =>
+            Object.assign(new Error('[50156] Cannot find credential in local cache'), { name: 'NotAllowedError' })
+        mockedGetProvisioningData.mockRejectedValueOnce(refusal()).mockRejectedValueOnce(refusal())
+        const { result } = renderHook(() => usePushProvisioning(card))
+        await waitFor(() => expect(result.current.nativeAvailable).toBe(true))
+        await act(async () => {
+            expect(await result.current.addToWallet()).toEqual({
+                added: false,
+                error: '[50156] Cannot find credential in local cache',
+            })
+        })
+        expect(result.current.pushDisabled).toBe(false)
+
+        await act(async () => {
+            await result.current.addToWallet()
+        })
+        expect(result.current.pushDisabled).toBe(true)
+        expect(posthog.capture).not.toHaveBeenCalledWith(
+            ANALYTICS_EVENTS.CARD_ADD_TO_WALLET_CANCELED,
+            expect.anything()
+        )
+    })
+
     it.each(['UNAVAILABLE', 'SDK_ERROR', 'BAD_PARAMS'])('disables iOS push on a %s plugin rejection', async (code) => {
         mockedAddCard.mockResolvedValueOnce({ added: false, code })
         const { result } = renderHook(() => usePushProvisioning(card))

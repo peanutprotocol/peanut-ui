@@ -328,3 +328,35 @@ it('awaits an in-flight kernel build before signing the session-key grant', asyn
     })
     expect(signTypedData).toHaveBeenCalledTimes(1)
 })
+
+// TASK-24237: a native passkey sheet reports a dismissal as a localised platform
+// code, not the word "cancelled". A dismissal must read as user-cancelled, so the
+// card step says "cancelled" rather than "setup failed".
+describe('useGrantSessionKey — a dismissed native passkey sheet is a cancellation', () => {
+    const grantFailingWith = async (message: string) => {
+        ;(peanutPublicClient.readContract as jest.Mock).mockResolvedValue(1n)
+        signTypedData.mockRejectedValue(Object.assign(new Error(message), { name: 'NotAllowedError' }))
+        const { result } = renderHook(() => useGrantSessionKey(), { wrapper })
+        let out: Awaited<ReturnType<typeof result.current.grant>>
+        await act(async () => {
+            out = await result.current.grant()
+        })
+        expect(rainApi.submitWithdrawSessionApproval).not.toHaveBeenCalled()
+        return out!
+    }
+
+    it.each([
+        'The operation couldn’t be completed. (com.apple.AuthenticationServices.AuthorizationError error 1001.)',
+        'No se ha podido completar la operación. (com.apple.AuthenticationServices.AuthorizationError 1001).',
+        'Não foi possível concluir a operação. (com.apple.AuthenticationServices.AuthorizationError erro 1001.)',
+        'User canceled the request',
+    ])('%s → user-cancelled', async (message) => {
+        expect(await grantFailingWith(message)).toEqual({ ok: false, error: { kind: 'user-cancelled' } })
+    })
+
+    it('a passkey failure that is not a dismissal stays unexpected', async () => {
+        const message =
+            'The operation couldn’t be completed. (com.apple.AuthenticationServices.AuthorizationError error 1004.)'
+        expect(await grantFailingWith(message)).toEqual({ ok: false, error: { kind: 'unexpected', message } })
+    })
+})

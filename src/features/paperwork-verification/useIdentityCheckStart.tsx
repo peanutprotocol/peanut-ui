@@ -8,6 +8,7 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { useQrIdentityCheck } from '@/features/payments/flows/qr-pay/useQrIdentityCheck'
 import { usePaperworkVerificationStart } from '@/features/paperwork-verification/usePaperworkVerificationStart'
 import type { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import { buildContactSupportMessage } from '@/utils/contact-support.utils'
 import { withReturnTo } from '@/utils/return-to.utils'
@@ -53,6 +54,7 @@ export function useIdentityCheckStart(
     // wherever they live: its questions cover every feature the residence opens.
     const opensPaperworkVerification = usePaperworkVerificationStart()
     const restrictions = useResidenceRestrictions()
+    const { needsDocumentRestart } = useIdentityVerification()
     const startingRef = useRef(false)
     const start = async () => {
         if (startingRef.current) return
@@ -92,8 +94,12 @@ export function useIdentityCheckStart(
                     setShowInitiateKyc(false)
                     onClose?.()
                 }}
-                // no corridor: the one ID check, the same start the status drawer resumes
-                onVerify={() => void kycFlow.handleInitiateKyc()}
+                // no corridor: the one ID check, the same start the status drawer resumes. An approval with no
+                // identity document gets "already approved" from the start route and opens nothing: only the
+                // restart reaches the document upload.
+                onVerify={() =>
+                    void (needsDocumentRestart ? kycFlow.handleRestartIdentity() : kycFlow.handleInitiateKyc())
+                }
                 onContactSupport={() => {
                     setShowInitiateKyc(false)
                     openSupportWithMessage(buildContactSupportMessage({ userId: user?.user?.userId }))

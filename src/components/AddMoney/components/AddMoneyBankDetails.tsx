@@ -28,6 +28,7 @@ import { setDepositDetailsStepActive } from '@/features/stuck-detector/signalSto
 import { useHistoryEntry } from '@/hooks/useHistoryEntry'
 import { useDepositSuccessEntry } from '@/features/add-money/useDepositSuccessEntry'
 import { BankDepositSuccessView } from '@/features/add-money/components/BankDepositSuccessView'
+import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 
 /**
  * TODO(architecture): Quote math is computed client-side instead of trusting backend.
@@ -75,6 +76,12 @@ export default function AddMoneyBankDetails({ onBack }: AddMoneyBankDetailsProps
         setDepositDetailsStepActive(!depositSuccess)
         return () => setDepositDetailsStepActive(false)
     }, [depositSuccess])
+
+    // the transfer landed on this screen: Home's Add drawer leads with Bank transfer next time
+    const depositLanded = !!depositSuccess
+    useEffect(() => {
+        if (depositLanded) saveLastDepositMethod('bank')
+    }, [depositLanded])
 
     // routing and country context
     const router = useRouter()
