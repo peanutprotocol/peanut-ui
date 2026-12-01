@@ -1,4 +1,5 @@
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
+import { formatAmountNumber } from '@/utils/currency'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
 
 export type RatesDirection = 'add' | 'withdraw'
@@ -251,4 +252,21 @@ export function getActiveFlatFeeForCurrency(
         }
     }
     return null
+}
+
+/** A flat fee as the fee list shows it: "$0", "$20", "€0.50". */
+export function formatMoneyFee(amountStr: string, symbol: string, locale: string): string {
+    const n = Number(amountStr)
+    if (!Number.isFinite(n) || n === 0) return `${symbol}0`
+    const hasCents = Math.abs(n % 1) > 1e-6
+    return `${symbol}${formatAmountNumber(n, hasCents ? 2 : 0, hasCents ? 2 : 0, locale)}`
+}
+
+/** The USD withdrawal fees by ACH and by wire, from the schedule the Fees tab shows. */
+export function usdPayoutFees(schedule: FxFeeSchedule, locale: string): { ach: string; wire: string } {
+    const flatFee = (id: string) => schedule.bankTransfers.find((row) => row.id === id)?.flatFee ?? '0'
+    return {
+        ach: formatMoneyFee(flatFee('usd-ach-out'), '$', locale),
+        wire: formatMoneyFee(flatFee('usd-wire-out'), '$', locale),
+    }
 }

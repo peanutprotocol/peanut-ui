@@ -255,7 +255,7 @@ describe('Rates & Fees tabs and sub-views', () => {
         mockQuery.tab = 'fees'
         renderPage()
 
-        expect(screen.getByText('USD · ACH / FedNow')).toBeInTheDocument()
+        expect(screen.getByText('USD · ACH')).toBeInTheDocument()
         expect(screen.getByText('$20')).toBeInTheDocument()
         expect(screen.getByText('€0')).toBeInTheDocument()
         expect(screen.getByText('R$ 0.75')).toBeInTheDocument()

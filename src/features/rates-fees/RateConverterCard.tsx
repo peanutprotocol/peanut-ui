@@ -16,6 +16,7 @@ import {
     parseLocaleAmount,
     QR_ENABLED_CURRENCIES,
     type RatesDirection,
+    usdPayoutFees,
 } from './rates-fees.utils'
 import { RatesCurrencyPicker } from './RatesCurrencyPicker'
 
@@ -63,6 +64,7 @@ export function RateConverterCard({
 
     const parsedAmount = parseLocaleAmount(amountInput, locale)
     const activeFlatFee = getActiveFlatFeeForCurrency(feeSchedule, currency, direction, userCountryCode)
+    const usdFees = usdPayoutFees(feeSchedule, locale)
     // Deduct mandatory local-rail flat fees (e.g. BR resident Avenia Pix R$ 0.75) on both
     // deposit and withdrawal estimates, but never deduct optional USD Wire ($20) from the default ACH estimate.
     const flatFeeLocal =
@@ -92,7 +94,7 @@ export function RateConverterCard({
             return `€${formatAmountNumber(activeFlatFee.amount, 2, 2, locale)}`
         }
         if (activeFlatFee.railHint === 'wire') {
-            return `$${formatAmountNumber(activeFlatFee.amount, 0, 0, locale)} (${t('converter.achZero')})`
+            return `$${formatAmountNumber(activeFlatFee.amount, 0, 0, locale)} (${t('converter.achFee', { fee: usdFees.ach })})`
         }
         return `$${formatAmountNumber(activeFlatFee.amount, 2, 2, locale)}`
     }
@@ -185,7 +187,7 @@ export function RateConverterCard({
                 </span>
                 <span className="text-body-xs text-foreground-secondary">
                     {isUsd
-                        ? t('converter.usdSubline')
+                        ? t('converter.usdSubline', { achFee: usdFees.ach, wireFee: usdFees.wire })
                         : oppositeRate
                           ? [
                                 isAdd
