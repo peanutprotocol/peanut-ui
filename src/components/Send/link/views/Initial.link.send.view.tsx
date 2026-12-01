@@ -43,6 +43,8 @@ const MIN_FIAT_CLAIM_AMOUNT = Math.min(...Object.values(CLAIM_RAIL_MINIMUMS))
 
 // The link flow has one screen before its success: a recovery stays on it.
 const noView = () => {}
+// the error slot holds the notice of a deposit that moved and is not resolved yet
+const CONFIRMING_DEPOSIT = 'confirmingDeposit'
 
 const LinkSendInitialView = () => {
     const t = useTranslations('send')
@@ -160,7 +162,11 @@ const LinkSendInitialView = () => {
         (unknown: boolean) =>
             setErrorState(
                 unknown
-                    ? { showError: true, errorMessage: tPayment('confirmingPayment.description') }
+                    ? {
+                          showError: true,
+                          errorMessage: tPayment('confirmingPayment.description'),
+                          errorCode: CONFIRMING_DEPOSIT,
+                      }
                     : { showError: false, errorMessage: '' }
             ),
         [setErrorState, tPayment]
@@ -171,6 +177,8 @@ const LinkSendInitialView = () => {
         readOrder: readLinkDeposit,
         recordPayment: showFoundLink,
         canResume: true,
+        // a new link is a new deposit, never a repeat of a stuck one
+        newOrderPerSend: true,
         setIsPaymentStatusUnknown: showUnknownOutcome,
         setCurrentView: noView,
         setError: setErrorState,
@@ -297,7 +305,10 @@ const LinkSendInitialView = () => {
             // amount would be a dead button). A momentarily-unavailable balance is
             // NOT a user action: release only the gate's own error, never a
             // submit-time failure the user hasn't acted on yet.
-            if (!tokenValue || errorState?.errorCode === 'notEnoughBalanceAddFunds') {
+            // A deposit that moved and is not resolved keeps its notice until the
+            // user acts: an empty amount after a reload is not that.
+            const emptied = !tokenValue && errorState?.errorCode !== CONFIRMING_DEPOSIT
+            if (emptied || errorState?.errorCode === 'notEnoughBalanceAddFunds') {
                 setErrorState({ showError: false, errorMessage: '' })
             }
             return
