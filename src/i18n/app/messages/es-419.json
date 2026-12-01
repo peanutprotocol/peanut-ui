@@ -1598,7 +1598,7 @@
         },
         "confirmingPayment": {
             "title": "Confirmando pago",
-            "description": "Todavía estamos confirmando tu pago. Puede tardar unos minutos y aparecerá en Actividad. Si no llega, contacta a soporte."
+            "description": "Todavía estamos confirmando tu pago. Búscalo en Actividad. Si no llega, contacta a soporte."
         },
         "requestAlreadyCovered": "Esta solicitud ya está cubierta. No queda nada por pagar."
     },
@@ -5507,7 +5507,7 @@
             "addMoney": "Ayuda con depósitos",
             "contactSupport": "Contactar soporte",
             "homeFunded": "Ver opciones rápidas",
-            "activeIssue": "Reportar error o chatear"
+            "activeIssue": "Reportar un problema"
         },
         "a11y": {
             "dismiss": "Cerrar ayuda",
@@ -5537,8 +5537,7 @@
                 "step1": "¿Datos rechazados? Copia el número de cuenta o IBAN completo.",
                 "step2": "¿Lo envió otra persona? Algunas transferencias tienen que salir de una cuenta propia.",
                 "step3": "¿Pasó el tiempo de llegada indicado? Comparte el comprobante con soporte.",
-                "primaryCta": "Copiar mensaje y contactar soporte",
-                "copyMessage": "Necesito ayuda con un depósito por transferencia bancaria en Peanut."
+                "primaryCta": "Contactar soporte"
             },
             "homeFunded": {
                 "title": "Paga en segundos",

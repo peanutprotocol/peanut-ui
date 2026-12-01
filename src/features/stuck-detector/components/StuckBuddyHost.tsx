@@ -122,15 +122,17 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
     // after >=10s dwell with verified $0 balance so both control and treatment arms compute identical eligibility.
     const balanceUsdRef = useRef(balanceUsd)
     balanceUsdRef.current = balanceUsd
-    const activeDwellRef = useRef(runtime.activeDwellMs)
-    activeDwellRef.current = runtime.activeDwellMs
+    // Updated only while the details step is live: leaving for another route unmounts the details and resets the
+    // route's dwell to 0 in the same commit, so the cleanup below must read the dwell from the last render on the step.
+    const depositDetailsDwellRef = useRef(0)
+    if (runtime.isDepositDetailsStep) depositDetailsDwellRef.current = runtime.activeDwellMs
     useEffect(() => {
         if (!runtime.isDepositDetailsStep) return
         return () => {
             if (
                 balanceUsdRef.current !== null &&
                 balanceUsdRef.current <= 0 &&
-                activeDwellRef.current >= MIN_UNFUNDED_EXIT_DWELL_MS
+                depositDetailsDwellRef.current >= MIN_UNFUNDED_EXIT_DWELL_MS
             ) {
                 markSeenDepositDetailsUnfundedInSession()
             }
@@ -337,14 +339,10 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, canUseQrPay, canUseCard
     }, [decision, effectiveRoute])
 
     const handleContactSupport = useCallback(
-        (topic: string, copyContext?: string) => {
-            if (copyContext && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                void navigator.clipboard.writeText(copyContext).catch(() => {})
-            }
+        (topic: string) => {
             posthog.capture(ANALYTICS_EVENTS.STUCK_BUDDY_ACTION, {
                 surface: decision.show ? decision.surface : (drawerSurface ?? 'unknown'),
                 action: 'contact_support',
-                copied_context: Boolean(copyContext),
             })
             if (modals) {
                 modals.openSupportWithMessage(topic)

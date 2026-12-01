@@ -21,16 +21,14 @@ const renderWithIntl = (ui: React.ReactElement) =>
     )
 
 describe('Stuck intervention DRY Bruddle drawers', () => {
-    it('AddMoneyHelpDrawer passes explicit copyContext when button promises copy + support', () => {
+    // The user is on the bank details screen and has likely just copied an IBAN or CVU: never overwrite the clipboard.
+    it('AddMoneyHelpDrawer opens support with the deposit topic and copies nothing', () => {
         const onContactSupport = jest.fn()
         const onClose = jest.fn()
         renderWithIntl(<AddMoneyHelpDrawer open onClose={onClose} onContactSupport={onContactSupport} />)
 
         fireEvent.click(screen.getByTestId('stuck-drawer-primary'))
-        expect(onContactSupport).toHaveBeenCalledWith(
-            enMessages.stuckBuddy.supportTopics.addMoney,
-            enMessages.stuckBuddy.drawers.addMoney.copyMessage
-        )
+        expect(onContactSupport).toHaveBeenCalledWith(enMessages.stuckBuddy.supportTopics.addMoney)
         expect(onClose).toHaveBeenCalledTimes(1)
     })
 

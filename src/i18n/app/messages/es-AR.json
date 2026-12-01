@@ -924,7 +924,7 @@
             "description": "Todavía faltan {remaining}. Envialos a la dirección de abajo."
         },
         "confirmingPayment": {
-            "description": "Todavía estamos confirmando tu pago. Puede tardar unos minutos y aparecerá en Actividad. Si no llega, contactá a soporte."
+            "description": "Todavía estamos confirmando tu pago. Buscalo en Actividad. Si no llega, contactá a soporte."
         }
     },
     "claim": {

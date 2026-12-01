@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import { resetCrispProxySessions } from '@/utils/crisp'
 import { isCapacitor } from '@/utils/capacitor'
@@ -28,12 +29,27 @@ const MAX_ATTEMPTS = 3
 type CrispTokenFailure = 'http_error' | 'user_mismatch' | 'invalid_response' | 'request_failed'
 type CrispTokenResult = { tokenId: string } | { failure: CrispTokenFailure; httpStatus?: number }
 
+const crispTokenPayloadDecoder = customDecoder<{ crispTokenId?: unknown; userId?: unknown }>(
+    'GET /user/crisp-token',
+    (body) =>
+        body && typeof body === 'object' && !Array.isArray(body)
+            ? (body as { crispTokenId?: unknown; userId?: unknown })
+            : null
+)
+
 async function fetchCrispToken(expectedUserId: string): Promise<CrispTokenResult> {
     const res = await apiFetch('/user/crisp-token')
     if (!res.ok) return { failure: 'http_error', httpStatus: res.status }
-    const data = (await res.json()) as { crispTokenId?: unknown; userId?: unknown }
-    if (data.userId !== expectedUserId) return { failure: 'user_mismatch' }
-    return typeof data.crispTokenId === 'string' ? { tokenId: data.crispTokenId } : { failure: 'invalid_response' }
+    const decoded = await decodeApiResponse(res, crispTokenPayloadDecoder, {
+        route: '/user/crisp-token',
+        method: 'GET',
+        fallbackMessage: 'Invalid Crisp token response',
+    })
+    if (!decoded.ok) return { failure: 'invalid_response' }
+    if (decoded.data.userId !== expectedUserId) return { failure: 'user_mismatch' }
+    return typeof decoded.data.crispTokenId === 'string'
+        ? { tokenId: decoded.data.crispTokenId }
+        : { failure: 'invalid_response' }
 }
 
 // In-memory cache so the token is available synchronously after the first fetch,

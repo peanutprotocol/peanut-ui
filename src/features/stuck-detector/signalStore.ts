@@ -101,9 +101,13 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
     switch (kind) {
         case 'appError':
             nextFlags.appError = true
-            hadSessionFriction = true
-            errorRetryCount += 1
             lastErrorCode = eventName
+            // Every Sentry error is mirrored into PostHog as `$exception`, including background errors the user never
+            // saw. Only errors shown to the user count as a retry or as session friction.
+            if (eventName !== '$exception') {
+                hadSessionFriction = true
+                errorRetryCount += 1
+            }
             break
         case 'moneyFailed':
             nextFlags.moneyFailed = true

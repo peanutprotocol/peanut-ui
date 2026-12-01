@@ -120,6 +120,11 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
                     if (decision.action === 'ReleaseWarned') {
                         expect(scenario.elapsedMs).toBeGreaterThan(24 * 60 * 60 * 1000)
                     }
+
+                    // Safety invariant 5: a known transfer never brings Pay back, at any age.
+                    if (send.txHash || order?.txHash || anyExecuted) {
+                        expect(decision.action).not.toBe('ReleaseWarned')
+                    }
                 }
             ),
             { numRuns: 500, seed: 20261128 }

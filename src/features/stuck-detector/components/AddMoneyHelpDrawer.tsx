@@ -9,7 +9,7 @@ import { StuckDrawerShell } from './StuckDrawerShell'
 interface AddMoneyHelpDrawerProps {
     open: boolean
     onClose: () => void
-    onContactSupport: (topic: string, copyContext?: string) => void
+    onContactSupport: (topic: string) => void
 }
 
 export function AddMoneyHelpDrawer({ open, onClose, onContactSupport }: AddMoneyHelpDrawerProps) {
@@ -33,7 +33,7 @@ export function AddMoneyHelpDrawer({ open, onClose, onContactSupport }: AddMoney
                 <Button
                     className="w-full justify-center"
                     onClick={() => {
-                        onContactSupport(t('supportTopics.addMoney'), t('drawers.addMoney.copyMessage'))
+                        onContactSupport(t('supportTopics.addMoney'))
                         onClose()
                     }}
                     data-testid="stuck-drawer-primary"
