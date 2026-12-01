@@ -5607,6 +5607,7 @@
             "cardBody": "Pague em lojas e online com o cartão.",
             "cardReviewing": "O emissor do cartão está analisando a solicitação. Nada a fazer por enquanto.",
             "cardRefused": "O emissor do cartão não aprovou a solicitação.",
+            "cardStepBody": "Precisamos de mais uma etapa para ativar o cartão.",
             "cryptoTitle": "Cripto",
             "cryptoBody": "Deposite e saque cripto. Não precisa de verificação de identidade nem de aprovação.",
             "depositCrypto": "Depositar cripto",

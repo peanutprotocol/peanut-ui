@@ -14,6 +14,7 @@ import {
     type StatusWord,
 } from '@/features/kyc-features/report'
 import { withheldStillOpens } from '@/features/deposit-accounts/hubRows'
+import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
@@ -35,6 +36,8 @@ export type AccountLink =
      * /profile/accounts land on this drawer, so it is where people look for them (Release 171 review round 2)
      */
     | 'details'
+    /** ops paused the rail, a held account's included: the row opens the paused drawer */
+    | 'paused'
 
 export interface AccountRow {
     corridor: DepositCorridor
@@ -166,6 +169,8 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const unheld = (currency: string): AccountRow | null => {
         const corridor = corridorOf(currency)
         if (heldCurrencies.has(currency)) return null
+        // A paused rail's accounts are not listed, so a holder's account is here too: it reads Paused
+        if (isPausedCorridor(unavailable?.[corridor])) return { corridor, currency, word: 'paused', link: 'paused' }
         // COP is not in the feature report: only the accounts list says its residence closes it. Every
         // other currency's refusal is the report's (the list labels each refusal a residence one)
         const inReport = currency in report.bank.accounts || currency in report.local.accounts

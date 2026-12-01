@@ -11,7 +11,7 @@ import { useTranslations } from 'next-intl'
 import { waitIsLate } from '../waitIsLate'
 import { DrawerStatusHeader } from './DrawerStatusHeader'
 
-/** The Peanut Card (spec 5.2): what it does, or the card issuer's review or refusal. */
+/** The Peanut Card (spec 5.2): what it does, the card issuer's review or refusal, or the step it asks for. */
 export function CardDrawer({
     open,
     onClose,
@@ -19,6 +19,7 @@ export function CardDrawer({
     providerId,
     since,
     onContactSupport,
+    onStep,
 }: {
     open: boolean
     onClose: () => void
@@ -27,11 +28,14 @@ export function CardDrawer({
     /** the card entry's `since`: when the wait last changed; a week without change offers support */
     since?: string
     onContactSupport: () => void
+    /** the card screen, which holds the step an Action needed card asks for */
+    onStep: () => void
 }) {
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
     const refused = word === 'not_approved'
+    const step = word === 'action_needed'
     const waiting = word === 'under_review' || word === 'getting_ready'
     // a week without change reads late and offers support, in the account drawers' words (Release 171 review)
     const late = waiting && waitIsLate(since)
@@ -39,13 +43,15 @@ export function CardDrawer({
     // accounts do (design.md)
     const body = refused
         ? t('cardRefused')
-        : late
-          ? `${t(word === 'under_review' ? 'reviewing' : 'settingUp')} ${tRoot('verification.late.body')}`
-          : word === 'under_review'
-            ? t('cardReviewing')
-            : word === 'getting_ready'
-              ? `${t('settingUp')} ${t('nothingToDo')}`
-              : t('cardBody')
+        : step
+          ? t('cardStepBody')
+          : late
+            ? `${t(word === 'under_review' ? 'reviewing' : 'settingUp')} ${tRoot('verification.late.body')}`
+            : word === 'under_review'
+              ? t('cardReviewing')
+              : word === 'getting_ready'
+                ? `${t('settingUp')} ${t('nothingToDo')}`
+                : t('cardBody')
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent className="py-4">
@@ -60,7 +66,16 @@ export function CardDrawer({
                             <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
                         </div>
                     )}
-                    {refused ? (
+                    {step ? (
+                        <>
+                            <Button variant="primary" className="w-full" onClick={onStep}>
+                                {t('stepCta')}
+                            </Button>
+                            <div className="mt-2 flex justify-center">
+                                <LinkButton onClick={onClose}>{t('notNow')}</LinkButton>
+                            </div>
+                        </>
+                    ) : refused ? (
                         <Button variant="primary" className="w-full" onClick={onContactSupport}>
                             {tCommon('contactSupport')}
                         </Button>

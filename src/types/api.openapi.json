@@ -34822,6 +34822,12 @@
 																	"not-open"
 																],
 																"type": "string"
+															},
+															{
+																"enum": [
+																	"paused"
+																],
+																"type": "string"
 															}
 														]
 													},

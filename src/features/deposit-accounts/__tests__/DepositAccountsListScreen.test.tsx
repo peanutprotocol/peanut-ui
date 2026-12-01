@@ -34,6 +34,8 @@ import { withReturnTo } from '@/utils/return-to.utils'
 /** the hub the top-ups return to — the origin every top-up push carries */
 const HUB_RETURN = '/add-money?method=bank'
 const LIST = messages.depositAccounts.list
+const PAUSED = messages.verification.status.paused
+const NOT_SET_UP = messages.verification.status.notSetUp
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
@@ -848,17 +850,58 @@ describe('a withheld account with the cause the backend names', () => {
         expect(drawer().queryByRole('button', { name: 'Update residence' })).not.toBeInTheDocument()
     })
 
-    it('describes the paused COP opening without implying this user never had access', () => {
+    // Neon review of Release 171: the API hides a paused rail's accounts, so a COP holder read their own
+    // account as "Not set up", with a dead row under the limit and the limit drawer at it
+    it('shows a paused COP row as Paused, and the tap explains the pause with support', () => {
         const { container } = list(false, {
-            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'not-open') },
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
         })
 
+        expect(inRow(container, 'BANK_TRANSFER_CO').getByText(PAUSED)).toBeInTheDocument()
+        expect(inRow(container, 'BANK_TRANSFER_CO').queryByText(NOT_SET_UP)).not.toBeInTheDocument()
         fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
         expect(drawer().getByText(LIST.railPausedTitle.replace('{currency}', 'COP'))).toBeInTheDocument()
         expect(drawer().getByText(LIST.railPausedBody.replace('{currency}', 'COP'))).toBeInTheDocument()
         expect(drawer().queryByText(LIST.notOpenTitle)).not.toBeInTheDocument()
         // held COP accounts are hidden while paused, so a holder gets a person to ask
         expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
+    })
+
+    it('a paused row stays closed even where its gate asks for the postal code fix', () => {
+        const onOpen = jest.fn()
+        const { container } = list(false, {
+            gates: {
+                ...allGates(),
+                BANK_TRANSFER_CO: {
+                    kind: 'blocked-fixable',
+                    reason: { code: 'invalid_bank_postal_code' },
+                } as unknown as GateState,
+            },
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
+            onOpen,
+        })
+
+        fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
+        expect(onOpen).not.toHaveBeenCalled()
+        expect(drawer().getByText(LIST.railPausedTitle.replace('{currency}', 'COP'))).toBeInTheDocument()
+    })
+
+    it('says the pause before the limit, for a COP holder at the account limit', () => {
+        const onOpen = jest.fn()
+        const { container } = list(false, {
+            accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU') },
+            // the hidden COP account still takes a slot
+            slotsHeld: 2,
+            accountLimit: 2,
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
+            onOpen,
+        })
+        unfoldOpenAccounts()
+
+        expect(inRow(container, 'BANK_TRANSFER_CO').getByText(PAUSED)).toBeInTheDocument()
+        fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
+        expect(onOpen).not.toHaveBeenCalled()
+        expect(drawer().getByText(LIST.railPausedTitle.replace('{currency}', 'COP'))).toBeInTheDocument()
     })
 })
 

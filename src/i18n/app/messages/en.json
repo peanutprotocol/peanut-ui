@@ -5607,6 +5607,7 @@
             "cardBody": "Pay in shops and online with the card.",
             "cardReviewing": "The card issuer is reviewing the request. Nothing to do for now.",
             "cardRefused": "The card issuer did not approve this.",
+            "cardStepBody": "We need one more step to set up the card.",
             "cryptoTitle": "Crypto",
             "cryptoBody": "Deposit and withdraw crypto. It needs no ID check and no approval.",
             "depositCrypto": "Deposit crypto",
