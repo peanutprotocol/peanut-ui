@@ -517,7 +517,7 @@ describe('GROUP 2: Amount Input', () => {
 describe('GROUP 2b: bank amount typed in its currency', () => {
     beforeEach(() => {
         mockWithdrawFlow.selectedMethod = { type: 'bridge', countryPath: 'germany' }
-        mockWithdrawFlow.selectedBankAccount = { type: 'iban', details: { countryName: 'germany' } }
+        mockWithdrawFlow.selectedBankAccount = { id: 'acc-de', type: 'iban', details: { countryName: 'germany' } }
         mockGetOfframpConfigFromAccount.mockReturnValue({ currency: 'eur', paymentRail: 'sepa' })
         mockGetCountryFromAccount.mockReturnValue({ iso2: 'DE', path: 'germany' })
     })
@@ -568,7 +568,7 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
 
         fireEvent.click(screen.getByText('Continue'))
 
-        expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?destinationAmount=5')
+        expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&destinationAmount=5')
     })
 
     // Screen capture, 2026-11-03: Continue tapped while the typed amount was still
@@ -585,7 +585,9 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
         fireEvent.click(screen.getByText('Continue'))
 
         expect(mockRouterPush).not.toHaveBeenCalled()
-        await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?destinationAmount=5'))
+        await waitFor(() =>
+            expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&destinationAmount=5')
+        )
         const writes = mockOnUrlUpdate.mock.invocationCallOrder.filter((_, call) =>
             mockOnUrlUpdate.mock.calls[call][0].queryString.includes('destinationAmount=5')
         )
@@ -645,7 +647,7 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
 
         expect(screen.getByRole('textbox')).toHaveValue('90')
         fireEvent.click(screen.getByText('Continue'))
-        expect(mockRouterPush.mock.calls.at(-1)?.[0]).toBe('/withdraw/germany/bank?destinationAmount=90')
+        expect(mockRouterPush.mock.calls.at(-1)?.[0]).toBe('/withdraw/germany/bank?account=acc-de&destinationAmount=90')
     })
 
     test('back from the review restores the field in USD with the USD typed', async () => {
@@ -658,7 +660,7 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
 
         expect(screen.getByRole('textbox')).toHaveValue('50')
         fireEvent.click(screen.getByText('Continue'))
-        expect(mockRouterPush.mock.calls.at(-1)?.[0]).toBe('/withdraw/germany/bank?amount=50')
+        expect(mockRouterPush.mock.calls.at(-1)?.[0]).toBe('/withdraw/germany/bank?account=acc-de&amount=50')
     })
 
     test('the checks run on the USD it converts to: 90 EUR at 0.9 is 100 USD, the whole balance', () => {
@@ -742,7 +744,9 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
         fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '90.' } })
         fireEvent.click(screen.getByText('Continue'))
 
-        await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?destinationAmount=90'))
+        await waitFor(() =>
+            expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&destinationAmount=90')
+        )
     })
 
     test('waits for the rate before opening the field', () => {
@@ -1322,6 +1326,17 @@ describe('GROUP 6: Continue never dead-buttons', () => {
         })
     })
 
+    // Release 171 review: a reload of the bank page lost the account, and with it the double-send guard
+    test('Continue to a saved bank account names it by id, so a reload of the bank page keeps it', () => {
+        mockWithdrawFlow.selectedMethod = { type: 'bridge', countryPath: 'us' }
+        mockWithdrawFlow.selectedBankAccount = { id: 'acc-1', type: 'us', details: { countryName: 'us' } }
+
+        renderWithdraw({ step: 'amount', amount: '50' })
+
+        fireEvent.click(screen.getByText('Continue'))
+        expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/us/bank?account=acc-1&amount=50')
+    })
+
     test('Manteca account routes to the Manteca flow, not the bank branch', () => {
         // Manteca (AR/BR) accounts set selectedBankAccount too; the manteca
         // method check must win over the generic bank branch so they reach
@@ -1520,6 +1535,24 @@ describe('GROUP 8: add money on the amount step', () => {
             bridgeUtils.getMinimumAmount.mockImplementation(() => 1)
             mockBankRate = '0.9'
         }
+    })
+
+    // Release 171 review: $100 balance, $5,000 typed, a limit that blocks it: no "Add $4,900"
+    test('an amount over the limit offers no money to add: the limit message shows instead', () => {
+        mockUseLimitsValidation.mockReturnValue({
+            isBlocking: true,
+            isWarning: false,
+            isLoading: false,
+            currency: 'USD',
+        })
+        const { getLimitsWarningCardProps } = require('@/features/limits/utils')
+        getLimitsWarningCardProps.mockReturnValue({ variant: 'error', message: 'Monthly limit exceeded' })
+        renderWithdraw({ step: 'amount' })
+        fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '5000' } })
+
+        expect(screen.queryByTestId('withdraw-add-money')).not.toBeInTheDocument()
+        expect(screen.getByTestId('limits-warning-card')).toBeInTheDocument()
+        expect(screen.getByText('Continue')).toBeDisabled()
     })
 
     test('a bank amount in EUR asks 1% more than the USD it converts to (Kush, 2026-11-27)', () => {
