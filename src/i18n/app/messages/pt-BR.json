@@ -5535,6 +5535,7 @@
                 "title": "Ajuda com depósitos",
                 "description": "Checagens rápidas para transferências bancárias.",
                 "step1": "Dados recusados? Copie o número completo da conta ou IBAN.",
+                "step1Ars": "Alias recusado? Copie o CBU completo.",
                 "step2": "Outra pessoa enviou? Algumas transferências precisam sair de uma conta sua.",
                 "step3": "Passou o prazo mostrado na tela? Envie o comprovante para o suporte.",
                 "primaryCta": "Falar com o suporte"
@@ -5544,6 +5545,7 @@
                 "description": "Escolha a forma mais rápida de fazer o primeiro pagamento.",
                 "qrCta": "Pagar com QR",
                 "cardCta": "Pedir o cartão",
+                "cardHeldCta": "Pague com o cartão",
                 "sendCta": "Enviar dinheiro",
                 "tertiarySupport": "Problemas para pagar? Falar com o suporte"
             },

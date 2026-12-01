@@ -17,6 +17,7 @@ import {
     canonicalStuckRoute,
     isAddMoneyPickerPath,
     railClassForPath,
+    isArsDepositPath,
     isBankDepositPath,
     isNonBankDepositRailPath,
     journeyForPath,
@@ -440,6 +441,16 @@ describe('routeJourney segment-safe mapping', () => {
         expect(journeyForPath('/profile/accounts/additional')).toBe('account_setup')
         expect(parseDemoSurface('?stuck_demo=home_wave', true)).toBe('home_wave')
         expect(parseDemoSurface('?stuck_demo=home_wave', false)).toBeNull()
+    })
+
+    // es-AR users also hold USD and EUR accounts: only the ARS corridor talks about alias and CVU.
+    it('marks only the ARS Manteca corridor as ARS, web path or native query form', () => {
+        expect(isArsDepositPath('/add-money/argentina/manteca')).toBe(true)
+        expect(isArsDepositPath('/add-money?country=argentina&view=manteca')).toBe(true)
+        expect(isArsDepositPath('/add-money/argentina/bank')).toBe(false)
+        expect(isArsDepositPath('/add-money/united-states/bank')).toBe(false)
+        expect(isArsDepositPath('/add-money/germany/bank')).toBe(false)
+        expect(isArsDepositPath('/add-money/mexico/manteca')).toBe(false)
     })
 })
 
