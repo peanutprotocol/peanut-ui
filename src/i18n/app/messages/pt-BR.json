@@ -5507,7 +5507,7 @@
             "addMoney": "Ajuda com depósito",
             "contactSupport": "Falar com o suporte",
             "homeFunded": "Ver opções rápidas",
-            "activeIssue": "Reportar erro ou conversar"
+            "activeIssue": "Reportar um problema"
         },
         "a11y": {
             "dismiss": "Fechar ajuda",
@@ -5537,8 +5537,7 @@
                 "step1": "Dados recusados? Copie o número completo da conta ou IBAN.",
                 "step2": "Outra pessoa enviou? Algumas transferências precisam sair de uma conta sua.",
                 "step3": "Passou o prazo mostrado na tela? Envie o comprovante para o suporte.",
-                "primaryCta": "Copiar mensagem e falar com o suporte",
-                "copyMessage": "Preciso de ajuda com um depósito por transferência bancária no Peanut."
+                "primaryCta": "Falar com o suporte"
             },
             "homeFunded": {
                 "title": "Pague em segundos",
