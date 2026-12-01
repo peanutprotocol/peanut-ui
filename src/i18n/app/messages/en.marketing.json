@@ -56,7 +56,12 @@
         },
         "exchangeRate": "Exchange rate",
         "slideToProceed": "Slide to proceed",
-        "userAvatarAlt": "Avatar for {username}"
+        "userAvatarAlt": "Avatar for {username}",
+        "pageNotFound": {
+            "title": "Hmm, we can't find that page.",
+            "body": "If we sent you here, please <support>let support know</support> so we can fix it.",
+            "home": "Take me home"
+        }
     },
     "errors": {
         "balanceSettling": "Your balance isn't fully available yet. Please try again in a few seconds.",

@@ -69,7 +69,12 @@
         },
         "exchangeRate": "Taxa de câmbio",
         "slideToProceed": "Deslize e continue",
-        "userAvatarAlt": "Avatar de {username}"
+        "userAvatarAlt": "Avatar de {username}",
+        "pageNotFound": {
+            "title": "Hmm, não encontramos esta página.",
+            "body": "Se fomos nós que te mandamos aqui, <support>avise o suporte</support> para a gente corrigir.",
+            "home": "Ir para o início"
+        }
     },
     "navigation": {
         "home": "Início",

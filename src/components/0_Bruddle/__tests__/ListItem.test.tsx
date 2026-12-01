@@ -14,6 +14,8 @@ describe('ListItem title', () => {
         render(<ListItem title="Withdraw to own account" />)
         const title = screen.getByText('Withdraw to own account')
         expect(title).toHaveClass('break-words')
+        // a word too long for the line hyphenates ("Transferên-cia"), never breaks bare (blind QA, release 171)
+        expect(title).toHaveClass('hyphens-auto')
         expect(title).not.toHaveClass('truncate')
     })
 
