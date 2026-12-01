@@ -106,12 +106,17 @@ describe('AmountInput with hostile values', () => {
         const { input, type, sent } = renderField(2, symbol)
         type('12')
         type(value)
-        expect(input.value).toBe('12')
-        expect(sent()).toBe('12')
-        expect(screen.getByTestId('amount-input-other-currency')).toHaveTextContent(`This amount is in ${currency}`)
+        // the 12 it was meant to replace goes too, so Send or Enter cannot go on with it (Chip on ui#4446)
+        expect(input.value).toBe('')
+        expect(sent()).toBe('')
+        const error = screen.getByTestId('amount-input-other-currency')
+        expect(error).toHaveTextContent(`This amount is in ${currency}`)
+        expect(input).toHaveAttribute('aria-invalid', 'true')
+        expect(input.getAttribute('aria-describedby')).toBe(error.id)
 
         type('13')
         expect(screen.queryByTestId('amount-input-other-currency')).toBeNull()
+        expect(input).not.toHaveAttribute('aria-invalid')
         expect(sent()).toBe('13')
     })
 
@@ -142,8 +147,14 @@ describe('AmountInput with hostile values', () => {
     // one separator before exactly 3 digits is a thousand in es/pt and a decimal
     // in en. a wrong guess is a 1000x amount, so the field refuses it and keeps
     // what it held (TASK-23499, decision C)
-    it.each(['125.000', '1,000', '$1,000', 'R$ 1.000'])('pasted %j is refused, never guessed', (value) => {
-        const { input, type, sent } = renderField()
+    // "R$ 1.000" runs in a real field: in a dollar field the other currency refuses it first
+    it.each([
+        ['125.000', '$'],
+        ['1,000', '$'],
+        ['$1,000', '$'],
+        ['R$ 1.000', 'R$'],
+    ])('pasted %j is refused, never guessed', (value, symbol) => {
+        const { input, type, sent } = renderField(2, symbol)
         type('12')
         type(value)
         expect(input.value).toBe('12')

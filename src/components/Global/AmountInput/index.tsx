@@ -4,7 +4,7 @@ import { formatTokenAmount, isAmbiguousAmountText, otherCurrencyInAmountText } f
 import { FieldError } from '@/components/0_Bruddle/FieldError'
 import { formatAmountNumber, formatFiniteDisplay } from '@/utils/currency'
 import { convertDecimalAmount } from '@/lib/money'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon as IconComponent } from '@/components/Global/Icons/Icon'
 import { Slider } from '../Slider'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
@@ -90,6 +90,7 @@ const AmountInput = ({
     const [isFocused, setIsFocused] = useState(false)
     // an amount typed or pasted in another currency is refused, and this says which currency the field holds
     const [otherCurrency, setOtherCurrency] = useState<{ sign: string; currency: string } | null>(null)
+    const otherCurrencyErrorId = useId()
     const { deviceType } = useDeviceType()
     // Only autofocus on desktop (WEB), not on mobile devices (IOS/ANDROID)
     const shouldAutoFocus = deviceType === DeviceType.WEB
@@ -411,7 +412,7 @@ const AmountInput = ({
             // DS input state pattern (design.md names AmountInput as a ring
             // carrier): 3px blue ring replaces the border on focus; base
             // outline-color stops the black->blue flash
-            className={`relative cursor-text border border-border-default bg-background-default p-4 outline-action-focus focus-within:border-transparent focus-within:outline-[3px] focus-within:outline-action-focus focus-within:outline-solid ${className}`}
+            className={`relative cursor-text border ${otherCurrency ? 'border-border-error' : 'border-border-default'} bg-background-default p-4 outline-action-focus focus-within:border-transparent focus-within:outline-[3px] focus-within:outline-action-focus focus-within:outline-solid ${className}`}
             action=""
             onClick={() => inputRef.current?.focus()}
         >
@@ -434,7 +435,15 @@ const AmountInput = ({
                                 let value = e.target.value
                                 const other = otherCurrencyInAmountText(value, displaySymbol)
                                 setOtherCurrency(other)
-                                if (other) return
+                                if (other) {
+                                    // the amount before it was meant to be replaced: keeping it would let Send
+                                    // or Enter go on with it while the field says the paste was refused
+                                    isEditingRef.current = true
+                                    setDisplayValue('')
+                                    setExactAmount('')
+                                    setExactSymbol(displaySymbol)
+                                    return
+                                }
                                 // a digit typed after a point the field already shows is not
                                 // ambiguous: "1.23" then "4" is 1.234 to someone who sees the point
                                 const typedAfterPoint =
@@ -461,6 +470,8 @@ const AmountInput = ({
                             }}
                             ref={inputRef}
                             data-testid="amount-input"
+                            aria-invalid={otherCurrency ? true : undefined}
+                            aria-describedby={otherCurrency ? otherCurrencyErrorId : undefined}
                             inputMode="decimal"
                             type="text"
                             value={shownValue}
@@ -532,7 +543,7 @@ const AmountInput = ({
                         )
                     })()}
                 {otherCurrency && (
-                    <FieldError data-testid="amount-input-other-currency">
+                    <FieldError id={otherCurrencyErrorId} data-testid="amount-input-other-currency">
                         {t('amountInput.otherCurrency', otherCurrency)}
                     </FieldError>
                 )}
