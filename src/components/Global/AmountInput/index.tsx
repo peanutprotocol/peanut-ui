@@ -10,6 +10,7 @@ import { Slider } from '../Slider'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { useTranslations } from 'next-intl'
 import { finiteAmountText } from '@/utils/amount-param'
+import { decimalCommaLocale, fromDecimalCommaText, pastedDot, toDecimalCommaText } from '@/utils/amount-notation'
 
 // State is raw decimal text (finiteAmountText). Localized labels never enter arithmetic.
 
@@ -212,9 +213,13 @@ const AmountInput = ({
                   roundSecondaryUp && displaySymbol === secondaryDenomination?.symbol
               ) ?? '')
 
+    // Local fiat shows and reads the local way ("ARS 15.000,50"); state stays raw decimal text
+    const commaLocale = decimalCommaLocale(displaySymbol)
+    const fieldText = commaLocale ? toDecimalCommaText(shownValue) : shownValue
+
     const alternativeDisplayValue = useMemo(() => {
         if (rawAlternativeAmount === null) return '—'
-        return formatFiniteDisplay(rawAlternativeAmount, 'en-US', {
+        return formatFiniteDisplay(rawAlternativeAmount, decimalCommaLocale(alternativeDisplaySymbol) ?? 'en-US', {
             maximumFractionDigits: denominations[alternativeDisplaySymbol]?.decimals ?? 6,
         })
     }, [rawAlternativeAmount, denominations, alternativeDisplaySymbol])
@@ -225,7 +230,7 @@ const AmountInput = ({
         denominations[alternativeDisplaySymbol]?.decimals === 2
             ? rawAlternativeAmount === null
                 ? '—'
-                : formatAmountNumber(rawAlternativeAmount)
+                : formatAmountNumber(rawAlternativeAmount, 2, 2, decimalCommaLocale(alternativeDisplaySymbol))
             : alternativeDisplayValue
 
     // primaryDenomination.symbol is included: it decides which consumer gets the
@@ -388,12 +393,12 @@ const AmountInput = ({
     // add extra space for decimal numbers to prevent cutoff
     useEffect(() => {
         if (inputRef.current) {
-            const length = shownValue?.length || 0
+            const length = fieldText.length
             // add 0.6ch extra width to prevent cutoff, minimum 4ch
             const width = length ? `${length + 0.6}ch` : '4ch'
             inputRef.current.style.width = width
         }
-    }, [shownValue])
+    }, [fieldText])
 
     // Autofocus the amount field on mount (desktop only). Done explicitly via the
     // ref instead of React's `autoFocus` prop, which only fires at the exact moment
@@ -430,10 +435,9 @@ const AmountInput = ({
                             // h-16, not h-12: text-heading-big-input is 52px on a 64px line box, so a
                             // 48px input clipped the digits at the baseline
                             className={`h-16 max-w-80 bg-transparent text-heading-big-input text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
-                            placeholder={'0.00'}
+                            placeholder={commaLocale ? '0,00' : '0.00'}
                             onChange={(e) => {
-                                let value = e.target.value
-                                const other = otherCurrencyInAmountText(value, displaySymbol)
+                                const other = otherCurrencyInAmountText(e.target.value, displaySymbol)
                                 setOtherCurrency(other)
                                 if (other) {
                                     // the amount before it was meant to be replaced: keeping it would let Send
@@ -444,13 +448,17 @@ const AmountInput = ({
                                     setExactSymbol(displaySymbol)
                                     return
                                 }
+                                let value = commaLocale
+                                    ? fromDecimalCommaText(e.target.value, pastedDot(fieldText, e.target.value))
+                                    : e.target.value
                                 // a digit typed after a point the field already shows is not
                                 // ambiguous: "1.23" then "4" is 1.234 to someone who sees the point
                                 const typedAfterPoint =
                                     shownValue.includes('.') &&
                                     value.length === shownValue.length + 1 &&
                                     value.startsWith(shownValue)
-                                if (!typedAfterPoint && isAmbiguousAmountText(value)) return
+                                // a decimal-comma field has one reading of "15.000": fifteen thousand
+                                if (!commaLocale && !typedAfterPoint && isAmbiguousAmountText(value)) return
                                 const maxDecimals = denominations[displaySymbol].decimals
                                 const formattedAmount = formatTokenAmount(value, maxDecimals, true)
                                 if (formattedAmount !== undefined) {
@@ -474,7 +482,7 @@ const AmountInput = ({
                             aria-describedby={otherCurrency ? otherCurrencyErrorId : undefined}
                             inputMode="decimal"
                             type="text"
-                            value={shownValue}
+                            value={fieldText}
                             autoComplete="off"
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter') {

@@ -147,18 +147,25 @@ describe('AmountInput with hostile values', () => {
     // one separator before exactly 3 digits is a thousand in es/pt and a decimal
     // in en. a wrong guess is a 1000x amount, so the field refuses it and keeps
     // what it held (TASK-23499, decision C)
-    // "R$ 1.000" runs in a real field: in a dollar field the other currency refuses it first
     it.each([
         ['125.000', '$'],
         ['1,000', '$'],
         ['$1,000', '$'],
-        ['R$ 1.000', 'R$'],
     ])('pasted %j is refused, never guessed', (value, symbol) => {
         const { input, type, sent } = renderField(2, symbol)
         type('12')
         type(value)
         expect(input.value).toBe('12')
         expect(sent()).toBe('12')
+    })
+
+    // a real field reads its own currency's notation, so "R$ 1.000" is one thousand reais, not a guess (ui#4441)
+    it('pasted "R$ 1.000" in a real field is one thousand reais', () => {
+        const { input, type, sent } = renderField(2, 'R$')
+        type('12')
+        type('R$ 1.000')
+        expect(input.value).toBe('1.000')
+        expect(sent()).toBe('1000')
     })
 
     it.each([

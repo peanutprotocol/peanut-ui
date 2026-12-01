@@ -120,7 +120,8 @@ function setup() {
 
 test('keeps a positive local amount below the USD precision blocked, including a currency round trip', () => {
     const field = setup()
-    fireEvent.change(field, { target: { value: '0.05' } })
+    // a peso field reads the Argentine way: the comma marks the cents
+    fireEvent.change(field, { target: { value: '0,05' } })
     expect(screen.getByText(/withdraw amount must be at least/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: /switch currency/i }))
@@ -128,7 +129,7 @@ test('keeps a positive local amount below the USD precision blocked, including a
     expect(screen.getByText(/withdraw amount must be at least/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: /switch currency/i }))
-    expect(field).toHaveValue('0.05')
+    expect(field).toHaveValue('0,05')
     expect(screen.getByText(/withdraw amount must be at least/i)).toBeInTheDocument()
 })
 
