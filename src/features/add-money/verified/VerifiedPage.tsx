@@ -15,7 +15,7 @@ import { useAuth } from '@/context/authContext'
 import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import { isProviderVerified } from '@/features/kyc-features/providerVerified'
-import { entryAction } from '@/features/kyc-features/report'
+import { entryAction, isBankPostalCodeStep } from '@/features/kyc-features/report'
 import { trackKycControl, type PaperworkVerificationTrackingContext } from '@/features/paperwork-verification/analytics'
 import { verifiedFollowUps, type FollowUpLabel } from '@/features/paperwork-verification/followUps'
 import { restoreNativeStatusBar } from '@/features/paperwork-verification/useInsetColor'
@@ -94,11 +94,13 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     const rows = rowStates(methods, readiness.rows)
     const resolved = !readiness.isLoading && (settled || rowsSettled(rows))
     const stateProps = verifiedEventStates(rows, settled)
-    // the bank accounts that ask for a step, in catalogue order: the bank row starts the first one's
+    // the bank accounts that ask for a step, in catalogue order: the bank row starts the first one's. A postal
+    // code refusal is a step too: the row reads "Action needed" for it (statusWord)
     const waitingBank = DEPOSIT_RAIL_ORDER.map((corridor) => DEPOSIT_RAILS[corridor])
-        .filter(
-            (rail) => rail.provider === 'bridge' && report?.bank.accounts[rail.currency]?.state === 'action_required'
-        )
+        .filter((rail) => {
+            const entry = report?.bank.accounts[rail.currency]
+            return rail.provider === 'bridge' && (entry?.state === 'action_required' || isBankPostalCodeStep(entry))
+        })
         .map((rail) => rail.currency)
     const bankStepCurrency = waitingBank[0] ?? 'USD'
     const termsCurrency = waitingBank.find((currency) => {
