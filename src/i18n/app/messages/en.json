@@ -782,12 +782,12 @@
             "youReceiveLocal": "You receive in bank ({currency})",
             "amountAria": "Amount",
             "changeCurrencyAria": "Change currency, {currency}",
-            "usdSubline": "ACH: $0 · Outgoing wire: $20",
+            "usdSubline": "ACH: {achFee} · Outgoing wire: {wireFee}",
             "updatedAt": "Updated {time}",
             "providerFee": "Provider fee",
             "flatFee": "Flat fee",
             "wireFee": "Wire fee",
-            "achZero": "ACH: $0"
+            "achFee": "ACH: {fee}"
         },
         "compare": {
             "title": "Compare other dollar rates",
@@ -5249,8 +5249,8 @@
                 "railName": "Faster Payments"
             },
             "ACH_US": {
-                "arrivalDetail": "FedNow and RTP arrive within a minute, any day. ACH arrives in one to three business days. A wire arrives the same day.",
-                "arrivalShort": "Within a minute by FedNow or RTP, same day by wire, 1 to 3 business days by ACH",
+                "arrivalDetail": "ACH arrives in one to three business days. A wire arrives the same day.",
+                "arrivalShort": "1 to 3 business days by ACH, same day by wire",
                 "railName": "ACH, FedNow, RTP or wire"
             },
             "SPEI_MX": {

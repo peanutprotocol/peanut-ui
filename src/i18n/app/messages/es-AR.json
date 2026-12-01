@@ -1381,8 +1381,7 @@
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contactá a soporte",
             "completeAccountSetup": "Completá la configuración de tu cuenta. Andá a Ajustes para actualizar tu perfil.",
             "feeExceedsAmount": "La comisión de red supera este retiro. Ingresá un monto mayor o elegí una red más barata."
-        },
-        "sendBalance": "Enviá {amount}"
+        }
     },
     "pix": {
         "residenceNotServed": "Pix no se ofrece donde vivís. Escribinos a soporte.",
