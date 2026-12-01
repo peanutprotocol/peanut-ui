@@ -55,9 +55,23 @@ export function trackShared(corridor: DepositCorridor, method: 'share-sheet' | '
  * A corridor the user could not act on, and which gate kind stopped them. The
  * kind is the whole point: "blocked" as one number cannot tell a queue of
  * users waiting on a provider apart from users who need to press something.
+ * The API's reason code and the hours waited name the provider answer that
+ * holds them, without a DB read (TASK-25448). A code only, never the message.
  */
-export function trackGateBlocked(corridor: DepositCorridor, kind: GateState['kind']): void {
-    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_GATE_BLOCKED, { corridor, gate_kind: kind })
+export function trackGateBlocked(
+    corridor: DepositCorridor,
+    kind: GateState['kind'],
+    reasonCode?: string,
+    pendingSince?: string,
+    now: number = Date.now()
+): void {
+    const since = Date.parse(pendingSince ?? '')
+    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_GATE_BLOCKED, {
+        corridor,
+        gate_kind: kind,
+        ...(reasonCode ? { reason_code: reasonCode } : {}),
+        ...(Number.isFinite(since) ? { pending_hours: Math.max(0, Math.round((now - since) / 3_600_000)) } : {}),
+    })
 }
 
 /**
