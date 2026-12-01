@@ -11,18 +11,22 @@
 // Usage:
 //   node scripts/submit-stores.mjs ios --version 1.14.0 [--dry-run] [--whats-new <text>]
 //   node scripts/submit-stores.mjs android --version 1.14.0 [--dry-run] [--whats-new <text>] [--rollout 0.2]
+//   add --listings <mono>/content/store-listings to push the store listing text from mono first;
+//   add --listing-only to diff or push only the listing text, with no build or submission.
 //
 // Env:
 //   ios      ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_CONTENT (.p8 contents)
 //   android  PLAY_SERVICE_ACCOUNT_JSON
 //   ASC_API_BASE, PLAY_API_BASE, PLAY_TOKEN_URL point the calls at a fake server in tests.
 //
-// --dry-run reads everything and prints what it would change. It changes nothing in
-// the stores (on Play it opens a draft edit and deletes it).
+// --dry-run reads everything and prints what it would change, including a per-field
+// listing diff (live → mono). It changes nothing in the stores (on Play it opens a
+// draft edit and deletes it). Listing text: see scripts/store-listings.mjs.
 
 import { createPrivateKey, sign } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { readIosListings, readPlayListings, syncIosListing, syncPlayListing } from './store-listings.mjs'
 
 const BUNDLE_ID = 'me.peanut.wallet'
 const PACKAGE_NAME = 'me.peanut.wallet'
@@ -60,7 +64,10 @@ function parseArgs(argv) {
         dryRun: rest.includes('--dry-run'),
         whatsNew: (flag('--whats-new') ?? '').trim(),
         rollout: Number(flag('--rollout') ?? '1'),
+        listings: flag('--listings'),
+        listingOnly: rest.includes('--listing-only'),
     }
+    if (options.listingOnly && !options.listings) throw new Error('--listing-only needs --listings <dir>')
     if (platform !== 'ios' && platform !== 'android') throw new Error('first argument must be ios or android')
     if (!PLAIN_SEMVER.test(options.version ?? ''))
         throw new Error(`--version must be X.Y.Z, got "${options.version ?? ''}"`)
@@ -120,7 +127,8 @@ function versionState(version) {
     return version.attributes.appVersionState ?? version.attributes.appStoreState
 }
 
-async function submitIos({ version, dryRun, whatsNew }) {
+async function submitIos({ version, dryRun, whatsNew, listings: listingsDir, listingOnly }) {
+    const listings = listingsDir ? readIosListings(listingsDir) : undefined
     const base = process.env.ASC_API_BASE ?? 'https://api.appstoreconnect.apple.com'
     const token = ascToken()
     const asc = (method, path, body) => request(method, `${base}${path}`, token, body)
@@ -128,6 +136,17 @@ async function submitIos({ version, dryRun, whatsNew }) {
     const apps = await asc('GET', `/v1/apps?filter[bundleId]=${BUNDLE_ID}&limit=1`)
     const app = apps.data?.[0]
     if (!app) throw new Error(`no App Store Connect app for ${BUNDLE_ID}`)
+    const syncListing = (versionId, dry) =>
+        syncIosListing({ asc, appId: app.id, versionId, listings, dryRun: dry, log })
+
+    if (listingOnly) {
+        const all = await asc('GET', `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=50`)
+        const target = all.data.find((v) => v.attributes.versionString === version)
+        if (!target) throw new Error(`no App Store version ${version}`)
+        log(`listing for App Store version ${version} (${versionState(target)})`)
+        await syncListing(target.id, dryRun)
+        return
+    }
 
     const builds = await asc(
         'GET',
@@ -171,6 +190,7 @@ async function submitIos({ version, dryRun, whatsNew }) {
                 : `would create App Store version ${version}`
         )
         log(`would attach build ${build.attributes.version}, set release on approval, fill empty What's New`)
+        if (listings) await syncListing(editable?.id, true)
         log(
             draftSubmission
                 ? 'would reuse the draft review submission and submit it'
@@ -207,6 +227,7 @@ async function submitIos({ version, dryRun, whatsNew }) {
         data: { type: 'builds', id: build.id },
     })
     log(`attached build ${build.attributes.version}`)
+    if (listings) await syncListing(appStoreVersion.id, false)
 
     const localizations = await asc('GET', `/v1/appStoreVersions/${appStoreVersion.id}/appStoreVersionLocalizations`)
     for (const localization of localizations.data) {
@@ -284,7 +305,8 @@ function releaseMatchesVersion(release, version) {
     return name === version || name.endsWith(`(${version})`)
 }
 
-async function submitAndroid({ version, dryRun, whatsNew, rollout }) {
+async function submitAndroid({ version, dryRun, whatsNew, rollout, listings: listingsDir, listingOnly }) {
+    const listings = listingsDir ? readPlayListings(listingsDir) : undefined
     const base = process.env.PLAY_API_BASE ?? 'https://androidpublisher.googleapis.com'
     const token = await playToken()
     const app = `${base}/androidpublisher/v3/applications/${PACKAGE_NAME}`
@@ -292,6 +314,12 @@ async function submitAndroid({ version, dryRun, whatsNew, rollout }) {
 
     const edit = await play('POST', '/edits', {})
     try {
+        if (listingOnly) {
+            const changed = await syncPlayListing({ play, editId: edit.id, listings, dryRun, log })
+            if (dryRun || changed === 0) await play('DELETE', `/edits/${edit.id}`)
+            else await play('POST', `/edits/${edit.id}:commit`)
+            return
+        }
         const internal = await play('GET', `/edits/${edit.id}/tracks/internal`)
         const matches = (internal.releases ?? []).filter((r) => releaseMatchesVersion(r, version))
         if (matches.length !== 1) {
@@ -322,9 +350,11 @@ async function submitAndroid({ version, dryRun, whatsNew, rollout }) {
             log(
                 `would move ${version} to the Play production track, ${status}${rollout < 1 ? ` at ${rollout * 100}%` : ''}; it then needs a manual publish in the Play Console`
             )
+            if (listings) await syncPlayListing({ play, editId: edit.id, listings, dryRun: true, log })
             await play('DELETE', `/edits/${edit.id}`)
             return
         }
+        if (listings) await syncPlayListing({ play, editId: edit.id, listings, dryRun: false, log })
         await play('PUT', `/edits/${edit.id}/tracks/production`, { track: 'production', releases: [release] })
         await play('POST', `/edits/${edit.id}:commit`)
         log(
