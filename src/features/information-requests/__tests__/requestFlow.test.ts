@@ -8,6 +8,8 @@ import {
     filesLeft,
     filesOverRequestLimit,
     flowStep,
+    imageTooSmall,
+    measurable,
     itemAnswered,
     stepParam,
 } from '../requestFlow'
@@ -165,5 +167,22 @@ describe('afterCheck', () => {
         ).toEqual({ kind: 'refused' })
         expect(afterCheck('changed', request({}))).toEqual({ kind: 'ready' })
         expect(afterCheck('changed', null)).toEqual({ kind: 'ready' })
+    })
+})
+
+describe('the image size check at pick time', () => {
+    it('measures JPG and PNG only', () => {
+        expect(measurable({ name: 'a.jpg', type: 'image/jpeg' })).toBe(true)
+        expect(measurable({ name: 'a.png', type: 'image/png' })).toBe(true)
+        expect(measurable({ name: 'A.PNG', type: '' })).toBe(true)
+        expect(measurable({ name: 'a.heic', type: 'image/heic' })).toBe(false)
+        expect(measurable({ name: 'a.pdf', type: 'application/pdf' })).toBe(false)
+    })
+
+    it('refuses under 200 px on either side, and leaves an unknown size to the API', () => {
+        expect(imageTooSmall({ width: 199, height: 800 })).toBe(true)
+        expect(imageTooSmall({ width: 800, height: 150 })).toBe(true)
+        expect(imageTooSmall({ width: 200, height: 200 })).toBe(false)
+        expect(imageTooSmall(null)).toBe(false)
     })
 })

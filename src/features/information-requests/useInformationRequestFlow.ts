@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { parseAsString, useQueryStates } from 'nuqs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { forgetAnswerTexts, keepAnswerTexts, readAnswerTexts, type AnswerTexts } from './answerTextDraft'
+import { imageSize } from './imageSize'
 import {
     afterCheck,
     afterSend,
@@ -13,6 +14,8 @@ import {
     fileProblem,
     filesLeft,
     flowStep,
+    imageTooSmall,
+    measurable,
     stepParam,
     type FileProblem,
     type FlowStep,
@@ -63,11 +66,21 @@ export function useInformationRequestFlow() {
         [userId, requestId]
     )
 
-    /** Adds the files the provider takes, up to three an item; the first one it does not take says why. */
-    const addFiles = useCallback((itemId: string, picked: readonly File[]) => {
-        const problem = picked.map(fileProblem).find((found) => found !== null) ?? null
+    /**
+     * Adds the files the provider takes, up to three an item; the first one it does not take says why. A JPG
+     * or PNG too small to read is refused here, so the user does not learn it at send time.
+     */
+    const addFiles = useCallback(async (itemId: string, picked: readonly File[]) => {
+        const checked = await Promise.all(
+            picked.map(async (file): Promise<{ file: File; problem: FileProblem | null }> => {
+                const problem = fileProblem(file)
+                if (problem || !measurable(file)) return { file, problem }
+                return { file, problem: imageTooSmall(await imageSize(file)) ? 'image_too_small' : null }
+            })
+        )
+        const problem = checked.find((entry) => entry.problem)?.problem ?? null
         setFileError(problem ? { itemId, problem } : null)
-        const accepted = picked.filter((file) => fileProblem(file) === null)
+        const accepted = checked.filter((entry) => !entry.problem).map((entry) => entry.file)
         if (!accepted.length) return
         setFiles((current) => {
             const held = current[itemId] ?? []

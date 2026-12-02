@@ -155,7 +155,7 @@ const SEND_FIXTURES: Record<string, Fixture> = {
         { rejects: { [ANSWERS]: { status: 502, body: { code: 'provider_unavailable' } } } }
     ),
     'information-request-send-refused': sendStep(
-        'The provider refused the answers: the send step offers Contact support.',
+        "The provider's system refused the answers before review: nothing arrived, and the screen offers Contact support.",
         { rejects: { [ANSWERS]: { status: 422, body: { code: 'refused_by_provider' } } } }
     ),
     'information-request-send-unknown-arrived': sendStep(
@@ -203,7 +203,7 @@ const SEND_FIXTURES: Record<string, Fixture> = {
     ),
     'information-request-image-too-small': {
         route: informationRequestHref(REQUEST_ID),
-        about: 'The API refused a photo under 200×200 px: the flow opens its question again with the reason under the picker.',
+        about: 'The API refused a HEIC photo under 200×200 px (the app measures only JPG and PNG): the flow opens its question again with the reason under the picker.',
         responses: { ...withRequest(summary('open'), ACTIVATED), [DETAIL]: REQUEST },
         rejects: {
             [ANSWERS]: {

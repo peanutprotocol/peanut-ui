@@ -5670,13 +5670,14 @@
         "sentTitle": "Respostas enviadas",
         "sentBody": "Nosso provedor está analisando suas respostas. Nada a fazer por enquanto.",
         "readFailed": "Não conseguimos carregar as perguntas.",
-        "imageTooSmall": "Esta foto é pequena demais. Escolha uma maior.",
+        "imageTooSmall": "Esta imagem é pequena demais para leitura. Tire uma foto nova ou escolha um arquivo maior.",
         "filesTooLarge": "Estes arquivos são grandes demais juntos. Remova um.",
         "requestTooLarge": "Os arquivos passam de 40 MB juntos. Remova alguns.",
         "noAnswer": "Ainda sem resposta",
-        "refused": "Nosso provedor não aceitou suas respostas.",
-        "checking": "Verificando se suas respostas chegaram.",
-        "closed": "Esta solicitação foi encerrada."
+        "checking": "Verificando…",
+        "closed": "Esta solicitação foi encerrada.",
+        "refusedTitle": "Suas respostas não foram entregues.",
+        "refusedBody": "O sistema do nosso provedor recusou as respostas antes da análise. Fale com o suporte para concluir esta solicitação."
     },
     "partners": {
         "title": "Quem movimenta o dinheiro",

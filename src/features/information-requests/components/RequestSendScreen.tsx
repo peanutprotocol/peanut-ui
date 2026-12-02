@@ -27,7 +27,6 @@ export function RequestSendScreen({
     onBack,
     onSend,
     onCheckAgain,
-    onContactSupport,
 }: {
     items: readonly InformationRequestItem[]
     texts: Readonly<Record<string, string>>
@@ -38,7 +37,6 @@ export function RequestSendScreen({
     onBack: () => void
     onSend: () => void
     onCheckAgain: () => void
-    onContactSupport: () => void
 }) {
     const t = useTranslations('informationRequest')
     const tRoot = useTranslations()
@@ -58,15 +56,13 @@ export function RequestSendScreen({
     const unknown = status.kind === 'checking' || status.kind === 'check_failed'
 
     const action =
-        status.kind === 'refused'
-            ? { label: tRoot('common.contactSupport'), onClick: onContactSupport, disabled: false }
-            : status.kind === 'check_failed'
-              ? { label: tRoot('common.tryAgain'), onClick: onCheckAgain, disabled: false }
-              : {
-                    label: status.kind === 'failed' ? tRoot('common.tryAgain') : t('send'),
-                    onClick: onSend,
-                    disabled: !complete || tooLarge,
-                }
+        status.kind === 'check_failed'
+            ? { label: tRoot('common.tryAgain'), onClick: onCheckAgain, disabled: false }
+            : {
+                  label: status.kind === 'failed' ? tRoot('common.tryAgain') : t('send'),
+                  onClick: onSend,
+                  disabled: !complete || tooLarge,
+              }
 
     return (
         <PageStack>
@@ -98,11 +94,6 @@ export function RequestSendScreen({
                 {status.kind === 'failed' && (
                     <Callout priority="error" data-testid="information-request-send-failed">
                         {t('sendFailed')}
-                    </Callout>
-                )}
-                {status.kind === 'refused' && (
-                    <Callout priority="error" data-testid="information-request-refused">
-                        {t('refused')}
                     </Callout>
                 )}
                 <Button

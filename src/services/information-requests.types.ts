@@ -87,6 +87,8 @@ export const ANSWER_FILE_MAX_BYTES = 10 * 1024 * 1024
 export const ANSWER_ITEM_MAX_BYTES = 30 * 1024 * 1024
 export const ANSWER_REQUEST_MAX_BYTES = 40 * 1024 * 1024
 export const ANSWER_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic'] as const
+/** The provider reads no image under 200×200 px (Bridge's RFI documents). */
+export const ANSWER_IMAGE_MIN_PX = 200
 
 /** Why the API refused one answer (`400 invalid_answer`). */
 export type AnswerProblem =

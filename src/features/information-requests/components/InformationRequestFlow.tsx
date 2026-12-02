@@ -29,6 +29,19 @@ export function InformationRequestFlow() {
     if (!request) return <RequestStatusScreen kind="closed" onLeave={leave} onRetry={leave} />
     if (flow.status.kind === 'sent' || answersTaken(request)) return <RequestSentScreen onDone={leave} />
     if (request.state === 'preparing') return <RequestStatusScreen kind="preparing" onLeave={leave} onRetry={leave} />
+    // the provider's system refused the submission before any review: nothing arrived, and sending again cannot help
+    if (flow.status.kind === 'refused')
+        return (
+            <RequestStatusScreen
+                kind="refused"
+                onLeave={leave}
+                onRetry={leave}
+                // English on purpose: the line is for the support agent
+                onContactSupport={() =>
+                    openSupportWithMessage("Information request: our provider's system refused the answers")
+                }
+            />
+        )
     if (!items.length) return <RequestStatusScreen kind="closed" onLeave={leave} onRetry={leave} />
 
     if (step.kind === 'send')
@@ -43,8 +56,6 @@ export function InformationRequestFlow() {
                 onBack={() => flow.goTo({ kind: 'item', index: items.length - 1 })}
                 onSend={() => void flow.send()}
                 onCheckAgain={flow.checkAgain}
-                // English on purpose: the line is for the support agent
-                onContactSupport={() => openSupportWithMessage('Information request: our provider refused the answers')}
             />
         )
 
@@ -61,7 +72,7 @@ export function InformationRequestFlow() {
             files={flow.files[item.id] ?? NO_FILES}
             fileError={flow.fileError?.itemId === item.id ? flow.fileError.problem : null}
             onText={(text) => flow.setText(item.id, text)}
-            onAddFiles={(files) => flow.addFiles(item.id, files)}
+            onAddFiles={(files) => void flow.addFiles(item.id, files)}
             onRemoveFile={(at) => flow.removeFile(item.id, at)}
             onBack={() => (index > 0 ? flow.goTo({ kind: 'item', index: index - 1 }) : leave())}
             onContinue={() =>

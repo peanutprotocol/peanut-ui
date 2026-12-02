@@ -2,6 +2,7 @@ import {
     ANSWER_FILE_MAX_BYTES,
     ANSWER_FILE_TYPES,
     ANSWER_FILES_PER_ITEM,
+    ANSWER_IMAGE_MIN_PX,
     ANSWER_REQUEST_MAX_BYTES,
     type InformationRequest,
     type InformationRequestItem,
@@ -46,9 +47,9 @@ export function itemAnswered(item: InformationRequestItem, text: string | undefi
 const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic']
 
 /**
- * Why an item's files cannot go. The app finds the first two when a file is picked; the API names the
- * other two (an item's files over its limit together, a photo under 200×200 px, which the app cannot
- * measure on a HEIC photo).
+ * Why an item's files cannot go. The app finds a wrong type, a file over 10 MB and a JPG or PNG under
+ * 200×200 px when the file is picked; the API names files over the item's limit together and a HEIC photo
+ * that is too small, which the app cannot measure.
  */
 export type FileProblem = 'too_large' | 'wrong_type' | 'files_too_large' | 'image_too_small'
 
@@ -60,6 +61,19 @@ export function fileProblem(file: Pick<File, 'name' | 'size' | 'type'>): 'too_la
         : EXTENSIONS.includes(extension)
     if (!typed) return 'wrong_type'
     return file.size > ANSWER_FILE_MAX_BYTES ? 'too_large' : null
+}
+
+/** A JPG or PNG: the browser can read its size, so the app refuses one too small when it is picked. */
+export function measurable(file: Pick<File, 'name' | 'type'>): boolean {
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+    return file.type
+        ? file.type === 'image/jpeg' || file.type === 'image/png'
+        : ['jpg', 'jpeg', 'png'].includes(extension)
+}
+
+/** An image the provider cannot read: under 200×200 px. An unknown size is the API's to decide. */
+export function imageTooSmall(size: { width: number; height: number } | null): boolean {
+    return !!size && (size.width < ANSWER_IMAGE_MIN_PX || size.height < ANSWER_IMAGE_MIN_PX)
 }
 
 /** How many more files an item takes. */

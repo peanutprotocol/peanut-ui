@@ -5670,13 +5670,14 @@
         "sentTitle": "Answers sent",
         "sentBody": "Our provider is reviewing your answers. Nothing to do for now.",
         "readFailed": "We couldn't load the questions.",
-        "imageTooSmall": "This photo is too small. Choose a larger one.",
+        "imageTooSmall": "This image is too small to read. Take a new photo or choose a larger file.",
         "filesTooLarge": "These files are too large together. Remove one.",
         "requestTooLarge": "The files are over 40 MB together. Remove some.",
         "noAnswer": "No answer yet",
-        "refused": "Our provider didn't accept your answers.",
-        "checking": "Checking whether your answers arrived.",
-        "closed": "This request has closed."
+        "checking": "Checking…",
+        "closed": "This request has closed.",
+        "refusedTitle": "Your answers weren't delivered.",
+        "refusedBody": "Our provider's system turned them down before review. Contact support to finish this request."
     },
     "partners": {
         "title": "Who handles the money",

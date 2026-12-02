@@ -8,17 +8,20 @@ import NavHeader from '@/components/Global/NavHeader'
 import { useTranslations } from 'next-intl'
 
 /**
- * The request when there is nothing to answer here: it has closed, its questions are not ready yet, or the
- * read failed. The flow's one title stays; the sentences are the drawer's.
+ * The request when there is nothing to answer here: it has closed, its questions are not ready yet, the
+ * read failed, or the provider's system refused the answers before any review (only support can finish it).
+ * The flow's one title stays.
  */
 export function RequestStatusScreen({
     kind,
     onLeave,
     onRetry,
+    onContactSupport,
 }: {
-    kind: 'closed' | 'preparing' | 'read_failed'
+    kind: 'closed' | 'preparing' | 'read_failed' | 'refused'
     onLeave: () => void
     onRetry: () => void
+    onContactSupport?: () => void
 }) {
     const t = useTranslations('informationRequest')
     const tRoot = useTranslations()
@@ -26,7 +29,14 @@ export function RequestStatusScreen({
         <PageStack>
             <NavHeader title={t('title')} onPrev={onLeave} />
             <PageStack.Center data-testid={`information-request-status-${kind}`}>
-                {kind === 'read_failed' ? (
+                {kind === 'refused' ? (
+                    <>
+                        <TitleBlock align="center" size="s" title={t('refusedTitle')} description={t('refusedBody')} />
+                        <Button variant="primary" className="w-full" onClick={onContactSupport}>
+                            {tRoot('common.contactSupport')}
+                        </Button>
+                    </>
+                ) : kind === 'read_failed' ? (
                     <>
                         <Callout priority="error">{t('readFailed')}</Callout>
                         <Button variant="primary" className="w-full" onClick={onRetry}>

@@ -12,6 +12,9 @@ jest.mock('@/context/authContext', () => ({
 
 const mockFetchRequest = jest.fn()
 const mockSendAnswers = jest.fn()
+const mockImageSize = jest.fn()
+jest.mock('../imageSize', () => ({ imageSize: (file: Blob) => mockImageSize(file) }))
+
 jest.mock('@/services/information-requests', () => ({
     fetchInformationRequest: (id: string) => mockFetchRequest(id),
     sendInformationRequestAnswers: (request: unknown, answers: unknown) => mockSendAnswers(request, answers),
@@ -87,14 +90,31 @@ describe('useInformationRequestFlow', () => {
     it('refuses a file the provider does not take and holds three files an item', async () => {
         const { result } = setup()
         await waitFor(() => expect(result.current.request).toBeDefined())
-        act(() => result.current.addFiles('address', [new File(['x'], 'notes.docx', { type: 'application/msword' })]))
+        await act(() =>
+            result.current.addFiles('address', [new File(['x'], 'notes.docx', { type: 'application/msword' })])
+        )
         expect(result.current.fileError).toEqual({ itemId: 'address', problem: 'wrong_type' })
         expect(result.current.files.address).toBeUndefined()
-        act(() => result.current.addFiles('address', [pdf('1.pdf'), pdf('2.pdf'), pdf('3.pdf'), pdf('4.pdf')]))
+        await act(() => result.current.addFiles('address', [pdf('1.pdf'), pdf('2.pdf'), pdf('3.pdf'), pdf('4.pdf')]))
         expect(result.current.fileError).toBeNull()
         expect(result.current.files.address.map((file) => file.name)).toEqual(['1.pdf', '2.pdf', '3.pdf'])
         act(() => result.current.removeFile('address', 0))
         expect(result.current.files.address.map((file) => file.name)).toEqual(['2.pdf', '3.pdf'])
+    })
+
+    it('refuses a JPG or PNG too small to read when it is picked; HEIC goes to the API', async () => {
+        const { result } = setup()
+        await waitFor(() => expect(result.current.request).toBeDefined())
+        mockImageSize.mockResolvedValueOnce({ width: 120, height: 400 })
+        await act(() => result.current.addFiles('address', [new File(['x'], 'scan.png', { type: 'image/png' })]))
+        expect(result.current.fileError).toEqual({ itemId: 'address', problem: 'image_too_small' })
+        expect(result.current.files.address).toBeUndefined()
+        mockImageSize.mockResolvedValueOnce({ width: 1200, height: 1600 })
+        await act(() => result.current.addFiles('address', [new File(['x'], 'scan.jpg', { type: 'image/jpeg' })]))
+        expect(result.current.files.address.map((file) => file.name)).toEqual(['scan.jpg'])
+        await act(() => result.current.addFiles('address', [new File(['x'], 'IMG_1.heic', { type: 'image/heic' })]))
+        expect(mockImageSize).toHaveBeenCalledTimes(2)
+        expect(result.current.files.address).toHaveLength(2)
     })
 
     it('sends every answer once, then forgets the draft and shows the result', async () => {
@@ -103,7 +123,7 @@ describe('useInformationRequestFlow', () => {
         await waitFor(() => expect(result.current.request).toBeDefined())
         const statement = pdf('statement.pdf')
         act(() => result.current.setText('funds', 'from my sister'))
-        act(() => result.current.addFiles('address', [statement]))
+        await act(() => result.current.addFiles('address', [statement]))
         await act(async () => {
             await Promise.all([result.current.send(), result.current.send()])
         })

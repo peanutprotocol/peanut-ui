@@ -5670,13 +5670,14 @@
         "sentTitle": "Respuestas enviadas",
         "sentBody": "Nuestro proveedor está revisando tus respuestas. Por ahora no hay nada que hacer.",
         "readFailed": "No pudimos cargar las preguntas.",
-        "imageTooSmall": "Esta foto es muy pequeña. Elige una más grande.",
+        "imageTooSmall": "Esta imagen es muy pequeña para leerla. Toma una foto nueva o elige un archivo más grande.",
         "filesTooLarge": "Estos archivos pesan demasiado juntos. Quita uno.",
         "requestTooLarge": "Los archivos pesan más de 40 MB juntos. Quita algunos.",
         "noAnswer": "Sin respuesta todavía",
-        "refused": "Nuestro proveedor no aceptó tus respuestas.",
-        "checking": "Estamos verificando si llegaron tus respuestas.",
-        "closed": "Esta solicitud se cerró."
+        "checking": "Verificando…",
+        "closed": "Esta solicitud se cerró.",
+        "refusedTitle": "Tus respuestas no se entregaron.",
+        "refusedBody": "El sistema de nuestro proveedor las rechazó antes de la revisión. Contacta a soporte para completar esta solicitud."
     },
     "partners": {
         "title": "Quién maneja el dinero",
