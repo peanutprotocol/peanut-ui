@@ -24,6 +24,7 @@ import { useQueryState } from 'nuqs'
 import { AVATAR_PICKER_PARAM, avatarPickerParser } from '@/components/Avatar/avatar.consts'
 import { useOtaUpdate } from '@/context/OtaUpdateContext'
 import dynamic from 'next/dynamic'
+import { AdMeasurementSetting } from '@/components/Settings/AdMeasurementSetting'
 
 const AvatarPicker = dynamic(() => import('@/components/Avatar/AvatarPicker').then((m) => m.AvatarPicker), {
     ssr: false,
@@ -108,6 +109,7 @@ export const Profile = () => {
                 />
                 {avatarPickerMounted && <AvatarPicker open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen} />}
                 <div className="space-y-4">
+                    <AdMeasurementSetting />
                     <ListGroup>
                         <ProfileMenuItem
                             icon="smile"

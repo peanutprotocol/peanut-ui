@@ -27,6 +27,21 @@ public class InstallReferrerPlugin extends Plugin {
     private static final long TIMEOUT_MS = 5000;
 
     @PluginMethod
+    public void getInstallInfo(PluginCall call) {
+        try {
+            // Android retains the original date across updates, so an OTA or
+            // store update cannot be mistaken for a newly acquired install.
+            long installedAt = getContext().getPackageManager()
+                .getPackageInfo(getContext().getPackageName(), 0).firstInstallTime;
+            JSObject result = new JSObject();
+            result.put("installedAt", installedAt);
+            call.resolve(result);
+        } catch (Exception e) {
+            call.reject("Install date unavailable");
+        }
+    }
+
+    @PluginMethod
     public void getReferrer(PluginCall call) {
         final InstallReferrerClient client = InstallReferrerClient.newBuilder(getContext()).build();
         final AtomicBoolean resolved = new AtomicBoolean(false);

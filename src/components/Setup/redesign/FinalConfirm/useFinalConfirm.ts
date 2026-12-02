@@ -24,6 +24,7 @@ import { useAccountSetup } from '@/hooks/useAccountSetup'
 import { useZeroDev } from '@/hooks/useZeroDev'
 import { AccountType } from '@/interfaces/interfaces'
 import { attachSignupGeo } from '@/services/signup-geo'
+import { logXSignup } from '@/services/x-app-measurement'
 import { confettiPresets } from '@/utils/confetti'
 import { readInviteCode } from '@/utils/invite-stash'
 import { passkeyFailureFields } from '@/utils/passkey-failure-fields'
@@ -110,6 +111,7 @@ export function useFinalConfirm({ onComplete }: { onComplete?: (outcome: { defer
                 : {}),
         })
         if (user) {
+            void logXSignup(user.user.userId)
             clearSignupProgress(user.user.userId)
             // A deferred confirmation stays on the device for the retry after sign-in.
             if (!deferredRef.current) clearSignupTestTransaction(user.user.userId)
