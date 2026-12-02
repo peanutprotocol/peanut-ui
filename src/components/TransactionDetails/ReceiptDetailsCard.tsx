@@ -19,6 +19,7 @@ import { useReceiptDateFormatter } from '@/components/TransactionDetails/useRece
 import {
     bankAccountLabelKey,
     getAccountCopyValue,
+    isPixAccountType,
     receiptAccountIdentifier,
     receiptStatusDate,
     type BankAccountLabelKey,
@@ -182,6 +183,8 @@ export function ReceiptDetailsCard({
                                   )
                         }
                         allowCopy={vm.accountCopyable}
+                        // a Pix key prints whole: a random key is 36 characters
+                        wrapValue={isPixAccountType(transaction.bankAccountDetails.type)}
                         copyValue={getAccountCopyValue(
                             transaction.bankAccountDetails.identifier,
                             transaction.bankAccountDetails.type
@@ -335,9 +338,9 @@ export function ReceiptDetailsCard({
                     />
                 )}
 
-                {/* in full: the payee's bank finds the payment by it */}
+                {/* whole: the payee's bank finds the payment by it */}
                 {rowVisibilityConfig.pixTransactionId && pixPayoutRows?.endToEndId && (
-                    <DataRow label={t('rows.pixTransactionId')} value={pixPayoutRows.endToEndId} allowCopy />
+                    <DataRow label={t('rows.pixTransactionId')} value={pixPayoutRows.endToEndId} allowCopy wrapValue />
                 )}
 
                 {/* plain text: a third party typed it */}

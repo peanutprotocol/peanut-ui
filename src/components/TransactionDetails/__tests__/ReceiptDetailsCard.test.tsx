@@ -346,6 +346,14 @@ describe('ReceiptDetailsCard — the Pix key a payout paid', () => {
         await waitFor(() => expect(mockCopy).toHaveBeenCalledWith('11144477735'))
     })
 
+    // the receipt card cuts a copyable value to one line; a key the payer must read stays whole
+    it('prints a copyable random key whole', () => {
+        const key = '123e4567-e89b-12d3-a456-426614174000'
+        renderWithIntl(<Card transaction={pixPayout(key, 'BANK_PIX')} />)
+        expect(screen.getByText(key).closest('.ds-data-row-copyable-value')).toBeNull()
+        expect(screen.getByText(key).parentElement!.querySelector('button')).not.toBeNull()
+    })
+
     it('copies no key on a shared receipt', () => {
         renderWithIntl(<Card transaction={pixPayout('+5511987654321', 'BANK_PIX')} isPublic />)
         expect(screen.getByText('11 98765-4321').parentElement!.querySelector('button')).toBeNull()
@@ -393,7 +401,7 @@ describe('ReceiptDetailsCard — Pix payout rows', () => {
         expect(screen.getByText('***.444.777-**')).toBeInTheDocument()
         expect(screen.getByText('Nubank')).toBeInTheDocument()
         expect(screen.getByText('Pix transaction ID')).toBeInTheDocument()
-        expect(screen.getByText(E2E)).toBeInTheDocument()
+        expect(screen.getByText(E2E).closest('.ds-data-row-copyable-value')).toBeNull()
         expect(screen.getByText('Completed')).toBeInTheDocument()
         expect(screen.queryByText('Created')).not.toBeInTheDocument()
     })
