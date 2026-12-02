@@ -94,7 +94,7 @@ export type HistoryIntentStatus = NonNullable<
     >['intentStatus']
 >
 
-/** Who a Pix payout paid, as `GET /history/:entryId` sends it, to its owner only (API-CONTRACT-M3 section 8). */
+/** Who a Pix payout paid, as `GET /history/:entryId` sends it: raw to its owner, viewer-safe to anyone else (TASK-25651). */
 export type PixPayoutView = NonNullable<
     NonNullable<
         paths['/history/{entryId}']['get']['responses'][200]['content']['application/json']['extraData']
@@ -143,8 +143,10 @@ export interface HistoryEntryExtraData {
     /** On a Pix deposit the provider received and gave back, to every viewer (the shared receipt
      *  too); absent otherwise. Why it went back (`returnReason`) goes to the owner only. */
     pixReturned?: true
-    /** On an Avenia Pix withdrawal only, to its owner: the raw key it paid and who was paid.
-     *  `ownAccount` false: a send to another person. */
+    /** On an Avenia Pix payout (a withdrawal, a send or a QR payment), to every viewer: the key it
+     *  paid, who was paid, their bank and the Pix transaction ID. The owner reads raw values; anyone
+     *  else gets a CPF key masked and no holder name on an own-account payout. `ownAccount` false: a
+     *  send to another person. */
     pixPayout?: PixPayoutView
     /** On an Avenia Pix withdrawal, send or QR payment only: its recovery, null when it has none. */
     pixRecovery?: PixRecoveryView

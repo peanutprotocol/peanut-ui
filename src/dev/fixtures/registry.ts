@@ -437,6 +437,8 @@ const MANTECA_PIX_DEPOSIT_ID = 'fixture-pix-manteca-deposit'
 
 const AVENIA_OWN_KEY = '11144477735'
 const AVENIA_OTHER_KEY = '+5511987654321'
+/** A made-up Pix end-to-end id in the Central Bank's shape: E, the payer bank's ISPB, the minute, 11 characters. */
+const AVENIA_E2E_ID = 'E18236120202611061000Fx0Peanut01'
 const AVENIA_WITHDRAW_ROUTE = '/withdraw/pix'
 /** The Pix withdraw form, which lives in the account's session draft and never in the URL. */
 const pixWithdrawForm = (fields: Partial<PixWithdrawDraft>, flow: PixDraftFlow = 'withdraw') => ({
@@ -665,9 +667,77 @@ const aveniaSend = (status: string) => ({
         usdAmount: '18.87',
         pixRecovery: null,
         paymentMethod: 'PIX',
-        pixPayout: { pixKey: AVENIA_OTHER_KEY, holderName: 'Bruno Lima', bankName: 'Nubank', ownAccount: false },
+        pixPayout: {
+            pixKey: AVENIA_OTHER_KEY,
+            holderName: 'Bruno Lima',
+            bankName: 'Nubank',
+            ownAccount: false,
+            endToEndId: status === 'COMPLETED' ? AVENIA_E2E_ID : null,
+        },
     },
 })
+/**
+ * Pix payout receipts (TASK-25651): one key of each kind, as the owner reads it (raw) and as anyone
+ * else reads it (the API masks a CPF key and withholds the holder of an own-account payout).
+ * Made-up values only: peanut-ui is public.
+ */
+const PIX_RECEIPT_KEYS = {
+    cpf: { owner: '11144477735', public: '***.444.777-**' },
+    phone: { owner: AVENIA_OTHER_KEY, public: AVENIA_OTHER_KEY },
+    random: { owner: '123e4567-e89b-12d3-a456-426614174000', public: '123e4567-e89b-12d3-a456-426614174000' },
+} as const
+type PixReceiptViewer = 'owner' | 'public'
+/** The sender block: raw to the owner, through Show full name (off for the demo user) to anyone else. */
+const pixReceiptSender = (viewer: PixReceiptViewer, showFullName = false) => ({
+    identifier: 'demo',
+    type: 'PEANUT_WALLET',
+    isUser: true,
+    username: 'demo',
+    userId: DEMO_USER.user.userId,
+    fullName: viewer === 'owner' || showFullName ? 'Demo User' : 'demo',
+})
+/** A completed Avenia send of R$100 to another person's key, as `viewer` reads it. */
+const pixReceiptSend = (key: keyof typeof PIX_RECEIPT_KEYS, viewer: PixReceiptViewer, status = 'COMPLETED') => {
+    const pixKey = PIX_RECEIPT_KEYS[key][viewer]
+    return {
+        ...aveniaSend(status),
+        senderAccount: pixReceiptSender(viewer),
+        recipientAccount: { identifier: pixKey, type: 'BANK_PIX', isUser: false },
+        extraData: {
+            ...aveniaSend(status).extraData,
+            publicReceipt: true,
+            pixPayout: {
+                pixKey,
+                holderName: 'Bruno Lima',
+                bankName: 'Nubank',
+                ownAccount: false,
+                endToEndId: status === 'COMPLETED' ? AVENIA_E2E_ID : null,
+            },
+        },
+    }
+}
+/** A completed withdrawal of R$503 to the user's own CPF key: the public copy carries no holder name. */
+const pixReceiptOwnWithdrawal = (viewer: PixReceiptViewer, showFullName = false) => {
+    const pixKey = PIX_RECEIPT_KEYS.cpf[viewer]
+    return {
+        ...aveniaWithdrawal('COMPLETED'),
+        senderAccount: pixReceiptSender(viewer, showFullName),
+        recipientAccount: { identifier: pixKey, type: 'BANK_PIX', isUser: false },
+        extraData: {
+            ...aveniaWithdrawal('COMPLETED').extraData,
+            publicReceipt: true,
+            pixPayout: {
+                pixKey,
+                holderName: viewer === 'owner' ? 'DEMO USER' : null,
+                bankName: 'Banco Inter',
+                ownAccount: true,
+                endToEndId: AVENIA_E2E_ID,
+            },
+        },
+    }
+}
+/** The public receipt page of an entry, signed in (`fails` left empty) or not. */
+const pixReceiptPage = (entryId: string) => `/receipt/${entryId}?kind=OFFRAMP`
 /** Another person's key as Avenia's lookup names it; a foreign holder's payouts are always third-party. */
 const AVENIA_OTHER_KEY_INFO = {
     provider: 'avenia',
@@ -939,7 +1009,21 @@ const aveniaQrEntry = (status: string) => ({
     senderAccount: { identifier: 'demo', type: 'PEANUT_WALLET', isUser: true, username: 'demo' },
     recipientAccount: { identifier: 'PADARIA PAO DOURADO LTDA', type: 'BANK_CBU', isUser: false },
     currency: { amount: '42.50', code: 'BRL' },
-    extraData: { kind: 'QR_PAY', provider: 'AVENIA', usdAmount: '8.062211', pixRecovery: null, paymentMethod: 'PIX' },
+    extraData: {
+        kind: 'QR_PAY',
+        provider: 'AVENIA',
+        usdAmount: '8.062211',
+        pixRecovery: null,
+        paymentMethod: 'PIX',
+        // a QR payment names the merchant and its bank, never a key
+        pixPayout: {
+            pixKey: null,
+            holderName: 'PADARIA PAO DOURADO LTDA',
+            bankName: 'Banco do Brasil',
+            ownAccount: null,
+            endToEndId: status === 'COMPLETED' ? AVENIA_E2E_ID : null,
+        },
+    },
 })
 
 const PIX_FAVORITE = {
@@ -4147,6 +4231,70 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             'GET /users/history': { entries: [aveniaWithdrawal('PENDING')], hasMore: false },
             [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: aveniaWithdrawal('PENDING'),
+        },
+    },
+    // TASK-25651: one key of each kind, in the owner's drawer and on the receipt page a stranger opens
+    ...Object.fromEntries(
+        (Object.keys(PIX_RECEIPT_KEYS) as Array<keyof typeof PIX_RECEIPT_KEYS>).flatMap((key) => [
+            [
+                `pix-receipt-send-${key}-key`,
+                {
+                    route: `/history?tx=${AVENIA_SEND_ID}`,
+                    about: `The owner's receipt of a Pix send to a ${key} key: R$ headline, From, To, the key (a CPF masked), Bank, Pix transaction ID, one date.`,
+                    responses: {
+                        'GET /users/history': { entries: [pixReceiptSend(key, 'owner')], hasMore: false },
+                        [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend(key, 'owner'),
+                    },
+                },
+            ],
+            [
+                `pix-receipt-public-${key}-key`,
+                {
+                    route: pixReceiptPage(AVENIA_SEND_ID),
+                    about: `The shared receipt page of a Pix send to a ${key} key, opened signed out: the viewer-safe key and the same rows.`,
+                    fails: ['GET /users/me'],
+                    responses: { [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend(key, 'public') },
+                },
+            ],
+        ])
+    ),
+    'pix-receipt-page-signed-in': {
+        route: pixReceiptPage(AVENIA_SEND_ID),
+        about: 'The receipt page of a Pix send, opened by its signed-in owner: the shared copy under the app header.',
+        responses: { [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend('phone', 'public') },
+    },
+    'pix-receipt-send-pending': {
+        route: `/history?tx=${AVENIA_SEND_ID}`,
+        about: 'The receipt of a Pix send on its way: R$ headline, Created as its one date, no Pix transaction ID yet.',
+        responses: {
+            'GET /users/history': { entries: [pixReceiptSend('phone', 'owner', 'PENDING')], hasMore: false },
+            [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend('phone', 'owner', 'PENDING'),
+        },
+    },
+    'pix-receipt-own-withdrawal-name-hidden': {
+        route: `/history?tx=${AVENIA_WITHDRAWAL_ID}`,
+        about: "The receipt of a Pix withdrawal to the user's own key with Show full name off: From and To read the username.",
+        responses: {
+            'GET /users/history': { entries: [pixReceiptOwnWithdrawal('owner')], hasMore: false },
+            [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('owner'),
+        },
+    },
+    'pix-receipt-public-own-withdrawal': {
+        route: pixReceiptPage(AVENIA_WITHDRAWAL_ID),
+        about: "The shared receipt page of a withdrawal to the user's own key: no legal name, From and To read the username.",
+        fails: ['GET /users/me'],
+        responses: { [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('public') },
+    },
+    'pix-receipt-public-qr-pay': {
+        route: `/receipt/${AVENIA_QR_PAYMENT_ID}?kind=QR_PAY`,
+        about: 'The shared receipt page of an Avenia QR payment, opened signed out: R$ headline, To the merchant, its bank.',
+        fails: ['GET /users/me'],
+        responses: {
+            [`GET /history/${AVENIA_QR_PAYMENT_ID}`]: {
+                ...aveniaQrEntry('COMPLETED'),
+                senderAccount: pixReceiptSender('public'),
+                extraData: { ...aveniaQrEntry('COMPLETED').extraData, publicReceipt: true },
+            },
         },
     },
     'pix-activity-payouts': {

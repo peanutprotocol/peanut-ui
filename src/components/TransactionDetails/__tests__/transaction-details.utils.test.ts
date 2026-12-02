@@ -15,6 +15,7 @@
 import {
     getAccountCopyValue,
     bankAccountLabelKey,
+    receiptAccountIdentifier,
     receiptHeadlineAmount,
     isSameReceiptMinute,
     receiptStatusDate,
@@ -209,7 +210,7 @@ describe('receiptHeadlineAmount', () => {
     it('leads a request pot with what it collected, not with its goal', () => {
         const headline = receiptHeadlineAmount({ isRequestPotLink: true, totalAmountCollected: 40 }, 100, '+')
 
-        expect(headline).toEqual({ amount: 40, sign: '', isCollectedTotal: true })
+        expect(headline).toEqual({ amount: 40, currency: 'USD', sign: '', isCollectedTotal: true })
     })
 
     it('leads a goal-less pot with its collected total', () => {
@@ -219,13 +220,63 @@ describe('receiptHeadlineAmount', () => {
     })
 
     it('keeps the direction sign on everything that is not a pot', () => {
-        expect(receiptHeadlineAmount({}, 12.5, '-')).toEqual({ amount: 12.5, sign: '-', isCollectedTotal: false })
+        expect(receiptHeadlineAmount({}, 12.5, '-')).toEqual({
+            amount: 12.5,
+            currency: 'USD',
+            sign: '-',
+            isCollectedTotal: false,
+        })
         expect(receiptHeadlineAmount({}, 12.5, '+').sign).toBe('+')
     })
 
     it('reads an unusable amount as zero rather than printing NaN', () => {
         expect(receiptHeadlineAmount({ isRequestPotLink: true, totalAmountCollected: null }, 0, '').amount).toBe(0)
         expect(receiptHeadlineAmount({}, Number.NaN, '-').amount).toBe(0)
+    })
+
+    // TASK-25651: a Pix payout leads with the reais, as a Brazilian bank's receipt does
+    const pix = (kind: 'OFFRAMP' | 'QR_PAY' | 'ONRAMP', amount = '503.00', code = 'BRL') =>
+        ({
+            currency: { amount, code },
+            extraDataForDrawer: { isPix: true, kind },
+        }) as Parameters<typeof receiptHeadlineAmount>[0]
+
+    it.each(['OFFRAMP', 'QR_PAY'] as const)('leads a Pix %s with its reais, signed', (kind) => {
+        expect(receiptHeadlineAmount(pix(kind), 92.5, '-')).toEqual({
+            amount: 503,
+            currency: 'BRL',
+            sign: '-',
+            isCollectedTotal: false,
+        })
+    })
+
+    it('keeps dollars on a Pix deposit, a payout with no reais yet, and any other currency', () => {
+        expect(receiptHeadlineAmount(pix('ONRAMP'), 92.5, '+').currency).toBe('USD')
+        expect(receiptHeadlineAmount(pix('OFFRAMP', ''), 92.5, '-')).toEqual(
+            expect.objectContaining({ amount: 92.5, currency: 'USD' })
+        )
+        expect(receiptHeadlineAmount(pix('QR_PAY', '15000', 'ARS'), 12.4, '-').currency).toBe('USD')
+        expect(
+            receiptHeadlineAmount(
+                { currency: { amount: '503', code: 'BRL' }, extraDataForDrawer: undefined },
+                92.5,
+                '-'
+            ).currency
+        ).toBe('USD')
+    })
+})
+
+describe('receiptAccountIdentifier', () => {
+    it.each([
+        ['11144477735', 'BANK_PIX', '***.444.777-**'],
+        ['***.444.777-**', 'BANK_PIX', '***.444.777-**'],
+        ['+5511987654321', 'pix', '11 98765-4321'],
+        // a random key prints whole: it used to be cut at 32 characters
+        ['123e4567-e89b-12d3-a456-426614174000', 'BANK_PIX', '123e4567-e89b-12d3-a456-426614174000'],
+        ['maria@silva.com.br', 'BANK_PIX', 'maria@silva.com.br'],
+        ['DE89370400440532013000', 'IBAN', '**** **** **** 3000'],
+    ])('prints %s (%s) as %s', (identifier, type, shown) => {
+        expect(receiptAccountIdentifier(identifier, type)).toBe(shown)
     })
 })
 

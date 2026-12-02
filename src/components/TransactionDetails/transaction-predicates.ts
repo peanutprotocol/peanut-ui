@@ -25,6 +25,15 @@ export function isQRPayment(transaction: TransactionDetails): boolean {
     return isKind(transaction, 'QR_PAY')
 }
 
+/**
+ * Money paid out by Pix, through any provider: a withdrawal, a send to a key or a QR payment. Its
+ * receipt leads with the reais and prints one date (TASK-25651).
+ */
+export function isPixPayout(transaction: Pick<TransactionDetails, 'extraDataForDrawer'>): boolean {
+    const drawer = transaction.extraDataForDrawer
+    return !!drawer?.isPix && (drawer.kind === 'OFFRAMP' || drawer.kind === 'QR_PAY')
+}
+
 /** A Rain card *spend* (not a refund or reversal). Kind-based so refunds
  *  (REFUND/OTHER) and auth reversals are excluded. Card-spend eligibility for
  *  the "Split this bill" CTA layers a settled-status check on top — see

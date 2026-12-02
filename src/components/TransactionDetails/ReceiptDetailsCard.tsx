@@ -19,7 +19,7 @@ import { useReceiptDateFormatter } from '@/components/TransactionDetails/useRece
 import {
     bankAccountLabelKey,
     getAccountCopyValue,
-    isPixAccountType,
+    receiptAccountIdentifier,
     receiptStatusDate,
     type BankAccountLabelKey,
     type ReceiptStatusDateKind,
@@ -39,8 +39,6 @@ import { MantecaDepositInfo } from './provider-rows/MantecaDepositInfo'
 import { BridgeDepositInstructions } from './provider-rows/BridgeDepositInstructions'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import { getTransactionSign } from '@/utils/history.utils'
-import { maskAccountIdentifier } from '@/utils/account-mask.utils'
-import { formatPixKey } from '@/utils/pix-key-format.utils'
 import { formatBankAmount } from '@/utils/currency'
 import { formatPoints } from '@/utils/format.utils'
 import { printableAddress, shortenAddress, shortenStringLong } from '@/utils/general.utils'
@@ -82,7 +80,7 @@ export function ReceiptDetailsCard({
     const tAccounts = useTranslations('setupRedesign.accounts')
     const router = useRouter()
     const formatDate = useReceiptDateFormatter()
-    const { rowVisibilityConfig, isGuestBankClaim, isPeanutWalletToken, country } = vm
+    const { rowVisibilityConfig, isGuestBankClaim, isPeanutWalletToken, country, pixPayoutRows } = vm
 
     const bankAccountLabel = (type: string) => {
         const key = bankAccountLabelKey(type)
@@ -141,22 +139,29 @@ export function ReceiptDetailsCard({
                 {rowVisibilityConfig.from && (
                     <DataRow
                         label={t('rows.from')}
-                        value={transaction.extraDataForDrawer?.payerName ?? t('rows.fromNameNotProvided')}
+                        value={
+                            pixPayoutRows?.from ??
+                            transaction.extraDataForDrawer?.payerName ??
+                            t('rows.fromNameNotProvided')
+                        }
                     />
                 )}
 
-                {rowVisibilityConfig.to && (
-                    /* printableAddress shortens Solana/Tron/EVM and passes
-                       usernames through — no viem isAddress pre-guard, which
-                       is EVM-only and let 44-char Solana counterparties
-                       render full-length. copy keeps the full raw value. */
-                    <DataRow
-                        label={t('rows.to')}
-                        value={printableAddress(transaction.userName)}
-                        allowCopy
-                        copyValue={transaction.userName}
-                    />
-                )}
+                {rowVisibilityConfig.to &&
+                    (pixPayoutRows?.to ? (
+                        <DataRow label={t('rows.to')} value={pixPayoutRows.to} />
+                    ) : (
+                        /* printableAddress shortens Solana/Tron/EVM and passes
+                           usernames through — no viem isAddress pre-guard, which
+                           is EVM-only and let 44-char Solana counterparties
+                           render full-length. copy keeps the full raw value. */
+                        <DataRow
+                            label={t('rows.to')}
+                            value={printableAddress(transaction.userName)}
+                            allowCopy
+                            copyValue={transaction.userName}
+                        />
+                    ))}
 
                 {rowVisibilityConfig.mantecaDepositInfo && (
                     <MantecaDepositInfo transaction={transaction} country={country} />
@@ -171,21 +176,20 @@ export function ReceiptDetailsCard({
                         value={
                             isGuestBankClaim
                                 ? transaction.bankAccountDetails.identifier
-                                : maskAccountIdentifier(
-                                      // a CPF, CNPJ or phone key reads punctuated; the copy keeps the key itself
-                                      isPixAccountType(transaction.bankAccountDetails.type)
-                                          ? formatPixKey(transaction.bankAccountDetails.identifier)
-                                          : transaction.bankAccountDetails.identifier,
+                                : receiptAccountIdentifier(
+                                      transaction.bankAccountDetails.identifier,
                                       transaction.bankAccountDetails.type
                                   )
                         }
-                        allowCopy={!isGuestBankClaim}
+                        allowCopy={vm.accountCopyable}
                         copyValue={getAccountCopyValue(
                             transaction.bankAccountDetails.identifier,
                             transaction.bankAccountDetails.type
                         )}
                     />
                 )}
+
+                {rowVisibilityConfig.bank && <DataRow label={t('rows.bank')} value={pixPayoutRows?.bank} />}
 
                 {rowVisibilityConfig.cardPayment && <CardPaymentRows transaction={transaction} group="who" />}
             </DataRowGroup>
@@ -329,6 +333,11 @@ export function ReceiptDetailsCard({
                         allowCopy
                         copyValue={transaction.id.toUpperCase()}
                     />
+                )}
+
+                {/* in full: the payee's bank finds the payment by it */}
+                {rowVisibilityConfig.pixTransactionId && pixPayoutRows?.endToEndId && (
+                    <DataRow label={t('rows.pixTransactionId')} value={pixPayoutRows.endToEndId} allowCopy />
                 )}
 
                 {/* plain text: a third party typed it */}

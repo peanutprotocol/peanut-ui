@@ -21,8 +21,8 @@ type MaskMode =
     | 'last-4'
     /** Last 4 of account number; routing number stays plain. US ACH / GB sort code. */
     | 'last-4-account-only'
-    /** Truncate at 32 chars with ellipsis. PIX (email/phone/CPF/UUID — masking corrupts). */
-    | 'truncate-32'
+    /** Show in full, wrapped where it is long. PIX (email/phone/CPF/random key — a cut or a mask corrupts it). */
+    | 'full'
     /** Show as-is. Manteca aliases — short user-chosen strings. */
     | 'plain'
 
@@ -69,8 +69,8 @@ const MASK_RULES: Record<string, MaskRule> = {
     US: { mode: 'last-4-account-only' },
     BANK_ACH: { mode: 'last-4-account-only' },
     GB: { mode: 'last-4-account-only' },
-    PIX: { mode: 'truncate-32' },
-    BANK_PIX: { mode: 'truncate-32' },
+    PIX: { mode: 'full' },
+    BANK_PIX: { mode: 'full' },
     MANTECA: { mode: 'plain' },
     MANTECA_ALIAS: { mode: 'plain' },
 }
@@ -121,10 +121,8 @@ export function maskAccountIdentifier(
             if (cleaned.length <= 4) return cleaned
             return `**** ${cleaned.slice(-4)}`
         }
-        case 'truncate-32': {
-            if (identifier.length <= 32) return identifier
-            return identifier.slice(0, 29) + '…'
-        }
+        case 'full':
+            return identifier
         case 'plain':
             // BE sometimes ships IBAN-shaped identifiers without a precise
             // type (`MANTECA_ALIAS` aliasing an IBAN, guest-claim flows, or

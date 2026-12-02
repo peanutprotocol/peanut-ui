@@ -16,8 +16,9 @@ jest.mock('@/assets', () => ({}))
 jest.mock('@/assets/payment-apps', () => ({ MERCADO_PAGO: '', PIX: '' }))
 
 let mockResidence: string | undefined
+let mockUser: { username: string; fullName: string; showFullName: boolean } | undefined
 jest.mock('@/context/authContext', () => ({
-    useOptionalAuth: () => ({ user: { residence: normalizeResidence({ verified: mockResidence }) } }),
+    useOptionalAuth: () => ({ user: { user: mockUser, residence: normalizeResidence({ verified: mockResidence }) } }),
 }))
 
 const baseTx: TransactionDetails = {
@@ -441,5 +442,135 @@ describe('Transaction ID row (TASK-24141)', () => {
 
     test('a page shows no row when there is no hash', () => {
         expect(renderConfig(withDrawer({ status: 'completed', txHash: undefined }, {}), false, 'page').txId).toBe(false)
+    })
+})
+
+// TASK-25651: one row config for the Pix payout receipt, in the drawer and on the shared page
+describe('Pix payout rows (TASK-25651)', () => {
+    const E2E = 'E18236120202611061000Fx0Peanut01'
+    const pixPayout = (overrides: Record<string, unknown> = {}, tx: Record<string, unknown> = {}) =>
+        withDrawer(
+            {
+                direction: 'send',
+                status: 'completed',
+                createdAt: '2026-11-06T10:00:00.000Z',
+                completedAt: '2026-11-06T10:03:00.000Z',
+                currency: { amount: '100.00', code: 'BRL' },
+                bankAccountDetails: { identifier: '11144477735', type: 'BANK_PIX' },
+                ...tx,
+            },
+            {
+                kind: 'OFFRAMP',
+                provider: 'AVENIA',
+                isPix: true,
+                senderName: 'Demo User',
+                pixPayout: {
+                    pixKey: '11144477735',
+                    holderName: 'BRUNO LIMA',
+                    bankName: 'Nubank',
+                    ownAccount: false,
+                    endToEndId: E2E,
+                    ...overrides,
+                },
+            }
+        )
+    const vmOf = (tx: TransactionDetails, isPublic: boolean) =>
+        renderHook(() => useReceiptViewModel(tx, { isPublic, surface: isPublic ? 'page' : 'drawer' })).result.current
+
+    beforeEach(() => {
+        mockUser = { username: 'demo', fullName: 'Demo User', showFullName: false }
+    })
+    afterEach(() => {
+        mockUser = undefined
+    })
+
+    test("the owner's drawer names the sender from the profile, Show full name off", () => {
+        const vm = vmOf(pixPayout(), false)
+        expect(vm.pixPayoutRows).toEqual({ from: 'demo', to: 'Bruno Lima', bank: 'Nubank', endToEndId: E2E })
+        expect(vm.rowVisibilityConfig).toEqual(
+            expect.objectContaining({ from: true, to: true, bank: true, pixTransactionId: true })
+        )
+        expect(vm.accountCopyable).toBe(true)
+    })
+
+    test('the owner with Show full name on reads the full name', () => {
+        mockUser = { username: 'demo', fullName: 'Demo User', showFullName: true }
+        expect(vmOf(pixPayout(), false).pixPayoutRows?.from).toBe('Demo User')
+    })
+
+    test('the shared page names the sender as the API sent it and copies no key', () => {
+        const vm = vmOf(pixPayout({ pixKey: '***.444.777-**' }), true)
+        expect(vm.pixPayoutRows?.from).toBe('Demo User')
+        expect(vm.pixPayoutRows?.to).toBe('Bruno Lima')
+        expect(vm.accountCopyable).toBe(false)
+    })
+
+    test("a withdrawal to the user's own key names the sender in To, Show full name off", () => {
+        const owner = vmOf(pixPayout({ ownAccount: true, holderName: 'DEMO LEGAL NAME' }), false)
+        expect(owner.pixPayoutRows?.to).toBe('demo')
+        // the shared copy arrives without the holder, whatever the precheck said
+        const shared = vmOf(
+            withDrawer(
+                {},
+                {
+                    ...pixPayout().extraDataForDrawer,
+                    senderName: 'demo',
+                    pixPayout: {
+                        pixKey: '***.444.777-**',
+                        holderName: null,
+                        bankName: 'Nubank',
+                        ownAccount: false,
+                        endToEndId: E2E,
+                    },
+                }
+            ),
+            true
+        )
+        expect(shared.pixPayoutRows?.to).toBe('demo')
+    })
+
+    test('a QR payment names the merchant in To', () => {
+        const vm = vmOf(
+            pixPayout(
+                { pixKey: null, holderName: 'PADARIA PAO DOURADO LTDA', bankName: 'Banco do Brasil', ownAccount: null },
+                { direction: 'qr_payment', bankAccountDetails: undefined }
+            ),
+            false
+        )
+        expect(vm.pixPayoutRows?.to).toBe('Padaria Pao Dourado Ltda')
+        expect(vm.rowVisibilityConfig.bankAccountDetails).toBe(false)
+    })
+
+    test('a payout still on its way has no Pix transaction ID', () => {
+        const config = vmOf(
+            pixPayout({ endToEndId: null }, { status: 'pending', completedAt: undefined }),
+            false
+        ).rowVisibilityConfig
+        expect(config.pixTransactionId).toBe(false)
+    })
+
+    test('one date: the settlement once paid, Created while pending (D1)', () => {
+        const paid = vmOf(pixPayout(), false).rowVisibilityConfig
+        expect([paid.createdAt, paid.statusDate]).toEqual([false, true])
+        const pending = vmOf(pixPayout({}, { status: 'pending', completedAt: undefined }), false).rowVisibilityConfig
+        expect([pending.createdAt, pending.statusDate]).toEqual([true, false])
+    })
+
+    test('a Manteca Pix payout gets the one date and keeps its rows', () => {
+        const manteca = withDrawer(
+            {
+                direction: 'bank_withdraw',
+                status: 'completed',
+                createdAt: '2026-11-06T10:00:00.000Z',
+                completedAt: '2026-11-06T10:03:00.000Z',
+                bankAccountDetails: { identifier: '•••• 8909', type: 'BANK_PIX' },
+            },
+            { kind: 'OFFRAMP', provider: 'MANTECA', isPix: true }
+        )
+        const vm = vmOf(manteca, true)
+        expect(vm.pixPayoutRows).toBeNull()
+        expect(vm.rowVisibilityConfig).toEqual(
+            expect.objectContaining({ from: false, to: false, bank: false, pixTransactionId: false, createdAt: false })
+        )
     })
 })
