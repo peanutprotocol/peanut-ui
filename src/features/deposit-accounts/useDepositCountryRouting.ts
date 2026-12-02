@@ -96,11 +96,13 @@ export function useDepositCountryRouting({
                 unavailable?.[standing.corridor]?.cause === 'not_started' ||
                 prefersStandingAccount(accounts?.[standing.corridor], claimable?.[standing.corridor]))
 
-        // A top-up rides the same rail, so a pause holds it too: the paused
-        // account's drawer says why, and a transfer would be refused (TASK-25643).
-        const pausedStanding = standing && unavailable?.[standing.corridor]
-        if (standing && onPaused && isPausedCorridor(pausedStanding)) {
-            onPaused({ kind: 'paused', corridor: standing.corridor, pauseReason: pauseReasonOf(pausedStanding) })
+        // A top-up rides the same rail, so a pause holds it too, also where no
+        // standing account is offered: the paused account's drawer says why, and
+        // a transfer would be refused (TASK-25643).
+        const paused = [standing, topUp].find((route) => route && isPausedCorridor(unavailable?.[route.corridor]))
+        if (paused && onPaused) {
+            const withheld = unavailable?.[paused.corridor]
+            onPaused({ kind: 'paused', corridor: paused.corridor, pauseReason: pauseReasonOf(withheld) })
             return false
         }
         // A top-up rides the same rail, so a residence that closes the account

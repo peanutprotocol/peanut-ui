@@ -340,6 +340,25 @@ describe('useDepositCountryRouting', () => {
             expect(updates).toEqual([])
             expect(navigated).toBe(false)
         })
+
+        // Chip, ui#4459: the API pauses every Bridge corridor of a restricted user, also one they hold no rail
+        // on, so Germany has only its bank transfer, which rides the paused euro rail
+        it.each([
+            ['no euro rail', ['ACH_US'], true],
+            ['account claims off', ['SEPA_EU'], false],
+        ])('opens the pause, not the bank transfer, with %s', (_case, rails, claimsEnabled) => {
+            mockOfferedCorridors.mockReturnValue(rails)
+            mockDepositAccountsEnabled.mockReturnValue(claimsEnabled)
+            const onPaused = jest.fn()
+            const { result } = renderRouting(undefined, { unavailable: pausedEuro, onPaused })
+
+            act(() => {
+                result.current.openCountry(GERMANY as any)
+            })
+
+            expect(onPaused).toHaveBeenCalledWith(expect.objectContaining({ kind: 'paused', corridor: 'SEPA_EU' }))
+            expect(mockRouterPush).not.toHaveBeenCalled()
+        })
     })
 
     it('still offers the waitlist for Colombia when the backend offers no peso account', () => {
