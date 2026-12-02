@@ -177,7 +177,11 @@ export type ActivityStatusRow = (
 const isWaitOrRefusal = (word: StatusWord | null): word is 'getting_ready' | 'under_review' | 'not_approved' =>
     word === 'getting_ready' || word === 'under_review' || word === 'not_approved'
 
-const sinceOf = (entry: FeatureReportEntry | undefined) => (entry?.since ? { since: entry.since } : {})
+/** The row's time: the request's, while a provider's request for more information gives the word; else the entry's. */
+const sinceOf = (entry: FeatureReportEntry | undefined) => {
+    const since = entry?.informationRequest?.since ?? entry?.since
+    return since ? { since } : {}
+}
 
 /**
  * A provider's request for more information the user can answer is an Activity row too: it has no Home card

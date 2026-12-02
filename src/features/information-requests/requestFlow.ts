@@ -2,8 +2,11 @@ import {
     ANSWER_FILE_MAX_BYTES,
     ANSWER_FILE_TYPES,
     ANSWER_FILES_PER_ITEM,
+    ANSWER_REQUEST_MAX_BYTES,
+    type InformationRequest,
     type InformationRequestItem,
     type ItemAnswer,
+    type SendOutcome,
 } from '@/services/information-requests.types'
 import type { AnswerTexts } from './answerTextDraft'
 
@@ -42,6 +45,13 @@ export function itemAnswered(item: InformationRequestItem, text: string | undefi
 /** Extensions for a file the browser gives no type (HEIC on some phones). */
 const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'heif']
 
+/**
+ * Why an item's files cannot go. The app finds the first two when a file is picked; the API names the
+ * other two (an item's files over its limit together, a photo under 200×200 px, which the app cannot
+ * measure on a HEIC photo).
+ */
+export type FileProblem = 'too_large' | 'wrong_type' | 'files_too_large' | 'image_too_small'
+
 /** Why a picked file cannot go: the provider takes pdf, jpeg, png or heic, up to 10 MB each. */
 export function fileProblem(file: Pick<File, 'name' | 'size' | 'type'>): 'too_large' | 'wrong_type' | null {
     const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
@@ -74,4 +84,89 @@ export function answersToSend(
             ]
         })
     )
+}
+
+/** The files of every item together are over the request's limit (40 MB): the API would refuse the send. */
+export function filesOverRequestLimit(files: Readonly<Record<string, readonly File[]>>): boolean {
+    return (
+        Object.values(files).reduce((sum, list) => sum + list.reduce((total, file) => total + file.size, 0), 0) >
+        ANSWER_REQUEST_MAX_BYTES
+    )
+}
+
+/**
+ * Where the send stands. The one owner of this state is `useInformationRequestFlow`; the transitions are the
+ * two functions below.
+ * - `checking`: the outcome is unknown (a timeout, a lost connection, a body the app cannot read), or the
+ *   request changed under the user; the app reads the request again before it offers another send.
+ * - `check_failed`: that read failed too: still unknown, so the user can check again, never send again.
+ * - `failed`: the app knows nothing reached the provider; the user can send again.
+ * - `refused`: the provider refused the answers; only support can help.
+ */
+export type SendStatus =
+    | { kind: 'ready' }
+    | { kind: 'checking'; after: 'unknown' | 'changed' }
+    | { kind: 'check_failed'; after: 'unknown' | 'changed' }
+    | { kind: 'failed' }
+    | { kind: 'refused' }
+    | { kind: 'sent' }
+
+/** An answer the API refused for one item, shown under that item's picker. */
+const ITEM_PROBLEMS: Readonly<Partial<Record<string, FileProblem>>> = {
+    file_type: 'wrong_type',
+    file_too_large: 'too_large',
+    files_too_large: 'files_too_large',
+    image_too_small: 'image_too_small',
+}
+
+/** The send's outcome as the next status, and the item to show again when one answer cannot go. */
+export function afterSend(outcome: SendOutcome): {
+    status: SendStatus
+    itemProblem?: { itemId: string; problem: FileProblem }
+} {
+    switch (outcome.kind) {
+        case 'sent':
+            return { status: { kind: 'sent' } }
+        case 'refused':
+            return { status: { kind: 'refused' } }
+        case 'failed':
+            return { status: { kind: 'failed' } }
+        case 'unknown':
+            return { status: { kind: 'checking', after: 'unknown' } }
+        case 'changed':
+            return { status: { kind: 'checking', after: 'changed' } }
+        case 'invalid': {
+            const problem = ITEM_PROBLEMS[outcome.problem]
+            // the app checks the other answers before it sends, so another refusal means its copy is out of date
+            if (!problem || !outcome.itemId) return { status: { kind: 'checking', after: 'changed' } }
+            return { status: { kind: 'ready' }, itemProblem: { itemId: outcome.itemId, problem } }
+        }
+    }
+}
+
+/** The provider has the answers, or the API is still sending them: the request is in review for the user. */
+export function answersTaken(request: Pick<InformationRequest, 'state' | 'submission'>): boolean {
+    const submission = request.submission?.status
+    return (
+        request.state === 'in_review' ||
+        submission === 'accepted' ||
+        submission === 'unconfirmed' ||
+        submission === 'sending'
+    )
+}
+
+/**
+ * The status once the request was read again after an unknown outcome or a change. `null` is a request the
+ * API no longer serves (closed). The user may send again only when the app knows that nothing arrived.
+ */
+export function afterCheck(
+    after: 'unknown' | 'changed',
+    request: InformationRequest | null | 'read_failed'
+): SendStatus {
+    if (request === 'read_failed') return { kind: 'check_failed', after }
+    if (request && answersTaken(request)) return { kind: 'sent' }
+    // closed (null) or back to preparing: the flow shows the request as it now stands
+    if (request === null || request.state !== 'open') return { kind: 'ready' }
+    if (request.submission?.status === 'rejected' && request.submission.reason === 'refused') return { kind: 'refused' }
+    return after === 'unknown' ? { kind: 'failed' } : { kind: 'ready' }
 }

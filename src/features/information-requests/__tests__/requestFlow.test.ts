@@ -1,5 +1,16 @@
-import type { InformationRequestItem } from '@/services/information-requests.types'
-import { answersToSend, fileProblem, filesLeft, flowStep, itemAnswered, stepParam } from '../requestFlow'
+import type { InformationRequest, InformationRequestItem } from '@/services/information-requests.types'
+import {
+    afterCheck,
+    afterSend,
+    answersTaken,
+    answersToSend,
+    fileProblem,
+    filesLeft,
+    filesOverRequestLimit,
+    flowStep,
+    itemAnswered,
+    stepParam,
+} from '../requestFlow'
 
 const text: InformationRequestItem = { id: 'a', template: 'source_of_funds', question: 'Q', answerKinds: ['text'] }
 const document: InformationRequestItem = {
@@ -75,5 +86,81 @@ describe('answersToSend', () => {
             { a: [file('x.pdf')], b: [pdf] }
         )
         expect(answers).toEqual({ a: { text: '  from my sister  ' }, b: { files: [pdf] } })
+    })
+})
+
+describe('filesOverRequestLimit', () => {
+    it('holds the 40 MB of one send', () => {
+        const big = (name: string) => ({ name, size: 10 * 1024 * 1024, type: 'application/pdf' }) as File
+        expect(filesOverRequestLimit({ a: [big('1'), big('2')], b: [big('3'), big('4')] })).toBe(false)
+        expect(filesOverRequestLimit({ a: [big('1'), big('2'), big('3')], b: [big('4'), big('5')] })).toBe(true)
+    })
+})
+
+const request = (patch: Partial<InformationRequest>): InformationRequest => ({
+    id: 'r',
+    provider: 'bridge',
+    state: 'open',
+    deadline: '2027-01-04T00:00:00.000Z',
+    onExpiry: 'close_request',
+    itemCount: 1,
+    version: 'v1',
+    items: [text],
+    submission: null,
+    ...patch,
+})
+
+describe('afterSend', () => {
+    it('moves to the result, the error or a check', () => {
+        expect(afterSend({ kind: 'sent' })).toEqual({ status: { kind: 'sent' } })
+        expect(afterSend({ kind: 'failed' })).toEqual({ status: { kind: 'failed' } })
+        expect(afterSend({ kind: 'refused' })).toEqual({ status: { kind: 'refused' } })
+        expect(afterSend({ kind: 'unknown' })).toEqual({ status: { kind: 'checking', after: 'unknown' } })
+        expect(afterSend({ kind: 'changed' })).toEqual({ status: { kind: 'checking', after: 'changed' } })
+    })
+
+    it('sends the user back to the item whose file cannot go', () => {
+        expect(afterSend({ kind: 'invalid', itemId: 'b', problem: 'image_too_small' })).toEqual({
+            status: { kind: 'ready' },
+            itemProblem: { itemId: 'b', problem: 'image_too_small' },
+        })
+        expect(afterSend({ kind: 'invalid', itemId: 'b', problem: 'file_type' }).itemProblem?.problem).toBe(
+            'wrong_type'
+        )
+    })
+
+    it('reads the request again for a refusal the app checks before it sends', () => {
+        expect(afterSend({ kind: 'invalid', itemId: 'a', problem: 'missing_text' }).status).toEqual({
+            kind: 'checking',
+            after: 'changed',
+        })
+        expect(afterSend({ kind: 'invalid', problem: 'invalid_answer' }).status.kind).toBe('checking')
+    })
+})
+
+describe('afterCheck', () => {
+    it('shows the result once the provider has the answers or the API is sending them', () => {
+        for (const status of ['accepted', 'unconfirmed', 'sending'] as const)
+            expect(afterCheck('unknown', request({ submission: { status, at: '2026-12-02T10:00:00Z' } }))).toEqual({
+                kind: 'sent',
+            })
+        expect(afterCheck('unknown', request({ state: 'in_review', items: [] }))).toEqual({ kind: 'sent' })
+        expect(answersTaken(request({}))).toBe(false)
+    })
+
+    it('offers another send only once the app knows nothing arrived', () => {
+        expect(afterCheck('unknown', request({}))).toEqual({ kind: 'failed' })
+        expect(
+            afterCheck('unknown', request({ submission: { status: 'rejected', reason: 'not_received', at: 'x' } }))
+        ).toEqual({ kind: 'failed' })
+        expect(afterCheck('unknown', 'read_failed')).toEqual({ kind: 'check_failed', after: 'unknown' })
+    })
+
+    it('sends a refusal to support and a change back to the answers', () => {
+        expect(
+            afterCheck('unknown', request({ submission: { status: 'rejected', reason: 'refused', at: 'x' } }))
+        ).toEqual({ kind: 'refused' })
+        expect(afterCheck('changed', request({}))).toEqual({ kind: 'ready' })
+        expect(afterCheck('changed', null)).toEqual({ kind: 'ready' })
     })
 })

@@ -5641,10 +5641,9 @@
         }
     },
     "informationRequest": {
-        "preparing": "Nuestro proveedor necesita más información para abrir esta cuenta. Te avisaremos cuando puedas responder.",
         "needed": "Nuestro proveedor necesita más información para abrir esta cuenta.",
-        "deadlinePause": "Responde a más tardar el {deadline}. Después de esa fecha, nuestro proveedor pausará la cuenta.",
-        "deadlineClose": "Responde a más tardar el {deadline}. Después de esa fecha, la solicitud se cerrará.",
+        "deadlinePause": "Responde a más tardar el {deadline}. Sin tu respuesta, nuestro proveedor pausará esta cuenta después de esa fecha.",
+        "deadlineClose": "Responde a más tardar el {deadline}. Sin tu respuesta, nuestro proveedor no puede abrir esta cuenta.",
         "title": "Más información",
         "templates": {
             "source_of_funds": "Origen de los fondos",
@@ -5660,18 +5659,24 @@
         "answerPlaceholder": "Tu respuesta",
         "characters": "{count} / {max}",
         "addFile": "Agrega un documento o una foto",
-        "fileRule": "PDF, JPG, PNG o HEIC. Hasta 3 archivos de 10 MB cada uno.",
+        "fileRule": "PDF, JPG, PNG o HEIC, hasta 10 MB",
         "fileSize": "{size} MB",
         "removeFile": "Quitar {name}",
-        "fileTooLarge": "Este archivo pesa más de 10 MB. Elige uno más pequeño.",
+        "fileTooLarge": "Este archivo pesa más de 10 MB.",
         "fileWrongType": "Elige un archivo PDF, JPG, PNG o HEIC.",
         "sendTitle": "Revisa y envía",
-        "sendBody": "Enviamos tus respuestas a nuestro proveedor tal como las escribiste.",
         "send": "Enviar",
-        "sendFailed": "No pudimos enviar tus respuestas. Intenta de nuevo.",
+        "sendFailed": "No pudimos enviar tus respuestas.",
         "sentTitle": "Respuestas enviadas",
         "sentBody": "Nuestro proveedor está revisando tus respuestas. Por ahora no hay nada que hacer.",
-        "readFailed": "No pudimos cargar las preguntas."
+        "readFailed": "No pudimos cargar las preguntas.",
+        "imageTooSmall": "Esta foto es muy pequeña. Elige una más grande.",
+        "filesTooLarge": "Estos archivos pesan demasiado juntos. Quita uno.",
+        "requestTooLarge": "Los archivos pesan más de 40 MB juntos. Quita algunos.",
+        "noAnswer": "Sin respuesta todavía",
+        "refused": "Nuestro proveedor no aceptó tus respuestas.",
+        "checking": "Estamos verificando si llegaron tus respuestas.",
+        "closed": "Esta solicitud se cerró."
     },
     "partners": {
         "title": "Quién maneja el dinero",

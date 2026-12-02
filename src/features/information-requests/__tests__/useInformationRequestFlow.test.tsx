@@ -105,7 +105,7 @@ describe('useInformationRequestFlow', () => {
         act(() => result.current.setText('funds', 'from my sister'))
         act(() => result.current.addFiles('address', [statement]))
         await act(async () => {
-            await result.current.send.mutateAsync()
+            await Promise.all([result.current.send(), result.current.send()])
         })
         expect(mockSendAnswers).toHaveBeenCalledTimes(1)
         const [request, answers] = mockSendAnswers.mock.calls[0] as [InformationRequest, Record<string, ItemAnswer>]
@@ -114,19 +114,56 @@ describe('useInformationRequestFlow', () => {
         expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull()
         expect(mockFetchUser).toHaveBeenCalled()
         await waitFor(() => expect(urls.at(-1)!.searchParams.get('step')).toBe('sent'))
-        expect(result.current.step).toEqual({ kind: 'sent' })
+        expect(result.current.status).toEqual({ kind: 'sent' })
     })
 
-    it('keeps the answers and the step when the send fails', async () => {
+    it('keeps the answers and offers another send when nothing reached the provider', async () => {
         mockSendAnswers.mockResolvedValue({ kind: 'failed' })
         const { result } = setup('?request=req-1&step=send')
         await waitFor(() => expect(result.current.request).toBeDefined())
         act(() => result.current.setText('funds', 'from my sister'))
-        await act(async () => {
-            await result.current.send.mutateAsync()
-        })
+        await act(() => result.current.send())
+        expect(result.current.status).toEqual({ kind: 'failed' })
         expect(result.current.step).toEqual({ kind: 'send' })
         expect(result.current.texts).toEqual({ funds: 'from my sister' })
         expect(mockFetchUser).not.toHaveBeenCalled()
+    })
+
+    it('after an unknown outcome reads the request before anything else, and shows what arrived', async () => {
+        mockSendAnswers.mockResolvedValue({ kind: 'unknown' })
+        const { result } = setup('?request=req-1&step=send')
+        await waitFor(() => expect(result.current.request).toBeDefined())
+        mockFetchRequest.mockResolvedValue({
+            ...REQUEST,
+            submission: { status: 'unconfirmed', at: '2026-12-02T10:00:00.000Z' },
+        })
+        await act(() => result.current.send())
+        expect(mockSendAnswers).toHaveBeenCalledTimes(1)
+        expect(mockFetchRequest).toHaveBeenCalledTimes(2)
+        expect(result.current.status).toEqual({ kind: 'sent' })
+    })
+
+    it('after an unknown outcome offers another send only once nothing arrived', async () => {
+        mockSendAnswers.mockResolvedValue({ kind: 'unknown' })
+        const { result } = setup('?request=req-1&step=send')
+        await waitFor(() => expect(result.current.request).toBeDefined())
+        mockFetchRequest.mockRejectedValueOnce(new Error('offline'))
+        await act(() => result.current.send())
+        expect(result.current.status).toEqual({ kind: 'check_failed', after: 'unknown' })
+        // checking again reads, it never sends
+        await act(async () => {
+            result.current.checkAgain()
+        })
+        await waitFor(() => expect(result.current.status).toEqual({ kind: 'failed' }))
+        expect(mockSendAnswers).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows a file the API refused on its own step', async () => {
+        mockSendAnswers.mockResolvedValue({ kind: 'invalid', itemId: 'address', problem: 'image_too_small' })
+        const { result, urls } = setup('?request=req-1&step=send')
+        await waitFor(() => expect(result.current.request).toBeDefined())
+        await act(() => result.current.send())
+        expect(result.current.fileError).toEqual({ itemId: 'address', problem: 'image_too_small' })
+        await waitFor(() => expect(urls.at(-1)!.searchParams.get('step')).toBe('2'))
     })
 })

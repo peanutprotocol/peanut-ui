@@ -45,6 +45,7 @@ import {
 } from '../verificationDrawerParams'
 import { CARD_HREF } from '../verificationRoutes'
 import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
+import { InformationRequestDrawer } from '@/features/information-requests/components/InformationRequestDrawer'
 import { AccountDrawer, isAccountDrawerWord } from './AccountDrawer'
 import { AccountsDrawer } from './AccountsDrawer'
 import { AfterIdCheckDrawer } from './AfterIdCheckDrawer'
@@ -219,6 +220,20 @@ function VerificationDrawers() {
                 const word = accountWord(account?.status, entry)
                 if (lockedOut(word)) return afterIdCheck(subject)
                 if (!isAccountDrawerWord(word)) return null
+                const request = entry.informationRequest
+                // the request gives the word while it waits for approval or for the answers; once answered, the
+                // account drawer's own review sentence says it
+                if (request && (word === 'under_review' || word === 'action_needed') && request.state !== 'in_review')
+                    return (
+                        <InformationRequestDrawer
+                            open
+                            onClose={close}
+                            title={lockedTitle(subject)}
+                            request={{ ...request, state: request.state }}
+                            providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
+                            onAnswer={() => go(informationRequestHref(request.id))}
+                        />
+                    )
                 return (
                     <AccountDrawer
                         open
@@ -230,12 +245,7 @@ function VerificationDrawers() {
                         postalStep={isBankPostalCodeStep(entry)}
                         reasonCode={entry.reason}
                         since={entry.since}
-                        informationRequest={entry.informationRequest}
-                        onStep={() =>
-                            entry.informationRequest?.state === 'open'
-                                ? go(informationRequestHref(entry.informationRequest.id))
-                                : step(subject)
-                        }
+                        onStep={() => step(subject)}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() =>
                             support(

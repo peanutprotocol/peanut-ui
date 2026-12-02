@@ -7,7 +7,7 @@ import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import NavHeader from '@/components/Global/NavHeader'
 import type { InformationRequestItem } from '@/services/information-requests.types'
 import { useTranslations } from 'next-intl'
-import { filesLeft, itemAnswered } from '../requestFlow'
+import { filesLeft, itemAnswered, type FileProblem } from '../requestFlow'
 import { AnswerTextField } from './AnswerTextField'
 import { DocumentPicker } from './DocumentPicker'
 
@@ -16,7 +16,7 @@ import { DocumentPicker } from './DocumentPicker'
  * (text, a document or photo, or both: each listed kind is required). One title across the flow; the
  * step changes, the title does not.
  */
-export function RequestItemStep({
+export function RequestItemScreen({
     item,
     index,
     count,
@@ -34,7 +34,7 @@ export function RequestItemStep({
     count: number
     text: string
     files: readonly File[]
-    fileError: 'too_large' | 'wrong_type' | null
+    fileError: FileProblem | null
     onText: (text: string) => void
     onAddFiles: (files: File[]) => void
     onRemoveFile: (index: number) => void

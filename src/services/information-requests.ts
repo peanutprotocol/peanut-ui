@@ -45,6 +45,7 @@ function summaryOf(entry: unknown): InformationRequestSummary | null {
         deadline: entry.deadline,
         onExpiry: entry.onExpiry === 'pause_account' ? 'pause_account' : 'close_request',
         itemCount: typeof entry.itemCount === 'number' ? entry.itemCount : 0,
+        ...(typeof entry.since === 'string' && { since: entry.since }),
     }
 }
 
@@ -104,6 +105,7 @@ const REQUEST = record({
     version: text,
     items: list(ITEM),
     submission: nullable(record({ status: text, reason: optional(text), at: text })),
+    since: optional(text),
 })
 type RequestBody = {
     id: string
@@ -112,6 +114,7 @@ type RequestBody = {
     deadline: string
     onExpiry: string
     itemCount: number
+    since?: string
     version: string
     items: { id: string; template: string; question: string; answerKinds: string[] }[]
     submission: { status: string; reason?: string; at: string } | null
@@ -160,9 +163,13 @@ const REQUEST_DECODER = customDecoder(READ_ROUTE, (body) => {
     return parsed.ok ? requestOf(parsed.value) : null
 })
 
-/** `GET /users/information-requests/:id`. Throws on a failed read or a body this build cannot read. */
-export async function fetchInformationRequest(id: string): Promise<InformationRequest> {
+/**
+ * `GET /users/information-requests/:id`; null when the API has no open request by that id for the user
+ * (404: closed, answered long ago, or never served). Throws on a failed read or a body this build cannot read.
+ */
+export async function fetchInformationRequest(id: string): Promise<InformationRequest | null> {
     const response = await apiFetch(requestPath(id), { method: 'GET' })
+    if (response.status === 404) return null
     return decodeApiResponseOrThrow(response, REQUEST_DECODER, {
         route: READ_ROUTE,
         fallbackMessage: 'Could not read the information request',
@@ -170,8 +177,10 @@ export async function fetchInformationRequest(id: string): Promise<InformationRe
 }
 
 const SEND_ROUTE = 'POST /users/information-requests/:id/answers'
-/** A 2xx body says only accepted or unconfirmed, and both read as sent: any readable body passes. */
-const SEND_DECODER = customDecoder(SEND_ROUTE, (body) => body ?? {})
+/** A 2xx body says accepted or unconfirmed, and both read as sent; any other body leaves the outcome unknown. */
+const SEND_DECODER = customDecoder(SEND_ROUTE, (body) =>
+    isRecord(body) && (body.status === 'accepted' || body.status === 'unconfirmed') ? body.status : null
+)
 
 /** The send waits for the provider's answer: longer than the client's usual 10 seconds. */
 const SEND_TIMEOUT_MS = 90_000
@@ -186,6 +195,7 @@ const ANSWER_PROBLEMS: readonly AnswerProblem[] = [
     'file_type',
     'file_too_large',
     'files_too_large',
+    'image_too_small',
 ]
 
 /** A refusal's body read into an outcome; the status decides where the body says nothing this build knows. */

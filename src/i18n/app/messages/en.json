@@ -5641,10 +5641,9 @@
         }
     },
     "informationRequest": {
-        "preparing": "Our provider needs more information to open this account. We'll notify you when you can answer.",
         "needed": "Our provider needs more information to open this account.",
-        "deadlinePause": "Answer by {deadline}. After that date, our provider pauses the account.",
-        "deadlineClose": "Answer by {deadline}. After that date, the request closes.",
+        "deadlinePause": "Answer by {deadline}. Without your answer, our provider pauses this account after that date.",
+        "deadlineClose": "Answer by {deadline}. Without your answer, our provider can't open this account.",
         "title": "More information",
         "templates": {
             "source_of_funds": "Source of funds",
@@ -5660,18 +5659,24 @@
         "answerPlaceholder": "Your answer",
         "characters": "{count} / {max}",
         "addFile": "Add a document or photo",
-        "fileRule": "PDF, JPG, PNG or HEIC. Up to 3 files, 10 MB each.",
+        "fileRule": "PDF, JPG, PNG or HEIC, up to 10 MB",
         "fileSize": "{size} MB",
         "removeFile": "Remove {name}",
-        "fileTooLarge": "This file is over 10 MB. Choose a smaller one.",
+        "fileTooLarge": "This file is over 10 MB.",
         "fileWrongType": "Choose a PDF, JPG, PNG or HEIC file.",
         "sendTitle": "Check and send",
-        "sendBody": "We send your answers to our provider as you wrote them.",
         "send": "Send",
-        "sendFailed": "We couldn't send your answers. Try again.",
+        "sendFailed": "We couldn't send your answers.",
         "sentTitle": "Answers sent",
         "sentBody": "Our provider is reviewing your answers. Nothing to do for now.",
-        "readFailed": "We couldn't load the questions."
+        "readFailed": "We couldn't load the questions.",
+        "imageTooSmall": "This photo is too small. Choose a larger one.",
+        "filesTooLarge": "These files are too large together. Remove one.",
+        "requestTooLarge": "The files are over 40 MB together. Remove some.",
+        "noAnswer": "No answer yet",
+        "refused": "Our provider didn't accept your answers.",
+        "checking": "Checking whether your answers arrived.",
+        "closed": "This request has closed."
     },
     "partners": {
         "title": "Who handles the money",

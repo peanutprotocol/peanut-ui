@@ -11,7 +11,7 @@ import { useTranslations } from 'next-intl'
  * After the send: the provider reviews the answers. Every row of the account now reads Under review;
  * this screen says the same in the drawer's words. Done leaves the finished flow without a way back into it.
  */
-export function RequestSentStep({ onDone }: { onDone: () => void }) {
+export function RequestSentScreen({ onDone }: { onDone: () => void }) {
     const t = useTranslations('informationRequest')
     const tRoot = useTranslations()
     return (

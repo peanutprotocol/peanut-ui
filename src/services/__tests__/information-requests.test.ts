@@ -104,15 +104,20 @@ describe('fetchInformationRequest', () => {
         mockApiFetch.mockResolvedValue(json(200, body))
         const request = await fetchInformationRequest('req-1')
         expect(mockApiFetch).toHaveBeenCalledWith('/users/information-requests/req-1', { method: 'GET' })
-        expect(request.version).toBe('v1')
-        expect(request.items.map((item) => [item.id, item.template])).toEqual([
+        expect(request!.version).toBe('v1')
+        expect(request!.items.map((item) => [item.id, item.template])).toEqual([
             ['i1', 'source_of_funds'],
             ['i2', 'other'],
         ])
     })
 
-    it('throws on a failed read', async () => {
+    it('reads a request the API no longer serves as closed', async () => {
         mockApiFetch.mockResolvedValue(json(404, { code: 'not_found' }))
+        expect(await fetchInformationRequest('req-1')).toBeNull()
+    })
+
+    it('throws on a failed read', async () => {
+        mockApiFetch.mockResolvedValue(json(500, {}))
         await expect(fetchInformationRequest('req-1')).rejects.toThrow()
     })
 })
@@ -139,6 +144,11 @@ describe('sendInformationRequestAnswers', () => {
 
     it.each([
         [json(202, { status: 'unconfirmed' }), { kind: 'sent' }],
+        [json(200, {}), { kind: 'unknown' }],
+        [
+            json(400, { code: 'invalid_answer', itemId: 'i2', problem: 'image_too_small' }),
+            { kind: 'invalid', itemId: 'i2', problem: 'image_too_small' },
+        ],
         [
             json(400, { code: 'invalid_answer', itemId: 'i2', problem: 'file_too_large' }),
             { kind: 'invalid', itemId: 'i2', problem: 'file_too_large' },

@@ -26,6 +26,8 @@ export interface InformationRequestSummary {
     deadline: string
     onExpiry: OnExpiry
     itemCount: number
+    /** when the request opened (ISO 8601): it places the accounts' Activity rows. An API before it sends none */
+    since?: string
 }
 
 /** The answers an item asks for: Bridge's `free_text_explanation` and `document_list`. Every listed kind is required. */
@@ -78,11 +80,11 @@ export interface ItemAnswer {
     files?: File[]
 }
 
-/** The API's limits on the answers (phase 3 API plan). */
+/** The API's limits on the answers (mono projects/bridge-rfis.md 9.1). */
 export const ANSWER_TEXT_MAX = 3000
 export const ANSWER_FILES_PER_ITEM = 3
 export const ANSWER_FILE_MAX_BYTES = 10 * 1024 * 1024
-export const ANSWER_ITEM_MAX_BYTES = 18 * 1024 * 1024
+export const ANSWER_ITEM_MAX_BYTES = 30 * 1024 * 1024
 export const ANSWER_REQUEST_MAX_BYTES = 40 * 1024 * 1024
 export const ANSWER_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/heic'] as const
 
@@ -97,6 +99,7 @@ export type AnswerProblem =
     | 'file_type'
     | 'file_too_large'
     | 'files_too_large'
+    | 'image_too_small'
 
 /**
  * The outcome of `POST /users/information-requests/:id/answers`.

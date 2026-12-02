@@ -7,6 +7,15 @@ import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useRef } from 'react'
+import type { FileProblem } from '../requestFlow'
+
+/** The line under the picker for each file problem. */
+const FILE_PROBLEM_KEYS = {
+    too_large: 'fileTooLarge',
+    wrong_type: 'fileWrongType',
+    files_too_large: 'filesTooLarge',
+    image_too_small: 'imageTooSmall',
+} as const satisfies Record<FileProblem, string>
 
 /** What the system picker offers: the types the provider takes (pdf, jpeg, png, heic). */
 const ACCEPT = 'application/pdf,image/jpeg,image/png,image/heic,image/heif,.pdf,.jpg,.jpeg,.png,.heic,.heif'
@@ -26,7 +35,7 @@ export function DocumentPicker({
     files: readonly File[]
     /** the item takes more files (three at most) */
     canAdd: boolean
-    error: 'too_large' | 'wrong_type' | null
+    error: FileProblem | null
     onAdd: (files: File[]) => void
     onRemove: (index: number) => void
 }) {
@@ -82,7 +91,7 @@ export function DocumentPicker({
                     />
                 )}
             </ListGroup>
-            {error && <FieldError>{t(error === 'too_large' ? 'fileTooLarge' : 'fileWrongType')}</FieldError>}
+            {error && <FieldError>{t(FILE_PROBLEM_KEYS[error])}</FieldError>}
         </div>
     )
 }
