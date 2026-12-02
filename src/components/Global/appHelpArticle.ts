@@ -6,14 +6,38 @@ import {
     appHelpPagePath,
     isHelpLocale,
     type AppHelpArticle,
+    type AppHelpNode,
     type AppHelpSlug,
     type HelpLocale,
 } from './appHelpTypes'
+
+const MAX_HELP_NODE_DEPTH = 64
+
+function isAppHelpNodeProps(value: unknown): boolean {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+    return Object.values(value as Record<string, unknown>).every(
+        (prop) => typeof prop === 'string' || typeof prop === 'number' || typeof prop === 'boolean'
+    )
+}
+
+function isAppHelpNode(value: unknown, depth = 0): value is AppHelpNode {
+    if (depth > MAX_HELP_NODE_DEPTH) return false
+    if (typeof value === 'string') return true
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+    const node = value as Record<string, unknown>
+    if (typeof node.t !== 'string') return false
+    if (node.p !== undefined && !isAppHelpNodeProps(node.p)) return false
+    if (node.c !== undefined && (!Array.isArray(node.c) || !node.c.every((child) => isAppHelpNode(child, depth + 1)))) {
+        return false
+    }
+    return true
+}
 
 const appHelpArticleDecoder = customDecoder<AppHelpArticle>('GET /app-help/:locale/:slug.json', (body) => {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return null
     const record = body as Record<string, unknown>
     if (typeof record.title !== 'string' || !Array.isArray(record.body)) return null
+    if (!record.body.every((node) => isAppHelpNode(node))) return null
     if (record.lang !== undefined && (typeof record.lang !== 'string' || !isHelpLocale(record.lang))) return null
     return body as AppHelpArticle
 })
