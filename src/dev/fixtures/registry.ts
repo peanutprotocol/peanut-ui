@@ -687,6 +687,11 @@ const PIX_RECEIPT_KEYS = {
     random: { owner: '123e4567-e89b-12d3-a456-426614174000', public: '123e4567-e89b-12d3-a456-426614174000' },
 } as const
 type PixReceiptViewer = 'owner' | 'public'
+/** Created, and settled three minutes later once paid: the receipt prints one of them. */
+const PIX_RECEIPT_DATES = (status: string) => ({
+    createdAt: '2026-11-06T10:00:00.000Z',
+    completedAt: status === 'COMPLETED' ? '2026-11-06T10:03:00.000Z' : undefined,
+})
 /** The sender block: raw to the owner, through Show full name (off for the demo user) to anyone else. */
 const pixReceiptSender = (viewer: PixReceiptViewer, showFullName = false) => ({
     identifier: 'demo',
@@ -701,6 +706,7 @@ const pixReceiptSend = (key: keyof typeof PIX_RECEIPT_KEYS, viewer: PixReceiptVi
     const pixKey = PIX_RECEIPT_KEYS[key][viewer]
     return {
         ...aveniaSend(status),
+        ...PIX_RECEIPT_DATES(status),
         senderAccount: pixReceiptSender(viewer),
         recipientAccount: { identifier: pixKey, type: 'BANK_PIX', isUser: false },
         extraData: {
@@ -721,6 +727,7 @@ const pixReceiptOwnWithdrawal = (viewer: PixReceiptViewer, showFullName = false)
     const pixKey = PIX_RECEIPT_KEYS.cpf[viewer]
     return {
         ...aveniaWithdrawal('COMPLETED'),
+        ...PIX_RECEIPT_DATES('COMPLETED'),
         senderAccount: pixReceiptSender(viewer, showFullName),
         recipientAccount: { identifier: pixKey, type: 'BANK_PIX', isUser: false },
         extraData: {
@@ -4245,6 +4252,7 @@ export const FIXTURES: Record<string, Fixture> = {
                         'GET /users/history': { entries: [pixReceiptSend(key, 'owner')], hasMore: false },
                         [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend(key, 'owner'),
                     },
+                    completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
                 },
             ],
             [
@@ -4254,6 +4262,7 @@ export const FIXTURES: Record<string, Fixture> = {
                     about: `The shared receipt page of a Pix send to a ${key} key, opened signed out: the viewer-safe key and the same rows.`,
                     fails: ['GET /users/me'],
                     responses: { [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend(key, 'public') },
+                    completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
                 },
             ],
         ])
@@ -4262,6 +4271,7 @@ export const FIXTURES: Record<string, Fixture> = {
         route: pixReceiptPage(AVENIA_SEND_ID),
         about: 'The receipt page of a Pix send, opened by its signed-in owner: the shared copy under the app header.',
         responses: { [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend('phone', 'public') },
+        completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
     },
     'pix-receipt-send-pending': {
         route: `/history?tx=${AVENIA_SEND_ID}`,
@@ -4270,6 +4280,7 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/history': { entries: [pixReceiptSend('phone', 'owner', 'PENDING')], hasMore: false },
             [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend('phone', 'owner', 'PENDING'),
         },
+        completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
     },
     'pix-receipt-own-withdrawal-name-hidden': {
         route: `/history?tx=${AVENIA_WITHDRAWAL_ID}`,
@@ -4278,12 +4289,14 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/history': { entries: [pixReceiptOwnWithdrawal('owner')], hasMore: false },
             [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('owner'),
         },
+        completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],
     },
     'pix-receipt-public-own-withdrawal': {
         route: pixReceiptPage(AVENIA_WITHDRAWAL_ID),
         about: "The shared receipt page of a withdrawal to the user's own key: no legal name, From and To read the username.",
         fails: ['GET /users/me'],
         responses: { [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('public') },
+        completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],
     },
     'pix-receipt-public-qr-pay': {
         route: `/receipt/${AVENIA_QR_PAYMENT_ID}?kind=QR_PAY`,
@@ -4292,10 +4305,13 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             [`GET /history/${AVENIA_QR_PAYMENT_ID}`]: {
                 ...aveniaQrEntry('COMPLETED'),
+                createdAt: '2026-11-15T12:00:00.000Z',
+                completedAt: '2026-11-15T12:01:00.000Z',
                 senderAccount: pixReceiptSender('public'),
                 extraData: { ...aveniaQrEntry('COMPLETED').extraData, publicReceipt: true },
             },
         },
+        completeResponses: [`GET /history/${AVENIA_QR_PAYMENT_ID}`],
     },
     'pix-activity-payouts': {
         route: '/history',
