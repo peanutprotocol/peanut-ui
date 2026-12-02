@@ -383,6 +383,8 @@ describe('AdditionalVerificationView', () => {
             expect(screen.getByText('Live photo')).toBeInTheDocument()
             expect(screen.queryByText('Recent proof')).not.toBeInTheDocument()
             expect(screen.queryByText('Valid photo ID')).not.toBeInTheDocument()
+            // nothing to look for, so no warning about stepping away to find a document
+            expect(screen.queryByTestId('kyc-prep-single-session')).not.toBeInTheDocument()
             expect(screen.queryByRole('button', { name: /i have these, start/i })).not.toBeInTheDocument()
             expect(screen.getByRole('button', { name: 'Continue verification' })).toBeEnabled()
         })

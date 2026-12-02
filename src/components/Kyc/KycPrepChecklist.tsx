@@ -19,6 +19,8 @@ type PrepItem = (typeof ITEMS)[number]
  */
 const KycPrepChecklist = ({ items = ITEMS }: { items?: readonly PrepItem[] }) => {
     const t = useTranslations('kyc.prep')
+    // The warning and the timing are about finding documents; a selfie alone needs neither.
+    const needsDocuments = items.some((item) => item !== 'selfie')
 
     return (
         <div className="flex w-full flex-col gap-3 text-left" data-testid="kyc-prep-checklist">
@@ -35,14 +37,16 @@ const KycPrepChecklist = ({ items = ITEMS }: { items?: readonly PrepItem[] }) =>
                     </div>
                 ))}
             </Card>
-            <Callout priority="attention" title={t('singleSession.title')} data-testid="kyc-prep-single-session">
-                {/* The banner's own body step is text-body-m, which reads
+            {needsDocuments && (
+                <Callout priority="attention" title={t('singleSession.title')} data-testid="kyc-prep-single-session">
+                    {/* The banner's own body step is text-body-m, which reads
                     louder than the requirement titles right above it. */}
-                <span className="flex flex-col gap-2 text-body-s">
-                    <span>{t('singleSession.body')}</span>
-                    <span>{t('howLong.hosted')}</span>
-                </span>
-            </Callout>
+                    <span className="flex flex-col gap-2 text-body-s">
+                        <span>{t('singleSession.body')}</span>
+                        <span>{t('howLong.hosted')}</span>
+                    </span>
+                </Callout>
+            )}
         </div>
     )
 }
