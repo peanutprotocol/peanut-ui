@@ -5159,7 +5159,7 @@
             "notOpenBody": "Não estamos abrindo contas em {currency} no momento.",
             "railPausedTitle": "Contas em {currency} pausadas",
             "railPausedBody": "Nosso provedor pausou as contas em {currency} por enquanto, inclusive as que já existem. Elas voltam quando ele reabrir. Dúvidas? Fale com a gente.",
-            "informationRequestPausedBody": "Nosso parceiro de pagamentos pausou os depósitos até você responder ao pedido de informações dele. O dinheiro enviado nesse meio-tempo volta para quem enviou. Os saques continuam funcionando. Fale com o suporte para responder.",
+            "informationRequestPausedBody": "Nosso parceiro de pagamentos devolve os depósitos a quem enviou até você responder ao pedido de informações dele. Os saques funcionam normalmente. Fale com o suporte para responder ao pedido.",
             "residenceMissingBody": "As contas em {currency} dependem de onde você mora. Informe sua residência para verificar.",
             "uncheckedTitle": "Não conseguimos verificar a conta em {currency}",
             "uncheckedBody": "Tente de novo em instantes.",
