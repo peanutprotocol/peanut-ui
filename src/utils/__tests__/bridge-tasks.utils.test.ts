@@ -6,6 +6,8 @@ import {
     headsUpDeadline,
     isCardDocumentTask,
     isInFinalWeek,
+    offersBridgeSelfie,
+    selectBridgeSelfie,
     selectBridgeTasks,
     selectCardDocumentTask,
     selectHomeTasks,
@@ -287,5 +289,40 @@ describe('selectCardDocumentTask — a card application waiting on the user', ()
             'bridge-document:sumsub:proof_of_address',
             'card-document:sumsub:proof_of_address',
         ])
+    })
+})
+
+describe('the selfie Bridge takes in place of a proof of address (TASK-25642)', () => {
+    const poa = action({
+        key: 'sumsub:proof_of_address',
+        kind: 'sumsub',
+        purpose: 'unlock-bridge',
+        levelKey: 'proof_of_address',
+    })
+    const selfie = action({
+        key: 'bridge-hosted',
+        kind: 'bridge-hosted',
+        purpose: 'bridge-hosted-selfie',
+        requirementKey: 'selfie_verification',
+        currency: 'EUR',
+    })
+
+    it('finds the selfie by its purpose, never the hosted catch-all', () => {
+        expect(selectBridgeSelfie([poa, selfie])).toBe(selfie)
+        expect(selectBridgeSelfie([poa, hosted])).toBeUndefined()
+    })
+
+    it('offers it beside a proof-of-address upload due now, and nowhere else', () => {
+        expect(offersBridgeSelfie(poa, [poa, selfie])).toBe(true)
+        expect(offersBridgeSelfie(poa, [poa])).toBe(false)
+        const sof = action({ key: 'sumsub:source_of_funds', kind: 'sumsub', levelKey: 'source_of_funds' })
+        expect(offersBridgeSelfie(sof, [sof, selfie])).toBe(false)
+        expect(offersBridgeSelfie({ ...poa, effectiveDate: '2099-01-01' }, [poa, selfie])).toBe(false)
+        expect(offersBridgeSelfie(undefined, [selfie])).toBe(false)
+    })
+
+    it('leaves the Home tasks as they were: the report names the upload, and the hosted check stands down', () => {
+        const report = naming(poa)
+        expect(selectBridgeTasks([poa, selfie], report)).toEqual([])
     })
 })

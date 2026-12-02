@@ -514,10 +514,12 @@ export const initiateSelfHealResubmission = async (
  * different response shape: that path mints Sumsub tokens, this one returns a
  * URL — hence its own guard). Serves both `bridge-hosted` (Bridge/Persona) and
  * `rain-hosted` (Rain's card-member portal); the key selects the provider.
+ * `nothingOwed`: Bridge has nothing left to ask, so there is no page to open
+ * (409 with `fallback: 'wait'`); the API has already asked Bridge for the result.
  */
 export const startHostedVerification = async (
     key: 'bridge-hosted' | 'rain-hosted' = 'bridge-hosted'
-): Promise<{ url?: string; error?: string }> => {
+): Promise<{ url?: string; error?: string; nothingOwed?: true }> => {
     let status: number | undefined
     try {
         const response = await serverFetch('/users/kyc/start-action', {
@@ -527,6 +529,7 @@ export const startHostedVerification = async (
         })
         status = response.status
         const responseJson = await response.json()
+        if (response.status === 409 && responseJson.fallback === 'wait') return { nothingOwed: true }
         if (!response.ok) {
             if (response.status >= 500)
                 Sentry.captureException(new Error('KYC request failed'), {

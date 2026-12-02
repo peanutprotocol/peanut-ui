@@ -557,3 +557,55 @@ describe('PendingVerificationTasks — a card application waiting on a document'
         expect(container).toBeEmptyDOMElement()
     })
 })
+
+describe('PendingVerificationTasks — the selfie Bridge takes in place of the proof of address (TASK-25642)', () => {
+    const upload: NextAction = {
+        key: 'sumsub:proof_of_address',
+        kind: 'sumsub',
+        purpose: 'unlock-bridge',
+        levelKey: 'proof_of_address',
+    }
+    const selfie: NextAction = {
+        key: 'bridge-hosted',
+        kind: 'bridge-hosted',
+        purpose: 'bridge-hosted-selfie',
+        requirementKey: 'selfie_verification',
+        currency: 'EUR',
+    }
+    const sepaRail: RailCapability = {
+        id: 'bridge.sepa_eu',
+        provider: 'bridge',
+        method: 'SEPA_EU',
+        channel: 'bank',
+        country: 'EU',
+        currency: 'EUR',
+        status: 'requires-info',
+        blockingActions: [upload.key],
+    }
+    beforeEach(() => {
+        mockRails = [sepaRail]
+        mockStoredDismissal = []
+        mockKycFlow = { isLoading: false, error: null, handleSelfHealResubmit: jest.fn() }
+    })
+
+    it('keeps the upload as the task and links the selfie to the hosted screen under it', () => {
+        mockNextActions = [upload, selfie]
+        render(<PendingVerificationTasks placement="home" />)
+
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: en.kyc.selfieInstead })).toHaveAttribute(
+            'href',
+            '/profile/accounts/additional'
+        )
+        // the hosted action is no task of its own beside the upload
+        expect(screen.queryByText(en.home.pendingTasks.verifyTitle)).not.toBeInTheDocument()
+    })
+
+    it('shows no selfie link when Bridge takes only the upload', () => {
+        mockNextActions = [upload]
+        render(<PendingVerificationTasks placement="home" />)
+
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: en.kyc.selfieInstead })).not.toBeInTheDocument()
+    })
+})

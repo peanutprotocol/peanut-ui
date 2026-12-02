@@ -18,6 +18,7 @@ import {
     isBridgeDocumentTask,
     isCardDocumentTask,
     bridgeDocumentTaskEntry,
+    offersBridgeSelfie,
     selectBridgeTasks,
     selectHomeTasks,
 } from '@/utils/bridge-tasks.utils'
@@ -383,11 +384,25 @@ function PendingTasksContent({
                                                     ? tKyc('continueVerification')
                                                     : tKyc('setup.reviewTerms')}
                                         </Button>
-                                        {accountStep && isBridgeDocumentTask(task) && (
-                                            <LinkButton href={accountStep.detailsHref}>
-                                                {accountStep.detailsLabel}
-                                            </LinkButton>
-                                        )}
+                                        {/* gap-7: stacked links keep their 44px hit areas apart */}
+                                        {isBridgeDocumentTask(task) &&
+                                            (accountStep || offersBridgeSelfie(task, nextActions)) && (
+                                                <div className="flex flex-col items-center gap-7">
+                                                    {offersBridgeSelfie(task, nextActions) && (
+                                                        <LinkButton
+                                                            href={ADDITIONAL_VERIFICATION_ROUTE}
+                                                            data-testid="bridge-selfie-instead"
+                                                        >
+                                                            {tKyc('selfieInstead')}
+                                                        </LinkButton>
+                                                    )}
+                                                    {accountStep && (
+                                                        <LinkButton href={accountStep.detailsHref}>
+                                                            {accountStep.detailsLabel}
+                                                        </LinkButton>
+                                                    )}
+                                                </div>
+                                            )}
                                         {startError && (
                                             <Callout
                                                 priority="error"

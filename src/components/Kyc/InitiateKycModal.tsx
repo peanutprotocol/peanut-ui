@@ -7,7 +7,7 @@ import { useKycDegraded } from '@/hooks/useKycDegraded'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import posthog from 'posthog-js'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
-import { IDENTITY_DOCUMENT_MISSING_CODE } from '@/constants/kyc.consts'
+import { ADDITIONAL_VERIFICATION_ROUTE, IDENTITY_DOCUMENT_MISSING_CODE } from '@/constants/kyc.consts'
 import { type IconName } from '@/components/Global/Icons/Icon'
 import { PeanutDoesntStoreAnyPersonalInformation } from '@/components/Kyc/PeanutDoesntStoreAnyPersonalInformation'
 import NavHeader from '@/components/Global/NavHeader'
@@ -22,6 +22,7 @@ import { useRegionRestrictedCta } from '@/components/Kyc/KycRegionRestrictedCont
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import type { NextAction } from '@/types/capabilities'
 import { kycActionCtaKey } from '@/utils/kyc-action-copy.utils'
+import { offersBridgeSelfie } from '@/utils/bridge-tasks.utils'
 import { isBridgeProcessingSlow } from '@/utils/kyc-processing.utils'
 import type { ProviderId } from '@/types/provider.types'
 import Loading from '@/components/Global/Loading'
@@ -57,6 +58,8 @@ interface InitiateKycModalProps {
      *  render localized identity.reasons.* copy; unknown fall back to prose. */
     reasonCode?: string
     nextAction?: NextAction
+    /** The user's next actions: a proof of address Bridge also takes as a selfie on its own page offers that under the upload. */
+    nextActions?: readonly NextAction[]
     pendingSince?: string
     /** extended for the Manteca (BR/AR) flows, whose check asks questions of its own; standard elsewhere */
     prepPath?: 'standard' | 'extended'
@@ -112,6 +115,7 @@ export const InitiateKycModal = ({
     providerMessage,
     reasonCode,
     nextAction,
+    nextActions = [],
     pendingSince,
     prepPath = 'standard',
     taxIdCountry,
@@ -177,6 +181,17 @@ export const InitiateKycModal = ({
     const isCrossRegion = resolvedVariant === 'cross_region'
     const isCountryPayments = resolvedVariant === 'country_payments'
     const router = useRouter()
+    // Bridge also takes a selfie on its own page for this proof of address: offered under the upload.
+    const selfieInstead =
+        isProviderRejection && !error && offersBridgeSelfie(nextAction, nextActions)
+            ? {
+                  label: t('selfieInstead'),
+                  onClick: () => {
+                      if (presentation === 'modal') onClose()
+                      router.push(ADDITIONAL_VERIFICATION_ROUTE)
+                  },
+              }
+            : undefined
     const regionRestrictedCta = useRegionRestrictedCta(onClose)
     const control = useKycControl(
         isKycDegraded ? 'outage' : isProviderRejection ? 'provider-request' : 'initiate-kyc',
@@ -417,6 +432,7 @@ export const InitiateKycModal = ({
                             ctaLoading={isLoading}
                             ctaTestId={cta.testId}
                             onContactSupport={slow ? undefined : onContactSupport}
+                            alternative={selfieInstead}
                         />
                     </PageStack.Center>
                 </PageStack>
@@ -492,6 +508,17 @@ export const InitiateKycModal = ({
                         >
                             {cta.text}
                         </Button>
+                        {selfieInstead && (
+                            <LinkButton
+                                onClick={() => {
+                                    control.track('alternative', 'tap')
+                                    selfieInstead.onClick()
+                                }}
+                                data-testid="document-request-alternative"
+                            >
+                                {selfieInstead.label}
+                            </LinkButton>
+                        )}
                         {footer}
                     </div>
                 </div>
