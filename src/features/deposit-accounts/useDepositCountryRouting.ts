@@ -10,7 +10,9 @@ import { offerPushPrompt } from '@/hooks/useNotifications'
 import { useRouter } from 'next/navigation'
 import { parseAsStringEnum, useQueryStates } from 'nuqs'
 import { trackAddMoney } from '@/features/add-money/analytics'
+import type { ClosedRow } from './hubRows'
 import { DEPOSIT_ACCOUNT_SCREENS, DEPOSIT_CORRIDORS } from './params'
+import { isPausedCorridor, pauseReasonOf } from './pausedCorridor'
 import type { ClaimableCorridor, DepositAccountView, DepositCorridor, UnavailableCorridor } from './types'
 import { useDepositAccountsEnabled } from './useDepositAccountsEnabled'
 import { useOfferedCorridors } from './useOfferedCorridors'
@@ -35,6 +37,7 @@ export function useDepositCountryRouting({
     claimable,
     unavailable,
     isLoading = false,
+    onPaused,
 }: {
     /** the accounts the user holds, by corridor, where the caller has read them */
     accounts?: Record<DepositCorridor, DepositAccountView | undefined>
@@ -44,6 +47,8 @@ export function useDepositCountryRouting({
     unavailable?: Record<DepositCorridor, UnavailableCorridor | undefined>
     /** the two above are still being read, so neither answers yet */
     isLoading?: boolean
+    /** opens the paused corridor's drawer: the pause holds the top-up on its rail too */
+    onPaused?: (closed: ClosedRow) => void
 } = {}) {
     const router = useRouter()
     // the flow's own cursor, written here so a country opens the account
@@ -91,6 +96,13 @@ export function useDepositCountryRouting({
                 unavailable?.[standing.corridor]?.cause === 'not_started' ||
                 prefersStandingAccount(accounts?.[standing.corridor], claimable?.[standing.corridor]))
 
+        // A top-up rides the same rail, so a pause holds it too: the paused
+        // account's drawer says why, and a transfer would be refused (TASK-25643).
+        const pausedStanding = standing && unavailable?.[standing.corridor]
+        if (standing && onPaused && isPausedCorridor(pausedStanding)) {
+            onPaused({ kind: 'paused', corridor: standing.corridor, pauseReason: pauseReasonOf(pausedStanding) })
+            return false
+        }
         // A top-up rides the same rail, so a residence that closes the account
         // closes it too: the account screen explains, the top-up would not.
         if (standing && (standingWorks || !topUp || residenceClosed(standing.corridor))) {

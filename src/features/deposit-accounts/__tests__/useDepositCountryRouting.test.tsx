@@ -307,6 +307,41 @@ describe('useDepositCountryRouting', () => {
         })
     })
 
+    // TASK-25643: our payment partner returns this user's deposits until they answer its request. The
+    // top-up rides the same rail, so the country opens the paused account's drawer, not a transfer to refuse
+    describe('a paused corridor', () => {
+        const pausedEuro = {
+            SEPA_EU: {
+                railId: 'bridge.sepa_eu',
+                method: 'SEPA_EU',
+                reason: 'not-offered',
+                cause: 'paused',
+                pauseReason: 'information-request',
+            },
+        } as unknown as NonNullable<RoutingArgs>['unavailable']
+
+        it('opens the pause for Germany, never the bank transfer on the same rail', () => {
+            mockOfferedCorridors.mockReturnValue(['SEPA_EU'])
+            const onPaused = jest.fn()
+            const updates: UrlUpdateEvent[] = []
+            const { result } = renderRouting((e) => updates.push(e), { unavailable: pausedEuro, onPaused })
+
+            let navigated: boolean | undefined
+            act(() => {
+                navigated = result.current.openCountry(GERMANY as any)
+            })
+
+            expect(onPaused).toHaveBeenCalledWith({
+                kind: 'paused',
+                corridor: 'SEPA_EU',
+                pauseReason: 'information-request',
+            })
+            expect(mockRouterPush).not.toHaveBeenCalled()
+            expect(updates).toEqual([])
+            expect(navigated).toBe(false)
+        })
+    })
+
     it('still offers the waitlist for Colombia when the backend offers no peso account', () => {
         const { result } = renderRouting()
 

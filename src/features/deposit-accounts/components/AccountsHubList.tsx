@@ -141,7 +141,10 @@ export function AccountsHubList({
     // A currency listed to open, with the backend's answer, carries its one
     // status there; an unchecked row knows nothing, so its bank row stays.
     const answeredOpen = new Set(open.filter((row) => !row.unchecked).map((row) => row.corridor))
-    const shownBankRows = otherWaysRows(bankRows, activeCurrencies, answeredOpen).filter(
+    const pausedOpen = new Set(
+        open.filter((row) => isPausedCorridor(accounts?.unavailable?.[row.corridor])).map((row) => row.corridor)
+    )
+    const shownBankRows = otherWaysRows(bankRows, activeCurrencies, answeredOpen, pausedOpen).filter(
         (row) => !row.corridor || matches(row.corridor, tRows(`rows.${row.labelKey}`))
     )
 

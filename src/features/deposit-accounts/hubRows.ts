@@ -346,9 +346,12 @@ export function identityRejectedRow(gate: GateState | undefined): ClosedRow {
 export function otherWaysRows(
     rows: readonly UnlockRow[],
     activeCurrencies: ReadonlySet<string>,
-    answeredOpenCorridors: ReadonlySet<DepositCorridor> = new Set()
+    answeredOpenCorridors: ReadonlySet<DepositCorridor> = new Set(),
+    /** paused corridors: the top-up rides the same rail, so its row goes and the account row says Paused */
+    pausedCorridors: ReadonlySet<DepositCorridor> = new Set()
 ): UnlockRow[] {
     return dedupeHeldBankRows(rows, activeCurrencies)
+        .filter((row) => !row.corridor || !pausedCorridors.has(row.corridor))
         .filter((row) => row.chip === 'active' || !row.corridor || !answeredOpenCorridors.has(row.corridor))
         .sort((a, b) => Number(a.chip === 'notAvailable') - Number(b.chip === 'notAvailable'))
 }

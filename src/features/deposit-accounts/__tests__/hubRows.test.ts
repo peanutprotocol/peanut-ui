@@ -378,6 +378,18 @@ describe('otherWaysRows', () => {
         expect(kept.map(([key]) => key)).not.toContain('mxn')
     })
 
+    // TASK-25643: a usable top-up rides the paused rail too, so the account row's Paused answers for it
+    it('drops the bank row of a paused corridor, usable or not', () => {
+        const answered = new Set<DepositCorridor>(['SEPA_EU', 'ACH_US'])
+        const paused = new Set<DepositCorridor>(['SEPA_EU', 'ACH_US'])
+
+        const kept = otherWaysRows(rows, new Set(), answered, paused).map((row) => row.labelKey)
+
+        expect(kept).not.toContain('sepa')
+        expect(kept).not.toContain('usd')
+        expect(kept).toContain('brl')
+    })
+
     it('keeps the bank row of a corridor the backend gave no answer on: it may be the only fix', () => {
         expect(otherWaysRows(rows, new Set()).map((row) => row.labelKey)).toContain('mxn')
     })
