@@ -180,6 +180,15 @@ const SEND_FIXTURES: Record<string, Fixture> = {
             }),
         }
     ),
+    'information-request-send-unknown-unchecked': sendStep(
+        'The send timed out and the read after it failed too: the app still does not know, so it offers to check again, not to send again.',
+        {
+            responses: { [ANSWERS]: {} },
+            completeResponses: [ANSWERS],
+            // a body the app cannot read fails the read, as a lost connection would
+            sequences: { [DETAIL]: [TEXT_REQUEST, {}] },
+        }
+    ),
     'information-request-items-changed': sendStep(
         'The provider added a question while the user answered: the new one reads "No answer yet" and Send waits.',
         {

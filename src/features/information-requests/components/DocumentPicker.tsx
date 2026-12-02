@@ -42,8 +42,9 @@ export function DocumentPicker({
     const t = useTranslations('informationRequest')
     const format = useFormatter()
     const input = useRef<HTMLInputElement>(null)
+    // a file under 0.1 MB reads 0.1 MB, never 0 MB
     const size = (bytes: number) =>
-        format.number(bytes / (1024 * 1024), { maximumFractionDigits: 1, minimumFractionDigits: 0 })
+        format.number(Math.max(0.1, bytes / (1024 * 1024)), { maximumFractionDigits: 1, minimumFractionDigits: 0 })
 
     return (
         <div className="flex flex-col gap-1">
