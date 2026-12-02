@@ -11,6 +11,7 @@ import {
     type RailOperation,
     type UserCapabilities,
 } from '@/types/capabilities'
+import { readInformationRequests, withInformationRequests } from '@/services/information-requests'
 import { capabilityStateForProfile, deriveGate, type GateScope, type GateState } from '@/utils/capability-gate'
 import type { RailChannel } from '@/types/capabilities'
 import { useCallback, useMemo } from 'react'
@@ -103,7 +104,13 @@ export interface UseCapabilitiesResult {
 export function useCapabilities(): UseCapabilitiesResult {
     const { user, isFetchingUser } = useAuth()
 
-    const capabilities = user?.capabilities ?? EMPTY_CAPABILITIES
+    const rawCapabilities = user?.capabilities ?? EMPTY_CAPABILITIES
+    // A provider's request for more information sits on the accounts it holds, so every status word reads it.
+    const capabilities = useMemo(() => {
+        const requests = readInformationRequests(rawCapabilities)
+        if (!requests.length || !rawCapabilities.features) return rawCapabilities
+        return { ...rawCapabilities, features: withInformationRequests(rawCapabilities.features, requests) }
+    }, [rawCapabilities])
     const { rails, nextActions, restrictions } = capabilities
     // The gate's "identity verified" precondition reads the second read-model
     // directly (NOT useVerification().hasAnyEnabledRail — that's any-rail-enabled
