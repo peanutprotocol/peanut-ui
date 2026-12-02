@@ -3818,7 +3818,7 @@
             "title": "What to expect",
             "description": "Our payment partner needs a few more things before your bank transfers work.",
             "descriptionAdvisory": "Our payment partner needs a few more things to keep your bank transfers working.",
-            "descriptionSelfie": "Our payment partner also accepts a selfie, taken on their page, instead of a proof of address.",
+            "descriptionSelfie": "Our payment partner accepts a selfie on its page in place of the proof of address.",
             "checking": "Checking with our payment partner…",
             "stillPending": "If you finished the check, there is nothing more to do. The status can take a few minutes to update, or 1 to 3 business days if a reviewer looks at it. Starting again creates a new check.",
             "done": {

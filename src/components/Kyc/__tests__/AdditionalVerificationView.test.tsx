@@ -377,7 +377,7 @@ describe('AdditionalVerificationView', () => {
             render(<AdditionalVerificationView />)
             expect(screen.queryByTestId('hosted-task-native-instead')).not.toBeInTheDocument()
             expect(
-                screen.getByText(/also accepts a selfie, taken on their page, instead of a proof of address/i)
+                screen.getByText(/accepts a selfie on its page in place of the proof of address/i)
             ).toBeInTheDocument()
             expect(screen.getByRole('button', { name: /i have these, start/i })).toBeEnabled()
         })
