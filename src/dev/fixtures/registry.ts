@@ -3620,7 +3620,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'home-proof-of-address-or-selfie': {
         route: '/home',
         balance: '120',
-        about: 'Home after onboarding: Bridge asks for a proof of address for EUR and also takes a selfie on its page; the upload card links "Take a selfie instead".',
+        about: 'Home after onboarding: Bridge takes a selfie on its page or a proof of address for EUR; the card reads "We need one more step" with one Continue.',
         responses: {
             'GET /users/me': {
                 capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES,
@@ -3636,12 +3636,12 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'add-money-bank-proof-of-address-or-selfie': {
         route: '/add-money/germany/bank?step=verify',
-        about: 'Add money by EUR bank transfer: the proof-of-address request offers "Take a selfie instead" under the upload.',
+        about: 'Add money by EUR bank transfer when Bridge takes a selfie or a proof of address: "We need one more step", Take a selfie, then Upload proof of address.',
         responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
     },
     'hosted-selfie-prep': {
         route: ADDITIONAL_VERIFICATION_ROUTE,
-        about: 'The hosted check screen opened from "Take a selfie instead": the selfie on the partner page, in place of the proof of address.',
+        about: 'The hosted check screen opened from "Take a selfie": the selfie on the partner page, in place of the proof of address.',
         responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
     },
     profile: { route: '/settings', about: 'Profile menu, verified user, card row present.' },

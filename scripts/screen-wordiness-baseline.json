@@ -38,7 +38,7 @@
         "components/Claim/Link/views/BankFlowManager.view.tsx": 478,
         "components/Claim/Link/views/Confirm.bank-claim.view.tsx": 185,
         "components/Kyc/AdditionalVerificationView.tsx": 332,
-        "components/Kyc/InitiateKycModal.tsx": 235,
+        "components/Kyc/InitiateKycModal.tsx": 243,
         "components/Kyc/KycStatusDrawer.tsx": 267,
         "components/Kyc/KycVerificationInProgressModal.tsx": 210,
         "components/Kyc/modals/KycActionRequiredModal.tsx": 78,

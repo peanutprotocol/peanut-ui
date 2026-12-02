@@ -8,6 +8,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import Carousel from '@/components/Global/Carousel'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
+import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
 import { useAuth } from '@/context/authContext'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useDocumentRequestFlow } from '@/hooks/useDocumentRequestFlow'
@@ -129,10 +130,13 @@ function PendingTasksContent({
     const t = useTranslations('home')
     const tKyc = useTranslations('kyc')
     const tIdentity = useTranslations('identity')
+    const tCommon = useTranslations('common')
     const { nextActions, capabilities } = useCapabilities()
     const locale = useLocale()
     const { user } = useAuth()
     const [localTosTask, setLocalTosTask] = useState<NextAction | null>(null)
+    // The proof of address Bridge also takes as a selfie: Continue opens the step's choice screen.
+    const [choiceTask, setChoiceTask] = useState<NextAction | null>(null)
     const activeTosTask = hostedFlows ? hostedFlows.tosTask : localTosTask
     const setActiveTosTask = hostedFlows ? hostedFlows.setTosTask : setLocalTosTask
     const router = useRouter()
@@ -209,8 +213,17 @@ function PendingTasksContent({
         [nextActions, report]
     )
 
+    const isSelfieChoice = useCallback(
+        (task: NextAction) => isBridgeDocumentTask(task) && offersBridgeSelfie(task, nextActions),
+        [nextActions]
+    )
+
     const handleOpenTask = useCallback(
         (task: NextAction) => {
+            if (isSelfieChoice(task)) {
+                setChoiceTask(task)
+                return
+            }
             if (isCardDocumentTask(task)) {
                 router.push('/card')
                 return
@@ -229,7 +242,7 @@ function PendingTasksContent({
             // one. That is a page's worth of prep, and it owns the handoff.
             router.push(ADDITIONAL_VERIFICATION_ROUTE)
         },
-        [router, documentFlow, taskReason, setActiveTosTask]
+        [router, documentFlow, taskReason, setActiveTosTask, isSelfieChoice]
     )
 
     const closeTos = useCallback(() => setActiveTosTask(null), [setActiveTosTask])
@@ -264,6 +277,8 @@ function PendingTasksContent({
         }
         if (task.kind === 'sumsub') {
             if (isBridgeDocumentTask(task)) {
+                // one more step, not a document: the selfie is the other way to answer it
+                if (isSelfieChoice(task)) return { title: tKyc('selfieChoice.title'), description: '' }
                 if (accountStep) return { title: tKyc('documentRequest.title'), description: accountStep.description }
                 const reason = taskReason(task)
                 const key = reasonCodeKey(reason?.code)
@@ -350,9 +365,11 @@ function PendingTasksContent({
                                         </div>
                                         <div className="w-full">
                                             <div className="text-body-m-semibold">{copy.title}</div>
-                                            <div className="text-body-s text-foreground-secondary">
-                                                {copy.description}
-                                            </div>
+                                            {copy.description && (
+                                                <div className="text-body-s text-foreground-secondary">
+                                                    {copy.description}
+                                                </div>
+                                            )}
                                             {deadline && (
                                                 <div className="mt-1 text-body-xs font-medium">
                                                     {t('pendingTasks.completeBefore', { deadline })}
@@ -369,40 +386,28 @@ function PendingTasksContent({
                                         >
                                             {isCard
                                                 ? t('pendingTasks.cardDocumentCta')
-                                                : isDocument
-                                                  ? isBridgeDocumentTask(task)
-                                                      ? accountStep
-                                                          ? accountStep.cta
-                                                          : tKyc(
-                                                                kycActionCtaKey(
-                                                                    { ...task, key: bridgeDocumentActionKey(task) },
-                                                                    taskReason(task)?.code
-                                                                )
-                                                            )
-                                                      : t('pendingTasks.documentCta')
-                                                  : isHosted
-                                                    ? tKyc('continueVerification')
-                                                    : tKyc('setup.reviewTerms')}
+                                                : isSelfieChoice(task)
+                                                  ? tCommon('continue')
+                                                  : isDocument
+                                                    ? isBridgeDocumentTask(task)
+                                                        ? accountStep
+                                                            ? accountStep.cta
+                                                            : tKyc(
+                                                                  kycActionCtaKey(
+                                                                      { ...task, key: bridgeDocumentActionKey(task) },
+                                                                      taskReason(task)?.code
+                                                                  )
+                                                              )
+                                                        : t('pendingTasks.documentCta')
+                                                    : isHosted
+                                                      ? tKyc('continueVerification')
+                                                      : tKyc('setup.reviewTerms')}
                                         </Button>
-                                        {/* gap-7: stacked links keep their 44px hit areas apart */}
-                                        {isBridgeDocumentTask(task) &&
-                                            (accountStep || offersBridgeSelfie(task, nextActions)) && (
-                                                <div className="flex flex-col items-center gap-7">
-                                                    {offersBridgeSelfie(task, nextActions) && (
-                                                        <LinkButton
-                                                            href={ADDITIONAL_VERIFICATION_ROUTE}
-                                                            data-testid="bridge-selfie-instead"
-                                                        >
-                                                            {tKyc('selfieInstead')}
-                                                        </LinkButton>
-                                                    )}
-                                                    {accountStep && (
-                                                        <LinkButton href={accountStep.detailsHref}>
-                                                            {accountStep.detailsLabel}
-                                                        </LinkButton>
-                                                    )}
-                                                </div>
-                                            )}
+                                        {accountStep && isBridgeDocumentTask(task) && !isSelfieChoice(task) && (
+                                            <LinkButton href={accountStep.detailsHref}>
+                                                {accountStep.detailsLabel}
+                                            </LinkButton>
+                                        )}
                                         {startError && (
                                             <Callout
                                                 priority="error"
@@ -425,6 +430,22 @@ function PendingTasksContent({
             {!hostedFlows && documentFlow.modals}
 
             {!hostedFlows && activeTosTask && <BridgeTosStep visible onComplete={closeTos} onSkip={closeTos} />}
+
+            {choiceTask && (
+                <InitiateKycModal
+                    visible
+                    variant="provider_rejection"
+                    nextAction={{ ...choiceTask, key: bridgeDocumentActionKey(choiceTask) }}
+                    nextActions={nextActions}
+                    reasonCode={taskReason(choiceTask)?.code}
+                    isLoading={documentFlow.isLoading}
+                    onClose={() => setChoiceTask(null)}
+                    onVerify={() => {
+                        setChoiceTask(null)
+                        documentFlow.start(choiceTask, taskReason(choiceTask)?.code)
+                    }}
+                />
+            )}
         </>
     )
 }

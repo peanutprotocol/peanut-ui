@@ -51,7 +51,7 @@ import { BRIDGE_HOSTED_SELFIE_PURPOSE } from '@/constants/kyc.consts'
  *
  * It also hosts the selfie Bridge takes in place of a proof of address
  * (TASK-25642): the upload stays the app's step, and this screen is the other
- * way, opened from the upload's "Take a selfie instead".
+ * way, opened from "Take a selfie" on the step's choice screen.
  */
 const IDENTITY_ROUTE = BANK_ACCOUNT_HREF
 

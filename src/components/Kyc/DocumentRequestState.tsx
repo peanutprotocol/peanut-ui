@@ -24,8 +24,8 @@ interface DocumentRequestStateProps {
     reasonTestId?: string
     error?: string | null
     onContactSupport?: () => void
-    /** Another way to answer the same request, offered under the upload (the selfie Bridge also takes). */
-    alternative?: { label: string; onClick: () => void }
+    /** A second way to answer the same request, under the main button (the upload, when Bridge also takes a selfie). */
+    alternative?: { label: string; onClick: () => void; disabled?: boolean }
 }
 
 /**
@@ -84,6 +84,7 @@ export function DocumentRequestState({
                         track('alternative', 'tap')
                         alternative.onClick()
                     }}
+                    disabled={alternative.disabled}
                     data-testid="document-request-alternative"
                 >
                     {alternative.label}
