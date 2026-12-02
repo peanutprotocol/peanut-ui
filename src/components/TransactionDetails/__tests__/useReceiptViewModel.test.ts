@@ -508,7 +508,7 @@ describe('Pix payout rows (TASK-25651)', () => {
     test("a withdrawal to the user's own key names the sender in To, Show full name off", () => {
         const owner = vmOf(pixPayout({ ownAccount: true, holderName: 'DEMO LEGAL NAME' }), false)
         expect(owner.pixPayoutRows?.to).toBe('demo')
-        // the shared copy arrives without the holder, whatever the precheck said
+        // the shared copy arrives without the holder
         const shared = vmOf(
             withDrawer(
                 {},
@@ -519,7 +519,7 @@ describe('Pix payout rows (TASK-25651)', () => {
                         pixKey: '***.444.777-**',
                         holderName: null,
                         bankName: 'Nubank',
-                        ownAccount: false,
+                        ownAccount: true,
                         endToEndId: E2E,
                     },
                 }
@@ -527,6 +527,17 @@ describe('Pix payout rows (TASK-25651)', () => {
             true
         )
         expect(shared.pixPayoutRows?.to).toBe('demo')
+    })
+
+    test('a withdrawal opened before the lookup verdict was kept names the sender in To', () => {
+        expect(vmOf(pixPayout({ ownAccount: null, holderName: null }), false).pixPayoutRows?.to).toBe('demo')
+    })
+
+    // Chip, ui#4463: a lookup can name no holder; a send to another person's key never names the sender
+    test("a send to another person's key with no holder name has no To row", () => {
+        const vm = vmOf(pixPayout({ ownAccount: false, holderName: null }), true)
+        expect(vm.pixPayoutRows?.to).toBeUndefined()
+        expect(vm.rowVisibilityConfig.to).toBe(false)
     })
 
     test('a QR payment names the merchant in To', () => {

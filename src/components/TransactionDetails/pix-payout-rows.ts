@@ -31,9 +31,10 @@ export interface PixPayoutRows {
  * carries `pixPayout`.
  * - From: the sender (`receiptSenderName`).
  * - To: the holder the key lookup named, or a QR payment's merchant. A payout to the user's own key
- *   names the sender instead (D3): the lookup's legal name never reaches a shared link. A shared
- *   copy of one arrives without the holder, and so does a withdrawal opened before the holder was
- *   kept; both paid the user's own key.
+ *   names the sender instead (D3): the lookup's legal name never reaches a shared link. A
+ *   withdrawal opened before the lookup's verdict was kept (`ownAccount` null) paid the user's own
+ *   key too. A payout to another person's key whose holder the lookup did not name has no To row:
+ *   the key row names it.
  * - Bank: the payee's bank. The Pix key itself is the account row (`receiptAccountIdentifier`).
  */
 export function pixPayoutRows(
@@ -44,7 +45,7 @@ export function pixPayoutRows(
     if (!payout) return null
     const from = receiptSenderName(transaction, owner)
     const holder = payout.holderName ? normalizeMerchantName(payout.holderName) : undefined
-    const paidOwnKey = payout.ownAccount === true || (payout.pixKey !== null && !holder)
+    const paidOwnKey = payout.ownAccount === true || (payout.ownAccount === null && payout.pixKey !== null && !holder)
     return {
         from,
         to: paidOwnKey ? from : holder,
