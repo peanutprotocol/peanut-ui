@@ -16,12 +16,15 @@ export function decimalCommaLocale(symbol: string): string | undefined {
     return DECIMAL_COMMA_LOCALE[symbol]
 }
 
-/** Raw decimal text ("15000.5") as a decimal-comma field shows it ("15.000,5"). */
-export function toDecimalCommaText(raw: string): string {
+/** The decimal mark a decimal-comma field shows: its own comma, or the dot the user typed as one. */
+export type DecimalMark = ',' | '.'
+
+/** Raw decimal text ("15000.5") as a decimal-comma field shows it ("15.000,5"), with the user's decimal mark. */
+export function toDecimalCommaText(raw: string, mark: DecimalMark = ','): string {
     if (raw === '') return ''
     const [whole, fraction] = raw.split('.')
     const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-    return fraction === undefined ? grouped : `${grouped},${fraction}`
+    return fraction === undefined ? grouped : `${grouped}${mark}${fraction}`
 }
 
 /**
@@ -41,6 +44,28 @@ export function pastedDot(before: string, after: string): boolean {
         end++
     const inserted = after.slice(start, after.length - end)
     return inserted.length >= 2 && inserted.includes('.')
+}
+
+/**
+ * One edit of a decimal-comma field, read as its user writes it. A dot typed on a keypad with no comma key stays
+ * the decimal mark while two digits or fewer follow it, so "10.50" typed key by key is 10.50; a third digit makes
+ * it the group dot of "15.000" (Chip on ui#4453: the dot used to vanish, and 10.50 became 1,050). A comma, or a
+ * paste, reads as `fromDecimalCommaText`. Returns the decimal-point text and the mark the field shows.
+ */
+export function readDecimalCommaEdit(
+    before: string,
+    after: string,
+    mark: DecimalMark
+): { text: string; mark: DecimalMark } {
+    const pasted = pastedDot(before, after)
+    if (pasted || after.includes(',')) return { text: fromDecimalCommaText(after, pasted), mark: ',' }
+    const typedDot = after === `${before}.`
+    // a second decimal dot changes nothing
+    if (typedDot && mark === '.') return readDecimalCommaEdit(before, before, mark)
+    const lastDot = after.lastIndexOf('.')
+    if ((typedDot || mark === '.') && lastDot !== -1 && /^\d{0,2}$/.test(after.slice(lastDot + 1)))
+        return { text: `${after.slice(0, lastDot).replace(/\./g, '')}.${after.slice(lastDot + 1)}`, mark: '.' }
+    return { text: after.replace(/\./g, ''), mark: ',' }
 }
 
 /**

@@ -10,7 +10,7 @@ import { Slider } from '../Slider'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { useTranslations } from 'next-intl'
 import { finiteAmountText } from '@/utils/amount-param'
-import { decimalCommaLocale, fromDecimalCommaText, pastedDot, toDecimalCommaText } from '@/utils/amount-notation'
+import { decimalCommaLocale, readDecimalCommaEdit, toDecimalCommaText, type DecimalMark } from '@/utils/amount-notation'
 
 // State is raw decimal text (finiteAmountText). Localized labels never enter arithmetic.
 
@@ -104,6 +104,8 @@ const AmountInput = ({
 
     // Store display value for input field (what user sees when typing)
     const [displayValue, setDisplayValue] = useState<string>(finiteAmountText(initialAmount))
+    // the decimal mark a decimal-comma field shows: a dot the user typed stays a dot (readDecimalCommaEdit)
+    const [decimalMark, setDecimalMark] = useState<DecimalMark>(',')
     const [exactAmount, setExactAmount] = useState(finiteAmountText(initialAmount))
     // Anchor intent in the denomination last edited by the payer. A toggle is
     // presentation, not a new source amount: repeating rates cannot be stored
@@ -140,6 +142,7 @@ const AmountInput = ({
         if (initialAmount && initialAmount !== displayValue && !isEditingRef.current) {
             const rawAmount = finiteAmountText(initialAmount)
             setDisplayValue(rawAmount)
+            setDecimalMark(',')
             setExactAmount(rawAmount)
             setExactSymbol(displaySymbol)
         }
@@ -215,7 +218,9 @@ const AmountInput = ({
 
     // Local fiat shows and reads the local way ("ARS 15.000,50"); state stays raw decimal text
     const commaLocale = decimalCommaLocale(displaySymbol)
-    const fieldText = commaLocale ? toDecimalCommaText(shownValue) : shownValue
+    const fieldText = commaLocale
+        ? toDecimalCommaText(shownValue, displaySymbol === exactSymbol ? decimalMark : ',')
+        : shownValue
 
     const alternativeDisplayValue = useMemo(() => {
         if (rawAlternativeAmount === null) return '—'
@@ -304,6 +309,7 @@ const AmountInput = ({
                 if (formattedAmount && finiteAmountText(formattedAmount)) {
                     suggestionArmedRef.current = false
                     setDisplayValue(formattedAmount)
+                    setDecimalMark(',')
                     setExactAmount(formattedAmount)
                     setExactSymbol(displaySymbol)
                 }
@@ -337,6 +343,7 @@ const AmountInput = ({
             suggestionArmedRef.current = false
             lastSuggestionRef.current = formattedAmount
             setDisplayValue(formattedAmount)
+            setDecimalMark(',')
             setExactAmount(formattedAmount)
             setExactSymbol(displaySymbol)
         }
@@ -371,6 +378,7 @@ const AmountInput = ({
         isEditingRef.current = true
         suggestionArmedRef.current = false
         setDisplayValue(fillValue)
+        setDecimalMark(',')
         setExactAmount(fillValue)
         setExactSymbol(displaySymbol)
         // Reported separately from setPrimaryAmount, which cannot tell a filled
@@ -444,13 +452,15 @@ const AmountInput = ({
                                     // or Enter go on with it while the field says the paste was refused
                                     isEditingRef.current = true
                                     setDisplayValue('')
+                                    setDecimalMark(',')
                                     setExactAmount('')
                                     setExactSymbol(displaySymbol)
                                     return
                                 }
-                                let value = commaLocale
-                                    ? fromDecimalCommaText(e.target.value, pastedDot(fieldText, e.target.value))
-                                    : e.target.value
+                                const local = commaLocale
+                                    ? readDecimalCommaEdit(fieldText, e.target.value, decimalMark)
+                                    : null
+                                let value = local ? local.text : e.target.value
                                 // a digit typed after a point the field already shows is not
                                 // ambiguous: "1.23" then "4" is 1.234 to someone who sees the point
                                 const typedAfterPoint =
@@ -473,6 +483,7 @@ const AmountInput = ({
                                 // a payer who emptied the field takes the next suggestion
                                 suggestionArmedRef.current = value === ''
                                 setDisplayValue(value)
+                                setDecimalMark(local?.mark ?? ',')
                                 setExactAmount(value === '.' ? '' : value)
                                 setExactSymbol(displaySymbol)
                             }}
@@ -571,6 +582,7 @@ const AmountInput = ({
                         // If no meaningful value entered, just switch symbol and keep empty
                         if (!hasValue) {
                             setDisplayValue('')
+                            setDecimalMark(',')
                             setExactAmount('')
                             setExactSymbol(alternativeDisplaySymbol)
                             setDisplaySymbol(alternativeDisplaySymbol)
@@ -578,6 +590,7 @@ const AmountInput = ({
                         }
                         if (rawAlternativeAmount === null) return
                         setDisplayValue(rawAlternativeAmount ?? '')
+                        setDecimalMark(',')
                         setDisplaySymbol(alternativeDisplaySymbol)
                     }}
                 >

@@ -86,6 +86,48 @@ describe.each(['ARS', 'R$', 'COP'])('a %s amount reads the local way', (symbol) 
     })
 })
 
+// Chip on ui#4453 (BLOCKING): on a keypad with no comma key, "10.50" typed key by key lost its dot and became 1,050
+describe.each(['ARS', 'R$', 'COP'])('a %s amount typed with a dot keypad', (symbol) => {
+    it.each([
+        ['10.', '10.', '10.'],
+        ['10.5', '10.5', '10.5'],
+        ['10.50', '10.50', '10.50'],
+        ['1.000', '1.000', '1000'],
+        ['1.000,50', '1.000,50', '1000.50'],
+        ['15.000', '15.000', '15000'],
+    ])('typed %j shows %j and sends %j', (keys, shown, sent) => {
+        const { field, primary, type } = setup(symbol)
+        type(keys)
+        expect(field.value).toBe(shown)
+        expect(primary).toHaveBeenLastCalledWith(sent)
+    })
+
+    it.each([
+        ['10.', '10,', '10.'],
+        ['10.5', '10,5', '10.5'],
+        ['10.50', '10,50', '10.50'],
+        ['1.000', '1.000', '1000'],
+        ['1.000,50', '1.000,50', '1000.50'],
+        ['15.000', '15.000', '15000'],
+    ])('pasted %j shows %j and sends %j', (text, shown, sent) => {
+        const { field, primary } = setup(symbol)
+        fireEvent.change(field, { target: { value: text } })
+        expect(field.value).toBe(shown)
+        expect(primary).toHaveBeenLastCalledWith(sent)
+    })
+
+    it('a second typed dot changes nothing, and deleting back keeps the decimal', () => {
+        const { field, primary, type } = setup(symbol)
+        type('10.5.')
+        expect(field.value).toBe('10.5')
+        expect(primary).toHaveBeenLastCalledWith('10.5')
+        fireEvent.change(field, { target: { value: '10.' } })
+        expect(primary).toHaveBeenLastCalledWith('10.')
+        type('7')
+        expect(primary).toHaveBeenLastCalledWith('10.7')
+    })
+})
+
 it('a decimal-point currency keeps the decimal point', () => {
     const { field, primary, type } = setup('MXN')
     type('15.5')
