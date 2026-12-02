@@ -20,6 +20,11 @@ describe('Android release shrinker rules', () => {
         )
     })
 
+    it('keeps the AppsFlyer SDK and the install referrer it reads', () => {
+        expect(rules).toMatch(/-keep\s+public\s+class\s+com\.android\.installreferrer\.\*\*\s+\{\s*\*;\s*\}/)
+        expect(rules).toMatch(/-keep\s+class\s+com\.appsflyer\.\*\*\s+\{\s*\*;\s*\}/)
+    })
+
     it('keeps resources loaded by name or through generated registries', () => {
         expect(resourceKeep).toMatch(/tools:keep="[^"]*@raw\/mea_config/)
         expect(resourceKeep).toMatch(/tools:keep="[^"]*@drawable\/ic_stat_onesignal_default/)

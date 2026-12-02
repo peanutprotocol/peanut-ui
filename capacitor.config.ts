@@ -38,6 +38,33 @@ const config: CapacitorConfig = {
         // WEBVIEW_DEBUG=true re-enables chrome://inspect on a release build for on-device profiling
         webContentsDebuggingEnabled: process.env.WEBVIEW_DEBUG === 'true' || process.env.NODE_ENV !== 'production',
     },
+    ios: {
+        // Every plugin but AppsFlyer, which is Android only for now (no ATT prompt, no App Store
+        // privacy label change). A new iOS plugin must be added here or `cap sync ios` drops it.
+        includePlugins: [
+            '@capacitor/app',
+            '@capacitor/app-launcher',
+            '@capacitor/browser',
+            '@capacitor/camera',
+            '@capacitor/clipboard',
+            '@capacitor/device',
+            '@capacitor/filesystem',
+            '@capacitor/haptics',
+            '@capacitor/keyboard',
+            '@capacitor/preferences',
+            '@capacitor/share',
+            '@capacitor/splash-screen',
+            '@capacitor/status-bar',
+            '@capgo/capacitor-crisp',
+            '@capgo/capacitor-in-app-review',
+            '@capgo/capacitor-native-biometric',
+            '@capgo/capacitor-passkey',
+            '@capgo/capacitor-updater',
+            '@onesignal/capacitor-plugin',
+            '@sumsub/cordova-idensic-mobile-sdk-plugin',
+            'capacitor-native-settings',
+        ],
+    },
     plugins: {
         // The app paints a light status-bar safe zone even when the device uses
         // dark mode. Configure the native plugin before the web bundle starts so

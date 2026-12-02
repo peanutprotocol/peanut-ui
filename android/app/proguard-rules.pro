@@ -13,3 +13,9 @@
     public <init>();
     public static boolean handleGooglePayActivityResult(int, int, android.content.Intent, android.app.Activity);
 }
+
+# AppsFlyer (appsflyer-capacitor-plugin) ships no consumer rules; its SDK reads
+# the Play install referrer and its own classes by reflection.
+-keep public class com.android.installreferrer.** { *; }
+-keep class com.appsflyer.** { *; }
+-keep class kotlin.jvm.internal.** { *; }

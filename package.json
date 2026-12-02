@@ -64,6 +64,7 @@
         "test:seo:rendered": "playwright test --config=playwright.seo.config.ts"
     },
     "dependencies": {
+        "@appsflyer-sdk/js-core-plugin": "7.1.0",
         "@capacitor/android": "8.2.0",
         "@capacitor/app": "^8.1.0",
         "@capacitor/app-launcher": "8.0.1",
@@ -108,6 +109,7 @@
         "@zerodev/permissions": "5.5.0",
         "@zerodev/sdk": "5.5.7",
         "@zerodev/webauthn-key": "^5.5.0",
+        "appsflyer-capacitor-plugin": "7.0.4",
         "canvas-confetti": "^1.9.3",
         "capacitor-native-settings": "8.2.0",
         "circle-flags": "^2.8.2",

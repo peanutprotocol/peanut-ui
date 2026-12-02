@@ -115,6 +115,7 @@ export const NATIVE_DEPENDENCIES = [
     '@capgo/capacitor-updater',
     '@onesignal/capacitor-plugin',
     '@sumsub/cordova-idensic-mobile-sdk-plugin',
+    'appsflyer-capacitor-plugin',
     'capacitor-native-settings',
 ]
 
@@ -126,6 +127,8 @@ export const NATIVE_DEPENDENCIES = [
 const PLATFORM_NATIVE_DEPENDENCIES = new Map([
     ['@capacitor/android', 'android'],
     ['@capacitor/ios', 'ios'],
+    // capacitor.config.ts leaves it out of ios.includePlugins.
+    ['appsflyer-capacitor-plugin', 'android'],
 ])
 
 // Backstop for anything not yet in the list above. Deliberately not a scope allowlist:
