@@ -5,7 +5,7 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import type { ClosedRow } from '@/features/deposit-accounts/hubRows'
-import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
+import { isPausedCorridor, pauseReasonOf } from '@/features/deposit-accounts/pausedCorridor'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
 import { useCapNudge } from '@/features/limits/useCapNudge'
@@ -205,7 +205,11 @@ function VerificationDrawers() {
                 if (isPausedCorridor(deposit.unavailable?.[corridor]))
                     return (
                         <ClosedRowDrawer
-                            closed={{ kind: 'paused', corridor }}
+                            closed={{
+                                kind: 'paused',
+                                corridor,
+                                pauseReason: pauseReasonOf(deposit.unavailable?.[corridor]),
+                            }}
                             onClose={close}
                             onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
                         />
@@ -269,7 +273,11 @@ function VerificationDrawers() {
                             else if (link === 'step') step(row.currency)
                             else if (link === 'paused') {
                                 close()
-                                setClosedRow({ kind: 'paused', corridor: row.corridor })
+                                setClosedRow({
+                                    kind: 'paused',
+                                    corridor: row.corridor,
+                                    pauseReason: pauseReasonOf(deposit.unavailable?.[row.corridor]),
+                                })
                             } else
                                 support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}

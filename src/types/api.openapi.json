@@ -5169,6 +5169,12 @@
 													"rejected"
 												],
 												"type": "string"
+											},
+											{
+												"enum": [
+													"deposits_restricted"
+												],
+												"type": "string"
 											}
 										]
 									},
@@ -34855,6 +34861,12 @@
 														"type": "string"
 													},
 													"method": {
+														"type": "string"
+													},
+													"pauseReason": {
+														"enum": [
+															"information-request"
+														],
 														"type": "string"
 													},
 													"pendingSince": {
