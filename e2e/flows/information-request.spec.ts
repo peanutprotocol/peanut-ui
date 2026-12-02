@@ -22,7 +22,7 @@ test('the drawer of an open request shows the deadline and opens the questions',
     const drawer = page.getByTestId('verification-account-drawer')
     await expect(drawer).toContainText('Action needed', { timeout: 60_000 })
     await expect(page.getByTestId('information-request-deadline')).toHaveText(
-        'Answer by January 4, 2027. After that date, the request closes.'
+        "Answer by January 4, 2027. Without your answer, our provider can't open this account."
     )
     await drawer.getByRole('button', { name: 'Continue' }).click()
     await expect(page).toHaveURL(/\/settings\/verification\/request\?request=fixture-information-request/)

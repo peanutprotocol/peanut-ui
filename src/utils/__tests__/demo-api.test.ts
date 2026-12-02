@@ -86,6 +86,24 @@ describe('demoRespond — routing', () => {
         expect(await res.json()).toEqual({ version: 1, ranking: [], verdicts: {}, nextAsk: null })
     })
 
+    // the information request flow reads and sends these; unmapped, strict mode fails its fixtures (TASK-25645)
+    it('answers the information request routes in strict capture mode', async () => {
+        const read = await demoRespond(
+            '/users/information-requests/req-1',
+            { method: 'GET' },
+            { offline: true, strict: true }
+        )
+        expect(read.status).toBe(200)
+        expect(await read.json()).toMatchObject({ id: 'req-1', state: 'in_review', items: [] })
+        const sent = await demoRespond(
+            '/users/information-requests/req-1/answers',
+            { method: 'POST', body: new FormData() },
+            { offline: true, strict: true }
+        )
+        expect(sent.status).toBe(200)
+        expect(await sent.json()).toEqual({ status: 'accepted' })
+    })
+
     it('answers the kill-switch read with an empty map in strict capture mode', async () => {
         // the app reads it on start; unmapped, strict mode fails every screen
         const res = await demoRespond('/config/kill-switches', { method: 'GET' }, { offline: true, strict: true })

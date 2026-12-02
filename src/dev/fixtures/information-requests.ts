@@ -13,15 +13,10 @@ import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 import type { Fixture } from './types'
 import { responses, type State } from './verification'
 
-/**
- * The wait the API reports with the time it began (api#2352), which places the Activity rows: two hours ago
- * sits under the newest demo payment. The request itself carries no time.
- */
-const IN_REVIEW: FeatureReportEntry = {
-    state: 'setting_up',
-    inReview: true,
-    since: new Date(Date.now() - 2 * 60 * 60_000).toISOString(),
-}
+/** The users these requests reach have waited weeks on the review; the request's own time places the rows. */
+const IN_REVIEW: FeatureReportEntry = { state: 'setting_up', inReview: true, since: '2026-10-20T00:00:00.000Z' }
+/** two hours ago: the Activity rows sit under the newest demo payment */
+const OPENED = new Date(Date.now() - 2 * 60 * 60_000).toISOString()
 const WAITING: State = { residence: 'DE', bank: { USD: IN_REVIEW, EUR: IN_REVIEW } }
 
 const REQUEST_ID = 'fixture-information-request'
@@ -37,6 +32,7 @@ const summary = (
     deadline: DEADLINE,
     onExpiry,
     itemCount: 3,
+    since: OPENED,
 })
 
 /** Three made-up items: two typed answers and one document. */
@@ -129,6 +125,118 @@ const accountDrawer = (about: string, request: InformationRequestSummary): Fixtu
     capture: { expectSelector: '[data-testid="verification-account-drawer"]' },
 })
 
+/** A request of two typed answers, so a fixture can open on the send step with the answers in the session draft. */
+const TEXT_REQUEST: InformationRequest = { ...REQUEST, itemCount: 2, items: REQUEST.items.slice(0, 2) }
+/** The fixture user's draft of both answers: the flow keeps typed answers in session storage, never in the URL. */
+const DRAFT = {
+    [`peanut:informationRequestDraft:demo-user:${REQUEST_ID}`]: JSON.stringify({
+        texts: { 'fixture-item-funds': 'My salary as a nurse.', 'fixture-item-work': 'Nurse at a public hospital.' },
+        updatedAt: Date.now(),
+    }),
+}
+
+/** The send step with both answers typed; `extra` says how the send ends. */
+const sendStep = (about: string, extra: Partial<Fixture>): Fixture => ({
+    route: `${informationRequestHref(REQUEST_ID)}&step=send`,
+    about,
+    sessionStorage: DRAFT,
+    ...extra,
+    responses: { ...withRequest(summary('open'), ACTIVATED), [DETAIL]: TEXT_REQUEST, ...extra.responses },
+    completeResponses: ['GET /users/kyc/details', DETAIL, ...(extra.completeResponses ?? [])],
+    capture: { expectSelector: '[data-testid="information-request-send-step"]' },
+})
+
+/** The request read again after the send: what the API recorded. */
+const readAgain = (after: InformationRequest) => ({ [DETAIL]: [TEXT_REQUEST, after] })
+
+const SEND_FIXTURES: Record<string, Fixture> = {
+    'information-request-send-failed': sendStep(
+        'The provider was unavailable: nothing arrived, so the send step offers Try again.',
+        { rejects: { [ANSWERS]: { status: 502, body: { code: 'provider_unavailable' } } } }
+    ),
+    'information-request-send-refused': sendStep(
+        'The provider refused the answers: the send step offers Contact support.',
+        { rejects: { [ANSWERS]: { status: 422, body: { code: 'refused_by_provider' } } } }
+    ),
+    'information-request-send-unknown-arrived': sendStep(
+        'The send timed out; the app read the request again, the answers had arrived, and it shows Answers sent.',
+        {
+            responses: { [ANSWERS]: {} },
+            completeResponses: [ANSWERS],
+            sequences: readAgain({
+                ...TEXT_REQUEST,
+                submission: { status: 'unconfirmed', at: '2026-12-02T10:00:00.000Z' },
+            }),
+        }
+    ),
+    'information-request-send-unknown-missing': sendStep(
+        'The send timed out; the app read the request again, nothing had arrived, and only then it offers Try again.',
+        {
+            responses: { [ANSWERS]: {} },
+            completeResponses: [ANSWERS],
+            sequences: readAgain({
+                ...TEXT_REQUEST,
+                submission: { status: 'rejected', reason: 'not_received', at: '2026-12-02T10:00:00.000Z' },
+            }),
+        }
+    ),
+    'information-request-items-changed': sendStep(
+        'The provider added a question while the user answered: the new one reads "No answer yet" and Send waits.',
+        {
+            rejects: { [ANSWERS]: { status: 409, body: { code: 'items_changed' } } },
+            sequences: readAgain({
+                ...TEXT_REQUEST,
+                version: 'fixture-version-2',
+                itemCount: 3,
+                items: [...TEXT_REQUEST.items, REQUEST.items[2]],
+            }),
+        }
+    ),
+    'information-request-image-too-small': {
+        route: informationRequestHref(REQUEST_ID),
+        about: 'The API refused a photo under 200×200 px: the flow opens its question again with the reason under the picker.',
+        responses: { ...withRequest(summary('open'), ACTIVATED), [DETAIL]: REQUEST },
+        rejects: {
+            [ANSWERS]: {
+                status: 400,
+                body: { code: 'invalid_answer', itemId: 'fixture-item-address', problem: 'image_too_small' },
+            },
+        },
+        completeResponses: ['GET /users/kyc/details', DETAIL],
+        capture: { expectSelector: '[data-testid="information-request-item-1"]' },
+    },
+}
+
+/** The flow opened on a request with nothing to answer here. */
+const STATUS_FIXTURES: Record<string, Fixture> = {
+    'information-request-closed': {
+        route: informationRequestHref(REQUEST_ID),
+        about: 'The API no longer serves the request (404): "This request has closed."',
+        responses: withRequest(summary('open'), ACTIVATED),
+        rejects: { [DETAIL]: { status: 404, body: { code: 'not_found' } } },
+        completeResponses: ['GET /users/kyc/details'],
+        capture: { expectSelector: '[data-testid="information-request-status-closed"]' },
+    },
+    'information-request-not-ready': {
+        route: informationRequestHref(REQUEST_ID),
+        about: 'A link to a request whose words still wait for approval: the drawer sentence and "We\u2019ll notify you."',
+        responses: {
+            ...withRequest(summary('preparing'), ACTIVATED),
+            [DETAIL]: { ...REQUEST, ...summary('preparing'), items: [] },
+        },
+        completeResponses: ['GET /users/kyc/details', DETAIL],
+        capture: { expectSelector: '[data-testid="information-request-status-preparing"]' },
+    },
+    'information-request-read-failed': {
+        route: informationRequestHref(REQUEST_ID),
+        about: 'The read of the questions failed: the error and Try again.',
+        responses: withRequest(summary('open'), ACTIVATED),
+        fails: [DETAIL],
+        completeResponses: ['GET /users/kyc/details'],
+        capture: { expectSelector: '[data-testid="information-request-status-read_failed"]' },
+    },
+}
+
 export const INFORMATION_REQUEST_FIXTURES: Record<string, Fixture> = {
     'information-request-home-preparing': home(
         'A request arrived and its words wait for approval: the USD and EUR Activity rows read Under review.',
@@ -162,7 +270,7 @@ export const INFORMATION_REQUEST_FIXTURES: Record<string, Fixture> = {
         summary('preparing')
     ),
     'information-request-account-open': accountDrawer(
-        'The USD drawer of an approved request: the deadline, and that the request closes after it.',
+        'The USD drawer of an approved request: the deadline, and that our provider cannot open the account without an answer.',
         summary('open')
     ),
     'information-request-account-open-pause': accountDrawer(
@@ -187,4 +295,6 @@ export const INFORMATION_REQUEST_FIXTURES: Record<string, Fixture> = {
         completeResponses: ['GET /users/kyc/details', DETAIL, ANSWERS],
         capture: { expectSelector: '[data-testid="information-request-item-1"]' },
     },
+    ...SEND_FIXTURES,
+    ...STATUS_FIXTURES,
 }
