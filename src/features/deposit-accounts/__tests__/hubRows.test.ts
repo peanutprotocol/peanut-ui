@@ -259,6 +259,19 @@ describe('closedOpenRow', () => {
             corridor: 'FASTER_PAYMENTS_GB',
         })
     })
+
+    // TASK-25643: a pause that is this user's alone carries its reason to the drawer; an ops pause has none
+    it('passes on why a paused corridor is paused', () => {
+        const paused: UnavailableCorridor = { ...notOffered('FASTER_PAYMENTS_GB'), cause: 'paused' }
+        const row = rowOf([], READY)
+        expect(
+            closedOpenRow(row, { unavailable: { ...paused, pauseReason: 'information-request' }, hasResidence: true })
+        ).toStrictEqual({ kind: 'paused', corridor: 'FASTER_PAYMENTS_GB', pauseReason: 'information-request' })
+        expect(closedOpenRow(row, { unavailable: paused, hasResidence: true })).toEqual({
+            kind: 'paused',
+            corridor: 'FASTER_PAYMENTS_GB',
+        })
+    })
 })
 
 // C11 / C12: `not-offered` covered four facts, and every one of them read as
@@ -363,6 +376,18 @@ describe('otherWaysRows', () => {
         )
         // the MXN rail is not usable yet, and the account row says where it stands
         expect(kept.map(([key]) => key)).not.toContain('mxn')
+    })
+
+    // TASK-25643: a usable top-up rides the paused rail too, so the account row's Paused answers for it
+    it('drops the bank row of a paused corridor, usable or not', () => {
+        const answered = new Set<DepositCorridor>(['SEPA_EU', 'ACH_US'])
+        const paused = new Set<DepositCorridor>(['SEPA_EU', 'ACH_US'])
+
+        const kept = otherWaysRows(rows, new Set(), answered, paused).map((row) => row.labelKey)
+
+        expect(kept).not.toContain('sepa')
+        expect(kept).not.toContain('usd')
+        expect(kept).toContain('brl')
     })
 
     it('keeps the bank row of a corridor the backend gave no answer on: it may be the only fix', () => {

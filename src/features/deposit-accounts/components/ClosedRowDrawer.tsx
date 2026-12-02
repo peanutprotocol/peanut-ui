@@ -209,6 +209,20 @@ export function ClosedRowDrawer({
                 }
             case 'paused': {
                 const currency = DEPOSIT_RAILS[row.corridor].currency
+                // our payment partner's request holds only this user's deposits; support takes the answer
+                if (row.pauseReason === 'information-request')
+                    return {
+                        title: t('list.railPausedTitle', { currency }),
+                        body: t('list.informationRequestPausedBody'),
+                        cta: {
+                            label: tCommon('contactSupport'),
+                            // English on purpose: it is for the support agent, not the user
+                            act: () =>
+                                openSupportWithMessage(
+                                    `Deposits paused, information request to answer: ${row.corridor}`
+                                ),
+                        },
+                    }
                 return {
                     title: t('list.railPausedTitle', { currency }),
                     body: t('list.railPausedBody', { currency }),
