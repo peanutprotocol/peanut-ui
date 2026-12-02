@@ -25,7 +25,7 @@ function isAppHelpNode(value: unknown, depth = 0): value is AppHelpNode {
     if (typeof value === 'string') return true
     if (!value || typeof value !== 'object' || Array.isArray(value)) return false
     const node = value as Record<string, unknown>
-    if (typeof node.t !== 'string') return false
+    if (typeof node.t !== 'string' || node.t.length === 0 || node.t in Object.prototype) return false
     if (node.p !== undefined && !isAppHelpNodeProps(node.p)) return false
     if (node.c !== undefined && (!Array.isArray(node.c) || !node.c.every((child) => isAppHelpNode(child, depth + 1)))) {
         return false

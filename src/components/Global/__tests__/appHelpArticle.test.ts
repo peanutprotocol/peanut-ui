@@ -41,6 +41,16 @@ describe('loadAppHelpArticle runtime node validation', () => {
         await expect(loadAppHelpArticle('passkeys', 'en')).rejects.toThrow('App help article unavailable')
     })
 
+    it('rejects prototype-resolving tags like __proto__ or toString so the drawer falls back to the public page', async () => {
+        global.fetch = jest
+            .fn()
+            .mockResolvedValueOnce(jsonResponse({ title: 'Terms', body: [{ t: '__proto__', c: ['text'] }] }))
+            .mockResolvedValueOnce(jsonResponse({ title: 'Terms', body: [{ t: 'toString', c: ['text'] }] }))
+
+        await expect(loadAppHelpArticle('terms', 'en')).rejects.toThrow('App help article unavailable')
+        await expect(loadAppHelpArticle('terms', 'en')).rejects.toThrow('App help article unavailable')
+    })
+
     it('accepts a valid nested article and caches it', async () => {
         const valid = {
             title: 'Privacy',
