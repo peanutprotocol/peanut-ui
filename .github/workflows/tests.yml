@@ -367,6 +367,7 @@ jobs:
                   NEXT_PUBLIC_ZERO_DEV_BUNDLER_URL=https://bundler.ci-placeholder.invalid
                   NEXT_PUBLIC_ZERO_DEV_PAYMASTER_URL=https://paymaster.ci-placeholder.invalid
                   NEXT_PUBLIC_ONESIGNAL_APP_ID=00000000-0000-4000-8000-000000000000
+                  NEXT_PUBLIC_APPSFLYER_DEV_KEY=ci0placeholder0appsflyer0key
                   ENVEOF
 
             - name: Build the static export
