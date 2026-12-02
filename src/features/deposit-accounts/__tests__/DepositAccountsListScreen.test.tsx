@@ -1248,6 +1248,24 @@ describe('the other ways in', () => {
         expect(mockPush).toHaveBeenCalledWith(withReturnTo('/add-money/pix', HUB_RETURN))
     })
 
+    // TASK-25643 (Chip, ui#4459): the bank transfer rides the paused euro rail, and the API refuses it.
+    // With claims off there is no EUR account row, so the paused set comes from the API's answer.
+    it.each([
+        ['claims on', true],
+        ['claims off', false],
+    ])('drops the bank row of a paused corridor, %s', (_case, claimsOn) => {
+        depositAccountsEnabled = claimsOn
+        mockBankInput = { ...mockBankInput, bankChips: { ...UNLOCK_ALL, sepa: 'active', brl: 'active' } }
+        list(false, {
+            unavailable: {
+                SEPA_EU: { ...withheld('SEPA_EU', 'not-offered', 'paused'), pauseReason: 'information-request' },
+            },
+        })
+
+        expect(screen.queryByTestId('bank-row-sepa')).not.toBeInTheDocument()
+        expect(bankRow('brl')).toBeInTheDocument()
+    })
+
     it('drops the bank row an active virtual account already covers', () => {
         mockBankInput = { ...mockBankInput, bankChips: { ...UNLOCK_ALL, sepa: 'active' } }
         list(false, { accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU') } })
