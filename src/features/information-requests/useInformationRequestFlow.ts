@@ -16,6 +16,7 @@ import {
     flowStep,
     imageTooSmall,
     measurable,
+    refusedByProvider,
     stepParam,
     type FileProblem,
     type FlowStep,
@@ -52,7 +53,10 @@ export function useInformationRequestFlow() {
     useEffect(() => setTexts(readAnswerTexts(userId, requestId)), [userId, requestId])
     const [files, setFiles] = useState<Record<string, File[]>>({})
     const [fileError, setFileError] = useState<{ itemId: string; problem: FileProblem } | null>(null)
-    const [status, setStatus] = useState<SendStatus>({ kind: 'ready' })
+    const [sendStatus, setStatus] = useState<SendStatus>({ kind: 'ready' })
+    // a refusal the API recorded holds after a reload too: the user must not answer and send again
+    const status: SendStatus =
+        sendStatus.kind === 'ready' && request && refusedByProvider(request) ? { kind: 'refused' } : sendStatus
     const sending = useRef(false)
     const [isSending, setIsSending] = useState(false)
 

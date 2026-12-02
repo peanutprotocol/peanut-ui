@@ -178,6 +178,16 @@ describe('useInformationRequestFlow', () => {
         expect(mockSendAnswers).toHaveBeenCalledTimes(1)
     })
 
+    it("keeps the provider's refusal after a reload, so the user cannot send again", async () => {
+        mockFetchRequest.mockResolvedValue({
+            ...REQUEST,
+            submission: { status: 'rejected', reason: 'refused', at: '2026-12-02T10:00:00.000Z' },
+        })
+        const { result } = setup('?request=req-1&step=send')
+        await waitFor(() => expect(result.current.request).toBeDefined())
+        expect(result.current.status).toEqual({ kind: 'refused' })
+    })
+
     it('shows a file the API refused on its own step', async () => {
         mockSendAnswers.mockResolvedValue({ kind: 'invalid', itemId: 'address', problem: 'image_too_small' })
         const { result, urls } = setup('?request=req-1&step=send')

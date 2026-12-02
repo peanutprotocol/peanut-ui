@@ -169,6 +169,11 @@ export function answersTaken(request: Pick<InformationRequest, 'state' | 'submis
     )
 }
 
+/** The provider's system refused the last send before any review: nothing arrived, and only support can finish it. */
+export function refusedByProvider(request: Pick<InformationRequest, 'submission'>): boolean {
+    return request.submission?.status === 'rejected' && request.submission.reason === 'refused'
+}
+
 /**
  * The status once the request was read again after an unknown outcome or a change. `null` is a request the
  * API no longer serves (closed). The user may send again only when the app knows that nothing arrived.
@@ -181,6 +186,6 @@ export function afterCheck(
     if (request && answersTaken(request)) return { kind: 'sent' }
     // closed (null) or back to preparing: the flow shows the request as it now stands
     if (request === null || request.state !== 'open') return { kind: 'ready' }
-    if (request.submission?.status === 'rejected' && request.submission.reason === 'refused') return { kind: 'refused' }
+    if (refusedByProvider(request)) return { kind: 'refused' }
     return after === 'unknown' ? { kind: 'failed' } : { kind: 'ready' }
 }

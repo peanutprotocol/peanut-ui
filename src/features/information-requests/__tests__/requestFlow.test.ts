@@ -11,6 +11,7 @@ import {
     imageTooSmall,
     measurable,
     itemAnswered,
+    refusedByProvider,
     stepParam,
 } from '../requestFlow'
 
@@ -184,5 +185,17 @@ describe('the image size check at pick time', () => {
         expect(imageTooSmall({ width: 800, height: 150 })).toBe(true)
         expect(imageTooSmall({ width: 200, height: 200 })).toBe(false)
         expect(imageTooSmall(null)).toBe(false)
+    })
+})
+
+describe('refusedByProvider', () => {
+    it("reads the provider's refusal from the recorded submission", () => {
+        expect(refusedByProvider(request({ submission: { status: 'rejected', reason: 'refused', at: 'x' } }))).toBe(
+            true
+        )
+        expect(
+            refusedByProvider(request({ submission: { status: 'rejected', reason: 'not_received', at: 'x' } }))
+        ).toBe(false)
+        expect(refusedByProvider(request({}))).toBe(false)
     })
 })
