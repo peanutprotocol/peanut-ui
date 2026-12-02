@@ -8,6 +8,7 @@ const mockCalls: unknown[][] = []
 const mockStore = new Map<string, string>()
 let mockOnReady: (() => void) | null = null
 let mockReadyFires = true
+let mockSessionReady = false
 let mockAndroid = true
 let mockPluginAvailable = true
 let mockCaptureBuild = true
@@ -32,6 +33,7 @@ const mockAppsFlyer = {
         if (mockReadyFires) setTimeout(onReady, 0)
         return Promise.resolve()
     }),
+    isSessionReady: jest.fn(async () => mockSessionReady),
     start: jest.fn(recorder('start')),
     stop: jest.fn(recorder('stop')),
     logEvent: jest.fn(recorder('logEvent')),
@@ -73,6 +75,7 @@ beforeEach(() => {
     mockStore.clear()
     mockOnReady = null
     mockReadyFires = true
+    mockSessionReady = false
     mockAndroid = true
     mockPluginAvailable = true
     mockCaptureBuild = true
@@ -94,7 +97,10 @@ describe('gate', () => {
         ['a staging or preview build', () => (mockCaptureBuild = false)],
         ['a build without the dev key', () => delete process.env.NEXT_PUBLIC_APPSFLYER_DEV_KEY],
         ['the UK', () => (mockCountry = 'GB')],
-        ['an EEA country', () => (mockCountry = 'DE')],
+        ['an EU country', () => (mockCountry = 'DE')],
+        ['an EEA country outside the EU', () => (mockCountry = 'NO')],
+        ['an EU region with its own code', () => (mockCountry = 'RE')],
+        ['Switzerland', () => (mockCountry = 'CH')],
         ['an unknown country', () => (mockCountry = null)],
     ])('does not start on %s, and sends nothing', async (_, setUp) => {
         setUp()
@@ -143,6 +149,16 @@ describe('init order', () => {
         expect(mockCalls.at(-1)).toEqual(['start'])
     })
 
+    it('starts once when the session was ready before the listener, as after a WebView reload', async () => {
+        mockReadyFires = false
+        mockSessionReady = true
+        expect(await launch().startAppsFlyer()).toBe(true)
+
+        mockOnReady!()
+        await flush()
+        expect(mockCalls.filter(([name]) => name === 'start')).toHaveLength(1)
+    })
+
     it('marks an existing user updating the app, on the first start only', async () => {
         mockSession = true
         await launch().startAppsFlyer()
@@ -155,6 +171,26 @@ describe('init order', () => {
 
         mockCalls.length = 0
         await launch().startAppsFlyer()
+        expect(mockCalls.map(([name]) => name)).not.toContain('setIsUpdate')
+    })
+
+    it('still marks an existing user whose first launch the gate stopped', async () => {
+        mockSession = true
+        mockCountry = null
+        await launch().startAppsFlyer()
+
+        mockCountry = 'AR'
+        await launch().startAppsFlyer()
+        expect(mockCalls.map(([name]) => name)).toContain('setIsUpdate')
+    })
+
+    it('treats a sign-up on a first launch the gate stopped as a new install', async () => {
+        mockCountry = null
+        await launch().startAppsFlyer()
+
+        mockSession = true
+        mockCountry = 'AR'
+        expect(await launch().startAppsFlyer()).toBe(true)
         expect(mockCalls.map(([name]) => name)).not.toContain('setIsUpdate')
     })
 
@@ -244,6 +280,19 @@ describe('errors', () => {
         expect(await service.startAppsFlyer()).toBe(false)
         await service.logSignUp('u1')
         expect(events()).toEqual([])
+    })
+
+    it('sends an event again on a later launch when native did not take it', async () => {
+        mockAppsFlyer.logEvent.mockImplementationOnce(() => Promise.reject(new Error('plugin shutting down')))
+        await launch().logSignUp('u1')
+        await flush()
+        expect(events()).toEqual([])
+
+        const nextLaunch = launch()
+        await nextLaunch.logSignUp('u1')
+        await flush()
+        await launch().logSignUp('u1')
+        expect(events()).toEqual([{ eventName: 'af_complete_registration', awaitResponse: false }])
     })
 
     it('swallows a failed event delivery', async () => {

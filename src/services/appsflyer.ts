@@ -16,7 +16,8 @@ import { isAnalyticsCaptureBuild } from '@/utils/posthog-setup'
 const SIGN_UP_EVENT = 'af_complete_registration'
 type MilestoneEvent = 'identity_verified' | 'account_ready' | 'account_activated'
 
-const STARTED_KEY = 'peanut.appsflyer.started'
+// '1' until the first start has told AppsFlyer that this device already had the app.
+const UPDATE_PENDING_KEY = 'peanut.appsflyer.update-pending'
 const signedUpKey = (userId: string) => `peanut.appsflyer.signed-up.${userId}`
 const sentKey = (eventName: string, userId: string) => `peanut.appsflyer.sent.${eventName}.${userId}`
 
@@ -31,8 +32,7 @@ const preferences = async () => (await import('@capacitor/preferences')).Prefere
 const appsFlyer = async () => (await import('appsflyer-capacitor-plugin')).AppsFlyer
 const pluginReady = () => isAndroidNative() && Capacitor.isPluginAvailable('AppsFlyerPlugin')
 
-async function allowed(): Promise<boolean> {
-    if (!pluginReady() || !isAnalyticsCaptureBuild()) return false
+async function countryAllowed(): Promise<boolean> {
     const country = await fetchEdgeCountry()
     return !!country && !BLOCKED_COUNTRIES.has(country)
 }
@@ -42,18 +42,37 @@ export function startAppsFlyer(): Promise<boolean> {
     started ??= (async () => {
         try {
             const devKey = process.env.NEXT_PUBLIC_APPSFLYER_DEV_KEY
-            if (!devKey || !(await allowed())) return false
-            const [AppsFlyer, Preferences] = await Promise.all([appsFlyer(), preferences()])
-            const firstStart = !(await Preferences.get({ key: STARTED_KEY })).value
+            if (!devKey || !pluginReady() || !isAnalyticsCaptureBuild()) return false
+            const Preferences = await preferences()
+            // Decided on the first run of this build, before the country gate: a session then means an existing
+            // user updated the app. Decided at the first start instead, a new install whose first launch the gate
+            // stopped, and who signed up on it, would count as an update.
+            let updatePending = (await Preferences.get({ key: UPDATE_PENDING_KEY })).value
+            if (!updatePending) {
+                updatePending = (await hasNativeSession()) ? '1' : '0'
+                await Preferences.set({ key: UPDATE_PENDING_KEY, value: updatePending })
+            }
+            if (!(await countryAllowed())) return false
+            const AppsFlyer = await appsFlyer()
             await AppsFlyer.init({ devKey })
             await AppsFlyer.setCollectAndroidID({ isCollect: false })
             await AppsFlyer.disableAppSetId()
-            // A session on the first start means an existing user updated the app, not a new install.
-            if (firstStart && (await hasNativeSession())) await AppsFlyer.setIsUpdate({ isUpdate: true })
-            await new Promise((resolve, reject) => {
-                AppsFlyer.registerSessionReadyListener(() => void AppsFlyer.start().then(resolve, reject)).catch(reject)
+            if (updatePending === '1') await AppsFlyer.setIsUpdate({ isUpdate: true })
+            await new Promise<void>((resolve, reject) => {
+                let starting = false
+                const start = () => {
+                    if (starting) return
+                    starting = true
+                    AppsFlyer.start().then(() => resolve(), reject)
+                }
+                // After a WebView reload the native session is already ready and the listener stays silent
+                // until the app next comes to the foreground, so ask as well.
+                AppsFlyer.registerSessionReadyListener(start)
+                    .then(() => AppsFlyer.isSessionReady())
+                    .then((ready) => ready && start())
+                    .catch(reject)
             })
-            await Preferences.set({ key: STARTED_KEY, value: '1' })
+            await Preferences.set({ key: UPDATE_PENDING_KEY, value: '0' })
             return true
         } catch {
             return false
@@ -73,9 +92,12 @@ async function sendOnce(eventName: string, userId: string): Promise<void> {
         if (!(await startAppsFlyer())) return
         if (!(await Preferences.get({ key: signedUpKey(userId) })).value) return
         if ((await Preferences.get({ key })).value) return
-        await Preferences.set({ key, value: '1' })
         // Not awaited: the native await lane would hold the caller on a network round trip.
-        void (await appsFlyer()).logEvent({ eventName, awaitResponse: false }).catch(() => {})
+        // Marked sent only once native took the event, so a failed hand-over is sent again later.
+        void (await appsFlyer())
+            .logEvent({ eventName, awaitResponse: false })
+            .then(() => Preferences.set({ key, value: '1' }))
+            .catch(() => claimed.delete(key))
     } catch {}
 }
 
