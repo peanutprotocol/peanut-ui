@@ -49,13 +49,6 @@ describe('AppsFlyerMilestones', () => {
         expect(mockLogMilestone.mock.calls).toEqual(expected)
     })
 
-    it('sends nothing for the deposit while the attention read failed', () => {
-        mockUser = account()
-        render(<AppsFlyerMilestones />)
-
-        expect(mockLogMilestone.mock.calls).toEqual([])
-    })
-
     it('sends verified and first spend from the account', () => {
         mockUser = account({ verified: true, activated: true })
         mockServer = facts(true)

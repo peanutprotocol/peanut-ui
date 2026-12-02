@@ -24,7 +24,7 @@ const BRIDGE_TERMS_OVERVIEW = {
     privacy: `${BRIDGE_LEGAL_URL}/overview`,
 }
 
-const EEA_ISO2 = new Set([
+export const EEA_ISO2 = new Set([
     'AT',
     'BE',
     'BG',

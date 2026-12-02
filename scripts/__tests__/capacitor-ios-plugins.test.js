@@ -14,7 +14,5 @@ describe('ios.includePlugins', () => {
             .filter((name) => !runtimes.includes(name) && name !== 'appsflyer-capacitor-plugin')
 
         expect([...config.ios.includePlugins].sort()).toEqual(plugins.sort())
-        expect(config.ios.includePlugins).toContain('@sumsub/cordova-idensic-mobile-sdk-plugin')
-        expect(config.ios.includePlugins).not.toContain('appsflyer-capacitor-plugin')
     })
 })

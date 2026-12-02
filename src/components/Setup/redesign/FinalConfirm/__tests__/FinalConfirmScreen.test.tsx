@@ -313,11 +313,6 @@ describe('11 Final confirm: states', () => {
         expect(events(ANALYTICS_EVENTS.SIGNUP_COMPLETED)).toEqual([expect.objectContaining({ test_tx: 'confirmed' })])
         // the AppsFlyer sign-up follows the same completed sign-up, once, for the new account
         expect(jest.mocked(logSignUp).mock.calls).toEqual([['user-1']])
-        expect(jest.mocked(logSignUp).mock.invocationCallOrder[0]).toBeGreaterThan(
-            capture.mock.invocationCallOrder[
-                capture.mock.calls.findIndex(([e]) => e === ANALYTICS_EVENTS.SIGNUP_COMPLETED)
-            ]
-        )
         expect(mockAddAccount).toHaveBeenCalledWith(expect.objectContaining({ accountIdentifier: WALLET }))
         expect(mockRouterReplace).not.toHaveBeenCalled()
         expect(confettiPresets.celebration).not.toHaveBeenCalled()

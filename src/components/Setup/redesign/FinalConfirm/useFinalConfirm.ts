@@ -111,7 +111,7 @@ export function useFinalConfirm({ onComplete }: { onComplete?: (outcome: { defer
                 : {}),
         })
         if (user) {
-            void logSignUp(user.user.userId)
+            if (!walletAtMountRef.current) void logSignUp(user.user.userId)
             clearSignupProgress(user.user.userId)
             // A deferred confirmation stays on the device for the retry after sign-in.
             if (!deferredRef.current) clearSignupTestTransaction(user.user.userId)
@@ -161,6 +161,8 @@ export function useFinalConfirm({ onComplete }: { onComplete?: (outcome: { defer
     }, [user, isFetchingUser])
 
     const accountExists = user?.accounts.some((a) => a.type === AccountType.PEANUT_WALLET)
+    // A resumed account (wallet but no email, unfinishedSignupRoute) signed up before this visit: no AppsFlyer sign-up.
+    const walletAtMountRef = useRef(accountExists)
 
     useEffect(() => {
         // Login flow only: an account that existed before this screen redirects straight in. A wallet can already be

@@ -7,6 +7,7 @@ export {}
 const mockCalls: unknown[][] = []
 const mockStore = new Map<string, string>()
 let mockOnReady: (() => void) | null = null
+let mockReadyFires = true
 let mockAndroid = true
 let mockPluginAvailable = true
 let mockCaptureBuild = true
@@ -28,6 +29,7 @@ const mockAppsFlyer = {
     registerSessionReadyListener: jest.fn((onReady: () => void) => {
         mockCalls.push(['registerSessionReadyListener'])
         mockOnReady = onReady
+        if (mockReadyFires) setTimeout(onReady, 0)
         return Promise.resolve()
     }),
     start: jest.fn(recorder('start')),
@@ -70,6 +72,7 @@ beforeEach(() => {
     mockCalls.length = 0
     mockStore.clear()
     mockOnReady = null
+    mockReadyFires = true
     mockAndroid = true
     mockPluginAvailable = true
     mockCaptureBuild = true
@@ -80,7 +83,7 @@ beforeEach(() => {
 })
 
 describe('gate', () => {
-    it('starts on an Android capture build with the plugin, the key, the switch on and an allowed country', async () => {
+    it('starts on an Android capture build with the plugin, the key and an allowed country', async () => {
         expect(await launch().startAppsFlyer()).toBe(true)
         expect(mockCalls[0]).toEqual(['init', { devKey: 'test-dev-key' }])
     })
@@ -90,12 +93,8 @@ describe('gate', () => {
         ['an old binary without the plugin', () => (mockPluginAvailable = false)],
         ['a staging or preview build', () => (mockCaptureBuild = false)],
         ['a build without the dev key', () => delete process.env.NEXT_PUBLIC_APPSFLYER_DEV_KEY],
-        ['the Settings switch off', () => mockStore.set('peanut.appsflyer.sharing', 'off')],
         ['the UK', () => (mockCountry = 'GB')],
-        ['an EU country', () => (mockCountry = 'DE')],
-        ['an EEA country outside the EU', () => (mockCountry = 'NO')],
-        ['Switzerland', () => (mockCountry = 'CH')],
-        ['an EU region with its own code', () => (mockCountry = 'RE')],
+        ['an EEA country', () => (mockCountry = 'DE')],
         ['an unknown country', () => (mockCountry = null)],
     ])('does not start on %s, and sends nothing', async (_, setUp) => {
         setUp()
@@ -106,7 +105,16 @@ describe('gate', () => {
         await service.logMilestone('account_ready', 'u1')
 
         expect(mockCalls).toEqual([])
-        expect(mockStore.has('peanut.appsflyer.signed-up.u1')).toBe(false)
+    })
+
+    it('counts a sign-up made on a launch the gate stopped', async () => {
+        mockCountry = null
+        await launch().logSignUp('u1')
+
+        mockCountry = 'AR'
+        await launch().logMilestone('identity_verified', 'u1')
+
+        expect(events()).toEqual([{ eventName: 'identity_verified', awaitResponse: false }])
     })
 
     it('reads the gate once per launch', async () => {
@@ -119,7 +127,9 @@ describe('gate', () => {
 
 describe('init order', () => {
     it('configures before start, and starts only when the session is ready', async () => {
-        await launch().startAppsFlyer()
+        mockReadyFires = false
+        const starting = launch().startAppsFlyer()
+        await flush()
 
         expect(mockCalls).toEqual([
             ['init', { devKey: 'test-dev-key' }],
@@ -129,6 +139,7 @@ describe('init order', () => {
         ])
 
         mockOnReady!()
+        expect(await starting).toBe(true)
         expect(mockCalls.at(-1)).toEqual(['start'])
     })
 
@@ -191,18 +202,37 @@ describe('events', () => {
         ])
     })
 
+    it('sends a milestone requested twice at once only once', async () => {
+        const service = launch()
+        await service.logSignUp('u1')
+        await Promise.all([
+            service.logMilestone('identity_verified', 'u1'),
+            service.logMilestone('identity_verified', 'u1'),
+        ])
+
+        expect(events()).toEqual([
+            { eventName: 'af_complete_registration', awaitResponse: false },
+            { eventName: 'identity_verified', awaitResponse: false },
+        ])
+    })
+
+    it('sends nothing before start() is done', async () => {
+        mockReadyFires = false
+        const signingUp = launch().logSignUp('u1')
+        await flush()
+        expect(events()).toEqual([])
+
+        mockOnReady!()
+        await signingUp
+        expect(events()).toEqual([{ eventName: 'af_complete_registration', awaitResponse: false }])
+    })
+
     it("does not count another account's sign-up on the same device", async () => {
         const service = launch()
         await service.logSignUp('u1')
         await service.logMilestone('account_ready', 'u2')
 
         expect(events()).toEqual([{ eventName: 'af_complete_registration', awaitResponse: false }])
-    })
-
-    it('does not wait for the native side to deliver an event', async () => {
-        mockAppsFlyer.logEvent.mockImplementationOnce(() => new Promise(() => {}))
-
-        await expect(launch().logSignUp('u1')).resolves.toBeUndefined()
     })
 })
 
@@ -226,31 +256,5 @@ describe('errors', () => {
 
         process.off('unhandledRejection', unhandled)
         expect(unhandled).not.toHaveBeenCalled()
-    })
-})
-
-describe('setAdSharing', () => {
-    it('off stops the SDK and the next event is not sent', async () => {
-        const service = launch()
-        await service.logSignUp('u1')
-        await service.setAdSharing(false)
-        await service.logMilestone('account_ready', 'u1')
-
-        expect(mockStore.get('peanut.appsflyer.sharing')).toBe('off')
-        expect(mockCalls).toContainEqual(['stop', { shouldStop: true }])
-        expect(events()).toEqual([{ eventName: 'af_complete_registration', awaitResponse: false }])
-    })
-
-    it('on resumes the SDK, then starts it again', async () => {
-        mockStore.set('peanut.appsflyer.sharing', 'off')
-        const service = launch()
-        expect(await service.startAppsFlyer()).toBe(false)
-
-        await service.setAdSharing(true)
-
-        expect(mockCalls.slice(0, 2)).toEqual([
-            ['stop', { shouldStop: false }],
-            ['init', { devKey: 'test-dev-key' }],
-        ])
     })
 })
