@@ -615,6 +615,24 @@ describe('PendingVerificationTasks — the selfie Bridge takes in place of the p
         expect(mockRouterPush).toHaveBeenCalledWith('/profile/accounts/additional')
     })
 
+    it('an open choice survives a refresh that drops its task, and its upload still starts', () => {
+        mockNextActions = [upload, selfie]
+        const { rerender } = render(<PendingVerificationTasks placement="home" />)
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+
+        // the ~4s user refresh answers for a moment without the task
+        mockNextActions = []
+        mockRails = []
+        rerender(<PendingVerificationTasks placement="home" />)
+
+        expect(screen.queryByText(en.kyc.documentRequest.title)).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: en.kyc.takeSelfie })).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.card.uploadProofOfAddress }))
+        expect(mockHandleFixableRejection).toHaveBeenCalledWith(
+            expect.objectContaining({ provider: 'BRIDGE', actionKey: upload.key })
+        )
+    })
+
     it("the upload in the choice starts today's upload", () => {
         mockNextActions = [upload, selfie]
         render(<PendingVerificationTasks placement="home" />)

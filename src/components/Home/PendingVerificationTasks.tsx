@@ -322,7 +322,8 @@ function PendingTasksContent({
     // the card nor `whenEmpty` paints, or the carousel would flash in and out.
     const isHydratingDismissals = dismissible && dismissedKeys === null && tasks.some((task) => isDismissibleTask(task))
 
-    if (visibleTasks.length === 0 && !activeTosTask) {
+    // An open terms step or selfie-or-upload choice outlives a refresh that drops its task from the list.
+    if (visibleTasks.length === 0 && !activeTosTask && !choiceTask) {
         return (
             <>
                 {!isHydratingDismissals && whenEmpty}
