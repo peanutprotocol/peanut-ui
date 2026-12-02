@@ -271,7 +271,7 @@ describe('receiptAccountIdentifier', () => {
         ['11144477735', 'BANK_PIX', '***.444.777-**'],
         ['***.444.777-**', 'BANK_PIX', '***.444.777-**'],
         ['+5511987654321', 'pix', '11 98765-4321'],
-        // a random key prints whole: it used to be cut at 32 characters
+        // a random key prints whole: a receipt used to cut it at 32 characters; list rows keep their cut
         ['123e4567-e89b-12d3-a456-426614174000', 'BANK_PIX', '123e4567-e89b-12d3-a456-426614174000'],
         ['maria@silva.com.br', 'BANK_PIX', 'maria@silva.com.br'],
         ['DE89370400440532013000', 'IBAN', '**** **** **** 3000'],

@@ -314,7 +314,7 @@ describe('ReceiptDetailsCard — the Pix key a payout paid', () => {
         ['a phone', '+5511987654321', '11 98765-4321'],
         ['a CNPJ', '12345678000195', '12.345.678/0001-95'],
         ['an email', 'ana.souza@example.com', 'ana.souza@example.com'],
-        // whole: it used to be cut at 32 characters
+        // whole: a receipt used to cut it at 32 characters
         ['a random', '123e4567-e89b-12d3-a456-426614174000', '123e4567-e89b-12d3-a456-426614174000'],
     ])('labels %s key "Pix key" and prints it as %s', (_kind, key, shown) => {
         renderWithIntl(<Card transaction={pixPayout(key)} />)

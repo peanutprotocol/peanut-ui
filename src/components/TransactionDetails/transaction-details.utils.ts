@@ -229,8 +229,9 @@ export const bankAccountLabelKey = (type: string): BankAccountLabelKey => {
 }
 
 /**
- * The value of the receipt's account row, one rule for the details card and the PDF: a Pix key as
- * `receiptPixKey` prints it, any other account masked by its rail.
+ * The value of the receipt's account row, one rule for the details card and the PDF: a Pix key whole,
+ * as `receiptPixKey` prints it, any other account masked by its rail. A saved-account list row keeps
+ * its own shorter form (`maskAccountIdentifier`).
  */
 export const receiptAccountIdentifier = (identifier: string, type: string): string =>
     isPixAccountType(type) ? receiptPixKey(identifier) : maskAccountIdentifier(identifier, type)
