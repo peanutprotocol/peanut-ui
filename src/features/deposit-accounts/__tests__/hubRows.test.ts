@@ -259,6 +259,19 @@ describe('closedOpenRow', () => {
             corridor: 'FASTER_PAYMENTS_GB',
         })
     })
+
+    // TASK-25643: a pause that is this user's alone carries its reason to the drawer; an ops pause has none
+    it('passes on why a paused corridor is paused', () => {
+        const paused: UnavailableCorridor = { ...notOffered('FASTER_PAYMENTS_GB'), cause: 'paused' }
+        const row = rowOf([], READY)
+        expect(
+            closedOpenRow(row, { unavailable: { ...paused, pauseReason: 'information-request' }, hasResidence: true })
+        ).toStrictEqual({ kind: 'paused', corridor: 'FASTER_PAYMENTS_GB', pauseReason: 'information-request' })
+        expect(closedOpenRow(row, { unavailable: paused, hasResidence: true })).toEqual({
+            kind: 'paused',
+            corridor: 'FASTER_PAYMENTS_GB',
+        })
+    })
 })
 
 // C11 / C12: `not-offered` covered four facts, and every one of them read as

@@ -867,6 +867,27 @@ describe('a withheld account with the cause the backend names', () => {
         expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
     })
 
+    // TASK-25643: our payment partner returns this user's deposits until they answer its request for
+    // information; the pause is theirs alone, so the drawer says what to do, not that the rail is closed
+    it('a corridor paused by the partner’s request says so, keeps withdrawals in the copy, and opens support', () => {
+        const { container } = list(false, {
+            unavailable: {
+                SEPA_EU: { ...withheld('SEPA_EU', 'not-offered', 'paused'), pauseReason: 'information-request' },
+            },
+        })
+
+        expect(inRow(container, 'SEPA_EU').getByText(PAUSED)).toBeInTheDocument()
+        fireEvent.click(rowOf(container, 'SEPA_EU') as HTMLElement)
+        expect(drawer().getByText(LIST.railPausedTitle.replace('{currency}', 'EUR'))).toBeInTheDocument()
+        expect(drawer().getByText(LIST.informationRequestPausedBody)).toBeInTheDocument()
+        expect(drawer().queryByText(LIST.railPausedBody.replace('{currency}', 'EUR'))).not.toBeInTheDocument()
+        jest.useFakeTimers()
+        fireEvent.click(drawer().getByRole('button', { name: messages.common.contactSupport }))
+        jest.runAllTimers()
+        jest.useRealTimers()
+        expect(mockOpenSupport).toHaveBeenCalledWith('Deposits paused, information request to answer: SEPA_EU')
+    })
+
     it('a paused row stays closed even where its gate asks for the postal code fix', () => {
         const onOpen = jest.fn()
         const { container } = list(false, {

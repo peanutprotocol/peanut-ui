@@ -93,6 +93,8 @@ export interface State {
     aveniaAccount?: boolean
     /** at Manteca's monthly limit: the Manteca rail asks for proof of income (the cap nudge) */
     mantecaAtLimit?: boolean
+    /** the corridors `GET /users/deposit-accounts` withholds, and why */
+    unavailable?: Record<string, unknown>[]
 }
 
 /** Manteca's ask at its monthly limit: a source-of-funds document, on the user's Manteca rail. */
@@ -229,7 +231,12 @@ export function responses(state: State): Record<string, unknown> {
                 },
             },
         },
-        'GET /users/deposit-accounts': { depositAccounts: state.held ?? [], claimable: [], accountLimit: 2 },
+        'GET /users/deposit-accounts': {
+            depositAccounts: state.held ?? [],
+            claimable: [],
+            ...(state.unavailable && { unavailable: state.unavailable }),
+            accountLimit: 2,
+        },
         // a provider shows limits only where the user holds an account
         'GET /users/limits': {
             bridge: Object.values(bank).some((entry) => entry.state === 'on') ? BRIDGE_LIMITS : null,
@@ -379,6 +386,33 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'Mock "Proof of address needed", the USD drawer: the step button and Not now.',
         { residence: 'DE', bank: { USD: ADDRESS, EUR: ADDRESS } },
         'USD'
+    ),
+    // TASK-25643: our payment partner returns this user's deposits until they answer its request for
+    // information. The API hides the held EUR account and pauses every corridor for this user alone.
+    'verification-account-deposits-paused-request': fixture(
+        'account',
+        'A held EUR account while our payment partner waits for answers: Paused, withdrawals still work, Contact support.',
+        {
+            residence: 'DE',
+            bank: { USD: ON, EUR: ON },
+            unavailable: (
+                [
+                    ['ACH_US', 'US', 'USD'],
+                    ['SEPA_EU', 'EU', 'EUR'],
+                    ['FASTER_PAYMENTS_GB', 'GB', 'GBP'],
+                    ['SPEI_MX', 'MX', 'MXN'],
+                ] as const
+            ).map(([method, country, currency]) => ({
+                railId: `bridge.${method.toLowerCase()}`,
+                method,
+                country,
+                currency,
+                reason: 'not-offered',
+                cause: 'paused',
+                pauseReason: 'information-request',
+            })),
+        },
+        'EUR'
     ),
     'verification-account-refused': fixture(
         'account',
