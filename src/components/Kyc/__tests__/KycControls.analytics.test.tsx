@@ -176,6 +176,8 @@ jest.mock('@/hooks/useCapabilities', () => ({
 jest.mock('@/utils/bridge-tasks.utils', () => ({
     selectBridgeTasks: (actions: unknown[]) => actions,
     hasNativeBridgeStep: () => false,
+    selectBridgeSelfie: () => undefined,
+    offersBridgeSelfie: () => false,
 }))
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
