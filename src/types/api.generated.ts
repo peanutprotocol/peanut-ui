@@ -2655,7 +2655,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         customerId?: string;
-                        customerStatus?: "active" | "not_started" | "incomplete" | "under_review" | "awaiting_questionnaire" | "awaiting_ubo" | "paused" | "offboarded" | "rejected";
+                        customerStatus?: "active" | "not_started" | "incomplete" | "under_review" | "awaiting_questionnaire" | "awaiting_ubo" | "paused" | "offboarded" | "rejected" | "deposits_restricted";
                         endorsements?: {
                             additionalRequirements?: string[];
                             complete?: string[];
@@ -17326,6 +17326,8 @@ export interface paths {
                                 country: string;
                                 currency: string;
                                 method: string;
+                                /** @enum {string} */
+                                pauseReason?: "information-request";
                                 /** Format: date-time */
                                 pendingSince?: string;
                                 railId: string;
