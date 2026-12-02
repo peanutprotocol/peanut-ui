@@ -3359,6 +3359,10 @@
         "processingReviewDescription": "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it.",
         "continueVerification": "Continue verification",
         "takeSelfie": "Take a selfie",
+        "selfieChoice": {
+            "title": "Choose one",
+            "description": "A selfie or a proof of address is enough."
+        },
         "unsupportedRegionError": "Bank deposits aren't available in your region yet.",
         "railsUnavailableError": "Your ID is verified, but we can't set up payments for your region right now. Contact support and we'll sort it out.",
         "sessionBlockedSubmissionError": "We could not finish setting up these payments. That is on our side: contact support and we will finish it.",

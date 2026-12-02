@@ -69,6 +69,9 @@ describe('InitiateKycModal — the selfie Bridge takes in place of the proof of 
             expect(screen.queryByRole('button', { name: 'Take a selfie' })).not.toBeInTheDocument()
 
             fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+            // the drawer says the user picks one of the two
+            expect(screen.getByRole('heading', { name: 'Choose one' })).toBeInTheDocument()
+            expect(screen.getByText('A selfie or a proof of address is enough.')).toBeInTheDocument()
             fireEvent.click(screen.getByRole('button', { name: 'Take a selfie' }))
             expect(mockPush).toHaveBeenCalledWith(ADDITIONAL_VERIFICATION_ROUTE)
             expect(onClose).toHaveBeenCalledTimes(presentation === 'modal' ? 1 : 0)

@@ -3359,6 +3359,10 @@
         "processingReviewDescription": "Está demorando mais que o normal. Nosso parceiro de pagamentos ainda está analisando seus dados. Fale com o suporte e a gente confere.",
         "continueVerification": "Continuar verificação",
         "takeSelfie": "Tirar uma selfie",
+        "selfieChoice": {
+            "title": "Escolha uma",
+            "description": "Basta uma selfie ou um comprovante de endereço."
+        },
         "unsupportedRegionError": "Os depósitos bancários ainda não estão disponíveis na sua região.",
         "railsUnavailableError": "Sua identidade está verificada, mas não conseguimos configurar os pagamentos para a sua região no momento. Fale com o suporte e vamos resolver.",
         "sessionBlockedSubmissionError": "Não conseguimos terminar de configurar esses pagamentos. O problema é nosso: fale com o suporte e vamos concluir.",
