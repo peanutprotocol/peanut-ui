@@ -2,6 +2,7 @@
  * AppsFlyer service: the gate, the init order, and which events leave the device.
  * The native plugin is replaced by a recorder; Preferences by an in-memory store.
  */
+export {}
 
 const mockCalls: unknown[][] = []
 const mockStore = new Map<string, string>()
