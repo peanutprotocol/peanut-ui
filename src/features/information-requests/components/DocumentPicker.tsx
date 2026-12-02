@@ -18,7 +18,7 @@ const FILE_PROBLEM_KEYS = {
 } as const satisfies Record<FileProblem, string>
 
 /** What the system picker offers: the types the provider takes (pdf, jpeg, png, heic). */
-const ACCEPT = 'application/pdf,image/jpeg,image/png,image/heic,image/heif,.pdf,.jpg,.jpeg,.png,.heic,.heif'
+const ACCEPT = 'application/pdf,image/jpeg,image/png,image/heic,.pdf,.jpg,.jpeg,.png,.heic'
 
 /**
  * The documents or photos for one item, three at most. The system picker opens from the row: on iOS it

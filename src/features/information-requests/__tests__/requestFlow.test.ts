@@ -62,6 +62,9 @@ describe('fileProblem', () => {
         expect(fileProblem(sized('a.pdf', 10 * 1024 * 1024 + 1, 'application/pdf'))).toBe('too_large')
         expect(fileProblem(sized('a.docx', 100, 'application/msword'))).toBe('wrong_type')
         expect(fileProblem(sized('a.tif', 100, 'image/tiff'))).toBe('wrong_type')
+        // the contract takes HEIC, not HEIF
+        expect(fileProblem(sized('a.heif', 100, 'image/heif'))).toBe('wrong_type')
+        expect(fileProblem(sized('a.heif', 100, ''))).toBe('wrong_type')
     })
 
     it('reads the extension when the browser gives no type', () => {

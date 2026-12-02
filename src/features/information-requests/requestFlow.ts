@@ -43,7 +43,7 @@ export function itemAnswered(item: InformationRequestItem, text: string | undefi
 }
 
 /** Extensions for a file the browser gives no type (HEIC on some phones). */
-const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'heif']
+const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'heic']
 
 /**
  * Why an item's files cannot go. The app finds the first two when a file is picked; the API names the
@@ -56,7 +56,7 @@ export type FileProblem = 'too_large' | 'wrong_type' | 'files_too_large' | 'imag
 export function fileProblem(file: Pick<File, 'name' | 'size' | 'type'>): 'too_large' | 'wrong_type' | null {
     const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
     const typed = file.type
-        ? (ANSWER_FILE_TYPES as readonly string[]).includes(file.type) || file.type === 'image/heif'
+        ? (ANSWER_FILE_TYPES as readonly string[]).includes(file.type)
         : EXTENSIONS.includes(extension)
     if (!typed) return 'wrong_type'
     return file.size > ANSWER_FILE_MAX_BYTES ? 'too_large' : null
