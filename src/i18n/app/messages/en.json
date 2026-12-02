@@ -3796,8 +3796,8 @@
                 },
                 "selfie": {
                     "label": "Selfie",
-                    "title": "In-app photo",
-                    "body": "Take a selfie in the app. Good light helps."
+                    "title": "Live photo",
+                    "body": "Take a selfie with your camera. Good light helps."
                 },
                 "proofOfAddress": {
                     "label": "Address",

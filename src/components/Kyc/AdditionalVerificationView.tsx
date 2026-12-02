@@ -59,6 +59,7 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
     const { track } = useKycControl('hosted-check', 'kyc_provider_request')
     const t = useTranslations('kyc.hostedPrep')
     const tPrep = useTranslations('kyc.prep')
+    const tKyc = useTranslations('kyc')
     const tCommon = useTranslations('common')
     const router = useRouter()
     const onBack = useSafeBack(IDENTITY_ROUTE)
@@ -133,7 +134,8 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
                     <p className="text-body-s text-foreground-secondary">
                         {isSelfie ? t('descriptionSelfie') : isAdvisory ? t('descriptionAdvisory') : t('description')}
                     </p>
-                    <KycPrepChecklist />
+                    {/* The selfie replaces the proof of address: the only thing to have ready is the selfie. */}
+                    <KycPrepChecklist items={isSelfie ? ['selfie'] : undefined} />
                     {/* Callout, not a bare <p>: it carries role="alert", so a
                         screen reader hears the failure instead of leaving focus on
                         a CTA that silently did nothing. */}
@@ -163,7 +165,7 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
                             void start()
                         }}
                     >
-                        {isStarting ? tCommon('loading') : tPrep('startCta')}
+                        {isStarting ? tCommon('loading') : isSelfie ? tKyc('continueVerification') : tPrep('startCta')}
                     </Button>
                 </Card>
             </PageStack.Center>

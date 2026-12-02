@@ -3796,8 +3796,8 @@
                 },
                 "selfie": {
                     "label": "Selfie",
-                    "title": "Foto en la app",
-                    "body": "Tómate una selfie en la app. La buena luz ayuda."
+                    "title": "Foto en vivo",
+                    "body": "Tómate una selfie con tu cámara. La buena luz ayuda."
                 },
                 "proofOfAddress": {
                     "label": "Dirección",

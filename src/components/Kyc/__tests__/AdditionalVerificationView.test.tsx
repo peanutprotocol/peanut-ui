@@ -373,19 +373,24 @@ describe('AdditionalVerificationView', () => {
             mockRails = [poaRail]
         })
 
-        it('beside the upload, offers the selfie on the partner page with its own words', () => {
+        it('beside the upload, offers the selfie on the partner page with its own words and asks for nothing else', () => {
             render(<AdditionalVerificationView />)
             expect(screen.queryByTestId('hosted-task-native-instead')).not.toBeInTheDocument()
             expect(
                 screen.getByText(/accepts a selfie on its page in place of the proof of address/i)
             ).toBeInTheDocument()
-            expect(screen.getByRole('button', { name: /i have these, start/i })).toBeEnabled()
+            // the selfie replaces the document: no proof of address and no ID on the list
+            expect(screen.getByText('Live photo')).toBeInTheDocument()
+            expect(screen.queryByText('Recent proof')).not.toBeInTheDocument()
+            expect(screen.queryByText('Valid photo ID')).not.toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: /i have these, start/i })).not.toBeInTheDocument()
+            expect(screen.getByRole('button', { name: 'Continue verification' })).toBeEnabled()
         })
 
         it('starts the hosted check, which the API opens on the dedicated link', async () => {
             mockStartHosted.mockResolvedValue({ url: 'https://bridge.withpersona.com/verify?x=1' })
             render(<AdditionalVerificationView />)
-            await act(async () => startVerification())
+            await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Continue verification' })))
             expect(mockStartHosted).toHaveBeenCalledTimes(1)
         })
     })
