@@ -5640,6 +5640,39 @@
             "messageUs": "Contactar soporte"
         }
     },
+    "informationRequest": {
+        "preparing": "Nuestro proveedor necesita más información para abrir esta cuenta. Te avisaremos cuando puedas responder.",
+        "needed": "Nuestro proveedor necesita más información para abrir esta cuenta.",
+        "deadlinePause": "Responde a más tardar el {deadline}. Después de esa fecha, nuestro proveedor pausará la cuenta.",
+        "deadlineClose": "Responde a más tardar el {deadline}. Después de esa fecha, la solicitud se cerrará.",
+        "title": "Más información",
+        "templates": {
+            "source_of_funds": "Origen de los fondos",
+            "occupation": "Trabajo o negocio",
+            "account_purpose": "Cómo vas a usar la cuenta",
+            "expected_activity": "Montos que esperas mover",
+            "proof_of_address": "Comprobante de domicilio",
+            "identity_document": "Documento de identidad",
+            "payment_purpose": "Motivo del pago",
+            "sender_relationship": "Relación con quien envió el dinero",
+            "other": "Otros datos"
+        },
+        "answerPlaceholder": "Tu respuesta",
+        "characters": "{count} / {max}",
+        "addFile": "Agrega un documento o una foto",
+        "fileRule": "PDF, JPG, PNG o HEIC. Hasta 3 archivos de 10 MB cada uno.",
+        "fileSize": "{size} MB",
+        "removeFile": "Quitar {name}",
+        "fileTooLarge": "Este archivo pesa más de 10 MB. Elige uno más pequeño.",
+        "fileWrongType": "Elige un archivo PDF, JPG, PNG o HEIC.",
+        "sendTitle": "Revisa y envía",
+        "sendBody": "Enviamos tus respuestas a nuestro proveedor tal como las escribiste.",
+        "send": "Enviar",
+        "sendFailed": "No pudimos enviar tus respuestas. Intenta de nuevo.",
+        "sentTitle": "Respuestas enviadas",
+        "sentBody": "Nuestro proveedor está revisando tus respuestas. Por ahora no hay nada que hacer.",
+        "readFailed": "No pudimos cargar las preguntas."
+    },
     "partners": {
         "title": "Quién maneja el dinero",
         "lead": "Peanut no reporta tus pagos a las autoridades fiscales. Responde los pedidos formales de las autoridades según lo exige la ley.",

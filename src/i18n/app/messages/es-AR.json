@@ -2495,6 +2495,18 @@
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
         }
     },
+    "informationRequest": {
+        "deadlinePause": "Respondé a más tardar el {deadline}. Después de esa fecha, nuestro proveedor va a pausar la cuenta.",
+        "deadlineClose": "Respondé a más tardar el {deadline}. Después de esa fecha, la solicitud se va a cerrar.",
+        "addFile": "Agregá un documento o una foto",
+        "fileTooLarge": "Este archivo pesa más de 10 MB. Elegí uno más chico.",
+        "fileWrongType": "Elegí un archivo PDF, JPG, PNG o HEIC.",
+        "sendTitle": "Revisá y enviá",
+        "sendFailed": "No pudimos enviar tus respuestas. Intentá de nuevo.",
+        "templates": {
+            "expected_activity": "Montos que esperás mover"
+        }
+    },
     "unsupportedWebView": {
         "title": "Necesitás actualizar para continuar",
         "body": {

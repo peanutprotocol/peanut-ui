@@ -1,0 +1,88 @@
+'use client'
+
+import { Button } from '@/components/0_Bruddle/Button'
+import { FieldError } from '@/components/0_Bruddle/FieldError'
+import { IconBubble } from '@/components/0_Bruddle/IconBubble'
+import { ListGroup } from '@/components/0_Bruddle/ListGroup'
+import { ListItem } from '@/components/0_Bruddle/ListItem'
+import { useFormatter, useTranslations } from 'next-intl'
+import { useRef } from 'react'
+
+/** What the system picker offers: the types the provider takes (pdf, jpeg, png, heic). */
+const ACCEPT = 'application/pdf,image/jpeg,image/png,image/heic,image/heif,.pdf,.jpg,.jpeg,.png,.heic,.heif'
+
+/**
+ * The documents or photos for one item, three at most. The system picker opens from the row: on iOS it
+ * offers the camera, the photo library and Files; on Android, Files and the photos. The picked files stay
+ * on the phone until the one send.
+ */
+export function DocumentPicker({
+    files,
+    canAdd,
+    error,
+    onAdd,
+    onRemove,
+}: {
+    files: readonly File[]
+    /** the item takes more files (three at most) */
+    canAdd: boolean
+    error: 'too_large' | 'wrong_type' | null
+    onAdd: (files: File[]) => void
+    onRemove: (index: number) => void
+}) {
+    const t = useTranslations('informationRequest')
+    const format = useFormatter()
+    const input = useRef<HTMLInputElement>(null)
+    const size = (bytes: number) =>
+        format.number(bytes / (1024 * 1024), { maximumFractionDigits: 1, minimumFractionDigits: 0 })
+
+    return (
+        <div className="flex flex-col gap-1">
+            <input
+                ref={input}
+                type="file"
+                accept={ACCEPT}
+                multiple
+                hidden
+                onChange={(event) => {
+                    onAdd(Array.from(event.target.files ?? []))
+                    // the same file can be picked again after it was removed
+                    event.target.value = ''
+                }}
+                data-testid="information-request-file-input"
+            />
+            <ListGroup>
+                {files.map((file, index) => (
+                    <ListItem
+                        key={`${file.name}-${index}`}
+                        leading={<IconBubble icon="file-text" size="s" />}
+                        title={file.name}
+                        truncate
+                        body={t('fileSize', { size: size(file.size) })}
+                        trailing={
+                            <Button
+                                variant="ghost"
+                                size="small"
+                                shape="square"
+                                icon="trash"
+                                aria-label={t('removeFile', { name: file.name })}
+                                onClick={() => onRemove(index)}
+                            />
+                        }
+                    />
+                ))}
+                {canAdd && (
+                    <ListItem
+                        leading={<IconBubble icon="plus" size="s" />}
+                        title={t('addFile')}
+                        body={t('fileRule')}
+                        bodyWrap
+                        onClick={() => input.current?.click()}
+                        data-testid="information-request-add-file"
+                    />
+                )}
+            </ListGroup>
+            {error && <FieldError>{t(error === 'too_large' ? 'fileTooLarge' : 'fileWrongType')}</FieldError>}
+        </div>
+    )
+}

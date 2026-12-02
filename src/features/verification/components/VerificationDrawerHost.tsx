@@ -44,6 +44,7 @@ import {
     type DrawerSubject,
 } from '../verificationDrawerParams'
 import { CARD_HREF } from '../verificationRoutes'
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
 import { AccountDrawer, isAccountDrawerWord } from './AccountDrawer'
 import { AccountsDrawer } from './AccountsDrawer'
 import { AfterIdCheckDrawer } from './AfterIdCheckDrawer'
@@ -79,7 +80,7 @@ export function VerificationDrawerHost() {
 }
 
 function VerificationDrawers() {
-    const { drawer, subject, close } = useVerificationDrawer()
+    const { drawer, subject, open, close } = useVerificationDrawer()
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const router = useRouter()
@@ -112,6 +113,10 @@ function VerificationDrawers() {
         openSupportWithMessage(`Verification: ${what}`)
     }
     const step = (currency: string) => {
+        // a request for more information opens on the account's drawer, which holds its deadline
+        const feature = isTransfer(currency) ? 'local' : 'bank'
+        if (accountEntry(report, feature, currency).informationRequest?.state === 'open')
+            return void open('account', currency as AccountCurrency)
         close()
         // During a verification outage the proof-of-address step would open the provider's broken flow,
         // and no start modal stands in front of it to show the outage: say it here, as Money settings did.
@@ -225,7 +230,12 @@ function VerificationDrawers() {
                         postalStep={isBankPostalCodeStep(entry)}
                         reasonCode={entry.reason}
                         since={entry.since}
-                        onStep={() => step(subject)}
+                        informationRequest={entry.informationRequest}
+                        onStep={() =>
+                            entry.informationRequest?.state === 'open'
+                                ? go(informationRequestHref(entry.informationRequest.id))
+                                : step(subject)
+                        }
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() =>
                             support(

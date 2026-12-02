@@ -6,7 +6,9 @@ import Card from '@/components/Global/Card'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { ProviderRow } from '@/components/Provider/ProviderRow'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
+import { useDeadlineLine } from '@/features/information-requests/useDeadlineLine'
 import type { StatusWord } from '@/features/kyc-features/report'
+import type { InformationRequestSummary } from '@/services/information-requests.types'
 import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
 import { waitIsLate } from '../waitIsLate'
@@ -42,6 +44,7 @@ export function AccountDrawer({
     postalStep = false,
     reasonCode,
     since,
+    informationRequest,
     onStep,
     onOtherWays,
     onContactSupport,
@@ -59,6 +62,9 @@ export function AccountDrawer({
     reasonCode?: string
     /** the report's `since`: when the wait last changed; a week without change offers support */
     since?: string
+    /** the provider's request for more information that gives this account its word (`statusWord`) */
+    informationRequest?: InformationRequestSummary
+    /** the step, or the request's questions while the request is open */
     onStep: () => void
     onOtherWays: () => void
     onContactSupport: () => void
@@ -66,7 +72,10 @@ export function AccountDrawer({
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
-    const late = (word === 'getting_ready' || word === 'under_review') && waitIsLate(since)
+    // a request being prepared or answered is a review of the request, not of the account
+    const request = word === 'under_review' || word === 'action_needed' ? informationRequest : undefined
+    const deadline = useDeadlineLine(request?.state === 'open' ? request : undefined)
+    const late = (word === 'getting_ready' || word === 'under_review') && !request && waitIsLate(since)
     const wait = late ? tRoot('verification.late.body') : t('nothingToDo')
     const tIdentity = useTranslations('identity')
     // A step the provider names gets its catalog line, so the person knows what to have ready (journey bet B5).
@@ -76,8 +85,9 @@ export function AccountDrawer({
     const stepBody = addressStep ? t('proofOfAddressBody') : !postalStep && reasonKey ? tIdentity(reasonKey) : null
     const body = {
         getting_ready: `${t('settingUp')} ${wait}`,
-        under_review: `${t('reviewing')} ${wait}`,
-        action_needed: stepBody,
+        under_review:
+            request?.state === 'preparing' ? tRoot('informationRequest.preparing') : `${t('reviewing')} ${wait}`,
+        action_needed: request?.state === 'open' ? tRoot('informationRequest.needed') : stepBody,
         not_approved: t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
         closed: null,
@@ -89,6 +99,11 @@ export function AccountDrawer({
                 <div className="flex flex-col gap-4" data-testid="verification-account-drawer">
                     <DrawerStatusHeader title={title} word={word} />
                     {body && <p className="text-body-m text-foreground-primary">{body}</p>}
+                    {deadline && (
+                        <p className="text-body-m text-foreground-primary" data-testid="information-request-deadline">
+                            {deadline}
+                        </p>
+                    )}
                     <Card position="solo" className="px-4 py-0">
                         <ProviderRow label="accountProvider" providerId={providerId} nested />
                     </Card>

@@ -5640,6 +5640,39 @@
             "messageUs": "Contact support"
         }
     },
+    "informationRequest": {
+        "preparing": "Our provider needs more information to open this account. We'll notify you when you can answer.",
+        "needed": "Our provider needs more information to open this account.",
+        "deadlinePause": "Answer by {deadline}. After that date, our provider pauses the account.",
+        "deadlineClose": "Answer by {deadline}. After that date, the request closes.",
+        "title": "More information",
+        "templates": {
+            "source_of_funds": "Source of funds",
+            "occupation": "Work or business",
+            "account_purpose": "How you'll use the account",
+            "expected_activity": "Amounts you expect to move",
+            "proof_of_address": "Proof of address",
+            "identity_document": "ID document",
+            "payment_purpose": "Reason for the payment",
+            "sender_relationship": "How you know the sender",
+            "other": "Other details"
+        },
+        "answerPlaceholder": "Your answer",
+        "characters": "{count} / {max}",
+        "addFile": "Add a document or photo",
+        "fileRule": "PDF, JPG, PNG or HEIC. Up to 3 files, 10 MB each.",
+        "fileSize": "{size} MB",
+        "removeFile": "Remove {name}",
+        "fileTooLarge": "This file is over 10 MB. Choose a smaller one.",
+        "fileWrongType": "Choose a PDF, JPG, PNG or HEIC file.",
+        "sendTitle": "Check and send",
+        "sendBody": "We send your answers to our provider as you wrote them.",
+        "send": "Send",
+        "sendFailed": "We couldn't send your answers. Try again.",
+        "sentTitle": "Answers sent",
+        "sentBody": "Our provider is reviewing your answers. Nothing to do for now.",
+        "readFailed": "We couldn't load the questions."
+    },
     "partners": {
         "title": "Who handles the money",
         "lead": "Peanut doesn't report your payments to tax authorities. It answers formal requests from authorities as the law requires.",
