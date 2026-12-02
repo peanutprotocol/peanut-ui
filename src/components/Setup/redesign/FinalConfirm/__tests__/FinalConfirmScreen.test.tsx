@@ -26,6 +26,7 @@ import {
     readSignupAttributionAsync,
 } from '@/utils/signup-attribution'
 import { capturePasskeyDebugInfo } from '@/utils/passkeyDebug'
+import { logSignUp } from '@/services/appsflyer'
 import { confettiPresets } from '@/utils/confetti'
 import { UserOpSubmissionError } from '@/utils/userop-submission'
 import { signupControls } from '@/test-utils/signup-controls'
@@ -49,6 +50,7 @@ jest.mock('@/components/Setup/redesign/Celebration/useCelebrationVerify', () => 
     useCelebrationVerify: () => ({ start: jest.fn(), starting: false, kycFlow: {}, modals: null }),
 }))
 jest.mock('@/services/signup-geo', () => ({ attachSignupGeo: jest.fn() }))
+jest.mock('@/services/appsflyer', () => ({ logSignUp: jest.fn() }))
 // 12's verify start has its own suite (CelebrationScreen.test); here 12 is the plain celebration
 jest.mock('@/components/Setup/redesign/Celebration/useVerifyStartEligible', () => ({
     useVerifyStartEligible: () => false,
@@ -309,6 +311,13 @@ describe('11 Final confirm: states', () => {
         await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
         expect(events(ANALYTICS_EVENTS.SIGNUP_TEST_TX_SIGNED)).toHaveLength(1)
         expect(events(ANALYTICS_EVENTS.SIGNUP_COMPLETED)).toEqual([expect.objectContaining({ test_tx: 'confirmed' })])
+        // the AppsFlyer sign-up follows the same completed sign-up, once, for the new account
+        expect(jest.mocked(logSignUp).mock.calls).toEqual([['user-1']])
+        expect(jest.mocked(logSignUp).mock.invocationCallOrder[0]).toBeGreaterThan(
+            capture.mock.invocationCallOrder[
+                capture.mock.calls.findIndex(([e]) => e === ANALYTICS_EVENTS.SIGNUP_COMPLETED)
+            ]
+        )
         expect(mockAddAccount).toHaveBeenCalledWith(expect.objectContaining({ accountIdentifier: WALLET }))
         expect(mockRouterReplace).not.toHaveBeenCalled()
         expect(confettiPresets.celebration).not.toHaveBeenCalled()
@@ -417,6 +426,8 @@ describe('11 Final confirm: states', () => {
             { transient_failures: 2, signature_check: 'valid' },
         ])
         expect(events(ANALYTICS_EVENTS.SIGNUP_COMPLETED)).toEqual([expect.objectContaining({ test_tx: 'deferred' })])
+        // a deferred test transaction is still a completed sign-up (the Growth board definition)
+        expect(jest.mocked(logSignUp).mock.calls).toEqual([['user-1']])
         expect(mockAddAccount).toHaveBeenCalledTimes(1)
         expect(mockSend).toHaveBeenCalledTimes(1)
         expect(readSignupTestTransaction('user-1')).toMatchObject({ deferred: true, mined: false })

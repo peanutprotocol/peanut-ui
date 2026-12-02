@@ -54,6 +54,7 @@ jest.mock('@/components/Global/SupportDrawer', () => ({ __esModule: true, defaul
 jest.mock('@/components/Global/SupportDeepLink', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/QRScannerOverlay', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/SecurityVerificationOverlay', () => ({ __esModule: true, default: () => <div /> }))
+jest.mock('@/components/Analytics/AppsFlyerMilestones', () => ({ AppsFlyerMilestones: () => null }))
 
 import Layout from '../MobileLayoutClient'
 import {

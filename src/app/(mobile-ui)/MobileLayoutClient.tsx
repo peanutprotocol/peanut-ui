@@ -39,6 +39,7 @@ import '@/hooks/useSafeBack'
 import { isDemoMode, enableDemoMode } from '@/utils/demo'
 import { useVerifyShell } from '@/utils/verify-shell'
 import { AttentionProvider } from '@/features/attention/AttentionProvider'
+import { AppsFlyerMilestones } from '@/components/Analytics/AppsFlyerMilestones'
 import { AttentionInterrupt } from '@/features/attention/AttentionInterrupt'
 import { BankWithdrawKycDraftProvider } from '@/features/withdraw/BankWithdrawKycDraft'
 import { VerificationDrawerHost } from '@/features/verification/components/VerificationDrawerHost'
@@ -229,6 +230,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 
     return (
         <AttentionProvider>
+            <AppsFlyerMilestones />
             <NavHeaderPresenceProvider>
                 <AppShell
                     variant="app"

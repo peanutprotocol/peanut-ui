@@ -26,6 +26,7 @@ import { applyLegacyAndroidSafeAreaZeroFromUserAgent, isCapacitor, isWebViewCssS
 import { importWithChunkRetry } from '@/utils/chunk-error-recovery'
 import { isMarketingRoute } from '@/utils/marketing-routes'
 import { captureSignupAttribution } from '@/utils/signup-attribution'
+import { startAppsFlyer } from '@/services/appsflyer'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
@@ -85,6 +86,10 @@ export function ClientProviders({ children }: { children: React.ReactNode }) {
     // destination (including logged-out /setup), hence here and not (mobile-ui).
     useNativeAppLinks()
     useZeroLegacyAndroidSafeAreaInsets()
+    // Here, not under (mobile-ui), so a first open on logged-out /setup is measured.
+    useEffect(() => {
+        void startAppsFlyer()
+    }, [])
 
     // The marketing site renders without the wallet provider tree, so the
     // globals that depend on it are not mounted there either. `isMarketingRoute`

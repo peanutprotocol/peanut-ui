@@ -23,6 +23,7 @@ import { useSignupTestTransaction } from '@/features/setup/useSignupTestTransact
 import { useAccountSetup } from '@/hooks/useAccountSetup'
 import { useZeroDev } from '@/hooks/useZeroDev'
 import { AccountType } from '@/interfaces/interfaces'
+import { logSignUp } from '@/services/appsflyer'
 import { attachSignupGeo } from '@/services/signup-geo'
 import { confettiPresets } from '@/utils/confetti'
 import { readInviteCode } from '@/utils/invite-stash'
@@ -110,6 +111,7 @@ export function useFinalConfirm({ onComplete }: { onComplete?: (outcome: { defer
                 : {}),
         })
         if (user) {
+            void logSignUp(user.user.userId)
             clearSignupProgress(user.user.userId)
             // A deferred confirmation stays on the device for the retry after sign-in.
             if (!deferredRef.current) clearSignupTestTransaction(user.user.userId)
