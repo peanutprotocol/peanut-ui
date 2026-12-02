@@ -13,7 +13,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
  * user auto-refresh.
  */
 import React from 'react'
-import { act, screen, fireEvent } from '@testing-library/react'
+import { screen, fireEvent } from '@testing-library/react'
 import { renderWithIntl as render } from '@/test-utils/intl'
 import type { NextAction, RailCapability } from '@/types/capabilities'
 import PendingVerificationTasks from '../PendingVerificationTasks'
@@ -98,14 +98,6 @@ let mockKycFlow: {
 }
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
     useMultiPhaseKycFlow: () => mockKycFlow,
-}))
-// The choice screen has its own tests (InitiateKycModal.bridgeSelfie.test.tsx); here only what Home hands it.
-const mockInitiateKycModal = jest.fn()
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: (props: unknown) => {
-        mockInitiateKycModal(props)
-        return null
-    },
 }))
 const mockHandleFixableRejection = jest.fn()
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({
@@ -599,7 +591,6 @@ describe('PendingVerificationTasks — the selfie Bridge takes in place of the p
     beforeEach(() => {
         mockRails = [sepaRail]
         mockStoredDismissal = []
-        mockInitiateKycModal.mockClear()
         mockHandleFixableRejection.mockClear()
         mockKycFlow = {
             isLoading: false,
@@ -609,29 +600,27 @@ describe('PendingVerificationTasks — the selfie Bridge takes in place of the p
         }
     })
 
-    it('reads as one more step with a single Continue, and Continue opens the choice', () => {
+    it('reads as one more step with one Continue and no links; Continue opens the selfie and the upload', () => {
         mockNextActions = [upload, selfie]
         render(<PendingVerificationTasks placement="home" />)
 
-        expect(screen.getByText(en.kyc.selfieChoice.title)).toBeInTheDocument()
-        expect(screen.queryByText(en.kyc.documentRequest.title)).not.toBeInTheDocument()
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.getByText(en.verification.drawers.stepBody)).toBeInTheDocument()
         expect(screen.queryAllByRole('link')).toEqual([])
-        expect(mockInitiateKycModal).not.toHaveBeenCalled()
 
-        fireEvent.click(screen.getByRole('button', { name: en.common.continue }))
-
-        // the choice screen, not the upload: the upload starts only from its second button
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        // the choice, not the upload: the upload starts only from its own button
         expect(mockHandleFixableRejection).not.toHaveBeenCalled()
-        const props = mockInitiateKycModal.mock.calls.at(-1)?.[0] as {
-            variant: string
-            nextAction: NextAction
-            nextActions: NextAction[]
-            onVerify: () => void
-        }
-        expect(props.variant).toBe('provider_rejection')
-        expect(props.nextAction.key).toBe(upload.key)
-        expect(props.nextActions).toEqual([upload, selfie])
-        act(() => props.onVerify())
+        fireEvent.click(screen.getByRole('button', { name: en.kyc.takeSelfie }))
+        expect(mockRouterPush).toHaveBeenCalledWith('/profile/accounts/additional')
+    })
+
+    it("the upload in the choice starts today's upload", () => {
+        mockNextActions = [upload, selfie]
+        render(<PendingVerificationTasks placement="home" />)
+
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        fireEvent.click(screen.getByRole('button', { name: en.card.uploadProofOfAddress }))
         expect(mockHandleFixableRejection).toHaveBeenCalledWith(
             expect.objectContaining({ provider: 'BRIDGE', actionKey: upload.key })
         )
@@ -642,6 +631,6 @@ describe('PendingVerificationTasks — the selfie Bridge takes in place of the p
         render(<PendingVerificationTasks placement="home" />)
 
         expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
-        expect(screen.queryByText(en.kyc.selfieChoice.title)).not.toBeInTheDocument()
+        expect(screen.queryByText(en.verification.drawers.stepBody)).not.toBeInTheDocument()
     })
 })

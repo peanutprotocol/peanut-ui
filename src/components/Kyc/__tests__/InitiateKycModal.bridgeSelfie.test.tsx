@@ -56,21 +56,34 @@ const renderModal = (props: Partial<React.ComponentProps<typeof InitiateKycModal
 beforeEach(() => mockPush.mockClear())
 
 describe('InitiateKycModal — the selfie Bridge takes in place of the proof of address', () => {
-    it.each(['page', 'modal'] as const)('%s: one more step, the selfie first and the upload second', (presentation) => {
-        const onClose = jest.fn()
+    it.each(['page', 'modal'] as const)(
+        '%s: the step reads as one more step, and Continue opens the selfie and the upload',
+        (presentation) => {
+            const onClose = jest.fn()
+            const onVerify = jest.fn()
+            renderModal({ presentation, onClose, onVerify, nextActions: [upload, selfie] })
+
+            expect(screen.getByRole('heading', { name: 'One more document needed' })).toBeInTheDocument()
+            expect(screen.getByText('We need one more step to open this account.')).toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: 'Upload document' })).not.toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: 'Take a selfie' })).not.toBeInTheDocument()
+
+            fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+            fireEvent.click(screen.getByRole('button', { name: 'Take a selfie' }))
+            expect(mockPush).toHaveBeenCalledWith(ADDITIONAL_VERIFICATION_ROUTE)
+            expect(onClose).toHaveBeenCalledTimes(presentation === 'modal' ? 1 : 0)
+            expect(onVerify).not.toHaveBeenCalled()
+        }
+    )
+
+    it.each(['page', 'modal'] as const)('%s: the second way starts the upload', (presentation) => {
         const onVerify = jest.fn()
-        renderModal({ presentation, onClose, onVerify, nextActions: [upload, selfie] })
+        renderModal({ presentation, onVerify, nextActions: [upload, selfie] })
 
-        expect(screen.getByRole('heading', { name: 'We need one more step' })).toBeInTheDocument()
-        expect(screen.queryByText('One more document needed')).not.toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: 'Upload document' })).not.toBeInTheDocument()
-
-        fireEvent.click(screen.getByRole('button', { name: 'Take a selfie' }))
-        expect(mockPush).toHaveBeenCalledWith(ADDITIONAL_VERIFICATION_ROUTE)
-        expect(onClose).toHaveBeenCalledTimes(presentation === 'modal' ? 1 : 0)
-
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
         fireEvent.click(screen.getByRole('button', { name: 'Upload proof of address' }))
         expect(onVerify).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
     })
 
     it('keeps the document request when Bridge takes only the upload', () => {
@@ -78,7 +91,7 @@ describe('InitiateKycModal — the selfie Bridge takes in place of the proof of 
 
         expect(screen.getByRole('heading', { name: 'One more document needed' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Upload document' })).toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: 'Take a selfie' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
     })
 
     it('offers no choice beside a step that is not the proof of address', () => {
@@ -95,6 +108,7 @@ describe('InitiateKycModal — the selfie Bridge takes in place of the proof of 
             nextActions: [sof, selfie],
         })
 
-        expect(screen.queryByRole('button', { name: 'Take a selfie' })).not.toBeInTheDocument()
+        expect(screen.queryByText('We need one more step to open this account.')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
     })
 })

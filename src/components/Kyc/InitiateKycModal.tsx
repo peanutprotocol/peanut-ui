@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
@@ -23,6 +24,7 @@ import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import type { NextAction } from '@/types/capabilities'
 import { kycActionCtaKey } from '@/utils/kyc-action-copy.utils'
 import { offersBridgeSelfie } from '@/utils/bridge-tasks.utils'
+import { BridgeSelfieChoiceDrawer } from '@/components/Kyc/BridgeSelfieChoiceDrawer'
 import { isBridgeProcessingSlow } from '@/utils/kyc-processing.utils'
 import type { ProviderId } from '@/types/provider.types'
 import Loading from '@/components/Global/Loading'
@@ -132,7 +134,7 @@ export const InitiateKycModal = ({
     const tIdentity = useTranslations('identity')
     // the hosted check keeps the words of the Home task that also offers it
     const tHome = useTranslations('home')
-    const tCard = useTranslations('card')
+    const tVerification = useTranslations('verification')
     // Enforced HERE rather than at each call site on purpose. Six gates open this
     // modal (add-money, withdraw, the two bank pages, and both Manteca flow
     // managers), and each one computes its variant from a rail gate that cannot
@@ -182,12 +184,27 @@ export const InitiateKycModal = ({
     const isCrossRegion = resolvedVariant === 'cross_region'
     const isCountryPayments = resolvedVariant === 'country_payments'
     const router = useRouter()
-    // Bridge takes a selfie on its own page or a proof of address: one more step, the selfie first, the upload
-    // second. A proof of address with no selfie choice keeps the document request below.
+    // Bridge takes a selfie on its own page or a proof of address: the step reads as one more step, and its
+    // Continue opens the two ways. A proof of address with no selfie choice keeps the upload below.
     const isSelfieChoice = isProviderRejection && !error && offersBridgeSelfie(nextAction, nextActions)
-    const uploadInstead = isSelfieChoice
-        ? { label: tCard('uploadProofOfAddress'), onClick: onVerify, disabled: !!isLoading }
-        : undefined
+    const [choiceOpen, setChoiceOpen] = useState(false)
+    const selfieChoice = isSelfieChoice ? (
+        <BridgeSelfieChoiceDrawer
+            open={choiceOpen}
+            onOpenChange={setChoiceOpen}
+            nested={presentation === 'modal'}
+            uploading={!!isLoading}
+            onTakeSelfie={() => {
+                setChoiceOpen(false)
+                if (presentation === 'modal') onClose()
+                router.push(ADDITIONAL_VERIFICATION_ROUTE)
+            }}
+            onUpload={() => {
+                setChoiceOpen(false)
+                onVerify()
+            }}
+        />
+    ) : null
     const regionRestrictedCta = useRegionRestrictedCta(onClose)
     const control = useKycControl(
         isKycDegraded ? 'outage' : isProviderRejection ? 'provider-request' : 'initiate-kyc',
@@ -212,7 +229,6 @@ export const InitiateKycModal = ({
         if (isDocumentMissing) return t('initiate.titleIdentityDocumentMissing')
         if (isRestartIdentity) return t('initiate.titleRestartIdentity')
         if (isHostedCheck) return tHome('pendingTasks.verifyTitle')
-        if (isSelfieChoice) return t('selfieChoice.title')
         if (isProviderRejection) {
             if (reasonCode === 'manteca_action_incomplete' || reasonCode === 'manteca_action_expired') {
                 return t('initiate.titleBankSetup')
@@ -229,8 +245,7 @@ export const InitiateKycModal = ({
         if (isBankUnavailable) return t('initiate.descriptionBankUnavailable')
         if (isSupplementInReview || slow) return resolvedProviderMessage
         if (isHostedCheck) return tHome('pendingTasks.verifyDescription')
-        // the two buttons name both ways; no line under the title
-        if (isSelfieChoice) return undefined
+        if (isSelfieChoice) return tVerification('drawers.stepBody')
         if (isBlocked) return resolvedProviderMessage || t('initiate.descriptionBlocked')
         if (isRestartIdentity) return resolvedProviderMessage || t('initiate.descriptionRestartIdentity')
         if (isProviderRejection) return resolvedProviderMessage || t('initiate.descriptionProviderRejection')
@@ -276,14 +291,7 @@ export const InitiateKycModal = ({
             return { text: t('continueVerification'), onClick: onVerify, control: 'continue', icon: 'check-circle' }
         }
         if (isSelfieChoice) {
-            return {
-                text: t('selfieChoice.takeSelfie'),
-                onClick: () => {
-                    if (presentation === 'modal') onClose()
-                    router.push(ADDITIONAL_VERIFICATION_ROUTE)
-                },
-                control: 'take_selfie',
-            }
+            return { text: tVerification('drawers.stepCta'), onClick: () => setChoiceOpen(true), control: 'continue' }
         }
         if (isProviderRejection) {
             const ctaKey = kycActionCtaKey(nextAction, reasonCode)
@@ -438,12 +446,12 @@ export const InitiateKycModal = ({
                             reasonTestId={descriptionTestId}
                             ctaLabel={cta.text}
                             onCta={cta.onClick}
-                            ctaLoading={isLoading && !isSelfieChoice}
+                            ctaLoading={isLoading}
                             ctaTestId={cta.testId}
                             onContactSupport={slow ? undefined : onContactSupport}
-                            alternative={uploadInstead}
                         />
                     </PageStack.Center>
+                    {selfieChoice}
                 </PageStack>
             )
         return (
@@ -503,14 +511,9 @@ export const InitiateKycModal = ({
                     </div>
                     <div className="flex w-full flex-col items-center gap-4">
                         {/* body div, not DrawerDescription: the prep-checklist form nests block elements */}
-                        {!isSelfieChoice && (
-                            <div
-                                className="w-full text-body-s text-foreground-secondary"
-                                data-testid={descriptionTestId}
-                            >
-                                {getDescription()}
-                            </div>
-                        )}
+                        <div className="w-full text-body-s text-foreground-secondary" data-testid={descriptionTestId}>
+                            {getDescription()}
+                        </div>
                         <Button
                             variant="primary"
                             shadowSize="4"
@@ -522,21 +525,10 @@ export const InitiateKycModal = ({
                         >
                             {cta.text}
                         </Button>
-                        {uploadInstead && (
-                            <LinkButton
-                                onClick={() => {
-                                    control.track('alternative', 'tap')
-                                    uploadInstead.onClick()
-                                }}
-                                disabled={uploadInstead.disabled}
-                                data-testid="document-request-alternative"
-                            >
-                                {uploadInstead.label}
-                            </LinkButton>
-                        )}
                         {footer}
                     </div>
                 </div>
+                {selfieChoice}
             </DrawerContent>
         </Drawer>
     )

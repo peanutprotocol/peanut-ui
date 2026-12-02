@@ -3620,7 +3620,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'home-proof-of-address-or-selfie': {
         route: '/home',
         balance: '120',
-        about: 'Home after onboarding: Bridge takes a selfie on its page or a proof of address for EUR; the card reads "We need one more step" with one Continue.',
+        about: 'Home after onboarding: Bridge takes a selfie on its page or a proof of address for EUR; the card has one Continue, which opens Take a selfie and Upload proof of address.',
         responses: {
             'GET /users/me': {
                 capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES,
@@ -3636,7 +3636,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'add-money-bank-proof-of-address-or-selfie': {
         route: '/add-money/germany/bank?step=verify',
-        about: 'Add money by EUR bank transfer when Bridge takes a selfie or a proof of address: "We need one more step", Take a selfie, then Upload proof of address.',
+        about: 'Add money by EUR bank transfer when Bridge takes a selfie or a proof of address: one Continue, which opens Take a selfie and Upload proof of address.',
         responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
     },
     'hosted-selfie-prep': {

@@ -24,8 +24,6 @@ interface DocumentRequestStateProps {
     reasonTestId?: string
     error?: string | null
     onContactSupport?: () => void
-    /** A second way to answer the same request, under the main button (the upload, when Bridge also takes a selfie). */
-    alternative?: { label: string; onClick: () => void; disabled?: boolean }
 }
 
 /**
@@ -45,7 +43,6 @@ export function DocumentRequestState({
     reasonTestId,
     error,
     onContactSupport,
-    alternative,
 }: DocumentRequestStateProps) {
     const { track } = useKycControl('provider-request', 'kyc_provider_request')
     const t = useTranslations('kyc')
@@ -78,18 +75,6 @@ export function DocumentRequestState({
                 {ctaLabel}
             </Button>
             {error && <Callout priority="error">{error}</Callout>}
-            {alternative && (
-                <LinkButton
-                    onClick={() => {
-                        track('alternative', 'tap')
-                        alternative.onClick()
-                    }}
-                    disabled={alternative.disabled}
-                    data-testid="document-request-alternative"
-                >
-                    {alternative.label}
-                </LinkButton>
-            )}
             {onContactSupport && (
                 <LinkButton
                     onClick={() => {
