@@ -277,7 +277,7 @@ export async function resumeKycDocumentAttempt(
         const body = isRecord(rawBody) ? rawBody : null
         if (response.ok) {
             try {
-                return validSession(rawBody, false)
+                return validSession(rawBody as KycAttemptSession, false)
             } catch (error) {
                 reportApiContractError(
                     '/users/kyc/attempts/{attemptId}/token',

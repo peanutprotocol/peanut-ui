@@ -271,7 +271,7 @@ export async function startPaperworkVerificationIdentity(
     if (!response.ok) return { kind: 'failed', ...message }
     try {
         if (beforeDispatch && body?.attemptId !== attemptId) throw new Error('KYC session belongs to another attempt')
-        return { kind: 'session', session: validSession(body, !!document) }
+        return { kind: 'session', session: validSession(body as unknown as KycAttemptSession, !!document) }
     } catch (error) {
         Sentry.captureException(error, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_session' } })
         return { kind: 'failed' }

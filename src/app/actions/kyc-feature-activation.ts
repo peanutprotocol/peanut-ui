@@ -83,7 +83,7 @@ export async function activateKycFeature(feature: KycActivationFeature): Promise
                 kind: 'conflict',
                 code: body.code as Conflict['code'],
                 ...(body.step === undefined ? {} : { step: body.step }),
-            }
+            } as KycFeatureActivationResult
         if (!(status >= 400 && status < 500))
             Sentry.captureException(new Error('KYC activation failed'), {
                 tags: { ...criticalFlowTags('kyc'), kyc_step: 'feature_activation' },
