@@ -1,7 +1,10 @@
-import { EHistoryUserRole, type HistoryEntry } from '@/utils/history.utils'
+import type { HistoryEntry, HistoryUserRole } from '@/utils/history.utils'
 import { isRecord } from '@/utils/is-record'
 
-const HISTORY_USER_ROLES = new Set<string>(Object.values(EHistoryUserRole))
+// Keep type-only import of history.utils to avoid a runtime cycle
+// (history.utils -> transactionTransformer -> useTransactionHistory -> history-response).
+const HISTORY_USER_ROLES: ReadonlySet<string> = new Set<HistoryUserRole>(['SENDER', 'RECIPIENT', 'BOTH', 'NONE'])
+const NUMERIC_WIRE_AMOUNT = /^-?\d+(?:\.\d+)?$/
 
 /** A page of GET /users/history, before its entries are completed for display. */
 export type HistoryPage = {
@@ -32,6 +35,8 @@ export function parseHistoryEntry(value: unknown): HistoryEntry | null {
         typeof value.type !== 'string' ||
         typeof value.status !== 'string' ||
         typeof value.amount !== 'string' ||
+        !NUMERIC_WIRE_AMOUNT.test(value.amount) ||
+        !Number.isFinite(Number(value.amount)) ||
         typeof value.userRole !== 'string' ||
         !HISTORY_USER_ROLES.has(value.userRole)
     ) {
