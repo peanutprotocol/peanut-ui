@@ -5,7 +5,7 @@ import { type AddBankAccountPayload, type UpdateUserResult } from './types/users
 import { type CounterpartyUser } from '@/interfaces/interfaces'
 import { type ContactsResponse } from '@/interfaces/interfaces'
 import { serverFetch } from '@/utils/api-fetch'
-import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
+import { customDecoder, decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
 import { isRecord } from '@/utils/is-record'
 import { kycClientHeaders } from '@/utils/kyc-client-headers'
 import { withStepUpHeader } from '@/services/step-up'
@@ -14,9 +14,7 @@ const apiUserDecoder = customDecoder<ApiUser>('UpdateUserResponse', (body) =>
     isRecord(body) ? (body as unknown as ApiUser) : null
 )
 
-const emailChangeOkDecoder = customDecoder<Record<string, unknown>>('RequestEmailChangeResponse', (body) =>
-    isRecord(body) ? body : null
-)
+const emailChangeOkDecoder = openApiDecoder('POST /users/email-change')
 
 const addedBankAccountDecoder = customDecoder<AddedBankAccount>('AddedBankAccount', (body) =>
     isRecord(body) && typeof body.id === 'string' && typeof body.type === 'string' && isRecord(body.details)
@@ -105,7 +103,10 @@ export const requestEmailChange = async (
         method: 'POST',
         fallbackMessage: 'Could not send verification code',
     })
-    if (decoded.ok) return {}
+    if (decoded.ok && decoded.data.success) return {}
+    if (decoded.ok) {
+        return { error: 'Could not send verification code', status: response.status }
+    }
     const body = decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
     return {
         error: (typeof body?.error === 'string' && body.error) || decoded.error || 'Could not send verification code',
