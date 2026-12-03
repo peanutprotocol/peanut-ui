@@ -1979,6 +1979,31 @@ const mantecaArStepCapabilities = (code: 'manteca_action_incomplete' | 'manteca_
 }
 
 /**
+ * The expired ARS step with no account that works, as for the users Home's card reached (TASK-25673). The
+ * demo baseline's USD and BRL accounts would merge in as working, and Home drops the card then (spec 6.2).
+ */
+const MANTECA_AR_STEP_EXPIRED_NO_ACCOUNT = (() => {
+    const capabilities = mantecaArStepCapabilities('manteca_action_expired')
+    const local = capabilities.features.local
+    // the reason the card explains, as the API's report names it, so the capture reads as users saw it
+    const reason = { reason: 'manteca_action_expired', message: capabilities.rails[0].reason.userMessage }
+    return {
+        ...capabilities,
+        features: {
+            local: {
+                ...local,
+                ...reason,
+                accounts: {
+                    ARS: { ...local.accounts.ARS, ...reason },
+                    BRL: { state: 'ready', action: 'enroll', offered: false },
+                },
+            },
+            bank: { state: 'ready', action: 'enroll', accounts: { USD: { state: 'ready', action: 'enroll' } } },
+        },
+    }
+})()
+
+/**
  * TASK-25345: Manteca parked the ARS bank rail for a missing email (`REQUIRES_SUPPORT` / `NO_EMAIL`),
  * as the API reports it for a user with no email on file (capabilities/resolver.ts, feature-report.ts).
  */
@@ -3716,6 +3741,25 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             'GET /users/me': {
                 capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES,
+                user: {
+                    activationMilestone: 'activated',
+                    isActivated: true,
+                    activatedAt: '2026-11-01T00:00:00Z',
+                    firstPaymentAt: '2026-11-01T00:00:00Z',
+                    activationCelebratedAt: '2026-11-01T00:00:00Z',
+                },
+            },
+        },
+    },
+    // TASK-25673: the card's Continue verification starts the Manteca step; it went to Bridge's resubmit (404).
+    'home-manteca-bank-step-expired': {
+        route: '/home',
+        geoCountry: 'AR',
+        about: 'Home after onboarding when the Argentine bank step expired: Continue verification restarts the short Manteca verification.',
+        responses: {
+            'GET /users/me': {
+                residence: ARS_TOP_UP_RESIDENT.residence,
+                capabilities: MANTECA_AR_STEP_EXPIRED_NO_ACCOUNT,
                 user: {
                     activationMilestone: 'activated',
                     isActivated: true,
