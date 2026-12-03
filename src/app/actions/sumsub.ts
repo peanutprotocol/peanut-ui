@@ -6,6 +6,8 @@ import {
     type VerificationActionSession,
 } from './types/sumsub.types'
 import { serverFetch } from '@/utils/api-fetch'
+import { customDecoder, decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
+import { isRecord } from '@/utils/is-record'
 import { API_ERROR_CODES } from '@/services/api-error'
 import { kycClientHeaders } from '@/utils/kyc-client-headers'
 import { featureReverificationConflict } from '@/utils/kyc-reverification'
@@ -85,13 +87,92 @@ export const isTerminalActionCode = (code?: SumsubActionErrorCode): boolean => !
  * is never shown to the user: rendering it verbatim is the raw-code outcome
  * this whole path exists to remove.
  */
-const terminalCodeOf = (responseJson: { error?: string; code?: string }): SumsubActionErrorCode | undefined =>
+const stringOrUndefined = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+
+const errorBodyOf = (body: unknown): Record<string, unknown> => (isRecord(body) ? body : {})
+
+const initiateSumsubDecoder = customDecoder<InitiateSumsubKycResponse>('POST /users/identity', (body) => {
+    if (!isRecord(body)) return null
+    if (body.token !== undefined && body.token !== null && typeof body.token !== 'string') return null
+    if (body.applicantId !== undefined && body.applicantId !== null && typeof body.applicantId !== 'string') return null
+    if (typeof body.status !== 'string') return null
+    return {
+        token: (body.token ?? null) as string | null,
+        applicantId: (body.applicantId ?? null) as string | null,
+        status: body.status as InitiateSumsubKycResponse['status'],
+        actionType: body.actionType as InitiateSumsubKycResponse['actionType'],
+        session: body.session as InitiateSumsubKycResponse['session'],
+        workflow: body.workflow as InitiateSumsubKycResponse['workflow'],
+        attemptId: typeof body.attemptId === 'string' ? body.attemptId : undefined,
+        sdkConfig: body.sdkConfig as InitiateSumsubKycResponse['sdkConfig'],
+    }
+})
+
+const restartIdentityDecoder = customDecoder<RestartIdentityResponse>('POST /users/identity/restart', (body) => {
+    if (!isRecord(body)) return null
+    if (typeof body.token !== 'string' || !body.token) return null
+    if (typeof body.levelName !== 'string') return null
+    if (typeof body.applicantId !== 'string') return null
+    // Sanitize on the way OUT as well as in. `regionIntent` is stored in the ref
+    // that `refreshToken` later replays to `initiateSumsubKyc`, so an unrecognised
+    // value must be dropped rather than sent back to the API.
+    const resolved = body.regionIntent
+    const regionIntent =
+        typeof resolved === 'string' && RESTART_REGION_INTENTS.has(resolved) ? (resolved as KYCRegionIntent) : undefined
+    return {
+        ...(body as unknown as RestartIdentityResponse),
+        token: body.token,
+        levelName: body.levelName,
+        applicantId: body.applicantId,
+        regionIntent,
+    }
+})
+
+const residenceChangeStartDecoder = openApiDecoder('POST /users/residence-change/start')
+
+const selfHealResubmissionDecoder = customDecoder<SelfHealResubmissionResponse>(
+    'POST /users/identity/resubmit',
+    (body) => {
+        if (!isRecord(body)) return null
+        if (typeof body.token !== 'string' || !body.token) return null
+        if (typeof body.applicantId !== 'string' || !body.applicantId) return null
+        return body as unknown as SelfHealResubmissionResponse
+    }
+)
+
+const startKycActionDecoder = openApiDecoder('POST /users/kyc/start-action')
+const kycRefreshDecoder = openApiDecoder('POST /users/kyc/refresh')
+
+const sessionTokenDecoder = customDecoder<string>('POST /users/identity/session-token', (body) => {
+    if (!isRecord(body)) return null
+    if (typeof body.token !== 'string' || !body.token) return null
+    return body.token
+})
+
+const verificationSessionEnvelopeDecoder = customDecoder<{ session: VerificationActionSession | null }>(
+    'GET /users/identity/sessions/:id',
+    (body) => {
+        if (!isRecord(body)) return null
+        if (body.session === undefined || body.session === null) return { session: null }
+        if (
+            !isRecord(body.session) ||
+            typeof body.session.id !== 'string' ||
+            typeof body.session.generation !== 'number' ||
+            typeof body.session.state !== 'string'
+        ) {
+            return null
+        }
+        return { session: body.session as unknown as VerificationActionSession }
+    }
+)
+
+const terminalCodeOf = (responseJson: Record<string, unknown>): SumsubActionErrorCode | undefined =>
     [responseJson.code, responseJson.error].find(
         (value): value is SumsubActionErrorCode => typeof value === 'string' && TERMINAL_ACTION_CODES.has(value)
     )
 
 const backendOrFallback = (
-    responseJson: { userMessage?: string; error?: string; code?: string },
+    responseJson: Record<string, unknown>,
     fallback: string,
     code: SumsubActionErrorCode,
     status: number
@@ -99,13 +180,15 @@ const backendOrFallback = (
     const reverification = featureReverificationConflict(status, responseJson)
     if (reverification)
         return { error: reverification.userMessage, code: reverification.code, entry: reverification.entry }
+    const responseCode = stringOrUndefined(responseJson.code)
+    const responseError = stringOrUndefined(responseJson.error)
+    const responseUserMessage = stringOrUndefined(responseJson.userMessage)
     // Manteca no longer opens Brazil for this user: their Pix moved (409). The caller sends them to the Pix flow.
-    if (responseJson.code === PIX_PROVIDER_MOVED)
-        return { error: responseJson.userMessage || fallback, code: PIX_PROVIDER_MOVED }
-    if (status === 409 && (responseJson.code ?? responseJson.error) === 'paperwork_verification_required')
+    if (responseCode === PIX_PROVIDER_MOVED) return { error: responseUserMessage || fallback, code: PIX_PROVIDER_MOVED }
+    if (status === 409 && (responseCode ?? responseError) === 'paperwork_verification_required')
         return {
             code: 'paperwork_verification_required',
-            error: responseJson.userMessage || 'Continue your verification in the app',
+            error: responseUserMessage || 'Continue your verification in the app',
         }
     const terminal = terminalCodeOf(responseJson)
     // `userMessage` is written for users. On a 4xx, `error` is a code or an
@@ -114,7 +197,7 @@ const backendOrFallback = (
     // to support, so an unknown 4xx `error` falls to our own copy. Older
     // routes' 5xx prose ("try again shortly") still passes through.
     const isClientError = status >= 400 && status < 500
-    const backendMessage = responseJson.userMessage || (terminal || isClientError ? undefined : responseJson.error)
+    const backendMessage = responseUserMessage || (terminal || isClientError ? undefined : responseError)
     // A permanent refusal keeps its code so the caller can suppress the retry,
     // AND its message — the two are not in competition.
     if (terminal) return { error: backendMessage || fallback, code: terminal }
@@ -122,11 +205,11 @@ const backendOrFallback = (
     // its document envelope when the API supplies a user-facing message.
     if (
         isClientError &&
-        typeof responseJson.code === 'string' &&
-        responseJson.code.trim() &&
-        (!backendMessage || responseJson.code === 'replacement_choice_frozen')
+        responseCode &&
+        responseCode.trim() &&
+        (!backendMessage || responseCode === 'replacement_choice_frozen')
     )
-        return { error: backendMessage || fallback, code: responseJson.code }
+        return { error: backendMessage || fallback, code: responseCode }
     // Everything else: a backend message stays codeless, because
     // `actionErrorMessage` prefers a mapped code over the message and would
     // replace a specific explanation with generic retry copy.
@@ -210,9 +293,17 @@ export const initiateSumsubKyc = async (
         })
 
         status = response.status
-        const responseJson = await response.json()
+        const decoded = await decodeApiResponse(response, initiateSumsubDecoder, {
+            route: '/users/identity',
+            method: 'POST',
+            fallbackMessage: 'Failed to initiate identity verification',
+        })
 
-        if (!response.ok) {
+        if (!decoded.ok) {
+            if (decoded.kind !== 'http') {
+                return { error: decoded.error, code: 'invalid_response' }
+            }
+            const responseJson = errorBodyOf(decoded.body)
             if (response.status >= 500)
                 Sentry.captureException(new Error('KYC request failed'), {
                     tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_session' },
@@ -224,8 +315,8 @@ export const initiateSumsubKyc = async (
             ) {
                 const retryAfter = response.status === 503 ? response.headers?.get('Retry-After') : null
                 return {
-                    code: responseJson.code,
-                    error: responseJson.userMessage,
+                    code: responseJson.code as SumsubActionErrorCode,
+                    error: stringOrUndefined(responseJson.userMessage),
                     ...(retryAfter && { retryAfter }),
                 }
             }
@@ -235,7 +326,7 @@ export const initiateSumsubKyc = async (
                     ...(responseJson.feature === 'local' || responseJson.feature === 'bank'
                         ? { feature: responseJson.feature as 'local' | 'bank' }
                         : {}),
-                    error: responseJson.userMessage || 'Choose the features to set up',
+                    error: stringOrUndefined(responseJson.userMessage) || 'Choose the features to set up',
                 }
             }
             return {
@@ -245,22 +336,11 @@ export const initiateSumsubKyc = async (
                     'initiate_failed',
                     response.status
                 ),
-                ...(responseJson.session ? { data: responseJson as InitiateSumsubKycResponse } : {}),
+                ...(responseJson.session ? { data: responseJson as unknown as InitiateSumsubKycResponse } : {}),
             }
         }
 
-        return {
-            data: {
-                token: responseJson.token,
-                applicantId: responseJson.applicantId,
-                status: responseJson.status,
-                actionType: responseJson.actionType,
-                session: responseJson.session,
-                workflow: responseJson.workflow,
-                attemptId: responseJson.attemptId,
-                sdkConfig: responseJson.sdkConfig,
-            },
-        }
+        return { data: decoded.data }
     } catch (e: unknown) {
         // A cancelled connection says nothing about whether the API committed.
         // Keep that outcome distinct so the entry flow reconciles before retry.
@@ -331,8 +411,16 @@ export const restartIdentityVerification = async (
             body: JSON.stringify({ ...(intent && { regionIntent: intent }), ...(replacement && { replacement }) }),
         })
         status = response.status
-        const responseJson = await response.json()
-        if (!response.ok) {
+        const decoded = await decodeApiResponse(response, restartIdentityDecoder, {
+            route: '/users/identity/restart',
+            method: 'POST',
+            fallbackMessage: 'Failed to restart identity verification',
+        })
+        if (!decoded.ok) {
+            if (decoded.kind !== 'http') {
+                return { error: decoded.error, code: 'invalid_response' }
+            }
+            const responseJson = errorBodyOf(decoded.body)
             if (response.status >= 500)
                 Sentry.captureException(new Error('KYC request failed'), {
                     tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_restart' },
@@ -344,12 +432,15 @@ export const restartIdentityVerification = async (
                 response.status
             )
             if (response.status !== 429) {
-                const document = responseJson.document
+                const document = isRecord(responseJson.document) ? responseJson.document : undefined
                 return {
                     ...failure,
                     ...(failure.code === 'replacement_choice_frozen' &&
-                        typeof document?.type === 'string' &&
-                        typeof document?.issuingCountry === 'string' && { document }),
+                        document &&
+                        typeof document.type === 'string' &&
+                        typeof document.issuingCountry === 'string' && {
+                            document: { type: document.type, issuingCountry: document.issuingCountry },
+                        }),
                 }
             }
             const rawRetryAt = responseJson.retryAt
@@ -367,20 +458,7 @@ export const restartIdentityVerification = async (
                       : undefined
             return { ...failure, cooldown: { retryAt } }
         }
-        // Sanitize on the way OUT as well as in. `responseJson` is unvalidated,
-        // and the caller stores `regionIntent` in the ref that `refreshToken`
-        // later replays to `initiateSumsubKyc` — so an unrecognised value would
-        // not merely read as single-level here, it would be sent back to the
-        // API on the next refresh. Dropping it lets the caller's `??` fall back
-        // to the intent it already had.
-        const resolved = responseJson?.regionIntent
-        return {
-            data: {
-                ...responseJson,
-                regionIntent:
-                    typeof resolved === 'string' && RESTART_REGION_INTENTS.has(resolved) ? resolved : undefined,
-            },
-        }
+        return { data: decoded.data }
     } catch (e: unknown) {
         if (!(status !== undefined && status >= 400 && status < 500))
             Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_restart' } })
@@ -420,8 +498,19 @@ export const startResidenceChangeVerification = async (
             body: JSON.stringify({ targetCountry: expectedTargetCountry }),
         })
         status = response.status
-        const responseJson = await response.json()
-        if (!response.ok) {
+        const decoded = await decodeApiResponse(response, residenceChangeStartDecoder, {
+            route: '/users/residence-change/start',
+            method: 'POST',
+            fallbackMessage: 'Failed to start residence verification',
+        })
+        if (!decoded.ok) {
+            if (decoded.kind !== 'http') {
+                Sentry.captureException(new Error('Invalid KYC session response'), {
+                    tags: { ...criticalFlowTags('kyc'), kyc_step: 'residence_session' },
+                })
+                return { error: 'Invalid response from server', code: 'invalid_response' }
+            }
+            const responseJson = errorBodyOf(decoded.body)
             if (responseJson.code === 'RESIDENCE_ACTION_REVIEW_PENDING') {
                 return { error: 'Residence verification is under review', code: responseJson.code }
             }
@@ -440,13 +529,13 @@ export const startResidenceChangeVerification = async (
             const retryAt = new Date(Date.now() + Math.max(0, retryAfterSeconds) * 1000).toISOString()
             return { ...failure, cooldown: { retryAt } }
         }
-        if (!responseJson.token || !responseJson.applicantId || responseJson.targetCountry !== expectedTargetCountry) {
+        if (!decoded.data.token || !decoded.data.applicantId || decoded.data.targetCountry !== expectedTargetCountry) {
             Sentry.captureException(new Error('Invalid KYC session response'), {
                 tags: { ...criticalFlowTags('kyc'), kyc_step: 'residence_session' },
             })
             return { error: 'Invalid response from server', code: 'invalid_response' }
         }
-        return { data: responseJson }
+        return { data: decoded.data }
     } catch (e: unknown) {
         if (!(status !== undefined && status >= 400 && status < 500))
             Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'residence_session' } })
@@ -477,9 +566,20 @@ export const initiateSelfHealResubmission = async (
         })
 
         status = response.status
-        const responseJson = await response.json()
+        const decoded = await decodeApiResponse(response, selfHealResubmissionDecoder, {
+            route: '/users/identity/resubmit',
+            method: 'POST',
+            fallbackMessage: 'Failed to initiate document resubmission',
+        })
 
-        if (!response.ok) {
+        if (!decoded.ok) {
+            if (decoded.kind !== 'http') {
+                Sentry.captureException(new Error('Invalid KYC session response'), {
+                    tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_resubmit' },
+                })
+                return { error: 'Invalid response from server', code: 'invalid_response' }
+            }
+            const responseJson = errorBodyOf(decoded.body)
             if (response.status >= 500)
                 Sentry.captureException(new Error('KYC request failed'), {
                     tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_resubmit' },
@@ -493,14 +593,7 @@ export const initiateSelfHealResubmission = async (
             return restartIdentityRedirect(failure, responseJson) ?? failure
         }
 
-        if (!responseJson.token || !responseJson.applicantId) {
-            Sentry.captureException(new Error('Invalid KYC session response'), {
-                tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_resubmit' },
-            })
-            return { error: 'Invalid response from server', code: 'invalid_response' }
-        }
-
-        return { data: responseJson }
+        return { data: decoded.data }
     } catch (e: unknown) {
         if (!(status !== undefined && status >= 400 && status < 500))
             Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_resubmit' } })
@@ -528,22 +621,38 @@ export const startHostedVerification = async (
             body: JSON.stringify({ key }),
         })
         status = response.status
-        const responseJson = await response.json()
-        if (response.status === 409 && responseJson.fallback === 'wait') return { nothingOwed: true }
-        if (!response.ok) {
+        const decoded = await decodeApiResponse(response, startKycActionDecoder, {
+            route: '/users/kyc/start-action',
+            method: 'POST',
+            fallbackMessage: 'Failed to start verification',
+        })
+        if (!decoded.ok) {
+            if (decoded.kind !== 'http') {
+                Sentry.captureException(new Error('Invalid KYC session response'), {
+                    tags: { ...criticalFlowTags('kyc'), kyc_step: 'hosted_session' },
+                })
+                return { error: 'Invalid response from server' }
+            }
+            const responseJson = errorBodyOf(decoded.body)
+            if (response.status === 409 && responseJson.fallback === 'wait') return { nothingOwed: true }
             if (response.status >= 500)
                 Sentry.captureException(new Error('KYC request failed'), {
                     tags: { ...criticalFlowTags('kyc'), kyc_step: 'hosted_session' },
                 })
-            return { error: responseJson.userMessage || responseJson.error || 'Failed to start verification' }
+            return {
+                error:
+                    stringOrUndefined(responseJson.userMessage) ||
+                    stringOrUndefined(responseJson.error) ||
+                    'Failed to start verification',
+            }
         }
-        if (!responseJson.verificationUrl) {
+        if (!decoded.data.verificationUrl) {
             Sentry.captureException(new Error('Invalid KYC session response'), {
                 tags: { ...criticalFlowTags('kyc'), kyc_step: 'hosted_session' },
             })
             return { error: 'Invalid response from server' }
         }
-        return { url: responseJson.verificationUrl }
+        return { url: decoded.data.verificationUrl }
     } catch (e: unknown) {
         if (!(status !== undefined && status >= 400 && status < 500))
             Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'hosted_session' } })
@@ -567,8 +676,12 @@ export const refreshKycState = async (): Promise<KycRefreshResponse> => {
     try {
         const response = await serverFetch('/users/kyc/refresh', { method: 'POST', headers: kycClientHeaders() })
         if (!response.ok) return { expedited: false }
-        const responseJson = await response.json()
-        return { expedited: responseJson?.expedited === true }
+        const decoded = await decodeApiResponse(response, kycRefreshDecoder, {
+            route: '/users/kyc/refresh',
+            method: 'POST',
+            fallbackMessage: 'Failed to refresh KYC state',
+        })
+        return { expedited: decoded.ok && decoded.data.expedited === true }
     } catch {
         return { expedited: false }
     }
@@ -614,8 +727,19 @@ export const startKycAction = async (
             body: JSON.stringify({ key }),
         })
         status = response.status
-        const responseJson = await response.json()
-        if (!response.ok) {
+        const decoded = await decodeApiResponse(response, startKycActionDecoder, {
+            route: '/users/kyc/start-action',
+            method: 'POST',
+            fallbackMessage: 'Failed to start verification',
+        })
+        if (!decoded.ok) {
+            if (decoded.kind !== 'http') {
+                Sentry.captureException(new Error('Invalid KYC session response'), {
+                    tags: { ...criticalFlowTags('kyc'), kyc_step: 'action_session' },
+                })
+                return { error: 'Invalid response from server', code: 'invalid_response' }
+            }
+            const responseJson = errorBodyOf(decoded.body)
             if (response.status >= 500)
                 Sentry.captureException(new Error('KYC request failed'), {
                     tags: { ...criticalFlowTags('kyc'), kyc_step: 'action_session' },
@@ -636,19 +760,22 @@ export const startKycAction = async (
                 ...failure,
                 code: 'supplement_not_required',
                 ...(typeof reason === 'string' ? { reason } : {}),
-                ...(SUPPLEMENT_FALLBACKS.has(fallback) ? { fallback: fallback as SupplementFallback } : {}),
+                ...(typeof fallback === 'string' && SUPPLEMENT_FALLBACKS.has(fallback)
+                    ? { fallback: fallback as SupplementFallback }
+                    : {}),
             }
         }
-        if (!responseJson.sumsubAccessToken && !responseJson.session && responseJson.status === 'completed') {
+        const { sumsubAccessToken, session, status: actionStatus, levelName, externalActionId } = decoded.data
+        if (!sumsubAccessToken && !session && actionStatus === 'completed') {
             return {
                 data: {
-                    levelName: responseJson.levelName,
-                    externalActionId: responseJson.externalActionId,
+                    levelName: levelName ?? '',
+                    externalActionId,
                     completed: true,
                 },
             }
         }
-        if (!responseJson.sumsubAccessToken && !responseJson.session) {
+        if (!sumsubAccessToken && !session) {
             Sentry.captureException(new Error('Invalid KYC session response'), {
                 tags: { ...criticalFlowTags('kyc'), kyc_step: 'action_session' },
             })
@@ -656,10 +783,10 @@ export const startKycAction = async (
         }
         return {
             data: {
-                token: responseJson.sumsubAccessToken,
-                levelName: responseJson.levelName,
-                externalActionId: responseJson.externalActionId,
-                session: responseJson.session,
+                token: sumsubAccessToken,
+                levelName: levelName ?? '',
+                externalActionId,
+                session: session as VerificationActionSession | undefined,
             },
         }
     } catch (e: unknown) {
@@ -682,9 +809,13 @@ export async function refreshVerificationSession(
             body: JSON.stringify({ sessionId: session.id, generation: session.generation }),
         })
         status = response.status
-        const data = await response.json()
-        if (!response.ok || !data.token) throw new Error('Verification session changed. Please reopen verification.')
-        return data.token
+        const decoded = await decodeApiResponse(response, sessionTokenDecoder, {
+            route: '/users/identity/session-token',
+            method: 'POST',
+            fallbackMessage: 'Verification session changed. Please reopen verification.',
+        })
+        if (!decoded.ok) throw new Error('Verification session changed. Please reopen verification.')
+        return decoded.data
     } catch (error) {
         if (signal?.aborted) throw error
         if (!(status !== undefined && status >= 400 && status < 500))
@@ -711,7 +842,12 @@ export async function getVerificationSession(
                 tags: { ...criticalFlowTags('kyc'), kyc_step: 'session_read' },
             })
         if (!response.ok) return null
-        return (await response.json()).session ?? null
+        const decoded = await decodeApiResponse(response, verificationSessionEnvelopeDecoder, {
+            route: '/users/identity/sessions/:id',
+            method: 'GET',
+            fallbackMessage: 'Failed to read verification session',
+        })
+        return decoded.ok ? decoded.data.session : null
     } catch (error) {
         if (signal?.aborted) throw error
         if (!(status !== undefined && status >= 400 && status < 500))
