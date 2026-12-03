@@ -1,7 +1,9 @@
 import * as Sentry from '@/utils/sentry-lazy'
 import { criticalFlowTags } from '@/utils/sentry-critical-flow'
 import { savedFeaturesOutcome } from '@/utils/kyc-feature-outcome.utils'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
 import { kycClientHeaders } from '@/utils/kyc-client-headers'
 import { validSession } from './kyc-workflow'
 import type { KycAttemptSession, KycFeatures, KycFeatureReports } from './types/kyc-workflow.types'
@@ -46,7 +48,21 @@ async function call(path: string, step: string, init?: RequestInit & { beforeDis
     }
 }
 
-const json = (response: Response) => response.json().catch(() => null)
+const rawJsonDecoder = customDecoder<{ body: unknown }>('KycPaperworkBody', (body) => ({ body }))
+
+const json = async (
+    response: Response,
+    route = '/users/kyc/paperwork',
+    method: 'GET' | 'POST' | 'PUT' = 'GET'
+): Promise<Record<string, unknown> | null> => {
+    const decoded = await decodeApiResponse(response, rawJsonDecoder, {
+        route,
+        method,
+        fallbackMessage: 'Invalid KYC paperwork response',
+    })
+    const value = decoded.ok ? decoded.data.body : decoded.kind === 'http' ? (decoded.body ?? null) : null
+    return isRecord(value) ? value : null
+}
 
 /** A refusal's stable code; older API bodies name it `error`. */
 const codeOf = (body: { code?: unknown; error?: unknown } | null): string | null => {
@@ -80,9 +96,9 @@ export async function getIdentityDocumentMismatch(
             `/users/kyc/attempts/${encodeURIComponent(attemptId)}/document-check`,
             'document_check'
         )
-        const body = response.ok ? await json(response) : null
-        const picked = body?.picked?.issuingCountry
-        const recognised = body?.recognised?.issuingCountry
+        const body = response.ok ? await json(response, '/users/kyc/attempts/:attemptId/document-check') : null
+        const picked = isRecord(body?.picked) ? body.picked.issuingCountry : undefined
+        const recognised = isRecord(body?.recognised) ? body.recognised.issuingCountry : undefined
         return body?.countryMismatch === true && typeof picked === 'string' && typeof recognised === 'string'
             ? { picked, recognised }
             : null
@@ -94,9 +110,9 @@ export async function getIdentityDocumentMismatch(
 /** What sign-up and verification collected, for Profile; throws when it cannot be read. */
 export async function getKycDetails(): Promise<KycCollectedDetails> {
     const response = await call('/users/kyc/details', 'details_read')
-    const body = response.ok ? await json(response) : null
+    const body = response.ok ? await json(response, '/users/kyc/details') : null
     if (!body || !Array.isArray(body.heldBySumsub)) throw new Error('KYC details unavailable')
-    return body as KycCollectedDetails
+    return body as unknown as KycCollectedDetails
 }
 
 /** Places of birth to suggest; an empty list on any failure, since the typed name is accepted as it is. */
@@ -106,8 +122,8 @@ export async function searchKycPlaces(country: string, query: string): Promise<K
             method: 'POST',
             body: JSON.stringify({ country, query }),
         })
-        const body = response.ok ? await json(response) : null
-        return Array.isArray(body?.places) ? body.places : []
+        const body = response.ok ? await json(response, '/users/kyc/places/search', 'POST') : null
+        return Array.isArray(body?.places) ? (body.places as KycPlace[]) : []
     } catch {
         return []
     }
@@ -133,15 +149,14 @@ export async function getKycQuestions(
                 status: response.status,
             })
         }
-        let body: unknown
-        let parsed = true
-        try {
-            body = await response.json()
-        } catch {
-            parsed = false
-        }
-        const record =
-            body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null
+        const decoded = await decodeApiResponse(response, rawJsonDecoder, {
+            route: '/users/kyc/questions',
+            method: 'GET',
+            fallbackMessage: 'Invalid KYC questions response',
+        })
+        const parsed = decoded.ok
+        const body: unknown = decoded.ok ? decoded.data.body : undefined
+        const record = isRecord(body) ? body : null
         if (record && typeof record.available === 'boolean' && Array.isArray(record.steps))
             return body as PaperworkVerificationQuestions
         // Only fixed labels are exported; the response and its values may contain KYC data.
@@ -192,10 +207,11 @@ export async function saveKycAnswers(
     } catch {
         return { kind: 'retry' }
     }
-    const body = await json(response)
-    if (response.ok) return { kind: 'saved', next: body?.next ?? null }
-    if (response.status === 422 && body?.errors && typeof body.errors === 'object')
-        return { kind: 'invalid', errors: body.errors }
+    const body = await json(response, '/users/kyc/answers/:step', 'PUT')
+    if (response.ok)
+        return { kind: 'saved', next: (body?.next as PaperworkVerificationStepId | null | undefined) ?? null }
+    if (response.status === 422 && isRecord(body?.errors))
+        return { kind: 'invalid', errors: body.errors as Record<string, string> }
     const code = codeOf(body)
     if (response.status === 409 && code) return { kind: 'conflict', code, ...userMessageOf(body) }
     if (response.status === 429) return { kind: 'blocked', code: 'rate_limited' }
@@ -236,13 +252,18 @@ export async function startPaperworkVerificationIdentity(
     } catch {
         return { kind: 'failed' }
     }
-    const body = await json(response)
+    const body = await json(response, '/users/kyc/attempts/:attemptId/token', 'POST')
     const message = userMessageOf(body)
     const code = codeOf(body)
     if (response.status === 403 && code === 'residence_not_supported') return { kind: 'residence-not-supported' }
     if (response.status === 409) {
         if (code === 'existing_verification') return { kind: 'existing-verification' }
-        if (code === 'questions_missing') return { kind: 'questions-missing', step: body.step ?? null, ...message }
+        if (code === 'questions_missing')
+            return {
+                kind: 'questions-missing',
+                step: (body?.step as PaperworkVerificationStepId | null | undefined) ?? null,
+                ...message,
+            }
         if (code === 'document_required') return { kind: 'document-required', ...message }
         if (code === 'document_not_allowed') return { kind: 'document-not-allowed', ...message }
         if (code === 'verification_complete' || code === 'identity_submitted') return { kind: 'complete', ...message }
@@ -250,7 +271,7 @@ export async function startPaperworkVerificationIdentity(
     if (!response.ok) return { kind: 'failed', ...message }
     try {
         if (beforeDispatch && body?.attemptId !== attemptId) throw new Error('KYC session belongs to another attempt')
-        return { kind: 'session', session: validSession(body, !!document) }
+        return { kind: 'session', session: validSession(body as unknown as KycAttemptSession, !!document) }
     } catch (error) {
         Sentry.captureException(error, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_session' } })
         return { kind: 'failed' }
@@ -280,13 +301,14 @@ export async function savePaperworkVerificationFeatures(
     } catch {
         return { kind: 'failed' }
     }
-    const body = await json(response)
+    const body = await json(response, '/users/kyc-intents', 'PUT')
     if (response.ok) {
-        const outcome = savedFeaturesOutcome(features, before, body?.features as KycFeatureReports | undefined)
+        const featuresReport = isRecord(body?.features) ? (body.features as KycFeatureReports) : undefined
+        const outcome = savedFeaturesOutcome(features, before, featuresReport)
         if (outcome && 'action' in outcome) return { kind: 'action-required', action: outcome.action }
         if (outcome && 'copy' in outcome) return { kind: 'refused', ...outcome }
         const owed = (Object.keys(features) as (keyof KycFeatures)[]).find(
-            (key) => features[key] && body?.features?.[key]?.state === 'action_required'
+            (key) => features[key] && featuresReport?.[key]?.state === 'action_required'
         )
         // The card is allowed and owes only its own application (the card questions and agreement on /card).
         if (owed === 'card') return { kind: 'card-application' }
@@ -295,6 +317,9 @@ export async function savePaperworkVerificationFeatures(
         return { kind: 'saved' }
     }
     if (response.status === 409 && codeOf(body) === 'questions_missing')
-        return { kind: 'questions-missing', step: body.step ?? null }
+        return {
+            kind: 'questions-missing',
+            step: (body?.step as PaperworkVerificationStepId | null | undefined) ?? null,
+        }
     return { kind: 'failed' }
 }

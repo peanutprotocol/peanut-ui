@@ -705,10 +705,6 @@ module.exports = [
     {
         files: [
             'src/app/actions/external-accounts.ts',
-            'src/app/actions/kyc-feature-activation.ts',
-            'src/app/actions/kyc-paperwork-verification.ts',
-            'src/app/actions/kyc-reverification.ts',
-            'src/app/actions/kyc-workflow.ts',
             'src/app/actions/offramp.ts',
             'src/app/actions/onramp-quote.ts',
             'src/app/actions/onramp.ts',
@@ -716,7 +712,6 @@ module.exports = [
             'src/app/actions/users.ts',
             'src/components/Claim/Link/useInitialClaimFlow.ts',
             'src/components/Claim/useClaimLink.tsx',
-            'src/features/deposit-accounts/components/BridgePostalCorrectionModal.tsx',
             'src/features/qr-code/useQrClaimFlow.ts',
             'src/features/withdraw/useBridgeOfframpFlow.ts',
             'src/features/withdraw/views/MantecaBankWithdrawFlow.tsx',
