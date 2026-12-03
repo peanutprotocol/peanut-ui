@@ -1944,7 +1944,8 @@
                 "description": "Elegí uno para empezar la verificación. Le vas a sacar fotos y te vas a sacar una selfie.",
                 "issuedByWithProof": "Emitido en {country}. También vas a agregar un comprobante de domicilio.",
                 "otherDescription": "También podés verificarte con uno de estos. Le vas a sacar fotos y te vas a sacar una selfie.",
-                "noneFit": "¿No tenés ninguno de estos?"
+                "noneFit": "¿No tenés ninguno de estos?",
+                "otherCountryPlaceholder": "Elegí un país"
             },
             "activation": {
                 "settingUpAccount": "Estamos configurando tu cuenta en {currency}",

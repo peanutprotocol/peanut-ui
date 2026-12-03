@@ -693,6 +693,61 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'paperwork-verification-restart-other-country': {
+        capture: { expectSelector: '[data-testid="verify-id-other-country"]' },
+        fullPage: true,
+        route: '/verify?step=id&restart=1',
+        about: 'A user approved in Spain replacing their ID: under the list, "ID from another country" opens every country the route accepts, then that country\'s documents with the same proof-of-address note and greying as the list (France: a proof of address, and the driver\'s licence closes the card).',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'action_required' },
+                residence: {
+                    verified: { country: 'ES', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(null, { qr: false, bank: false, local: false, card: true }),
+                residence: 'ES',
+                openFeatures: { qr: false, bank: false, local: false, card: true },
+                proofOfAddressIdCountries: ['FR'],
+                documentTypeRefusals: { FR: { DRIVERS: ['card'] } },
+                routes: [
+                    {
+                        id: 'base',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                types: ['PASSPORT', 'ID_CARD', 'DRIVERS', 'RESIDENCE_PERMIT'],
+                                countries: ['ES', 'FR', 'DE', 'GB', 'MX', 'PT'],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'GET /users/kyc/profile': {
+                ...profile('ACTION_REQUIRED'),
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'ACTION_REQUIRED',
+                    },
+                ],
+            },
+        },
+    },
     'paperwork-verification-needs-signup': {
         views: [
             {

@@ -4289,7 +4289,9 @@
                 },
                 "limitedTitle": "Continue with this document?",
                 "residenceUnlocks": "A document issued by {country} doesn’t have this limit.",
-                "chooseAnother": "Choose another document"
+                "chooseAnother": "Choose another document",
+                "otherCountry": "ID from another country",
+                "otherCountryPlaceholder": "Choose a country"
             },
             "activation": {
                 "settingUpAccount": "We’re setting up your {currency} account",

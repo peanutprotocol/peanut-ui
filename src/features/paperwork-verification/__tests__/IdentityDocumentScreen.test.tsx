@@ -53,6 +53,8 @@ function render({
     onChangeResidence,
     error = null,
     tracked = false,
+    restart = false,
+    frozenDocument = null,
 }: {
     documentPlan: KycDocumentPlan
     residence: string
@@ -62,6 +64,8 @@ function render({
     error?: string | null
     /** inside /verify's tracking context, as the flow renders it */
     tracked?: boolean
+    restart?: boolean
+    frozenDocument?: { type: string; issuingCountry: string } | null
 }) {
     const ui = (
         <IdentityDocumentScreen
@@ -70,6 +74,8 @@ function render({
             nationality={nationality}
             busy={false}
             error={error}
+            restart={restart}
+            frozenDocument={frozenDocument}
             onBack={jest.fn()}
             onContinue={onContinue}
             onChangeResidence={onChangeResidence}
@@ -513,5 +519,124 @@ describe("IdentityDocumentScreen: a driver's licence the API refuses for a featu
         })
         expect(screen.getByTestId('verify-id-refused-DRIVERS-AR')).toHaveAttribute('aria-disabled', 'true')
         expect(option('ID_CARD', 'AR')).toBeInTheDocument()
+    })
+})
+
+// "ID from another country": any country the route accepts, with the same rules as the main list.
+describe('IdentityDocumentScreen: an ID from another country', () => {
+    const NONE = { qr: false, local: false, card: false, bank: false }
+    const openCountries = () => {
+        fireEvent.click(screen.getByTestId('verify-id-other-country'))
+        return within(screen.getByTestId('verify-id-other-country-drawer'))
+    }
+    const pickCountry = (name: string) => {
+        const drawer = openCountries()
+        fireEvent.focus(drawer.getByRole('combobox'))
+        fireEvent.click(drawer.getByRole('option', { name }))
+        return drawer
+    }
+
+    it('shows one line under the list', () => {
+        render({ documentPlan: plan(['ES', 'FR']), residence: 'ES' })
+        expect(screen.getByTestId('verify-id-other-country')).toHaveTextContent('ID from another country')
+    })
+
+    it('is hidden when a document is already frozen', () => {
+        render({
+            documentPlan: plan(['ES', 'FR']),
+            residence: 'ES',
+            frozenDocument: { type: 'PASSPORT', issuingCountry: 'ES' },
+        })
+        expect(screen.queryByTestId('verify-id-other-country')).toBeNull()
+    })
+
+    it('lists the countries of the route and no other: a restricted country is not on the route', () => {
+        render({ documentPlan: plan(['ES', 'FR', 'DE']), residence: 'ES' })
+        const drawer = openCountries()
+        fireEvent.focus(drawer.getByRole('combobox'))
+        expect(drawer.getAllByRole('option').map((o) => o.textContent)).toEqual(['France', 'Germany', 'Spain'])
+        expect(drawer.queryByRole('option', { name: 'North Korea' })).toBeNull()
+    })
+
+    it('lists only the document types the route allows for the country', () => {
+        render({ documentPlan: plan(['ES', 'FR'], { types: ['PASSPORT', 'ID_CARD'] }), residence: 'ES' })
+        const drawer = pickCountry('France')
+        expect(drawer.getByTestId('verify-id-option-PASSPORT-FR')).toHaveTextContent('Issued by France')
+        expect(drawer.getByTestId('verify-id-option-ID_CARD-FR')).toBeInTheDocument()
+        expect(drawer.queryByTestId('verify-id-option-DRIVERS-FR')).toBeNull()
+        expect(drawer.queryByTestId('verify-id-option-RESIDENCE_PERMIT-FR')).toBeNull()
+    })
+
+    it('freezes the pick before Sumsub opens: the choice is the country and type picked', () => {
+        const onContinue = render({ documentPlan: plan(['ES', 'FR']), residence: 'ES' })
+        fireEvent.click(pickCountry('France').getByTestId('verify-id-option-ID_CARD-FR'))
+        expect(onContinue).toHaveBeenCalledTimes(1)
+        expect(onContinue).toHaveBeenCalledWith({ type: 'ID_CARD', issuingCountry: 'FR' })
+    })
+
+    it('notes the proof of address and applies the closing rules the main list uses', () => {
+        const onContinue = render({
+            documentPlan: plan(['ES', 'FR', 'GB'], {
+                proofOfAddressIdCountries: ['FR'],
+                documentRefusals: { GB: ['card'] },
+                documentTypeRefusals: { FR: { DRIVERS: ['card'] } },
+                features: { ...NONE, card: true },
+            }),
+            residence: 'ES',
+        })
+        const france = pickCountry('France')
+        expect(france.getByTestId('verify-id-option-PASSPORT-FR')).toHaveTextContent(
+            'Issued by France. You’ll also add a proof of address.'
+        )
+        expect(france.getByTestId('verify-id-refused-DRIVERS-FR')).toHaveAttribute('aria-disabled', 'true')
+        fireEvent.focus(france.getByRole('combobox'))
+        fireEvent.click(france.getByRole('option', { name: 'United Kingdom' }))
+        expect(france.getByTestId('verify-id-refused-PASSPORT-GB')).toHaveTextContent(
+            'Issued by United Kingdom. Can’t be used for what you picked.'
+        )
+        expect(onContinue).not.toHaveBeenCalled()
+    })
+
+    it('asks before opening Sumsub on a document that closes some of the picks', () => {
+        const onContinue = render({
+            documentPlan: plan(['ES', 'FR'], {
+                documentTypeRefusals: { FR: { DRIVERS: ['card'] } },
+                features: { ...NONE, card: true, bank: true },
+            }),
+            residence: 'ES',
+        })
+        fireEvent.click(pickCountry('France').getByTestId('verify-id-option-DRIVERS-FR'))
+        expect(onContinue).not.toHaveBeenCalled()
+        fireEvent.click(
+            within(screen.getByTestId('verify-id-limited-drawer')).getByTestId('verify-id-limited-continue')
+        )
+        expect(onContinue).toHaveBeenCalledWith({ type: 'DRIVERS', issuingCountry: 'FR' })
+    })
+
+    it('on a restart, greys against the open picks the API left, not the saved ones', () => {
+        render({
+            documentPlan: {
+                ...plan(['ES', 'FR'], {
+                    documentTypeRefusals: { FR: { DRIVERS: ['card'] } },
+                    features: { ...NONE, local: true, card: true },
+                }),
+                openFeatures: { ...NONE, card: true },
+            },
+            residence: 'ES',
+            restart: true,
+        })
+        expect(pickCountry('France').getByTestId('verify-id-refused-DRIVERS-FR')).toBeInTheDocument()
+    })
+
+    it('records the open and the type picked with codes only', () => {
+        render({ documentPlan: plan(['ES', 'FR']), residence: 'ES', tracked: true })
+        fireEvent.click(pickCountry('France').getByTestId('verify-id-option-PASSPORT-FR'))
+        const calls = jest.mocked(posthog.capture).mock.calls.filter(([event]) => event === 'control_used')
+        expect(calls.map(([, p]) => [p?.screen_id, p?.control, p?.action, p?.value])).toEqual([
+            ['documents', 'other_country', 'open', undefined],
+            ['other-country', 'country', 'select', undefined],
+            ['other-country', 'document_type', 'select', 'PASSPORT'],
+        ])
+        expect(JSON.stringify(jest.mocked(posthog.capture).mock.calls)).not.toContain('"FR"')
     })
 })

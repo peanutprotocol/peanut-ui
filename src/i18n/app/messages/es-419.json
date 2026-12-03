@@ -4289,7 +4289,9 @@
                 },
                 "limitedTitle": "¿Continuar con este documento?",
                 "residenceUnlocks": "Un documento emitido en {country} no tiene esta limitación.",
-                "chooseAnother": "Elegir otro documento"
+                "chooseAnother": "Elegir otro documento",
+                "otherCountry": "Documento de otro país",
+                "otherCountryPlaceholder": "Elige un país"
             },
             "activation": {
                 "settingUpAccount": "Estamos configurando tu cuenta en {currency}",
