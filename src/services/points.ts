@@ -1,5 +1,114 @@
 import { type CalculatePointsRequest, PointsAction, type TierInfo } from './services.types'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
+
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+const invitesGraphDataDecoder = customDecoder<NonNullable<InvitesGraphResponse['data']>>('InvitesGraphData', (body) => {
+    if (!isRecord(body)) return null
+    if (!Array.isArray(body.nodes) || !Array.isArray(body.edges) || !Array.isArray(body.p2pEdges)) return null
+    if (!isRecord(body.stats)) return null
+    const stats = body.stats
+    if (
+        !isFiniteNumber(stats.totalNodes) ||
+        !isFiniteNumber(stats.totalEdges) ||
+        !isFiniteNumber(stats.totalP2PEdges) ||
+        !isFiniteNumber(stats.usersWithAccess) ||
+        !isFiniteNumber(stats.orphans)
+    ) {
+        return null
+    }
+    if (
+        !body.nodes.every((n) => isRecord(n) && typeof n.id === 'string' && typeof n.hasAppAccess === 'boolean') ||
+        !body.edges.every(
+            (e) =>
+                isRecord(e) && typeof e.id === 'string' && typeof e.source === 'string' && typeof e.target === 'string'
+        ) ||
+        !body.p2pEdges.every(
+            (e) =>
+                isRecord(e) &&
+                typeof e.source === 'string' &&
+                typeof e.target === 'string' &&
+                typeof e.bidirectional === 'boolean'
+        )
+    ) {
+        return null
+    }
+    return body as unknown as NonNullable<InvitesGraphResponse['data']>
+})
+
+const tierInfoDecoder = customDecoder<TierInfo>('TierInfo', (body) =>
+    isRecord(body) &&
+    typeof body.userId === 'string' &&
+    isFiniteNumber(body.directPoints) &&
+    isFiniteNumber(body.transitivePoints) &&
+    isFiniteNumber(body.totalPoints) &&
+    isFiniteNumber(body.currentTier) &&
+    isFiniteNumber(body.nextTierThreshold) &&
+    isFiniteNumber(body.pointsToNextTier)
+        ? (body as unknown as TierInfo)
+        : null
+)
+
+const calculatePointsDecoder = customDecoder<{ estimatedPoints: number }>('CalculatePoints', (body) =>
+    isRecord(body) && isFiniteNumber(body.estimatedPoints) ? { estimatedPoints: body.estimatedPoints } : null
+)
+
+type CashStatusData = {
+    hasCashbackLeft: boolean
+    lifetimeEarned: number
+    lifetimeBreakdown: {
+        cashback: number
+        inviterRewards: number
+        withdrawPerks: number
+        depositPerks: number
+        other: number
+    }
+    /** rewards v2 fields — present once backend ships */
+    rewards?: {
+        pendingUsd: number
+        lifetimeEarnedUsd: number
+    }
+}
+
+const cashStatusDecoder = customDecoder<CashStatusData>('CashStatus', (body) => {
+    if (!isRecord(body)) return null
+    if (typeof body.hasCashbackLeft !== 'boolean' || !isFiniteNumber(body.lifetimeEarned)) return null
+    if (!isRecord(body.lifetimeBreakdown)) return null
+    const lb = body.lifetimeBreakdown
+    if (
+        !isFiniteNumber(lb.cashback) ||
+        !isFiniteNumber(lb.inviterRewards) ||
+        !isFiniteNumber(lb.withdrawPerks) ||
+        !isFiniteNumber(lb.depositPerks) ||
+        !isFiniteNumber(lb.other)
+    ) {
+        return null
+    }
+    return body as unknown as CashStatusData
+})
+
+const externalNodesDataDecoder = customDecoder<NonNullable<ExternalNodesResponse['data']>>(
+    'ExternalNodesData',
+    (body) => {
+        if (!isRecord(body) || !Array.isArray(body.nodes) || !isRecord(body.stats)) return null
+        if (!isFiniteNumber(body.stats.total) || !isRecord(body.stats.byType)) return null
+        if (
+            !body.nodes.every(
+                (n) =>
+                    isRecord(n) &&
+                    typeof n.id === 'string' &&
+                    typeof n.type === 'string' &&
+                    typeof n.label === 'string' &&
+                    isRecord(n.userTxData)
+            )
+        ) {
+            return null
+        }
+        return body as unknown as NonNullable<ExternalNodesResponse['data']>
+    }
+)
 
 // Once per session: repeated previews would otherwise flood the console (and
 // Sentry via captureConsole) with the same failure.
@@ -146,8 +255,15 @@ async function fetchInvitesGraph(
             return { success: false, data: null, error: 'Failed to load invite graph. Please try again.' }
         }
 
-        const data = await response.json()
-        return { success: true, data }
+        const decoded = await decodeApiResponse(response, invitesGraphDataDecoder, {
+            route: endpoint.split('?')[0] || '/invites/graph',
+            method: 'GET',
+            fallbackMessage: 'Failed to load invite graph. Please try again.',
+        })
+        if (!decoded.ok) {
+            return { success: false, data: null, error: 'Unexpected error loading graph.' }
+        }
+        return { success: true, data: decoded.data }
     } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') {
             console.error('getInvitesGraph: Request timeout after 30s')
@@ -170,8 +286,16 @@ export const pointsApi = {
                 return { success: false, data: null }
             }
 
-            const pointsInfo: TierInfo = await response.json()
-            return { success: true, data: pointsInfo }
+            const decoded = await decodeApiResponse(response, tierInfoDecoder, {
+                route: '/points',
+                method: 'GET',
+                fallbackMessage: 'Failed to load tier info',
+            })
+            if (!decoded.ok) {
+                console.error('getTierInfo: Invalid response shape', decoded)
+                return { success: false, data: null }
+            }
+            return { success: true, data: decoded.data }
         } catch (error) {
             console.error('getTierInfo: Unexpected error', error)
             return { success: false, data: null }
@@ -205,9 +329,17 @@ export const pointsApi = {
                 return null
             }
 
-            const data = await response.json()
+            const decoded = await decodeApiResponse(response, calculatePointsDecoder, {
+                route: '/points/calculate',
+                method: 'POST',
+                fallbackMessage: 'Failed to calculate points',
+            })
+            if (!decoded.ok) {
+                logCalculatePointsFailureOnce(`Invalid points preview response for action ${actionType}`)
+                return null
+            }
 
-            return { estimatedPoints: data.estimatedPoints }
+            return { estimatedPoints: decoded.data.estimatedPoints }
         } catch (error) {
             logCalculatePointsFailureOnce(error)
             return null
@@ -275,8 +407,16 @@ export const pointsApi = {
                 return { success: false, data: null }
             }
 
-            const data = await response.json()
-            return { success: true, data }
+            const decoded = await decodeApiResponse(response, cashStatusDecoder, {
+                route: '/points/cash-status',
+                method: 'GET',
+                fallbackMessage: 'Failed to load cash status',
+            })
+            if (!decoded.ok) {
+                console.error('getCashStatus: Invalid response shape', decoded)
+                return { success: false, data: null }
+            }
+            return { success: true, data: decoded.data }
         } catch (error) {
             console.error('getCashStatus: Unexpected error', error)
             return { success: false, data: null }
@@ -336,8 +476,15 @@ export const pointsApi = {
                 return { success: false, data: null, error: 'Failed to load external nodes.' }
             }
 
-            const data = await response.json()
-            return { success: true, data }
+            const decoded = await decodeApiResponse(response, externalNodesDataDecoder, {
+                route: '/invites/graph/external',
+                method: 'GET',
+                fallbackMessage: 'Failed to load external nodes.',
+            })
+            if (!decoded.ok) {
+                return { success: false, data: null, error: 'Unexpected error loading external nodes.' }
+            }
+            return { success: true, data: decoded.data }
         } catch (error) {
             console.error('getExternalNodes: Unexpected error', error)
             return { success: false, data: null, error: 'Unexpected error loading external nodes.' }
