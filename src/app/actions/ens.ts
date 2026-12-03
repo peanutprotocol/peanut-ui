@@ -1,6 +1,14 @@
 import { unstable_cache } from '@/utils/no-cache'
 import { serverFetch } from '@/utils/api-fetch'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { normalizeEnsName } from '@/lib/validation/ens'
+
+const ensAddressDecoder = customDecoder<{ address: string }>('GET /ens/:ensName', (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const record = body as Record<string, unknown>
+    if (typeof record.address !== 'string') return null
+    return { address: record.address }
+})
 
 export const resolveEns = unstable_cache(
     async (ensName: string, chainId?: string): Promise<string | undefined> => {
@@ -21,9 +29,14 @@ export const resolveEns = unstable_cache(
         })
         if (response.status === 404) return undefined
 
-        const data: { address: string } = await response.json()
+        const decoded = await decodeApiResponse(response, ensAddressDecoder, {
+            route: '/ens/:ensName',
+            method: 'GET',
+            fallbackMessage: 'Failed to resolve ENS name',
+        })
+        if (!decoded.ok) throw new Error(decoded.error)
 
-        return data.address
+        return decoded.data.address
     },
     ['resolveEns'],
     {
