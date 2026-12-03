@@ -15,10 +15,22 @@
 
 import { useEffect } from 'react'
 import { PEANUT_API_URL } from '@/constants/general.consts'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { getAuthHeaders } from '@/utils/auth-token'
 import { debugLog } from '@/utils/debug-console'
+import { isRecord } from '@/utils/is-record'
 import { logRunMode } from '@/utils/mode'
 import { HARNESS_STORAGE_KEYS, harnessSignerStorage } from '@/constants/harness.consts'
+
+const debugJsonRecordDecoder = customDecoder<Record<string, unknown>>('PeanutDebugResponse', (body) =>
+    isRecord(body) ? body : null
+)
+
+const debugWhoamiDecoder = customDecoder<{ user?: { userId?: string } }>('PeanutDebugWhoami', (body) => {
+    if (!isRecord(body)) return null
+    const user = isRecord(body.user) ? body.user : undefined
+    return { user: user && typeof user.userId === 'string' ? { userId: user.userId } : undefined }
+})
 
 export function PeanutDebug() {
     useEffect(() => {
@@ -59,9 +71,18 @@ export function PeanutDebug() {
                     headers: { 'content-type': 'application/json', 'x-test-harness-secret': secret },
                     body: method === 'POST' && body ? JSON.stringify(body) : undefined,
                 })
-                const json = await res.json().catch(() => ({}))
+                const decoded = await decodeApiResponse(res, debugJsonRecordDecoder, {
+                    route: path,
+                    method,
+                    fallbackMessage: 'Invalid JSON response',
+                })
+                const json: Record<string, unknown> = decoded.ok
+                    ? decoded.data
+                    : decoded.kind === 'http' && isRecord(decoded.body)
+                      ? decoded.body
+                      : {}
                 const ms = Math.round(performance.now() - start)
-                const ok = res.ok && json?.ok !== false
+                const ok = decoded.ok && json.ok !== false
                 debugLog(`${ok ? '✓' : '✗'} ${method} ${path} (${ms}ms)`, json)
                 _lastResponse = { status: res.status, json }
                 return json
@@ -91,7 +112,15 @@ export function PeanutDebug() {
                 method: 'GET',
                 headers: getAuthHeaders(),
             })
-                .then((r) => (r.ok ? r.json() : null))
+                .then(async (r) => {
+                    if (!r.ok) return null
+                    const decoded = await decodeApiResponse(r, debugWhoamiDecoder, {
+                        route: '/users/me',
+                        method: 'GET',
+                        fallbackMessage: 'Invalid user profile response',
+                    })
+                    return decoded.ok ? decoded.data : null
+                })
                 .catch(() => null)
             const uid = res?.user?.userId
             if (uid) (window as any).__peanut_user_id = uid

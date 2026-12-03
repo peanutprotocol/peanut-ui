@@ -18,7 +18,13 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import Link from 'next/link'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
+import { isRecord } from '@/utils/is-record'
 import BaseInput from '@/components/0_Bruddle/BaseInput'
+
+const devCheatBodyDecoder = customDecoder<Record<string, unknown>>('DevCheatResponse', (body) =>
+    isRecord(body) ? body : null
+)
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import { Field } from '@/components/0_Bruddle/Field'
@@ -104,9 +110,18 @@ export default function DebugPage() {
                     },
                     body: method === 'POST' && body ? JSON.stringify(body) : undefined,
                 })
-                const raw = await res.json()
+                const decoded = await decodeApiResponse(res, devCheatBodyDecoder, {
+                    route: path,
+                    method,
+                    fallbackMessage: 'Invalid JSON response',
+                })
+                const raw: Record<string, unknown> = decoded.ok
+                    ? decoded.data
+                    : decoded.kind === 'http' && isRecord(decoded.body)
+                      ? decoded.body
+                      : { error: decoded.error }
                 const ms = Math.round(performance.now() - start)
-                const ok = res.ok && raw?.ok !== false
+                const ok = decoded.ok && raw.ok !== false
                 debugLog(`${ok ? '✓' : '✗'} ${method} ${path} (${ms}ms)`, raw)
                 setResults((r) => ({ ...r, [key]: { ok, raw, ms } }))
                 return { ok, raw, ms }

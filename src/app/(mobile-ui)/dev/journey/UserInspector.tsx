@@ -10,6 +10,14 @@ import { Section } from '@/components/0_Bruddle/Section'
 import { JOURNEY_API_BASE } from './journeyData'
 import { inspectParam } from './userLookup'
 import type { JourneyInspectResponse } from './journeyTypes'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
+import { isRecord } from '@/utils/is-record'
+
+const journeyInspectDecoder = customDecoder<JourneyInspectResponse>('JourneyInspectResponse', (body) =>
+    isRecord(body) && isRecord(body.user) && Array.isArray(body.history)
+        ? (body as unknown as JourneyInspectResponse)
+        : null
+)
 
 /**
  * Live user lookup: which lifecycle nudge is due for this user right now, and
@@ -38,7 +46,13 @@ export default function UserInspector() {
                 return
             }
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
-            setResult((await res.json()) as JourneyInspectResponse)
+            const decoded = await decodeApiResponse(res, journeyInspectDecoder, {
+                route: '/__dev/journey-inspect',
+                method: 'GET',
+                fallbackMessage: 'Invalid journey inspect response',
+            })
+            if (!decoded.ok) throw new Error(decoded.error)
+            setResult(decoded.data)
         } catch {
             setError('Inspect unavailable — is the sandbox API running with PR #1234 code (DEV_EMAIL_PREVIEW=true)?')
         } finally {

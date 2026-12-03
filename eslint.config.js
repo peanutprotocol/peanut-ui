@@ -704,10 +704,6 @@ module.exports = [
     },
     {
         files: [
-            'src/app/(mobile-ui)/dev/debug/page.tsx',
-            'src/app/(mobile-ui)/dev/journey/UserInspector.tsx',
-            'src/app/(mobile-ui)/dev/journey/useJourneySpec.ts',
-            'src/app/(mobile-ui)/dev/users/userRecords.api.ts',
             'src/app/actions/external-accounts.ts',
             'src/app/actions/kyc-feature-activation.ts',
             'src/app/actions/kyc-paperwork-verification.ts',
@@ -720,8 +716,6 @@ module.exports = [
             'src/app/actions/users.ts',
             'src/components/Claim/Link/useInitialClaimFlow.ts',
             'src/components/Claim/useClaimLink.tsx',
-            'src/context/PeanutDebug.tsx',
-            'src/context/ReproduceBootstrap.tsx',
             'src/features/deposit-accounts/components/BridgePostalCorrectionModal.tsx',
             'src/features/qr-code/useQrClaimFlow.ts',
             'src/features/withdraw/useBridgeOfframpFlow.ts',
