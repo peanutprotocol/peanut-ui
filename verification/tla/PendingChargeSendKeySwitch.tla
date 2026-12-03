@@ -147,7 +147,7 @@ RecoverFinishUnresolved(k) ==
                   /\ unknownFlagEpoch' =
                          IF "UnknownFlagLeakAfterFinish" \in Gaps THEN 0 ELSE tok
                   /\ UNCHANGED <<uiUnknown, uiUnknownOwner, uiCorrupted>>
-             ELSE /\ IF "NoEpochGuard" \in Gaps /\ mounted /\ activeKey \in Keys /\ activeKey # k
+             ELSE /\ IF "NoEpochGuard" \in Gaps /\ mounted /\ activeKey \in Keys /\ keyEpoch # tok
                      THEN uiCorrupted' = TRUE
                      ELSE UNCHANGED uiCorrupted
                   /\ UNCHANGED <<uiUnknown, uiUnknownOwner, unknownFlagEpoch,
@@ -169,9 +169,15 @@ RecoverFinishResolved(k) ==
                   /\ unknownFlagEpoch' = 0
                   /\ inFlightUnknownFlag' = FALSE
                   /\ UNCHANGED uiCorrupted
-             ELSE /\ UNCHANGED <<marker, uiUnknown, uiUnknownOwner,
-                                 unknownFlagEpoch, inFlightUnknownFlag,
-                                 uiCorrupted>>
+             ELSE /\ IF "NoEpochGuard" \in Gaps /\ mounted /\ activeKey \in Keys /\ keyEpoch # tok
+                     THEN /\ uiCorrupted' = TRUE
+                          /\ marker' =
+                                 IF activeKey = k
+                                 THEN [marker EXCEPT ![k] = "resolved"]
+                                 ELSE marker
+                     ELSE /\ UNCHANGED <<marker, uiCorrupted>>
+                  /\ UNCHANGED <<uiUnknown, uiUnknownOwner, unknownFlagEpoch,
+                                 inFlightUnknownFlag>>
           /\ UNCHANGED <<mounted, activeKey, keyEpoch, hasResumed, sending,
                          ownedToken, effectSleptOn, unownedLatchWiped>>
 
