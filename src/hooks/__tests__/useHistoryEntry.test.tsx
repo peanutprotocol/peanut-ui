@@ -79,4 +79,17 @@ describe('useHistoryEntry', () => {
 
         expect(mockApiFetch).not.toHaveBeenCalled()
     })
+
+    it('fails closed when a 200 response is missing required history fields', async () => {
+        mockApiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve({}),
+        })
+
+        const { result } = renderHook(() => useHistoryEntry('intent-1', 'CRYPTO_WITHDRAW'), { wrapper })
+
+        await waitFor(() => expect(result.current.isError).toBe(true))
+        expect(result.current.data).toBeUndefined()
+    })
 })

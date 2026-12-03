@@ -4,13 +4,11 @@ import { type IntentKind } from '@/components/TransactionDetails/strategies/regi
 import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import { completeHistoryEntry, isSettling, type HistoryEntry } from '@/utils/history.utils'
-import { isRecord } from '@/utils/is-record'
+import { parseHistoryEntry } from '@/services/history-response'
 
 const SETTLING_POLL_MS = 15_000
 
-const historyEntryDecoder = customDecoder<HistoryEntry>('GET /history/:id', (body) =>
-    isRecord(body) ? (body as unknown as HistoryEntry) : null
-)
+const historyEntryDecoder = customDecoder<HistoryEntry>('GET /history/:id', parseHistoryEntry)
 
 /**
  * One history entry, read by id and kind from GET /history/:id. The API

@@ -75,4 +75,12 @@ describe('payment explorer data layer', () => {
         expect(error).toBeInstanceOf(Error)
         expect(error.status).toBe(403)
     })
+
+    it('rejects a 200 graph with malformed node rows or stats', async () => {
+        jest.mocked(serverFetch).mockResolvedValue(response({ ...emptyGraph, nodes: [null] }))
+        await expect(fetchPaymentNetwork(5000)).rejects.toMatchObject({ status: 503, code: 'NETWORK_ERROR' })
+
+        jest.mocked(serverFetch).mockResolvedValue(response({ ...emptyGraph, stats: { totalNodes: 'bad' } }))
+        await expect(fetchPaymentNetwork(5000)).rejects.toMatchObject({ status: 503, code: 'NETWORK_ERROR' })
+    })
 })

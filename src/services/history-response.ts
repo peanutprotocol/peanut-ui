@@ -9,6 +9,32 @@ export type HistoryPage = {
 }
 
 /**
+ * Validate a single history entry from GET /history/:id before passing it to
+ * `completeHistoryEntry`. Rejects `{}` and unparseable timestamps so malformed
+ * 200 responses surface as contract failures rather than broken receipts.
+ */
+export function parseHistoryEntry(value: unknown): HistoryEntry | null {
+    if (!isRecord(value)) return null
+    if (
+        typeof value.uuid !== 'string' ||
+        value.uuid.length === 0 ||
+        typeof value.type !== 'string' ||
+        typeof value.status !== 'string' ||
+        typeof value.amount !== 'string'
+    ) {
+        return null
+    }
+    const validTimestamp =
+        (value.timestamp instanceof Date && !Number.isNaN(value.timestamp.getTime())) ||
+        (typeof value.timestamp === 'string' && !Number.isNaN(Date.parse(value.timestamp)))
+    if (!validTimestamp) return null
+    if (value.extraData !== undefined && !isRecord(value.extraData)) return null
+    if (value.recipientAccount !== undefined && !isRecord(value.recipientAccount)) return null
+    if (value.senderAccount !== undefined && !isRecord(value.senderAccount)) return null
+    return value as unknown as HistoryEntry
+}
+
+/**
  * The body of GET /users/history, or null when it does not have that shape.
  * `response.json()` is untyped: without this check a body whose `entries` was
  * not an array crashed the history query on `entries.map` (PEANUT-UI-V2T).
