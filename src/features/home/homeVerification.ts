@@ -166,18 +166,36 @@ export function firstPaymentCardWord(input: {
  * stored time records the state (peanut-api-ts #2352); an entry without one has no `since`.
  */
 export type ActivityStatusRow = (
-    | { kind: 'account'; account: HomeAccount; word: 'getting_ready' | 'under_review' | 'not_approved' }
+    | {
+          kind: 'account'
+          account: HomeAccount
+          word: 'getting_ready' | 'under_review' | 'not_approved' | 'action_needed'
+      }
     | { kind: 'card'; word: 'getting_ready' | 'under_review' | 'not_approved' }
 ) & { since?: string }
 
 const isWaitOrRefusal = (word: StatusWord | null): word is 'getting_ready' | 'under_review' | 'not_approved' =>
     word === 'getting_ready' || word === 'under_review' || word === 'not_approved'
 
-const sinceOf = (entry: FeatureReportEntry | undefined) => (entry?.since ? { since: entry.since } : {})
+/** The row's time: the request's, while a provider's request for more information gives the word; else the entry's. */
+const sinceOf = (entry: FeatureReportEntry | undefined) => {
+    const since = entry?.informationRequest?.since ?? entry?.since
+    return since ? { since } : {}
+}
+
+/**
+ * A provider's request for more information the user can answer is an Activity row too: it has no Home card
+ * (the cards are the API's tasks), and the row's drawer holds its deadline and its questions.
+ */
+const isActivityWord = (
+    word: StatusWord | null,
+    entry: FeatureReportEntry
+): word is 'getting_ready' | 'under_review' | 'not_approved' | 'action_needed' =>
+    isWaitOrRefusal(word) || (word === 'action_needed' && entry.informationRequest?.state === 'open')
 
 /**
  * The Activity rows after onboarding: each local transfer, USD, EUR and the card that waits or was
- * refused. Before the ID check nothing has a state of its own, so there are no rows. The other bank
+ * refused, and an account whose provider's request for more information the user can answer. Before the ID check nothing has a state of its own, so there are no rows. The other bank
  * currencies stay in the Accounts drawer: the approval starts their review together with USD and
  * EUR, and four rows would say one thing.
  *
@@ -194,7 +212,7 @@ export function activityStatusRows(input: {
         const transfer = isTransfer(currency)
         const entry = accountEntry(input.report, transfer ? 'local' : 'bank', currency)
         const word = accountWord(input.held?.[currency], entry)
-        return isWaitOrRefusal(word)
+        return isActivityWord(word, entry)
             ? [{ kind: 'account', account: { currency, transfer }, word, ...sinceOf(entry) }]
             : []
     })

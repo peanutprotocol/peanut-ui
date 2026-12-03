@@ -2500,6 +2500,20 @@
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
         }
     },
+    "informationRequest": {
+        "deadlinePause": "Respondé a más tardar el {deadline}. Sin tu respuesta, nuestro proveedor va a pausar esta cuenta después de esa fecha.",
+        "deadlineClose": "Respondé a más tardar el {deadline}. Sin tu respuesta, nuestro proveedor no puede abrir esta cuenta.",
+        "addFile": "Agregá un documento o una foto",
+        "fileWrongType": "Elegí un archivo PDF, JPG, PNG o HEIC.",
+        "sendTitle": "Revisá y enviá",
+        "templates": {
+            "expected_activity": "Montos que esperás mover"
+        },
+        "imageTooSmall": "Esta imagen es muy chica para leerla. Sacá una foto nueva o elegí un archivo más grande.",
+        "filesTooLarge": "Estos archivos pesan demasiado juntos. Sacá uno.",
+        "requestTooLarge": "Los archivos pesan más de 40 MB juntos. Sacá algunos.",
+        "refusedBody": "El sistema de nuestro proveedor las rechazó antes de la revisión. Contactá a soporte para completar esta solicitud."
+    },
     "unsupportedWebView": {
         "title": "Necesitás actualizar para continuar",
         "body": {
