@@ -707,7 +707,6 @@ module.exports = [
             'src/app/actions/offramp.ts',
             'src/app/actions/onramp-quote.ts',
             'src/app/actions/onramp.ts',
-            'src/app/actions/sumsub.ts',
             'src/components/Claim/Link/useInitialClaimFlow.ts',
             'src/components/Claim/useClaimLink.tsx',
             'src/features/qr-code/useQrClaimFlow.ts',
