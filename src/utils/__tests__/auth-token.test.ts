@@ -711,6 +711,112 @@ describe('auth-token', () => {
 
                 expect(auth.getAuthToken()).toBeNull()
             })
+
+            it('serializes clearAuthToken after an already-started Preferences.set so logout always wins on disk', async () => {
+                mockSecureStore.isGuardedStoreSupported.mockReturnValue(false)
+                const ops: string[] = []
+                let resolveSet!: () => void
+                mockPreferences.set.mockImplementationOnce(
+                    () =>
+                        new Promise<void>((resolve) => {
+                            ops.push('set:start')
+                            resolveSet = () => {
+                                ops.push('set:commit')
+                                resolve()
+                            }
+                        })
+                )
+                mockPreferences.remove.mockImplementation(async ({ key }: { key: string }) => {
+                    ops.push(`remove:${key}`)
+                })
+
+                auth.setAuthToken('in-flight-token')
+                await flushAsync()
+                expect(ops).toEqual(['set:start'])
+
+                const clearPromise = auth.clearAuthToken()
+                await flushAsync()
+                // clear must wait for the in-flight bridge write before removing storage
+                expect(ops).toEqual(['set:start'])
+
+                resolveSet()
+                await clearPromise
+
+                expect(ops).toEqual(['set:start', 'set:commit', 'remove:jwt-token', 'remove:guarded-token-present'])
+                expect(auth.getAuthToken()).toBeNull()
+            })
+
+            it('does not write the guarded marker or flip sessionMode when clearAuthToken runs mid-guardedWrite in persistNativeToken', async () => {
+                mockSecureStore.isGuardedStoreSupported.mockReturnValue(true)
+                mockSecureStore.isBiometryEnrolled.mockResolvedValue(true)
+                mockSecureStore.canWriteSilently.mockReturnValue(true)
+                mockStoredPrefs({})
+                let resolveWrite!: () => void
+                mockSecureStore.guardedWrite.mockImplementationOnce(
+                    () => new Promise<void>((resolve) => (resolveWrite = resolve))
+                )
+
+                auth.setAuthToken('born-guarded-token')
+                await flushAsync()
+                expect(mockSecureStore.guardedWrite).toHaveBeenCalledWith('born-guarded-token')
+
+                const clearPromise = auth.clearAuthToken()
+                resolveWrite()
+                await clearPromise
+                await flushAsync()
+
+                expect(mockPreferences.set).not.toHaveBeenCalledWith({
+                    key: 'guarded-token-present',
+                    value: '1',
+                })
+                expect(mockSecureStore.guardedDelete).toHaveBeenCalled()
+                await expect(auth.getSessionMode()).resolves.toBe('none')
+            })
+
+            it('does not write the guarded marker or flip sessionMode when clearAuthToken runs mid-guardedWrite in migratePlainToGuarded', async () => {
+                mockSecureStore.isGuardedStoreSupported.mockReturnValue(true)
+                mockSecureStore.isBiometryEnrolled.mockResolvedValue(true)
+                mockStoredPrefs({ 'jwt-token': 'plain-jwt' })
+                await auth.authReady()
+
+                let resolveWrite!: () => void
+                mockSecureStore.guardedWrite.mockImplementationOnce(
+                    () => new Promise<void>((resolve) => (resolveWrite = resolve))
+                )
+
+                const migratePromise = auth.migratePlainToGuarded()
+                await flushAsync()
+                expect(mockSecureStore.guardedWrite).toHaveBeenCalledWith('plain-jwt')
+
+                const clearPromise = auth.clearAuthToken()
+                resolveWrite()
+                await Promise.all([migratePromise, clearPromise])
+
+                expect(mockPreferences.set).not.toHaveBeenCalledWith({
+                    key: 'guarded-token-present',
+                    value: '1',
+                })
+                expect(mockSecureStore.guardedDelete).toHaveBeenCalled()
+            })
+
+            it('aborts unlockGuardedToken not-found fallback when clearAuthToken runs while checking Preferences', async () => {
+                mockSecureStore.guardedRead.mockRejectedValueOnce(
+                    new mockSecureStore.GuardedStoreError('not-found', 'gone')
+                )
+                let resolvePlainGet!: (value: { value: string | null }) => void
+                mockPreferences.get.mockImplementationOnce(() => new Promise((resolve) => (resolvePlainGet = resolve)))
+
+                const unlockPromise = auth.unlockGuardedToken('unlock')
+                await flushAsync()
+                await auth.clearAuthToken()
+                const epochAfterClear = auth.getClearEpoch()
+                const deleteCallsAfterClear = mockSecureStore.guardedDelete.mock.calls.length
+
+                resolvePlainGet({ value: null })
+                await expect(unlockPromise).resolves.toBe('cancelled')
+                expect(auth.getClearEpoch()).toBe(epochAfterClear)
+                expect(mockSecureStore.guardedDelete).toHaveBeenCalledTimes(deleteCallsAfterClear)
+            })
         })
     })
 })

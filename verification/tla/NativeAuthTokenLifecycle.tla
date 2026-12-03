@@ -7,18 +7,23 @@
    Spec-local: every constant. Verifies that in-flight native bridge awaits
    (guardedRead, Preferences.get, Preferences.set, guardedWrite) cannot
    resurrect a cleared or re-locked session when clearAuthToken() or
-   suspendAuthSession() interleaves.
+   suspendAuthSession() interleaves — including when a native bridge write has
+   already been dispatched before clearAuthToken() runs.
 
    Gaps (each corresponds to one Buggy cfg with a Replay test):
-     UnlockNoGenGuard      unlockGuardedToken assigns nativeToken and unlocks
-                           without checking sessionGen, resurrecting a cleared
-                           or re-locked session.
-     PersistNoEpochGuard   persistNativeToken writes Preferences without
-                           checking clearEpoch, resurrecting a logged-out
-                           session on disk.
-     HydrateNoGenGuard     hydrateFromPreferences assigns nativeToken without
-                           checking sessionGen, resurrecting a cleared or
-                           locked session in memory. *)
+     UnlockNoGenGuard          unlockGuardedToken assigns nativeToken and
+                               unlocks without checking sessionGen, resurrecting
+                               a cleared or re-locked session.
+     PersistNoEpochGuard       persistNativeToken dispatches Preferences.set
+                               without checking clearEpoch, resurrecting a
+                               logged-out session on disk.
+     HydrateNoGenGuard         hydrateFromPreferences assigns nativeToken
+                               without checking sessionGen, resurrecting a
+                               cleared or locked session in memory.
+     ClearNoDrainBridgeWrite   clearAuthToken deletes storage without waiting
+                               for an already-dispatched Preferences.set /
+                               guardedWrite bridge call to finish, letting the
+                               late commit restore the logged-out token on disk. *)
 
 EXTENDS Naturals
 
@@ -39,10 +44,11 @@ VARIABLES clearEpoch,
           unlockInFlight,
           unlockGen,
           unlockToken,
-          persistInFlight,
+          persistState,
           persistEpoch,
           persistToken,
           persistGuarded,
+          clearPendingStorage,
           hydrateInFlight,
           hydrateGen,
           hydrateRead,
@@ -52,7 +58,8 @@ VARIABLES clearEpoch,
 vars == <<clearEpoch, sessionGen, lockState, nativeToken, readyGateArmed,
           storedPlain, storedMarker, storedGuarded,
           unlockInFlight, unlockGen, unlockToken,
-          persistInFlight, persistEpoch, persistToken, persistGuarded,
+          persistState, persistEpoch, persistToken, persistGuarded,
+          clearPendingStorage,
           hydrateInFlight, hydrateGen, hydrateRead,
           cleared, staleWriteViolation>>
 
@@ -68,10 +75,11 @@ TypeOK ==
     /\ unlockInFlight \in BOOLEAN
     /\ unlockGen \in Epochs
     /\ unlockToken \in OptTokens
-    /\ persistInFlight \in BOOLEAN
+    /\ persistState \in {"idle", "queued", "bridge"}
     /\ persistEpoch \in Epochs
     /\ persistToken \in OptTokens
     /\ persistGuarded \in BOOLEAN
+    /\ clearPendingStorage \in BOOLEAN
     /\ hydrateInFlight \in BOOLEAN
     /\ hydrateGen \in Epochs
     /\ hydrateRead \in OptTokens
@@ -95,26 +103,30 @@ Init ==
     /\ unlockInFlight = FALSE
     /\ unlockGen = 0
     /\ unlockToken = "NONE"
-    /\ persistInFlight = FALSE
+    /\ persistState = "idle"
     /\ persistEpoch = 0
     /\ persistToken = "NONE"
     /\ persistGuarded = FALSE
+    /\ clearPendingStorage = FALSE
     /\ hydrateInFlight = FALSE
     /\ hydrateGen = 0
     /\ hydrateRead = "NONE"
     /\ cleared = FALSE
     /\ staleWriteViolation = FALSE
 
-\* Start unlockGuardedToken(): captures sessionGen and starts awaiting guardedRead().
+\* Start unlockGuardedToken(): captures sessionGen after storageWriteChain settles.
 StartUnlock ==
     /\ ~unlockInFlight
+    /\ ~clearPendingStorage
+    /\ persistState # "bridge"
     /\ storedGuarded \in Tokens
     /\ unlockInFlight' = TRUE
     /\ unlockGen' = sessionGen
     /\ unlockToken' = storedGuarded
     /\ UNCHANGED <<clearEpoch, sessionGen, lockState, nativeToken, readyGateArmed,
                    storedPlain, storedMarker, storedGuarded,
-                   persistInFlight, persistEpoch, persistToken, persistGuarded,
+                   persistState, persistEpoch, persistToken, persistGuarded,
+                   clearPendingStorage,
                    hydrateInFlight, hydrateGen, hydrateRead,
                    cleared, staleWriteViolation>>
 
@@ -130,7 +142,8 @@ FinishUnlock ==
             /\ readyGateArmed' = FALSE
        ELSE /\ UNCHANGED <<nativeToken, lockState, readyGateArmed>>
     /\ UNCHANGED <<clearEpoch, sessionGen, storedPlain, storedMarker, storedGuarded,
-                   persistInFlight, persistEpoch, persistToken, persistGuarded,
+                   persistState, persistEpoch, persistToken, persistGuarded,
+                   clearPendingStorage,
                    hydrateInFlight, hydrateGen, hydrateRead,
                    cleared, staleWriteViolation>>
 
@@ -143,12 +156,14 @@ SuspendAuthSession ==
     /\ lockState' = "locked"
     /\ UNCHANGED <<clearEpoch, storedPlain, storedMarker, storedGuarded,
                    unlockInFlight, unlockGen, unlockToken,
-                   persistInFlight, persistEpoch, persistToken, persistGuarded,
+                   persistState, persistEpoch, persistToken, persistGuarded,
+                   clearPendingStorage,
                    hydrateInFlight, hydrateGen, hydrateRead,
                    cleared, staleWriteViolation>>
 
-\* clearAuthToken(): bumps clearEpoch & sessionGen, wipes memory & storage, releases gate.
-ClearAuthToken ==
+\* clearAuthToken(): bumps clearEpoch & sessionGen, wipes in-memory token immediately,
+\* and enqueues storage deletion onto storageWriteChain (draining any active bridge write).
+StartClearAuthToken ==
     /\ clearEpoch < MaxOps
     /\ sessionGen < MaxOps
     /\ clearEpoch' = clearEpoch + 1
@@ -156,56 +171,97 @@ ClearAuthToken ==
     /\ nativeToken' = "NONE"
     /\ readyGateArmed' = FALSE
     /\ lockState' = "unlocked"
-    /\ storedPlain' = "NONE"
-    /\ storedMarker' = FALSE
-    /\ storedGuarded' = "NONE"
     /\ cleared' = TRUE
+    /\ IF ("ClearNoDrainBridgeWrite" \in Gaps) \/ (persistState # "bridge")
+       THEN /\ storedPlain' = "NONE"
+            /\ storedMarker' = FALSE
+            /\ storedGuarded' = "NONE"
+            /\ clearPendingStorage' = FALSE
+       ELSE /\ clearPendingStorage' = TRUE
+            /\ UNCHANGED <<storedPlain, storedMarker, storedGuarded>>
     /\ UNCHANGED <<unlockInFlight, unlockGen, unlockToken,
-                   persistInFlight, persistEpoch, persistToken, persistGuarded,
+                   persistState, persistEpoch, persistToken, persistGuarded,
                    hydrateInFlight, hydrateGen, hydrateRead,
                    staleWriteViolation>>
 
-\* setAuthToken(tok): ignored while locked; otherwise sets nativeToken and kicks off
-\* fire-and-forget persistNativeToken(tok, clearEpoch).
+\* Serialized storage wipe runs once the in-flight bridge write completes.
+CommitClearStorage ==
+    /\ clearPendingStorage
+    /\ persistState # "bridge"
+    /\ clearPendingStorage' = FALSE
+    /\ IF cleared
+       THEN /\ storedPlain' = "NONE"
+            /\ storedMarker' = FALSE
+            /\ storedGuarded' = "NONE"
+       ELSE UNCHANGED <<storedPlain, storedMarker, storedGuarded>>
+    /\ UNCHANGED <<clearEpoch, sessionGen, lockState, nativeToken, readyGateArmed,
+                   unlockInFlight, unlockGen, unlockToken,
+                   persistState, persistEpoch, persistToken, persistGuarded,
+                   hydrateInFlight, hydrateGen, hydrateRead,
+                   cleared, staleWriteViolation>>
+
+\* setAuthToken(tok): ignored while locked; sets nativeToken and queues persistNativeToken.
 SetAuthToken(tok, asGuarded) ==
-    /\ ~persistInFlight
+    /\ persistState = "idle"
+    /\ ~clearPendingStorage
     /\ lockState = "unlocked"
     /\ nativeToken' = tok
     /\ cleared' = FALSE
-    /\ persistInFlight' = TRUE
+    /\ persistState' = "queued"
     /\ persistEpoch' = clearEpoch
     /\ persistToken' = tok
     /\ persistGuarded' = asGuarded
     /\ UNCHANGED <<clearEpoch, sessionGen, lockState, readyGateArmed,
                    storedPlain, storedMarker, storedGuarded,
                    unlockInFlight, unlockGen, unlockToken,
+                   clearPendingStorage,
                    hydrateInFlight, hydrateGen, hydrateRead,
                    staleWriteViolation>>
 
-\* Finish persistNativeToken(): checks clearEpoch unless PersistNoEpochGuard gap is active.
-FinishPersist ==
-    /\ persistInFlight
-    /\ persistInFlight' = FALSE
+\* persistNativeToken() checks clearEpoch before dispatching the native bridge write.
+DispatchBridgeWrite ==
+    /\ persistState = "queued"
+    /\ IF ("PersistNoEpochGuard" \in Gaps) \/ (clearEpoch = persistEpoch)
+       THEN /\ persistState' = "bridge"
+            /\ UNCHANGED <<persistEpoch, persistToken, persistGuarded>>
+       ELSE /\ persistState' = "idle"
+            /\ persistEpoch' = 0
+            /\ persistToken' = "NONE"
+            /\ persistGuarded' = FALSE
+    /\ UNCHANGED <<clearEpoch, sessionGen, lockState, nativeToken, readyGateArmed,
+                   storedPlain, storedMarker, storedGuarded,
+                   unlockInFlight, unlockGen, unlockToken,
+                   clearPendingStorage,
+                   hydrateInFlight, hydrateGen, hydrateRead,
+                   cleared, staleWriteViolation>>
+
+\* The native bridge write commits to disk. If clearAuthToken() ran after dispatch
+\* and did NOT wait to drain the bridge write, this commit overwrites the wipe.
+CommitBridgeWrite ==
+    /\ persistState = "bridge"
+    /\ persistState' = "idle"
     /\ persistEpoch' = 0
     /\ persistToken' = "NONE"
     /\ persistGuarded' = FALSE
-    /\ IF ("PersistNoEpochGuard" \in Gaps) \/ (clearEpoch = persistEpoch)
-       THEN /\ IF persistGuarded
-               THEN /\ storedGuarded' = persistToken
-                    /\ storedMarker' = TRUE
-                    /\ UNCHANGED storedPlain
-               ELSE /\ storedPlain' = persistToken
-                    /\ UNCHANGED <<storedGuarded, storedMarker>>
-            /\ staleWriteViolation' = (staleWriteViolation \/ (clearEpoch # persistEpoch))
-       ELSE /\ UNCHANGED <<storedPlain, storedMarker, storedGuarded, staleWriteViolation>>
+    /\ IF persistGuarded
+       THEN /\ storedGuarded' = persistToken
+            /\ storedMarker' = (IF clearEpoch = persistEpoch THEN TRUE ELSE storedMarker)
+            /\ UNCHANGED storedPlain
+       ELSE /\ storedPlain' = persistToken
+            /\ UNCHANGED <<storedGuarded, storedMarker>>
+    /\ staleWriteViolation' =
+         (staleWriteViolation \/ (clearEpoch # persistEpoch /\ ~clearPendingStorage))
     /\ UNCHANGED <<clearEpoch, sessionGen, lockState, nativeToken, readyGateArmed,
                    unlockInFlight, unlockGen, unlockToken,
+                   clearPendingStorage,
                    hydrateInFlight, hydrateGen, hydrateRead,
                    cleared>>
 
-\* Start hydrateFromPreferences(): plain mode only (authReady skips hydration in guarded mode).
+\* Start hydrateFromPreferences(): plain mode only, after storageWriteChain settles.
 StartHydrate ==
     /\ ~hydrateInFlight
+    /\ ~clearPendingStorage
+    /\ persistState # "bridge"
     /\ ~storedMarker
     /\ lockState = "unlocked"
     /\ storedPlain \in Tokens
@@ -215,7 +271,8 @@ StartHydrate ==
     /\ UNCHANGED <<clearEpoch, sessionGen, lockState, nativeToken, readyGateArmed,
                    storedPlain, storedMarker, storedGuarded,
                    unlockInFlight, unlockGen, unlockToken,
-                   persistInFlight, persistEpoch, persistToken, persistGuarded,
+                   persistState, persistEpoch, persistToken, persistGuarded,
+                   clearPendingStorage,
                    cleared, staleWriteViolation>>
 
 \* Finish hydrateFromPreferences(): checks sessionGen unless HydrateNoGenGuard gap is active.
@@ -230,16 +287,19 @@ FinishHydrate ==
     /\ UNCHANGED <<clearEpoch, sessionGen, lockState, readyGateArmed,
                    storedPlain, storedMarker, storedGuarded,
                    unlockInFlight, unlockGen, unlockToken,
-                   persistInFlight, persistEpoch, persistToken, persistGuarded,
+                   persistState, persistEpoch, persistToken, persistGuarded,
+                   clearPendingStorage,
                    cleared, staleWriteViolation>>
 
 Next ==
     \/ StartUnlock
     \/ FinishUnlock
     \/ SuspendAuthSession
-    \/ ClearAuthToken
+    \/ StartClearAuthToken
+    \/ CommitClearStorage
     \/ \E tok \in Tokens, g \in BOOLEAN : SetAuthToken(tok, g)
-    \/ FinishPersist
+    \/ DispatchBridgeWrite
+    \/ CommitBridgeWrite
     \/ StartHydrate
     \/ FinishHydrate
 
@@ -249,8 +309,11 @@ Spec == Init /\ [][Next]_vars
 LockedHasNoToken ==
     (lockState = "locked") => (nativeToken = "NONE" /\ readyGateArmed = TRUE)
 
+\* Once clearAuthToken() has settled (clearPendingStorage = FALSE), neither memory
+\* nor disk may hold a resurrected token or marker.
 ClearedHasNoResurrectedToken ==
-    cleared => (nativeToken = "NONE" /\ storedPlain = "NONE" /\ ~storedMarker /\ storedGuarded = "NONE")
+    (cleared /\ ~clearPendingStorage) =>
+        (nativeToken = "NONE" /\ storedPlain = "NONE" /\ ~storedMarker /\ storedGuarded = "NONE")
 
 NoStaleStorageWrite == ~staleWriteViolation
 
