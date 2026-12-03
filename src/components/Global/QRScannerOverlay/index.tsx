@@ -21,8 +21,21 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { PUSH_PROMPT_TRIGGERS } from '@/constants/push-prompt.consts'
 import { offerPushPrompt } from '@/hooks/useNotifications'
 import { BASE_URL } from '@/constants/general.consts'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
 import { openExternalUrl } from '@/utils/capacitor'
+
+const qrRedirectLookupDecoder = customDecoder<{ claimed?: boolean; redirectUrl?: string }>(
+    'QrRedirectLookup',
+    (body) => {
+        if (!isRecord(body)) return null
+        return {
+            claimed: typeof body.claimed === 'boolean' ? body.claimed : undefined,
+            redirectUrl: typeof body.redirectUrl === 'string' ? body.redirectUrl : undefined,
+        }
+    }
+)
 import { pixKeyToQrPayUrl } from '@/utils/pix.utils'
 import { extractPaymentValue } from '@/utils/clipboard-extract.utils'
 import { recipientPayUrl, qrClaimUrl, deepLinkToNativePath } from '@/utils/native-routes'
@@ -281,13 +294,18 @@ export default function QRScannerOverlay() {
                                 method: 'GET',
                                 redactTelemetry: true,
                             })
-                            const lookup = await response.json()
+                            const decoded = await decodeApiResponse(response, qrRedirectLookupDecoder, {
+                                route: '/qr/:code',
+                                method: 'GET',
+                                fallbackMessage: 'Failed to look up QR redirect',
+                            })
 
-                            if (lookup.claimed && lookup.redirectUrl) {
+                            if (decoded.ok && decoded.data.claimed && decoded.data.redirectUrl) {
                                 // The server sends an absolute peanut.me URL —
                                 // pushed raw it left the app (Safari on iOS, a
                                 // /setup bounce on Android). Map it in-app.
-                                redirectUrl = deepLinkToNativePath(lookup.redirectUrl) ?? qrClaimUrl(redirectQrCode)
+                                redirectUrl =
+                                    deepLinkToNativePath(decoded.data.redirectUrl) ?? qrClaimUrl(redirectQrCode)
                             } else {
                                 redirectUrl = qrClaimUrl(redirectQrCode)
                             }

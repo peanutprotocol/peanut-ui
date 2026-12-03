@@ -192,7 +192,7 @@ export function RewardsPage() {
                                 />
                             )}
                         </div>
-                        {tierInfo?.data.currentTier < 2 && (
+                        {tierInfo?.data.currentTier < 2 && tierInfo.data.pointsToNextTier !== null && (
                             <p className="text-center text-body-xs text-foreground-secondary">
                                 {t('pointsToNextTier', { count: tierInfo.data.pointsToNextTier })}
                             </p>
