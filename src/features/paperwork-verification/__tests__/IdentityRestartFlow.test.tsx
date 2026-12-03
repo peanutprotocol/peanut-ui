@@ -36,6 +36,9 @@ jest.mock('@/app/actions/kyc-workflow', () => ({
 }))
 const mockFetchUser = jest.fn(async () => {})
 let mockCapabilities: UserCapabilities | undefined
+const approved = (country: string) => ({ country, status: 'VERIFIED' as const, updatedAt: null })
+const declared = (country: string) => ({ country, status: 'UNVERIFIED', updatedAt: null, secondCountry: null })
+let mockResidence: { verified: ReturnType<typeof approved> | null; declared: ReturnType<typeof declared> | null }
 jest.mock('@/context/authContext', () => ({
     useOptionalAuth: () => null,
     useAuth: () => ({
@@ -43,10 +46,7 @@ jest.mock('@/context/authContext', () => ({
         user: {
             user: { username: 'tester' },
             capabilities: mockCapabilities,
-            residence: {
-                verified: null,
-                declared: { country: 'PT', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
-            },
+            residence: mockResidence,
             // signed up from Ukraine: temporary protection is offered
             geo: { signup: { vercelIp: { country: 'UA', observedAt: '2026-10-01T10:00:00.000Z' } } },
         },
@@ -132,6 +132,7 @@ const renderFlow = (onExit = jest.fn()) =>
 beforeEach(() => {
     jest.clearAllMocks()
     mockCapabilities = undefined
+    mockResidence = { verified: approved('PT'), declared: declared('PT') }
     jest.mocked(getKycDetails).mockResolvedValue({
         name: { first: null, last: null },
         nationality: 'PT',
@@ -386,5 +387,31 @@ describe('IdentityRestartFlow', () => {
         expect(outcome).toEqual(expect.objectContaining({ restart: true, outcome: 'opened' }))
         expect(outcome).not.toHaveProperty('issuing_country')
         expect(outcome).not.toHaveProperty('document_type')
+    })
+
+    describe('a declared residence that differs from the approved one', () => {
+        const twoCountries = {
+            ...plan,
+            routes: [{ ...plan.routes[0], documents: [{ ...plan.routes[0].documents[0], countries: ['PT', 'ES'] }] }],
+        }
+        beforeEach(() => {
+            // an ID card and a passport issued by the declared country (PT) are refused for the approved one (ES)
+            mockResidence = { verified: approved('ES'), declared: declared('PT') }
+            jest.mocked(getKycDetails).mockResolvedValue({
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            })
+        })
+
+        // characterization of today's behaviour: the app picks the residence itself, declared first
+        it('lists the IDs of the declared country', async () => {
+            mockPlan.mockResolvedValue(twoCountries)
+            renderFlow()
+            expect(await screen.findByTestId('verify-id-option-PASSPORT-PT')).toBeInTheDocument()
+            expect(screen.queryByTestId('verify-id-option-PASSPORT-ES')).toBeNull()
+        })
     })
 })
