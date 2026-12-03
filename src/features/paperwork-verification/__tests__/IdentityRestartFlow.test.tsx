@@ -406,12 +406,63 @@ describe('IdentityRestartFlow', () => {
             })
         })
 
-        // characterization of today's behaviour: the app picks the residence itself, declared first
-        it('lists the IDs of the declared country', async () => {
+        // Verify again re-checks the approved residence; only the residence-change flow moves it.
+        it('lists the IDs of the residence the API plans', async () => {
+            mockPlan.mockResolvedValue({ ...twoCountries, residence: 'ES' })
+            renderFlow()
+            expect(await screen.findByTestId('verify-id-option-PASSPORT-ES')).toBeInTheDocument()
+            expect(screen.queryByTestId('verify-id-option-PASSPORT-PT')).toBeNull()
+            expect(captured(ANALYTICS_EVENTS.KYC_PV_ID_VIEWED)).toHaveLength(1)
+        })
+
+        it('falls back to the approved residence, never the declared one, when an older API plans none', async () => {
             mockPlan.mockResolvedValue(twoCountries)
             renderFlow()
-            expect(await screen.findByTestId('verify-id-option-PASSPORT-PT')).toBeInTheDocument()
-            expect(screen.queryByTestId('verify-id-option-PASSPORT-ES')).toBeNull()
+            expect(await screen.findByTestId('verify-id-option-PASSPORT-ES')).toBeInTheDocument()
+            expect(screen.queryByTestId('verify-id-option-PASSPORT-PT')).toBeNull()
+        })
+
+        it('sends the planned residence with the pick', async () => {
+            mockPlan.mockResolvedValue({ ...twoCountries, residence: 'ES' })
+            renderFlow()
+            fireEvent.click(await screen.findByTestId('verify-id-option-PASSPORT-ES'))
+            await waitFor(() => expect(mockReplacement).toHaveBeenCalled())
+            expect(mockReplacement.mock.calls[0][0].documents).toEqual([
+                { key: 'identity', type: 'PASSPORT', issuingCountry: 'ES' },
+            ])
+            expect(captured(ANALYTICS_EVENTS.KYC_PV_ID_SUBMITTED)).toEqual([
+                expect.objectContaining({ issuing_country_is_residence: true }),
+            ])
+        })
+    })
+
+    describe('the picks the API left open', () => {
+        // a driver's licence closes the card; the local account is not open, so the card is the only open pick
+        const picks = { qr: false, bank: false, local: true, card: true }
+        const withLicence = {
+            ...plan,
+            features: picks,
+            routes: [
+                {
+                    ...plan.routes[0],
+                    documents: [{ ...plan.routes[0].documents[0], types: ['PASSPORT', 'ID_CARD', 'DRIVERS'] }],
+                },
+            ],
+            documentTypeRefusals: { PT: { DRIVERS: ['card' as const] } },
+        } as KycDocumentPlan
+
+        it('judges the IDs on the open picks: the licence that closes the one open feature is greyed', async () => {
+            mockPlan.mockResolvedValue({ ...withLicence, openFeatures: { ...picks, local: false } })
+            renderFlow()
+            expect(await screen.findByTestId('verify-id-refused-DRIVERS-PT')).toHaveAttribute('aria-disabled', 'true')
+            expect(screen.queryByTestId('verify-id-option-DRIVERS-PT')).toBeNull()
+        })
+
+        it('keeps the saved picks for a plan without open picks (an older API)', async () => {
+            mockPlan.mockResolvedValue(withLicence)
+            renderFlow()
+            expect(await screen.findByTestId('verify-id-option-DRIVERS-PT')).toBeInTheDocument()
+            expect(screen.queryByTestId('verify-id-refused-DRIVERS-PT')).toBeNull()
         })
     })
 })
