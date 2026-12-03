@@ -50,9 +50,14 @@ async function call(path: string, step: string, init?: RequestInit & { beforeDis
 
 const rawJsonDecoder = customDecoder<{ body: unknown }>('KycPaperworkBody', (body) => ({ body }))
 
-const json = async (response: Response, route = '/users/kyc/paperwork'): Promise<Record<string, unknown> | null> => {
+const json = async (
+    response: Response,
+    route = '/users/kyc/paperwork',
+    method: 'GET' | 'POST' | 'PUT' = 'GET'
+): Promise<Record<string, unknown> | null> => {
     const decoded = await decodeApiResponse(response, rawJsonDecoder, {
         route,
+        method,
         fallbackMessage: 'Invalid KYC paperwork response',
     })
     const value = decoded.ok ? decoded.data.body : decoded.kind === 'http' ? (decoded.body ?? null) : null
@@ -117,7 +122,7 @@ export async function searchKycPlaces(country: string, query: string): Promise<K
             method: 'POST',
             body: JSON.stringify({ country, query }),
         })
-        const body = response.ok ? await json(response, '/users/kyc/places/search') : null
+        const body = response.ok ? await json(response, '/users/kyc/places/search', 'POST') : null
         return Array.isArray(body?.places) ? (body.places as KycPlace[]) : []
     } catch {
         return []
@@ -202,7 +207,7 @@ export async function saveKycAnswers(
     } catch {
         return { kind: 'retry' }
     }
-    const body = await json(response, '/users/kyc/answers/:step')
+    const body = await json(response, '/users/kyc/answers/:step', 'PUT')
     if (response.ok)
         return { kind: 'saved', next: (body?.next as PaperworkVerificationStepId | null | undefined) ?? null }
     if (response.status === 422 && isRecord(body?.errors))
@@ -247,7 +252,7 @@ export async function startPaperworkVerificationIdentity(
     } catch {
         return { kind: 'failed' }
     }
-    const body = await json(response)
+    const body = await json(response, '/users/kyc/attempts/:attemptId/token', 'POST')
     const message = userMessageOf(body)
     const code = codeOf(body)
     if (response.status === 403 && code === 'residence_not_supported') return { kind: 'residence-not-supported' }
@@ -296,7 +301,7 @@ export async function savePaperworkVerificationFeatures(
     } catch {
         return { kind: 'failed' }
     }
-    const body = await json(response, '/users/kyc-intents')
+    const body = await json(response, '/users/kyc-intents', 'PUT')
     if (response.ok) {
         const featuresReport = isRecord(body?.features) ? (body.features as KycFeatureReports) : undefined
         const outcome = savedFeaturesOutcome(features, before, featuresReport)
