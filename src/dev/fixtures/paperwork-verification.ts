@@ -638,6 +638,42 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'paperwork-verification-restart-declared-differs': {
+        capture: { expectSelector: '[data-testid="verify-id"]' },
+        route: '/verify?step=id&restart=1',
+        about: 'A user approved in Portugal who later declared Germany: "Verify again" lists the IDs of the approved residence the API plans for (Portugal), and greys the driver\'s licence that closes the one open feature.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'action_required' },
+                residence: { declared: 'DE', verified: 'PT', pending: null, declaredSecond: null },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(null, { qr: false, bank: false, local: true, card: true }),
+                // the API judges the open picks: the local account is not open in Portugal
+                residence: 'PT',
+                openFeatures: { qr: false, bank: false, local: false, card: true },
+                documentTypeRefusals: { PT: { DRIVERS: ['card'] } },
+            },
+            'GET /users/kyc/profile': {
+                ...profile('ACTION_REQUIRED'),
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'ACTION_REQUIRED',
+                    },
+                ],
+            },
+        },
+    },
     'paperwork-verification-needs-signup': {
         views: [
             {
