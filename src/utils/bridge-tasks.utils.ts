@@ -1,5 +1,5 @@
 import type { FeatureReport, FeatureReportEntry, NextAction } from '@/types/capabilities'
-import type { ProviderIdRequestReason } from '@/constants/kyc.consts'
+import { BRIDGE_HOSTED_SELFIE_PURPOSE, type ProviderIdRequestReason } from '@/constants/kyc.consts'
 
 /**
  * How many days before its due date a future-dated document request shows up.
@@ -129,6 +129,24 @@ const BRIDGE_DOCUMENT_TASK_PREFIX = 'bridge-document:'
 
 export const isBridgeDocumentTask = (task: NextAction): boolean => task.key.startsWith(BRIDGE_DOCUMENT_TASK_PREFIX)
 export const bridgeDocumentActionKey = (task: NextAction): string => task.key.slice(BRIDGE_DOCUMENT_TASK_PREFIX.length)
+
+/** The selfie Bridge takes in its hosted flow in place of the proof of address it asks for now. */
+export function selectBridgeSelfie(nextActions: readonly NextAction[]): NextAction | undefined {
+    return nextActions.find(
+        (action) =>
+            action.kind === 'bridge-hosted' && action.purpose === BRIDGE_HOSTED_SELFIE_PURPOSE && !action.effectiveDate
+    )
+}
+
+/** A proof-of-address step that Bridge also takes as a selfie in its hosted flow. */
+export function offersBridgeSelfie(action: NextAction | undefined, nextActions: readonly NextAction[]): boolean {
+    return (
+        action?.kind === 'sumsub' &&
+        action.levelKey === 'proof_of_address' &&
+        !action.effectiveDate &&
+        !!selectBridgeSelfie(nextActions)
+    )
+}
 
 /** The bank features' document requests the report names as the user's step: Bridge's, and Manteca's PEP or UIF ask. */
 export function selectBridgeDocumentTasks(nextActions: NextAction[], report: FeatureReport | undefined): NextAction[] {

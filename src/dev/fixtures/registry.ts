@@ -29,7 +29,9 @@ import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_HUB_FIXTURES, VERIFICATION_S
 import { ADD_MONEY_VERIFICATION_FIXTURES } from './add-money-verification'
 import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 import { HOME_VERIFICATION_FIXTURES } from './home-verification'
+import { INFORMATION_REQUEST_FIXTURES } from './information-requests'
 import { PARTNERS_FIXTURES } from './partners'
+import { ADDITIONAL_VERIFICATION_ROUTE, BRIDGE_HOSTED_SELFIE_PURPOSE } from '@/constants/kyc.consts'
 import { DEMO_ADDRESS, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
 import {
     EMPTY_PIX_WITHDRAW_DRAFT,
@@ -2025,6 +2027,50 @@ const BRIDGE_CO_CAPABILITIES = {
     restrictions: [],
 }
 
+/** Bridge asks a EUR account for a proof of address and also takes a selfie on its own page (TASK-25642). */
+const PROOF_OF_ADDRESS_UPLOAD = {
+    key: 'sumsub:proof_of_address',
+    kind: 'sumsub',
+    purpose: 'unlock-bridge',
+    levelKey: 'proof_of_address',
+} as const
+const PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES = {
+    rails: [
+        {
+            id: 'bridge.sepa_eu',
+            provider: 'bridge',
+            method: 'SEPA_EU',
+            channel: 'bank',
+            country: 'EU',
+            currency: 'EUR',
+            status: 'requires-info',
+            blockingActions: [PROOF_OF_ADDRESS_UPLOAD.key],
+            reason: { code: 'proof_of_address', userMessage: 'We need a proof of address to finish the check.' },
+            resolved: {
+                status: 'fixable',
+                blocking: {
+                    code: 'proof_of_address',
+                    userMessage: 'We need a proof of address to finish the check.',
+                    selfHealable: true,
+                    selfHealKind: 'document-resubmit',
+                },
+                nextAction: PROOF_OF_ADDRESS_UPLOAD,
+            },
+        },
+    ],
+    nextActions: [
+        PROOF_OF_ADDRESS_UPLOAD,
+        {
+            key: 'bridge-hosted',
+            kind: 'bridge-hosted',
+            purpose: BRIDGE_HOSTED_SELFIE_PURPOSE,
+            requirementKey: 'selfie_verification',
+            currency: 'EUR',
+        },
+    ],
+    restrictions: [],
+}
+
 /**
  * A verified user whose own payment-partner review holds three corridors, as
  * the capability resolver answers each rail (TASK-23054, C11): EUR waits on
@@ -3661,6 +3707,34 @@ export const FIXTURES: Record<string, Fixture> = {
                 },
             },
         },
+    },
+    // TASK-25642: Bridge takes a selfie on its own page in place of the proof of address it asks for.
+    'home-proof-of-address-or-selfie': {
+        route: '/home',
+        balance: '120',
+        about: 'Home after onboarding: Bridge takes a selfie on its page or a proof of address for EUR; the card has one Continue, which opens Take a selfie and Upload proof of address.',
+        responses: {
+            'GET /users/me': {
+                capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES,
+                user: {
+                    activationMilestone: 'activated',
+                    isActivated: true,
+                    activatedAt: '2026-11-01T00:00:00Z',
+                    firstPaymentAt: '2026-11-01T00:00:00Z',
+                    activationCelebratedAt: '2026-11-01T00:00:00Z',
+                },
+            },
+        },
+    },
+    'add-money-bank-proof-of-address-or-selfie': {
+        route: '/add-money/germany/bank?step=verify',
+        about: 'Add money by EUR bank transfer when Bridge takes a selfie or a proof of address: one Continue, which opens Take a selfie and Upload proof of address.',
+        responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
+    },
+    'hosted-selfie-prep': {
+        route: ADDITIONAL_VERIFICATION_ROUTE,
+        about: 'The hosted check screen opened from "Take a selfie": the selfie on the partner page, in place of the proof of address.',
+        responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
     },
     profile: { route: '/settings', about: 'Profile menu, verified user, card row present.' },
     'profile-edit': {
@@ -7691,6 +7765,7 @@ export const FIXTURES: Record<string, Fixture> = {
     ...VERIFICATION_HUB_FIXTURES,
     ...ADD_MONEY_VERIFICATION_FIXTURES,
     ...HOME_VERIFICATION_FIXTURES,
+    ...INFORMATION_REQUEST_FIXTURES,
     ...PARTNERS_FIXTURES,
     ...KYC_FEATURE_ACTIVATION_FIXTURES,
     // The local account refused because the residence's Pix comes from its route (M5): under the ARS title the

@@ -3359,6 +3359,11 @@
         "processingUnfinishedDescription": "Está demorando mais que o normal. Se você deixou a verificação sem terminar, continue agora. Se já terminou, fale com o suporte e a gente confere.",
         "processingReviewDescription": "Está demorando mais que o normal. Nosso parceiro de pagamentos ainda está analisando seus dados. Fale com o suporte e a gente confere.",
         "continueVerification": "Continuar verificação",
+        "takeSelfie": "Tirar uma selfie",
+        "selfieChoice": {
+            "title": "Escolha uma",
+            "description": "Basta uma selfie ou um comprovante de endereço."
+        },
         "unsupportedRegionError": "Os depósitos bancários ainda não estão disponíveis na sua região.",
         "railsUnavailableError": "Sua identidade está verificada, mas não conseguimos configurar os pagamentos para a sua região no momento. Fale com o suporte e vamos resolver.",
         "sessionBlockedSubmissionError": "Não conseguimos terminar de configurar esses pagamentos. O problema é nosso: fale com o suporte e vamos concluir.",
@@ -3796,8 +3801,8 @@
                 },
                 "selfie": {
                     "label": "Selfie",
-                    "title": "Foto no app",
-                    "body": "Tire uma selfie no app. Boa iluminação ajuda."
+                    "title": "Foto ao vivo",
+                    "body": "Tire uma selfie com sua câmera. Boa iluminação ajuda."
                 },
                 "proofOfAddress": {
                     "label": "Endereço",
@@ -3818,6 +3823,7 @@
             "title": "O que esperar",
             "description": "Nosso parceiro de pagamentos precisa de mais algumas coisas antes que suas transferências bancárias funcionem.",
             "descriptionAdvisory": "Nosso parceiro de pagamentos precisa de mais algumas coisas para que suas transferências bancárias continuem funcionando.",
+            "descriptionSelfie": "Nosso parceiro de pagamentos aceita uma selfie na página dele em vez do comprovante de endereço.",
             "checking": "Consultando nosso parceiro de pagamentos…",
             "stillPending": "Se você concluiu a verificação, não precisa fazer mais nada. O status pode levar alguns minutos para atualizar, ou de 1 a 3 dias úteis se passar por um revisor. Começar de novo cria uma nova verificação.",
             "done": {
@@ -5641,6 +5647,45 @@
             "body": "Está demorando mais que o normal.",
             "messageUs": "Falar com o suporte"
         }
+    },
+    "informationRequest": {
+        "needed": "Nosso provedor precisa de mais informações para abrir esta conta.",
+        "deadlinePause": "Responda até {deadline}. Sem sua resposta, nosso provedor vai pausar esta conta depois dessa data.",
+        "deadlineClose": "Responda até {deadline}. Sem sua resposta, nosso provedor não consegue abrir esta conta.",
+        "title": "Mais informações",
+        "templates": {
+            "source_of_funds": "Origem dos recursos",
+            "occupation": "Trabalho ou empresa",
+            "account_purpose": "Como você vai usar a conta",
+            "expected_activity": "Valores que você espera movimentar",
+            "proof_of_address": "Comprovante de endereço",
+            "identity_document": "Documento de identidade",
+            "payment_purpose": "Motivo do pagamento",
+            "sender_relationship": "Relação com quem enviou o dinheiro",
+            "other": "Outras informações"
+        },
+        "answerPlaceholder": "Sua resposta",
+        "characters": "{count} / {max}",
+        "addFile": "Adicione um documento ou uma foto",
+        "fileRule": "PDF, JPG, PNG ou HEIC, até 10 MB",
+        "fileSize": "{size} MB",
+        "removeFile": "Remover {name}",
+        "fileTooLarge": "Este arquivo tem mais de 10 MB.",
+        "fileWrongType": "Escolha um arquivo PDF, JPG, PNG ou HEIC.",
+        "sendTitle": "Revise e envie",
+        "send": "Enviar",
+        "sendFailed": "Não conseguimos enviar suas respostas.",
+        "sentTitle": "Respostas enviadas",
+        "sentBody": "Nosso provedor está analisando suas respostas. Nada a fazer por enquanto.",
+        "readFailed": "Não conseguimos carregar as perguntas.",
+        "imageTooSmall": "Esta imagem é pequena demais para leitura. Tire uma foto nova ou escolha um arquivo maior.",
+        "filesTooLarge": "Estes arquivos são grandes demais juntos. Remova um.",
+        "requestTooLarge": "Os arquivos passam de 40 MB juntos. Remova alguns.",
+        "noAnswer": "Ainda sem resposta",
+        "checking": "Verificando…",
+        "closed": "Esta solicitação foi encerrada.",
+        "refusedTitle": "Suas respostas não foram entregues.",
+        "refusedBody": "O sistema do nosso provedor recusou as respostas antes da análise. Fale com o suporte para concluir esta solicitação."
     },
     "partners": {
         "title": "Quem movimenta o dinheiro",

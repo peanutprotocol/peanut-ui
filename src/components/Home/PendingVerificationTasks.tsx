@@ -8,6 +8,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import Carousel from '@/components/Global/Carousel'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
+import { BridgeSelfieChoiceDrawer } from '@/components/Kyc/BridgeSelfieChoiceDrawer'
 import { useAuth } from '@/context/authContext'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useDocumentRequestFlow } from '@/hooks/useDocumentRequestFlow'
@@ -18,6 +19,7 @@ import {
     isBridgeDocumentTask,
     isCardDocumentTask,
     bridgeDocumentTaskEntry,
+    offersBridgeSelfie,
     selectBridgeTasks,
     selectHomeTasks,
 } from '@/utils/bridge-tasks.utils'
@@ -128,10 +130,13 @@ function PendingTasksContent({
     const t = useTranslations('home')
     const tKyc = useTranslations('kyc')
     const tIdentity = useTranslations('identity')
+    const tVerification = useTranslations('verification')
     const { nextActions, capabilities } = useCapabilities()
     const locale = useLocale()
     const { user } = useAuth()
     const [localTosTask, setLocalTosTask] = useState<NextAction | null>(null)
+    // The proof of address Bridge also takes as a selfie: Continue opens the two ways.
+    const [choiceTask, setChoiceTask] = useState<NextAction | null>(null)
     const activeTosTask = hostedFlows ? hostedFlows.tosTask : localTosTask
     const setActiveTosTask = hostedFlows ? hostedFlows.setTosTask : setLocalTosTask
     const router = useRouter()
@@ -208,8 +213,17 @@ function PendingTasksContent({
         [nextActions, report]
     )
 
+    const isSelfieChoice = useCallback(
+        (task: NextAction) => isBridgeDocumentTask(task) && offersBridgeSelfie(task, nextActions),
+        [nextActions]
+    )
+
     const handleOpenTask = useCallback(
         (task: NextAction) => {
+            if (isSelfieChoice(task)) {
+                setChoiceTask(task)
+                return
+            }
             if (isCardDocumentTask(task)) {
                 router.push('/card')
                 return
@@ -228,7 +242,7 @@ function PendingTasksContent({
             // one. That is a page's worth of prep, and it owns the handoff.
             router.push(ADDITIONAL_VERIFICATION_ROUTE)
         },
-        [router, documentFlow, taskReason, setActiveTosTask]
+        [router, documentFlow, taskReason, setActiveTosTask, isSelfieChoice]
     )
 
     const closeTos = useCallback(() => setActiveTosTask(null), [setActiveTosTask])
@@ -263,6 +277,8 @@ function PendingTasksContent({
         }
         if (task.kind === 'sumsub') {
             if (isBridgeDocumentTask(task)) {
+                if (isSelfieChoice(task))
+                    return { title: tKyc('documentRequest.title'), description: tVerification('drawers.stepBody') }
                 if (accountStep) return { title: tKyc('documentRequest.title'), description: accountStep.description }
                 const reason = taskReason(task)
                 const key = reasonCodeKey(reason?.code)
@@ -306,7 +322,8 @@ function PendingTasksContent({
     // the card nor `whenEmpty` paints, or the carousel would flash in and out.
     const isHydratingDismissals = dismissible && dismissedKeys === null && tasks.some((task) => isDismissibleTask(task))
 
-    if (visibleTasks.length === 0 && !activeTosTask) {
+    // An open terms step or selfie-or-upload choice outlives a refresh that drops its task from the list.
+    if (visibleTasks.length === 0 && !activeTosTask && !choiceTask) {
         return (
             <>
                 {!isHydratingDismissals && whenEmpty}
@@ -368,22 +385,24 @@ function PendingTasksContent({
                                         >
                                             {isCard
                                                 ? t('pendingTasks.cardDocumentCta')
-                                                : isDocument
-                                                  ? isBridgeDocumentTask(task)
-                                                      ? accountStep
-                                                          ? accountStep.cta
-                                                          : tKyc(
-                                                                kycActionCtaKey(
-                                                                    { ...task, key: bridgeDocumentActionKey(task) },
-                                                                    taskReason(task)?.code
-                                                                )
-                                                            )
-                                                      : t('pendingTasks.documentCta')
-                                                  : isHosted
-                                                    ? tKyc('continueVerification')
-                                                    : tKyc('setup.reviewTerms')}
+                                                : isSelfieChoice(task)
+                                                  ? tVerification('drawers.stepCta')
+                                                  : isDocument
+                                                    ? isBridgeDocumentTask(task)
+                                                        ? accountStep
+                                                            ? accountStep.cta
+                                                            : tKyc(
+                                                                  kycActionCtaKey(
+                                                                      { ...task, key: bridgeDocumentActionKey(task) },
+                                                                      taskReason(task)?.code
+                                                                  )
+                                                              )
+                                                        : t('pendingTasks.documentCta')
+                                                    : isHosted
+                                                      ? tKyc('continueVerification')
+                                                      : tKyc('setup.reviewTerms')}
                                         </Button>
-                                        {accountStep && isBridgeDocumentTask(task) && (
+                                        {accountStep && isBridgeDocumentTask(task) && !isSelfieChoice(task) && (
                                             <LinkButton href={accountStep.detailsHref}>
                                                 {accountStep.detailsLabel}
                                             </LinkButton>
@@ -410,6 +429,23 @@ function PendingTasksContent({
             {!hostedFlows && documentFlow.modals}
 
             {!hostedFlows && activeTosTask && <BridgeTosStep visible onComplete={closeTos} onSkip={closeTos} />}
+
+            <BridgeSelfieChoiceDrawer
+                open={!!choiceTask}
+                onOpenChange={(open) => {
+                    if (!open) setChoiceTask(null)
+                }}
+                uploading={documentFlow.isLoading}
+                onTakeSelfie={() => {
+                    setChoiceTask(null)
+                    router.push(ADDITIONAL_VERIFICATION_ROUTE)
+                }}
+                onUpload={() => {
+                    if (!choiceTask) return
+                    setChoiceTask(null)
+                    documentFlow.start(choiceTask, taskReason(choiceTask)?.code)
+                }}
+            />
         </>
     )
 }

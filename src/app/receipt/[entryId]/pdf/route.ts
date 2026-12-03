@@ -7,9 +7,19 @@ import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/tra
 import { hasPublicReceipt } from '@/components/TransactionDetails/transaction-predicates'
 import { resolveReceiptKind } from '@/components/TransactionDetails/strategies/registry'
 import { isFinalState, type HistoryEntry } from '@/utils/history.utils'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
 import { isOwnBridgeAccountFlow } from '@/utils/provider.utils'
 import { normalizeUserProfile, type UserProfileWire } from '@/utils/residence-profile'
+
+const nullableUserProfileDecoder = customDecoder<{ profile: UserProfileWire | null }>(
+    'ReceiptOwnerUserProfile',
+    (body) => {
+        if (body === null) return { profile: null }
+        return isRecord(body) ? { profile: body as unknown as UserProfileWire } : null
+    }
+)
 import { APP_LOCALES, resolveLocale } from '@/i18n/app/config'
 import { loadMessages } from '@/i18n/app/messages'
 import { buildReceiptPdfModel, type PdfTranslate, type ReceiptPdfOwner } from './receipt-pdf-model'
@@ -78,8 +88,13 @@ async function readReceiptOwner(
             headers: { Authorization: authorization, 'x-residence-format': 'compact' },
         })
         if (!response.ok) return unread
-        const payload: UserProfileWire | null = await response.json()
-        const me = payload ? normalizeUserProfile(payload) : null
+        const decoded = await decodeApiResponse(response, nullableUserProfileDecoder, {
+            route: '/users/me',
+            method: 'GET',
+            fallbackMessage: 'Could not read user profile',
+        })
+        if (!decoded.ok) return unread
+        const me = decoded.data.profile ? normalizeUserProfile(decoded.data.profile) : null
         const requesterId = me?.user?.userId
         if (!me || !requesterId || !partyIds.every((id) => id === requesterId)) return null
         return { residence: me.residence?.verified?.country ?? null, person: me.user }

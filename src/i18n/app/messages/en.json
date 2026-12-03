@@ -3359,6 +3359,11 @@
         "processingUnfinishedDescription": "This is taking longer than usual. If you left the verification unfinished, continue it now. If you already finished it, contact support and we'll check.",
         "processingReviewDescription": "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it.",
         "continueVerification": "Continue verification",
+        "takeSelfie": "Take a selfie",
+        "selfieChoice": {
+            "title": "Choose one",
+            "description": "A selfie or a proof of address is enough."
+        },
         "unsupportedRegionError": "Bank deposits aren't available in your region yet.",
         "railsUnavailableError": "Your ID is verified, but we can't set up payments for your region right now. Contact support and we'll sort it out.",
         "sessionBlockedSubmissionError": "We could not finish setting up these payments. That is on our side: contact support and we will finish it.",
@@ -3796,8 +3801,8 @@
                 },
                 "selfie": {
                     "label": "Selfie",
-                    "title": "In-app photo",
-                    "body": "Take a selfie in the app. Good light helps."
+                    "title": "Live photo",
+                    "body": "Take a selfie with your camera. Good light helps."
                 },
                 "proofOfAddress": {
                     "label": "Address",
@@ -3818,6 +3823,7 @@
             "title": "What to expect",
             "description": "Our payment partner needs a few more things before your bank transfers work.",
             "descriptionAdvisory": "Our payment partner needs a few more things to keep your bank transfers working.",
+            "descriptionSelfie": "Our payment partner accepts a selfie on its page in place of the proof of address.",
             "checking": "Checking with our payment partner…",
             "stillPending": "If you finished the check, there is nothing more to do. The status can take a few minutes to update, or 1 to 3 business days if a reviewer looks at it. Starting again creates a new check.",
             "done": {
@@ -5641,6 +5647,45 @@
             "body": "This is taking longer than usual.",
             "messageUs": "Contact support"
         }
+    },
+    "informationRequest": {
+        "needed": "Our provider needs more information to open this account.",
+        "deadlinePause": "Answer by {deadline}. Without your answer, our provider pauses this account after that date.",
+        "deadlineClose": "Answer by {deadline}. Without your answer, our provider can't open this account.",
+        "title": "More information",
+        "templates": {
+            "source_of_funds": "Source of funds",
+            "occupation": "Work or business",
+            "account_purpose": "How you'll use the account",
+            "expected_activity": "Amounts you expect to move",
+            "proof_of_address": "Proof of address",
+            "identity_document": "ID document",
+            "payment_purpose": "Reason for the payment",
+            "sender_relationship": "How you know the sender",
+            "other": "Other details"
+        },
+        "answerPlaceholder": "Your answer",
+        "characters": "{count} / {max}",
+        "addFile": "Add a document or photo",
+        "fileRule": "PDF, JPG, PNG or HEIC, up to 10 MB",
+        "fileSize": "{size} MB",
+        "removeFile": "Remove {name}",
+        "fileTooLarge": "This file is over 10 MB.",
+        "fileWrongType": "Choose a PDF, JPG, PNG or HEIC file.",
+        "sendTitle": "Check and send",
+        "send": "Send",
+        "sendFailed": "We couldn't send your answers.",
+        "sentTitle": "Answers sent",
+        "sentBody": "Our provider is reviewing your answers. Nothing to do for now.",
+        "readFailed": "We couldn't load the questions.",
+        "imageTooSmall": "This image is too small to read. Take a new photo or choose a larger file.",
+        "filesTooLarge": "These files are too large together. Remove one.",
+        "requestTooLarge": "The files are over 40 MB together. Remove some.",
+        "noAnswer": "No answer yet",
+        "checking": "Checking…",
+        "closed": "This request has closed.",
+        "refusedTitle": "Your answers weren't delivered.",
+        "refusedBody": "Our provider's system turned them down before review. Contact support to finish this request."
     },
     "partners": {
         "title": "Who handles the money",
