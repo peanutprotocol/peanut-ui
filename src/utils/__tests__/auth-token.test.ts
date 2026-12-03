@@ -652,5 +652,65 @@ describe('auth-token', () => {
                 expect(readyResolved).toBe(true)
             })
         })
+
+        describe('async epoch and generation guards (NativeAuthTokenLifecycle.tla replay)', () => {
+            it('cancels an in-flight unlockGuardedToken if clearAuthToken runs while the biometric sheet is open', async () => {
+                let resolveRead!: (token: string) => void
+                mockSecureStore.guardedRead.mockReturnValue(new Promise((resolve) => (resolveRead = resolve)))
+
+                const unlockPromise = auth.unlockGuardedToken('unlock')
+                await auth.clearAuthToken()
+                resolveRead('stale-guarded-jwt')
+
+                await expect(unlockPromise).resolves.toBe('cancelled')
+                expect(auth.getAuthToken()).toBeNull()
+            })
+
+            it('cancels an in-flight unlockGuardedToken if suspendAuthSession runs while the biometric sheet is open', async () => {
+                let resolveRead!: (token: string) => void
+                mockSecureStore.guardedRead.mockReturnValue(new Promise((resolve) => (resolveRead = resolve)))
+
+                const unlockPromise = auth.unlockGuardedToken('unlock')
+                auth.suspendAuthSession()
+                resolveRead('stale-guarded-jwt')
+
+                await expect(unlockPromise).resolves.toBe('cancelled')
+                expect(auth.getAuthToken()).toBeNull()
+                let readyResolved = false
+                void auth.authReady().then(() => (readyResolved = true))
+                await flushAsync()
+                expect(readyResolved).toBe(false)
+            })
+
+            it('drops an in-flight persistNativeToken write when clearAuthToken runs before Preferences.set', async () => {
+                mockSecureStore.isGuardedStoreSupported.mockReturnValue(false)
+                let resolveGet!: (value: { value: string | null }) => void
+                mockPreferences.get.mockReturnValue(new Promise((resolve) => (resolveGet = resolve)))
+
+                auth.setAuthToken('ephemeral-token')
+                await auth.clearAuthToken()
+                resolveGet({ value: null })
+                await flushAsync()
+
+                expect(auth.getAuthToken()).toBeNull()
+                expect(mockPreferences.set).not.toHaveBeenCalled()
+            })
+
+            it('drops an in-flight hydrateFromPreferences read when clearAuthToken runs before Preferences.get resolves', async () => {
+                mockSecureStore.isGuardedStoreSupported.mockReturnValue(false)
+                let resolveHydrateGet!: (value: { value: string | null }) => void
+                mockPreferences.get
+                    .mockResolvedValueOnce({ value: 'stale-prefs-jwt' })
+                    .mockImplementationOnce(() => new Promise((resolve) => (resolveHydrateGet = resolve)))
+
+                const ready = auth.authReady()
+                await flushAsync()
+                await auth.clearAuthToken()
+                resolveHydrateGet({ value: 'stale-prefs-jwt' })
+                await ready
+
+                expect(auth.getAuthToken()).toBeNull()
+            })
+        })
     })
 })
