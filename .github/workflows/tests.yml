@@ -136,13 +136,15 @@ jobs:
     # that does not PARSE, not a missing parser — it reports a higher number
     # than the AST baseline, so leaning on it here would fail the ratchet on
     # every PR with a misleading message.
-    ds-lint:
+    # Lightweight static ratchets that need no submodules and no install scripts:
+    # - DS lint-count ratchet (scripts/ds-lint-counts.mjs --check)
+    # - OpenAPI generated types/enums snapshot drift (pnpm check:api)
+    # - Hand-copied API enum ratchet (scripts/check-api-enum-copies.mjs)
+    static-checks:
         needs: backdoor-scan
         runs-on: ubuntu-latest
         steps:
-            # no submodules/token: the count script only reads src/**/*.ts(x)
-            # and the only submodule (src/content) holds none. no git ops after
-            # checkout either, so don't persist credentials.
+            # no submodules/token: all checks read src/types and src/**/*.ts(x) only
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
@@ -158,27 +160,6 @@ jobs:
 
             - name: DS lint-count ratchet
               run: node scripts/ds-lint-counts.mjs --check
-
-    # API contract (state-machines wave 5). check:api regenerates the types and the status enums
-    # from the committed OpenAPI snapshot and fails when the committed files differ. The second step
-    # is a ratchet: hand-copied API enums in src/ may only go down (scripts/check-api-enum-copies.mjs).
-    api-contract:
-        needs: backdoor-scan
-        runs-on: ubuntu-latest
-        steps:
-            # no submodules: both checks read src/types and src/**/*.ts(x) only
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
-
-            - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-            - uses: actions/setup-node@v4
-              with:
-                  node-version: '20'
-                  cache: 'pnpm'
-
-            - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
 
             - name: Generated API types and enums match the snapshot
               run: pnpm check:api
@@ -1637,8 +1618,7 @@ jobs:
                 backdoor-scan,
                 format,
                 screen-tests,
-                ds-lint,
-                api-contract,
+                static-checks,
                 eslint,
                 tla,
                 typecheck,
@@ -1671,8 +1651,7 @@ jobs:
                       echo "  backdoor-scan: ${{ needs.backdoor-scan.result }}"
                       echo "  format:    ${{ needs.format.result }}"
                       echo "  screen-tests: ${{ needs['screen-tests'].result }}"
-                      echo "  ds-lint:   ${{ needs['ds-lint'].result }}"
-                      echo "  api-contract: ${{ needs['api-contract'].result }}"
+                      echo "  static-checks: ${{ needs['static-checks'].result }}"
                       echo "  eslint:    ${{ needs.eslint.result }}"
                       echo "  tla:       ${{ needs.tla.result }}"
                       echo "  typecheck: ${{ needs.typecheck.result }}"
