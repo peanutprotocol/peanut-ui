@@ -37,7 +37,9 @@ export function parseHistoryEntry(value: unknown): HistoryEntry | null {
         (value.timestamp instanceof Date && !Number.isNaN(value.timestamp.getTime())) ||
         (typeof value.timestamp === 'string' && !Number.isNaN(Date.parse(value.timestamp)))
     if (!validTimestamp) return null
-    if (value.extraData !== undefined && !isRecord(value.extraData)) return null
+    if (!isRecord(value.extraData) || typeof value.extraData.kind !== 'string' || value.extraData.kind.length === 0) {
+        return null
+    }
     if (value.recipientAccount !== undefined && !isHistoryAccount(value.recipientAccount)) return null
     if (value.senderAccount !== undefined && !isHistoryAccount(value.senderAccount)) return null
     return value as unknown as HistoryEntry
