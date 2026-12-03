@@ -8,6 +8,15 @@ export type HistoryPage = {
     hasMore: boolean
 }
 
+function isHistoryAccount(value: unknown): boolean {
+    return (
+        isRecord(value) &&
+        typeof value.identifier === 'string' &&
+        typeof value.type === 'string' &&
+        typeof value.isUser === 'boolean'
+    )
+}
+
 /**
  * Validate a single history entry from GET /history/:id before passing it to
  * `completeHistoryEntry`. Rejects `{}` and unparseable timestamps so malformed
@@ -29,8 +38,8 @@ export function parseHistoryEntry(value: unknown): HistoryEntry | null {
         (typeof value.timestamp === 'string' && !Number.isNaN(Date.parse(value.timestamp)))
     if (!validTimestamp) return null
     if (value.extraData !== undefined && !isRecord(value.extraData)) return null
-    if (value.recipientAccount !== undefined && !isRecord(value.recipientAccount)) return null
-    if (value.senderAccount !== undefined && !isRecord(value.senderAccount)) return null
+    if (value.recipientAccount !== undefined && !isHistoryAccount(value.recipientAccount)) return null
+    if (value.senderAccount !== undefined && !isHistoryAccount(value.senderAccount)) return null
     return value as unknown as HistoryEntry
 }
 
