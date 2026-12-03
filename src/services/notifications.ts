@@ -35,14 +35,16 @@ const PUSH_PERMISSIONS: readonly unknown[] = ['granted', 'denied', 'dismissed', 
  * a screen that showed it would claim choices the user never made (Release 171 chaos test).
  */
 const preferencesDecoder = customDecoder<NotificationPreferences>('NotificationPreferences', (body) => {
-    if (!isRecord(body)) return null
-    const complete =
-        typeof body.push === 'boolean' &&
-        typeof body.email === 'boolean' &&
-        typeof body.marketingPush === 'boolean' &&
-        typeof body.emailUpdates === 'boolean' &&
-        PUSH_PERMISSIONS.includes(body.pushPermission)
-    if (!complete) return null
+    if (
+        !isRecord(body) ||
+        typeof body.push !== 'boolean' ||
+        typeof body.email !== 'boolean' ||
+        typeof body.marketingPush !== 'boolean' ||
+        typeof body.emailUpdates !== 'boolean' ||
+        !PUSH_PERMISSIONS.includes(body.pushPermission)
+    ) {
+        return null
+    }
     return {
         push: body.push,
         email: body.email,

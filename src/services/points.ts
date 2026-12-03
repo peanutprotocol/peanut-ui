@@ -38,6 +38,8 @@ const invitesGraphDataDecoder = customDecoder<NonNullable<InvitesGraphResponse['
     return body as unknown as NonNullable<InvitesGraphResponse['data']>
 })
 
+const isNullableFiniteNumber = (v: unknown): v is number | null => v === null || isFiniteNumber(v)
+
 const tierInfoDecoder = customDecoder<TierInfo>('TierInfo', (body) =>
     isRecord(body) &&
     typeof body.userId === 'string' &&
@@ -45,8 +47,8 @@ const tierInfoDecoder = customDecoder<TierInfo>('TierInfo', (body) =>
     isFiniteNumber(body.transitivePoints) &&
     isFiniteNumber(body.totalPoints) &&
     isFiniteNumber(body.currentTier) &&
-    isFiniteNumber(body.nextTierThreshold) &&
-    isFiniteNumber(body.pointsToNextTier)
+    isNullableFiniteNumber(body.nextTierThreshold) &&
+    isNullableFiniteNumber(body.pointsToNextTier)
         ? (body as unknown as TierInfo)
         : null
 )
