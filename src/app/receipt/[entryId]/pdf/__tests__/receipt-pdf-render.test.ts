@@ -29,7 +29,6 @@ const model: ReceiptPdfModel = {
         { label: 'IBAN', value: 'ES91 **** **** **** **** 1332' },
         { label: 'Exchange rate', value: '1 USD = ARS 902.4' },
         { label: 'Transaction ID', value: FAKE_TX_HASH },
-        { label: 'Transfer ID', value: 'transfer-a3f5c250' },
         { label: 'Reference', value: 'a3f5c250-1234-4abc-8def-9012aa34bb56' },
     ],
     fileName: 'peanut-receipt-a3f5c250.pdf',

@@ -42,7 +42,7 @@ import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import { getTransactionSign } from '@/utils/history.utils'
 import { formatBankAmount } from '@/utils/currency'
 import { formatPoints } from '@/utils/format.utils'
-import { printableAddress, shortenAddress, shortenStringLong } from '@/utils/general.utils'
+import { printableAddress, shortenStringLong } from '@/utils/general.utils'
 import { RequestPotProgressRow } from './provider-rows/RequestPotProgressRow'
 import { RequestPotContributorRows } from './provider-rows/RequestPotContributorRows'
 import { ProviderRow } from '@/components/Provider/ProviderRow'
@@ -326,15 +326,6 @@ export function ReceiptDetailsCard({
                         value={transaction.extraDataForDrawer!.paymentReference}
                         allowCopy
                         copyValue={transaction.extraDataForDrawer!.paymentReference}
-                    />
-                )}
-
-                {rowVisibilityConfig.transferId && (
-                    <DataRow
-                        label={t('rows.transferId')}
-                        value={shortenAddress(transaction.id.toUpperCase(), 20)}
-                        allowCopy
-                        copyValue={transaction.id.toUpperCase()}
                     />
                 )}
 

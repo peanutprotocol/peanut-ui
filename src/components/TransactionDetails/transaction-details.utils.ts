@@ -17,7 +17,6 @@ export type TransactionDetailsRowKey =
     | 'exchangeRate'
     | 'bankAccountDetails'
     | 'bank'
-    | 'transferId'
     | 'pixTransactionId'
     | 'senderReference'
     | 'paymentReference'
@@ -56,7 +55,6 @@ export const transactionDetailsRowKeys: TransactionDetailsRowKey[] = [
     'txId',
     'cardPayment',
     'paymentReference',
-    'transferId',
     'pixTransactionId',
     'senderReference',
     'points',

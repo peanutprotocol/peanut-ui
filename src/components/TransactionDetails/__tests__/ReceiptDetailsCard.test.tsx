@@ -323,10 +323,11 @@ describe('ReceiptDetailsCard — the Pix key a payout paid', () => {
         expect(screen.queryByText('Account number')).not.toBeInTheDocument()
     })
 
-    // review finding 8: a payout to another person's key reads as a send and keeps its Transfer ID
-    it("keeps the Transfer ID on a payout to another person's key", () => {
-        renderWithIntl(<Card transaction={{ ...pixPayout('+5511987654321'), direction: 'send' }} />)
-        expect(screen.getByText('Transfer ID')).toBeInTheDocument()
+    // no receipt prints a Transfer ID (Aleks, 2026-12-03): a withdrawal or a send to another person's key
+    it.each(['bank_withdraw', 'send'] as const)('prints no Transfer ID on a %s payout', (direction) => {
+        renderWithIntl(<Card transaction={{ ...pixPayout('+5511987654321'), direction }} />)
+        expect(screen.queryByText('Transfer ID')).not.toBeInTheDocument()
+        expect(screen.queryByText(/WD-1/i)).not.toBeInTheDocument()
     })
 
     it.each([

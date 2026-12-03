@@ -46,21 +46,17 @@ const labels = (model: ReturnType<typeof buildReceiptPdfModel>) => model.rows.ma
 const row = (model: ReturnType<typeof buildReceiptPdfModel>, label: string) =>
     model.rows.find((r) => r.label === label)?.value
 
-// review finding 8: a Pix payout to another person's key reads as a send (TASK-24947) and is still
-// a payout, whose Transfer ID support asks for; a bank send-link claimed by a Peanut user is not
-describe('buildReceiptPdfModel — the Transfer ID of a payout that reads as a send', () => {
-    test('prints it for a Pix payout to another person', () => {
-        const model = buildReceiptPdfModel(withOverrides({ direction: 'send' }, { provider: 'AVENIA' }), t, 'en')
-        expect(row(model, 'transaction.rows.transferId')).toBe(baseTx.id)
-    })
-
-    test('leaves it out of a bank send-link claimed by a Peanut user', () => {
-        const model = buildReceiptPdfModel(
-            withOverrides({ direction: 'send' }, { bridgeFlow: 'BANK_SEND_LINK_CLAIM' }),
-            t,
-            'en'
-        )
-        expect(labels(model)).not.toContain('transaction.rows.transferId')
+// No receipt prints the intent id as a "Transfer ID" (Aleks, 2026-12-03, TASK-25651): it replaced
+// the TASK-24141 ruling that kept it on bank payouts.
+describe('buildReceiptPdfModel — no Transfer ID row', () => {
+    test.each([
+        ['a bank withdrawal', withOverrides({})],
+        ['a Pix payout to another person', withOverrides({ direction: 'send' }, { provider: 'AVENIA' })],
+        ['a Manteca withdrawal', withOverrides({}, { provider: 'MANTECA' })],
+        ['a bank send-link claim', withOverrides({ direction: 'send' }, { bridgeFlow: 'BANK_SEND_LINK_CLAIM' })],
+    ])('prints no intent id on %s', (_case, transaction) => {
+        const model = buildReceiptPdfModel(transaction, t, 'en')
+        expect(model.rows.map((r) => r.value)).not.toContain(baseTx.id)
     })
 })
 
@@ -82,7 +78,7 @@ describe('buildReceiptPdfModel — completed bank withdraw', () => {
     test('keeps a mixed-case receipt id verbatim', () => {
         const mixed = { ...baseTx, id: 'MaNtEcA-Qr-7f3B-AbCd' }
         const m = buildReceiptPdfModel(mixed, t, 'en')
-        expect(row(m, 'transaction.rows.transferId')).toBe('MaNtEcA-Qr-7f3B-AbCd')
+        expect(m.fileName).toBe('peanut-receipt-MaNtEcA-Qr-7f3B-AbCd.pdf')
     })
 
     test('carries the official-document header and footer facts', () => {
@@ -111,8 +107,7 @@ describe('buildReceiptPdfModel — completed bank withdraw', () => {
         expect(row(model, 'transaction.rows.to')).toBe('kkonrad')
         expect(row(model, 'transaction.rows.fee')).toBe('$0.50')
         expect(row(model, 'transaction.rows.txId')).toBe(baseTx.txHash)
-        expect(row(model, 'transaction.rows.transferId')).toBe(baseTx.id)
-        expect(labels(model).slice(-2)).toEqual(['transaction.rows.txId', 'transaction.rows.transferId'])
+        expect(labels(model).at(-1)).toBe('transaction.rows.txId')
         expect(labels(model)).not.toContain('transaction.rows.pointsEarned')
     })
 
@@ -200,12 +195,11 @@ describe('buildReceiptPdfModel — variants', () => {
         expect(value).not.toBe('ES9121000418450200051332')
         expect(value).toContain('1332')
         // who, then money, then trace (receipt-rows ruling)
-        expect(labels(model).slice(-5)).toEqual([
+        expect(labels(model).slice(-4)).toEqual([
             'IBAN',
             'common.exchangeRate',
             'transaction.rows.fee',
             'transaction.rows.txId',
-            'transaction.rows.transferId',
         ])
     })
 
@@ -427,24 +421,24 @@ describe('buildReceiptPdfModel — app locales', () => {
     // the leading row is the status date: one "Date", from the same rule as
     // the screen's status row
     const localizedCopy: ReadonlyArray<[AppLocale, string, string, string]> = [
-        ['en', 'Transaction Receipt', 'Date', 'Transfer ID'],
-        ['es-419', 'Comprobante de la transacción', 'Fecha', 'ID de transferencia'],
-        ['es-AR', 'Comprobante de la transacción', 'Fecha', 'ID de transferencia'],
-        ['pt-BR', 'Comprovante da transação', 'Data', 'ID da transferência'],
+        ['en', 'Transaction Receipt', 'Date', 'Transaction ID'],
+        ['es-419', 'Comprobante de la transacción', 'Fecha', 'ID de transacción'],
+        ['es-AR', 'Comprobante de la transacción', 'Fecha', 'ID de transacción'],
+        ['pt-BR', 'Comprovante da transação', 'Data', 'ID da transação'],
     ]
 
     test('covers every supported app locale', () => {
         expect(localizedCopy.map(([locale]) => locale)).toEqual(APP_LOCALES)
     })
 
-    test.each(localizedCopy)('renders receipt copy in %s', async (locale, title, dateLabel, transferLabel) => {
+    test.each(localizedCopy)('renders receipt copy in %s', async (locale, title, dateLabel, txIdLabel) => {
         const messages = await loadMessages(locale)
         const translate = createTranslator({ locale, messages }) as PdfTranslate
         const model = buildReceiptPdfModel(baseTx, translate, locale)
 
         expect(model.title).toBe(title)
         expect(model.rows[0].label).toBe(dateLabel)
-        expect(model.rows.at(-1)?.label).toBe(transferLabel)
+        expect(model.rows.at(-1)?.label).toBe(txIdLabel)
     })
 })
 

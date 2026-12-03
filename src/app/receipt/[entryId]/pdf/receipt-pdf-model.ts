@@ -1,6 +1,6 @@
 import { EHistoryUserRole, getTransactionSign } from '@/utils/history.utils'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
-import { isFiatPayout, isSendLinkEntry } from '@/components/TransactionDetails/transaction-predicates'
+import { isSendLinkEntry } from '@/components/TransactionDetails/transaction-predicates'
 import {
     bankAccountLabelKey,
     receiptAccountIdentifier,
@@ -225,9 +225,6 @@ export function buildReceiptPdfModel(
         push(t('transaction.rows.txId'), transaction.txHash)
     }
 
-    if (isFiatPayout(transaction) && transaction.id && !isCancelled) {
-        push(t('transaction.rows.transferId'), transaction.id)
-    }
     push(t('transaction.rows.pixTransactionId'), pixRows?.endToEndId)
 
     if (transaction.memo?.trim() && allowCancelledSenderFields) {

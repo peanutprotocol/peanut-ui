@@ -2811,7 +2811,6 @@
             "fee": "Fee",
             "bankReceives": "Bank receives",
             "recipientReceives": "Recipient receives",
-            "transferId": "Transfer ID",
             "senderNote": "Sender's note",
             "paymentReference": "Reference we sent",
             "pointsEarned": "Points earned",
