@@ -2811,7 +2811,6 @@
             "fee": "Taxa",
             "bankReceives": "O banco recebe",
             "recipientReceives": "O destinatário recebe",
-            "transferId": "ID da transferência",
             "senderNote": "Nota do remetente",
             "paymentReference": "Referência que enviamos",
             "pointsEarned": "Pontos ganhos",
@@ -2822,7 +2821,9 @@
             "accountNumber": "Número da conta",
             "address": "Endereço",
             "estimateConversion": "Conversão estimada",
-            "converted": "Convertido"
+            "converted": "Convertido",
+            "bank": "Banco",
+            "pixTransactionId": "ID da transação Pix"
         },
         "returnedReason": "O banco devolveu este pagamento.",
         "returnedReasonThirdParty": "Veio da conta de outra pessoa, e esta conta não aceita isso.",

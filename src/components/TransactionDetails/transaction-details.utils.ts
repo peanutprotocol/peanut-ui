@@ -1,6 +1,9 @@
 import { formatIban } from '@/utils/general.utils'
 import { formatBankAmount } from '@/utils/currency'
-import { isCryptoAddressType } from '@/utils/account-mask.utils'
+import { isCryptoAddressType, maskAccountIdentifier } from '@/utils/account-mask.utils'
+import { receiptPixKey } from '@/utils/pix-key-format.utils'
+import { type TransactionDetails } from './transactionTransformer'
+import { isPixPayout } from './transaction-predicates'
 
 // union type for all possible rows in the receipt
 export type TransactionDetailsRowKey =
@@ -13,7 +16,8 @@ export type TransactionDetailsRowKey =
     | 'conversion'
     | 'exchangeRate'
     | 'bankAccountDetails'
-    | 'transferId'
+    | 'bank'
+    | 'pixTransactionId'
     | 'senderReference'
     | 'paymentReference'
     | 'depositInstructions'
@@ -36,6 +40,7 @@ export const transactionDetailsRowKeys: TransactionDetailsRowKey[] = [
     'to',
     'mantecaDepositInfo',
     'bankAccountDetails',
+    'bank',
     'tokenAndNetwork',
     'conversion',
     'exchangeRate',
@@ -50,7 +55,7 @@ export const transactionDetailsRowKeys: TransactionDetailsRowKey[] = [
     'txId',
     'cardPayment',
     'paymentReference',
-    'transferId',
+    'pixTransactionId',
     'senderReference',
     'points',
     'comment',
@@ -59,29 +64,51 @@ export const transactionDetailsRowKeys: TransactionDetailsRowKey[] = [
 ]
 
 /**
- * The amount a receipt leads with, and the sign in front of it.
+ * The amount a receipt leads with, its currency, and the sign in front of it.
  *
  * A request pot states what it COLLECTED. Its `amount` is the goal it asked
  * for, which is not proof that any money arrived, and a pot never carries a
- * direction sign. Everything else states its own amount, signed the way the
- * history list signs it.
+ * direction sign. A Pix payout states the reais the payee received, as a
+ * Brazilian bank's receipt does; the Converted row keeps the dollars that left
+ * the wallet (TASK-25651). Everything else states its own amount in dollars,
+ * signed the way the history list signs it.
  *
- * The receipt screen and the PDF both derive from here. They used to disagree:
- * a $100 pot that collected $40 printed $100.00 on screen and $40.00 in the
- * PDF, and the PDF dropped the sign so a refund and a spend of the same value
- * printed the same headline.
+ * The receipt screen, the PDF and the share preview all derive from here. They
+ * used to disagree: a $100 pot that collected $40 printed $100.00 on screen and
+ * $40.00 in the PDF, and the PDF dropped the sign so a refund and a spend of
+ * the same value printed the same headline.
  */
 export const receiptHeadlineAmount = (
-    transaction: { isRequestPotLink?: boolean; totalAmountCollected?: number | string | null },
-    /** the amount the caller derived for a non-pot receipt */
+    transaction: {
+        isRequestPotLink?: boolean
+        totalAmountCollected?: number | string | null
+        currency?: TransactionDetails['currency']
+        extraDataForDrawer?: TransactionDetails['extraDataForDrawer']
+    },
+    /** the dollar amount the caller derived for any other receipt */
     fallbackAmount: number,
     sign: '-' | '+' | ''
-): { amount: number; sign: '-' | '+' | ''; isCollectedTotal: boolean } => {
+): { amount: number; currency: string; sign: '-' | '+' | ''; isCollectedTotal: boolean } => {
     if (transaction.isRequestPotLink) {
         const collected = Number(transaction.totalAmountCollected)
-        return { amount: Number.isFinite(collected) ? collected : 0, sign: '', isCollectedTotal: true }
+        return {
+            amount: Number.isFinite(collected) ? collected : 0,
+            currency: 'USD',
+            sign: '',
+            isCollectedTotal: true,
+        }
     }
-    return { amount: Number.isFinite(fallbackAmount) ? fallbackAmount : 0, sign, isCollectedTotal: false }
+    const reais =
+        isPixPayout(transaction) && transaction.currency?.code?.toUpperCase() === 'BRL'
+            ? Number(transaction.currency.amount)
+            : Number.NaN
+    if (reais > 0) return { amount: reais, currency: 'BRL', sign, isCollectedTotal: false }
+    return {
+        amount: Number.isFinite(fallbackAmount) ? fallbackAmount : 0,
+        currency: 'USD',
+        sign,
+        isCollectedTotal: false,
+    }
 }
 
 /**
@@ -198,6 +225,14 @@ export const bankAccountLabelKey = (type: string): BankAccountLabelKey => {
     if (t.endsWith('cbu') || t.endsWith('cvu')) return 'account'
     return 'accountNumber'
 }
+
+/**
+ * The value of the receipt's account row, one rule for the details card and the PDF: a Pix key whole,
+ * as `receiptPixKey` prints it, any other account masked by its rail. A saved-account list row keeps
+ * its own shorter form (`maskAccountIdentifier`).
+ */
+export const receiptAccountIdentifier = (identifier: string, type: string): string =>
+    isPixAccountType(type) ? receiptPixKey(identifier) : maskAccountIdentifier(identifier, type)
 
 /**
  * Copy target for the receipt's account-details row. Bank rails copy the

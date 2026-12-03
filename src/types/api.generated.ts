@@ -6567,13 +6567,17 @@ export interface paths {
                                     codePayable: boolean;
                                     expiresAt: string | null;
                                 };
-                                /** @description Who a Pix withdrawal or send paid, from the key lookup at the review (owner only; never on a public receipt). Null holder and bank on a withdrawal opened before they were kept. */
+                                /** @description Who an Avenia Pix withdrawal, send or QR payment paid, as the viewer may read it; on a shared receipt too. Null holder and bank on a withdrawal opened before they were kept. */
                                 pixPayout?: {
                                     bankName: string | null;
+                                    /** @description The Pix end-to-end id, from the settlement on; null before. */
+                                    endToEndId: string | null;
+                                    /** @description The key’s holder from the lookup at the review, or the QR payment’s merchant. Null for anyone but the owner when the payout paid the user’s own account: the app then names the sender. */
                                     holderName: string | null;
+                                    /** @description The lookup’s precheck that the key is the user’s own; null on a QR payment. */
                                     ownAccount: boolean | null;
-                                    /** @description Raw: the app formats a CPF, a phone or a CNPJ */
-                                    pixKey: string;
+                                    /** @description The key paid; null on a QR payment, which pays a code. The owner reads it raw (the app formats a CPF, a phone or a CNPJ); anyone else reads a CPF key as ***.456.789-** and every other key in full. */
+                                    pixKey: string | null;
                                 };
                                 pixRecovery?: {
                                     failureCode: string | null;

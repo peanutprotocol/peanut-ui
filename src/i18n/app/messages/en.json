@@ -2811,7 +2811,6 @@
             "fee": "Fee",
             "bankReceives": "Bank receives",
             "recipientReceives": "Recipient receives",
-            "transferId": "Transfer ID",
             "senderNote": "Sender's note",
             "paymentReference": "Reference we sent",
             "pointsEarned": "Points earned",
@@ -2822,7 +2821,9 @@
             "accountNumber": "Account number",
             "address": "Address",
             "estimateConversion": "Estimate conversion",
-            "converted": "Converted"
+            "converted": "Converted",
+            "bank": "Bank",
+            "pixTransactionId": "Pix transaction ID"
         },
         "returnedReason": "The bank sent this payment back.",
         "returnedReasonThirdParty": "It came from someone else's account, which this account does not accept.",

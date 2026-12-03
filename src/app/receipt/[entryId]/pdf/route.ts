@@ -22,7 +22,7 @@ const nullableUserProfileDecoder = customDecoder<{ profile: UserProfileWire | nu
 )
 import { APP_LOCALES, resolveLocale } from '@/i18n/app/config'
 import { loadMessages } from '@/i18n/app/messages'
-import { buildReceiptPdfModel, type PdfTranslate } from './receipt-pdf-model'
+import { buildReceiptPdfModel, type PdfTranslate, type ReceiptPdfOwner } from './receipt-pdf-model'
 import { renderReceiptPdf } from './ReceiptPdfDocument'
 
 export const runtime = 'nodejs'
@@ -65,39 +65,42 @@ function writeRenderCache(key: string, bytes: Buffer, ttlMs: number): void {
 }
 
 /**
- * The Bridge entity depends on the owner's residence. Only the owner's own
- * on/off-ramp qualifies: every party on it carries the owner's userId, and the
- * requester's /users/me must match. A send-link claim or guest send can name
- * another user, so it keeps the brand-only record. Any doubt answers null.
+ * The requester's profile, read once, when they own the entry and the document
+ * needs it: the owner's residence picks the Bridge entity on their own
+ * on/off-ramp, and the owner's Show full name setting names the sender of an
+ * Avenia Pix payout. Every party on the entry carries the owner's userId, and
+ * the requester's /users/me must match. A send-link claim or guest send can
+ * name another user, so it keeps the brand-only record. A requester who is not
+ * the owner answers null. A failed read keeps the brand-only record and names
+ * the sender by username alone, never by a name the setting may hide.
  */
-async function ownerResidenceForBridge(entry: HistoryEntry, authorization: string | undefined): Promise<string | null> {
-    if (
-        !authorization ||
-        entry.extraData?.provider !== 'BRIDGE' ||
-        !isOwnBridgeAccountFlow(entry.extraData?.bridgeFlow)
-    ) {
-        return null
-    }
+async function readReceiptOwner(
+    entry: HistoryEntry,
+    authorization: string | undefined
+): Promise<ReceiptPdfOwner | null> {
+    const needsResidence = entry.extraData?.provider === 'BRIDGE' && isOwnBridgeAccountFlow(entry.extraData?.bridgeFlow)
+    if (!authorization || (!needsResidence && !entry.extraData?.pixPayout)) return null
     const partyIds = [entry.senderAccount?.userId, entry.recipientAccount?.userId].filter(Boolean)
     if (partyIds.length === 0) return null
+    const unread: ReceiptPdfOwner = { residence: null, person: { username: entry.senderAccount?.username } }
     try {
         const response = await serverFetch('/users/me', {
             headers: { Authorization: authorization, 'x-residence-format': 'compact' },
         })
-        if (!response.ok) return null
+        if (!response.ok) return unread
         const decoded = await decodeApiResponse(response, nullableUserProfileDecoder, {
             route: '/users/me',
             method: 'GET',
             fallbackMessage: 'Could not read user profile',
         })
-        if (!decoded.ok) return null
+        if (!decoded.ok) return unread
         const me = decoded.data.profile ? normalizeUserProfile(decoded.data.profile) : null
         const requesterId = me?.user?.userId
-        if (!requesterId || !partyIds.every((id) => id === requesterId)) return null
-        return me?.residence?.verified?.country ?? null
+        if (!me || !requesterId || !partyIds.every((id) => id === requesterId)) return null
+        return { residence: me.residence?.verified?.country ?? null, person: me.user }
     } catch (error) {
         captureException(error)
-        return null
+        return unread
     }
 }
 
@@ -151,14 +154,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         const localeParam = searchParams.get('locale')
         const paramLocale = APP_LOCALES.find((l) => l === localeParam)
         const locale = paramLocale ?? resolveLocale(request.cookies.get('app-locale')?.value)
-        const [messages, ownerResidence] = await Promise.all([
-            loadMessages(locale),
-            ownerResidenceForBridge(entry, authorization),
-        ])
+        const [messages, owner] = await Promise.all([loadMessages(locale), readReceiptOwner(entry, authorization)])
         const t = createTranslator({ locale, messages }) as PdfTranslate
-        // the owner's residence only ever reaches an authorized render, and
+        // the owner's profile only ever reaches an authorized render, and
         // those skip the process cache and answer no-store below
-        const model = buildReceiptPdfModel(transactionDetails, t, locale, ownerResidence)
+        const model = buildReceiptPdfModel(transactionDetails, t, locale, owner)
         const isFinal = isFinalState(entry)
         // the model is everything the bytes are rendered from, so its hash
         // keeps a render (cached or in flight) from answering for a later
