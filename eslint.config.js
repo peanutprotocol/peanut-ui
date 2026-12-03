@@ -704,12 +704,10 @@ module.exports = [
     },
     {
         files: [
-            'src/app/actions/external-accounts.ts',
             'src/app/actions/offramp.ts',
             'src/app/actions/onramp-quote.ts',
             'src/app/actions/onramp.ts',
             'src/app/actions/sumsub.ts',
-            'src/app/actions/users.ts',
             'src/components/Claim/Link/useInitialClaimFlow.ts',
             'src/components/Claim/useClaimLink.tsx',
             'src/features/qr-code/useQrClaimFlow.ts',
@@ -724,7 +722,6 @@ module.exports = [
             'src/services/rhino-bridge.ts',
             'src/services/rhino-sda.ts',
             'src/services/rhino.ts',
-            'src/services/users.ts',
             'src/utils/api-contracts.ts',
             'src/utils/passkey-auth-capture.ts',
             'src/utils/sentry.utils.ts',

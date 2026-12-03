@@ -12,9 +12,25 @@ import { chargesApi } from './charges'
 import { type CreateChargeRequest, type TCharge } from './services.types'
 import { BASE_URL } from '@/constants/general.consts'
 import { ApiError, apiErrorFromResponse } from '@/services/api-error'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { reportApiContractError } from '@/utils/api-contracts'
+import { isRecord } from '@/utils/is-record'
 import { pointerFragment } from '@/utils/json-shape'
 import { parsePublicProfile } from './public-profile'
+
+const usernameCheckDecoder = customDecoder<{ found: boolean }>('UsernameCheck', (body) =>
+    isRecord(body) && typeof body.found === 'boolean' ? { found: body.found } : null
+)
+
+const rawUnknownBodyDecoder = customDecoder<{ body: unknown }>('RawUsersBody', (body) => ({ body }))
+
+const interactionStatusDecoder = customDecoder<Record<string, boolean>>('InteractionStatus', (body) => {
+    if (!isRecord(body)) return null
+    for (const v of Object.values(body)) {
+        if (typeof v !== 'boolean') return null
+    }
+    return body as Record<string, boolean>
+})
 
 type ApiAccount = {
     identifier: string
@@ -77,7 +93,12 @@ export const usersApi = {
             body: JSON.stringify({ username }),
         })
         if (response.status === 429) {
-            const body = await response.json().catch(() => null)
+            const decoded = await decodeApiResponse(response, rawUnknownBodyDecoder, {
+                route: '/users/username/check',
+                method: 'POST',
+                fallbackMessage: 'Failed to check username',
+            })
+            const body = !decoded.ok && decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
             return {
                 status: 'rate-limited',
                 retryAfterSeconds:
@@ -89,8 +110,13 @@ export const usersApi = {
         if (response.status === 400) return { status: 'invalid' }
         if (!response.ok) throw new Error('Failed to check username')
 
-        const body = (await response.json()) as { found: boolean }
-        return { status: body.found ? 'found' : 'not-found' }
+        const decoded = await decodeApiResponse(response, usernameCheckDecoder, {
+            route: '/users/username/check',
+            method: 'POST',
+            fallbackMessage: 'Failed to check username',
+        })
+        if (!decoded.ok) throw new Error('Failed to check username')
+        return { status: decoded.data.found ? 'found' : 'not-found' }
     },
 
     getByUsername: async (username: string): Promise<ApiUser> => {
@@ -100,8 +126,14 @@ export const usersApi = {
         // An unknown or deactivated handle 404s. Resolving with that body let the
         // error pass as a profile, and the person cache kept it for minutes.
         if (!response.ok) throw await apiErrorFromResponse(response, 'Failed to fetch user')
+        const decodedBody = await decodeApiResponse(response, rawUnknownBodyDecoder, {
+            route: '/users/username/{username}',
+            method: 'GET',
+            fallbackMessage: 'The profile has the wrong shape.',
+        })
+        if (!decodedBody.ok) throw new Error('The profile has the wrong shape.')
         // a failed read: the send screen shows "user not found", and the URL parser resolves no wallet
-        const profile = parsePublicProfile(await response.json())
+        const profile = parsePublicProfile(decodedBody.data.body)
         if (!profile.ok) {
             reportApiContractError(
                 '/users/username/{username}',
@@ -120,7 +152,13 @@ export const usersApi = {
             method: 'POST',
             body: JSON.stringify({ userIds }),
         })
-        return await response.json()
+        const decoded = await decodeApiResponse(response, interactionStatusDecoder, {
+            route: '/users/interaction-status',
+            method: 'POST',
+            fallbackMessage: 'Failed to fetch interaction status',
+        })
+        if (!decoded.ok) throw new Error(decoded.error)
+        return decoded.data
     },
 
     requestByUsername: async ({
@@ -169,7 +207,12 @@ export const usersApi = {
     requestDeletion: async (): Promise<void> => {
         const response = await serverFetch('/users/me/delete', { method: 'POST' })
         if (response.ok) return
-        const body = await response.json().catch(() => null)
+        const decoded = await decodeApiResponse(response, rawUnknownBodyDecoder, {
+            route: '/users/me/delete',
+            method: 'POST',
+            fallbackMessage: 'Failed to request account deletion',
+        })
+        const body = !decoded.ok && decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
         if (body?.error === 'ACCOUNT_HAS_BALANCE') {
             throw new AccountHasBalanceError(typeof body.balanceUsd === 'string' ? body.balanceUsd : null)
         }
