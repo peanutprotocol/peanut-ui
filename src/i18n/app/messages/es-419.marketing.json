@@ -56,7 +56,12 @@
         },
         "exchangeRate": "Tipo de cambio",
         "slideToProceed": "Desliza y continúa",
-        "userAvatarAlt": "Avatar de {username}"
+        "userAvatarAlt": "Avatar de {username}",
+        "pageNotFound": {
+            "title": "Mmm, no encontramos esta página.",
+            "body": "Si te enviamos aquí, <support>avísale a soporte</support> para que lo arreglemos.",
+            "home": "Ir al inicio"
+        }
     },
     "errors": {
         "balanceSettling": "Tu saldo aún no está totalmente disponible. Inténtalo de nuevo en unos segundos.",

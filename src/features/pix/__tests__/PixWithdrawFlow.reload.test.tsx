@@ -695,7 +695,7 @@ describe('PixWithdrawFlow form', () => {
         )
         withForm({ destination: KEY, amountBrl: '3' })
         renderAt('?step=review', undefined, false, WITH_MINIMUM)
-        const field = screen.getByPlaceholderText('0.00')
+        const field = screen.getByPlaceholderText('0,00')
 
         fireEvent.change(field, { target: { value: '30' } })
         await waitFor(() => expect(mockPreview).toHaveBeenCalledWith({ pixKey: KEY, amountBrl: '30' }))
@@ -782,7 +782,7 @@ describe('PixWithdrawFlow form', () => {
         const confirm = screen.getByRole('button', { name: en.common.confirm })
         await waitFor(() => expect(confirm).toBeEnabled())
 
-        fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '300' } })
+        fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '300' } })
 
         expect(confirm).toBeDisabled()
         await waitFor(() => expect(mockPreview).toHaveBeenCalledWith(expect.objectContaining({ amountBrl: '300' })))
@@ -977,7 +977,7 @@ describe('PixWithdrawFlow refused preview', () => {
         renderAt(REVIEW)
 
         expect(await screen.findByText(en.pix.withdraw.errors.limitExceeded)).toBeInTheDocument()
-        expect(screen.getByPlaceholderText('0.00')).toBeEnabled()
+        expect(screen.getByPlaceholderText('0,00')).toBeEnabled()
         expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
         expect(screen.queryByRole('button', { name: en.common.retry })).toBeNull()
         expect(storedForm().destination).toBe(KEY)
@@ -1009,7 +1009,7 @@ describe('PixWithdrawFlow refused preview', () => {
         await waitFor(() => expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled())
         expect(await screen.findByRole('alert')).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: en.common.retry })).toBeNull()
-        expect(screen.getByPlaceholderText('0.00')).toBeEnabled()
+        expect(screen.getByPlaceholderText('0,00')).toBeEnabled()
     })
 
     // API-CONTRACT-M3 §6: the refusal names the provider's own minimum, which can differ from the route's

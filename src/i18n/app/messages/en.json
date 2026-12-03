@@ -69,7 +69,12 @@
         },
         "exchangeRate": "Exchange rate",
         "slideToProceed": "Slide to proceed",
-        "userAvatarAlt": "Avatar for {username}"
+        "userAvatarAlt": "Avatar for {username}",
+        "pageNotFound": {
+            "title": "Hmm, we can't find that page.",
+            "body": "If we sent you here, please <support>let support know</support> so we can fix it.",
+            "home": "Take me home"
+        }
     },
     "navigation": {
         "home": "Home",
@@ -1765,7 +1770,8 @@
         "info": {
             "exchangeRate": "Exchange Rate",
             "saveVsCard": "Save vs card",
-            "saveVsCardTooltipArs": "With Peanut, your payment goes through Mercado Pago at the current market rate. Foreign cards may use the official rate and add around 3% in issuer fees."
+            "saveVsCardTooltipArs": "With Peanut, your payment goes through Mercado Pago at the current market rate. Foreign cards may use the official rate and add around 3% in issuer fees.",
+            "noFee": "No extra fee"
         },
         "success": {
             "youPaid": "Paid to {merchant}",
@@ -1809,14 +1815,14 @@
             "restartScan": "We couldn't start this payment. Please scan the QR code again.",
             "merchantNotSupported": "This specific QR code or merchant is not supported. Please try again with a different QR code.",
             "completeFailed": "Could not complete payment. Please scan the QR code again. If problem persists contact support",
-            "minMantecaAmount": "Payment amount must be at least ${amount}",
+            "minMantecaAmount": "Payment amount must be at least USD {amount}",
             "minPixAmountBrl": "Minimum PIX amount is {amount} BRL",
             "maxQrAmount": "QR payment amount exceeds maximum limit of ${amount}",
-            "minQrAmount": "QR payment amount must be at least ${amount}",
+            "minQrAmount": "QR payment amount must be at least USD {amount}",
             "genericQrDetails": "An error occurred while getting the QR details.",
             "authError": "Couldn't verify your session. Please try again.",
             "maxTransferAmount": "Transfer amount exceeds maximum limit of ${amount}",
-            "minTransferAmount": "Transfer amount must be at least ${amount}",
+            "minTransferAmount": "Transfer amount must be at least USD {amount}",
             "paymentStatusUnknown": "We couldn't confirm the payment status. Check Activity before trying again. If the status is unclear, contact support.",
             "paymentCancelled": "The provider cancelled this payment before funds were sent. Scan a new QR code to try again.",
             "payerBlocked": "The payment provider has blocked your payer account for this payment. Use another payment method or contact support.",
@@ -2305,7 +2311,6 @@
             "supportOrderPrefill": "Peso deposit order {orderId} ended. I may have sent money.",
             "sendTo": "Send to",
             "validFor": "Valid for",
-            "rateFeesArrival": "Rate, fees and arrival",
             "detailsComeNext": "Bank details come next. They work for 30 minutes.",
             "orderCheckingTitle": "Checking the order",
             "orderCheckingDescription": "We're checking whether a transfer arrived.",
@@ -2329,7 +2334,7 @@
             "shareLine": "{label}: {value}",
             "shareAlias": "Alias: {alias}",
             "shareOwnAccountOnly": "Send it only from a bank account in my name. Transfers from someone else's account can't be credited.",
-            "minDepositAmount": "Deposit amount must be at least ${amount}",
+            "minDepositAmount": "Deposit amount must be at least USD {amount}",
             "etaInstant": "Usually within minutes",
             "seeTransferDetails": "See details"
         },
@@ -2602,7 +2607,7 @@
             "signFailed": "Could not sign the transaction.",
             "unexpected": "Withdraw failed unexpectedly. If problem persists contact support",
             "completeAccountSetup": "Please complete your account setup. Go to Settings to update your profile.",
-            "minWithdrawAmount": "Withdraw amount must be at least ${amount}",
+            "minWithdrawAmount": "Withdraw amount must be at least USD {amount}",
             "feeExceedsAmount": "The network fee is more than this withdrawal. Enter a larger amount or pick a cheaper network."
         },
         "resolvesTo": "resolves to",
@@ -2627,7 +2632,9 @@
             "reviewing": "Our payment partner is checking your verification.",
             "verifyCta": "Verify identity",
             "title": "Set up Pix",
-            "notAvailable": "Pix could not be set up. Contact support."
+            "notAvailable": "Pix could not be set up. Contact support.",
+            "slowTitle": "This is taking longer than usual",
+            "slowDescription": "Our payment partner has not answered yet. Try again, or message support if it keeps happening."
         },
         "deposit": {
             "startNew": "Start a new deposit",
@@ -2988,6 +2995,7 @@
             "description": "Pick the first and the last day."
         },
         "generate": "Generate",
+        "preparing": "Preparing statement…",
         "share": "Share",
         "download": "Download",
         "downloaded": "Statement downloaded",
@@ -2996,7 +3004,7 @@
             "tooLarge": "This period is too long. Choose a shorter one.",
             "unverified": "Unexpected issue.",
             "busy": "Downloads are busy. Please try again shortly.",
-            "saveUnavailable": "File saving is unavailable on this device. Please download from the web app.",
+            "saveUnavailable": "File saving is unavailable on this device. Download from the web app.",
             "failed": "Download failed. Try again."
         }
     },
@@ -4445,7 +4453,8 @@
         "amountInput": {
             "balance": "Balance:",
             "useFullBalance": "Use full balance: {balance}",
-            "switchCurrency": "Switch currency"
+            "switchCurrency": "Switch currency",
+            "otherCurrency": "This field takes {currency}, not {sign}. Type the amount in {currency}."
         },
         "tokenSelector": {
             "selectAToken": "Select a token",

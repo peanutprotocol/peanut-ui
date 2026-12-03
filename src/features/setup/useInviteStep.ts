@@ -10,6 +10,7 @@ import { useSignupControl } from '@/features/setup/useSignupControl'
 import { useSetupFlow } from '@/hooks/useSetupFlow'
 import { invitesApi } from '@/services/invites'
 import { toInviteCode } from '@/utils/invite-code.utils'
+import { readInviteCode, readInviteIntent } from '@/utils/invite-stash'
 
 /** The lookup waits this long after the last edit (dev's ValidatedInput default). */
 export const INVITE_CHECK_DEBOUNCE_MS = 750
@@ -34,11 +35,14 @@ export function useInviteStep() {
     const { user } = useAuth()
     const { handleNext, isLoading } = useSetupFlow()
     const { track, trackOnce, trackError } = useSignupControl()
-    const [draft, setDraft] = useState(inviteSelection)
-    const [status, setStatus] = useState<InviteStatus>(inviteSelection ? 'typing' : 'default')
+    // An invite link the person opened but did not choose (a passive stash) fills the field, checked at once, so
+    // the step does not ask for an inviter the app already knows (blind QA, release 171). Skip still keeps the stash.
+    const [initial] = useState(() => inviteSelection || (readInviteIntent() === 'acquisition' ? readInviteCode() : ''))
+    const [draft, setDraft] = useState(initial)
+    const [status, setStatus] = useState<InviteStatus>(initial ? 'typing' : 'default')
     // true only when the API said "no such user" for the value on show; the suggestion chips wait for it
     const [missConfirmed, setMissConfirmed] = useState(false)
-    const valueRef = useRef(inviteSelection)
+    const valueRef = useRef(initial)
     // every edit and every lookup takes a new id, so an answer for an older value changes nothing
     const requestRef = useRef(0)
 

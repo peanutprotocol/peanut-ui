@@ -242,7 +242,7 @@ describe('PixWithdrawForm', () => {
         for (const above of [
             screen.getByText('Ana Souza'),
             screen.getByText(en.global.savedAddresses.savePrompt),
-            screen.getByPlaceholderText('0.00'),
+            screen.getByPlaceholderText('0,00'),
         ])
             expect(follows(above)).toBe(false)
         for (const below of [

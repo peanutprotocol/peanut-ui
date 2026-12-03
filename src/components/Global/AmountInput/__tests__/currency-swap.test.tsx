@@ -7,7 +7,7 @@ function setup(amount: string) {
     const secondary = jest.fn()
     renderWithIntl(
         <AmountInput
-            primaryDenomination={{ symbol: 'BRL', price: 1, decimals: 2 }}
+            primaryDenomination={{ symbol: 'MXN', price: 1, decimals: 2 }}
             secondaryDenomination={{ symbol: 'USD', price: 0.18, decimals: 2 }}
             setPrimaryAmount={primary}
             setSecondaryAmount={secondary}

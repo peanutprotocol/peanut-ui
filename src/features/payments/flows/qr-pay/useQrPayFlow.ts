@@ -894,6 +894,9 @@ export function useQrPayFlowController(
     // the form's "Provider fee" row, shared with the Pix withdrawal; the Manteca lock carries none (`QrPaymentLock`)
     const providerFee: string | null =
         isPixPay && pixPayFee && Number(pixPayFee) > 0 ? formatBankAmount(pixPayFee, 'BRL') : null
+    // a fee is shown before Pay, even when it is none: Manteca's QR carries none, and a reviewed Pix names its own
+    // (a Pix not reviewed yet names nothing, so no row claims it is free)
+    const noFee = !isPixPay || (pixPayFee !== undefined && pixPayFee !== null && Number(pixPayFee) === 0)
     // the code fixes the amount: the field cannot change it
     const amountFixed = isPixPay
         ? pixPayment.amountFixed === true
@@ -1808,6 +1811,7 @@ export function useQrPayFlowController(
         merchantTaxId,
         recipientBankName,
         providerFee,
+        noFee,
         providerId,
         amountFixed,
         /** The rate row's figure where it differs from the field's price: Avenia's own rate, another pay-route provider's all-in rate. */

@@ -69,7 +69,12 @@
         },
         "exchangeRate": "Taxa de câmbio",
         "slideToProceed": "Deslize e continue",
-        "userAvatarAlt": "Avatar de {username}"
+        "userAvatarAlt": "Avatar de {username}",
+        "pageNotFound": {
+            "title": "Hmm, não encontramos esta página.",
+            "body": "Se fomos nós que te mandamos aqui, <support>avise o suporte</support> para a gente corrigir.",
+            "home": "Ir para o início"
+        }
     },
     "navigation": {
         "home": "Início",
@@ -1765,7 +1770,8 @@
         "info": {
             "exchangeRate": "Taxa de câmbio",
             "saveVsCard": "Economia vs. cartão",
-            "saveVsCardTooltipArs": "Com o Peanut, seu pagamento é processado pelo Mercado Pago à taxa de câmbio atual de mercado. Cartões estrangeiros podem usar a taxa oficial e acrescentar cerca de 3% em tarifas do emissor."
+            "saveVsCardTooltipArs": "Com o Peanut, seu pagamento é processado pelo Mercado Pago à taxa de câmbio atual de mercado. Cartões estrangeiros podem usar a taxa oficial e acrescentar cerca de 3% em tarifas do emissor.",
+            "noFee": "Sem taxa extra"
         },
         "success": {
             "youPaid": "Pago para {merchant}",
@@ -1809,14 +1815,14 @@
             "restartScan": "Não conseguimos iniciar este pagamento. Escaneie o código QR novamente.",
             "merchantNotSupported": "Este código QR ou lojista não é aceito. Tente de novo com outro código QR.",
             "completeFailed": "Não foi possível concluir o pagamento. Escaneie o código QR de novo. Se o problema continuar, fale com o suporte",
-            "minMantecaAmount": "O valor do pagamento deve ser de pelo menos ${amount}",
+            "minMantecaAmount": "O valor do pagamento deve ser de pelo menos USD {amount}",
             "minPixAmountBrl": "O valor mínimo do PIX é {amount} BRL",
             "maxQrAmount": "O valor do pagamento QR ultrapassa o limite máximo de ${amount}",
-            "minQrAmount": "O valor do pagamento QR deve ser de pelo menos ${amount}",
+            "minQrAmount": "O valor do pagamento QR deve ser de pelo menos USD {amount}",
             "genericQrDetails": "Ocorreu um erro ao obter os detalhes do QR.",
             "authError": "Não foi possível verificar sua sessão. Tente novamente.",
             "maxTransferAmount": "O valor da transferência ultrapassa o limite máximo de ${amount}",
-            "minTransferAmount": "O valor da transferência deve ser de pelo menos ${amount}",
+            "minTransferAmount": "O valor da transferência deve ser de pelo menos USD {amount}",
             "paymentStatusUnknown": "Não foi possível confirmar o status do pagamento. Confira sua atividade antes de tentar novamente. Se o status não estiver claro, entre em contato com o suporte.",
             "paymentCancelled": "O provedor cancelou este pagamento antes do envio do dinheiro. Escaneie um novo código QR para tentar novamente.",
             "payerBlocked": "O provedor de pagamentos bloqueou sua conta para este pagamento. Use outra forma de pagamento ou entre em contato com o suporte.",
@@ -2305,7 +2311,6 @@
             "supportOrderPrefill": "O pedido de depósito em pesos {orderId} terminou. Posso ter enviado dinheiro.",
             "sendTo": "Enviar para",
             "validFor": "Válido por",
-            "rateFeesArrival": "Câmbio, taxas e prazo",
             "detailsComeNext": "Os dados bancários vêm em seguida. Valem por 30 minutos.",
             "orderCheckingTitle": "Verificando o pedido",
             "orderCheckingDescription": "Estamos verificando se chegou uma transferência.",
@@ -2329,7 +2334,7 @@
             "shareLine": "{label}: {value}",
             "shareAlias": "Alias: {alias}",
             "shareOwnAccountOnly": "Envie somente de uma conta bancária no meu nome. Transferências de contas de terceiros não podem ser creditadas.",
-            "minDepositAmount": "O valor do depósito precisa ser de pelo menos ${amount}",
+            "minDepositAmount": "O valor do depósito precisa ser de pelo menos USD {amount}",
             "etaInstant": "Normalmente em minutos",
             "seeTransferDetails": "Ver detalhes"
         },
@@ -2602,7 +2607,7 @@
             "signFailed": "Não foi possível assinar a transação.",
             "unexpected": "O saque falhou inesperadamente. Se o problema continuar, fale com o suporte",
             "completeAccountSetup": "Complete a configuração da sua conta. Vá em Configurações para atualizar seu perfil.",
-            "minWithdrawAmount": "O valor do saque precisa ser de pelo menos ${amount}",
+            "minWithdrawAmount": "O valor do saque precisa ser de pelo menos USD {amount}",
             "feeExceedsAmount": "A taxa de rede é maior que este saque. Informe um valor maior ou escolha uma rede mais barata."
         },
         "resolvesTo": "resolve para",
@@ -2627,7 +2632,9 @@
             "reviewing": "Nosso parceiro de pagamentos está conferindo a sua verificação.",
             "verifyCta": "Verificar identidade",
             "title": "Configurar o Pix",
-            "notAvailable": "Não foi possível configurar o Pix. Fale com o suporte."
+            "notAvailable": "Não foi possível configurar o Pix. Fale com o suporte.",
+            "slowTitle": "Está demorando mais que o normal",
+            "slowDescription": "Nosso parceiro de pagamentos ainda não respondeu. Tente de novo ou fale com o suporte se continuar."
         },
         "deposit": {
             "startNew": "Iniciar um novo depósito",
@@ -2988,6 +2995,7 @@
             "description": "Escolha o primeiro e o último dia."
         },
         "generate": "Gerar",
+        "preparing": "Preparando o extrato…",
         "share": "Compartilhar",
         "download": "Baixar",
         "downloaded": "Extrato baixado",
@@ -4445,7 +4453,8 @@
         "amountInput": {
             "balance": "Saldo:",
             "useFullBalance": "Usar saldo total: {balance}",
-            "switchCurrency": "Trocar moeda"
+            "switchCurrency": "Trocar moeda",
+            "otherCurrency": "Este campo é em {currency}, não em {sign}. Digite o valor em {currency}."
         },
         "tokenSelector": {
             "selectAToken": "Escolha um token",

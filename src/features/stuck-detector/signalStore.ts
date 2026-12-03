@@ -53,6 +53,8 @@ export interface StuckRuntimeSnapshot {
     interactionCount: number
     /** Copy or share taps on the transfer details since they opened. */
     detailsCopyCount: number
+    /** Wall-clock time of the latest copy anywhere (0 = none): the helper stays away while the user copies. */
+    lastCopyAtMs: number
     /** The deposit account gate refused the user this session. */
     gateBlockedSeen: boolean
     /** A screen showed a refused or unavailable bank rail this session. */
@@ -108,6 +110,7 @@ const createInitialState = (now = Date.now()): StuckRuntimeSnapshot => ({
     visitOrdinal: 0,
     interactionCount: 0,
     detailsCopyCount: 0,
+    lastCopyAtMs: 0,
     gateBlockedSeen: false,
     railUnavailableShown: false,
     helperShownInSession: false,
@@ -451,8 +454,14 @@ export function noteUserInteraction(now = Date.now()): void {
 }
 
 /** A successful copy on the current step (S1, R4): the transfer details, a crypto address, anything copyable. */
-export function noteStuckCopy(): void {
-    state = { ...state, detailsCopyCount: state.detailsCopyCount + 1 }
+export function noteStuckCopy(now = Date.now()): void {
+    state = { ...state, detailsCopyCount: state.detailsCopyCount + 1, lastCopyAtMs: now }
+    notify()
+}
+
+/** A copy from a text selection (long press, Ctrl+C): the user is copying, but it is not a copy-button tap. */
+export function noteStuckSelectionCopy(now = Date.now()): void {
+    state = { ...state, lastCopyAtMs: now }
     notify()
 }
 

@@ -69,7 +69,12 @@
         },
         "exchangeRate": "Tipo de cambio",
         "slideToProceed": "Desliza y continúa",
-        "userAvatarAlt": "Avatar de {username}"
+        "userAvatarAlt": "Avatar de {username}",
+        "pageNotFound": {
+            "title": "Mmm, no encontramos esta página.",
+            "body": "Si te enviamos aquí, <support>avísale a soporte</support> para que lo arreglemos.",
+            "home": "Ir al inicio"
+        }
     },
     "navigation": {
         "home": "Inicio",
@@ -1765,7 +1770,8 @@
         "info": {
             "exchangeRate": "Tipo de cambio",
             "saveVsCard": "Ahorro vs. tarjeta",
-            "saveVsCardTooltipArs": "Con Peanut, tu pago se procesa a través de Mercado Pago al tipo de cambio actual del mercado. Las tarjetas extranjeras pueden usar el tipo de cambio oficial y añadir alrededor de un 3% en comisiones del emisor."
+            "saveVsCardTooltipArs": "Con Peanut, tu pago se procesa a través de Mercado Pago al tipo de cambio actual del mercado. Las tarjetas extranjeras pueden usar el tipo de cambio oficial y añadir alrededor de un 3% en comisiones del emisor.",
+            "noFee": "Sin comisión extra"
         },
         "success": {
             "youPaid": "Pagado a {merchant}",
@@ -1809,14 +1815,14 @@
             "restartScan": "No pudimos iniciar este pago. Escanea el código QR de nuevo.",
             "merchantNotSupported": "Este código QR o comercio no es compatible. Inténtalo de nuevo con otro código QR.",
             "completeFailed": "No se pudo completar el pago. Escanea el código QR de nuevo. Si el problema persiste, contacta a soporte",
-            "minMantecaAmount": "El monto del pago debe ser de al menos ${amount}",
+            "minMantecaAmount": "El monto del pago debe ser de al menos USD {amount}",
             "minPixAmountBrl": "El monto mínimo de PIX es {amount} BRL",
             "maxQrAmount": "El monto del pago QR supera el límite máximo de ${amount}",
-            "minQrAmount": "El monto del pago QR debe ser de al menos ${amount}",
+            "minQrAmount": "El monto del pago QR debe ser de al menos USD {amount}",
             "genericQrDetails": "Ocurrió un error al obtener los detalles del QR.",
             "authError": "No pudimos verificar tu sesión. Inténtalo de nuevo.",
             "maxTransferAmount": "El monto de la transferencia supera el límite máximo de ${amount}",
-            "minTransferAmount": "El monto de la transferencia debe ser de al menos ${amount}",
+            "minTransferAmount": "El monto de la transferencia debe ser de al menos USD {amount}",
             "paymentStatusUnknown": "No pudimos confirmar el estado del pago. Revisa tu actividad antes de volver a intentarlo. Si el estado no está claro, contacta a soporte.",
             "paymentCancelled": "El proveedor canceló este pago antes de enviar el dinero. Escanea un nuevo código QR para volver a intentarlo.",
             "payerBlocked": "El proveedor de pagos bloqueó tu cuenta para este pago. Usa otro método de pago o contacta a soporte.",
@@ -2305,7 +2311,6 @@
             "supportOrderPrefill": "La orden de depósito en pesos {orderId} terminó. Puede que haya enviado dinero.",
             "sendTo": "Enviar a",
             "validFor": "Válido por",
-            "rateFeesArrival": "Tipo de cambio, comisiones y llegada",
             "detailsComeNext": "Luego verás los datos bancarios. Sirven por 30 minutos.",
             "orderCheckingTitle": "Revisando la orden",
             "orderCheckingDescription": "Estamos revisando si llegó una transferencia.",
@@ -2329,7 +2334,7 @@
             "shareLine": "{label}: {value}",
             "shareAlias": "Alias: {alias}",
             "shareOwnAccountOnly": "Envíalo solo desde una cuenta bancaria a mi nombre. Las transferencias desde cuentas de terceros no se pueden acreditar.",
-            "minDepositAmount": "El monto del depósito debe ser de al menos ${amount}",
+            "minDepositAmount": "El monto del depósito debe ser de al menos USD {amount}",
             "etaInstant": "Normalmente en minutos",
             "seeTransferDetails": "Ver detalles"
         },
@@ -2602,7 +2607,7 @@
             "signFailed": "No se pudo firmar la transacción.",
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contacta a soporte",
             "completeAccountSetup": "Completa la configuración de tu cuenta. Ve a Ajustes para actualizar tu perfil.",
-            "minWithdrawAmount": "El monto del retiro debe ser de al menos ${amount}",
+            "minWithdrawAmount": "El monto del retiro debe ser de al menos USD {amount}",
             "feeExceedsAmount": "La comisión de red supera este retiro. Ingresa un monto mayor o elige una red más barata."
         },
         "resolvesTo": "se resuelve a",
@@ -2627,7 +2632,9 @@
             "reviewing": "Nuestro socio de pagos está revisando tu verificación.",
             "verifyCta": "Verificar identidad",
             "title": "Configurar Pix",
-            "notAvailable": "No se pudo configurar Pix. Contacta a soporte."
+            "notAvailable": "No se pudo configurar Pix. Contacta a soporte.",
+            "slowTitle": "Está tardando más de lo normal",
+            "slowDescription": "Nuestro socio de pagos todavía no respondió. Intenta de nuevo o escribe a soporte si sigue pasando."
         },
         "deposit": {
             "startNew": "Iniciar un nuevo depósito",
@@ -2988,6 +2995,7 @@
             "description": "Elige el primer y el último día."
         },
         "generate": "Generar",
+        "preparing": "Preparando el estado de cuenta…",
         "share": "Compartir",
         "download": "Descargar",
         "downloaded": "Estado de cuenta descargado",
@@ -3089,7 +3097,7 @@
             "rewards": "Gana ${targetUsd} en recompensas.",
             "identityVerification": "Completa la verificación de identidad.",
             "cardPurchase": "Haz tu primera compra con la Peanut Card.",
-            "cardSpend": "Gasta ${targetUsd} con la Peanut Card.",
+            "cardSpend": "Gasta USD {targetUsd} con la Peanut Card.",
             "ensPayment": "Envía o recibe un pago usando un nombre ENS.",
             "campaign": "Participa en una campaña o evento elegible de Peanut.",
             "specialRecognition": "Obtén esta insignia por un hito, una contribución o un reconocimiento especial en Peanut."
@@ -4445,7 +4453,8 @@
         "amountInput": {
             "balance": "Saldo:",
             "useFullBalance": "Usar saldo completo: {balance}",
-            "switchCurrency": "Cambiar moneda"
+            "switchCurrency": "Cambiar moneda",
+            "otherCurrency": "Este campo es en {currency}, no en {sign}. Escribe el monto en {currency}."
         },
         "tokenSelector": {
             "selectAToken": "Elige un token",

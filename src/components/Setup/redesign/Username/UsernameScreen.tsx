@@ -16,7 +16,8 @@ import { SETUP_LEAD_CLASS } from '@/components/Setup/redesign/shell/shell.consts
 /**
  * 02 Username (step `signup`): pick a username, held for this device before the passkey screen creates the
  * account. Mock: scaffold/screens/02-username; contract: mono _temp/signup-redesign/r2/r9/build/contract/C.md.
- * The button turns on only after the person rolls, types an available name or taps a chip (mock a6).
+ * The checked suggestion the screen opens with is claimable as it stands: blind QA (release 171) read a disabled
+ * button under a prefilled name as broken. Rolling, an available typed name or a chip keep it on.
  */
 export function UsernameScreen(_props: StepComponentProps) {
     const t = useTranslations('setupRedesign.username')
@@ -24,7 +25,7 @@ export function UsernameScreen(_props: StepComponentProps) {
     const field = useUsernameField()
     const { claim, isClaiming } = useUsernameClaim({ name: field.value, onRefused: field.onClaimRefused })
     const { kind, value } = field
-    const ready = kind === 'rolled' || kind === 'available' || kind === 'demo'
+    const ready = kind === 'rolled' || kind === 'available' || kind === 'demo' || (kind === 'default' && !!value)
     const shownName = kind === 'rolling' ? field.rollFrom : value || field.suggestion
 
     return (
