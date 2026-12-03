@@ -1985,12 +1985,18 @@ const mantecaArStepCapabilities = (code: 'manteca_action_incomplete' | 'manteca_
 const MANTECA_AR_STEP_EXPIRED_NO_ACCOUNT = (() => {
     const capabilities = mantecaArStepCapabilities('manteca_action_expired')
     const local = capabilities.features.local
+    // the reason the card explains, as the API's report names it, so the capture reads as users saw it
+    const reason = { reason: 'manteca_action_expired', message: capabilities.rails[0].reason.userMessage }
     return {
         ...capabilities,
         features: {
             local: {
                 ...local,
-                accounts: { ...local.accounts, BRL: { state: 'ready', action: 'enroll', offered: false } },
+                ...reason,
+                accounts: {
+                    ARS: { ...local.accounts.ARS, ...reason },
+                    BRL: { state: 'ready', action: 'enroll', offered: false },
+                },
             },
             bank: { state: 'ready', action: 'enroll', accounts: { USD: { state: 'ready', action: 'enroll' } } },
         },
