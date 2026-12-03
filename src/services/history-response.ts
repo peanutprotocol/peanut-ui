@@ -1,5 +1,7 @@
-import type { HistoryEntry } from '@/utils/history.utils'
+import { EHistoryUserRole, type HistoryEntry } from '@/utils/history.utils'
 import { isRecord } from '@/utils/is-record'
+
+const HISTORY_USER_ROLES = new Set<string>(Object.values(EHistoryUserRole))
 
 /** A page of GET /users/history, before its entries are completed for display. */
 export type HistoryPage = {
@@ -29,7 +31,9 @@ export function parseHistoryEntry(value: unknown): HistoryEntry | null {
         value.uuid.length === 0 ||
         typeof value.type !== 'string' ||
         typeof value.status !== 'string' ||
-        typeof value.amount !== 'string'
+        typeof value.amount !== 'string' ||
+        typeof value.userRole !== 'string' ||
+        !HISTORY_USER_ROLES.has(value.userRole)
     ) {
         return null
     }

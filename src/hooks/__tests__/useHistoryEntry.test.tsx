@@ -59,6 +59,7 @@ describe('useHistoryEntry', () => {
                     timestamp: '2026-10-22T11:59:00.000Z',
                     amount: '64.5',
                     status: 'COMPLETED',
+                    userRole: 'SENDER',
                     extraData: { kind: 'CRYPTO_WITHDRAW', networkFeeStatus: 'settled', networkFeeUsd: 1.43 },
                 }),
         })
@@ -104,6 +105,7 @@ describe('useHistoryEntry', () => {
                     timestamp: '2026-10-22T11:59:00.000Z',
                     amount: '64.5',
                     status: 'COMPLETED',
+                    userRole: 'SENDER',
                     extraData: { kind: 'DIRECT_TRANSFER' },
                     recipientAccount: {},
                 }),
@@ -126,11 +128,33 @@ describe('useHistoryEntry', () => {
                     timestamp: '2026-10-22T11:59:00.000Z',
                     amount: '64.5',
                     status: 'COMPLETED',
+                    userRole: 'RECIPIENT',
                     extraData: {},
                 }),
         })
 
         const { result } = renderHook(() => useHistoryEntry('intent-1', 'CRYPTO_DEPOSIT'), { wrapper })
+
+        await waitFor(() => expect(result.current.isError).toBe(true))
+        expect(result.current.data).toBeUndefined()
+    })
+
+    it('fails closed when a 200 response is missing or has an invalid userRole', async () => {
+        mockApiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: () =>
+                Promise.resolve({
+                    uuid: 'intent-1',
+                    type: 'TRANSACTION_INTENT',
+                    timestamp: '2026-10-22T11:59:00.000Z',
+                    amount: '64.5',
+                    status: 'COMPLETED',
+                    extraData: { kind: 'CRYPTO_WITHDRAW' },
+                }),
+        })
+
+        const { result } = renderHook(() => useHistoryEntry('intent-1', 'CRYPTO_WITHDRAW'), { wrapper })
 
         await waitFor(() => expect(result.current.isError).toBe(true))
         expect(result.current.data).toBeUndefined()
