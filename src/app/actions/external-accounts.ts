@@ -1,5 +1,7 @@
 import { type AddBankAccountPayload } from './types/users.types'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
 
 /**
  * What the API returns to a guest for an account it created on the link
@@ -14,6 +16,21 @@ export interface GuestClaimExternalAccount {
 }
 
 export type GuestClaimRequestError = { error: string; code?: string; status?: number; source?: string }
+
+const guestClaimExternalAccountDecoder = customDecoder<GuestClaimExternalAccount>(
+    'GuestClaimExternalAccount',
+    (body) => {
+        if (
+            !isRecord(body) ||
+            typeof body.id !== 'string' ||
+            typeof body.account_type !== 'string' ||
+            typeof body.last_4 !== 'string'
+        ) {
+            return null
+        }
+        return body as unknown as GuestClaimExternalAccount
+    }
+)
 
 /**
  * Add the guest's bank account for a send-link claim. The API resolves the
@@ -34,22 +51,37 @@ export async function createGuestClaimExternalAccount(
             body: JSON.stringify({ ...accountDetails, reuseOnError: true, sendLinkPubKey, signature }),
         })
 
-        const data = await response.json()
+        const decoded = await decodeApiResponse(response, guestClaimExternalAccountDecoder, {
+            route: '/bridge/guest-claim/external-accounts',
+            method: 'POST',
+            fallbackMessage: 'Failed to create external account.',
+        })
 
-        if (data?.code === 'invalid_parameters') {
-            const source = typeof data.source === 'string' ? data.source : data?.source?.key
-            return { error: data?.message ?? 'Invalid parameters', source }
-        }
-
-        if (!response.ok) {
-            return {
-                error: data.userMessage || data.error || 'Failed to create external account.',
-                code: data.code,
-                status: response.status,
+        if (!decoded.ok) {
+            const data = decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
+            if (data?.code === 'invalid_parameters') {
+                const source =
+                    typeof data.source === 'string'
+                        ? data.source
+                        : isRecord(data.source) && typeof data.source.key === 'string'
+                          ? data.source.key
+                          : undefined
+                return { error: typeof data.message === 'string' ? data.message : 'Invalid parameters', source }
             }
+            if (decoded.kind === 'http') {
+                return {
+                    error:
+                        (typeof data?.userMessage === 'string' && data.userMessage) ||
+                        (typeof data?.error === 'string' && data.error) ||
+                        'Failed to create external account.',
+                    code: typeof data?.code === 'string' ? data.code : undefined,
+                    status: response.status,
+                }
+            }
+            return { error: decoded.error }
         }
 
-        return data
+        return decoded.data
     } catch (error) {
         console.error('Error creating external account for a guest claim:', error)
         if (error instanceof Error) {
