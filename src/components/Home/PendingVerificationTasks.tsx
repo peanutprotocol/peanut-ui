@@ -19,6 +19,7 @@ import {
     isBridgeDocumentTask,
     isCardDocumentTask,
     bridgeDocumentTaskEntry,
+    bridgeDocumentTaskProvider,
     offersBridgeSelfie,
     selectBridgeTasks,
     selectHomeTasks,
@@ -233,7 +234,10 @@ function PendingTasksContent({
                 return
             }
             if (task.kind === 'sumsub') {
-                documentFlow.start(task, taskReason(task)?.code)
+                const provider = isBridgeDocumentTask(task)
+                    ? bridgeDocumentTaskProvider(task, nextActions, report)
+                    : undefined
+                documentFlow.start(task, taskReason(task)?.code, provider)
                 return
             }
             // The hosted flow gets its own screen first. It runs at the vendor,
@@ -242,7 +246,7 @@ function PendingTasksContent({
             // one. That is a page's worth of prep, and it owns the handoff.
             router.push(ADDITIONAL_VERIFICATION_ROUTE)
         },
-        [router, documentFlow, taskReason, setActiveTosTask, isSelfieChoice]
+        [router, documentFlow, taskReason, setActiveTosTask, isSelfieChoice, nextActions, report]
     )
 
     const closeTos = useCallback(() => setActiveTosTask(null), [setActiveTosTask])

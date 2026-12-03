@@ -3726,6 +3726,25 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    // TASK-25673: the card's Continue verification starts the Manteca step; it went to Bridge's resubmit (404).
+    'home-manteca-bank-step-expired': {
+        route: '/home',
+        geoCountry: 'AR',
+        about: 'Home after onboarding when the Argentine bank step expired: Continue verification restarts the short Manteca verification.',
+        responses: {
+            'GET /users/me': {
+                residence: { declared: 'AR', verified: 'AR', pending: null, declaredSecond: null },
+                capabilities: mantecaArStepCapabilities('manteca_action_expired'),
+                user: {
+                    activationMilestone: 'activated',
+                    isActivated: true,
+                    activatedAt: '2026-11-01T00:00:00Z',
+                    firstPaymentAt: '2026-11-01T00:00:00Z',
+                    activationCelebratedAt: '2026-11-01T00:00:00Z',
+                },
+            },
+        },
+    },
     'add-money-bank-proof-of-address-or-selfie': {
         route: '/add-money/germany/bank?step=verify',
         about: 'Add money by EUR bank transfer when Bridge takes a selfie or a proof of address: one Continue, which opens Take a selfie and Upload proof of address.',
