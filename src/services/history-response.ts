@@ -4,6 +4,49 @@ import { isRecord } from '@/utils/is-record'
 // Keep type-only import of history.utils to avoid a runtime cycle
 // (history.utils -> transactionTransformer -> useTransactionHistory -> history-response).
 const HISTORY_USER_ROLES: ReadonlySet<string> = new Set<HistoryUserRole>(['SENDER', 'RECIPIENT', 'BOTH', 'NONE'])
+// Supported wire status vocabulary across EHistoryStatus and mapEntryStatusToUiStatus.
+const HISTORY_STATUSES: ReadonlySet<string> = new Set([
+    'STARTING',
+    'ACTIVE',
+    'WAITING',
+    'PAUSED',
+    'COMPLETED',
+    'CANCELLED',
+    'EXPIRED',
+    'FAILED',
+    'NEW',
+    'PENDING',
+    'SIGNED',
+    'PROCESSING',
+    'SUCCESSFUL',
+    'PAID',
+    'APPROVED',
+    'CLAIMING',
+    'CLAIMED',
+    'AWAITING_FUNDS',
+    'IN_REVIEW',
+    'FUNDS_RECEIVED',
+    'PAYMENT_SUBMITTED',
+    'PAYMENT_PROCESSED',
+    'UNDELIVERABLE',
+    'RETURNED',
+    'REFUNDED',
+    'CANCELED',
+    'ERROR',
+    'OPEN',
+    'CLOSED',
+    'creating',
+    'completed',
+    'approved',
+    'pending',
+    'processing',
+    'refunded',
+    'canceled',
+    'cancelled',
+    'failed',
+    'expired',
+    'soon',
+])
 const NUMERIC_WIRE_AMOUNT = /^-?\d+(?:\.\d+)?$/
 
 /** A page of GET /users/history, before its entries are completed for display. */
@@ -32,8 +75,9 @@ export function parseHistoryEntry(value: unknown): HistoryEntry | null {
     if (
         typeof value.uuid !== 'string' ||
         value.uuid.length === 0 ||
-        typeof value.type !== 'string' ||
+        value.type !== 'TRANSACTION_INTENT' ||
         typeof value.status !== 'string' ||
+        !HISTORY_STATUSES.has(value.status) ||
         typeof value.amount !== 'string' ||
         !NUMERIC_WIRE_AMOUNT.test(value.amount) ||
         !Number.isFinite(Number(value.amount)) ||

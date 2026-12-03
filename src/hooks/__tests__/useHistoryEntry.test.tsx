@@ -181,4 +181,26 @@ describe('useHistoryEntry', () => {
         await waitFor(() => expect(result.current.isError).toBe(true))
         expect(result.current.data).toBeUndefined()
     })
+
+    it('fails closed when a 200 response has an unsupported status', async () => {
+        mockApiFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: () =>
+                Promise.resolve({
+                    uuid: 'intent-1',
+                    type: 'TRANSACTION_INTENT',
+                    timestamp: '2026-10-22T11:59:00.000Z',
+                    amount: '64.5',
+                    status: 'NOT_REAL',
+                    userRole: 'SENDER',
+                    extraData: { kind: 'CRYPTO_WITHDRAW' },
+                }),
+        })
+
+        const { result } = renderHook(() => useHistoryEntry('intent-1', 'CRYPTO_WITHDRAW'), { wrapper })
+
+        await waitFor(() => expect(result.current.isError).toBe(true))
+        expect(result.current.data).toBeUndefined()
+    })
 })
