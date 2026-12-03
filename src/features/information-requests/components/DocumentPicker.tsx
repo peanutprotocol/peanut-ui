@@ -65,6 +65,9 @@ export function DocumentPicker({
                 {files.map((file, index) => (
                     <ListItem
                         key={`${file.name}-${index}`}
+                        // a file name can hold a name or an address: masked in the replay, and the remove tap is
+                        // sent without its text
+                        className="ph-mask ph-sensitive"
                         leading={<IconBubble icon="file-text" size="s" />}
                         title={file.name}
                         truncate

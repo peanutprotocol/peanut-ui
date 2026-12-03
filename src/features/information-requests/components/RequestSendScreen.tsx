@@ -74,9 +74,11 @@ export function RequestSendScreen({
                         {items.map((item, index) => (
                             <ListItem
                                 key={item.id}
+                                // the line repeats the typed answer and the file names: masked in the replay (our
+                                // heading stays readable), and the row's tap is sent without its text
+                                className="ph-sensitive"
                                 title={t(`templates.${item.template}`)}
-                                body={summary(item)}
-                                truncate
+                                body={<span className="ph-mask block truncate">{summary(item)}</span>}
                                 chevron
                                 onClick={() => onEdit(index)}
                             />

@@ -56,7 +56,9 @@ export function RequestItemScreen({
                     />
                 )}
                 <TitleBlock title={t(`templates.${item.template}`)} size="s">
-                    <p className="text-body-m whitespace-pre-line text-foreground-primary">{item.question}</p>
+                    {/* ph-mask: an approved question can name the user, an address or a sender; the replay and
+                        the session-review transcript built from it show it masked */}
+                    <p className="ph-mask text-body-m whitespace-pre-line text-foreground-primary">{item.question}</p>
                 </TitleBlock>
                 {item.answerKinds.includes('text') && (
                     <AnswerTextField id={`information-request-${item.id}`} value={text} onChange={onText} />
