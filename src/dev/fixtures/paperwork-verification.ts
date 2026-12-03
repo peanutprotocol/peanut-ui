@@ -645,7 +645,8 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         responses: {
             'GET /users/me': {
                 identityVerification: { oneShot: true, status: 'action_required' },
-                residence: { declared: 'DE', verified: 'PT', pending: null, declaredSecond: null },
+                // a requested change: approved in Portugal, Germany declared
+                residence: { declared: 'PT', verified: 'PT', pending: 'DE', declaredSecond: null },
             },
             'GET /users/kyc/details': {
                 name: { first: null, last: null },
