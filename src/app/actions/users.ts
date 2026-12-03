@@ -105,10 +105,10 @@ export const requestEmailChange = async (
         method: 'POST',
         fallbackMessage: 'Could not send verification code',
     })
-    if (response.ok) return {}
-    const body = !decoded.ok && decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
+    if (decoded.ok) return {}
+    const body = decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
     return {
-        error: (typeof body?.error === 'string' && body.error) || 'Could not send verification code',
+        error: (typeof body?.error === 'string' && body.error) || decoded.error || 'Could not send verification code',
         ...(typeof body?.code === 'string' && { code: body.code }),
         status: response.status,
     }
