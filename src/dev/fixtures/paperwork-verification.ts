@@ -645,8 +645,12 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         responses: {
             'GET /users/me': {
                 identityVerification: { oneShot: true, status: 'action_required' },
-                // a requested change: approved in Portugal, Germany declared
-                residence: { declared: 'PT', verified: 'PT', pending: 'DE', declaredSecond: null },
+                // approved in Portugal, Germany declared since
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: { country: 'DE', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                    secondaryDeclaredCountry: null,
+                },
             },
             'GET /users/kyc/details': {
                 name: { first: null, last: null },
@@ -661,6 +665,20 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                 residence: 'PT',
                 openFeatures: { qr: false, bank: false, local: false, card: true },
                 documentTypeRefusals: { PT: { DRIVERS: ['card'] } },
+                routes: [
+                    {
+                        id: 'base',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                types: ['PASSPORT', 'ID_CARD', 'DRIVERS'],
+                                countries: ['PT', 'DE'],
+                            },
+                        ],
+                    },
+                ],
             },
             'GET /users/kyc/profile': {
                 ...profile('ACTION_REQUIRED'),
