@@ -85,6 +85,11 @@ jobs:
             - name: Validate sitemap, footer, and blog links
               run: pnpm validate-links
 
+            # Blocking ESLint pass (DS 10, TASK-21450). Errors reached zero on
+            # feat/design-system, so this gates the PR via ci-success.needs.
+            - name: Run ESLint
+              run: pnpm lint
+
     # The screen-library suite covers capture validation, publication provenance,
     # storage credentials, shared pointer ordering, and the Worker's public
     # allowlist. Keep it isolated from the app test jobs because it needs no
@@ -204,32 +209,6 @@ jobs:
 
             - name: Screen wordiness budget
               run: node scripts/screen-wordiness.mjs --check
-
-    # Blocking ESLint pass (DS 10, TASK-21450). Errors reached zero on
-    # feat/design-system, so this gates the PR via ci-success.needs. Warnings
-    # do not fail the job; add a warn floor only if the team decides one.
-    eslint:
-        needs: backdoor-scan
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@v4
-              with:
-                  submodules: true
-                  token: ${{ secrets.SUBMODULE_TOKEN }}
-                  # Clone-only token — see the format job.
-                  persist-credentials: false
-
-            - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-            - uses: actions/setup-node@v4
-              with:
-                  node-version: '20'
-                  cache: 'pnpm'
-
-            - run: pnpm install --frozen-lockfile
-
-            - name: Run ESLint
-              run: pnpm lint
 
     # TLA+ spec of the payment flow's double-send guard (verification/tla). A *_Buggy*.cfg must
     # still break (the model still reproduces the bug it documents); every other config must hold.
@@ -1619,7 +1598,6 @@ jobs:
                 format,
                 screen-tests,
                 static-checks,
-                eslint,
                 tla,
                 typecheck,
                 native-export,
@@ -1652,7 +1630,6 @@ jobs:
                       echo "  format:    ${{ needs.format.result }}"
                       echo "  screen-tests: ${{ needs['screen-tests'].result }}"
                       echo "  static-checks: ${{ needs['static-checks'].result }}"
-                      echo "  eslint:    ${{ needs.eslint.result }}"
                       echo "  tla:       ${{ needs.tla.result }}"
                       echo "  typecheck: ${{ needs.typecheck.result }}"
                       echo "  native-export: ${{ needs['native-export'].result }}"
