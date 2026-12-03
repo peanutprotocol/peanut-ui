@@ -1544,6 +1544,10 @@
         }
     },
     "kyc": {
+        "takeSelfie": "Sacar una selfie",
+        "selfieChoice": {
+            "title": "Elegí una"
+        },
         "clientUpdateRequired": "Actualizá la app de Peanut para continuar con la verificación.",
         "rejectLabelsFallbackDescription": "Necesitamos un poco más de información para confirmar tu identidad. Enviá los datos solicitados para continuar.",
         "terminalDescription": "Primero necesitamos revisar tu cuenta. Tus fondos siguen en tu cuenta.",
@@ -1799,8 +1803,8 @@
                     "body": "Pasaporte, documento nacional, permiso de residencia o la mayoría de las licencias de conducir. Tomá fotos en vivo con tu cámara; no se aceptan capturas de pantalla ni escaneos."
                 },
                 "selfie": {
-                    "title": "Foto en la app",
-                    "body": "Sacate una selfie en la app. La buena luz ayuda."
+                    "title": "Foto en vivo",
+                    "body": "Sacate una selfie con tu cámara. La buena luz ayuda."
                 },
                 "proofOfAddress": {
                     "title": "Comprobante reciente",
