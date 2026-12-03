@@ -95,7 +95,15 @@ const initiateSumsubDecoder = customDecoder<InitiateSumsubKycResponse>('POST /us
     if (!isRecord(body)) return null
     if (body.token !== undefined && body.token !== null && typeof body.token !== 'string') return null
     if (body.applicantId !== undefined && body.applicantId !== null && typeof body.applicantId !== 'string') return null
-    if (typeof body.status !== 'string') return null
+    if (body.status !== undefined && typeof body.status !== 'string') return null
+    if (
+        body.token === undefined &&
+        body.status === undefined &&
+        body.session === undefined &&
+        body.actionType === undefined
+    ) {
+        return null
+    }
     return {
         token: (body.token ?? null) as string | null,
         applicantId: (body.applicantId ?? null) as string | null,
