@@ -76,7 +76,7 @@ export function PeanutDebug() {
                     method,
                     fallbackMessage: 'Invalid JSON response',
                 })
-                const json: Record<string, unknown> = decoded.ok
+                const json: Record<string, any> = decoded.ok
                     ? decoded.data
                     : decoded.kind === 'http' && isRecord(decoded.body)
                       ? decoded.body
