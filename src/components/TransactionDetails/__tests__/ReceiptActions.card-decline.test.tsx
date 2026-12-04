@@ -203,7 +203,7 @@ describe('ReceiptActions — low-balance card decline Add money (TASK-25687)', (
         }
     })
 
-    test('shows "Add $15" primary CTA on low-balance card decline and opens nested AddMoneyDrawer', () => {
+    test('shows "Add $15" primary CTA on low-balance card decline and opens nested AddMoneyDrawer', async () => {
         const setIsModalOpen = jest.fn()
         render(
             <IntlWrapper>
@@ -218,7 +218,7 @@ describe('ReceiptActions — low-balance card decline Add money (TASK-25687)', (
             </IntlWrapper>
         )
 
-        const addButton = screen.getByTestId('receipt-add-money')
+        const addButton = await screen.findByTestId('receipt-add-money')
         expect(addButton).toHaveTextContent('Add $15')
         // Strictly two buttons on the receipt: Add money + More actions
         expect(receiptButtons()).toHaveLength(2)
@@ -243,7 +243,7 @@ describe('ReceiptActions — low-balance card decline Add money (TASK-25687)', (
         expect(setIsModalOpen).toHaveBeenLastCalledWith(false)
     })
 
-    test('uses non-nested drawer when rendered on standalone receipt page (no setIsModalOpen)', () => {
+    test('uses non-nested drawer when rendered on standalone receipt page (no setIsModalOpen)', async () => {
         render(
             <IntlWrapper>
                 <ReceiptActions
@@ -256,11 +256,11 @@ describe('ReceiptActions — low-balance card decline Add money (TASK-25687)', (
             </IntlWrapper>
         )
 
-        fireEvent.click(screen.getByTestId('receipt-add-money'))
+        fireEvent.click(await screen.findByTestId('receipt-add-money'))
         expect(screen.getByTestId('mock-add-money-drawer')).toHaveAttribute('data-nested', 'false')
     })
 
-    test('shows "Add money" (never "Add $0") and keeps drawer open when balance already covers declined amount', () => {
+    test('shows "Add money" (never "Add $0") and keeps drawer open when balance already covers declined amount', async () => {
         mockWallet.availableSpendableBalance = 40_000_000n
         render(
             <IntlWrapper>
@@ -275,13 +275,13 @@ describe('ReceiptActions — low-balance card decline Add money (TASK-25687)', (
             </IntlWrapper>
         )
 
-        const addButton = screen.getByTestId('receipt-add-money')
+        const addButton = await screen.findByTestId('receipt-add-money')
         expect(addButton).toHaveTextContent('Add money')
         fireEvent.click(addButton)
         expect(screen.getByTestId('mock-add-money-drawer')).toHaveAttribute('data-open', 'true')
     })
 
-    test('shows pending bank transfer callout after user confirms transfer', () => {
+    test('shows pending bank transfer callout after user confirms transfer', async () => {
         render(
             <IntlWrapper>
                 <ReceiptActions
@@ -295,7 +295,7 @@ describe('ReceiptActions — low-balance card decline Add money (TASK-25687)', (
             </IntlWrapper>
         )
 
-        fireEvent.click(screen.getByTestId('receipt-add-money'))
+        fireEvent.click(await screen.findByTestId('receipt-add-money'))
         act(() => capturedDrawerProps!.onBankSent(true))
 
         expect(screen.getByTestId('receipt-add-money-bank-sent')).toBeInTheDocument()

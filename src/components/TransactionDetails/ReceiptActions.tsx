@@ -3,6 +3,7 @@ import { useNativePlatform } from '@/utils/native-platform'
 import { useAppOrigin } from '@/hooks/useAppOrigin'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useLocale } from 'next-intl'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
@@ -18,7 +19,6 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { CancelDepositActions } from './provider-actions/CancelDepositActions'
 import { getCancelDepositKind } from './provider-actions/cancel-deposit.utils'
 import { ReceiptSupportLink } from './ReceiptSupportLink'
-import { ReceiptAddMoneyAction } from './ReceiptAddMoneyAction'
 import { DownloadReceiptPdfLink } from './DownloadReceiptPdfLink'
 import { ReceiptMoreActionsDrawer, type ReceiptMoreAction } from './ReceiptMoreActionsDrawer'
 import { openReceiptPdfUrl, receiptPdfPath, receiptPdfVersion } from './receipt-pdf-link.utils'
@@ -39,7 +39,16 @@ import {
 import { buildSplitBillRequestUrl } from './splitBill.utils'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import { openExternalUrl } from '@/utils/capacitor'
+import { importWithChunkRetry } from '@/utils/chunk-error-recovery'
 import { getReceiptUrl, isTestTransaction } from '@/utils/history.utils'
+
+// Loaded on demand only for low-balance card declines so AddMoneyDrawer and its
+// KYC/deposit-account dependencies stay out of the receipt bundle for every
+// other receipt and public receipt page.
+const ReceiptAddMoneyAction = dynamic(
+    () => importWithChunkRetry(() => import('./ReceiptAddMoneyAction')).then((m) => m.ReceiptAddMoneyAction),
+    { ssr: false }
+)
 import { resolveInAppNavigation } from '@/utils/native-routes'
 import { formatBankAmount } from '@/utils/currency'
 
