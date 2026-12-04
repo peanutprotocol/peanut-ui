@@ -103,9 +103,4 @@ export type Fixture = {
      * message, say — so the shot is not the frame before it.
      */
     waitFor?: string
-    /**
-     * Stands in for Sumsub's WebSDK (sumsubStandIn.ts): `identity-step` reports the ID step done once the SDK
-     * opens, for a screen that only that event shows, such as the document-country question.
-     */
-    sumsub?: 'identity-step'
 }

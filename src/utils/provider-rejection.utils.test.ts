@@ -480,7 +480,7 @@ describe('a provider asking for a new ID', () => {
         }) as RailCapability
 
     // Manteca's failed onboarding ID task parks the rail as a step; the API's verdict for it is the restart.
-    it.each(['id_expired', 'id_verification_failed'])(
+    it.each(['id_expired', 'id_verification_failed', 'bridge_id_photo_replica'])(
         'a Manteca step carrying the restart (%s) reads as restart-identity, not as a resubmit',
         (code) => {
             const info = deriveProviderRejection([idRequestRail('manteca', code, 'requires-info')], 'MANTECA', [
@@ -509,6 +509,7 @@ describe('a provider asking for a new ID', () => {
 
     it('names the reason from the action purpose', () => {
         expect(providerIdRequestReason([], [restart('id_expired')])).toBe('id_expired')
+        expect(providerIdRequestReason([], [restart('bridge_id_photo_replica')])).toBe('bridge_id_photo_replica')
     })
 
     it('ignores a rail reason the restart does not block', () => {

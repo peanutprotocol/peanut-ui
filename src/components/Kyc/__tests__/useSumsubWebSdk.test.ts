@@ -36,14 +36,17 @@ const baseArgs = () => ({
 })
 
 describe('useSumsubWebSdk', () => {
-    it('preselects the saved document and skips the Sumsub document list', () => {
+    it('pre-fills the saved document and leaves the Sumsub document screen to the user', () => {
         const documentConfig = {
             documentDefinitions: { IDENTITY: { country: 'PRT', idDocType: 'RESIDENCE_PERMIT' } },
+            // the API still sends it for old builds
             autoSelectDocumentDefinitions: true as const,
         }
         const { result } = renderHookWithIntl(() => useSumsubWebSdk({ ...baseArgs(), documentConfig }))
         act(() => result.current.setSdkContainer(document.createElement('div')))
-        expect(configure).toHaveBeenCalledWith(expect.objectContaining(documentConfig))
+        const conf = configure.mock.calls[0][0]
+        expect(conf.documentDefinitions).toEqual(documentConfig.documentDefinitions)
+        expect(conf).not.toHaveProperty('autoSelectDocumentDefinitions')
     })
     beforeEach(() => {
         jest.clearAllMocks()

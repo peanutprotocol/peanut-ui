@@ -68,7 +68,6 @@ export function useSumsubWebSdk({
     onSubmitted,
     onError,
     onRefreshToken,
-    onIdentityStepCompleted,
     isMultiLevel,
 }: UseSumsubWebSdkArgs) {
     const accessTokenRef = useRef(accessToken)
@@ -102,7 +101,6 @@ export function useSumsubWebSdk({
     const onSubmittedRef = useRef(onSubmitted)
     const onErrorRef = useRef(onError)
     const onRefreshTokenRef = useRef(onRefreshToken)
-    const onIdentityStepCompletedRef = useRef(onIdentityStepCompleted)
     const isMultiLevelRef = useRef(isMultiLevel)
     // flips to true as soon as any "the user finished something" event fires.
     // Drives the close-confirmation short-circuit: if the user has already
@@ -117,9 +115,8 @@ export function useSumsubWebSdk({
         onSubmittedRef.current = onSubmitted
         onErrorRef.current = onError
         onRefreshTokenRef.current = onRefreshToken
-        onIdentityStepCompletedRef.current = onIdentityStepCompleted
         isMultiLevelRef.current = isMultiLevel
-    }, [onComplete, onSubmitted, onError, onRefreshToken, onIdentityStepCompleted, isMultiLevel])
+    }, [onComplete, onSubmitted, onError, onRefreshToken, isMultiLevel])
 
     useEffect(() => {
         sumsubLocaleRef.current = toSumsubLocale(locale)
@@ -303,12 +300,7 @@ export function useSumsubWebSdk({
                 if (launchActive) tracker.step(eventType, payload?.idDocSetType)
             }
             const handleStepInitiated = handleStep('StepInitiated')
-            const trackStepCompleted = handleStep('StepCompleted')
-            const handleStepCompleted = (payload?: { idDocSetType?: unknown }) => {
-                if (!launchActive) return
-                trackStepCompleted(payload)
-                if (payload?.idDocSetType === 'IDENTITY') onIdentityStepCompletedRef.current?.()
-            }
+            const handleStepCompleted = handleStep('StepCompleted')
             const handleStatusChanged = handleStatusEvent('onApplicantStatusChanged')
             const handleActionCompleted = handleStatusEvent('onApplicantActionStatusChanged')
 
@@ -323,7 +315,10 @@ export function useSumsubWebSdk({
                     lang: sumsubLocaleRef.current,
                     theme: 'light',
                     customizationName: SUMSUB_APPEARANCE_SET,
-                    ...documentConfigRef.current,
+                    // Only the pre-fill: the user can change the document and its country on Sumsub's own screen.
+                    ...(documentConfigRef.current?.documentDefinitions
+                        ? { documentDefinitions: documentConfigRef.current.documentDefinitions }
+                        : {}),
                     ...(emailRef.current ? { email: emailRef.current } : {}),
                 })
                 .withOptions({ addViewportTag: false, adaptIframeHeight: true })

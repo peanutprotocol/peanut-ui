@@ -3871,7 +3871,6 @@
                 "inviteCard": "Etapa necessária para configurar seu cartão.",
                 "inviteBank": "Etapa necessária para abrir sua conta bancária.",
                 "inviteLocal": "Etapa necessária para abrir sua conta local.",
-                "documentMismatch": "Seu documento é de outro país. Escolha um documento para tentar de novo.",
                 "pendingTitle": "Estamos analisando sua identidade",
                 "pendingDescription": "Suas contas atuais continuam disponíveis.",
                 "refusalTitle": "Não conseguimos verificar sua identidade novamente",
@@ -4317,9 +4316,6 @@
             },
             "taxWarning": "Não conseguimos verificar este número fiscal. Tem certeza de que está correto?",
             "taxConfirm": "Confirmo",
-            "documentMismatch": {
-                "description": "Parece que você enviou um documento de um país diferente do que declarou. Veja o que cada um libera."
-            },
             "cpfRecord": {
                 "title": {
                     "name": "CPF e nome como no cadastro da Receita Federal",
@@ -4419,13 +4415,14 @@
             "residence_bank_restricted": "Transferências bancárias não estão disponíveis para residentes do seu país. Seu dinheiro está seguro. Você pode sacá-lo como cripto a qualquer momento.",
             "identity_region_restricted": "Nosso parceiro de verificação não aceita documentos emitidos no seu país. Enviar de novo não vai mudar o resultado.",
             "identity_document_missing": "Precisamos de um documento de identidade e uma selfie para concluir sua verificação.",
-            "document_country_unsupported": "Isso exige um documento de identidade emitido pelo país onde você mora. Verifique novamente com esse documento.",
+            "document_country_unsupported": "O documento que você usou na verificação não pode ser usado para esta conta. Verifique novamente com outro documento de identidade.",
             "card_unavailable_for_verification": "Indisponível com a verificação atual",
             "local_tax_id_missing": "Precisa de um número fiscal: CPF no Brasil, CUIT, CUIL ou DNI na Argentina",
             "under_minimum_age": "Somente a partir de 18 anos",
             "bridge_processing_slow": "Está demorando mais que o normal. Nosso parceiro de pagamentos ainda está analisando seus dados. Fale com o suporte e a gente confere.",
             "questions_missing": "Responda mais uma pergunta para terminar de configurar.",
-            "bridge_region_unavailable": "Nosso parceiro de pagamentos não oferece esta conta onde você mora. Suas outras contas e seus fundos no Peanut não são afetados."
+            "bridge_region_unavailable": "Nosso parceiro de pagamentos não oferece esta conta onde você mora. Suas outras contas e seus fundos no Peanut não são afetados.",
+            "bridge_id_photo_replica": "A foto do seu documento parecia uma foto de uma tela ou uma cópia. Tire uma nova foto do seu documento físico."
         }
     },
     "recoverFunds": {

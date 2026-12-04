@@ -14,13 +14,11 @@ import { NuqsTestingAdapter, type OnUrlUpdateFunction } from 'nuqs/adapters/test
 import { renderWithIntl } from '@/test-utils/intl'
 import type { PaperworkVerificationQuestions } from '@/app/actions/types/kyc-paperwork-verification.types'
 import {
-    getIdentityDocumentMismatch,
     getKycQuestions,
     saveKycAnswers,
     skipProofOfAddress,
     startPaperworkVerificationIdentity,
 } from '@/app/actions/kyc-paperwork-verification'
-import { updateUserById } from '@/app/actions/users'
 import { findKycDocumentPlan, getKycDocumentStatus, refreshKycIdentityStatus } from '@/app/actions/kyc-workflow'
 import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { PaperworkVerificationFlow } from '../PaperworkVerificationFlow'
@@ -47,9 +45,7 @@ jest.mock('@/app/actions/kyc-paperwork-verification', () => ({
     saveKycAnswers: jest.fn(),
     startPaperworkVerificationIdentity: jest.fn(),
     skipProofOfAddress: jest.fn(async () => true),
-    getIdentityDocumentMismatch: jest.fn(async () => null),
 }))
-jest.mock('@/app/actions/users', () => ({ updateUserById: jest.fn(async () => ({})) }))
 jest.mock('@/hooks/useKycIntents', () => ({ useKycIntents: () => ({ intents: null, settled: true }) }))
 jest.mock('@/app/actions/kyc-workflow', () => ({
     refreshKycIdentityStatus: jest.fn(async () => undefined),
@@ -77,21 +73,8 @@ jest.mock('@/features/paperwork-verification/components/VerifySetupPrelude', () 
     ),
 }))
 jest.mock('@/components/Kyc/SumsubKycWrapper', () => ({
-    SumsubKycWrapper: ({
-        visible,
-        onComplete,
-        onIdentityStepCompleted,
-    }: {
-        visible: boolean
-        onComplete: () => void
-        onIdentityStepCompleted?: () => void
-    }) =>
-        visible ? (
-            <>
-                <button onClick={onComplete}>sumsub-submit</button>
-                <button onClick={() => onIdentityStepCompleted?.()}>sumsub-id-step-done</button>
-            </>
-        ) : null,
+    SumsubKycWrapper: ({ visible, onComplete }: { visible: boolean; onComplete: () => void }) =>
+        visible ? <button onClick={onComplete}>sumsub-submit</button> : null,
 }))
 
 const mockQuestions = getKycQuestions as jest.MockedFunction<typeof getKycQuestions>
@@ -100,8 +83,6 @@ const mockToken = startPaperworkVerificationIdentity as jest.MockedFunction<type
 const mockPlan = findKycDocumentPlan as jest.MockedFunction<typeof findKycDocumentPlan>
 const mockStatus = getKycDocumentStatus as jest.MockedFunction<typeof getKycDocumentStatus>
 const mockRefresh = refreshKycIdentityStatus as jest.MockedFunction<typeof refreshKycIdentityStatus>
-const mockMismatch = getIdentityDocumentMismatch as jest.MockedFunction<typeof getIdentityDocumentMismatch>
-const mockUpdateUser = updateUserById as jest.MockedFunction<typeof updateUserById>
 
 const plan = {
     available: true,
@@ -1291,10 +1272,9 @@ describe('PaperworkVerificationFlow', () => {
                     },
                 } as never,
             })
-            mockMismatch.mockResolvedValue(null)
             await startFlow()
             fireEvent.click(await screen.findByTestId('verify-id-option-PASSPORT-US'))
-            fireEvent.click(await screen.findByText('sumsub-id-step-done'))
+            await screen.findByText('sumsub-submit')
             const { useWebSocket } = jest.requireMock('@/hooks/useWebSocket') as { useWebSocket: jest.Mock }
             const { onSumsubKycStatusUpdate } = useWebSocket.mock.calls.at(-1)[0]
             act(() => onSumsubKycStatusUpdate('APPROVED'))
@@ -1314,7 +1294,7 @@ describe('PaperworkVerificationFlow', () => {
         })
     })
 
-    describe("an ID Sumsub reads as another country's", () => {
+    describe('an early approval while Sumsub is open', () => {
         const openSumsubOnPassport = async () => {
             mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
             mockToken.mockResolvedValue({
@@ -1332,14 +1312,12 @@ describe('PaperworkVerificationFlow', () => {
             })
             await startFlow()
             fireEvent.click(await screen.findByTestId('verify-id-option-PASSPORT-US'))
-            fireEvent.click(await screen.findByText('sumsub-id-step-done'))
+            await screen.findByText('sumsub-submit')
         }
-        const mismatchCopy = /It seems like you submitted a document from a different country/
 
         it.each([false, true])(
             'keeps an early approval after the SDK closes, with proof follow-up=%s',
             async (proof) => {
-                mockMismatch.mockResolvedValue(null)
                 await openSumsubOnPassport()
                 if (proof) mockPlan.mockResolvedValue({ ...plan, proofOfAddress: 'suggested' })
                 const { useWebSocket } = jest.requireMock('@/hooks/useWebSocket') as { useWebSocket: jest.Mock }
@@ -1361,68 +1339,6 @@ describe('PaperworkVerificationFlow', () => {
                 expect(screen.queryByTestId('verify-review-home')).not.toBeInTheDocument()
             }
         )
-
-        it('closes Sumsub before the selfie and asks which country the profile belongs to', async () => {
-            mockMismatch.mockResolvedValue({ picked: 'US', recognised: 'UA' })
-            await openSumsubOnPassport()
-            expect(await screen.findByText(mismatchCopy)).toBeInTheDocument()
-            expect(mockMismatch).toHaveBeenCalledWith('attempt-1')
-            expect(screen.queryByText('sumsub-submit')).not.toBeInTheDocument()
-            expect(screen.getByTestId('setup-residence-select-US')).toBeInTheDocument()
-            expect(screen.getByTestId('setup-residence-select-UA')).toBeInTheDocument()
-        })
-
-        // Smoke test 30 Nov (TASK-25133): the mismatch screen had no Back and no close.
-        it('the country question has the close; Exit leaves without changing the residence', async () => {
-            mockMismatch.mockResolvedValue({ picked: 'US', recognised: 'UA' })
-            await openSumsubOnPassport()
-            await screen.findByText(mismatchCopy)
-            fireEvent.click(screen.getByTestId('verify-id-exit'))
-            const drawer = within(screen.getByTestId('verify-id-exit-drawer'))
-            expect(drawer.getByText('You can pick up where you left off later. Your progress is saved.')).toBeVisible()
-            fireEvent.click(drawer.getByTestId('verify-id-exit-confirm'))
-            await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
-            expect(mockUpdateUser).not.toHaveBeenCalled()
-        })
-
-        it('keeping the declared country goes back to the document choice', async () => {
-            mockMismatch.mockResolvedValue({ picked: 'US', recognised: 'UA' })
-            await openSumsubOnPassport()
-            fireEvent.click(await screen.findByTestId('setup-residence-select-US'))
-            expect(await screen.findByTestId('verify-id-option-PASSPORT-US')).toBeInTheDocument()
-            expect(mockUpdateUser).not.toHaveBeenCalled()
-        })
-
-        it("choosing the document's country makes it the residence and reads the questions again", async () => {
-            mockMismatch.mockResolvedValue({ picked: 'US', recognised: 'UA' })
-            await openSumsubOnPassport()
-            const reads = mockQuestions.mock.calls.length
-            fireEvent.click(await screen.findByTestId('setup-residence-select-UA'))
-            await waitFor(() =>
-                expect(mockUpdateUser).toHaveBeenCalledWith({ userId: 'user-a', residenceCountry: 'UA' })
-            )
-            await waitFor(() => expect(mockQuestions.mock.calls.length).toBeGreaterThan(reads))
-            await waitFor(() => expect(screen.queryByText(mismatchCopy)).not.toBeInTheDocument())
-        })
-
-        it('a check that answers after the selfie was sent leaves the review in place', async () => {
-            let answer: (value: { picked: string; recognised: string }) => void = () => {}
-            mockMismatch.mockReturnValue(new Promise((resolve) => (answer = resolve)))
-            await openSumsubOnPassport()
-            fireEvent.click(screen.getByText('sumsub-submit'))
-            expect(await screen.findByTestId('verify-review-home')).toBeInTheDocument()
-            await act(async () => answer({ picked: 'US', recognised: 'UA' }))
-            expect(screen.queryByText(mismatchCopy)).not.toBeInTheDocument()
-            expect(screen.getByTestId('verify-review-home')).toBeInTheDocument()
-        })
-
-        it('an ID from the picked country leaves Sumsub open', async () => {
-            mockMismatch.mockResolvedValue(null)
-            await openSumsubOnPassport()
-            await waitFor(() => expect(mockMismatch).toHaveBeenCalledWith('attempt-1'))
-            expect(screen.getByText('sumsub-submit')).toBeInTheDocument()
-            expect(screen.queryByText(mismatchCopy)).not.toBeInTheDocument()
-        })
     })
 
     // Slava, 2026-10-27: back from Home after the selfie, Verify restarted the questions and the ID.

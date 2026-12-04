@@ -19709,15 +19709,22 @@ export interface paths {
                          *       "features": {
                          *         "bank": true,
                          *         "card": false,
-                         *         "local": false,
+                         *         "local": true,
                          *         "qr": true
                          *       },
                          *       "flow": "verify-once",
                          *       "needs": [],
+                         *       "openFeatures": {
+                         *         "bank": true,
+                         *         "card": false,
+                         *         "local": false,
+                         *         "qr": true
+                         *       },
                          *       "policyVersion": "code-2026-10-30-a1",
                          *       "proofOfAddress": null,
                          *       "proofOfAddressIdCountries": [],
                          *       "proofOfAddressReason": null,
+                         *       "residence": "PT",
                          *       "routes": [
                          *         {
                          *           "documents": [
@@ -19773,10 +19780,17 @@ export interface paths {
                             };
                             flow: "verify-once" | null;
                             needs: ("residence" | "features")[];
+                            openFeatures: {
+                                bank: boolean;
+                                card: boolean;
+                                local: boolean;
+                                qr: boolean;
+                            };
                             policyVersion: string | null;
                             proofOfAddress: "suggested" | null;
                             proofOfAddressIdCountries: string[];
                             proofOfAddressReason: "id_abroad" | "temporary_protection" | null;
+                            residence: string | null;
                             routes: {
                                 documents: {
                                     /** @enum {string} */
