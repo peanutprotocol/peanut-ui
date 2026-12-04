@@ -3871,7 +3871,6 @@
                 "inviteCard": "Es necesario para configurar tu tarjeta.",
                 "inviteBank": "Es necesario para abrir tu cuenta bancaria.",
                 "inviteLocal": "Es necesario para abrir tu cuenta local.",
-                "documentMismatch": "Tu documento es de otro país. Elige uno para volver a intentarlo.",
                 "pendingTitle": "Estamos revisando tu identidad",
                 "pendingDescription": "Puedes seguir usando tus cuentas actuales.",
                 "refusalTitle": "No pudimos volver a verificar tu identidad",
@@ -4317,9 +4316,6 @@
             },
             "taxWarning": "No pudimos verificar este número fiscal. ¿Seguro que es correcto?",
             "taxConfirm": "Lo confirmo",
-            "documentMismatch": {
-                "description": "Parece que enviaste un documento de un país distinto al que declaraste. Esto es lo que habilita cada uno."
-            },
             "cpfRecord": {
                 "title": {
                     "name": "CPF y nombre como en el registro de la Receita Federal",

@@ -3871,7 +3871,6 @@
                 "inviteCard": "Required to set up your card.",
                 "inviteBank": "Required to open your bank account.",
                 "inviteLocal": "Required to open your local account.",
-                "documentMismatch": "Your ID is from another country. Choose a document to retry.",
                 "pendingTitle": "We’re reviewing your identity",
                 "pendingDescription": "Your existing accounts stay available.",
                 "refusalTitle": "We couldn’t verify your identity again",
@@ -4317,9 +4316,6 @@
             },
             "taxWarning": "We couldn’t verify this number. Is it correct?",
             "taxConfirm": "I confirm",
-            "documentMismatch": {
-                "description": "It seems like you submitted a document from a different country than the one you declared. Here’s what each country unlocks."
-            },
             "cpfRecord": {
                 "title": {
                     "name": "CPF and name as on the Receita Federal record",

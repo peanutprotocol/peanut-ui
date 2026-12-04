@@ -850,40 +850,6 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/profile': profile('NOT_STARTED'),
         },
     },
-    // TASK-25133 smoke item 4: the country question after the ID step, with its close
-    'paperwork-verification-document-mismatch': {
-        route: '/verify?step=id',
-        about: 'After the ID step, Sumsub read a German passport for a US resident: the user picks which country the profile is for, or leaves with the close.',
-        sumsub: 'identity-step',
-        // the demo API keeps its user out of the ID check (409) and has no document check
-        completeResponses: [
-            'POST /users/kyc/attempts/vo-attempt/token',
-            'GET /users/kyc/attempts/vo-attempt/document-check',
-        ],
-        capture: {
-            actions: [{ clickSelector: '[data-testid="verify-id-option-PASSPORT-US"]' }],
-            expectSelector: '[data-testid="setup-residence-select-DE"]',
-        },
-        responses: {
-            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
-            'GET /users/kyc/plan': plan(),
-            'GET /users/kyc/profile': profile('NOT_STARTED'),
-            'POST /users/kyc/attempts/vo-attempt/token': {
-                attemptId: 'vo-attempt',
-                token: 'fixture-sdk-token',
-                applicantId: 'fixture-applicant',
-                sdkConfig: {
-                    documentDefinitions: { IDENTITY: { country: 'USA', idDocType: 'PASSPORT' } },
-                    autoSelectDocumentDefinitions: true,
-                },
-            },
-            'GET /users/kyc/attempts/vo-attempt/document-check': {
-                countryMismatch: true,
-                picked: { type: 'PASSPORT', issuingCountry: 'US' },
-                recognised: { type: 'PASSPORT', issuingCountry: 'DE' },
-            },
-        },
-    },
     // TASK-25133 mock case "new-user": the ID check not started, a German resident who asked for a bank transfer
     'paperwork-verification-new-user': {
         route: '/verify',

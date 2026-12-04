@@ -1839,7 +1839,6 @@
         "paperworkVerification": {
             "reverify": {
                 "inviteTitle": "Volvé a verificar tu identidad",
-                "documentMismatch": "Tu documento es de otro país. Elegí uno para volver a intentarlo.",
                 "pendingDescription": "Podés seguir usando tus cuentas actuales."
             },
             "phoneHelp": "Incluí el código de tu país, como +54.",
