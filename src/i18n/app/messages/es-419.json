@@ -3380,7 +3380,7 @@
         "errorNoResponse": "No hubo respuesta del servidor. Inténtalo de nuevo.",
         "errorStartDocVerification": "No pudimos iniciar la verificación de documentos. Inténtalo de nuevo.",
         "initiate": {
-            "titleBankSetup": "Termina de configurar tu cuenta bancaria",
+            "titleBankSetup": "Termina de configurar la cuenta bancaria",
             "titleBlocked": "No pudimos desbloquear esto",
             "titleRestartIdentity": "Verifícate con otro documento",
             "titleIdentityDocumentMissing": "Completa tu verificación",

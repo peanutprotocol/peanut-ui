@@ -22,7 +22,7 @@ import { KycRegionRestrictedModal } from '@/components/Kyc/modals/KycRegionRestr
 import { useRegionRestrictedCta } from '@/components/Kyc/KycRegionRestrictedContent'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import type { NextAction } from '@/types/capabilities'
-import { kycActionCtaKey } from '@/utils/kyc-action-copy.utils'
+import { kycActionCtaKey, kycActionTitleKey } from '@/utils/kyc-action-copy.utils'
 import { offersBridgeSelfie } from '@/utils/bridge-tasks.utils'
 import { BridgeSelfieChoiceDrawer } from '@/components/Kyc/BridgeSelfieChoiceDrawer'
 import { isBridgeProcessingSlow } from '@/utils/kyc-processing.utils'
@@ -229,13 +229,7 @@ export const InitiateKycModal = ({
         if (isDocumentMissing) return t('initiate.titleIdentityDocumentMissing')
         if (isRestartIdentity) return t('initiate.titleRestartIdentity')
         if (isHostedCheck) return tHome('pendingTasks.verifyTitle')
-        if (isProviderRejection) {
-            if (reasonCode === 'manteca_action_incomplete' || reasonCode === 'manteca_action_expired') {
-                return t('initiate.titleBankSetup')
-            }
-            if (reasonCode === 'manteca_action_correction_required') return t('correction.title')
-            return t('documentRequest.title')
-        }
+        if (isProviderRejection) return t(kycActionTitleKey(reasonCode))
         return t('processingTitle')
     }
 

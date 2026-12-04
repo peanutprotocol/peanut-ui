@@ -27,7 +27,7 @@ import {
 import { formatEffectiveDate } from '@/utils/format.utils'
 import { getUserPreferences, updateUserPreferences } from '@/utils/general.utils'
 import Card from '../Global/Card'
-import { kycActionCtaKey } from '@/utils/kyc-action-copy.utils'
+import { kycActionCtaKey, kycActionTitleKey } from '@/utils/kyc-action-copy.utils'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import { ADDITIONAL_VERIFICATION_ROUTE } from '@/constants/kyc.consts'
 import { useAttentionFlows } from '@/features/attention/surfaces/AttentionFlowContext'
@@ -287,7 +287,7 @@ function PendingTasksContent({
                 const reason = taskReason(task)
                 const key = reasonCodeKey(reason?.code)
                 return {
-                    title: tKyc('documentRequest.title'),
+                    title: tKyc(kycActionTitleKey(reason?.code)),
                     description: key ? tIdentity(key) : reason?.userMessage || tKyc('setup.documentDescription'),
                 }
             }
