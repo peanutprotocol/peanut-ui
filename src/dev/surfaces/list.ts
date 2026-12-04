@@ -732,6 +732,10 @@ export const SETUP_REDESIGN_SURFACES: Record<string, SurfaceMeta> = {
         name: 'Sign-up redesign: 04 Invite, back with an inviter',
         path: 'Setup/redesign/Invite/InviteScreen.tsx',
     },
+    'setup-redesign-invite-invited': {
+        name: 'Sign-up redesign: 04 Invite, opened from an invite link',
+        path: 'Setup/redesign/Invite/InviteScreen.tsx',
+    },
     'setup-redesign-accounts': {
         name: 'Sign-up redesign: 05 Accounts',
         path: 'Setup/redesign/Accounts/AccountsScreen.tsx',
