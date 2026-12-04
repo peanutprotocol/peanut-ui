@@ -81,30 +81,32 @@ export function actionSummaryKey(
     if (isBankPostalCodeStep(entry)) return 'correctPostalCode'
 
     const action = entryAction(entry, nextActions)
-    const reason = entry.reason ?? action?.levelKey
+    // Check both the entry's reason and the matched action's levelKey so an unfamiliar or generic
+    // reason code still resolves to the specific Sumsub RFI ask when levelKey names it.
+    const reasons = [entry.reason, action?.levelKey].filter((value): value is string => !!value)
+    const hasReason = (allowed: ReadonlySet<string>) => reasons.some((value) => allowed.has(value))
+    const hasExactReason = (expected: string) => reasons.includes(expected)
 
-    if (action?.kind === 'accept-tos' || (reason && TOS_REASONS.has(reason))) return 'acceptTerms'
-    if (action?.kind === 'provide-email' || reason === 'email_required') return 'addEmail'
-    if (entry.action === RESIDENCE_ADDRESS_ACTION_KEY || (reason && HOME_ADDRESS_REASONS.has(reason)))
-        return 'addHomeAddress'
-    if ((reason && PROOF_OF_ADDRESS_REASONS.has(reason)) || entry.action?.startsWith('supplement:'))
-        return 'addProofOfAddress'
-    if (reason && TAX_ID_REASONS.has(reason)) return 'addTaxId'
-    if (reason && SOURCE_OF_FUNDS_REASONS.has(reason)) return 'addSourceOfFunds'
-    if (reason && DECLARATION_REASONS.has(reason)) return 'addDeclaration'
-    if (reason && QUESTION_REASONS.has(reason)) return 'answerQuestions'
-    if (reason === 'birth_details') return 'addBirthDetails'
-    if (reason && EXTRA_DETAILS_REASONS.has(reason)) return 'addDetails'
-    if (reason === 'id_expired') return 'idExpired'
-    if (reason === 'bridge_id_photo_replica') return 'retakeIdPhoto'
-    if (reason && DIFFERENT_ID_REASONS.has(reason)) return 'verifyDifferentId'
-    if (action?.kind === 'restart-identity' || (reason && RESTART_ID_REASONS.has(reason))) return 'verifyAgain'
+    if (action?.kind === 'accept-tos' || hasReason(TOS_REASONS)) return 'acceptTerms'
+    if (action?.kind === 'provide-email' || hasExactReason('email_required')) return 'addEmail'
+    if (entry.action === RESIDENCE_ADDRESS_ACTION_KEY || hasReason(HOME_ADDRESS_REASONS)) return 'addHomeAddress'
+    if (hasReason(PROOF_OF_ADDRESS_REASONS) || entry.action?.startsWith('supplement:')) return 'addProofOfAddress'
+    if (hasReason(TAX_ID_REASONS)) return 'addTaxId'
+    if (hasReason(SOURCE_OF_FUNDS_REASONS)) return 'addSourceOfFunds'
+    if (hasReason(DECLARATION_REASONS)) return 'addDeclaration'
+    if (hasReason(QUESTION_REASONS)) return 'answerQuestions'
+    if (hasExactReason('birth_details')) return 'addBirthDetails'
+    if (hasReason(EXTRA_DETAILS_REASONS)) return 'addDetails'
+    if (hasExactReason('id_expired')) return 'idExpired'
+    if (hasExactReason('bridge_id_photo_replica')) return 'retakeIdPhoto'
+    if (hasReason(DIFFERENT_ID_REASONS)) return 'verifyDifferentId'
+    if (action?.kind === 'restart-identity' || hasReason(RESTART_ID_REASONS)) return 'verifyAgain'
     if (action?.kind === 'bridge-hosted') {
         if (action.purpose === BRIDGE_HOSTED_SELFIE_PURPOSE || action.requirementKey?.toLowerCase().includes('selfie'))
             return 'takeSelfie'
         return 'providerCheck'
     }
-    if (reason && LOCAL_VERIFY_REASONS.has(reason)) return 'finishVerification'
+    if (hasReason(LOCAL_VERIFY_REASONS)) return 'finishVerification'
     return 'oneMoreStep'
 }
 

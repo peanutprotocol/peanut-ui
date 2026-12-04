@@ -146,6 +146,12 @@ describe('actionSummaryKey', () => {
             'addProofOfAddress',
         ],
         [
+            'levelKey fallback when reason is unfamiliar',
+            { state: 'action_required', reason: 'future_provider_reason', action: 'sumsub:proof_of_address' },
+            [{ key: 'sumsub:proof_of_address', kind: 'sumsub', purpose: 'bridge', levelKey: 'proof_of_address' }],
+            'addProofOfAddress',
+        ],
+        [
             'manteca_action_incomplete',
             { state: 'action_required', reason: 'manteca_action_incomplete' },
             [],
