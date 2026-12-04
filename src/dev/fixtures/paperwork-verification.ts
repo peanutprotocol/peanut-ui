@@ -785,6 +785,8 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/questions': { available: false, residence: null, needs: ['residence', 'features'] },
             'GET /users/kyc/plan': { ...plan(), activeAttemptId: null, needs: ['residence', 'features'] },
             'GET /users/kyc/profile': profile('NOT_STARTED'),
+            // no nationality given yet: the prelude asks it blank (a given one is pre-filled, TASK-25678)
+            'GET /users/kyc/details': { nationality: null },
         },
     },
     'paperwork-verification-de': {

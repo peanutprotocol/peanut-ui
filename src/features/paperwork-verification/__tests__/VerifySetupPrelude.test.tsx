@@ -8,6 +8,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
 import { type ReactNode, useEffect, useState } from 'react'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderWithIntl } from '@/test-utils/intl'
 import { AppLocaleContext } from '@/i18n/app/locale-context'
 import { copy, copyRx } from '@/components/Setup/redesign/Accounts/__tests__/redesignHarness'
@@ -25,8 +26,10 @@ jest.mock('lottie-web/build/player/lottie_light', () => ({
     default: { loadAnimation: () => ({ addEventListener: jest.fn(), destroy: jest.fn(), goToAndStop: jest.fn() }) },
 }))
 jest.mock('@/app/actions/users', () => ({ updateUserById: jest.fn(async () => ({ data: {} })) }))
+let mockGivenNationality: string | null = null
 jest.mock('@/app/actions/kyc-paperwork-verification', () => ({
     savePaperworkVerificationFeatures: jest.fn(async () => ({ kind: 'saved' })),
+    getKycDetails: jest.fn(async () => ({ nationality: mockGivenNationality, heldBySumsub: [] })),
 }))
 let mockDeclared: string | null = null
 jest.mock('@/context/authContext', () => ({
@@ -63,13 +66,15 @@ const render = (needs: ('residence' | 'features')[]) => {
     const onDone = jest.fn(async () => {})
     const onExit = jest.fn()
     renderWithIntl(
-        <AppLocaleContext.Provider value={{ locale: 'en', setLocale: async () => {} }}>
-            <NuqsTestingAdapter hasMemory>
-                <AfterAdapter>
-                    <VerifySetupPrelude needs={needs} onDone={onDone} onExit={onExit} />
-                </AfterAdapter>
-            </NuqsTestingAdapter>
-        </AppLocaleContext.Provider>
+        <QueryClientProvider client={new QueryClient()}>
+            <AppLocaleContext.Provider value={{ locale: 'en', setLocale: async () => {} }}>
+                <NuqsTestingAdapter hasMemory>
+                    <AfterAdapter>
+                        <VerifySetupPrelude needs={needs} onDone={onDone} onExit={onExit} />
+                    </AfterAdapter>
+                </NuqsTestingAdapter>
+            </AppLocaleContext.Provider>
+        </QueryClientProvider>
     )
     return { onDone, onExit }
 }
@@ -95,6 +100,7 @@ async function choose(kind: 'sheetFunding' | 'sheetPayment', choice: string) {
 beforeEach(() => {
     jest.clearAllMocks()
     mockDeclared = null
+    mockGivenNationality = null
 })
 
 it('asks the residence, then the payment plan, saves both and reloads /verify', async () => {
@@ -131,6 +137,40 @@ it('back from the two-country comparison returns to the residence sentence, not 
     fireEvent.click(back())
     expect(await screen.findByRole('heading', { name: RESIDENCE_TITLE() })).toBeInTheDocument()
     expect(onExit).not.toHaveBeenCalled()
+})
+
+// TASK-25678: a verified Portuguese user who moved to Brazil picks the new residence; the nationality stays PT.
+it('a new residence keeps the nationality the user gave', async () => {
+    mockGivenNationality = 'PT'
+    const { onDone } = render(['residence'])
+
+    await screen.findByRole('heading', { name: RESIDENCE_TITLE() })
+    fireEvent.click(screen.getByTestId('setup-residence-country'))
+    fireEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: 'Brazil' }))
+    fireEvent.click(screen.getByTestId('setup-residence-continue'))
+    // a nationality that differs from the residence opens signup's comparison: Peanut is set up in Brazil
+    await screen.findByRole('heading', { name: copyRx('setupRedesign.residence.compareTitle') })
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('setup-residence-select-BR'))
+    })
+
+    expect(updateUserById).toHaveBeenCalledWith({ userId: 'user-1', residenceCountry: 'BR', nationality: 'PT' })
+    expect(onDone).toHaveBeenCalled()
+})
+
+it('with no nationality given, the picked residence is saved as the nationality, as before', async () => {
+    const { onDone } = render(['residence'])
+
+    await screen.findByRole('heading', { name: RESIDENCE_TITLE() })
+    fireEvent.click(screen.getByTestId('setup-residence-country'))
+    fireEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: 'Brazil' }))
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('setup-residence-continue'))
+    })
+
+    expect(screen.queryByRole('heading', { name: copyRx('setupRedesign.residence.compareTitle') })).toBeNull()
+    expect(updateUserById).toHaveBeenCalledWith({ userId: 'user-1', residenceCountry: 'BR', nationality: 'BR' })
+    expect(onDone).toHaveBeenCalled()
 })
 
 it('a known residence asks only the payment plan, and back from it leaves the flow', async () => {

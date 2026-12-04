@@ -5,12 +5,13 @@ import { criticalFlowTags } from '@/utils/sentry-critical-flow'
 import { type MutableRefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { useQueryState } from 'nuqs'
+import { useQuery } from '@tanstack/react-query'
 import { useToast } from '@/components/0_Bruddle/Toast'
 import { setupSteps } from '@/components/Setup/Setup.consts'
 import type { ScreenId } from '@/components/Setup/Setup.types'
 import { SetupShell } from '@/components/Setup/redesign/shell/SetupShell'
 import { updateUserById } from '@/app/actions/users'
-import { savePaperworkVerificationFeatures } from '@/app/actions/kyc-paperwork-verification'
+import { getKycDetails, savePaperworkVerificationFeatures } from '@/app/actions/kyc-paperwork-verification'
 import type { KycPlanNeed } from '@/app/actions/types/kyc-workflow.types'
 import { useAuth } from '@/context/authContext'
 import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
@@ -69,7 +70,7 @@ function PreludeScreens({
     const toast = useToast()
     const { user } = useAuth()
     const context = useSetupFlowContext()
-    const { setSteps, setResidenceCountry, residenceCountry } = context
+    const { setSteps, setResidenceCountry, residenceCountry, nationalityCountry, setNationalityCountry } = context
     const [, setScreenParam] = useQueryState(SETUP_SCREEN_PARAM)
 
     useLayoutEffect(() => setSteps(setupSteps.filter((step) => screens.includes(step.screenId))), [screens, setSteps])
@@ -78,6 +79,17 @@ function PreludeScreens({
     useLayoutEffect(() => {
         if (!needs.includes('residence') && declared && !residenceCountry) setResidenceCountry(declared)
     }, [needs, declared, residenceCountry, setResidenceCountry])
+    // A new residence keeps the nationality the user gave: a blank one saves as the residence (TASK-25678).
+    const details = useQuery({
+        queryKey: ['verify-prelude-details', user?.user?.userId],
+        queryFn: getKycDetails,
+        enabled: needs.includes('residence') && !!user?.user?.userId,
+        retry: false,
+    })
+    const givenNationality = details.data?.nationality
+    useLayoutEffect(() => {
+        if (givenNationality && !nationalityCountry) setNationalityCountry(givenNationality)
+    }, [givenNationality, nationalityCountry, setNationalityCountry])
 
     const save = useCallback(async (): Promise<void> => {
         const failed = () => void toast.error(tCommon('genericError'))
@@ -121,6 +133,7 @@ function PreludeScreens({
         finish.current = save
     }, [finish, save])
 
+    if (details.isLoading) return <VerifyLoading onBack={onExit} />
     return <PreludeStep screens={screens} onExit={onExit} />
 }
 
