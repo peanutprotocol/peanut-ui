@@ -50,6 +50,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             title: `${post.frontmatter.title} | Peanut`,
             description: post.frontmatter.description,
             canonical: `/${contentLocale}/blog/${slug}`,
+            dynamicOg: true,
+            ogTitle: post.frontmatter.title,
         }),
         alternates: {
             canonical: `/${contentLocale}/blog/${slug}`,

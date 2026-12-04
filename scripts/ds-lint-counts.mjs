@@ -43,6 +43,7 @@ const BASELINE_PATH = join(ROOT, 'scripts', 'ds-lint-baseline.json')
 const GLOBAL_ALLOW = [
     'components/og/',
     'app/api/og/',
+    'features/creator-pages/CreatorLinkPreviewCard.tsx', // the /c/ link-preview image, rendered by next/og like app/api/og/
     'dev/_components/',
     'dev/devices/',
     'dev/fixtures/', // fixture tooling incl. the on-camera banner — dev-only, DEV_TOOLS_ENABLED-gated

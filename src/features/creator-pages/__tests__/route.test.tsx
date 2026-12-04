@@ -75,11 +75,47 @@ describe('/c/<username>', () => {
             'accept-language': 'es-419',
             'x-vercel-ip-country': 'AR',
         })
-        expect(await generateMetadata(params('juanacervio'))).toEqual({
+        expect(await generateMetadata(params('juanacervio'))).toMatchObject({
             title: 'Invitación de Nita',
             robots: { index: false, follow: false },
         })
         expect(await generateMetadata(params('someoneelse'))).toEqual({ robots: { index: false, follow: false } })
+    })
+
+    // A crawler sends no language of the person who reads the preview, and an app caches one preview per link.
+    it.each([
+        ['an English crawler', { 'user-agent': 'WhatsApp/2.23', 'accept-language': 'en-US' }],
+        [
+            'a Spanish browser in Argentina',
+            { 'user-agent': 'Mozilla/5.0', 'accept-language': 'es-AR', 'x-vercel-ip-country': 'AR' },
+        ],
+    ])('gives %s the creator’s own Spanish link preview, never the generic card', async (_case, headers) => {
+        const { generateMetadata } = await import('@/app/c/[username]/page')
+        mockHeaders = new Headers(headers)
+        const metadata = await generateMetadata(params('JuanAcervio'))
+        expect(metadata.description).toBe(
+            'Cobrá desde EE.\u00a0UU. y Europa con cuentas en USD y EUR. Gastá en Argentina con el saldo. Peanut no es un banco.'
+        )
+        expect(metadata.openGraph).toMatchObject({
+            title: 'Nita te invita a Peanut',
+            url: expect.stringMatching(/\/c\/juanacervio$/),
+            locale: 'es_AR',
+            siteName: 'Peanut',
+            images: [{ url: '/c/juanacervio/link-preview', width: 1200, height: 630, type: 'image/jpeg' }],
+        })
+        expect(metadata.twitter).toMatchObject({
+            card: 'summary_large_image',
+            title: 'Nita te invita a Peanut',
+            images: [{ url: '/c/juanacervio/link-preview' }],
+        })
+    })
+
+    it('answers the preview image of a creator without a preview with a 404, before reading any file', async () => {
+        const { GET } = await import('@/app/c/[username]/link-preview/route')
+        for (const segment of ['someoneelse', 'constructor', 'a%0d%0ab', 'ab']) {
+            const response = await GET(new Request('https://peanut.me/'), params(segment))
+            expect(response.status).toBe(404)
+        }
     })
 
     it('titles the tab in the page language, English for crawlers and unsupported languages', async () => {
