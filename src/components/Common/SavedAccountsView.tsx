@@ -169,13 +169,13 @@ export function SavedAccountsMapping({
                         body={
                             recipientBankName ? (
                                 // one line like every other saved row (TASK-24118): the key gives way
-                                // first, so the bank stays whole unless it alone fills most of the line
+                                // first, so the bank stays whole unless it alone fills two thirds of the line
                                 <span className="flex min-w-0 gap-1">
                                     <span className="min-w-0 truncate">{destination.identifier}</span>
                                     <span aria-hidden className="shrink-0">
                                         ·
                                     </span>
-                                    <span className="max-w-[70%] shrink-0 truncate">{recipientBankName}</span>
+                                    <span className="max-w-2/3 shrink-0 truncate">{recipientBankName}</span>
                                 </span>
                             ) : (
                                 destination.identifier
