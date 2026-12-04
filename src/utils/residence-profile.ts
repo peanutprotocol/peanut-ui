@@ -58,6 +58,7 @@ export function normalizeUserProfile(value: UserProfileWire): IUserProfile {
     return { ...value, residence: normalizeResidence(value.residence) }
 }
 
-export function pendingResidenceCountry(residence: ResidenceProfile | null | undefined): string | null {
-    return residence?.verified?.status === 'CHANGE_REQUESTED' ? (residence.declared?.country ?? null) : null
+/** The country the verification provider approved. Only support changes it. */
+export function approvedResidenceCountry(residence: ResidenceProfile | null | undefined): string | null {
+    return residence?.verified?.country ?? null
 }

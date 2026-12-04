@@ -382,16 +382,13 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         expectSelector: OPEN_DIALOG,
         name: 'ResidenceChangeDrawer',
         path: 'Profile/views/ResidenceChangeDrawer.tsx',
+        captureState: ['approved=none'],
     },
-    '45-d-residence-review': {
-        name: 'Residence change under review',
+    '45-d-residence-support-note': {
+        expectSelector: OPEN_DIALOG,
+        name: 'Residence approved: change through support',
         path: 'Profile/views/ResidenceChangeDrawer.tsx',
-        captureState: ['pendingStatus=REVIEW_PENDING'],
-    },
-    '45-e-residence-manual-review': {
-        name: 'Residence change held for manual review',
-        path: 'Profile/views/ResidenceChangeDrawer.tsx',
-        captureState: ['pendingStatus=REVIEW_PENDING', 'pendingManualReview=true'],
+        captureState: ['approved=ES'],
     },
     '48-c-balancewarningmodal': {
         expectSelector: OPEN_DIALOG,

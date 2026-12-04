@@ -451,7 +451,6 @@ export const useMultiPhaseKycFlow = ({
         handleInitiateKyc: originalHandleInitiateKyc,
         handleUnlockQr: originalHandleUnlockQr,
         handleRestartIdentity,
-        handleResidenceChange,
         handleSelfHealResubmit,
         handleStartAction,
         getActionKey,
@@ -463,11 +462,8 @@ export const useMultiPhaseKycFlow = ({
         handleClose,
         refreshToken,
         isVerificationProgressModalOpen,
-        isResidenceReviewOpen,
-        dismissResidenceReview,
         closeVerificationProgressModal,
         isActionFlow,
-        isResidenceChangeFlow,
         isMultiLevel,
         documentConfig,
         documentAttemptId,
@@ -487,7 +483,6 @@ export const useMultiPhaseKycFlow = ({
     const [submissionAttempt, setSubmissionAttempt] = useState(() => ({
         id: 0,
         intent: regionIntent,
-        residence: isResidenceChangeFlow,
     }))
     const reportedAttemptsRef = useRef(new Set<number>())
     // Every SDK opening (initiate, restart, correction, self-heal, start-action) is a fresh attempt.
@@ -501,11 +496,7 @@ export const useMultiPhaseKycFlow = ({
             completionNoticeRef.current = null
             completedSessionRef.current = null
             setCompletionNotice(null)
-            setSubmissionAttempt((attempt) => ({
-                id: attempt.id + 1,
-                intent: attempt.intent,
-                residence: isResidenceChangeFlow,
-            }))
+            setSubmissionAttempt((attempt) => ({ id: attempt.id + 1, intent: attempt.intent }))
         }
     }
 
@@ -548,10 +539,9 @@ export const useMultiPhaseKycFlow = ({
     }, [liveKycStatus, fetchUser, regionIntent, showWrapper, isMultiLevel])
 
     // Retain the attempt in late SDK callbacks so they cannot consume a newer attempt's submission.
-    // A residence change is an action on an approved identity, never an identity submission.
     const captureSubmission = useCallback(
         (source: SumsubSubmissionSource | 'sdk_complete') => {
-            if (submissionAttempt.residence || reportedAttemptsRef.current.has(submissionAttempt.id)) return
+            if (reportedAttemptsRef.current.has(submissionAttempt.id)) return
             reportedAttemptsRef.current.add(submissionAttempt.id)
             posthog.capture(ANALYTICS_EVENTS.KYC_SUBMITTED, {
                 region_intent: submissionAttempt.intent,
@@ -596,10 +586,8 @@ export const useMultiPhaseKycFlow = ({
             onActionSubmitted?.(RESIDENCE_ADDRESS_ACTION_KEY)
             return
         }
-        if (!isResidenceChangeFlow) {
-            captureSubmission('sdk_complete')
-            isRealtimeFlowRef.current = true
-        }
+        captureSubmission('sdk_complete')
+        isRealtimeFlowRef.current = true
         // Deliberately does NOT consume a deferred ACTION_REQUIRED for the capture
         // effect. On native this callback is ambiguous in a multi-level session:
         // SumsubNativeSdk marks Pending as submitted, so a Level-1 submit followed
@@ -611,11 +599,6 @@ export const useMultiPhaseKycFlow = ({
         const completedAction = getActionKey()
         if (completedAction?.startsWith('supplement:')) submittedSupplementsRef.current.add(completedAction)
         originalHandleSdkComplete()
-        // Residence submission only puts the dedicated action into provider
-        // review. The approved identity and its rails remain authoritative
-        // until a matching GREEN webhook promotes the new residence, so there
-        // is no post-approval rail orchestration to start here.
-        if (isResidenceChangeFlow) return
         // for action flows (manteca, self-heal), the base status is already APPROVED
         // and won't transition — directly start the preparing/tracking phase
         if (isActionFlow && !verificationSession) {
@@ -626,7 +609,6 @@ export const useMultiPhaseKycFlow = ({
         getActionKey,
         handleSumsubApproved,
         isActionFlow,
-        isResidenceChangeFlow,
         captureSubmission,
         verificationSession,
         onActionSubmitted,
@@ -656,7 +638,7 @@ export const useMultiPhaseKycFlow = ({
             completionNoticeRef.current = null
             completedSessionRef.current = null
             setCompletionNotice(null)
-            setSubmissionAttempt((attempt) => ({ id: attempt.id + 1, intent, residence: false }))
+            setSubmissionAttempt((attempt) => ({ id: attempt.id + 1, intent }))
             lastIntentRef.current = intent
             setRequestedIntent(intent)
             lastInitiateArgsRef.current = qrPool
@@ -1036,7 +1018,6 @@ export const useMultiPhaseKycFlow = ({
         showVerificationReview,
         dismissVerificationReview,
         handleRestartIdentity,
-        handleResidenceChange,
         handleSelfHealResubmit,
         handleStartAction,
         isProviderRequest,
@@ -1071,8 +1052,6 @@ export const useMultiPhaseKycFlow = ({
 
         // multi-phase modal
         isModalOpen,
-        isResidenceReviewOpen,
-        dismissResidenceReview,
         modalPhase,
         handleModalClose,
         handleAcceptTerms,

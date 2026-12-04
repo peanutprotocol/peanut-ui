@@ -187,10 +187,6 @@ export function useCardFlow() {
     // time). Per-mount — the cardInfo refetch it triggers makes the state
     // machine's geoProhibited path own the block durably.
     const [geoBlocked, setGeoBlocked] = useState(false)
-    // Unlike geoBlocked, this is not a terminal issuer denial: the approved
-    // KYC residence is eligible and only an open residence-change request is
-    // restricting issuance. The recovery screen links to that exact request.
-    const [pendingResidenceBlocked, setPendingResidenceBlocked] = useState(false)
     // The plan's refusal of the card: the API's report (`capabilities.features.card`),
     // so it reads the same on every visit. The apply answer bridges the moment
     // before the re-read report carries it; Back dismisses it for this visit.
@@ -510,16 +506,8 @@ export function useCardFlow() {
             if (res.status === 'geo-blocked') {
                 setPendingTerms(null)
                 setPendingCountryConfirmation(null)
-                setPendingResidenceBlocked(false)
                 setGeoBlocked(true)
                 void refetchCardInfo()
-                return true
-            }
-            if (res.status === 'pending-residence-blocked') {
-                setPendingTerms(null)
-                setPendingCountryConfirmation(null)
-                setGeoBlocked(false)
-                setPendingResidenceBlocked(true)
                 return true
             }
             if (res.status === 'questions-required' && 'step' in res) {
@@ -1235,7 +1223,6 @@ export function useCardFlow() {
         setPendingCountryConfirmation,
         isIssuing,
         geoBlocked,
-        pendingResidenceBlocked,
         planRefusal,
         setPlanRefusal,
         pendingQuestions,

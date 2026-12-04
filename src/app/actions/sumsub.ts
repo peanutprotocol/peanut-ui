@@ -43,7 +43,6 @@ export type SumsubActionErrorCode =
     | 'residence_bank_restricted'
     | 'initiate_failed'
     | 'restart_failed'
-    | 'residence_change_failed'
     | 'resubmit_failed'
     // resubmit found no provider request to answer (404): a retry cannot find one either
     | 'resubmit_unavailable'
@@ -135,8 +134,6 @@ const restartIdentityDecoder = customDecoder<RestartIdentityResponse>('POST /use
         regionIntent,
     }
 })
-
-const residenceChangeStartDecoder = openApiDecoder('POST /users/residence-change/start')
 
 const selfHealResubmissionDecoder = customDecoder<SelfHealResubmissionResponse>(
     'POST /users/identity/resubmit',
@@ -470,83 +467,6 @@ export const restartIdentityVerification = async (
     } catch (e: unknown) {
         if (!(status !== undefined && status >= 400 && status < 500))
             Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_restart' } })
-        return caughtError(e)
-    }
-}
-
-export interface ResidenceChangeVerificationResponse {
-    token: string
-    levelName: string
-    applicantId: string
-    targetCountry: string
-}
-
-/**
- * Resume the pending residence's dedicated Applicant Action. Unlike
- * restartIdentityVerification this endpoint never resets the approved
- * applicant's IDENTITY step.
- */
-export const startResidenceChangeVerification = async (
-    targetCountry: string
-): Promise<{
-    data?: ResidenceChangeVerificationResponse
-    error?: string
-    code?: SumsubActionErrorCode
-    cooldown?: { retryAt?: string }
-}> => {
-    let status: number | undefined
-    try {
-        const expectedTargetCountry = targetCountry.trim().toUpperCase()
-        if (!/^[A-Z]{2}$/.test(expectedTargetCountry)) {
-            return { error: 'Invalid residence country', code: 'residence_change_failed' }
-        }
-        const response = await serverFetch('/users/residence-change/start', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...kycClientHeaders() },
-            body: JSON.stringify({ targetCountry: expectedTargetCountry }),
-        })
-        status = response.status
-        const decoded = await decodeApiResponse(response, residenceChangeStartDecoder, {
-            route: '/users/residence-change/start',
-            method: 'POST',
-            fallbackMessage: 'Failed to start residence verification',
-        })
-        if (!decoded.ok) {
-            if (decoded.kind !== 'http') {
-                Sentry.captureException(new Error('Invalid KYC session response'), {
-                    tags: { ...criticalFlowTags('kyc'), kyc_step: 'residence_session' },
-                })
-                return { error: 'Invalid response from server', code: 'invalid_response' }
-            }
-            const responseJson = errorBodyOf(decoded.body)
-            if (responseJson.code === 'RESIDENCE_ACTION_REVIEW_PENDING') {
-                return { error: 'Residence verification is under review', code: responseJson.code }
-            }
-            if (response.status >= 500)
-                Sentry.captureException(new Error('KYC request failed'), {
-                    tags: { ...criticalFlowTags('kyc'), kyc_step: 'residence_session' },
-                })
-            const failure = backendOrFallback(
-                responseJson,
-                'Failed to start residence verification',
-                'residence_change_failed',
-                response.status
-            )
-            const retryAfterSeconds = responseJson.retryAfterSeconds
-            if (typeof retryAfterSeconds !== 'number' || !Number.isFinite(retryAfterSeconds)) return failure
-            const retryAt = new Date(Date.now() + Math.max(0, retryAfterSeconds) * 1000).toISOString()
-            return { ...failure, cooldown: { retryAt } }
-        }
-        if (!decoded.data.token || !decoded.data.applicantId || decoded.data.targetCountry !== expectedTargetCountry) {
-            Sentry.captureException(new Error('Invalid KYC session response'), {
-                tags: { ...criticalFlowTags('kyc'), kyc_step: 'residence_session' },
-            })
-            return { error: 'Invalid response from server', code: 'invalid_response' }
-        }
-        return { data: decoded.data }
-    } catch (e: unknown) {
-        if (!(status !== undefined && status >= 400 && status < 500))
-            Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'residence_session' } })
         return caughtError(e)
     }
 }

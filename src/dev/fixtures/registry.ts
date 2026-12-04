@@ -3804,6 +3804,46 @@ export const FIXTURES: Record<string, Fixture> = {
             'POST /users/email-change': { success: true },
         },
     },
+    'verification-residence-approved': {
+        route: `${VERIFICATION_HREF}?open=residence`,
+        about: 'The residence row opened for a user with an approved residence: the country, the support line and Contact support. No editor.',
+        responses: {
+            'GET /users/me': {
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+            },
+        },
+        capture: { expectSelector: '[data-testid="residence-support-note"]' },
+        views: [
+            {
+                id: 'residence-support-tooltip',
+                name: 'Residence approved: the document tooltip',
+                flow: 'Verification',
+                route: `${VERIFICATION_HREF}?open=residence`,
+                actions: [{ clickSelector: '[data-testid="residence-support-note"] button[aria-label]' }],
+                expectSelector: '[data-testid="residence-support-note"]',
+            },
+        ],
+    },
+    'verification-residence-declared': {
+        route: `${VERIFICATION_HREF}?open=residence`,
+        about: 'The residence row opened for a user who only declared a residence: the country editor and Save, as before.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { status: 'not_started' },
+                profileNameLocked: false,
+                residence: {
+                    verified: null,
+                    declared: { country: 'PT', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
+        },
+        capture: { expectSelector: OPEN_DIALOG },
+    },
     'settings-language': { route: '/settings/language', about: 'Language picker, English selected.' },
     'settings-notifications': {
         route: '/settings/notifications',

@@ -30,7 +30,6 @@ import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import type { ProviderId } from '@/types/provider.types'
 import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { providerIdFor } from '@/utils/provider.utils'
-import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -217,7 +216,6 @@ function VerificationDrawers() {
                                 pauseReason: pauseReasonOf(deposit.unavailable?.[corridor]),
                             }}
                             onClose={close}
-                            onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
                         />
                     )
                 const account = deposit.accounts[corridor]
@@ -328,11 +326,7 @@ function VerificationDrawers() {
             {idCheck.modals}
             {capNudge.sdk}
             <SumsubKycModals flow={kycFlow} />
-            <ClosedRowDrawer
-                closed={closedRow}
-                onClose={() => setClosedRow(null)}
-                onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
-            />
+            <ClosedRowDrawer closed={closedRow} onClose={() => setClosedRow(null)} />
         </>
     )
 }
