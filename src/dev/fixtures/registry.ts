@@ -1260,6 +1260,30 @@ const CARD_SPEND_ENTRY = {
     },
 }
 
+// A card payment declined for low balance (TASK-25687): Rain sends
+// "account credit limit exceeded" with synthetic category "insufficient_balance".
+const CARD_DECLINE_LOW_BALANCE_ENTRY = {
+    ...CARD_SPEND_ENTRY,
+    uuid: 'fixture-card-decline-low-balance',
+    amount: '25',
+    status: 'FAILED',
+    recipientAccount: { identifier: 'Starlink', type: 'merchant', isUser: false },
+    currency: { amount: '25.00', code: 'USD' },
+    extraData: {
+        ...CARD_SPEND_ENTRY.extraData,
+        kind: 'CARD_SPEND_AUTH',
+        usdAmount: '25',
+        merchantName: 'Starlink',
+        merchantCategory: 'Telecom',
+        merchantCountry: 'US',
+        merchantMcc: '4814',
+        cardAuthAmount: '25.00',
+        cardSettledAmount: null,
+        declineReason: 'account credit limit exceeded',
+        declineCategory: 'insufficient_balance',
+    },
+}
+
 // Two earlier taps, so the Activity list behind the receipt holds only card rows.
 const EARLIER_CARD_SPENDS = [
     { merchant: 'Daily Bread', amount: '7.20', timestamp: '2026-10-19T08:40:00.000Z' },
@@ -8027,6 +8051,16 @@ Object.assign(FIXTURES, {
         responses: {
             'GET /users/history': { entries: [EUR_FEE_DEPOSIT_ENTRY], hasMore: false },
             'GET /history/fixture-eur-deposit-fee': EUR_FEE_DEPOSIT_ENTRY,
+        },
+    },
+    'history-card-decline-low-balance': {
+        route: '/history?tx=fixture-card-decline-low-balance',
+        about: 'Card spend declined for low balance: Decline reason reads "Not enough balance" and primary CTA opens Add money in place.',
+        balance: '3.20',
+        responses: {
+            'GET /rain/cards': { status: { hasApplication: false }, cards: [], balance: null },
+            'GET /users/history': { entries: [CARD_DECLINE_LOW_BALANCE_ENTRY], hasMore: false },
+            'GET /history/fixture-card-decline-low-balance': CARD_DECLINE_LOW_BALANCE_ENTRY,
         },
     },
     'profile-exchange-rate-fees-eur-fee': {
