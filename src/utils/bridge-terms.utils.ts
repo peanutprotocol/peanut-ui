@@ -85,3 +85,15 @@ export function bridgeTermsDocuments(residenceIso2: string | null | undefined): 
     const entity = bridgeEntityForResidence(residenceIso2)
     return entity ? BRIDGE_TERMS_DOCUMENTS[entity] : BRIDGE_TERMS_OVERVIEW
 }
+
+/**
+ * The documents a resident of `residenceIso2` accepts on our own screen before Bridge opens their
+ * accounts (terms of service reliance, TASK-25694), or null when Bridge does not place the residence:
+ * the overview links no single document, so the user accepts on Bridge's own page as before. The API
+ * places residences by the same rule (peanut-api-ts src/consent/bridge-terms.ts).
+ */
+export function bridgeTermsToAccept(
+    residenceIso2: string | null | undefined
+): { terms: string; privacy: string } | null {
+    return bridgeEntityForResidence(residenceIso2) ? bridgeTermsDocuments(residenceIso2) : null
+}

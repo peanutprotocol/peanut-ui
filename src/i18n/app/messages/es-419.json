@@ -4314,6 +4314,11 @@
                 },
                 "retryLater": "Este CPF se verificó hace menos de un día. Regulariza la situación en la Receita Federal y vuelve a intentarlo mañana."
             }
+        },
+        "bridgeTerms": {
+            "sentence": "Al hacer clic en \"Aceptar\", aceptas los <terms>Términos de servicio</terms> y la <privacy>Política de privacidad</privacy> de Bridge.",
+            "accept": "Aceptar",
+            "saveFailed": "No se guardó la aceptación. Intenta de nuevo."
         }
     },
     "identity": {

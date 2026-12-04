@@ -11,6 +11,7 @@ import { CurrencyRefusalScreen } from '@/features/add-money/CurrencyRefusalScree
 import { KycFeatureActivationStatus } from './KycFeatureActivationStatus'
 import { useKycFeatureActivation } from './useKycFeatureActivation'
 import { useLocalAccountWaitTracking } from './useLocalAccountWaitTracking'
+import { useBankTermsToAccept } from '@/hooks/useBridgeTermsToAccept'
 
 export function KycFeatureActivationGate({
     feature,
@@ -24,15 +25,22 @@ export function KycFeatureActivationGate({
     children: ReactNode
     scope?: ReportScope
     selectedCurrency?: string
-    /** Open the account without the set-up screen: the user picked it on the screen before. */
+    /**
+     * Open the account without the set-up screen: the user picked it on the screen before. Not while
+     * Bridge's terms are owed: the set-up screen is then where they are accepted.
+     */
     startOnArrival?: boolean
 }) {
     const degraded = useKycDegraded()
+    // The bank account opens with Bridge's terms accepted on this screen (TASK-25694): the tap is the
+    // acceptance, so a start on arrival waits for it.
+    const bankTerms = useBankTermsToAccept()
+    const termsToAccept = feature === 'bank' ? bankTerms : null
     const activation = useKycFeatureActivation(feature, {
         scope,
         enabled: !degraded,
         selectedCurrency,
-        startOnArrival,
+        startOnArrival: startOnArrival && !termsToAccept,
     })
     useLocalAccountWaitTracking(activation, selectedCurrency)
     const onBack = useSafeBack('/home')
@@ -59,7 +67,8 @@ export function KycFeatureActivationGate({
             accountStatus={activation.selectedStatus}
             isLoading={activation.isLoading}
             settling={activation.settling}
-            onRetry={() => void activation.activate()}
+            bridgeTerms={termsToAccept}
+            onRetry={() => void activation.activate(termsToAccept ? { acceptBridgeTerms: true } : undefined)}
             onBack={onBack}
         />
     )

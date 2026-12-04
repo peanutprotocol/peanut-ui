@@ -1,4 +1,4 @@
-import { bridgeTermsDocuments } from '../bridge-terms.utils'
+import { bridgeTermsDocuments, bridgeTermsToAccept } from '../bridge-terms.utils'
 
 const LEGAL = 'https://www.bridge.xyz/legal'
 
@@ -30,4 +30,20 @@ describe('bridgeTermsDocuments', () => {
             expect(bridgeTermsDocuments(iso2)).toEqual({ terms: `${LEGAL}/overview`, privacy: `${LEGAL}/overview` })
         }
     )
+})
+
+/** Our own Accept step needs the documents of one entity; an unplaced residence keeps Bridge's page (TASK-25694). */
+describe('bridgeTermsToAccept', () => {
+    it.each([
+        ['US', 'us-terms/bridge-building-inc'],
+        ['DE', 'eea-user-terms/bridge-building-s-a'],
+        ['GB', 'row-user-terms/bridge-building-limited'],
+        ['BR', 'row-user-terms/bridge-building-limited'],
+    ])('links the documents of a resident of %s', (iso2, terms) => {
+        expect(bridgeTermsToAccept(iso2)?.terms).toBe(`${LEGAL}/${terms}`)
+    })
+
+    it.each([null, undefined, '', 'MC', 'RE'])('asks nothing for a residence Bridge does not place (%s)', (iso2) => {
+        expect(bridgeTermsToAccept(iso2)).toBeNull()
+    })
 })

@@ -1986,6 +1986,10 @@
         "setup": {
             "termsDescription": "Aceptá los términos actualizados para seguir usando las transferencias bancarias.",
             "verifyAgainNote": "Iniciá una nueva verificación de identidad."
+        },
+        "bridgeTerms": {
+            "sentence": "Al hacer clic en \"Aceptar\", aceptás los <terms>Términos de servicio</terms> y la <privacy>Política de privacidad</privacy> de Bridge.",
+            "saveFailed": "No se guardó la aceptación. Intentá de nuevo."
         }
     },
     "identity": {

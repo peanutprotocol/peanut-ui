@@ -43,6 +43,7 @@ const bridgeTosLinkDecoder = customDecoder<{ tosLink: string }>('BridgeTosLink',
 const bridgeTosConfirmDecoder = customDecoder<{ accepted: boolean }>('BridgeTosConfirm', (body) =>
     isRecord(body) && typeof body.accepted === 'boolean' ? { accepted: body.accepted } : null
 )
+const bridgeTermsAcceptDecoder = openApiDecoder('POST /users/kyc/bridge-terms')
 
 export const updateUserById = async (payload: Record<string, unknown>): Promise<UpdateUserResult<ApiUser>> => {
     try {
@@ -261,6 +262,42 @@ export const getBridgeTosLink = async (): Promise<{ data?: { tosLink: string }; 
         if (!(status !== undefined && status >= 400 && status < 500))
             Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'tos_open' } })
         return { error: e instanceof Error ? e.message : 'An unexpected error occurred' }
+    }
+}
+
+/**
+ * Record that the user accepted Bridge's Terms of Service and Privacy Policy on our own screen
+ * (terms of service reliance, TASK-25694). The API sends the acceptance when it creates the Bridge
+ * customer. `accepted: false` with `nothingToAccept` when the API records nothing: the residence has no
+ * Bridge documents, or the customer exists already. The account then opens as before and Bridge's own
+ * page asks for the terms.
+ */
+export const acceptBridgeTerms = async (): Promise<{ accepted: boolean; nothingToAccept?: true }> => {
+    let status: number | undefined
+    try {
+        const response = await serverFetch('/users/kyc/bridge-terms', {
+            method: 'POST',
+            offeredStep: { step: 'bridge_tos', family: 'bridge', follows: ['residence_unknown', 'customer_exists'] },
+            headers: kycClientHeaders(),
+            body: JSON.stringify({}),
+        })
+        status = response.status
+        const decoded = await decodeApiResponse(response, bridgeTermsAcceptDecoder, {
+            route: '/users/kyc/bridge-terms',
+            method: 'POST',
+            fallbackMessage: 'Failed to record the Bridge terms acceptance',
+        })
+        if (decoded.ok) return { accepted: true }
+        if (response.status === 409) return { accepted: false, nothingToAccept: true }
+        if (response.status >= 500)
+            Sentry.captureException(new Error('KYC terms acceptance failed'), {
+                tags: { ...criticalFlowTags('kyc'), kyc_step: 'tos_accept' },
+            })
+        return { accepted: false }
+    } catch (e: unknown) {
+        if (!(status !== undefined && status >= 400 && status < 500))
+            Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'tos_accept' } })
+        return { accepted: false }
     }
 }
 

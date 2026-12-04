@@ -4314,6 +4314,11 @@
                 },
                 "retryLater": "This CPF was checked less than a day ago. Regularize the status with Receita Federal and try again tomorrow."
             }
+        },
+        "bridgeTerms": {
+            "sentence": "By clicking \"Accept\", you agree to Bridge's <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>.",
+            "accept": "Accept",
+            "saveFailed": "The acceptance was not saved. Try again."
         }
     },
     "identity": {
