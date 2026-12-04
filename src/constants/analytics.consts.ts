@@ -342,8 +342,6 @@ export const ANALYTICS_EVENTS = {
     KYC_PV_PICKER_CLOSED: 'kyc_paperwork_picker_closed',
     KYC_PV_SEARCH_EMPTY: 'kyc_paperwork_search_empty',
     KYC_PV_RESIDENCE_CHANGE_OPENED: 'kyc_paperwork_residence_change_opened',
-    KYC_PV_DOCUMENT_COUNTRY_MISMATCH: 'kyc_paperwork_document_country_mismatch',
-    KYC_PV_DOCUMENT_COUNTRY_CHOSEN: 'kyc_paperwork_document_country_chosen',
     KYC_PV_ID_VIEWED: 'kyc_paperwork_id_viewed',
     KYC_PV_ID_SUBMITTED: 'kyc_paperwork_id_submitted',
     // outcome: opened | document-required | questions-missing | failed

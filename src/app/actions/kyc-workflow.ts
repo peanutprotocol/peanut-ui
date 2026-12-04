@@ -212,8 +212,7 @@ export function validSession(value: KycAttemptSession, documentRequired = true):
         !value?.attemptId ||
         !value.token ||
         !value.applicantId ||
-        (documentRequired &&
-            (!identity?.country || !identity.idDocType || value.sdkConfig.autoSelectDocumentDefinitions !== true))
+        (documentRequired && (!identity?.country || !identity.idDocType))
     )
         throw new Error('Invalid KYC verification session')
     return value

@@ -36,6 +36,9 @@ jest.mock('@/app/actions/kyc-workflow', () => ({
 }))
 const mockFetchUser = jest.fn(async () => {})
 let mockCapabilities: UserCapabilities | undefined
+const approved = (country: string) => ({ country, status: 'VERIFIED' as const, updatedAt: null })
+const declared = (country: string) => ({ country, status: 'UNVERIFIED', updatedAt: null, secondCountry: null })
+let mockResidence: { verified: ReturnType<typeof approved> | null; declared: ReturnType<typeof declared> | null }
 jest.mock('@/context/authContext', () => ({
     useOptionalAuth: () => null,
     useAuth: () => ({
@@ -43,10 +46,7 @@ jest.mock('@/context/authContext', () => ({
         user: {
             user: { username: 'tester' },
             capabilities: mockCapabilities,
-            residence: {
-                verified: null,
-                declared: { country: 'PT', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
-            },
+            residence: mockResidence,
             // signed up from Ukraine: temporary protection is offered
             geo: { signup: { vercelIp: { country: 'UA', observedAt: '2026-10-01T10:00:00.000Z' } } },
         },
@@ -132,6 +132,7 @@ const renderFlow = (onExit = jest.fn()) =>
 beforeEach(() => {
     jest.clearAllMocks()
     mockCapabilities = undefined
+    mockResidence = { verified: approved('PT'), declared: declared('PT') }
     jest.mocked(getKycDetails).mockResolvedValue({
         name: { first: null, last: null },
         nationality: 'PT',
@@ -204,6 +205,10 @@ describe('IdentityRestartFlow', () => {
     it.each([
         ['id_expired', 'Your ID has expired. Add a valid one to keep your accounts working.'],
         ['id_verification_failed', "We couldn't verify your ID. Add a valid one to keep your accounts working."],
+        [
+            'bridge_id_photo_replica',
+            'Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID.',
+        ],
         ['identity_verification_required', 'Our card partner needs a new photo of your ID and a selfie.'],
         [
             'card_id_not_accepted',
@@ -386,5 +391,82 @@ describe('IdentityRestartFlow', () => {
         expect(outcome).toEqual(expect.objectContaining({ restart: true, outcome: 'opened' }))
         expect(outcome).not.toHaveProperty('issuing_country')
         expect(outcome).not.toHaveProperty('document_type')
+    })
+
+    describe('a declared residence that differs from the approved one', () => {
+        const twoCountries = {
+            ...plan,
+            routes: [{ ...plan.routes[0], documents: [{ ...plan.routes[0].documents[0], countries: ['PT', 'ES'] }] }],
+        }
+        beforeEach(() => {
+            // an ID card and a passport issued by the declared country (PT) are refused for the approved one (ES)
+            mockResidence = { verified: approved('ES'), declared: declared('PT') }
+            jest.mocked(getKycDetails).mockResolvedValue({
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            })
+        })
+
+        // Verify again re-checks the approved residence; only the residence-change flow moves it.
+        it('lists the IDs of the residence the API plans', async () => {
+            mockPlan.mockResolvedValue({ ...twoCountries, residence: 'ES' })
+            renderFlow()
+            expect(await screen.findByTestId('verify-id-option-PASSPORT-ES')).toBeInTheDocument()
+            expect(screen.queryByTestId('verify-id-option-PASSPORT-PT')).toBeNull()
+            expect(captured(ANALYTICS_EVENTS.KYC_PV_ID_VIEWED)).toHaveLength(1)
+        })
+
+        it('falls back to the approved residence, never the declared one, when an older API plans none', async () => {
+            mockPlan.mockResolvedValue(twoCountries)
+            renderFlow()
+            expect(await screen.findByTestId('verify-id-option-PASSPORT-ES')).toBeInTheDocument()
+            expect(screen.queryByTestId('verify-id-option-PASSPORT-PT')).toBeNull()
+        })
+
+        it('sends the planned residence with the pick', async () => {
+            mockPlan.mockResolvedValue({ ...twoCountries, residence: 'ES' })
+            renderFlow()
+            fireEvent.click(await screen.findByTestId('verify-id-option-PASSPORT-ES'))
+            await waitFor(() => expect(mockReplacement).toHaveBeenCalled())
+            expect(mockReplacement.mock.calls[0][0].documents).toEqual([
+                { key: 'identity', type: 'PASSPORT', issuingCountry: 'ES' },
+            ])
+            expect(captured(ANALYTICS_EVENTS.KYC_PV_ID_SUBMITTED)).toEqual([
+                expect.objectContaining({ issuing_country_is_residence: true }),
+            ])
+        })
+    })
+
+    describe('the picks the API left open', () => {
+        // a driver's licence closes the card; the local account is not open, so the card is the only open pick
+        const picks = { qr: false, bank: false, local: true, card: true }
+        const withLicence = {
+            ...plan,
+            features: picks,
+            routes: [
+                {
+                    ...plan.routes[0],
+                    documents: [{ ...plan.routes[0].documents[0], types: ['PASSPORT', 'ID_CARD', 'DRIVERS'] }],
+                },
+            ],
+            documentTypeRefusals: { PT: { DRIVERS: ['card' as const] } },
+        } as KycDocumentPlan
+
+        it('judges the IDs on the open picks: the licence that closes the one open feature is greyed', async () => {
+            mockPlan.mockResolvedValue({ ...withLicence, openFeatures: { ...picks, local: false } })
+            renderFlow()
+            expect(await screen.findByTestId('verify-id-refused-DRIVERS-PT')).toHaveAttribute('aria-disabled', 'true')
+            expect(screen.queryByTestId('verify-id-option-DRIVERS-PT')).toBeNull()
+        })
+
+        it('keeps the saved picks for a plan without open picks (an older API)', async () => {
+            mockPlan.mockResolvedValue(withLicence)
+            renderFlow()
+            expect(await screen.findByTestId('verify-id-option-DRIVERS-PT')).toBeInTheDocument()
+            expect(screen.queryByTestId('verify-id-refused-DRIVERS-PT')).toBeNull()
+        })
     })
 })
