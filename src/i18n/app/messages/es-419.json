@@ -1305,7 +1305,9 @@
         },
         "invite": {
             "title": "¿Alguien te invitó?",
+            "titleInvited": "Te invitó @{name}",
             "desc": "Ingresa su nombre de usuario para que los dos reciban recompensas.",
+            "offer": "Gasta tus primeros US$ {spend} con la tarjeta o con QR y te devolvemos US$ {reward}. Oferta válida hasta el {end}.",
             "placeholder": "Nombre de usuario",
             "fieldLabel": "Nombre de usuario de quien te invitó",
             "found": "Encontramos a @{name}.",
@@ -1433,6 +1435,11 @@
             "remindLater": "Recordármelo más tarde",
             "remindSet": "Te lo recordaremos mañana a las {at, time, short}.",
             "remindFailed": "No pudimos programar el recordatorio. Puedes verificar cuando quieras desde Inicio."
+        },
+        "iosCopy": {
+            "invite": {
+                "offer": "Paga con la tarjeta o con QR y gana puntos con tus pagos."
+            }
         }
     },
     "loadingStates": {

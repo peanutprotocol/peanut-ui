@@ -7,9 +7,12 @@ import { USERNAME_MIN_LENGTH } from '@/constants/general.consts'
 import { useAuth } from '@/context/authContext'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
+import { useStashedInviteCode } from '@/features/setup/useStashedInviteCode'
 import { useSetupFlow } from '@/hooks/useSetupFlow'
 import { invitesApi } from '@/services/invites'
 import { toInviteCode } from '@/utils/invite-code.utils'
+import { EInviteType } from '@/services/services.types'
+import { clearInvite, readInviteIntent, stashInvite } from '@/utils/invite-stash'
 
 /** The lookup waits this long after the last edit (dev's ValidatedInput default). */
 export const INVITE_CHECK_DEBOUNCE_MS = 750
@@ -23,10 +26,13 @@ export const shouldCheckInviter = (value: string): boolean => toInviteCode(value
  */
 export type InviteStatus = 'default' | 'typing' | 'checking' | 'found' | 'not-found' | 'self' | 'check-failed'
 
+const MISS_STATUSES: readonly InviteStatus[] = ['not-found', 'self', 'check-failed']
+
 /**
  * The optional inviter step (step `invite`), before the account exists. Continue only stores the chosen code in
  * `inviteSelection`; the invite is accepted after the passkey (`settlePendingInviteAttribution` in
- * useSignupPasskey). Skip clears only this choice, never an invite-link or tracked-link stash.
+ * useSignupPasskey). An invite-link inviter locks the field until its lookup misses; then Continue stashes the
+ * chosen inviter and Skip clears the link stash. Skip never clears a tracked-link stash.
  * Contract: mono _temp/signup-redesign/r2/r9/build/contract/P2.md § 4, § 6, § 9.
  */
 export function useInviteStep() {
@@ -43,6 +49,14 @@ export function useInviteStep() {
     const requestRef = useRef(0)
 
     const ownUsername = toInviteCode(user?.user.username ?? username)
+    const stashedCode = useStashedInviteCode()
+    // only an explicit invite link names the inviter; a tracked creator link keeps the empty, optional step
+    const invitedCode = stashedCode && readInviteIntent() === 'explicit' ? toInviteCode(stashedCode) : ''
+    // set once a link inviter's lookup misses; the person then owns the field until a new link arrives
+    const [unlocked, setUnlocked] = useState(false)
+    const locked = !!invitedCode && !unlocked
+    const lockedRef = useRef(locked)
+    lockedRef.current = locked
 
     const check = (value: string) => {
         if (value !== valueRef.current || !shouldCheckInviter(value)) return
@@ -76,8 +90,31 @@ export function useInviteStep() {
         return () => clearTimeout(timerRef.current)
     }, [])
 
+    // the stash is read after mount and can change (a second link), so the field follows it: attribution
+    // accepts the stashed code, not the field. a value equal to the stash is already shown and checked
+    useEffect(() => {
+        if (!invitedCode || valueRef.current === invitedCode) return
+        setUnlocked(false)
+        valueRef.current = invitedCode
+        requestRef.current++
+        setDraft(invitedCode)
+        // a truncated link code is too short to name any user: a miss, so the step unlocks below
+        if (shouldCheckInviter(invitedCode)) {
+            setStatus('typing')
+            checkRef.current(invitedCode)
+        } else setStatus('not-found')
+    }, [invitedCode])
+
+    // a link inviter the lookup cannot confirm unlocks the step, so the person is never stuck
+    useEffect(() => {
+        if (locked && MISS_STATUSES.includes(status)) setUnlocked(true)
+    }, [locked, status])
+
+    const code = toInviteCode(draft)
+
     const onChange = useCallback(
         (value: string) => {
+            if (lockedRef.current) return
             valueRef.current = value
             requestRef.current++
             setDraft(value)
@@ -92,6 +129,7 @@ export function useInviteStep() {
     )
 
     const onClear = useCallback(() => {
+        if (lockedRef.current) return
         valueRef.current = ''
         requestRef.current++
         setDraft('')
@@ -102,19 +140,22 @@ export function useInviteStep() {
         track('inviter_username_clear', 'tap')
     }, [track, trackError])
 
-    const code = toInviteCode(draft)
     const canContinue = status === 'found' && !isLoading && !!code
 
     const onContinue = async () => {
         if (!canContinue) return
         track('continue', 'tap')
+        // after a failed link lookup the person chose another inviter; attribution reads only the stash
+        if (unlocked && invitedCode && code !== invitedCode) stashInvite(code, EInviteType.DIRECT)
         setInviteSelection(code)
         await handleNext()
     }
 
     const onSkip = () => {
-        if (isLoading) return
+        if (isLoading || locked) return
         track('skip', 'tap')
+        // a link whose inviter could not be confirmed must not be accepted after Skip
+        if (unlocked && invitedCode) clearInvite()
         setInviteSelection('')
         posthog.capture(ANALYTICS_EVENTS.SIGNUP_INVITE_SKIPPED)
         void handleNext()
@@ -123,6 +164,7 @@ export function useInviteStep() {
     return {
         draft,
         code,
+        locked,
         status,
         missConfirmed: status === 'not-found' && missConfirmed,
         canContinue,
