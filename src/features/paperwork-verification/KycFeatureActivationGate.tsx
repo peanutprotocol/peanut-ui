@@ -26,7 +26,10 @@ export function KycFeatureActivationGate({
     children: ReactNode
     scope?: ReportScope
     selectedCurrency?: string
-    /** Open the account without the set-up screen: the user picked it on the screen before. */
+    /**
+     * Open the account without the set-up screen: the user picked it on the screen before. Not while
+     * Bridge's terms are owed: the set-up screen is then where they are accepted.
+     */
     startOnArrival?: boolean
     /** Which money movement this gate guards; only `'deposit'` offers an alternate add-money route on refusal. */
     operation?: RailOperation
@@ -38,6 +41,7 @@ export function KycFeatureActivationGate({
         selectedCurrency,
         startOnArrival,
     })
+    const termsToAccept = activation.bridgeTerms
     useLocalAccountWaitTracking(activation, selectedCurrency)
     const onBack = useSafeBack('/home')
     if (activation.allowed) return <>{children}</>
@@ -64,7 +68,8 @@ export function KycFeatureActivationGate({
             accountStatus={activation.selectedStatus}
             isLoading={activation.isLoading}
             settling={activation.settling}
-            onRetry={() => void activation.activate()}
+            bridgeTerms={termsToAccept}
+            onRetry={() => void activation.activate(termsToAccept ? { acceptBridgeTerms: true } : undefined)}
             onBack={onBack}
         />
     )

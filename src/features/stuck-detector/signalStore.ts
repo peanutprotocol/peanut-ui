@@ -133,6 +133,7 @@ const VERIFY_STEP_LABEL: Record<VerifyStep | 'intro', StuckStep> = {
     declarations: 'verify_declarations',
     tax: 'verify_tax',
     cpfRecord: 'verify_cpf_record',
+    'bridge-terms': 'verify_bridge_terms',
     id: 'verify_id',
     review: 'verify_review',
     verified: 'verify_verified',

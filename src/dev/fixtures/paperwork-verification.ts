@@ -866,6 +866,48 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/profile': profile('NOT_STARTED'),
         },
     },
+    // TASK-25708: an approved user of the old ID check asked to verify again before a provider opens the feature
+    ...Object.fromEntries(
+        (
+            [
+                ['bank', 'BRIDGE'],
+                ['card', 'RAIN'],
+                ['local', 'MANTECA'],
+            ] as const
+        ).map(([feature, targetProvider]) => [
+            `paperwork-verification-reverify-${feature}`,
+            {
+                route: `/verify?mode=reverify&feature=${feature}`,
+                capture: { expectSelector: '[data-testid="verify-reverification-start"]' },
+                about: `The invitation to verify again before ${feature} opens: why, what it asks and what keeps working.`,
+                responses: {
+                    'GET /users/kyc/plan': {
+                        ...approvedPlan(),
+                        entry: { kind: 'reverify_for_feature', feature, targetProvider, attemptId: null },
+                    },
+                    'GET /users/kyc/profile': profile('APPROVED'),
+                },
+            } satisfies Fixture,
+        ])
+    ),
+    // TASK-25694: bank in the plan, so Bridge's terms come before the ID; links follow the declared residence (US)
+    'paperwork-verification-bridge-terms': {
+        route: '/verify?step=bridge-terms',
+        capture: { expectSelector: '[data-testid="verify-bridge-terms-accept"]' },
+        about: "Every question answered with bank in the plan: Bridge's sentence with its US Terms and Privacy Policy, then Accept or Not now before the ID.",
+        responses: {
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'US', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': plan(),
+            'GET /users/kyc/profile': profile('NOT_STARTED'),
+        },
+    },
     // TASK-25133 mock case "new-user": the ID check not started, a German resident who asked for a bank transfer
     'paperwork-verification-new-user': {
         route: '/verify',

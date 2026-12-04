@@ -21,6 +21,7 @@ import {
 } from '@/app/actions/kyc-paperwork-verification'
 import { findKycDocumentPlan, getKycDocumentStatus, refreshKycIdentityStatus } from '@/app/actions/kyc-workflow'
 import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
+import { acceptBridgeTerms } from '@/app/actions/users'
 import { PaperworkVerificationFlow } from '../PaperworkVerificationFlow'
 import {
     PAPERWORK_VERIFICATION_PLAN_QUERY_KEY,
@@ -52,10 +53,28 @@ jest.mock('@/app/actions/kyc-workflow', () => ({
     findKycDocumentPlan: jest.fn(),
     getKycDocumentStatus: jest.fn(),
 }))
+// a declared residence makes Bridge's terms step show when bank is in the plan (TASK-25694)
+let mockDeclaredResidence: string | null = null
+jest.mock('@/app/actions/users', () => ({
+    ...jest.requireActual('@/app/actions/users'),
+    acceptBridgeTerms: jest.fn(),
+}))
 jest.mock('@/context/authContext', () => ({
-    useOptionalAuth: () => ({ user: { user: { userId: mockAuthUserId } } }),
+    useOptionalAuth: () => ({
+        user: {
+            user: { userId: mockAuthUserId },
+            residence: mockDeclaredResidence
+                ? { verified: null, declared: { country: mockDeclaredResidence } }
+                : undefined,
+        },
+    }),
     useAuth: () => ({
-        user: { user: { userId: mockAuthUserId, username: 'tester' } },
+        user: {
+            user: { userId: mockAuthUserId, username: 'tester' },
+            residence: mockDeclaredResidence
+                ? { verified: null, declared: { country: mockDeclaredResidence } }
+                : undefined,
+        },
         userId: mockAuthUserId,
         fetchUser: (...args: unknown[]) => mockFetchUser(...args),
     }),
@@ -241,6 +260,7 @@ beforeEach(() => {
     mockFetchUser.mockReset()
     window.sessionStorage.clear()
     mockAuthUserId = 'user-a'
+    mockDeclaredResidence = null
     jest.clearAllMocks()
     setAuthToken(`x.${btoa(JSON.stringify({ userId: 'user-a' }))}.y`)
     ;(useSumsubKycFlow as jest.Mock).mockReturnValue({
@@ -1933,3 +1953,77 @@ it.each(['fixture', 'legacy-cookie'] as const)(
         expect(mockToastError).not.toHaveBeenCalledWith('This check isn’t available right now.')
     }
 )
+
+/*
+ * TASK-25694: Bridge opens the bank accounts at the approval, so a user with bank in the plan accepts
+ * Bridge's terms on our own screen before the ID document. The API sends the acceptance when it
+ * creates the customer.
+ */
+describe("Bridge's terms before the ID document", () => {
+    const US_TERMS = 'https://www.bridge.xyz/legal/us-terms/bridge-building-inc'
+    const US_PRIVACY = 'https://www.bridge.xyz/legal/us-privacy-policy/bridge-building-inc'
+    const mockAccept = acceptBridgeTerms as jest.MockedFunction<typeof acceptBridgeTerms>
+
+    beforeEach(() => {
+        mockDeclaredResidence = 'US'
+        mockAccept.mockResolvedValue({ accepted: true })
+        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
+    })
+
+    it('the last answer leads to the terms, and Accept records them before the ID choice', async () => {
+        mockQuestions.mockResolvedValue(build())
+        mockSave
+            .mockResolvedValueOnce({ kind: 'saved', next: 'tax' })
+            .mockResolvedValueOnce({ kind: 'saved', next: null })
+        await startFlow()
+        await screen.findByTestId('verify-pick-annualSalary')
+        fireEvent.click(continueButton())
+        fireEvent.change(await screen.findByTestId('verify-input-taxId'), { target: { value: '412550198' } })
+        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
+        fireEvent.click(continueButton())
+
+        const accept = await screen.findByTestId('verify-bridge-terms-accept')
+        expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', US_TERMS)
+        expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', US_PRIVACY)
+        expect(screen.queryByTestId('verify-id')).toBeNull()
+        expect(accept).toHaveTextContent('Accept')
+        await settleStepUrl()
+        fireEvent.click(accept)
+        expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
+        expect(mockAccept).toHaveBeenCalledTimes(1)
+    })
+
+    it('Not now goes on to the ID choice and records nothing', async () => {
+        renderFlow('?step=bridge-terms')
+        await screen.findByTestId('verify-bridge-terms-accept')
+        fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+        expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
+        expect(mockAccept).not.toHaveBeenCalled()
+    })
+
+    it('a record that was not saved stays on the terms and says so', async () => {
+        mockAccept.mockResolvedValue({ accepted: false })
+        renderFlow('?step=bridge-terms')
+        fireEvent.click(await screen.findByTestId('verify-bridge-terms-accept'))
+        expect(await screen.findByText('The acceptance was not saved. Try again.')).toBeInTheDocument()
+        expect(screen.queryByTestId('verify-id')).toBeNull()
+    })
+
+    it('Back from the ID choice passes the terms again', async () => {
+        renderFlow('?step=id')
+        expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('verify-back'))
+        expect(await screen.findByTestId('verify-bridge-terms-accept')).toBeInTheDocument()
+    })
+
+    it.each([
+        ['bank is not in the plan', 'US', false],
+        ['Bridge does not place the residence', 'MC', true],
+    ])('no terms step when %s', async (_case, residence, bank) => {
+        mockDeclaredResidence = residence
+        mockPlan.mockResolvedValue({ ...plan, features: { ...plan.features, bank } })
+        renderFlow('?step=bridge-terms')
+        expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
+        expect(screen.queryByTestId('verify-bridge-terms-accept')).toBeNull()
+    })
+})
