@@ -4293,7 +4293,7 @@
                     "local": "Set up local transfers",
                     "qr": "Set up QR payments"
                 },
-                "description": "Our partner will review your setup request.",
+                "description": "Our provider will review the request.",
                 "identityRequired": "Finish verifying your identity to continue."
             },
             "policyHold": {

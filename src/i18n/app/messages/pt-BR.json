@@ -4293,7 +4293,7 @@
                     "local": "Configure as transferências locais",
                     "qr": "Configure os pagamentos com QR"
                 },
-                "description": "Nosso parceiro vai analisar sua solicitação.",
+                "description": "Nosso provedor vai analisar a solicitação.",
                 "identityRequired": "Conclua a verificação da sua identidade para continuar."
             },
             "policyHold": {

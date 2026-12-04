@@ -1961,7 +1961,7 @@
                     "local": "Configurá las transferencias locales",
                     "qr": "Configurá los pagos con QR"
                 },
-                "description": "Nuestro socio revisará tu solicitud.",
+                "description": "Nuestro proveedor revisará la solicitud.",
                 "identityRequired": "Terminá de verificar tu identidad para continuar."
             },
             "policyHold": {
