@@ -21,10 +21,12 @@ export default function ResidenceSupportNote({ country }: { country: string }) {
             <p className="text-heading-xs" data-testid="residence-approved-country">
                 {localizedCountryName(locale, country, country)}
             </p>
-            <div className="flex items-center justify-center gap-1">
-                <p className="text-body-s">{t('supportLine')}</p>
-                <MoreInfo text={t('supportWhy')} aria-label={t('supportWhyLabel')} />
-            </div>
+            <p className="text-body-s">
+                {t('supportLine')}{' '}
+                <span className="inline-flex align-middle">
+                    <MoreInfo text={t('supportWhy')} aria-label={t('supportWhyLabel')} />
+                </span>
+            </p>
             {modals && (
                 <Button
                     variant="primary"
