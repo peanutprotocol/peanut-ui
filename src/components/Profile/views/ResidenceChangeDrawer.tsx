@@ -5,7 +5,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { CountryCombobox } from '@/components/Common/CountryCombobox'
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { getFlagUrl } from '@/constants/countryCurrencyMapping'
 import { deriveResidenceRestrictionsFrom } from '@/hooks/useResidenceRestrictions'
@@ -169,7 +169,6 @@ const ResidenceChangeDrawer = ({
                                       ? tResidence('label')
                                       : t('title')}
                             </DrawerTitle>
-                            {approved && <DrawerDescription>{tResidence('approvedCountryCaption')}</DrawerDescription>}
                         </DrawerHeader>
                     </div>
                     {approved || supportOnly ? (

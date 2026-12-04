@@ -57,7 +57,6 @@ describe('ResidenceChangeDrawer, residence approved', () => {
     it('heads the drawer with the approved country and its flag, and shows the way to support, with no editor and no save', () => {
         render({ declared: 'BR', approved: 'BR' })
         expect(screen.getByRole('heading', { name: 'Brazil' })).toBeInTheDocument()
-        expect(screen.getByText('Your country of residence')).toBeInTheDocument()
         expect(screen.getByRole('dialog').querySelector('img[src*="/flags/br.svg"]')).not.toBeNull()
         expect(screen.queryByRole('heading', { name: 'Residence' })).not.toBeInTheDocument()
         expect(screen.getByText('Moved to another country?')).toBeInTheDocument()
@@ -92,7 +91,6 @@ describe('ResidenceChangeDrawer, residence approved', () => {
     it('shows the way to support, with no editor, when the API marks the residence support-only', () => {
         render({ declared: 'ES', approved: null, supportOnly: true })
         expect(screen.getByRole('heading', { name: 'Residence' })).toBeInTheDocument()
-        expect(screen.queryByText('Your country of residence')).not.toBeInTheDocument()
         expect(screen.getByRole('dialog').querySelector('img[src*="/flags/"]')).toBeNull()
         expect(screen.getByText('Moved to another country?')).toBeInTheDocument()
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument()

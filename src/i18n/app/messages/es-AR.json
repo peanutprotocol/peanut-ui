@@ -249,7 +249,6 @@
         "unlockPayments": {
             "residence": {
                 "label": "Residencia",
-                "approvedCountryCaption": "Tu país de residencia",
                 "unknown": "Residencia sin definir",
                 "verified": "Verificada",
                 "unverified": "Sin confirmar",

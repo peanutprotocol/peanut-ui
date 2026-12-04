@@ -450,7 +450,6 @@
             },
             "residence": {
                 "label": "Residência",
-                "approvedCountryCaption": "Seu país de residência",
                 "unknown": "Residência não definida",
                 "verified": "Verificado",
                 "unverified": "Não confirmada",
