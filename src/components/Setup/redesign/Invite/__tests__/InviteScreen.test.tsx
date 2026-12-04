@@ -493,10 +493,10 @@ describe('04 Invite: Continue and Skip', () => {
     })
 
     it('P2-27 Skip never clears a tracked-link stash; an invite link shows no Skip (TASK-25479)', async () => {
-        stashInvite('bob', EInviteType.PAYMENT_LINK)
+        stashInvite('bobby', EInviteType.PAYMENT_LINK)
         const first = renderInvite()
         expect(within(footer()).queryByRole('button', { name: k('common.skip') })).toBeNull()
-        expect(readInviteCode()).toBe('bob')
+        expect(readInviteCode()).toBe('bobby')
         first.unmount()
 
         localStorage.clear()
@@ -818,6 +818,35 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         expect(readInviteCode()).toBe('')
         await settle('user-c')
         expect(mockAcceptInvite).not.toHaveBeenCalled()
+    })
+
+    it('a link code too short to look up unlocks the step at once; Skip clears the link', async () => {
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        stashInvite('abc', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(mockValidateInviter).not.toHaveBeenCalled()
+        expect(setupState()).toBe('not-found')
+        expect(field()).not.toHaveAttribute('readonly')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        await tap(skip())
+        expect(probe.context.inviteSelection).toBe('')
+        expect(readInviteCode()).toBe('')
+        await settle('user-short-skip')
+        expect(mockAcceptInvite).not.toHaveBeenCalled()
+    })
+
+    it('a link code too short to look up, then "bobby" found and Continue: bobby is accepted', async () => {
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        stashInvite('abc', EInviteType.PAYMENT_LINK)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        await typeAndSettle('bobby')
+        expect(setupState()).toBe('found')
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('bobby')
+        await settle('user-short-continue')
+        expect(mockAcceptInvite.mock.calls).toEqual([['bobby', EInviteType.DIRECT]])
     })
 
     it('while the field is locked, Continue keeps the link stash as it is', async () => {

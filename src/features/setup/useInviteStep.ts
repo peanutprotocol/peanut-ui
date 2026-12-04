@@ -31,7 +31,8 @@ const MISS_STATUSES: readonly InviteStatus[] = ['not-found', 'self', 'check-fail
 /**
  * The optional inviter step (step `invite`), before the account exists. Continue only stores the chosen code in
  * `inviteSelection`; the invite is accepted after the passkey (`settlePendingInviteAttribution` in
- * useSignupPasskey). Skip clears only this choice, never an invite-link or tracked-link stash.
+ * useSignupPasskey). An invite-link inviter locks the field until its lookup misses; then Continue stashes the
+ * chosen inviter and Skip clears the link stash. Skip never clears a tracked-link stash.
  * Contract: mono _temp/signup-redesign/r2/r9/build/contract/P2.md § 4, § 6, § 9.
  */
 export function useInviteStep() {
@@ -97,8 +98,11 @@ export function useInviteStep() {
         valueRef.current = invitedCode
         requestRef.current++
         setDraft(invitedCode)
-        setStatus('typing')
-        checkRef.current(invitedCode)
+        // a truncated link code is too short to name any user: a miss, so the step unlocks below
+        if (shouldCheckInviter(invitedCode)) {
+            setStatus('typing')
+            checkRef.current(invitedCode)
+        } else setStatus('not-found')
     }, [invitedCode])
 
     // a link inviter the lookup cannot confirm unlocks the step, so the person is never stuck
