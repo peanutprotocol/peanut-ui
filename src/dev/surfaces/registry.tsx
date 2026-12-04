@@ -645,6 +645,10 @@ export const SURFACES: Record<string, Surface> = {
             <ClosedRowDrawer closed={{ kind: 'card-restricted', reason: 'geo-blocked' }} onClose={() => {}} />
         ),
     },
+    'deposit-residence-door': {
+        ...SURFACE_META['deposit-residence-door'],
+        render: () => <ClosedRowDrawer closed={{ kind: 'residence', corridor: 'PIX_BR' }} onClose={() => {}} />,
+    },
     'deposit-account-limit-held': {
         ...SURFACE_META['deposit-account-limit-held'],
         render: () => (

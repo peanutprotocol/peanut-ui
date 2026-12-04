@@ -3662,6 +3662,22 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'profile-accounts-residence-door': {
+        capture: {
+            expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
+        },
+        route: '/dev/surfaces?s=deposit-residence-door',
+        about: 'Closed Pix row drawer for a user with an approved residence: the door reads "Change residence" and leads to the support note.',
+        responses: {
+            'GET /users/me': {
+                residence: {
+                    declared: null,
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
+        },
+    },
     'setup-passkey': {
         route: '/dev/surfaces?s=06-c-passkey',
         about: 'Create a passkey after choosing kimchi, a Portuguese residence and a bank/card payment plan.',
