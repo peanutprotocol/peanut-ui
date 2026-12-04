@@ -23,12 +23,9 @@ import {
 import type { HistoryEntry } from '../history.utils'
 import type { TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { getCachedCurrencyPrice } from '@/app/actions/currency'
-import { getCachedDisplayRate } from '@/utils/fx.utils'
 
 jest.mock('@/app/actions/currency', () => ({ getCachedCurrencyPrice: jest.fn() }))
 const mockGetCachedCurrencyPrice = getCachedCurrencyPrice as jest.Mock
-jest.mock('@/utils/fx.utils', () => ({ getCachedDisplayRate: jest.fn() }))
-const mockGetCachedDisplayRate = getCachedDisplayRate as jest.Mock
 jest.mock('@/utils/general.utils', () => ({
     getFromLocalStorage: jest.fn(() => null),
 }))
@@ -112,17 +109,11 @@ describe('completeHistoryEntry amount-contract guards', () => {
  * currency is actively wrong (off by ~1000x for ARS/BRL), so the pending
  * path blanks `currency.amount` instead of leaving the wrong number in
  * place.
- *
- * A final OFFRAMP converts at the API's withdrawal rate (/fx/rate), the rate
- * every withdrawal screen shows, so it carries Peanut's FX margin whenever the
- * margin is on (TASK-25700). An ONRAMP stays on the provider's buy price.
  */
 describe('completeHistoryEntry currency-price fallback (pending vs final)', () => {
     beforeEach(() => {
         mockGetCachedCurrencyPrice.mockReset()
-        mockGetCachedCurrencyPrice.mockResolvedValue({ buy: 1.1, sell: 0.95 })
-        mockGetCachedDisplayRate.mockReset()
-        mockGetCachedDisplayRate.mockResolvedValue(0.9)
+        mockGetCachedCurrencyPrice.mockResolvedValue({ buy: 1.1, sell: 0.9 })
     })
 
     it('always corrects the primary amount for a mirrored ONRAMP row, pending or final', async () => {
@@ -166,7 +157,7 @@ describe('completeHistoryEntry currency-price fallback (pending vs final)', () =
             extraData: { ...baseEntry.extraData, kind: 'OFFRAMP' },
         }
         const result = await completeHistoryEntry(entry)
-        expect(mockGetCachedDisplayRate).not.toHaveBeenCalled()
+        expect(mockGetCachedCurrencyPrice).not.toHaveBeenCalled()
         expect(result.currency?.amount).toBe('')
         expect(result.currency?.code).toBe('EUR') // kept — the bank-country-flag lookup reads it
     })
@@ -180,7 +171,7 @@ describe('completeHistoryEntry currency-price fallback (pending vs final)', () =
             extraData: { ...baseEntry.extraData, kind: 'OFFRAMP' },
         }
         const result = await completeHistoryEntry(entry)
-        expect(mockGetCachedDisplayRate).not.toHaveBeenCalled()
+        expect(mockGetCachedCurrencyPrice).not.toHaveBeenCalled()
         expect(result.currency?.amount).toBe('')
     })
 
@@ -200,11 +191,29 @@ describe('completeHistoryEntry currency-price fallback (pending vs final)', () =
         }
         await completeHistoryEntry(entry)
         expect(mockGetCachedCurrencyPrice).not.toHaveBeenCalled()
-        expect(mockGetCachedDisplayRate).not.toHaveBeenCalled()
     })
 
+    // A withdrawal Peanut's FX margin priced has a fixed payout, and the API sends
+    // it in currency.amount on every status: the row shows it, with no rate.
+    it.each(['PENDING', 'COMPLETED'])('shows the fixed payout of a %s OFFRAMP and reads no rate', async (status) => {
+        const entry: HistoryEntry = {
+            ...baseEntry,
+            status: status as HistoryEntry['status'],
+            amount: '10.92',
+            currency: { amount: '9.96', code: 'eur' },
+            extraData: { ...baseEntry.extraData, kind: 'OFFRAMP' },
+        }
+        const result = await completeHistoryEntry(entry)
+        expect(result.currency).toEqual({ amount: '9.96', code: 'EUR' })
+        expect(result.extraData?.usdAmount).toBe('10.92')
+        expect(mockGetCachedCurrencyPrice).not.toHaveBeenCalled()
+    })
+
+    // A final row with no payout paid no Peanut margin (a send-link claim, USDT,
+    // the margin off), so it converts at the provider's raw sell price, never
+    // the margined withdrawal rate (TASK-25700).
     it.each(['eur', 'gbp', 'mxn', 'cop'])(
-        'converts a mirrored %s OFFRAMP once COMPLETED at the API withdrawal rate, never the raw provider price',
+        'converts a mirrored %s OFFRAMP once COMPLETED at the raw sell price',
         async (code) => {
             const entry: HistoryEntry = {
                 ...baseEntry,
@@ -214,8 +223,7 @@ describe('completeHistoryEntry currency-price fallback (pending vs final)', () =
                 extraData: { ...baseEntry.extraData, kind: 'OFFRAMP' },
             }
             const result = await completeHistoryEntry(entry)
-            expect(mockGetCachedDisplayRate).toHaveBeenCalledWith('USD', code.toUpperCase())
-            expect(mockGetCachedCurrencyPrice).not.toHaveBeenCalled()
+            expect(mockGetCachedCurrencyPrice).toHaveBeenCalledWith(code.toUpperCase())
             expect(result.currency?.amount).toBe((2 * 0.9).toString())
         }
     )
@@ -229,7 +237,7 @@ describe('completeHistoryEntry currency-price fallback (pending vs final)', () =
             extraData: { ...baseEntry.extraData, kind: 'OFFRAMP' },
         }
         const result = await completeHistoryEntry(entry)
-        expect(mockGetCachedDisplayRate).toHaveBeenCalledWith('USD', 'ARS')
+        expect(mockGetCachedCurrencyPrice).toHaveBeenCalledWith('ARS')
         expect(result.currency?.amount).toBe((2 * 0.9).toString())
     })
 
@@ -249,7 +257,7 @@ describe('completeHistoryEntry currency-price fallback (pending vs final)', () =
                 extraData: { ...baseEntry.extraData, kind: 'OFFRAMP' },
             }
             const result = await completeHistoryEntry(entry)
-            expect(mockGetCachedDisplayRate).toHaveBeenCalledWith('USD', 'EUR')
+            expect(mockGetCachedCurrencyPrice).toHaveBeenCalledWith('EUR')
             expect(result.currency?.amount).toBe((2 * 0.9).toString())
         }
     )
@@ -263,7 +271,6 @@ describe('completeHistoryEntry currency-price fallback (pending vs final)', () =
     it('leaves a shared FX failure to the FX layer instead of logging it once per row', async () => {
         const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
         mockGetCachedCurrencyPrice.mockRejectedValue(new Error('FX rate unavailable from bridge (timeout)'))
-        mockGetCachedDisplayRate.mockRejectedValue(new Error('FX API returned 503 for USD→EUR'))
         const rows: HistoryEntry[] = [
             ...[1, 2, 3].map((n) => ({
                 ...baseEntry,
@@ -285,10 +292,7 @@ describe('completeHistoryEntry currency-price fallback (pending vs final)', () =
         const results = await Promise.all(rows.map(completeHistoryEntry))
 
         expect(results).toHaveLength(4)
-        expect(mockGetCachedCurrencyPrice).toHaveBeenCalledTimes(3)
-        expect(mockGetCachedDisplayRate).toHaveBeenCalledTimes(1)
-        // the OFFRAMP row keeps its amount
-        expect(results[3].currency?.amount).toBe('2.00')
+        expect(mockGetCachedCurrencyPrice).toHaveBeenCalledTimes(4)
         expect(errorSpy).not.toHaveBeenCalled()
         errorSpy.mockRestore()
     })
@@ -302,7 +306,7 @@ describe('completeHistoryEntry currency-price fallback (pending vs final)', () =
             extraData: { ...baseEntry.extraData, kind: 'OFFRAMP' },
         }
         const result = await completeHistoryEntry(entry)
-        expect(mockGetCachedDisplayRate).toHaveBeenCalledWith('USD', 'EUR')
+        expect(mockGetCachedCurrencyPrice).toHaveBeenCalledWith('EUR')
         expect(result.currency?.amount).toBe((2 * 0.9).toString())
     })
 })

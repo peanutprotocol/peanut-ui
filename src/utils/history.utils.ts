@@ -6,7 +6,6 @@ import { type Hash } from 'viem'
 import { getTokenDetails } from '@/utils/token.utils'
 import { loadChainRegistry, needsChainRegistry } from '@/utils/chain-registry'
 import { getCachedCurrencyPrice } from '@/app/actions/currency'
-import { getCachedDisplayRate } from '@/utils/fx.utils'
 import { isQuotableCurrency } from '@/constants/quotable-currencies.consts'
 import { type ChargeEntry } from '@/services/services.types'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
@@ -654,14 +653,18 @@ export async function completeHistoryEntry(entry: HistoryEntry): Promise<History
 
                 if (!hasCurrencyAmount || !isFinite(currNum) || approximatelyEqual) {
                     if (isFinalState(entry)) {
-                        // The API's withdrawal rate, the one every withdrawal screen shows, so a
-                        // Bridge row carries Peanut's FX margin whenever it is on (TASK-25700).
+                        // A payout Peanut's FX margin priced is fixed, and the API
+                        // sends it in `currency.amount` on every status, so that
+                        // row never gets here. A final row with no payout converted
+                        // at the provider's own rate with no margin (a send-link
+                        // claim, USDT, the margin off), so it reads the raw sell
+                        // price, never the margined withdrawal rate (TASK-25700).
                         try {
-                            const rate = await getCachedDisplayRate('USD', entry.currency.code)
-                            const converted = Number.isFinite(usdNum) ? usdNum * rate : usdNum
+                            const price = await getCachedCurrencyPrice(entry.currency.code)
+                            const converted = Number.isFinite(usdNum) && price?.sell ? usdNum * price.sell : usdNum
                             entry.currency.amount = converted.toString()
                         } catch {
-                            // The row keeps its amount; one failed rate is not worth a report per row.
+                            // Reported once per provider request by the FX layer, not once per row.
                         }
                     } else {
                         // Unlike ONRAMP, OFFRAMP's `currency.amount` genuinely
