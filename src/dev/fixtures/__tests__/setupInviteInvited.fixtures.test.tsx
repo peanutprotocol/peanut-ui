@@ -19,9 +19,12 @@ import { EInviteType } from '@/services/services.types'
 import { stashInvite } from '@/utils/invite-stash'
 
 jest.mock('@/constants/dev-tools.consts', () => ({ DEV_TOOLS_ENABLED: true }))
+const mockRequests: { path: string; body?: unknown }[] = []
 jest.mock('@/utils/api-fetch', () => {
-    const respond = (path: string, options?: RequestInit) =>
-        jest.requireActual('@/dev/fixtures/respond').fixtureRespond(path, options)
+    const respond = (path: string, options?: RequestInit) => {
+        mockRequests.push({ path, body: typeof options?.body === 'string' ? JSON.parse(options.body) : undefined })
+        return jest.requireActual('@/dev/fixtures/respond').fixtureRespond(path, options)
+    }
     return { apiFetch: respond, serverFetch: respond }
 })
 jest.mock('@/hooks/useSetupFlow', () => ({
@@ -96,12 +99,12 @@ afterEach(() => {
 })
 
 // what the surface seeds before the step mounts (src/dev/surfaces/registry.tsx)
-function Seed({ children }: { children: ReactNode }) {
+function Seed({ residence = 'AR', children }: { residence?: string; children: ReactNode }) {
     const context = useSetupFlowContext()
     const [ready, setReady] = useState(false)
     useLayoutEffect(() => {
         context.setUsername('luckyotter')
-        context.setResidenceCountry('AR')
+        context.setResidenceCountry(residence)
         stashInvite('fulano', EInviteType.PAYMENT_LINK)
         setReady(true)
         // seed once, as the surface does
@@ -143,5 +146,27 @@ describe(NAME, () => {
         expect(
             screen.getByText((_text, element) => element?.tagName === 'P' && loose(element.textContent ?? '') === offer)
         ).toBeInTheDocument()
+        // the residence answer goes to the api, which decides the offer
+        expect(mockRequests.filter((request) => request.path === '/invites/validate').map((r) => r.body)).toEqual([
+            { inviteCode: 'fulano', country: 'AR' },
+        ])
+    })
+
+    it.each([
+        ['no residence answer', ''],
+        ['a code outside the residence list', 'QQ'],
+    ])('with %s the lookup sends no country, so the api decides by ip', async (_label, residence) => {
+        mockRequests.length = 0
+        renderInShell('invite', <InviteScreen />, {
+            wrap: (node) => (
+                <SetupFlowProvider masterScreenIds={setupScreenIds}>
+                    <Seed residence={residence}>{node}</Seed>
+                </SetupFlowProvider>
+            ),
+        })
+        await waitFor(() => expect(setupState()).toBe('found'))
+        expect(mockRequests.filter((request) => request.path === '/invites/validate').map((r) => r.body)).toEqual([
+            { inviteCode: 'fulano' },
+        ])
     })
 })

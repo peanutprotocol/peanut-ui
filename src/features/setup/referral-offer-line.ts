@@ -1,5 +1,4 @@
 import {
-    REFERRAL_V3_OFFER_COUNTRIES,
     REFERRAL_V3_OFFER_END,
     REFERRAL_V3_OFFER_STOPPED,
     REFERRAL_V3_SEASON_START,
@@ -9,20 +8,8 @@ import {
 const localDay = (now: Date) =>
     `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
-// an unknown country hides the line: a line the person cannot use is worse than none
-export function showsReferralOfferLine(
-    country: string | null | undefined,
-    now: Date,
-    stopped: boolean = REFERRAL_V3_OFFER_STOPPED,
-    countries: readonly string[] = REFERRAL_V3_OFFER_COUNTRIES
-): boolean {
-    const code = country?.trim().toUpperCase()
+// the friend's market is the api's answer (referralOfferEligible); this adds the season window and the stop switch
+export function showsReferralOfferLine(now: Date, stopped: boolean = REFERRAL_V3_OFFER_STOPPED): boolean {
     const day = localDay(now)
-    return (
-        !stopped &&
-        !!code &&
-        countries.includes(code) &&
-        day >= REFERRAL_V3_SEASON_START &&
-        day <= REFERRAL_V3_OFFER_END
-    )
+    return !stopped && day >= REFERRAL_V3_SEASON_START && day <= REFERRAL_V3_OFFER_END
 }

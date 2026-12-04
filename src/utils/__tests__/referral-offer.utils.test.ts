@@ -1,42 +1,29 @@
 import { createTranslator } from 'next-intl'
 import { APP_LOCALES, type AppLocale } from '@/i18n/app/config'
 import { loadMessages } from '@/i18n/app/messages'
-import { referralOfferValues, sharerSeesReferralOffer, showsReferralOffer } from '../referral-offer.utils'
+import { referralOfferOpen, referralOfferValues, sharerSeesReferralOffer } from '../referral-offer.utils'
 
 const IN_SEASON = new Date('2026-12-15T12:00:00Z')
 
-describe('showsReferralOffer', () => {
-    it('shows the offer in a paid market during the season', () => {
-        expect(showsReferralOffer('AR', IN_SEASON)).toBe(true)
-        expect(showsReferralOffer('br', IN_SEASON)).toBe(true)
+describe('referralOfferOpen', () => {
+    it('is open from the season start through the end date only', () => {
+        expect(referralOfferOpen(new Date('2026-11-29T23:59:59Z'))).toBe(false)
+        expect(referralOfferOpen(new Date('2026-11-30T00:00:00Z'))).toBe(true)
+        expect(referralOfferOpen(IN_SEASON)).toBe(true)
+        expect(referralOfferOpen(new Date('2027-01-07T23:59:59Z'))).toBe(true)
+        expect(referralOfferOpen(new Date('2027-01-08T00:00:00Z'))).toBe(false)
     })
 
-    it('hides the offer outside the paid markets', () => {
-        expect(showsReferralOffer('US', IN_SEASON)).toBe(false)
-        expect(showsReferralOffer('ES', IN_SEASON)).toBe(false)
-    })
-
-    it('hides the offer when the country is unknown', () => {
-        expect(showsReferralOffer(null, IN_SEASON)).toBe(false)
-        expect(showsReferralOffer(undefined, IN_SEASON)).toBe(false)
-        expect(showsReferralOffer('', IN_SEASON)).toBe(false)
-    })
-
-    it('shows the offer from the season start through the end date only', () => {
-        expect(showsReferralOffer('MX', new Date('2026-11-29T23:59:59Z'))).toBe(false)
-        expect(showsReferralOffer('MX', new Date('2026-11-30T00:00:00Z'))).toBe(true)
-        expect(showsReferralOffer('MX', new Date('2027-01-07T23:59:59Z'))).toBe(true)
-        expect(showsReferralOffer('MX', new Date('2027-01-08T00:00:00Z'))).toBe(false)
-    })
-
-    it('hides every offer when the stop switch is on', () => {
+    it('is closed when the stop switch is on', () => {
         jest.isolateModules(() => {
             jest.doMock('@/constants/referral-v3.consts', () => ({
                 ...jest.requireActual('@/constants/referral-v3.consts'),
                 REFERRAL_V3_OFFER_STOPPED: true,
             }))
-            const { showsReferralOffer: stopped } = jest.requireActual('../referral-offer.utils')
-            expect(stopped('AR', IN_SEASON)).toBe(false)
+            const { referralOfferOpen: stopped, sharerSeesReferralOffer: sharerStopped } =
+                jest.requireActual('../referral-offer.utils')
+            expect(stopped(IN_SEASON)).toBe(false)
+            expect(sharerStopped({ verified: null, declared: { country: 'AR' } }, IN_SEASON)).toBe(false)
         })
     })
 })

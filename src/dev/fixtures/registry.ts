@@ -2567,8 +2567,17 @@ const USERNAME_TAKEN_ANSWER = {}
 
 /** A day inside the referral v3 friend offer window (REFERRAL_V3_SEASON_START to REFERRAL_V3_OFFER_END). */
 const INVITE_OFFER_WINDOW_NOW = '2026-12-15T12:00:00.000Z'
-/** The invite page's lookup of a link from alice, a demo contact whose public profile the demo api serves. */
-const INVITED_BY_ALICE = { success: true, username: 'alice', attributionResolved: true, onboardingResolved: true }
+/**
+ * The invite page's lookup of a link from alice, a demo contact whose public profile the demo api serves. The api
+ * decides the friend's offer by the visitor's country (here: residence answer or ip), so each fixture names it.
+ */
+const invitedByAlice = (referralOfferEligible: boolean) => ({
+    success: true,
+    username: 'alice',
+    attributionResolved: true,
+    onboardingResolved: true,
+    referralOfferEligible,
+})
 /** A badge alice holds, as GET /users/username/:username lists it, with the api's public copy. */
 const ALICE_BETA_TESTER_BADGE = {
     code: 'BETA_TESTER',
@@ -2709,14 +2718,33 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
         '04 Invite from an invite link: Invited by @fulano, field locked, no Skip, the friend offer line (Argentina).',
         {
             responses: {
+                // the api's answer for the residence answer argentina
                 'POST /invites/validate': {
                     success: true,
                     username: 'fulano',
                     attributionResolved: true,
                     onboardingResolved: true,
+                    referralOfferEligible: true,
                 },
             },
             // inside the referral v3 offer window; the capture's own day is before the season
+            now: INVITE_OFFER_WINDOW_NOW,
+            capture: { expectSelector: '[data-setup-stage][data-setup-state="found"]' },
+        }
+    ),
+    'setup-redesign-invite-acquisition': setupRedesign(
+        'invite-acquisition',
+        '04 Invite after an /invite page view (no store tap): @fulano filled in and found, field editable, Skip on, the friend offer line (Argentina).',
+        {
+            responses: {
+                'POST /invites/validate': {
+                    success: true,
+                    username: 'fulano',
+                    attributionResolved: true,
+                    onboardingResolved: true,
+                    referralOfferEligible: true,
+                },
+            },
             now: INVITE_OFFER_WINDOW_NOW,
             capture: { expectSelector: '[data-setup-stage][data-setup-state="found"]' },
         }
@@ -3759,18 +3787,18 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Invite from a shared badge, signed out in Argentina: the badge row and the friend offer line.',
         responses: {
             'GET /users/me': null,
-            'POST /invites/validate': INVITED_BY_ALICE,
+            // a visitor in Argentina: the api finds the friend's market
+            'POST /invites/validate': invitedByAlice(true),
             'GET /users/username/alice': { badges: [ALICE_BETA_TESTER_BADGE] },
         },
-        geoCountry: 'AR',
         now: INVITE_OFFER_WINDOW_NOW,
         capture: { expectSelector: '[data-testid="shared-badge-row"]' },
     },
     'guest-invite-no-offer': {
         route: '/invite?code=alice',
         about: 'Invite opened outside Latin America (Germany): no friend offer line, the usual invite text.',
-        responses: { 'GET /users/me': null, 'POST /invites/validate': INVITED_BY_ALICE },
-        geoCountry: 'DE',
+        // a visitor in Germany: outside the friend's markets, so the api says no offer
+        responses: { 'GET /users/me': null, 'POST /invites/validate': invitedByAlice(false) },
         now: INVITE_OFFER_WINDOW_NOW,
     },
     home: { route: '/home', about: 'Home: balance, activity and CTAs for a verified user.' },

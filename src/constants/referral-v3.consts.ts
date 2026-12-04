@@ -12,8 +12,10 @@ export const REFERRAL_V3_FRIEND_REWARD_USD = 10
 export const REFERRAL_V3_FRIEND_SPEND_USD = 100
 export const REFERRAL_V3_INVITER_FIRST_STEP_USD = 20
 
-// guess, konrad q5: the friend's offer line shows only in latin america
-export const REFERRAL_V3_OFFER_COUNTRIES: readonly string[] = [
+// guess, konrad q5: the sharer's share text names the friend's offer only when the sharer lives in latin america.
+// the friend's own surfaces (invite page, sign-up invite step) never read this: the api owns the friend's market
+// (referralOfferEligible, by the friend's residence answer or ip; kush, 4 dec)
+export const REFERRAL_V3_SHARER_OFFER_COUNTRIES: readonly string[] = [
     'AR',
     'BO',
     'BR',

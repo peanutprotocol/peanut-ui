@@ -35,6 +35,7 @@ let mockQueryResult: {
             fallback?: 'normal_app'
             destination?: 'offramp_migration' | 'normal_app'
         }
+        referralOfferEligible?: boolean
     }
     isLoading: boolean
     isError: boolean
@@ -45,8 +46,8 @@ jest.mock('next/navigation', () => ({
     useSearchParams: () => new URLSearchParams(mockSearch),
 }))
 
-// the invite lookup keeps its own fixture; every other query (visitor country,
-// inviter profile) reads its data by the first part of its key
+// the invite lookup keeps its own fixture; every other query (inviter profile)
+// reads its data by the first part of its key
 let mockOtherQueryData: Record<string, unknown> = {}
 jest.mock('@tanstack/react-query', () => ({
     // personQuery's module builds the app query client on import
@@ -840,7 +841,7 @@ describe('invite and badge campaign routing boundaries', () => {
     describe('friend offer line (TASK-25478)', () => {
         const OFFER = 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.'
         const DEFAULT = 'Create your wallet through this link and start sending and receiving money globally.'
-        const renderGuestInvite = (visitorCountry: string | null | undefined) => {
+        const renderGuestInvite = (referralOfferEligible: boolean | undefined) => {
             mockAuth.user = null
             mockSearch = 'code=mike'
             mockQueryResult.data = {
@@ -848,8 +849,8 @@ describe('invite and badge campaign routing boundaries', () => {
                 attributionResolved: true,
                 onboardingResolved: true,
                 username: 'mike',
+                referralOfferEligible,
             }
-            mockOtherQueryData.inviteVisitorCountry = visitorCountry
             render(<InvitesPage />)
         }
 
@@ -858,14 +859,21 @@ describe('invite and badge campaign routing boundaries', () => {
         })
         afterEach(() => jest.useRealTimers())
 
-        it('shows the offer and its end date to a visitor in a paid market', async () => {
-            renderGuestInvite('AR')
+        it('shows the offer and its end date when the api finds the visitor in a paid market', async () => {
+            renderGuestInvite(true)
             expect(await screen.findByText(OFFER)).toBeInTheDocument()
             expect(screen.queryByText(DEFAULT)).not.toBeInTheDocument()
         })
 
-        it.each([['US'], [null], [undefined]])('keeps the plain invite for visitor country %s', async (country) => {
-            renderGuestInvite(country)
+        it.each([[false], [undefined]])('keeps the plain invite when the api answers %s', async (eligible) => {
+            renderGuestInvite(eligible)
+            expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
+            expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+        })
+
+        it('keeps the plain invite after the offer ends, whatever the api answers', async () => {
+            jest.setSystemTime(new Date('2027-01-08T12:00:00Z'))
+            renderGuestInvite(true)
             expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
             expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
         })

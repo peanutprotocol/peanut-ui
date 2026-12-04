@@ -39,8 +39,7 @@ import {
 } from '@/services/badge-campaigns'
 import { getPasskeyErrorCode, getPasskeyErrorSetupKey } from '@/utils/webauthn.utils'
 import { stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
-import { fetchEdgeCountry } from '@/features/setup/country-signals'
-import { referralOfferValues, showsReferralOffer } from '@/utils/referral-offer.utils'
+import { referralOfferOpen, referralOfferValues } from '@/utils/referral-offer.utils'
 import { findSharedBadge, SHARED_BADGE_PARAM, sharedBadgeCode } from '@/components/Badges/badge.utils'
 import { BadgeImage } from '@/components/Badges/BadgeImage'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
@@ -109,14 +108,6 @@ function InvitePageContent() {
         [urlBadgeCampaigns, legacyAcquisition]
     )
     const hasAcquisitionBadgeCampaigns = acquisitionBadgeCampaigns.length > 0
-
-    // the friend's offer depends on where the visitor is; an unknown country hides it
-    const { data: visitorCountry } = useQuery({
-        queryKey: ['inviteVisitorCountry'],
-        queryFn: fetchEdgeCountry,
-        staleTime: Infinity,
-        enabled: !!inviteCodeData?.onboardingResolved,
-    })
 
     // the public profile is the only sessionless source of the badge's name, art and public copy
     const inviterUsername = inviteCodeData?.onboardingResolved ? inviteCodeData.username : ''
@@ -374,7 +365,8 @@ function InvitePageContent() {
     const title = isBadgeCampaignOnly
         ? t('vanityTitle')
         : t('inviterTitle', { username: inviteCodeData?.username ?? '' })
-    const showsOffer = !isBadgeCampaignOnly && showsReferralOffer(visitorCountry)
+    // no country is sent, so the api decides the visitor's market by the request's ip
+    const showsOffer = !isBadgeCampaignOnly && inviteCodeData?.referralOfferEligible === true && referralOfferOpen()
     const sharedBadge = isBadgeCampaignOnly ? null : findSharedBadge(inviterProfile?.badges, badgeCode)
     const description = isBadgeCampaignOnly
         ? t('vanityDescription')

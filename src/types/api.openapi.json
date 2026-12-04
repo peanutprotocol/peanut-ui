@@ -12541,6 +12541,12 @@
 										"minLength": 1,
 										"pattern": ".*\\S.*",
 										"type": "string"
+									},
+									"country": {
+										"description": "ISO 3166-1 alpha-2 residence country the friend answered in sign-up. Decides referralOfferEligible; without it the request's IP country decides.",
+										"maxLength": 2,
+										"minLength": 2,
+										"type": "string"
 									}
 								},
 								"required": [
@@ -12621,7 +12627,7 @@
 											"type": "boolean"
 										},
 										"referralOfferEligible": {
-											"description": "True when the season takes sign-ups and the inviter's residence is in a market where the friend gets their own Reward, not stopped by hand.",
+											"description": "True when the season takes sign-ups, the offer is not stopped, and the friend's country (the request's country, else the request's IP country) is in a market where the friend gets their own Reward. False when neither country is known.",
 											"type": "boolean"
 										},
 										"username": {

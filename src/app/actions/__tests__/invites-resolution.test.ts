@@ -40,6 +40,7 @@ describe('validateInviteCode mixed-version resolution', () => {
                 onboardingResolved: false,
                 username: '',
                 legacyAcquisition: { campaignTag: 'offramp' },
+                referralOfferEligible: false,
             },
         })
     })
@@ -63,6 +64,7 @@ describe('validateInviteCode mixed-version resolution', () => {
                 onboardingResolved: true,
                 username: 'legacy-inviter',
                 legacyAcquisition: undefined,
+                referralOfferEligible: false,
             },
         })
     })

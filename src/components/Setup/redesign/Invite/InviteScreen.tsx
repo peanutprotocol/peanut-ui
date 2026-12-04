@@ -16,9 +16,7 @@ import {
     REFERRAL_V3_IOS_SHOWS_MONEY,
     REFERRAL_V3_OFFER_END,
 } from '@/constants/referral-v3.consts'
-import { setupCountrySuggestion } from '@/features/setup/country-signals'
 import { showsReferralOfferLine } from '@/features/setup/referral-offer-line'
-import { useSetupCountrySignals } from '@/features/setup/useSetupCountrySignals'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import { type InviteStatus, useInviteStep } from '@/features/setup/useInviteStep'
@@ -48,12 +46,23 @@ export function InviteScreen(_props: StepComponentProps) {
     const format = useFormatter()
     const { reducedMotion } = useSetupShell()
     const device = useShellDevice()
-    const { username, residenceCountry } = useSetupFlowContext()
-    const suggestedCountry = setupCountrySuggestion(useSetupCountrySignals())?.country ?? null
+    const { username } = useSetupFlowContext()
     const { track } = useSignupControl()
     const errorId = useId()
-    const { draft, code, locked, status, missConfirmed, canContinue, busy, onChange, onClear, onContinue, onSkip } =
-        useInviteStep()
+    const {
+        draft,
+        code,
+        locked,
+        status,
+        missConfirmed,
+        showsOffer: offerEligible,
+        canContinue,
+        busy,
+        onChange,
+        onClear,
+        onContinue,
+        onSkip,
+    } = useInviteStep()
     const suggestions = useInviterSuggestions(code, missConfirmed)
     const [foundBeat, setFoundBeat] = useState(0)
     const [missBeat, setMissBeat] = useState(0)
@@ -61,8 +70,8 @@ export function InviteScreen(_props: StepComponentProps) {
     const found = status === 'found'
     const missed = MISS.includes(status)
     const showsInviter = locked && found
-    // the residence answered earlier in sign-up comes first; the ip suggestion covers a skipped residence
-    const showsOffer = showsInviter && showsReferralOfferLine(residenceCountry || suggestedCountry, new Date())
+    // the api decides the friend's market (residence answer, else ip); the line keeps the season window here
+    const showsOffer = offerEligible && showsReferralOfferLine(new Date())
 
     // Found and miss are events: one beat each time the answer arrives, with its haptic.
     useEffect(() => {
