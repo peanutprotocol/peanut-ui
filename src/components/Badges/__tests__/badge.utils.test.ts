@@ -311,8 +311,13 @@ describe('shared badge on the invite link (TASK-25435)', () => {
         })
 
         it('the share click and the shared link carry the badge code', () => {
-            captureBadgeShare(REFERRAL_SOURCES.BADGE_UNLOCK, null, 'FIRST_INVITE')
-            const expected = { source: 'badge_unlock', link_type: 'none', badge_code: 'FIRST_INVITE' }
+            captureBadgeShare(REFERRAL_SOURCES.BADGE_UNLOCK, null, 'FIRST_INVITE', 'copy_link')
+            const expected = {
+                source: 'badge_unlock',
+                link_type: 'none',
+                badge_code: 'FIRST_INVITE',
+                channel: 'copy_link',
+            }
             expect(mockCapture).toHaveBeenCalledWith('referral_cta_clicked', expected)
             expect(mockCapture).toHaveBeenCalledWith('invite_link_shared', expected)
         })

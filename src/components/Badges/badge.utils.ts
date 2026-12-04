@@ -1,9 +1,10 @@
 import { LOGO } from '@/assets/brand'
-import { ANALYTICS_EVENTS, type ReferralSource } from '@/constants/analytics.consts'
+import { ANALYTICS_EVENTS, type ReferralSource, type ShareChannel } from '@/constants/analytics.consts'
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import { generateInviteCodeLink } from '@/utils/general.utils'
 import { appBaseUrl } from '@/utils/url.utils'
 import posthog from 'posthog-js'
+import { captureShareEvent } from '@/utils/share-events.utils'
 import badgeAssets from '@/types/badge-assets.json'
 
 /**
@@ -195,9 +196,10 @@ export function captureBadgeShareShown(
 export function captureBadgeShare(
     source: string,
     username: string | null | undefined,
-    badgeCode: string | undefined
+    badgeCode: string | undefined,
+    channel: ShareChannel
 ): void {
-    const properties = { source, link_type: shareLinkType(username), badge_code: badgeCode ?? null }
-    posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, properties)
-    posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, properties)
+    const properties = { source, link_type: shareLinkType(username), badge_code: badgeCode ?? null, channel }
+    captureShareEvent(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, properties)
+    captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, properties)
 }

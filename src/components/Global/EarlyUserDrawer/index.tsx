@@ -1,7 +1,8 @@
 'use client'
 import { useState } from 'react'
 import { useAppOrigin } from '@/hooks/useAppOrigin'
-import { REFERRAL_SOURCES } from '@/constants/analytics.consts'
+import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
+import { captureShareEvent } from '@/utils/share-events.utils'
 import { useLocale } from 'next-intl'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import * as Sentry from '@sentry/nextjs'
@@ -67,6 +68,14 @@ const EarlyUserDrawer = ({ onDismissed, presentation }: AskSurfaceProps) => {
                         url={inviteLink}
                         title={t('earlyUserModal.shareSheetTitle')}
                         text={offer ? tOffer('inviteFriendsModal.shareTextOffer', offer) : undefined}
+                        onSuccess={(channel) =>
+                            captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, {
+                                source: REFERRAL_SOURCES.EARLY_USER_DRAWER,
+                                // without a handle the link carries an empty code that credits nobody
+                                link_type: user?.user.username ? 'invite_code' : 'none',
+                                channel,
+                            })
+                        }
                     >
                         {t('earlyUserModal.shareCta')}
                     </ShareButton>

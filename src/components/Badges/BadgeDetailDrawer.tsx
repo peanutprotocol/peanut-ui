@@ -107,8 +107,8 @@ export const BadgeDetailDrawer = ({
                             <ShareButton
                                 title=""
                                 className="w-full"
-                                onSuccess={() => {
-                                    captureBadgeShare(REFERRAL_SOURCES.BADGE_DETAIL, username, code)
+                                onSuccess={(channel) => {
+                                    captureBadgeShare(REFERRAL_SOURCES.BADGE_DETAIL, username, code, channel)
                                     onClose()
                                 }}
                                 generateText={() => Promise.resolve(shareText)}

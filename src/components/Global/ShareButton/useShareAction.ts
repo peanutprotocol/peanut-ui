@@ -6,11 +6,13 @@ import { useTranslations } from 'next-intl'
 import { useCallback } from 'react'
 import { beginClipboardCopy, copyTextToClipboard } from '@/utils/clipboard.utils'
 import { isNativeBridge } from '@/utils/capacitor'
+import { SHARE_CHANNELS, type ShareChannel } from '@/constants/analytics.consts'
 
 export type ShareActionOptions = {
     title?: string
     text?: string
-    onSuccess?: () => void
+    /** `channel` says how the content left: the share sheet, or only the clipboard. */
+    onSuccess?: (channel: ShareChannel) => void
     onError?: (error: Error) => void
 } & (
     | { url: string; generateUrl?: undefined; generateText?: undefined }
@@ -112,13 +114,13 @@ export function useShareAction({
                 return
             }
 
-            onSuccess?.()
+            onSuccess?.(sharing ? SHARE_CHANNELS.NATIVE_SHARE : SHARE_CHANNELS.COPY_LINK)
         } catch (error) {
             const err = error instanceof Error ? error : new Error(String(error))
             // a cancelled share sheet is still a success when the copy above
             // already landed and toasted — the content is on the clipboard.
             if (err.name === 'AbortError') {
-                if (copied) onSuccess?.()
+                if (copied) onSuccess?.(SHARE_CHANNELS.COPY_LINK)
                 else pendingCopy.cancel()
                 return
             }
@@ -126,16 +128,20 @@ export function useShareAction({
             console.error('Sharing error:', error)
             Sentry.captureException(error)
 
-            // if we didn't copy earlier, try now
-            if (!copied) {
-                pendingCopy.cancel()
-                const contentToCopy = shareUrl || shareText || ''
-                const fallbackCopied = await copyTextToClipboard(contentToCopy)
-                if (fallbackCopied) {
-                    toast.info(shareUrl ? t('shareButton.linkCopied') : t('shareButton.textCopied'))
-                } else {
-                    toast.error(t('shareButton.sharingFailed'))
-                }
+            // the copy already landed and toasted: the user has the link
+            if (copied) {
+                onSuccess?.(SHARE_CHANNELS.COPY_LINK)
+                return
+            }
+
+            // we didn't copy earlier, so try now
+            pendingCopy.cancel()
+            const contentToCopy = shareUrl || shareText || ''
+            const fallbackCopied = await copyTextToClipboard(contentToCopy)
+            if (fallbackCopied) {
+                toast.info(shareUrl ? t('shareButton.linkCopied') : t('shareButton.textCopied'))
+            } else {
+                toast.error(t('shareButton.sharingFailed'))
             }
 
             onError?.(err)
