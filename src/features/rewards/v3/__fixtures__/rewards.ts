@@ -177,8 +177,8 @@ export const REWARDS_FIRST_FRIEND_REWARD: RewardsResponse = {
     offerStopped: false,
 }
 
-// assumed cutover 1 dec 2026; migrated v2 lots expire 3 months later (api config default, kush 4 dec item 2)
-const LEGACY_EXPIRES_AT = '2027-03-01T12:00:00.000Z'
+// assumed cutover 1 dec 2026; migrated v2 lots expire 30 days later (api LEGACY_REWARD_EXPIRY_DAYS, kush 4 dec)
+const LEGACY_EXPIRES_AT = '2026-12-31T12:00:00.000Z'
 const legacyLot = (
     n: number,
     reason: RewardsResponse['rewards'][number]['reason'],
