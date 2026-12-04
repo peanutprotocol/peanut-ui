@@ -81,7 +81,7 @@ export function useBridgeTosAccepted(userId: string | null | undefined): boolean
 }
 
 const isAcceptTosEntry = (entry: FeatureReportEntry, nextActions: readonly NextAction[] | undefined): boolean =>
-    entry.state === 'action_required' && entryAction(entry, nextActions)?.kind === 'accept-tos'
+    entry.state === 'action_required' && entryAction(entry, nextActions ?? [])?.kind === 'accept-tos'
 
 /**
  * Projects a recently confirmed Bridge terms signature onto the feature report:
