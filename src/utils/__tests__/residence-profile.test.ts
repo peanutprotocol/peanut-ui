@@ -1,4 +1,10 @@
-import { normalizeResidence, normalizeUserProfile, approvedResidenceCountry } from '../residence-profile'
+import {
+    normalizeResidence,
+    normalizeUserProfile,
+    approvedResidenceCountry,
+    residenceMoveOf,
+    residenceSupportOnly,
+} from '../residence-profile'
 import type { UserProfileWire } from '../residence-profile'
 
 test('a pending replacement keeps the verified country active and preserves the true second jurisdiction', () => {
@@ -49,4 +55,33 @@ test('the compact model passes through unchanged and no legacy fields reach cons
 test('a declared residence is not an approved one', () => {
     expect(approvedResidenceCountry(normalizeResidence({ verified: null, declared: 'ES' }))).toBeNull()
     expect(approvedResidenceCountry(undefined)).toBeNull()
+})
+
+// TASK-25678 C10: the API refuses a residence write after any first approval, also one with no verified country.
+test('only support changes a residence that is approved, or that the API marks support-only', () => {
+    expect(residenceSupportOnly(normalizeResidence({ verified: 'PT', declared: 'PT' }))).toBe(true)
+    const declaredOnly = normalizeResidence({ verified: null, declared: 'PT' })
+    expect(residenceSupportOnly(declaredOnly)).toBe(false)
+    expect(residenceSupportOnly(declaredOnly && { ...declaredOnly, supportOnly: true })).toBe(true)
+    expect(residenceSupportOnly(undefined)).toBe(false)
+})
+
+// TASK-25678 C11: the move support opened shows in the note while Sumsub reviews it, or after it refused it.
+test('a move is in review while it is open, refused after a refusal, and nothing otherwise', () => {
+    const open = normalizeResidence({ verified: 'PT', declared: 'PT', pending: 'ES', pendingStatus: 'COLLECTING' })
+    expect(residenceMoveOf(open)).toEqual({ country: 'ES', state: 'in_review' })
+    const review = normalizeResidence({
+        verified: 'PT',
+        declared: 'PT',
+        pending: 'ES',
+        pendingStatus: 'REVIEW_PENDING',
+    })
+    expect(residenceMoveOf(review)).toEqual({ country: 'ES', state: 'in_review' })
+    for (const pendingStatus of ['REJECTED', 'BLOCKED']) {
+        const refused = normalizeResidence({ verified: 'PT', declared: 'PT', pending: 'ES', pendingStatus })
+        expect(residenceMoveOf(refused)).toEqual({ country: 'ES', state: 'refused' })
+    }
+    expect(residenceMoveOf(normalizeResidence({ verified: 'PT', declared: 'ES' }))).toBeNull()
+    expect(residenceMoveOf(normalizeResidence({ verified: 'PT', declared: 'PT' }))).toBeNull()
+    expect(residenceMoveOf(normalizeResidence({ verified: null, declared: 'ES' }))).toBeNull()
 })

@@ -45,7 +45,7 @@ import {
     type KycPlanNeed,
 } from '@/app/actions/types/kyc-workflow.types'
 import { localizedCountryName } from '@/utils/country-name.utils'
-import { approvedResidenceCountry } from '@/utils/residence-profile'
+import { approvedResidenceCountry, residenceMoveOf, residenceSupportOnly } from '@/utils/residence-profile'
 import { identityDocuments } from '@/utils/kyc-document-plan.utils'
 import { ExitButton } from './components/ExitButton'
 import { IdentityDocumentScreen } from './components/IdentityDocumentScreen'
@@ -1548,6 +1548,8 @@ function PaperworkVerificationSteps({
                     declared={user?.residence?.declared?.country ?? questions.residence}
                     declaredSecond={user?.residence?.secondaryDeclaredCountry}
                     approved={approvedResidenceCountry(user?.residence)}
+                    supportOnly={residenceSupportOnly(user?.residence)}
+                    move={residenceMoveOf(user?.residence)}
                     onSaved={async () => {
                         // The questions follow the residence: the server rebuilds them for the new country.
                         queueGeneration.current += 1

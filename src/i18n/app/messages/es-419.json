@@ -458,7 +458,9 @@
                 "supportLine": "¿Te mudaste a otro país? Contacta a soporte para cambiarlo.",
                 "supportWhy": "Tendrás que subir un documento oficial que muestre tu dirección en tu nuevo país. Soporte te envía un enlace seguro para hacerlo.",
                 "supportWhyLabel": "Qué necesitas para cambiarlo",
-                "supportOnlyError": "Para cambiar tu país de residencia, contacta a soporte."
+                "supportOnlyError": "Para cambiar tu país de residencia, contacta a soporte.",
+                "moveInReview": "Tu cambio a {country} está en revisión.",
+                "moveRefused": "Tu cambio a {country} no fue aprobado."
             },
             "rows": {
                 "brl": "BRL · Pix",

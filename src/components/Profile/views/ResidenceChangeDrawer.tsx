@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 import ResidenceSupportNote from '@/components/Profile/components/ResidenceSupportNote'
+import type { ResidenceMove } from '@/utils/residence-profile'
 
 interface ResidenceChangeDrawerProps {
     visible: boolean
@@ -28,6 +29,10 @@ interface ResidenceChangeDrawerProps {
     declaredSecond?: string | null
     /** The residence the verification provider approved. Set: only support changes it, so the drawer says so. */
     approved: string | null
+    /** Only support changes the residence, also with no approved country on record (residenceSupportOnly). */
+    supportOnly?: boolean
+    /** The move support opened, while under review or after a refusal (residenceMoveOf). */
+    move?: ResidenceMove | null
     /** refetch the user so the declared residence stays in sync */
     onSaved: () => Promise<unknown> | void
 }
@@ -35,8 +40,9 @@ interface ResidenceChangeDrawerProps {
 /**
  * The residence drawer, anchored on the Verification residence row.
  *
- * A user with an approved residence cannot change it here: the drawer shows the country and the way to
- * support. Anyone else declares it, and the declaration saves at once (sign-up and first verification).
+ * A user whose residence only support changes cannot change it here: the drawer shows the approved
+ * country, a move support opened, and the way to support. Anyone else declares it, and the declaration
+ * saves at once (sign-up and first verification).
  */
 const ResidenceChangeDrawer = ({
     visible,
@@ -45,6 +51,8 @@ const ResidenceChangeDrawer = ({
     declared,
     declaredSecond,
     approved,
+    supportOnly = false,
+    move = null,
     onSaved,
 }: ResidenceChangeDrawerProps) => {
     const t = useTranslations('profile.unlockPayments.changeModal')
@@ -140,11 +148,11 @@ const ResidenceChangeDrawer = ({
                     <div className="mb-3 flex w-full flex-col items-center gap-4">
                         <IconBubble {...CONCEPT_ICONS.otherCountries} />
                         <DrawerHeader className="w-full gap-2 p-0 text-center sm:text-center">
-                            <DrawerTitle>{approved ? tResidence('label') : t('title')}</DrawerTitle>
+                            <DrawerTitle>{approved || supportOnly ? tResidence('label') : t('title')}</DrawerTitle>
                         </DrawerHeader>
                     </div>
-                    {approved ? (
-                        <ResidenceSupportNote country={approved} />
+                    {approved || supportOnly ? (
+                        <ResidenceSupportNote country={approved} move={move} />
                     ) : (
                         <div className="flex w-full flex-col gap-3 text-center">
                             <p className="text-body-s">{t('description')}</p>

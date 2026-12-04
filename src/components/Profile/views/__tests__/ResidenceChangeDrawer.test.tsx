@@ -84,6 +84,30 @@ describe('ResidenceChangeDrawer, residence approved', () => {
         ).toBeInTheDocument()
         expect(mockedUpdate).not.toHaveBeenCalled()
     })
+
+    // C10: a missing, ended or Sumsub-only approval has no verified country; the API still refuses the editor's write.
+    it('shows the way to support, with no editor, when the API marks the residence support-only', () => {
+        render({ declared: 'ES', approved: null, supportOnly: true })
+        expect(screen.getByText('Moved to another country? Contact support to change it.')).toBeInTheDocument()
+        expect(screen.queryByTestId('residence-approved-country')).not.toBeInTheDocument()
+        expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+        expect(screen.queryByText('Save')).not.toBeInTheDocument()
+    })
+
+    // C11: a move support opened is shown in the note, and support gets the state in the prefill.
+    it('shows a move under review and tells support so', () => {
+        render({ approved: 'PT', move: { country: 'ES', state: 'in_review' } })
+        expect(screen.getByText('Your move to Spain is under review.')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith('Residence change under review')
+    })
+
+    it('shows a move Sumsub refused and tells support so', () => {
+        render({ approved: 'PT', move: { country: 'ES', state: 'refused' } })
+        expect(screen.getByText('Your move to Spain was not approved.')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith('Residence change not approved')
+    })
 })
 
 describe('ResidenceChangeDrawer', () => {

@@ -38,3 +38,9 @@ it('opens the residence drawer on Verification, with the way back when the calle
         '/settings/verification?open=residence&returnTo=%2Fadd-money%3Fmethod%3Dbank'
     )
 })
+
+// TASK-25678 C10: a missing, ended or Sumsub-only approval has no verified country, and still only support changes it.
+it('labels it "Change residence" when the API marks the residence support-only', () => {
+    mockResidence = { ...declaredOnly, supportOnly: true }
+    expect(renderHook(() => useResidenceDoor()).result.current.label).toBe('Change residence')
+})

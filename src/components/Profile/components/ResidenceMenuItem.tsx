@@ -10,13 +10,13 @@ import { LIMITS } from '@/constants/query.consts'
 import { useAuth } from '@/context/authContext'
 import { useBankRows } from '@/hooks/useBankRows'
 import { localizedCountryTitle } from '@/utils/country-name.utils'
-import { approvedResidenceCountry } from '@/utils/residence-profile'
+import { approvedResidenceCountry, residenceMoveOf, residenceSupportOnly } from '@/utils/residence-profile'
 import ProfileMenuItem from './ProfileMenuItem'
 
 /**
- * The country Peanut is set up for, and the drawer behind it. An approved residence reads as it is and
- * points to support; a declared one can still change. `?open=residence` opens the drawer, as links from
- * card recovery and Add money do.
+ * The country Peanut is set up for, and the drawer behind it. A residence only support changes reads as
+ * it is and points to support; a declared one can still change. `?open=residence` opens the drawer, as
+ * links from card recovery and Add money do.
  */
 export default function ResidenceMenuItem() {
     const t = useTranslations('profile.unlockPayments')
@@ -40,7 +40,8 @@ export default function ResidenceMenuItem() {
               })
             : null
     const approved = approvedResidenceCountry(residence)
-    const status = !residenceIso2 ? t('residence.unknown') : approved ? undefined : t('residence.unverified')
+    const supportOnly = residenceSupportOnly(residence)
+    const status = !residenceIso2 ? t('residence.unknown') : supportOnly ? undefined : t('residence.unverified')
 
     return (
         <>
@@ -59,6 +60,8 @@ export default function ResidenceMenuItem() {
                 declared={residence?.declared?.country ?? null}
                 declaredSecond={secondResidenceIso2}
                 approved={approved}
+                supportOnly={supportOnly}
+                move={residenceMoveOf(residence)}
                 onSaved={async () => {
                     // Card eligibility and limits follow the declared country.
                     await Promise.all([
