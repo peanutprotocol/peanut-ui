@@ -1,3 +1,5 @@
+import { RewardDisplayState, RewardReason } from '@/constants/api-enums.generated'
+
 // referral v3 values that wait on konrad's answers live only here.
 // questions: mono projects/referral-v3, notion page "Referral v3: questions for Konrad".
 
@@ -44,11 +46,14 @@ export const REFERRAL_V3_REWARDS_SCREEN = false
 
 // the one in-app invite prompt (TASK-25382) opens after the user's first reward of this reason:
 // the invited friend's own $10, not an inviter reward (guess, not in konrad's questions)
-export const REFERRAL_V3_INVITE_PROMPT_REASON = 'REFERRAL_FRIEND'
+export const REFERRAL_V3_INVITE_PROMPT_REASON: RewardReason = RewardReason.REFERRAL_FRIEND
 // a reward in these states does not open it; every other state does (guess, not in konrad's questions).
 // IN_REVIEW is frozen by the fake-account review, and messaging never promises a reward (decisions.md
 // "Fake accounts"), so a suspected farm is not thanked for it; once released the reward opens the prompt
-export const REFERRAL_V3_INVITE_PROMPT_SKIP_STATES: readonly string[] = ['FORFEITED', 'IN_REVIEW']
+export const REFERRAL_V3_INVITE_PROMPT_SKIP_STATES: readonly RewardDisplayState[] = [
+    RewardDisplayState.FORFEITED,
+    RewardDisplayState.IN_REVIEW,
+]
 // shown once: sharing or closing it is final and "not now" closes it too; that rule is the attention
 // catalogue row "referral-invite" (no snoozeDays, no expiryDays), so it is not a value here
 // (guess, not in konrad's questions)
