@@ -18,7 +18,7 @@ const settled: Partial<JourneyState> = {
 }
 
 describe('the reward that opens the invite prompt', () => {
-    it.each(['LOCKED', 'IN_REVIEW', 'AVAILABLE', 'EXPIRING', 'SPENT', 'EXPIRED'] as const)(
+    it.each(['LOCKED', 'AVAILABLE', 'EXPIRING', 'SPENT', 'EXPIRED'] as const)(
         'is the friend reward in state %s',
         (state) => expect(hasFirstFriendReward([inState(state)])).toBe(true)
     )
@@ -49,6 +49,14 @@ describe('referral-invite ask', () => {
         const decision = run({ ...settled, firstFriendReward: null })
         expect(decision.interrupt).toBeNull()
         expect(decision.trace.verdicts['referral-invite']).toBe('unknown')
+    })
+
+    // a suspected farm is not asked to invite more while its reward is frozen; a release opens the prompt
+    it('waits out a fake-account review, then opens once the reward is released', () => {
+        const opens = (state: Reward['state']) =>
+            run({ ...settled, firstFriendReward: hasFirstFriendReward([inState(state)]) }).interrupt
+        expect(opens('IN_REVIEW')).toBeNull()
+        expect(opens('AVAILABLE')).toBe('referral-invite')
     })
 
     it('a dismissal or a share is final', () => {
