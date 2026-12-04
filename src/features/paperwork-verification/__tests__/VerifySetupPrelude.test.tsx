@@ -13,7 +13,7 @@ import { renderWithIntl } from '@/test-utils/intl'
 import { AppLocaleContext } from '@/i18n/app/locale-context'
 import { copy, copyRx } from '@/components/Setup/redesign/Accounts/__tests__/redesignHarness'
 import { updateUserById } from '@/app/actions/users'
-import { savePaperworkVerificationFeatures } from '@/app/actions/kyc-paperwork-verification'
+import { getKycDetails, savePaperworkVerificationFeatures } from '@/app/actions/kyc-paperwork-verification'
 import { RESIDENCE_RESTRICTION_SETS } from '@/test-utils/residenceRestrictions.fixture'
 import { VerifySetupPrelude } from '../components/VerifySetupPrelude'
 
@@ -156,6 +156,25 @@ it('a new residence keeps the nationality the user gave', async () => {
 
     expect(updateUserById).toHaveBeenCalledWith({ userId: 'user-1', residenceCountry: 'BR', nationality: 'PT' })
     expect(onDone).toHaveBeenCalled()
+})
+
+it('a failed nationality read never saves the residence over it: Try again reads it again', async () => {
+    mockGivenNationality = 'PT'
+    jest.mocked(getKycDetails)
+        .mockRejectedValueOnce(new Error('KYC details unavailable'))
+        .mockRejectedValueOnce(new Error('KYC details unavailable'))
+    render(['residence'])
+
+    const retry = await screen.findByRole(
+        'button',
+        { name: copyRx('kyc.paperworkVerification.loadFailed.retry') },
+        { timeout: 4000 }
+    )
+    expect(screen.queryByTestId('setup-residence-continue')).toBeNull()
+    expect(updateUserById).not.toHaveBeenCalled()
+    fireEvent.click(retry)
+    expect(await screen.findByRole('heading', { name: RESIDENCE_TITLE() })).toBeInTheDocument()
+    expect(screen.getByTestId('setup-nationality-country')).toHaveTextContent('Portugal')
 })
 
 it('with no nationality given, the picked residence is saved as the nationality, as before', async () => {

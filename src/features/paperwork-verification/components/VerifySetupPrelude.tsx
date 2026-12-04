@@ -20,7 +20,7 @@ import { SETUP_SCREEN_PARAM, useSetupFlow } from '@/hooks/useSetupFlow'
 import { storeDeclaredResidence, storeSecondResidence } from '@/utils/declared-residence.storage'
 import { dispatchBackPress } from '@/utils/back-handler'
 import { ExitButton } from './ExitButton'
-import { VerifyLoading } from './LoadScreens'
+import { LoadFailed, VerifyLoading } from './LoadScreens'
 
 const SCREEN_FOR_NEED: Record<KycPlanNeed, ScreenId> = { residence: 'residence', features: 'payment-plan' }
 const PRELUDE_ORDER: KycPlanNeed[] = ['residence', 'features']
@@ -79,12 +79,13 @@ function PreludeScreens({
     useLayoutEffect(() => {
         if (!needs.includes('residence') && declared && !residenceCountry) setResidenceCountry(declared)
     }, [needs, declared, residenceCountry, setResidenceCountry])
-    // A new residence keeps the nationality the user gave: a blank one saves as the residence (TASK-25678).
+    // A new residence keeps the nationality the user gave: a blank one saves as the residence (TASK-25678), so
+    // the residence screen waits for a successful read; a failed one must not save over the given nationality.
     const details = useQuery({
         queryKey: ['verify-prelude-details', user?.user?.userId],
         queryFn: getKycDetails,
         enabled: needs.includes('residence') && !!user?.user?.userId,
-        retry: false,
+        retry: 1,
     })
     const givenNationality = details.data?.nationality
     useLayoutEffect(() => {
@@ -134,6 +135,7 @@ function PreludeScreens({
     }, [finish, save])
 
     if (details.isLoading) return <VerifyLoading onBack={onExit} />
+    if (details.isError) return <LoadFailed onRetry={() => void details.refetch()} onHome={onExit} />
     return <PreludeStep screens={screens} onExit={onExit} />
 }
 
