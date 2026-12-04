@@ -10,12 +10,15 @@ import type { ResidenceMove } from '@/utils/residence-profile'
 /** English on purpose: the prefill is for the support agent, not the user. */
 const SUPPORT_PREFILL: Record<ResidenceMove['state'] | 'none', string> = {
     none: 'Residence change request',
+    waiting: 'Residence change waiting for the document',
     in_review: 'Residence change under review',
     refused: 'Residence change not approved',
 }
 
+const MOVE_LINE = { waiting: 'moveWaiting', in_review: 'moveInReview', refused: 'moveRefused' } as const
+
 /**
- * The residence the verification provider approved, the move support opened (under review or refused),
+ * The residence the verification provider approved, the move support opened (waiting, under review or refused),
  * and the one way to change it: support. The tooltip holds only the "why" detail; the line above it
  * stands alone. `country` is null when the approval is not on record (missing, ended).
  */
@@ -40,9 +43,7 @@ export default function ResidenceSupportNote({
             )}
             {move && (
                 <p className="text-body-s" data-testid="residence-move">
-                    {t(move.state === 'in_review' ? 'moveInReview' : 'moveRefused', {
-                        country: localizedCountryName(locale, move.country, move.country),
-                    })}
+                    {t(MOVE_LINE[move.state], { country: localizedCountryName(locale, move.country, move.country) })}
                 </p>
             )}
             <p className="text-body-s">

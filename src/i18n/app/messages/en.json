@@ -459,6 +459,7 @@
                 "supportWhy": "You will need to upload an official document that shows your address in your new country. Support sends you a secure link for it.",
                 "supportWhyLabel": "What you need to change it",
                 "supportOnlyError": "To change your country of residence, contact support.",
+                "moveWaiting": "Your move to {country} is waiting for your document.",
                 "moveInReview": "Your move to {country} is under review.",
                 "moveRefused": "Your move to {country} was not approved."
             },

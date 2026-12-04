@@ -71,17 +71,21 @@ export function residenceSupportOnly(residence: ResidenceProfile | null | undefi
     return !!residence?.verified?.country || residence?.supportOnly === true
 }
 
-/** A move support opened: under review while it is open, refused after the provider said no. */
+/**
+ * A move support opened: waiting for the user's document, under review once the provider has it, or
+ * refused after the provider said no.
+ */
 export interface ResidenceMove {
     country: string
-    state: 'in_review' | 'refused'
+    state: 'waiting' | 'in_review' | 'refused'
 }
 
 export function residenceMoveOf(residence: ResidenceProfile | null | undefined): ResidenceMove | null {
     const approved = residence?.verified?.country
     const target = residence?.declared?.country
     if (!approved || !target || target === approved) return null
-    if (residence.verified?.status === 'CHANGE_REQUESTED') return { country: target, state: 'in_review' }
     const status = residence.declared?.status
+    if (residence.verified?.status === 'CHANGE_REQUESTED')
+        return { country: target, state: status === 'REVIEW_PENDING' ? 'in_review' : 'waiting' }
     return status === 'REJECTED' || status === 'BLOCKED' ? { country: target, state: 'refused' } : null
 }

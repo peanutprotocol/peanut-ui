@@ -68,8 +68,11 @@ test('only support changes a residence that is approved, or that the API marks s
 
 // TASK-25678 C11: the move support opened shows in the note while Sumsub reviews it, or after it refused it.
 test('a move is in review while it is open, refused after a refusal, and nothing otherwise', () => {
+    // Chip on 03669adfd: before a document is sent the move is not under review, it waits for the user.
     const open = normalizeResidence({ verified: 'PT', declared: 'PT', pending: 'ES', pendingStatus: 'COLLECTING' })
-    expect(residenceMoveOf(open)).toEqual({ country: 'ES', state: 'in_review' })
+    expect(residenceMoveOf(open)).toEqual({ country: 'ES', state: 'waiting' })
+    const requested = normalizeResidence({ verified: 'PT', declared: 'PT', pending: 'ES' })
+    expect(residenceMoveOf(requested)).toEqual({ country: 'ES', state: 'waiting' })
     const review = normalizeResidence({
         verified: 'PT',
         declared: 'PT',

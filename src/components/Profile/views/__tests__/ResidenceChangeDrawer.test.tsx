@@ -102,6 +102,13 @@ describe('ResidenceChangeDrawer, residence approved', () => {
         expect(mockOpenSupportWithMessage).toHaveBeenCalledWith('Residence change under review')
     })
 
+    it('shows a move waiting for the document and tells support so', () => {
+        render({ approved: 'PT', move: { country: 'ES', state: 'waiting' } })
+        expect(screen.getByText('Your move to Spain is waiting for your document.')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith('Residence change waiting for the document')
+    })
+
     it('shows a move Sumsub refused and tells support so', () => {
         render({ approved: 'PT', move: { country: 'ES', state: 'refused' } })
         expect(screen.getByText('Your move to Spain was not approved.')).toBeInTheDocument()

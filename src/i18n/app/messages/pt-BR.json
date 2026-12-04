@@ -459,6 +459,7 @@
                 "supportWhy": "Você vai precisar enviar um documento oficial que mostre seu endereço no novo país. O suporte envia um link seguro para isso.",
                 "supportWhyLabel": "O que você precisa para alterar",
                 "supportOnlyError": "Para alterar seu país de residência, fale com o suporte.",
+                "moveWaiting": "Sua mudança para {country} aguarda seu documento.",
                 "moveInReview": "Sua mudança para {country} está em análise.",
                 "moveRefused": "Sua mudança para {country} não foi aprovada."
             },
