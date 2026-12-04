@@ -20,6 +20,12 @@ jest.mock('@/context/OtaUpdateContext', () => ({
 }))
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('../components/ProfileHeader', () => ({ __esModule: true, default: () => null }))
+let mockRewardsV3On = true
+jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useRewardsV3Screen: () => mockRewardsV3On }))
+
+beforeEach(() => {
+    mockRewardsV3On = true
+})
 
 // TASK-25403: points left Rewards, so the menu names both concerns
 describe('Profile menu: Rewards and Badges & Points', () => {
@@ -34,9 +40,23 @@ describe('Profile menu: Rewards and Badges & Points', () => {
         expect(within(rowLink(en.profile.menu.rewards)!).getByAltText(en.profile.menu.starAlt)).toBeInTheDocument()
     })
 
-    it('no longer has a row called Points', () => {
+    it('no longer has a row called Points once the v3 rewards screen is on', () => {
         renderWithIntl(<Profile />)
 
-        expect(screen.queryByText('Points', { exact: true })).not.toBeInTheDocument()
+        expect(screen.queryByText(en.profile.menu.points, { exact: true })).not.toBeInTheDocument()
+    })
+
+    // the legacy /rewards screen still shows points, so its row keeps the name it had before TASK-25403
+    it('keeps the Points label on /rewards while the v3 rewards screen is off', () => {
+        mockRewardsV3On = false
+        renderWithIntl(<Profile />)
+
+        const row = screen.getByText(en.profile.menu.points, { exact: true }).closest('a')
+        expect(row).toHaveAttribute('href', '/rewards')
+        expect(screen.queryByText(en.profile.menu.rewards, { exact: true })).not.toBeInTheDocument()
+        expect(screen.getByText(en.profile.menu.badgesAndPoints, { exact: true }).closest('a')).toHaveAttribute(
+            'href',
+            '/badges'
+        )
     })
 })
