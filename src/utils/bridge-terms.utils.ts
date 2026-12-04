@@ -97,3 +97,31 @@ export function bridgeTermsToAccept(
 ): { terms: string; privacy: string } | null {
     return bridgeEntityForResidence(residenceIso2) ? bridgeTermsDocuments(residenceIso2) : null
 }
+
+type ResidenceCountries = {
+    verified?: { country: string } | null
+    declared?: { country: string | null } | null
+} | null
+
+/**
+ * "Set up bank accounts" accepts Bridge's terms only while the bank feature opens on first use
+ * (`ready`): no Bridge customer exists yet, so the acceptance reaches Bridge with the create call.
+ * An existing customer accepts on Bridge's own page. Links follow the verified residence.
+ */
+export function bankTermsToAccept(
+    bankState: string | undefined,
+    residence: ResidenceCountries | undefined
+): { terms: string; privacy: string } | null {
+    return bankState === 'ready' ? bridgeTermsToAccept(residence?.verified?.country) : null
+}
+
+/**
+ * The ID check's terms step, when bank is in its plan: the approved residence, else the declared one,
+ * the same residence the API records the acceptance for.
+ */
+export function verifyTermsToAccept(
+    bankInPlan: boolean,
+    residence: ResidenceCountries | undefined
+): { terms: string; privacy: string } | null {
+    return bankInPlan ? bridgeTermsToAccept(residence?.verified?.country ?? residence?.declared?.country) : null
+}

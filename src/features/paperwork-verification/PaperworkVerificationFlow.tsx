@@ -46,7 +46,7 @@ import { identityDocuments } from '@/utils/kyc-document-plan.utils'
 import { IdentityDocumentScreen } from './components/IdentityDocumentScreen'
 import { BridgeTermsStepScreen } from './components/BridgeTermsStepScreen'
 import { useBridgeTermsAcceptance } from './useBridgeTermsAcceptance'
-import { useVerifyTermsToAccept } from '@/hooks/useBridgeTermsToAccept'
+import { verifyTermsToAccept } from '@/utils/bridge-terms.utils'
 import { QuestionStepScreen, trackSaveOutcome } from './components/QuestionStepScreen'
 import { LoadFailed, VerifyLoading } from './components/LoadScreens'
 import { ResidenceNotSupportedScreen } from './components/ResidenceNotSupportedScreen'
@@ -687,7 +687,7 @@ function PaperworkVerificationSteps({
         [screens, questions.steps]
     )
     // Bridge opens the bank accounts at the approval, so its terms come before the ID (TASK-25694).
-    const termsDocuments = useVerifyTermsToAccept(plan?.features?.bank === true)
+    const termsDocuments = verifyTermsToAccept(plan?.features?.bank === true, user?.residence)
     const termsStep = !!termsDocuments
     const bridgeTerms = useBridgeTermsAcceptance()
     const progressTotal = pageCounts.reduce((total, count) => total + count, termsStep ? 3 : 2)

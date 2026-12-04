@@ -69,7 +69,12 @@ jest.mock('@/context/authContext', () => ({
         },
     }),
     useAuth: () => ({
-        user: { user: { userId: mockAuthUserId, username: 'tester' } },
+        user: {
+            user: { userId: mockAuthUserId, username: 'tester' },
+            residence: mockDeclaredResidence
+                ? { verified: null, declared: { country: mockDeclaredResidence } }
+                : undefined,
+        },
         userId: mockAuthUserId,
         fetchUser: (...args: unknown[]) => mockFetchUser(...args),
     }),
