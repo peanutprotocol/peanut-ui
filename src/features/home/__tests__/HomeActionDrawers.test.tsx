@@ -181,12 +181,12 @@ describe('HomeActionDrawers', () => {
             expect(screen.queryByRole('heading', { name: 'lastUsed' })).not.toBeInTheDocument()
         })
 
-        // one pill per row: a row's state outranks Last used, and an under-review row sorts after working rows
-        it('keeps the state pill on a last used row that waits, sorting under_review after working methods', () => {
+        // one pill per row: a row's state outranks Last used
+        it('keeps the state pill on a last used row that waits, never stacking Last used beside it', () => {
             saveLastDepositMethod('bank')
             mockRows = { ...mockRows, bank: { kind: 'status', word: 'under_review' } }
             renderWithUrl('?drawer=add')
-            expect(ids()).toEqual(['home-drawer-add-crypto', 'home-drawer-add-bank'])
+            expect(ids()).toEqual(['home-drawer-add-bank', 'home-drawer-add-crypto'])
             expect(screen.queryByText('lastUsed')).not.toBeInTheDocument()
             expect(screen.getByTestId('home-drawer-add-bank')).toHaveTextContent('badgeUnderReview')
         })

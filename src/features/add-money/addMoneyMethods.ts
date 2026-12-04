@@ -171,8 +171,6 @@ export type BankRowState =
 export interface LocalRowState {
     word: StatusWord | null
     beforeIdCheck: boolean
-    /** one-line summary of what is needed when `word === 'action_needed'` */
-    actionSummary?: ActionSummaryKey | null
 }
 
 export interface AddMoneyRowStates {
@@ -200,7 +198,6 @@ export function addMoneyRowStates(input: {
         return {
             word,
             beforeIdCheck: opensAfterIdCheck(word),
-            ...(word === 'action_needed' ? { actionSummary: actionSummaryKey(entry, nextActions) } : {}),
         }
     }
     return {

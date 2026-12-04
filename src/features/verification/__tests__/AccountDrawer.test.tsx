@@ -121,10 +121,7 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
 
     it.each([
         ['getting_ready', `${messages.verification.drawers.settingUp} ${messages.verification.drawers.nothingToDo}`],
-        [
-            'under_review',
-            `${messages.verification.drawers.reviewing} ${messages.verification.drawers.reviewTypicalWait} ${messages.verification.drawers.nothingToDo}`,
-        ],
+        ['under_review', `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`],
     ] as const)('%s on day 6 says there is nothing to do and offers no support', (word, expected) => {
         const { drawer } = renderWait(word, 6)
         expect(drawer).toHaveTextContent(expected)

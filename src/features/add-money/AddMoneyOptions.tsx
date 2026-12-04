@@ -113,8 +113,6 @@ export function AddMoneyOptions() {
     const currencyEntry = (corridor: DepositCorridor) =>
         accountEntry(capabilities.features ?? UNKNOWN_REPORT, 'bank', DEPOSIT_RAILS[corridor].currency)
     const rowBody = (word: StatusWord | null, corridor: DepositCorridor) => {
-        if (word === 'under_review') return t('underReviewDetails')
-        if (word === 'not_approved') return t('notApprovedDetails')
         if (word === 'action_needed')
             return tAction(actionSummaryKey(currencyEntry(corridor), capabilities.nextActions) ?? 'oneMoreStep')
         return undefined

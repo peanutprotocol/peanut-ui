@@ -2234,9 +2234,7 @@
             "mercadoPagoOrBank": "Mercado Pago or Bank",
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
-            "pixDescription": "Instant transfers in reais",
-            "underReviewDetails": "Under review by our provider — usually a few minutes, or longer",
-            "notApprovedDetails": "Our provider did not approve this"
+            "pixDescription": "Instant transfers in reais"
         },
         "workingRoute": {
             "primary": "{kind, select, ars {Add money with ARS} pix {Add money with Pix} other {Add money with crypto}}",
@@ -5618,7 +5616,6 @@
             "providerTransfers": "Transfers",
             "settingUp": "Our provider is setting this up.",
             "reviewing": "Our provider is reviewing the request.",
-            "reviewTypicalWait": "Usually takes a few minutes, though it can take longer.",
             "nothingToDo": "Nothing to do for now.",
             "proofOfAddressBody": "We need a proof of address to open this account.",
             "stepBody": "We need one more step to open this account.",

@@ -113,7 +113,6 @@ export function AccountsHubList({
 }) {
     const { t, railName } = useDepositAccountCopy()
     const tRows = useTranslations('profile.unlockPayments')
-    const tMethods = useTranslations('addMoney.methods')
     const tAction = useTranslations('verification.actionSummary')
     const locale = useLocale()
     const [closed, setClosed] = useState<ClosedRow | null>(null)
@@ -188,8 +187,6 @@ export function AccountsHubList({
     }
 
     const rowDetails = (word: StatusWord | null, entry?: FeatureReportEntry) => {
-        if (word === 'under_review') return tMethods('underReviewDetails')
-        if (word === 'not_approved') return tMethods('notApprovedDetails')
         if (word === 'action_needed') return tAction(actionSummaryKey(entry, capabilities.nextActions) ?? 'oneMoreStep')
         return undefined
     }

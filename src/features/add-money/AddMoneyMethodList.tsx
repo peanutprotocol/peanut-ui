@@ -16,7 +16,6 @@ import {
 import { splitLastUsed } from './lastUsedAddMethod'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
-import type { ActionSummaryKey } from '@/features/kyc-features/actionSummary'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import type { StatusWord } from '@/features/kyc-features/report'
 import {
@@ -40,10 +39,9 @@ type RowTap =
     | { step: StepSubject }
     | { acceptTerms: { currency?: string; actionKey?: string } }
 
-/** A row's state: its pill, optional action summary, and its tap. */
+/** A row's state: its pill and its tap. */
 interface Row {
     word?: StatusWord | null
-    actionSummary?: ActionSummaryKey | null
     tap: RowTap
 }
 
@@ -85,7 +83,6 @@ export function AddMoneyMethodList({
     onAcceptTerms?: (target: { currency?: string; actionKey?: string }) => void
 }) {
     const t = useTranslations('addMoney.methods')
-    const tAction = useTranslations('verification.actionSummary')
     const methodRows: Record<AddMoneyPickerMethod, { title: string; body: string; icon: ReactNode }> = {
         ars: { title: ARS_RAIL.currency, body: t('arsDetails'), icon: <CorridorFlag iso2={ARS_RAIL.flagIso2} /> },
         pix: { title: t('pix'), body: t('pixDetails'), icon: <IconBubble {...CONCEPT_ICONS.pix} size="s" /> },
@@ -136,7 +133,6 @@ export function AddMoneyMethodList({
             case 'action_needed':
                 return {
                     word: state.word,
-                    actionSummary: state.actionSummary,
                     tap: onStep ? { step: currency } : { drawer: 'account', subject: currency },
                 }
             // a wait opens the drawer that says who is on it, and escalates once it is late (Release 171 UX audit R2)
@@ -164,7 +160,6 @@ export function AddMoneyMethodList({
             case 'status':
                 return {
                     word: state.word,
-                    actionSummary: state.actionSummary,
                     tap:
                         state.word === 'action_needed' && onStep
                             ? { step: 'bank' }
@@ -212,32 +207,14 @@ export function AddMoneyMethodList({
     const methods = pixPaused
         ? pickerMethods.flatMap((key) => (key === 'bank' ? ['bank' as const, 'pix' as const] : [key]))
         : pickerMethods
-    const { lastUsed: rawLead, others } = splitLastUsed(methods, lastUsed?.method)
-    const initialOrder = rawLead ? [rawLead, ...others] : others
-    const rowByKey = Object.fromEntries(initialOrder.map((key) => [key, rowFor(key)])) as Record<
-        AddMoneyPickerMethod,
-        Row
-    >
-    // Put working and actionable routes ahead of rails that are under review or refused, so the first row
-    // a user sees on Home Add drawer / Add money / /verified actually works now (Release 172 bank row states).
-    const ordered = [
-        ...initialOrder.filter((key) => !isBlockedOrReviewWord(rowByKey[key].word)),
-        ...initialOrder.filter((key) => isBlockedOrReviewWord(rowByKey[key].word)),
-    ]
-    const lead = rawLead && !isBlockedOrReviewWord(rowByKey[rawLead].word) ? rawLead : null
-
-    const bodyFor = (key: AddMoneyPickerMethod, row: Row): string => {
-        if (row.word === 'under_review') return t('underReviewDetails')
-        if (row.word === 'not_approved') return t('notApprovedDetails')
-        if (row.word === 'action_needed') return tAction(row.actionSummary ?? 'oneMoreStep')
-        return methodRows[key].body
-    }
+    const { lastUsed: lead, others } = splitLastUsed(methods, lastUsed?.method)
+    const ordered = lead ? [lead, ...others] : others
 
     return (
         <ListGroup>
             {ordered.map((key) => {
-                const row = rowByKey[key]
-                const { title, icon } = methodRows[key]
+                const row = rowFor(key)
+                const { title, body, icon } = methodRows[key]
                 // one pill per row: a state outranks "Last used", which is neutral, a fact with no tone (design.md)
                 const pill = row.word ? (
                     <StatusPill word={row.word} />
@@ -251,7 +228,7 @@ export function AddMoneyMethodList({
                     <ListItem
                         key={key}
                         title={title}
-                        body={bodyFor(key, row)}
+                        body={body}
                         bodyWrap
                         leading={icon}
                         trailing={pill}

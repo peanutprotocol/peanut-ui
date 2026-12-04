@@ -2234,9 +2234,7 @@
             "mercadoPagoOrBank": "Mercado Pago o Banco",
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
-            "pixDescription": "Transferencias instantáneas en reales",
-            "underReviewDetails": "En revisión por nuestro proveedor: suele tomar unos minutos, o más",
-            "notApprovedDetails": "Nuestro proveedor no aprobó esto"
+            "pixDescription": "Transferencias instantáneas en reales"
         },
         "workingRoute": {
             "primary": "{kind, select, ars {Agregar dinero con ARS} pix {Agregar dinero con Pix} other {Agregar dinero con cripto}}",
@@ -5618,7 +5616,6 @@
             "providerTransfers": "Transferencias",
             "settingUp": "Nuestro proveedor lo está configurando.",
             "reviewing": "Nuestro proveedor está revisando la solicitud.",
-            "reviewTypicalWait": "Suele tomar unos minutos, aunque puede tardar más.",
             "nothingToDo": "Por ahora no hay nada que hacer.",
             "proofOfAddressBody": "Necesitamos un comprobante de domicilio para abrir esta cuenta.",
             "stepBody": "Necesitamos un paso más para abrir esta cuenta.",

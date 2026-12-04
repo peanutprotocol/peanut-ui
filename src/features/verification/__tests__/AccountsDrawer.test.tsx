@@ -54,11 +54,11 @@ describe('a wait of over a week', () => {
         expect(screen.queryByText(messages.verification.late.messageUs)).toBeNull()
     })
 
-    it('an under-review row explains the partner review with typical wait', () => {
+    it('an under-review row explains the partner review with no time promise', () => {
         const underReview: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'under_review' }
         renderDrawer(model([underReview]))
         expect(screen.getByTestId('verification-accounts-wait')).toHaveTextContent(
-            `${messages.verification.drawers.reviewing} ${messages.verification.drawers.reviewTypicalWait} ${messages.verification.drawers.nothingToDo}`
+            `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`
         )
     })
 
@@ -96,14 +96,15 @@ describe('an Available account', () => {
 })
 
 describe('review, action and refusal states (Release 172)', () => {
-    it('explains partner review with typical wait and offers a working add-money route as primary CTA', () => {
+    it('explains partner review without a time promise and offers a working add-money route as primary CTA', () => {
         const reviewRow: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'under_review' }
         const { drawer, onOtherWays } = renderDrawer(
             model([reviewRow], { otherWays: true, underReview: true }),
             'crypto'
         )
-        expect(drawer).toHaveTextContent(messages.verification.drawers.reviewing)
-        expect(drawer).toHaveTextContent(messages.verification.drawers.reviewTypicalWait)
+        expect(drawer).toHaveTextContent(
+            `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`
+        )
         const cta = screen.getByTestId('verification-working-route-cta')
         expect(cta).toHaveTextContent('Add money with crypto')
         fireEvent.click(cta)

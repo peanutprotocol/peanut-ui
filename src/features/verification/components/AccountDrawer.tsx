@@ -92,9 +92,7 @@ export function AccountDrawer({
           : null
     const body = {
         getting_ready: `${t('settingUp')} ${wait}`,
-        under_review: late
-            ? `${t('reviewing')} ${tRoot('verification.late.body')}`
-            : `${t('reviewing')} ${t('reviewTypicalWait')} ${t('nothingToDo')}`,
+        under_review: `${t('reviewing')} ${wait}`,
         action_needed: stepBody,
         not_approved: t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget

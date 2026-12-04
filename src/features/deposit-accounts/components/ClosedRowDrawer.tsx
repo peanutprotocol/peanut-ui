@@ -95,8 +95,6 @@ export function ClosedRowDrawer({
         accounts?: DepositCorridor[]
         /** a tertiary link under the primary */
         link?: { label: string; act: () => void }
-        /** optional second tertiary link when both residence update and support stay available */
-        extraLink?: { label: string; act: () => void }
     } {
         const routeCta = workingRoute
             ? { label: tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind }), act: workingRoute.onOpen }
@@ -196,21 +194,17 @@ export function ClosedRowDrawer({
             }
             // the API cannot tell a region refusal from "not opened yet", so the
             // drawer names both: support can check, and a move is one tap away
-            case 'not-offered-here': {
-                const support = {
-                    label: tCommon('contactSupport'),
-                    // English on purpose: it is for the support agent, not the user
-                    act: () => openSupportWithMessage(`Account not offered: ${row.corridor}`),
-                }
-                const residenceLink = { label: residenceDoor.label, act: () => residenceDoor.open(returnTo) }
+            case 'not-offered-here':
                 return {
                     title: t('gate.blockedTitle', { currency: DEPOSIT_RAILS[row.corridor].currency }),
                     body: t('list.notOfferedHereBody'),
-                    cta: routeCta ?? support,
-                    link: residenceLink,
-                    extraLink: routeCta ? support : undefined,
+                    cta: {
+                        label: tCommon('contactSupport'),
+                        // English on purpose: it is for the support agent, not the user
+                        act: () => openSupportWithMessage(`Account not offered: ${row.corridor}`),
+                    },
+                    link: { label: residenceDoor.label, act: () => residenceDoor.open(returnTo) },
                 }
-            }
             // a residence rule, not something support can change: the one fix is
             // a move, and the residence row is where that is said
             case 'residence-restricted':
@@ -358,16 +352,6 @@ export function ClosedRowDrawer({
                                     }}
                                 >
                                     {content.link.label}
-                                </LinkButton>
-                            )}
-                            {content.extraLink && (
-                                <LinkButton
-                                    onClick={() => {
-                                        onClose()
-                                        setTimeout(content.extraLink!.act, DRAWER_CLOSE_MS)
-                                    }}
-                                >
-                                    {content.extraLink.label}
                                 </LinkButton>
                             )}
                         </div>

@@ -125,7 +125,7 @@ export function AccountsDrawer({
     const waitMessage = model.lateWait
         ? null
         : isUnderReview
-          ? `${t('reviewing')} ${t('reviewTypicalWait')} ${t('nothingToDo')}`
+          ? `${t('reviewing')} ${t('nothingToDo')}`
           : allRows.some((row) => row.word === 'getting_ready')
             ? `${t('settingUp')} ${t('nothingToDo')}`
             : null
@@ -153,13 +153,7 @@ export function AccountsDrawer({
                             ...model.transfers.map((row) => (
                                 <DataRow
                                     key={row.corridor}
-                                    label={name(
-                                        row.corridor,
-                                        row.currency,
-                                        row.word === 'action_needed' && row.actionSummary
-                                            ? tAction(row.actionSummary)
-                                            : t('depositAndWithdraw')
-                                    )}
+                                    label={name(row.corridor, row.currency, t('depositAndWithdraw'))}
                                     value={pillAndLink(row)}
                                 />
                             )),
