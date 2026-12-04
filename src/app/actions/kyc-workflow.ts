@@ -212,8 +212,7 @@ export function validSession(value: KycAttemptSession, documentRequired = true):
         !value?.attemptId ||
         !value.token ||
         !value.applicantId ||
-        (documentRequired &&
-            (!identity?.country || !identity.idDocType || value.sdkConfig.autoSelectDocumentDefinitions !== true))
+        (documentRequired && (!identity?.country || !identity.idDocType))
     )
         throw new Error('Invalid KYC verification session')
     return value
@@ -255,6 +254,7 @@ export async function resumeKycDocumentAttempt(
     try {
         const response = await serverFetch(`/users/kyc/attempts/${encodeURIComponent(attemptId)}/token`, {
             method: 'POST',
+            offeredStep: { step: 'document_attempt', family: 'workflow', follows: ['replacement_reset_required'] },
             ...(signal
                 ? { signal, beforeDispatch: () => !signal.aborted && (beforeDispatch?.() ?? true) }
                 : beforeDispatch && { beforeDispatch }),

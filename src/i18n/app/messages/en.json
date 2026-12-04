@@ -3859,7 +3859,6 @@
                 "inviteCard": "Required to set up your card.",
                 "inviteBank": "Required to open your bank account.",
                 "inviteLocal": "Required to open your local account.",
-                "documentMismatch": "Your ID is from another country. Choose a document to retry.",
                 "pendingTitle": "We’re reviewing your identity",
                 "pendingDescription": "Your existing accounts stay available.",
                 "refusalTitle": "We couldn’t verify your identity again",
@@ -4305,9 +4304,6 @@
             },
             "taxWarning": "We couldn’t verify this number. Is it correct?",
             "taxConfirm": "I confirm",
-            "documentMismatch": {
-                "description": "It seems like you submitted a document from a different country than the one you declared. Here’s what each country unlocks."
-            },
             "cpfRecord": {
                 "title": {
                     "name": "CPF and name as on the Receita Federal record",
@@ -4407,13 +4403,14 @@
             "residence_bank_restricted": "Bank transfers aren't available for residents of your country. Your funds are safe. You can withdraw them as crypto anytime.",
             "identity_region_restricted": "Our verification partner doesn't accept documents issued in your country. Re-uploading won't change the result.",
             "identity_document_missing": "We need an identity document and a selfie to complete your verification.",
-            "document_country_unsupported": "This needs an ID issued by the country you live in. Verify again with that ID.",
+            "document_country_unsupported": "The document you verified with can't be used for this account. Verify again with a different ID document.",
             "card_unavailable_for_verification": "Not available with the current verification",
             "local_tax_id_missing": "Needs a tax ID: CPF in Brazil, CUIT, CUIL or DNI in Argentina",
             "under_minimum_age": "Only from age 18",
             "bridge_processing_slow": "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it.",
             "questions_missing": "Answer one more question to finish setting this up.",
-            "bridge_region_unavailable": "Our payment partner doesn't offer this account where you live. Your other accounts and your funds on Peanut are not affected."
+            "bridge_region_unavailable": "Our payment partner doesn't offer this account where you live. Your other accounts and your funds on Peanut are not affected.",
+            "bridge_id_photo_replica": "Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID."
         }
     },
     "recoverFunds": {

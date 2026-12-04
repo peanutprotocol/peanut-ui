@@ -1,5 +1,6 @@
 import * as Sentry from '@/utils/sentry-lazy'
 import { criticalFlowTags } from '@/utils/sentry-critical-flow'
+import type { OfferedStepContext } from '@/utils/offered-step-refusal'
 import { savedFeaturesOutcome } from '@/utils/kyc-feature-outcome.utils'
 import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
@@ -27,7 +28,11 @@ const featureQuery = (feature?: PaperworkQuestionsFeature, attemptId?: string) =
 }
 
 // Answers carry tax numbers and addresses: never in telemetry, never cached.
-async function call(path: string, step: string, init?: RequestInit & { beforeDispatch?: () => boolean }) {
+async function call(
+    path: string,
+    step: string,
+    init?: RequestInit & { beforeDispatch?: () => boolean; offeredStep?: OfferedStepContext }
+) {
     try {
         const response = await serverFetch(path, {
             ...init,
@@ -76,34 +81,14 @@ const userMessageOf = (body: { userMessage?: unknown } | null): { message?: stri
 
 export async function skipProofOfAddress(): Promise<'skipped' | 'failed'> {
     try {
-        const response = await call('/users/kyc/proof-of-address/skip', 'poa_skip', { method: 'POST', body: '{}' })
+        const response = await call('/users/kyc/proof-of-address/skip', 'poa_skip', {
+            method: 'POST',
+            body: '{}',
+            offeredStep: { step: 'poa_skip', family: 'bridge' },
+        })
         return response.ok ? 'skipped' : 'failed'
     } catch {
         return 'failed'
-    }
-}
-
-/**
- * After Sumsub's ID step: the country of the ID Sumsub recognised, when it is
- * not the picked one. Null when they match or the check cannot be read, so a
- * failed read never stops the ID check.
- */
-export async function getIdentityDocumentMismatch(
-    attemptId: string
-): Promise<{ picked: string; recognised: string } | null> {
-    try {
-        const response = await call(
-            `/users/kyc/attempts/${encodeURIComponent(attemptId)}/document-check`,
-            'document_check'
-        )
-        const body = response.ok ? await json(response, '/users/kyc/attempts/:attemptId/document-check') : null
-        const picked = isRecord(body?.picked) ? body.picked.issuingCountry : undefined
-        const recognised = isRecord(body?.recognised) ? body.recognised.issuingCountry : undefined
-        return body?.countryMismatch === true && typeof picked === 'string' && typeof recognised === 'string'
-            ? { picked, recognised }
-            : null
-    } catch {
-        return null
     }
 }
 
@@ -246,6 +231,11 @@ export async function startPaperworkVerificationIdentity(
     try {
         response = await call(`/users/kyc/attempts/${encodeURIComponent(attemptId)}/token`, 'identity_session', {
             method: 'POST',
+            offeredStep: {
+                step: 'document_attempt',
+                family: 'paperwork',
+                follows: ['existing_verification', 'questions_missing'],
+            },
             body: JSON.stringify({ document }),
             ...(beforeDispatch && { beforeDispatch }),
         })
@@ -296,6 +286,7 @@ export async function savePaperworkVerificationFeatures(
     try {
         response = await call('/users/kyc-intents', 'feature_selection', {
             method: 'PUT',
+            offeredStep: { step: 'feature_intent', family: 'paperwork', follows: ['questions_missing'] },
             body: JSON.stringify(features),
         })
     } catch {

@@ -9,7 +9,6 @@ import { renderWithIntl } from '@/test-utils/intl'
 import type { PaperworkVerificationQuestions } from '@/app/actions/types/kyc-paperwork-verification.types'
 import type { KycDocumentPlan, KycProfile } from '@/app/actions/types/kyc-workflow.types'
 import {
-    getIdentityDocumentMismatch,
     getKycQuestions,
     saveKycAnswers,
     savePaperworkVerificationFeatures,
@@ -36,7 +35,6 @@ jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockPush, replace: mockReplace, back: jest.fn(), prefetch: jest.fn() }),
 }))
 jest.mock('@/app/actions/kyc-paperwork-verification', () => ({
-    getIdentityDocumentMismatch: jest.fn(async () => null),
     getKycQuestions: jest.fn(),
     saveKycAnswers: jest.fn(),
     savePaperworkVerificationFeatures: jest.fn(),
@@ -73,19 +71,16 @@ jest.mock('@/components/Kyc/SumsubKycWrapper', () => ({
         onComplete,
         onClose,
         onRefreshToken,
-        onIdentityStepCompleted,
     }: {
         visible: boolean
         onComplete: () => void
         onClose: () => void
         onRefreshToken: () => Promise<string>
-        onIdentityStepCompleted: () => void
     }) =>
         visible ? (
             <div>
                 <button onClick={onComplete}>sumsub-submit</button>
                 <button onClick={onClose}>sumsub-close</button>
-                <button onClick={onIdentityStepCompleted}>sumsub-document</button>
                 <button onClick={() => void onRefreshToken().catch(() => undefined)}>sumsub-refresh</button>
             </div>
         ) : null,
@@ -316,8 +311,6 @@ describe('feature re-verification candidate', () => {
             await jest.advanceTimersByTimeAsync(15_000)
         })
         fireEvent.click(await screen.findByRole('button', { name: /try again/i }))
-        fireEvent.click(await screen.findByText('sumsub-document'))
-        expect(getIdentityDocumentMismatch).toHaveBeenCalledWith(candidate.attemptId)
         fireEvent.click(await screen.findByText('sumsub-submit'))
         expect(mockToken).toHaveBeenCalledWith(candidate.attemptId, undefined, expect.any(Function))
         expect(screen.queryByTestId('verify-verified-payments')).not.toBeInTheDocument()

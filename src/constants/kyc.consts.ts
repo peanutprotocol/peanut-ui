@@ -26,6 +26,8 @@ export const IDENTITY_DOCUMENT_MISSING_CODE = 'identity_document_missing'
 export const PROVIDER_ID_REQUEST_REASONS = [
     'id_expired',
     'id_verification_failed',
+    // Bridge took the ID photo for a picture of a screen or a copy (no "final" wording): a new photo of the physical ID
+    'bridge_id_photo_replica',
     'identity_verification_required',
     'card_id_not_accepted',
 ] as const

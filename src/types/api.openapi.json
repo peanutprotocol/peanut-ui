@@ -41233,15 +41233,22 @@
 									"features": {
 										"bank": true,
 										"card": false,
-										"local": false,
+										"local": true,
 										"qr": true
 									},
 									"flow": "verify-once",
 									"needs": [],
+									"openFeatures": {
+										"bank": true,
+										"card": false,
+										"local": false,
+										"qr": true
+									},
 									"policyVersion": "code-2026-10-30-a1",
 									"proofOfAddress": null,
 									"proofOfAddressIdCountries": [],
 									"proofOfAddressReason": null,
+									"residence": "PT",
 									"routes": [
 										{
 											"documents": [
@@ -41478,6 +41485,30 @@
 											},
 											"type": "array"
 										},
+										"openFeatures": {
+											"additionalProperties": false,
+											"properties": {
+												"bank": {
+													"type": "boolean"
+												},
+												"card": {
+													"type": "boolean"
+												},
+												"local": {
+													"type": "boolean"
+												},
+												"qr": {
+													"type": "boolean"
+												}
+											},
+											"required": [
+												"qr",
+												"local",
+												"card",
+												"bank"
+											],
+											"type": "object"
+										},
 										"policyVersion": {
 											"anyOf": [
 												{
@@ -41519,6 +41550,17 @@
 													"enum": [
 														"temporary_protection"
 													],
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"residence": {
+											"anyOf": [
+												{
+													"pattern": "^[A-Z]{2}$",
 													"type": "string"
 												},
 												{
@@ -41696,6 +41738,8 @@
 										"policyVersion",
 										"features",
 										"routes",
+										"residence",
+										"openFeatures",
 										"flow",
 										"needs",
 										"proofOfAddress",

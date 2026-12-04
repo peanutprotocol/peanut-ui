@@ -39,6 +39,7 @@ export const consentApi = {
     accept: async (documents: Array<{ slug: string; version: string }>): Promise<{ recorded: number }> => {
         const response = await apiFetch('/users/consent/accept', {
             method: 'POST',
+            offeredStep: { step: 'reconsent', family: 'terms' },
             body: JSON.stringify({ documents }),
         })
         return decodeApiResponseOrThrow(response, CONSENT_ACCEPT_DECODER, {
