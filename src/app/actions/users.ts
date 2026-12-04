@@ -288,7 +288,8 @@ export const acceptBridgeTerms = async (): Promise<{ accepted: boolean; nothingT
             fallbackMessage: 'Failed to record the Bridge terms acceptance',
         })
         if (decoded.ok) return { accepted: true }
-        if (response.status === 409) return { accepted: false, nothingToAccept: true }
+        // 409: nothing to record. 404: an API from before the route; the account opens as before.
+        if (response.status === 409 || response.status === 404) return { accepted: false, nothingToAccept: true }
         if (response.status >= 500)
             Sentry.captureException(new Error('KYC terms acceptance failed'), {
                 tags: { ...criticalFlowTags('kyc'), kyc_step: 'tos_accept' },
