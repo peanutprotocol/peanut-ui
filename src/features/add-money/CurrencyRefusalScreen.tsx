@@ -12,18 +12,22 @@ import { VerifyFooter, VerifyHeroLayout } from '@/features/paperwork-verificatio
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { isLocalResidenceRefusal } from '@/features/kyc-features/report'
 import { noteRailUnavailableShown } from '@/features/stuck-detector/signalStore'
+import type { RailOperation } from '@/types/capabilities'
 import { useWorkingAddMoneyRoute } from './useWorkingAddMoneyRoute'
 
 export function CurrencyRefusalScreen({
     currency,
     reason,
     message,
+    operation,
     onBack,
 }: {
     /** Absent when the refusal covers every bank account, not one currency. */
     currency?: string
     reason: string | undefined
     message?: string
+    /** Only `'deposit'` refusals lead with an alternate add-money route; withdraw and other flows keep support. */
+    operation?: RailOperation
     onBack: () => void
 }) {
     const tDeposit = useTranslations('depositAccounts')
@@ -32,6 +36,7 @@ export function CurrencyRefusalScreen({
     const t = useTranslations('common')
     const tRoot = useTranslations()
     const workingRoute = useWorkingAddMoneyRoute({ excludeCurrency: currency })
+    const activeWorkingRoute = operation === 'deposit' ? workingRoute : null
     const controls = useKycControl('feature-status', 'kyc_status')
     const modals = useModalsContextOptional()
     // the Peanut helper's checkpoint records that a bank rail was refused (S3)
@@ -73,19 +78,30 @@ export function CurrencyRefusalScreen({
                                 onTap={(action) => controls.track(action, 'tap')}
                                 returnToFeature
                             />
-                        ) : (
+                        ) : activeWorkingRoute ? (
                             <Button
-                                href={workingRoute.href}
+                                href={activeWorkingRoute.href}
                                 className="w-full"
                                 onClick={() => controls.track('other_ways', 'tap')}
                                 data-testid="currency-refusal-working-route"
                             >
-                                {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
+                                {tRoot('addMoney.workingRoute.primary', { kind: activeWorkingRoute.kind })}
+                            </Button>
+                        ) : (
+                            <Button
+                                className="w-full"
+                                onClick={() => {
+                                    if (!modals) return onBack()
+                                    controls.track('contact_support', 'tap')
+                                    modals.setIsSupportModalOpen(true)
+                                }}
+                            >
+                                {t(modals ? 'contactSupport' : 'gotIt')}
                             </Button>
                         )
                     }
                     secondary={
-                        reason === 'identity_document_insufficient' ? undefined : (
+                        reason === 'identity_document_insufficient' || !activeWorkingRoute ? undefined : (
                             <LinkButton
                                 onClick={() => {
                                     if (!modals) return onBack()

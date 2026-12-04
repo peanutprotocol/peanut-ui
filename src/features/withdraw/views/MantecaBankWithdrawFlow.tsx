@@ -1399,6 +1399,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     return (
         <div className="flex min-h-inherit flex-col gap-8">
             <InitiateKycModal
+                source="withdraw_bank"
                 cooldownActive={!!sumsubFlow.errorCooldown}
                 prepPath="extended"
                 taxIdCountry={selectedCountry?.id === 'AR' ? 'AR' : undefined}

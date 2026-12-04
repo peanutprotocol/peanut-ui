@@ -5,7 +5,6 @@ import {
     OTHER_BANK_CURRENCIES,
     TRANSFER_CURRENCIES,
 } from '@/features/kyc-features/accountsGroup'
-import { actionSummaryKey, type ActionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
     accountEntry,
     heldAccountWord,
@@ -18,7 +17,7 @@ import { withheldStillOpens } from '@/features/deposit-accounts/hubRows'
 import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
-import type { CapabilityRoute, FeatureReport, FeatureReportEntry, NextAction } from '@/types/capabilities'
+import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
 import { waitIsLate } from './waitIsLate'
 
 /** What the link beside a row does. */
@@ -49,8 +48,6 @@ export interface AccountRow {
     addressStep?: boolean
     /** the step is the Bridge postal code correction (its own label and sentence) */
     postalStep?: boolean
-    /** one-line summary of what is needed when `word === 'action_needed'` */
-    actionSummary?: ActionSummaryKey
 }
 
 /**
@@ -82,7 +79,7 @@ export interface AccountsDrawerModel {
      */
     holders: AccountHolders
     /** a transfer that asks for a step (a new ID document, for one) links to it, as an account does */
-    transfers: Pick<AccountRow, 'corridor' | 'currency' | 'word' | 'link' | 'addressStep' | 'actionSummary'>[]
+    transfers: Pick<AccountRow, 'corridor' | 'currency' | 'word' | 'link' | 'addressStep'>[]
     /**
      * "ARS · Pay a Mercado Pago QR", for a user outside Argentina: paying a merchant's QR needs no Argentine
      * residence, so everyone has it, above the Pix row. A resident's own ARS row already stands for pesos.
@@ -90,10 +87,8 @@ export interface AccountsDrawerModel {
     arsPay: StatusWord | null
     /** "Pix · Send to a Pix key", for a user outside Brazil */
     pixSend: StatusWord | null
-    /** a row reads Not approved or Under review: the drawer offers a working way to add money now */
+    /** a row reads Not approved: the drawer offers the other ways to add money */
     otherWays: boolean
-    /** at least one bank or transfer row is under partner review */
-    underReview: boolean
     /** at least one bank account is already available to use */
     hasWorkingBank: boolean
     /**
@@ -115,7 +110,6 @@ export interface AccountsDrawerInput {
     accountLimit?: number
     residenceIso2s: readonly string[]
     routes?: readonly CapabilityRoute[]
-    nextActions?: readonly NextAction[]
     /** the identity check is not passed: nothing opens yet, so no row offers to */
     locked: boolean
     /** the clock a wait is late against; tests pin it */
@@ -139,16 +133,13 @@ function entryOf(report: FeatureReport, currency: string): FeatureReportEntry {
 /** The step's link where the word asks for one. */
 function stepLink(
     word: StatusWord,
-    entry: FeatureReportEntry,
-    nextActions: readonly NextAction[]
-): Pick<AccountRow, 'link' | 'addressStep' | 'postalStep' | 'actionSummary'> {
+    entry: FeatureReportEntry
+): Pick<AccountRow, 'link' | 'addressStep' | 'postalStep'> {
     if (word === 'action_needed') {
-        const summary = actionSummaryKey(entry, nextActions)
         return {
             link: 'step',
             addressStep: entry.action === RESIDENCE_ADDRESS_ACTION_KEY,
             ...(isBankPostalCodeStep(entry) && { postalStep: true }),
-            ...(summary && { actionSummary: summary }),
         }
     }
     // a closed account, like a refused one, reopens only through support
@@ -161,7 +152,7 @@ function stepLink(
  * from the standing accounts; every pill of an account not held comes from its currency's entry.
  */
 export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerModel {
-    const { report, accounts, held, unavailable, claimsEnabled, slotsHeld, locked, nextActions = [] } = input
+    const { report, accounts, held, unavailable, claimsEnabled, slotsHeld, locked } = input
     const limit = input.accountLimit ?? DEFAULT_ACCOUNT_LIMIT
     const full = slotsHeld >= limit
 
@@ -174,7 +165,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const entry = entryOf(report, currency)
         const word = heldAccountWord(accounts[corridor]?.status ?? 'provisioning', entry)
         if (word === 'available') return { corridor, currency, word, link: 'details' as const }
-        return { corridor, currency, word, ...stepLink(word, entry, nextActions) }
+        return { corridor, currency, word, ...stepLink(word, entry) }
     })
     const heldCurrencies = new Set(heldRows.map((row) => row.currency))
 
@@ -200,7 +191,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
             if (withheld && !withheldStillOpens(withheld)) return { corridor, currency, word }
             return { corridor, currency, word, link: claimsEnabled ? 'set-up' : 'hub' }
         }
-        return { corridor, currency, word, ...stepLink(word, entry, nextActions) }
+        return { corridor, currency, word, ...stepLink(word, entry) }
     }
     const shown = (rows: (AccountRow | null)[]) => rows.filter((row): row is AccountRow => row !== null)
 
@@ -216,7 +207,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
                 corridor: corridorOf(currency),
                 currency,
                 word,
-                ...(word === 'action_needed' && stepLink(word, entry, nextActions)),
+                ...(word === 'action_needed' && stepLink(word, entry)),
             },
         ]
     })
@@ -248,8 +239,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         transfers,
         arsPay,
         pixSend,
-        otherWays: allWords.includes('not_approved') || allWords.includes('under_review'),
-        underReview: allWords.includes('under_review'),
+        otherWays: allWords.includes('not_approved'),
         hasWorkingBank: words.includes('available'),
         lateWait: [...mine, ...transfers].some(late),
     }

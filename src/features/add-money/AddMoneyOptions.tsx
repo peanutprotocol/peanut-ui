@@ -21,14 +21,7 @@ import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/r
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccounts'
-import { actionSummaryKey } from '@/features/kyc-features/actionSummary'
-import {
-    accountEntry,
-    heldAccountWord,
-    statusWord,
-    UNKNOWN_REPORT,
-    type StatusWord,
-} from '@/features/kyc-features/report'
+import { accountEntry, heldAccountWord, statusWord, UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import { isBlockedOrReviewWord } from './addMoneyMethods'
 import { workingAddMoneyRoute } from './workingRoute'
@@ -57,7 +50,6 @@ export function AddMoneyOptions() {
     })
     const router = useRouter()
     const t = useTranslations('addMoney.methods')
-    const tAction = useTranslations('verification.actionSummary')
     const tAccounts = useTranslations('depositAccounts')
     const tProfile = useTranslations('profile.unlockPayments')
     const readyOnly = ready === '1'
@@ -112,11 +104,6 @@ export function AddMoneyOptions() {
     // one word per account (TASK-25133): a held account reads its own status, one to open its currency's entry
     const currencyEntry = (corridor: DepositCorridor) =>
         accountEntry(capabilities.features ?? UNKNOWN_REPORT, 'bank', DEPOSIT_RAILS[corridor].currency)
-    const rowBody = (word: StatusWord | null, corridor: DepositCorridor) => {
-        if (word === 'action_needed')
-            return tAction(actionSummaryKey(currencyEntry(corridor), capabilities.nextActions) ?? 'oneMoreStep')
-        return undefined
-    }
     const closedRoute = accountClosed
         ? workingAddMoneyRoute({
               report: capabilities.features,
@@ -149,14 +136,11 @@ export function AddMoneyOptions() {
                             const rail = DEPOSIT_RAILS[corridor]
                             const account = deposit.accounts[corridor]
                             const word = account ? heldAccountWord(account.status, currencyEntry(corridor)) : null
-                            const body = rowBody(word, corridor)
                             return (
                                 <ListItem
                                     key={corridor}
                                     data-testid={`deposit-account-${corridor}`}
                                     title={rail.currency}
-                                    body={body}
-                                    bodyWrap={!!body}
                                     leading={<CorridorFlag iso2={rail.flagIso2} />}
                                     trailing={word ? <StatusPill word={word} /> : null}
                                     chevron={!isBlockedOrReviewWord(word)}
@@ -170,14 +154,11 @@ export function AddMoneyOptions() {
                             const word = isPausedCorridor(deposit.unavailable[row.corridor])
                                 ? 'paused'
                                 : statusWord(currencyEntry(row.corridor))
-                            const body = rowBody(word, row.corridor)
                             return (
                                 <ListItem
                                     key={row.corridor}
                                     data-testid={`deposit-account-${row.corridor}`}
                                     title={rail.currency}
-                                    body={body}
-                                    bodyWrap={!!body}
                                     leading={<CorridorFlag iso2={rail.flagIso2} />}
                                     trailing={<StatusPill word={word} />}
                                     chevron={!isBlockedOrReviewWord(word)}

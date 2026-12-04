@@ -2237,8 +2237,7 @@
             "pixDescription": "Instant transfers in reais"
         },
         "workingRoute": {
-            "primary": "{kind, select, ars {Add money with ARS} pix {Add money with Pix} other {Add money with crypto}}",
-            "instead": "{kind, select, ars {Add money with ARS instead} pix {Add money with Pix instead} other {Add money with crypto instead}}"
+            "primary": "{kind, select, ars {Add money with ARS} pix {Add money with Pix} other {Add money with crypto}}"
         },
         "networkDrawer": {
             "title": "Choose network",
@@ -5635,7 +5634,7 @@
         },
         "actionSummary": {
             "answerQuestions": "Answer questions",
-            "correctPostalCode": "Confirm postal code",
+            "correctPostalCode": "Correct postal code",
             "acceptTerms": "Review provider terms",
             "addEmail": "Add an email address",
             "addHomeAddress": "Add home address",
@@ -5645,14 +5644,13 @@
             "addDeclaration": "Add required declaration",
             "addBirthDetails": "Add birth details",
             "addDetails": "Add missing details",
-            "idExpired": "Upload a valid ID",
+            "idExpired": "Add a valid ID",
             "retakeIdPhoto": "Retake ID photo",
             "takeSelfie": "Take a selfie",
             "verifyDifferentId": "Verify with another ID",
-            "verifyAgain": "Verify identity again",
-            "providerCheck": "Complete provider check",
-            "finishVerification": "Finish verification",
-            "oneMoreStep": "One more step needed"
+            "verifyAgain": "Verify identity",
+            "providerCheck": "Continue with our provider",
+            "finishVerification": "Continue account setup"
         },
         "late": {
             "idCheck": "ID check in review",

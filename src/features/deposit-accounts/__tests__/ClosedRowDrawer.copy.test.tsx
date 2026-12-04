@@ -167,6 +167,28 @@ it('offers the working add-money route as primary CTA when a row is refused or n
     expect(onOpenWorking).toHaveBeenCalledTimes(1)
 })
 
+it('keeps Contact support as primary CTA for not-offered rows per design.md', async () => {
+    const onOpenWorking = jest.fn()
+    const messages = await loadMessages('en')
+    render(
+        <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+            <ClosedRowDrawer
+                closed={{ kind: 'not-offered', corridor: 'ACH_US' }}
+                onClose={() => {}}
+                workingRoute={{ kind: 'crypto', onOpen: onOpenWorking }}
+            />
+        </NextIntlClientProvider>
+    )
+    const button = await screen.findByRole('button', { name: 'Contact support' })
+    expect(screen.queryByRole('button', { name: /Add money with/i })).toBeNull()
+    jest.useFakeTimers()
+    fireEvent.click(button)
+    jest.runAllTimers()
+    jest.useRealTimers()
+    expect(mockOpenSupport).toHaveBeenCalledWith('Account not offered: ACH_US')
+    expect(onOpenWorking).not.toHaveBeenCalled()
+})
+
 // TASK-25678: an approved residence moves through support, so the door says "Change residence" and
 // still leads to the residence drawer, which shows the support note.
 describe('the residence door', () => {

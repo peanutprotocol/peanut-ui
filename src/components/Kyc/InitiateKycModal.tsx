@@ -35,6 +35,9 @@ import { useKycControl } from '@/features/paperwork-verification/analytics'
 import type { VerifySource } from '@/features/paperwork-verification/verifySource'
 import { useWorkingAddMoneyRoute } from '@/features/add-money/useWorkingAddMoneyRoute'
 
+/** Only add-money entry points may offer an alternate add-money route when a bank rail is blocked or waiting. */
+const ADD_MONEY_WORKING_ROUTE_SOURCES: ReadonlySet<VerifySource> = new Set(['unlock_payments'])
+
 type InitiateKycVariant =
     | 'default'
     | 'provider_rejection'
@@ -187,13 +190,14 @@ export const InitiateKycModal = ({
     const isCountryPayments = resolvedVariant === 'country_payments'
     const router = useRouter()
     const workingRoute = useWorkingAddMoneyRoute()
-    const isWithdrawRoute =
-        source.startsWith('withdraw') ||
-        (typeof window !== 'undefined' && window.location.pathname.startsWith('/withdraw'))
-    const showWorkingRoute = !isWithdrawRoute && !error && (slow || isSupplementInReview || isBlocked)
+    const activeWorkingRoute =
+        ADD_MONEY_WORKING_ROUTE_SOURCES.has(source) && !error && (slow || isSupplementInReview || isBlocked)
+            ? workingRoute
+            : null
     const openWorkingRoute = () => {
+        if (!activeWorkingRoute) return
         if (presentation === 'modal') onClose()
-        router.push(workingRoute.href)
+        router.push(activeWorkingRoute.href)
     }
     // Bridge takes a selfie on its own page or a proof of address: the step reads as one more step, and its
     // Continue opens the two ways. A proof of address with no selfie choice keeps the upload below.
@@ -264,9 +268,9 @@ export const InitiateKycModal = ({
         if (isBankUnavailable) {
             return { text: regionRestrictedCta.label, onClick: regionRestrictedCta.onClick, control: 'send' }
         }
-        if (showWorkingRoute) {
+        if (activeWorkingRoute) {
             return {
-                text: tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind }),
+                text: tRoot('addMoney.workingRoute.primary', { kind: activeWorkingRoute.kind }),
                 onClick: openWorkingRoute,
                 control: 'other_ways',
             }
@@ -319,7 +323,7 @@ export const InitiateKycModal = ({
     }
 
     const cta = getCta()
-    const tertiaryAction: { label: string; onClick: () => void; control: string } | undefined = showWorkingRoute
+    const tertiaryAction: { label: string; onClick: () => void; control: string } | undefined = activeWorkingRoute
         ? isSupplementInReview
             ? { label: tCommon('gotIt'), onClick: onClose, control: 'got_it' }
             : { label: tCommon('contactSupport'), onClick: onContactSupport ?? onClose, control: 'support' }

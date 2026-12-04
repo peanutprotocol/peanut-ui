@@ -2237,8 +2237,7 @@
             "pixDescription": "Transferencias instantáneas en reales"
         },
         "workingRoute": {
-            "primary": "{kind, select, ars {Agregar dinero con ARS} pix {Agregar dinero con Pix} other {Agregar dinero con cripto}}",
-            "instead": "{kind, select, ars {Agregar dinero con ARS} pix {Agregar dinero con Pix} other {Agregar dinero con cripto}}"
+            "primary": "{kind, select, ars {Agregar dinero con ARS} pix {Agregar dinero con Pix} other {Agregar dinero con cripto}}"
         },
         "networkDrawer": {
             "title": "Elegir red",
@@ -5635,7 +5634,7 @@
         },
         "actionSummary": {
             "answerQuestions": "Responder preguntas",
-            "correctPostalCode": "Confirmar código postal",
+            "correctPostalCode": "Corregir código postal",
             "acceptTerms": "Revisar términos del proveedor",
             "addEmail": "Agregar correo electrónico",
             "addHomeAddress": "Agregar domicilio",
@@ -5645,14 +5644,13 @@
             "addDeclaration": "Agregar declaración requerida",
             "addBirthDetails": "Agregar datos de nacimiento",
             "addDetails": "Agregar datos faltantes",
-            "idExpired": "Subir documento vigente",
+            "idExpired": "Agregar documento vigente",
             "retakeIdPhoto": "Tomar nueva foto del documento",
             "takeSelfie": "Tomar una selfie",
             "verifyDifferentId": "Verificar con otro documento",
-            "verifyAgain": "Verificar identidad de nuevo",
-            "providerCheck": "Completar revisión del proveedor",
-            "finishVerification": "Completar verificación",
-            "oneMoreStep": "Falta un paso más"
+            "verifyAgain": "Verificar identidad",
+            "providerCheck": "Continuar con nuestro proveedor",
+            "finishVerification": "Continuar configuración de cuenta"
         },
         "late": {
             "idCheck": "Verificación en revisión",

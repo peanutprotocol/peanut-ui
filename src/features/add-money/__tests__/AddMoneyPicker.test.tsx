@@ -1,11 +1,28 @@
 /** @jest-environment jsdom */
 import { fireEvent, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import type { ReactElement } from 'react'
+import { USER } from '@/constants/query.consts'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
 import { renderWithIntl as renderIntl } from '@/test-utils/intl'
 import type { AddMoneyRowStates } from '../addMoneyMethods'
 import { isCapacitor } from '@/utils/capacitor'
 import { AddMoneyPicker } from '../AddMoneyPicker'
+
+let lastTosProps: { visible: boolean; onAccepted?: () => void; onComplete: () => void; actionKey?: string } | null =
+    null
+jest.mock('@/components/Kyc/BridgeTosStep', () => ({
+    BridgeTosStep: (props: {
+        visible: boolean
+        onAccepted?: () => void
+        onComplete: () => void
+        actionKey?: string
+    }) => {
+        lastTosProps = props
+        return props.visible ? <div data-testid="bridge-tos-step" /> : null
+    },
+}))
 
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), usePathname: () => '/add-money' }))
@@ -24,7 +41,13 @@ jest.mock('../useAddMoneyReadiness', () => ({
         standingEnabled: true,
     }),
 }))
-const renderWithIntl = (ui: ReactElement) => renderIntl(<NuqsTestingAdapter>{ui}</NuqsTestingAdapter>)
+let queryClient: QueryClient
+const renderWithIntl = (ui: ReactElement) =>
+    renderIntl(
+        <QueryClientProvider client={queryClient}>
+            <NuqsTestingAdapter>{ui}</NuqsTestingAdapter>
+        </QueryClientProvider>
+    )
 jest.mock('@/utils/capacitor', () => ({
     ...jest.requireActual('@/utils/capacitor'),
     isCapacitor: jest.fn(() => false),
@@ -33,6 +56,8 @@ jest.mock('@/utils/capacitor', () => ({
 const tap = (key: string) => fireEvent.click(screen.getByTestId(`add-money-method-${key}`))
 
 beforeEach(() => {
+    queryClient = new QueryClient()
+    lastTosProps = null
     mockPush.mockClear()
     mockPickerMethods = ['pix', 'bank', 'crypto']
     mockMethodsLoading = false
@@ -131,4 +156,25 @@ describe('the ARS row', () => {
         renderWithIntl(<AddMoneyPicker onBack={jest.fn()} origin={null} />)
         expect(screen.queryByTestId('add-money-method-ars')).not.toBeInTheDocument()
     })
+})
+
+it('invalidates user and deposit-accounts queries when one-tap Bridge terms are accepted', () => {
+    const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries')
+    mockRows = {
+        ...mockRows,
+        bank: {
+            kind: 'status',
+            word: 'action_needed',
+            actionSummary: 'acceptTerms',
+            actionCurrency: 'EUR',
+            actionKey: 'accept-tos:sepa',
+        },
+    }
+    renderWithIntl(<AddMoneyPicker onBack={jest.fn()} origin={null} />)
+    tap('bank')
+    expect(screen.getByTestId('bridge-tos-step')).toBeInTheDocument()
+    expect(lastTosProps?.actionKey).toBe('accept-tos:sepa')
+    lastTosProps?.onAccepted?.()
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [USER] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
 })

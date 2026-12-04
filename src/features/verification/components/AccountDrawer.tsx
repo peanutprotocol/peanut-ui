@@ -66,7 +66,7 @@ export function AccountDrawer({
     /** the report's `since`: when the wait last changed; a week without change offers support */
     since?: string
     /** the one add-money route that works for this user now (crypto deposit, or enabled local rail) */
-    workingRoute?: WorkingRouteKind
+    workingRoute?: { kind: WorkingRouteKind; onOpen: () => void }
     onStep: () => void
     onOtherWays: () => void
     onContactSupport: () => void
@@ -113,7 +113,7 @@ export function AccountDrawer({
                             <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>
                         </div>
                     )}
-                    {late && !(word === 'under_review' && workingRoute) && (
+                    {late && (
                         <div>
                             <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
                         </div>
@@ -136,46 +136,19 @@ export function AccountDrawer({
                             <Button
                                 variant="primary"
                                 className="w-full"
-                                onClick={onOtherWays}
+                                onClick={workingRoute.onOpen}
                                 data-testid="account-drawer-working-route"
                             >
-                                {tRoot('addMoney.workingRoute.primary', { kind: workingRoute })}
+                                {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
                             </Button>
                             <div className="mt-2 flex justify-center">
                                 <LinkButton onClick={onContactSupport}>{tCommon('contactSupport')}</LinkButton>
                             </div>
                         </>
-                    ) : word === 'under_review' && workingRoute ? (
-                        <>
-                            <Button
-                                variant="primary"
-                                className="w-full"
-                                onClick={onOtherWays}
-                                data-testid="account-drawer-working-route"
-                            >
-                                {tRoot('addMoney.workingRoute.primary', { kind: workingRoute })}
-                            </Button>
-                            {late && (
-                                <div className="mt-2 flex justify-center">
-                                    <LinkButton onClick={onContactSupport}>
-                                        {tRoot('verification.late.messageUs')}
-                                    </LinkButton>
-                                </div>
-                            )}
-                        </>
                     ) : word === 'not_approved' || word === 'closed' ? (
-                        <>
-                            <Button variant="primary" className="w-full" onClick={onContactSupport}>
-                                {tCommon('contactSupport')}
-                            </Button>
-                            {word === 'closed' && workingRoute && (
-                                <div className="mt-2 flex justify-center">
-                                    <LinkButton onClick={onOtherWays}>
-                                        {tRoot('addMoney.workingRoute.instead', { kind: workingRoute })}
-                                    </LinkButton>
-                                </div>
-                            )}
-                        </>
+                        <Button variant="primary" className="w-full" onClick={onContactSupport}>
+                            {tCommon('contactSupport')}
+                        </Button>
                     ) : (
                         <Button variant="primary" className="w-full" onClick={onClose}>
                             {tCommon('gotIt')}

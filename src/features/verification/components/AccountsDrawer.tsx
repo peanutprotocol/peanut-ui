@@ -46,7 +46,7 @@ export function AccountsDrawer({
     onLink: (link: Exclude<AccountLink, 'ask-support'>, row: AccountRow) => void
     onOtherWays: () => void
     /** the one add-money route that works for this user now (crypto deposit, or enabled local rail) */
-    workingRoute?: WorkingRouteKind
+    workingRoute?: { kind: WorkingRouteKind; onOpen: () => void }
     onContactSupport: () => void
     /** added to Manteca's info drawer in "Providers and limits" */
     mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean; onSheetChange?: () => void }
@@ -54,7 +54,6 @@ export function AccountsDrawer({
     onLateWait: () => void
 }) {
     const t = useTranslations('verification.drawers')
-    const tAction = useTranslations('verification.actionSummary')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
     const [nested, setNested] = useState<'limit' | 'providers' | null>(null)
@@ -101,11 +100,10 @@ export function AccountsDrawer({
     // limit drawer (ui#4358). A paused row opens the paused drawer the same way.
     const accountRow = (row: AccountRow) => {
         const rowLink = row.link === 'details' || row.link === 'paused' ? row.link : undefined
-        const sub = row.word === 'action_needed' && row.actionSummary ? tAction(row.actionSummary) : undefined
         return (
             <DataRow
                 key={row.corridor}
-                label={name(row.corridor, t('accountName', { currency: row.currency }), sub)}
+                label={name(row.corridor, t('accountName', { currency: row.currency }))}
                 value={pillAndLink(row)}
                 onClick={rowLink ? () => onLink(rowLink, row) : undefined}
                 trailing={rowLink ? <Icon name="chevron-right" size={20} /> : undefined}
@@ -121,7 +119,7 @@ export function AccountsDrawer({
     )
 
     const allRows = [...model.mine, ...model.transfers]
-    const isUnderReview = model.underReview || allRows.some((row) => row.word === 'under_review')
+    const isUnderReview = allRows.some((row) => row.word === 'under_review')
     const waitMessage = model.lateWait
         ? null
         : isUnderReview
@@ -197,11 +195,7 @@ export function AccountsDrawer({
                             <LinkButton onClick={onLateWait}>{tRoot('verification.late.messageUs')}</LinkButton>
                         )}
                         {model.otherWays && (model.hasWorkingBank || !workingRoute) && (
-                            <LinkButton onClick={onOtherWays}>
-                                {workingRoute
-                                    ? tRoot('addMoney.workingRoute.instead', { kind: workingRoute })
-                                    : t('otherWays')}
-                            </LinkButton>
+                            <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>
                         )}
                         <LinkButton data-testid="verification-providers-link" onClick={() => setNested('providers')}>
                             {t('providersAndLimits')}
@@ -211,10 +205,10 @@ export function AccountsDrawer({
                         <Button
                             variant="primary"
                             className="w-full"
-                            onClick={onOtherWays}
+                            onClick={workingRoute.onOpen}
                             data-testid="verification-working-route-cta"
                         >
-                            {tRoot('addMoney.workingRoute.primary', { kind: workingRoute })}
+                            {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
                         </Button>
                     ) : (
                         <Button variant="primary" className="w-full" onClick={onClose}>

@@ -94,16 +94,8 @@ const ICONS = {
 /** Reasons with nothing to press: the button closes the drawer, and the drawer updates by itself. */
 const WAITS: ReadonlySet<string> = new Set(['none', 'pending-review', 'address-in-review', 'id-in-review'])
 
-/** Gates where no bank action clears the block now: lead with a working add-money route instead of a dead end. */
-const WORKING_ROUTE_ACTIONS: ReadonlySet<string> = new Set([
-    'none',
-    'pending-review',
-    'address-in-review',
-    'id-in-review',
-    'finish-review-support',
-    'support',
-    'residence-restricted',
-])
+/** Refused/blocked gates where no bank action clears the block now: lead with a working add-money route instead of a dead end. Under-review / wait drawers keep action: none per design.md. */
+const WORKING_ROUTE_ACTIONS: ReadonlySet<string> = new Set(['finish-review-support', 'support', 'residence-restricted'])
 
 /**
  * A corridor the user cannot open yet, and the one thing that changes it.

@@ -6,13 +6,16 @@ import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
+import { USER } from '@/constants/query.consts'
 import { useHomeDrawer, type HomeDrawer } from '../useHomeDrawer'
 import { homeDrawerOptions } from '../home-drawer-options'
+import { useQueryClient } from '@tanstack/react-query'
 import { parseAsString, useQueryState } from 'nuqs'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { readLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import type { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
@@ -31,6 +34,7 @@ export function HomeActionDrawers({
     addMoney: Pick<ReturnType<typeof useAddMoneyReadiness>, 'entry' | 'isLoading'>
 }) {
     const [drawer, setDrawer] = useHomeDrawer()
+    const queryClient = useQueryClient()
     const t = useTranslations('home.drawers')
     const tNav = useTranslations('navigation')
     const router = useRouter()
@@ -139,6 +143,10 @@ export function HomeActionDrawers({
                     visible
                     country={tosTarget.country}
                     actionKey={tosTarget.actionKey}
+                    onAccepted={() => {
+                        void queryClient.invalidateQueries({ queryKey: [USER] })
+                        void queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
+                    }}
                     onComplete={() => setTosTarget(null)}
                     onSkip={() => setTosTarget(null)}
                 />

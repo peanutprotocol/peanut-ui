@@ -11,13 +11,17 @@ import { workingAddMoneyRoute, type WorkingAddMoneyRoute } from './workingRoute'
 
 /**
  * Resolves the best add-money route that works for the signed-in user right now
- * (local ARS/Pix when enabled, else crypto). Safe outside AuthProvider: falls back to crypto.
+ * (local ARS/Pix when enabled, else crypto). Returns `null` while the user profile is
+ * still loading so callers do not flash a crypto fallback label before local rails arrive.
+ * Safe outside AuthProvider: falls back to crypto.
  */
 export function useWorkingAddMoneyRoute(options?: {
     excludeCurrency?: string
     returnTo?: string
-}): WorkingAddMoneyRoute {
-    const user = useOptionalAuth()?.user
+}): WorkingAddMoneyRoute | null {
+    const auth = useOptionalAuth()
+    const user = auth?.user
+    const isLoadingUser = !!auth?.isFetchingUser && !user
     const { disabledMantecaCurrencies } = useKillSwitches()
     const userId = user?.user?.userId
     const residence = user?.residence
@@ -41,23 +45,23 @@ export function useWorkingAddMoneyRoute(options?: {
         return requests.length ? withInformationRequests(features, requests) : features
     }, [rawCapabilities])
 
-    return useMemo(
-        () =>
-            workingAddMoneyRoute({
-                report,
-                routes: rawCapabilities?.routes,
-                residenceIso2s,
-                excludeCurrency: options?.excludeCurrency,
-                disabledMantecaCurrencies,
-                returnTo: options?.returnTo,
-            }),
-        [
+    return useMemo(() => {
+        if (isLoadingUser) return null
+        return workingAddMoneyRoute({
             report,
-            rawCapabilities?.routes,
+            routes: rawCapabilities?.routes,
             residenceIso2s,
-            options?.excludeCurrency,
+            excludeCurrency: options?.excludeCurrency,
             disabledMantecaCurrencies,
-            options?.returnTo,
-        ]
-    )
+            returnTo: options?.returnTo,
+        })
+    }, [
+        isLoadingUser,
+        report,
+        rawCapabilities?.routes,
+        residenceIso2s,
+        options?.excludeCurrency,
+        disabledMantecaCurrencies,
+        options?.returnTo,
+    ])
 }

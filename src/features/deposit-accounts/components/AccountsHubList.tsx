@@ -12,7 +12,6 @@ import MoreInfo from '@/components/Global/MoreInfo'
 import { isBlockedOrReviewWord } from '@/features/add-money/addMoneyMethods'
 import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
 import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
-import { actionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
     accountEntry,
     heldAccountWord,
@@ -21,7 +20,6 @@ import {
     type StatusWord,
 } from '@/features/kyc-features/report'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
-import type { FeatureReportEntry } from '@/types/capabilities'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { twMerge } from '@/utils/tw'
@@ -113,7 +111,6 @@ export function AccountsHubList({
 }) {
     const { t, railName } = useDepositAccountCopy()
     const tRows = useTranslations('profile.unlockPayments')
-    const tAction = useTranslations('verification.actionSummary')
     const locale = useLocale()
     const [closed, setClosed] = useState<ClosedRow | null>(null)
     const residenceIso2s = useResidenceIso2s()
@@ -186,11 +183,6 @@ export function AccountsHubList({
         return statusWord(currencyEntry(row.corridor))
     }
 
-    const rowDetails = (word: StatusWord | null, entry?: FeatureReportEntry) => {
-        if (word === 'action_needed') return tAction(actionSummaryKey(entry, capabilities.nextActions) ?? 'oneMoreStep')
-        return undefined
-    }
-
     /*
      * The account limit, as a live count beside the heading. The limit is per
      * user — support can raise it — and the backend sends it. An API deployed
@@ -258,24 +250,19 @@ export function AccountsHubList({
         word: StatusWord | null,
         onClick: () => void,
         position?: 'middle' | 'bottom'
-    ) => {
-        const body = rowDetails(word, currencyEntry(corridor))
-        return (
-            <ListItem
-                key={corridor}
-                position={position}
-                leading={<CorridorFlag iso2={DEPOSIT_RAILS[corridor].flagIso2} />}
-                title={DEPOSIT_RAILS[corridor].currency}
-                body={body}
-                bodyWrap={!!body}
-                trailing={word ? <StatusPill word={word} /> : null}
-                chevron={!isError && !isBlockedOrReviewWord(word)}
-                disabled={isError}
-                onClick={onClick}
-                data-testid={`deposit-account-${corridor}`}
-            />
-        )
-    }
+    ) => (
+        <ListItem
+            key={corridor}
+            position={position}
+            leading={<CorridorFlag iso2={DEPOSIT_RAILS[corridor].flagIso2} />}
+            title={DEPOSIT_RAILS[corridor].currency}
+            trailing={word ? <StatusPill word={word} /> : null}
+            chevron={!isError && !isBlockedOrReviewWord(word)}
+            disabled={isError}
+            onClick={onClick}
+            data-testid={`deposit-account-${corridor}`}
+        />
+    )
 
     const bankIdentity = (row: UnlockRow) => ({
         failed: identityFailed,
@@ -287,17 +274,12 @@ export function AccountsHubList({
         const verifyPix = row.corridor === 'PIX_BR' && row.chip === 'unlock' && !identityRefused && onVerifyPix
         // a refused identity holds the row whatever its own entry says, and only support lifts it
         const word = identityRefused ? 'not_approved' : row.word
-        const isLocal = row.corridor === 'BANK_TRANSFER_AR' || row.corridor === 'PIX_BR'
-        const entry = row.currency ? accountEntry(report, isLocal ? 'local' : 'bank', row.currency) : undefined
-        const body = rowDetails(word, entry)
         return (
             <ListItem
                 key={row.id}
                 // a bank row with no country flag still names a bank
                 leading={row.flag ? <CorridorFlag iso2={row.flag} /> : <IconBubble {...CONCEPT_ICONS.bank} size="s" />}
                 title={row.currency ?? label}
-                body={body}
-                bodyWrap={!!body}
                 trailing={<StatusPill word={word} />}
                 chevron={!isBlockedOrReviewWord(word)}
                 onClick={() => {

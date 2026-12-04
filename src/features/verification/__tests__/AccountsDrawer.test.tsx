@@ -22,21 +22,29 @@ const model = (mine: AccountRow[], more: Partial<AccountsDrawerModel> = {}): Acc
     arsPay: null,
     pixSend: null,
     otherWays: false,
-    underReview: mine.some((row) => row.word === 'under_review'),
     hasWorkingBank: mine.some((row) => row.word === 'available'),
     lateWait: false,
     ...more,
 })
 const renderDrawer = (m: AccountsDrawerModel, workingRoute?: WorkingRouteKind) => {
-    const handlers = { onLink: jest.fn(), onContactSupport: jest.fn(), onLateWait: jest.fn(), onOtherWays: jest.fn() }
+    const handlers = {
+        onLink: jest.fn(),
+        onContactSupport: jest.fn(),
+        onLateWait: jest.fn(),
+        onOtherWays: jest.fn(),
+        onOpenWorkingRoute: jest.fn(),
+    }
     renderWithIntl(
         <AccountsDrawer
             open
             onClose={jest.fn()}
             model={m}
             providers={{ accounts: 'bridge', transfers: [] }}
-            workingRoute={workingRoute}
-            {...handlers}
+            workingRoute={workingRoute ? { kind: workingRoute, onOpen: handlers.onOpenWorkingRoute } : undefined}
+            onLink={handlers.onLink}
+            onContactSupport={handlers.onContactSupport}
+            onLateWait={handlers.onLateWait}
+            onOtherWays={handlers.onOtherWays}
         />
     )
     return { drawer: screen.getByTestId('verification-accounts-drawer'), ...handlers }
@@ -96,43 +104,57 @@ describe('an Available account', () => {
 })
 
 describe('review, action and refusal states (Release 172)', () => {
-    it('explains partner review without a time promise and offers a working add-money route as primary CTA', () => {
+    it('explains partner review without a time promise and keeps Got it primary per design.md (no add-money primary)', () => {
         const reviewRow: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'under_review' }
-        const { drawer, onOtherWays } = renderDrawer(
-            model([reviewRow], { otherWays: true, underReview: true }),
-            'crypto'
-        )
+        const { drawer } = renderDrawer(model([reviewRow]), 'crypto')
         expect(drawer).toHaveTextContent(
             `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`
         )
-        const cta = screen.getByTestId('verification-working-route-cta')
-        expect(cta).toHaveTextContent('Add money with crypto')
-        fireEvent.click(cta)
-        expect(onOtherWays).toHaveBeenCalledTimes(1)
+        expect(screen.queryByTestId('verification-working-route-cta')).toBeNull()
+        expect(screen.queryByText(messages.verification.drawers.otherWays)).toBeNull()
+        expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
     })
 
     it('offers the enabled local rail (ARS) when all bank rows are refused', () => {
         const refused: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved', link: 'support' }
-        const { onOtherWays } = renderDrawer(model([refused], { otherWays: true }), 'ars')
+        const { onOpenWorkingRoute } = renderDrawer(model([refused], { otherWays: true }), 'ars')
         const cta = screen.getByTestId('verification-working-route-cta')
         expect(cta).toHaveTextContent('Add money with ARS')
         fireEvent.click(cta)
-        expect(onOtherWays).toHaveBeenCalledTimes(1)
+        expect(onOpenWorkingRoute).toHaveBeenCalledTimes(1)
     })
 
-    it('shows the one-line action summary on an action_needed row and keeps Continue for pre-iframe terms', () => {
-        const tosRow: AccountRow = {
+    it('keeps the standing "Other ways to add money" link when another bank account works', () => {
+        const working: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'details' }
+        const refused: AccountRow = { corridor: 'SEPA_EU', currency: 'EUR', word: 'not_approved', link: 'support' }
+        const { onOtherWays } = renderDrawer(model([working, refused], { otherWays: true }), 'crypto')
+        expect(screen.queryByTestId('verification-working-route-cta')).toBeNull()
+        const link = screen.getByRole('button', { name: messages.verification.drawers.otherWays })
+        fireEvent.click(link)
+        expect(onOtherWays).toHaveBeenCalledTimes(1)
+        expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
+    })
+
+    it('keeps bank rows single-line with no second summary repeating or contradicting the step link', () => {
+        const addressRow: AccountRow = {
+            corridor: 'ACH_US',
+            currency: 'USD',
+            word: 'action_needed',
+            link: 'step',
+            addressStep: true,
+        }
+        const postalRow: AccountRow = {
             corridor: 'SEPA_EU',
             currency: 'EUR',
             word: 'action_needed',
             link: 'step',
-            actionSummary: 'acceptTerms',
+            postalStep: true,
         }
-        const { drawer, onLink } = renderDrawer(model([tosRow]))
-        expect(drawer).toHaveTextContent('Review provider terms')
-        const link = screen.getByTestId('verification-account-link-EUR')
-        expect(link).toHaveTextContent(messages.verification.drawers.stepCta)
-        fireEvent.click(link)
-        expect(onLink).toHaveBeenCalledWith('step', tosRow)
+        const { drawer, onLink } = renderDrawer(model([addressRow, postalRow]))
+        expect(screen.getAllByText(messages.kyc.supplement.proofOfAddressCta)).toHaveLength(1)
+        expect(screen.getAllByText(messages.depositAccounts.postalCorrection.title)).toHaveLength(1)
+        expect(drawer).not.toHaveTextContent('Confirm postal code')
+        fireEvent.click(screen.getByTestId('verification-account-link-EUR'))
+        expect(onLink).toHaveBeenCalledWith('step', postalRow)
     })
 })

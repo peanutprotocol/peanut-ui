@@ -58,6 +58,7 @@ import { QrPaymentsDrawer } from './QrPaymentsDrawer'
 
 const CLAIM_HREF = (corridor: string) => `/add-money?method=bank&step=claim&corridor=${corridor}`
 const DETAILS_HREF = (corridor: string) => `/add-money?method=bank&step=details&corridor=${corridor}`
+const ADD_MONEY_HREF = '/add-money'
 const CRYPTO_DEPOSIT_HREF = '/add-money/crypto'
 
 const isAccountCurrency = (subject: DrawerSubject | null): subject is AccountCurrency =>
@@ -88,7 +89,7 @@ function VerificationDrawers() {
     const tRoot = useTranslations()
     const router = useRouter()
     const { openSupportWithMessage } = useModalsContext()
-    const { capabilities } = useCapabilities()
+    const { capabilities, isLoading: capabilitiesLoading } = useCapabilities()
     const { disabledMantecaCurrencies } = useKillSwitches()
     const { identity, isTerminalFailure } = useIdentityVerification()
     const refusal = useIdentityRefusal()
@@ -263,13 +264,15 @@ function VerificationDrawers() {
                             onAnswer={() => go(informationRequestHref(request.id))}
                         />
                     )
-                const route = workingAddMoneyRoute({
-                    report,
-                    routes: capabilities.routes,
-                    residenceIso2s,
-                    excludeCurrency: subject,
-                    disabledMantecaCurrencies,
-                })
+                const route = capabilitiesLoading
+                    ? null
+                    : workingAddMoneyRoute({
+                          report,
+                          routes: capabilities.routes,
+                          residenceIso2s,
+                          excludeCurrency: subject,
+                          disabledMantecaCurrencies,
+                      })
                 return (
                     <AccountDrawer
                         open
@@ -282,9 +285,9 @@ function VerificationDrawers() {
                         actionSummary={actionSummaryKey(entry, capabilities.nextActions)}
                         reasonCode={entry.reason}
                         since={entry.since}
-                        workingRoute={route.kind}
+                        workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onStep={() => step(subject)}
-                        onOtherWays={() => go(route.href)}
+                        onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() =>
                             support(
                                 `${subject} account ${word === 'closed' ? 'closed' : word === 'not_approved' ? 'not approved' : 'waiting for over a week'}`
@@ -297,12 +300,14 @@ function VerificationDrawers() {
                 const model = accountsModel
                 if (!model) return deposit.isLoading ? loadingDrawer(tRoot('depositAccounts.list.heldTitle')) : null
                 if (lockedOut(model.word)) return afterIdCheck('accounts')
-                const route = workingAddMoneyRoute({
-                    report,
-                    routes: capabilities.routes,
-                    residenceIso2s,
-                    disabledMantecaCurrencies,
-                })
+                const route = capabilitiesLoading
+                    ? null
+                    : workingAddMoneyRoute({
+                          report,
+                          routes: capabilities.routes,
+                          residenceIso2s,
+                          disabledMantecaCurrencies,
+                      })
                 const pixRoute = capabilities.routes?.find(
                     (route) => route.operation === 'withdraw' && route.method === 'PIX_BR'
                 )
@@ -341,8 +346,8 @@ function VerificationDrawers() {
                             } else
                                 support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}
-                        workingRoute={route.kind}
-                        onOtherWays={() => go(route.href)}
+                        workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
+                        onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
                         mantecaHelp={{
                             // the Manteca entity whose rail hit its monthly limit: ARS or BRL

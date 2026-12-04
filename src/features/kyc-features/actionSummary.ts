@@ -35,7 +35,6 @@ export const ACTION_SUMMARY_KEYS = [
     'verifyAgain',
     'providerCheck',
     'finishVerification',
-    'oneMoreStep',
 ] as const
 
 export type ActionSummaryKey = (typeof ACTION_SUMMARY_KEYS)[number]
@@ -107,7 +106,7 @@ export function actionSummaryKey(
         return 'providerCheck'
     }
     if (hasReason(LOCAL_VERIFY_REASONS)) return 'finishVerification'
-    return 'oneMoreStep'
+    return null
 }
 
 const BANK_CURRENCIES: readonly string[] = [...MAIN_BANK_CURRENCIES, ...OTHER_BANK_CURRENCIES]

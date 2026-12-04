@@ -45,7 +45,11 @@ export function PixSetup({
     // The first use opens the provider's account for Pix; the route turns ready once it is open.
     if (state === 'activate') {
         return (
-            <KycFeatureActivationGate feature="local" scope={{ channel: 'bank', country: 'BR' }}>
+            <KycFeatureActivationGate
+                feature="local"
+                operation={route?.operation}
+                scope={{ channel: 'bank', country: 'BR' }}
+            >
                 <Loading variant="mascot" />
             </KycFeatureActivationGate>
         )

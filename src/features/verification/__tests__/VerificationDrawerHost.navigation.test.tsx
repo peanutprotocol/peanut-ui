@@ -127,7 +127,6 @@ describe('the Accounts drawer', () => {
             arsPay: null,
             pixSend: null,
             otherWays: false,
-            underReview: false,
             hasWorkingBank: true,
             lateWait: false,
         }
@@ -148,17 +147,16 @@ describe('the Accounts drawer', () => {
         expect(screen.getByTestId('verification-drawer-loading')).toBeInTheDocument()
     })
 
-    it('routes from an in-review Accounts drawer straight to a working add-money route (crypto)', async () => {
+    it('routes from a refused Accounts drawer straight to a working add-money route (crypto)', async () => {
         mockDrawer = 'accounts'
         mockAccountsModel = {
-            word: 'under_review',
-            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'under_review' }],
+            word: 'not_approved',
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'not_approved', link: 'support' }],
             holders: { user: ['USD'], provider: [] },
             transfers: [],
             arsPay: null,
             pixSend: null,
             otherWays: true,
-            underReview: true,
             hasWorkingBank: false,
             lateWait: false,
         }
@@ -169,5 +167,23 @@ describe('the Accounts drawer', () => {
 
         await act(async () => resolveClose())
         expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+
+    it('keeps Got it on an under_review Accounts drawer with no add-money primary', () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'under_review',
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'under_review' }],
+            holders: { user: ['USD'], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: false,
+            hasWorkingBank: false,
+            lateWait: false,
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.queryByTestId('verification-working-route-cta')).toBeNull()
+        expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
     })
 })

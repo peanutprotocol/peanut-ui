@@ -158,12 +158,12 @@ describe('actionSummaryKey', () => {
             'finishVerification',
         ],
         [
-            'unknown action_required fallback',
+            'unknown action_required shows no summary line',
             { state: 'action_required', reason: 'future_api_reason' },
             [],
-            'oneMoreStep',
+            null,
         ],
-    ] as [string, FeatureReportEntry, NextAction[], string][])(
+    ] as [string, FeatureReportEntry, NextAction[], string | null][])(
         'maps %s to %s',
         (_label, entry, nextActions, expected) => {
             expect(actionSummaryKey(entry, nextActions)).toBe(expected)

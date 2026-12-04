@@ -541,18 +541,16 @@ describe('working route on in-review and refused corridor gates (Release 172)', 
         expect(props.onContactSupport).toHaveBeenCalledWith(CORRIDOR, 'review')
     })
 
-    it('leads with the enabled local rail on pending-review and keeps Got it tertiary', async () => {
+    it('keeps Back to Add money primary on pending-review (Under review action: none per design.md)', async () => {
         const onOpenWorking = jest.fn()
         const props = {
             ...flowProps({ blockedBy: 'endorsement-pending' }),
             workingRouteFor: () => ({ kind: 'ars' as const, onOpen: onOpenWorking }),
         }
         const { onUrlUpdate } = renderFlow(props)
-        const primary = screen.getByTestId('corridor-gate-working-route')
-        expect(primary).toHaveTextContent('Add money with ARS')
-        fireEvent.click(primary)
-        expect(onOpenWorking).toHaveBeenCalledTimes(1)
+        expect(screen.queryByTestId('corridor-gate-working-route')).toBeNull()
         tapGateButton(screen.getByTestId('corridor-gate-pending-review'))
         await expectBackOnList(onUrlUpdate)
+        expect(onOpenWorking).not.toHaveBeenCalled()
     })
 })

@@ -189,7 +189,6 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             link: 'step',
             addressStep: false,
             postalStep: true,
-            actionSummary: 'correctPostalCode',
         })
         expect(
             rest(m)
@@ -212,11 +211,10 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             word: 'action_needed',
             link: 'step',
             addressStep: true,
-            actionSummary: 'addHomeAddress',
         })
     })
 
-    it('a wait: Under review only with inReview, Getting ready without it, and offers otherWays during review', () => {
+    it('a wait: Under review only with inReview, Getting ready without it, and keeps otherWays off during review', () => {
         const m = model({
             report: report({
                 USD: e('setting_up', { inReview: true }),
@@ -226,8 +224,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             }),
         })
         expect(main(m).map((row) => row.word)).toEqual(['under_review', 'getting_ready'])
-        expect(m.underReview).toBe(true)
-        expect(m.otherWays).toBe(true)
+        expect(m.otherWays).toBe(false)
         expect(m.hasWorkingBank).toBe(false)
     })
 
@@ -287,7 +284,6 @@ describe('accountsDrawerModel (spec 5.1)', () => {
                 word: 'action_needed',
                 link: 'step',
                 addressStep: false,
-                actionSummary: 'oneMoreStep',
             },
         ])
     })

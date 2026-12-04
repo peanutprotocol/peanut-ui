@@ -160,8 +160,8 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
 })
 
 describe('working route and accept-terms CTA (Release 172)', () => {
-    it('leads with a working route on an in-review account and keeps late support tertiary', () => {
-        const onOtherWays = jest.fn()
+    it('keeps Got it primary on an under_review account per design.md (action: none) with late support link', () => {
+        const onOpenWorking = jest.fn()
         const onContactSupport = jest.fn()
         renderWithIntl(
             <AccountDrawer
@@ -172,23 +172,44 @@ describe('working route and accept-terms CTA (Release 172)', () => {
                 providerId="bridge"
                 addressStep={false}
                 since={new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString()}
-                workingRoute="crypto"
+                workingRoute={{ kind: 'crypto', onOpen: onOpenWorking }}
                 onStep={jest.fn()}
-                onOtherWays={onOtherWays}
+                onOtherWays={jest.fn()}
                 onContactSupport={onContactSupport}
             />
         )
-        const primary = screen.getByTestId('account-drawer-working-route')
-        expect(primary).toHaveTextContent('Add money with crypto')
-        fireEvent.click(primary)
-        expect(onOtherWays).toHaveBeenCalledTimes(1)
+        expect(screen.queryByTestId('account-drawer-working-route')).toBeNull()
+        expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
         const support = screen.getByRole('button', { name: messages.verification.late.messageUs })
         fireEvent.click(support)
+        expect(onContactSupport).toHaveBeenCalledTimes(1)
+        expect(onOpenWorking).not.toHaveBeenCalled()
+    })
+
+    it('keeps a closed account on Contact support alone with no add-money link', () => {
+        const onContactSupport = jest.fn()
+        renderWithIntl(
+            <AccountDrawer
+                open
+                onClose={jest.fn()}
+                title="USD account"
+                word="closed"
+                providerId="bridge"
+                addressStep={false}
+                workingRoute={{ kind: 'crypto', onOpen: jest.fn() }}
+                onStep={jest.fn()}
+                onOtherWays={jest.fn()}
+                onContactSupport={onContactSupport}
+            />
+        )
+        expect(screen.queryByText(/Add money with/i)).toBeNull()
+        expect(screen.queryByText(messages.verification.drawers.otherWays)).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: messages.common.contactSupport }))
         expect(onContactSupport).toHaveBeenCalledTimes(1)
     })
 
     it('leads with a working route on a refused account and keeps Contact support tertiary', () => {
-        const onOtherWays = jest.fn()
+        const onOpenWorking = jest.fn()
         const onContactSupport = jest.fn()
         renderWithIntl(
             <AccountDrawer
@@ -198,14 +219,14 @@ describe('working route and accept-terms CTA (Release 172)', () => {
                 word="not_approved"
                 providerId="bridge"
                 addressStep={false}
-                workingRoute="pix"
+                workingRoute={{ kind: 'pix', onOpen: onOpenWorking }}
                 onStep={jest.fn()}
-                onOtherWays={onOtherWays}
+                onOtherWays={jest.fn()}
                 onContactSupport={onContactSupport}
             />
         )
         fireEvent.click(screen.getByTestId('account-drawer-working-route'))
-        expect(onOtherWays).toHaveBeenCalledTimes(1)
+        expect(onOpenWorking).toHaveBeenCalledTimes(1)
         expect(screen.getByTestId('account-drawer-working-route')).toHaveTextContent('Add money with Pix')
         fireEvent.click(screen.getByRole('button', { name: messages.common.contactSupport }))
         expect(onContactSupport).toHaveBeenCalledTimes(1)

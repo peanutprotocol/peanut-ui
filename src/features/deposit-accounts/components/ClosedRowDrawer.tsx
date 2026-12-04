@@ -110,19 +110,16 @@ export function ClosedRowDrawer({
                     link: onPayQr ? { label: t('details.qrPayCta'), act: onPayQr } : undefined,
                 }
             }
-            case 'not-offered': {
-                const support = {
-                    label: tCommon('contactSupport'),
-                    // English on purpose: it is for the support agent, not the user
-                    act: () => openSupportWithMessage(`Account not offered: ${row.corridor}`),
-                }
+            case 'not-offered':
                 return {
                     title: t('list.badgeNotOffered'),
                     body: t('list.notOfferedBody', { currency: DEPOSIT_RAILS[row.corridor].currency }),
-                    cta: routeCta ?? support,
-                    link: routeCta ? support : undefined,
+                    cta: {
+                        label: tCommon('contactSupport'),
+                        // English on purpose: it is for the support agent, not the user
+                        act: () => openSupportWithMessage(`Account not offered: ${row.corridor}`),
+                    },
                 }
-            }
             // names card issuing only where the residence closes the card too:
             // a banking-only residence keeps its card (the Accounts note, ui#3506)
             case 'restricted-country':

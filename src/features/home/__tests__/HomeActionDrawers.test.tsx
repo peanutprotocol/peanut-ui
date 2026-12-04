@@ -1,10 +1,28 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
+import type { ReactNode } from 'react'
+import { USER } from '@/constants/query.consts'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
 import type { AddMoneyPickerMethod, AddMoneyRowStates } from '@/features/add-money/addMoneyMethods'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import { isCapacitor } from '@/utils/capacitor'
 import { HomeActionDrawers } from '../components/HomeActionDrawers'
 import { resetBottomNavVisibilityForTests, useBottomNavHidden } from '@/utils/bottom-nav-visibility'
+
+let lastTosProps: { visible: boolean; onAccepted?: () => void; onComplete: () => void; actionKey?: string } | null =
+    null
+jest.mock('@/components/Kyc/BridgeTosStep', () => ({
+    BridgeTosStep: (props: {
+        visible: boolean
+        onAccepted?: () => void
+        onComplete: () => void
+        actionKey?: string
+    }) => {
+        lastTosProps = props
+        return props.visible ? <div data-testid="bridge-tos-step" /> : null
+    },
+}))
 
 const NavProbe = () => <span data-testid="nav-hidden">{String(useBottomNavHidden())}</span>
 
@@ -75,7 +93,21 @@ beforeAll(() => {
             }) as MediaQueryList)
 })
 
+let queryClient: QueryClient
+const makeWrapper = (options: Parameters<typeof withNuqsTestingAdapter>[0]) => {
+    const NuqsWrapper = withNuqsTestingAdapter(options)
+    return function Wrapper({ children }: { children: ReactNode }) {
+        return (
+            <QueryClientProvider client={queryClient}>
+                <NuqsWrapper>{children}</NuqsWrapper>
+            </QueryClientProvider>
+        )
+    }
+}
+
 beforeEach(() => {
+    queryClient = new QueryClient()
+    lastTosProps = null
     jest.clearAllMocks()
     resetBottomNavVisibilityForTests()
     depositAccountsEnabled = true
@@ -89,7 +121,7 @@ const returning: { entry: 'drawer' | 'picker' } = { entry: 'drawer' }
 const firstTime: { entry: 'drawer' | 'picker' } = { entry: 'picker' }
 const renderWithUrl = (search: string, onUrlUpdate?: (e: UrlUpdateEvent) => void, addMoney = returning) =>
     render(<HomeActionDrawers addMoney={{ ...addMoney, isLoading: false }} />, {
-        wrapper: withNuqsTestingAdapter({ searchParams: search, onUrlUpdate }),
+        wrapper: makeWrapper({ searchParams: search, onUrlUpdate }),
     })
 
 describe('HomeActionDrawers', () => {
@@ -138,7 +170,7 @@ describe('HomeActionDrawers', () => {
         mockRows = { ...mockRows, bank: { kind: 'status', word: 'under_review' } }
         // with memory, as the app's URL: the drawer change and the Accounts drawer write one after the other
         render(<HomeActionDrawers addMoney={{ ...returning, isLoading: false }} />, {
-            wrapper: withNuqsTestingAdapter({
+            wrapper: makeWrapper({
                 searchParams: '?drawer=add',
                 hasMemory: true,
                 onUrlUpdate: (event) => urlUpdates.push(event),
@@ -258,7 +290,7 @@ describe('HomeActionDrawers', () => {
 
     it('does not redirect or show stale rows while an old Add link checks readiness', () => {
         render(<HomeActionDrawers addMoney={{ ...firstTime, isLoading: true }} />, {
-            wrapper: withNuqsTestingAdapter({ searchParams: '?drawer=add' }),
+            wrapper: makeWrapper({ searchParams: '?drawer=add' }),
         })
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
         expect(mockReplace).not.toHaveBeenCalled()
@@ -335,7 +367,7 @@ describe('HomeActionDrawers', () => {
                 <NavProbe />
                 <HomeActionDrawers addMoney={{ ...returning, isLoading: false }} />
             </>,
-            { wrapper: withNuqsTestingAdapter({ searchParams: '?drawer=send' }) }
+            { wrapper: makeWrapper({ searchParams: '?drawer=send' }) }
         )
 
         expect(screen.getByTestId('nav-hidden')).toHaveTextContent('true')
@@ -351,8 +383,29 @@ describe('HomeActionDrawers', () => {
                 <NavProbe />
                 <HomeActionDrawers addMoney={{ ...returning, isLoading: false }} />
             </>,
-            { wrapper: withNuqsTestingAdapter({ searchParams: '' }) }
+            { wrapper: makeWrapper({ searchParams: '' }) }
         )
         expect(screen.getByTestId('nav-hidden')).toHaveTextContent('false')
+    })
+
+    it('invalidates user and deposit-accounts queries when one-tap Bridge terms are accepted', async () => {
+        const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries')
+        mockRows = {
+            ...mockRows,
+            bank: {
+                kind: 'status',
+                word: 'action_needed',
+                actionSummary: 'acceptTerms',
+                actionCurrency: 'USD',
+                actionKey: 'accept-tos',
+            },
+        }
+        renderWithUrl('?drawer=add')
+        fireEvent.click(screen.getByTestId('home-drawer-add-bank'))
+        await waitFor(() => expect(screen.getByTestId('bridge-tos-step')).toBeInTheDocument())
+        expect(lastTosProps?.actionKey).toBe('accept-tos')
+        lastTosProps?.onAccepted?.()
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [USER] })
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
     })
 })
