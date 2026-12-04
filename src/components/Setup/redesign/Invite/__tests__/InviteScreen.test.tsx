@@ -909,7 +909,7 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
     })
 
     it('shows the offer line only once the inviter is found', async () => {
-        const answer = deferred<typeof FOUND>()
+        const answer = deferred<Record<string, unknown>>()
         mockValidateInviter.mockReturnValue(answer.promise)
         stashInvite('mike', EInviteType.DIRECT)
         renderInvite({ residence: 'AR' })

@@ -35,6 +35,7 @@ let mockQueryResult: {
             fallback?: 'normal_app'
             destination?: 'offramp_migration' | 'normal_app'
         }
+        referralOfferEligible?: boolean
     }
     isLoading: boolean
     isError: boolean
