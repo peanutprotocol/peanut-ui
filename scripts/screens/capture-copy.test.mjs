@@ -25,11 +25,12 @@ test('capture checkpoints follow the merged app locale catalogs', () => {
 
 // p72 opens the fold on the profile Accounts page in every capture locale
 test('the open-an-account fold is clicked by its localized name', () => {
+    // the captures still pass the old English; the fold is now titled "Open an account"
     const expected = {
-        en: 'Open new account',
-        'es-419': 'Abrir cuenta nueva',
-        'es-AR': 'Abrir cuenta nueva',
-        'pt-BR': 'Abrir nova conta',
+        en: 'Open an account',
+        'es-419': 'Abrir una cuenta',
+        'es-AR': 'Abrir una cuenta',
+        'pt-BR': 'Abrir uma conta',
     }
     for (const [locale, label] of Object.entries(expected)) {
         assert.equal(localizedCaptureText(locale, source)('Open new account'), label)

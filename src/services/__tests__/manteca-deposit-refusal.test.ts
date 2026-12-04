@@ -15,7 +15,12 @@ const mockServerFetch = serverFetch as jest.MockedFunction<typeof serverFetch>
 const params = { amount: '10000', isUsdDenominated: false, currency: 'ARS' } as never
 
 const respond = (status: number, body: unknown) =>
-    mockServerFetch.mockResolvedValue({ ok: status < 400, status, json: async () => body } as Response)
+    mockServerFetch.mockResolvedValue({
+        ok: status < 400,
+        status,
+        json: async () => body,
+        text: async () => JSON.stringify(body),
+    } as Response)
 
 beforeEach(() => jest.clearAllMocks())
 
@@ -23,15 +28,12 @@ describe('mantecaApi.deposit refusals', () => {
     it('passes the typed refusal code through with the error', async () => {
         respond(422, { error: 'Unexpected error', message: 'User needs extra doc.', code: 'PROVIDER_REJECTED' })
 
-        await expect(mantecaApi.deposit(params)).resolves.toEqual({
-            error: 'Unexpected error',
-            code: 'PROVIDER_REJECTED',
-        })
+        await expect(mantecaApi.deposit(params)).rejects.toMatchObject({ status: 422, code: 'PROVIDER_REJECTED' })
     })
 
     it('an untyped failure carries no code', async () => {
         respond(500, { error: 'Unexpected error', message: 'boom' })
 
-        await expect(mantecaApi.deposit(params)).resolves.toEqual({ error: 'Unexpected error' })
+        await expect(mantecaApi.deposit(params)).rejects.toMatchObject({ status: 500, code: undefined })
     })
 })

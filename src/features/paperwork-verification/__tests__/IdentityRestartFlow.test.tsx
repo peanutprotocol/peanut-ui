@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import posthog from 'posthog-js'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -122,10 +122,10 @@ const session = {
 }
 
 const mockUrlUpdate = jest.fn<void, [UrlUpdateEvent]>()
-const renderFlow = () =>
+const renderFlow = (onExit = jest.fn()) =>
     renderWithIntl(
         <NuqsTestingAdapter searchParams="?step=id&restart=1" hasMemory onUrlUpdate={mockUrlUpdate}>
-            <IdentityRestartFlow onExit={jest.fn()} />
+            <IdentityRestartFlow onExit={onExit} />
         </NuqsTestingAdapter>
     )
 
@@ -163,6 +163,16 @@ describe('IdentityRestartFlow', () => {
         expect(captured(ANALYTICS_EVENTS.KYC_PV_IDENTITY_CLOSED)).toHaveLength(1)
         expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('token-1')
         expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('tester')
+    })
+
+    // Smoke test 30 Nov (TASK-25133): every ID check screen has the close that leaves the flow.
+    it('the ID screen has the close; Exit in "Exit for now?" leaves the restart', async () => {
+        const onExit = jest.fn()
+        renderFlow(onExit)
+        fireEvent.click(await screen.findByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        expect(onExit).toHaveBeenCalledTimes(1)
+        expect(mockReplacement).not.toHaveBeenCalled()
     })
 
     it('restarts on the picked ID, opens Sumsub, then hands off to ordinary status observation', async () => {

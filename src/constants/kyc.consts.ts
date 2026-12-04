@@ -37,6 +37,14 @@ export const isProviderIdRequestReason = (code: string | null | undefined): code
 export const ADDITIONAL_VERIFICATION_ROUTE = '/profile/accounts/additional'
 
 /**
+ * `purpose` of the `bridge-hosted` action for the selfie Bridge takes in its
+ * hosted flow in place of the proof-of-address upload it asks for
+ * (peanut-api-ts `BRIDGE_HOSTED_SELFIE_PURPOSE`, TASK-25642). No rail and no
+ * feature report entry names it; the upload stays the step.
+ */
+export const BRIDGE_HOSTED_SELFIE_PURPOSE = 'bridge-hosted-selfie'
+
+/**
  * The address step (api TASK-24662): a verified user with no residence
  * approval gives the address where they live, once. The action key, and the
  * `purpose` the API puts on it after Sumsub refused an answer.

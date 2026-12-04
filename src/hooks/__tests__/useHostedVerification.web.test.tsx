@@ -7,6 +7,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
  * so the launch must fall back to this tab rather than throw out of the click.
  */
 import { act, renderHook } from '@testing-library/react'
+import { refreshKycState, startHostedVerification } from '@/app/actions/sumsub'
 import { useHostedVerification } from '../useHostedVerification'
 
 const HOSTED_URL = 'https://bridge.withpersona.com/verify'
@@ -82,5 +83,50 @@ describe('useHostedVerification (web)', () => {
         expect(assign).toHaveBeenCalledWith(HOSTED_URL)
         expect(hook.result.current.isStarting).toBe(false)
         expect(hook.result.current.error).toBeNull()
+    })
+
+    it('falls back to this tab when the browser refuses to navigate the reserved tab (TASK-22169)', async () => {
+        const tab = {
+            opener: {} as unknown,
+            closed: false,
+            close: jest.fn(),
+            location: {
+                set href(_url: string) {
+                    throw new DOMException('Navigation is blocked.', 'SecurityError')
+                },
+            },
+        }
+        jest.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const hook = renderHook(() => useHostedVerification('bridge-hosted'))
+
+        await act(async () => {
+            await hook.result.current.start()
+        })
+
+        expect(tab.close).toHaveBeenCalled()
+        expect(assign).toHaveBeenCalledWith(HOSTED_URL)
+        expect(hook.result.current.error).toBeNull()
+    })
+
+    it('opens no page when Bridge owes nothing, and waits for the result as after a return', async () => {
+        jest.useFakeTimers()
+        const tab = { opener: {} as unknown, closed: false, close: jest.fn(), location: { href: '' } }
+        jest.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+        jest.mocked(startHostedVerification).mockResolvedValueOnce({ nothingOwed: true })
+        const hook = renderHook(() => useHostedVerification('bridge-hosted'))
+
+        await act(async () => {
+            await hook.result.current.start()
+        })
+
+        expect(tab.close).toHaveBeenCalled()
+        expect(tab.location.href).toBe('')
+        expect(assign).not.toHaveBeenCalled()
+        expect(hook.result.current.error).toBeNull()
+        expect(hook.result.current.isSettling).toBe(true)
+        expect(refreshKycState).toHaveBeenCalled()
+        expect(mockFetchUser).toHaveBeenCalled()
+        jest.useRealTimers()
     })
 })

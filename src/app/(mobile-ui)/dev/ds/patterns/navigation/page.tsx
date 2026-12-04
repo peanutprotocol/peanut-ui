@@ -12,6 +12,7 @@ import { SectionDivider } from '../../_components/SectionDivider'
 import { DocPage } from '../../_components/DocPage'
 import { CodeBlock } from '../../_components/CodeBlock'
 import { ProductUsage } from '../../_components/ProductUsage'
+import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 
 export default function NavigationPage() {
     const [flowStep, setFlowStep] = useState(1)
@@ -182,12 +183,12 @@ export default function NavigationPage() {
 
             <ProductUsage>
                 <ProductUsage.Example
-                    title="Limits — standalone page header"
-                    path="src/features/limits/views/LimitsPageView.tsx"
-                    description="Title mode. The page is reachable from more than one place, so back is a callback (router history), not a fixed href."
-                    code={`<NavHeader title={t('title')} onPrev={goBack} />`}
+                    title="Backup — standalone page header"
+                    path="src/app/(mobile-ui)/profile/backup/page.tsx"
+                    description="Title mode. Back is a callback (useSafeBack, with Settings as the fallback), not a fixed href."
+                    code={`<NavHeader title={t('title')} onPrev={onBack} />`}
                 >
-                    <NavHeader title="Limits" onPrev={() => {}} />
+                    <NavHeader title="Backup" onPrev={() => {}} />
                 </ProductUsage.Example>
 
                 <ProductUsage.Example
@@ -200,7 +201,7 @@ export default function NavigationPage() {
   rightElement={
     <Button
       variant="ghost"
-      href="/settings/details"
+      href="${VERIFICATION_HREF}"
       icon="edit"
       aria-label={t('menu.personalDetails')}
       className={NAV_CIRCLE_BUTTON_CLASSES}

@@ -1,5 +1,6 @@
 // Route checkpoints shared by ds-shots and the versioned library.
 import { OPEN_DIALOG, HOME_ADD_DRAWER_CHECKPOINT, type CaptureRecipe } from '../fixtures/types'
+import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 export { HOME_ADD_DRAWER_CHECKPOINT }
 
 export type PageCapture = CaptureRecipe & {
@@ -51,8 +52,8 @@ export const PAGE_CAPTURES: PageCapture[] = [
     { id: 'p06-profile', name: 'Settings', route: '/settings' },
     {
         id: 'p07-profile-edit',
-        name: 'Profile details - email settings',
-        route: '/settings/details',
+        name: 'Verification - email settings',
+        route: VERIFICATION_HREF,
         actions: [{ clickSelector: '[data-testid="profile-email-settings"]' }],
         expectSelector: '[data-testid="profile-email-settings"][aria-expanded="true"]',
     },
@@ -66,13 +67,17 @@ export const PAGE_CAPTURES: PageCapture[] = [
     },
 
     // ids kept from before the 2026-09-25 split, so the screen library keeps each history
-    { id: 'p11-identity-verification', name: 'Accounts', route: '/profile/accounts' },
+    {
+        id: 'p11-identity-verification',
+        name: 'Verification — Accounts drawer',
+        route: VERIFICATION_ACCOUNTS_HREF,
+        expectSelector: OPEN_DIALOG,
+    },
     {
         id: 'p12-identity-additional',
         name: 'Accounts — additional verification',
         route: '/profile/accounts/additional',
     },
-    { id: 'p13-limits', name: 'Limits', route: '/limits' },
 
     { id: 'p14-withdraw', name: 'Withdraw', route: '/withdraw' },
     { id: 'p15-withdraw-crypto', name: 'Withdraw — crypto', route: '/withdraw/crypto?amount=50' },
@@ -151,9 +156,9 @@ export const PAGE_CAPTURES: PageCapture[] = [
     {
         id: 'p38-kyc-action-required',
         defaultScreen: false,
-        name: 'Accounts — verification action required',
-        route: '/profile/accounts',
-        fixture: 'kyc-action-required',
+        name: 'Verification — proof of address needed',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-address-needed',
     },
     {
         id: 'p39-language',
@@ -239,23 +244,7 @@ PAGE_CAPTURES.push(
         route: '/add-money/argentina/manteca',
         fixture: 'add-money',
     },
-    { id: 'p70-payments', name: 'Payments', route: '/profile/payments', fixture: 'profile-payments' },
-    {
-        id: 'p71-accounts-held',
-        defaultScreen: false,
-        name: 'Accounts — one held, the rest folded',
-        route: '/profile/accounts',
-        fixture: 'profile-accounts',
-    },
-    {
-        id: 'p72-accounts-held-open',
-        defaultScreen: false,
-        name: 'Accounts — open a new account, unfolded',
-        route: '/profile/accounts',
-        fixture: 'profile-accounts',
-        actions: [{ clickSelector: '[data-testid="open-accounts-toggle"]' }],
-        expectSelector: '[data-testid="open-accounts-toggle"][aria-expanded="true"]',
-    },
+    { id: 'p70-payments', name: 'Verification', route: VERIFICATION_HREF, fixture: 'verification-all-working' },
     {
         id: 'p73-token-selector-drawer',
         defaultScreen: false,
@@ -349,6 +338,119 @@ PAGE_CAPTURES.push(
         fixture: 'pix-manteca-withdraw-review',
         actions: [{ clickSelector: '[data-testid="provider-help"]' }],
         expectSelector: '[role="dialog"][data-state="open"]',
+    },
+    // TASK-25133: the Verification screen in each case of the mock (projects/kyc-status-transparency in mono)
+    {
+        id: 'p88-verification-all-working',
+        defaultScreen: false,
+        name: 'Verification — mock case all-working',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-all-working',
+    },
+    {
+        id: 'p89-verification-new-user',
+        defaultScreen: false,
+        name: 'Verification — mock case new-user',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-new-user',
+    },
+    {
+        id: 'p90-verification-declared-qr',
+        defaultScreen: false,
+        name: 'Verification — mock case declared-qr',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-declared-qr',
+    },
+    {
+        id: 'p91-verification-declared-local',
+        defaultScreen: false,
+        name: 'Verification — mock case declared-local',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-declared-local',
+    },
+    {
+        id: 'p92-verification-later-account',
+        defaultScreen: false,
+        name: 'Verification — mock case later-account',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-later-account',
+    },
+    {
+        id: 'p93-verification-nothing-set-up',
+        defaultScreen: false,
+        name: 'Verification — mock case nothing-set-up',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-nothing-set-up',
+    },
+    {
+        id: 'p94-verification-waiting',
+        defaultScreen: false,
+        name: 'Verification — mock case waiting',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-waiting',
+    },
+    {
+        id: 'p95-verification-not-approved',
+        defaultScreen: false,
+        name: 'Verification — mock case not-approved',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-not-approved',
+    },
+    {
+        id: 'p96-verification-document-task',
+        defaultScreen: false,
+        name: 'Verification — mock case document-task',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-document-task',
+    },
+    {
+        id: 'p97-verification-euros-held',
+        defaultScreen: false,
+        name: 'Verification — mock case euros-held',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-euros-held',
+    },
+    {
+        id: 'p98-verification-address-needed',
+        defaultScreen: false,
+        name: 'Verification — mock case address-needed',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-address-needed',
+    },
+    {
+        id: 'p99-verification-card-approved',
+        defaultScreen: false,
+        name: 'Verification — mock case card-approved',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-card-approved',
+    },
+    {
+        id: 'p100-verification-brazil-pix',
+        defaultScreen: false,
+        name: 'Verification — mock case brazil-pix',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-brazil-pix',
+    },
+    {
+        id: 'p101-verification-documents-started',
+        defaultScreen: false,
+        name: 'Verification — mock case documents-started',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-documents-started',
+    },
+    {
+        id: 'p102-verification-documents-in-review',
+        defaultScreen: false,
+        name: 'Verification — mock case documents-in-review',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-documents-in-review',
+    },
+    {
+        id: 'p103-verification-documents-refused',
+        defaultScreen: false,
+        name: 'Verification — mock case documents-refused',
+        route: VERIFICATION_HREF,
+        fixture: 'verification-documents-refused',
     },
     // the list of every currency's buy and sell rate, which replaced the exchange rate page's
     // currency dropdown (TASK-25349)

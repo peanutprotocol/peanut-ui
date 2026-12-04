@@ -309,10 +309,13 @@ describe('ReceiptDetailsCard — the Pix key a payout paid', () => {
         }) as unknown as TransactionDetails
 
     it.each([
-        ['a CPF', '11144477735', '111.444.777-35'],
+        // the middle six digits only (D2, TASK-25651)
+        ['a CPF', '11144477735', '***.444.777-**'],
         ['a phone', '+5511987654321', '11 98765-4321'],
         ['a CNPJ', '12345678000195', '12.345.678/0001-95'],
         ['an email', 'ana.souza@example.com', 'ana.souza@example.com'],
+        // whole: a receipt used to cut it at 32 characters
+        ['a random', '123e4567-e89b-12d3-a456-426614174000', '123e4567-e89b-12d3-a456-426614174000'],
     ])('labels %s key "Pix key" and prints it as %s', (_kind, key, shown) => {
         renderWithIntl(<Card transaction={pixPayout(key)} />)
         expect(screen.getByText('Pix key')).toBeInTheDocument()
@@ -320,10 +323,11 @@ describe('ReceiptDetailsCard — the Pix key a payout paid', () => {
         expect(screen.queryByText('Account number')).not.toBeInTheDocument()
     })
 
-    // review finding 8: a payout to another person's key reads as a send and keeps its Transfer ID
-    it("keeps the Transfer ID on a payout to another person's key", () => {
-        renderWithIntl(<Card transaction={{ ...pixPayout('+5511987654321'), direction: 'send' }} />)
-        expect(screen.getByText('Transfer ID')).toBeInTheDocument()
+    // no receipt prints a Transfer ID (Aleks, 2026-12-03): a withdrawal or a send to another person's key
+    it.each(['bank_withdraw', 'send'] as const)('prints no Transfer ID on a %s payout', (direction) => {
+        renderWithIntl(<Card transaction={{ ...pixPayout('+5511987654321'), direction }} />)
+        expect(screen.queryByText('Transfer ID')).not.toBeInTheDocument()
+        expect(screen.queryByText(/WD-1/i)).not.toBeInTheDocument()
     })
 
     it.each([
@@ -335,5 +339,71 @@ describe('ReceiptDetailsCard — the Pix key a payout paid', () => {
         const row = screen.getByText(shown).parentElement!
         fireEvent.click(row.querySelector('button')!)
         await waitFor(() => expect(mockCopy).toHaveBeenCalledWith(key))
+    })
+
+    it("copies the owner's raw CPF key, though it prints masked", async () => {
+        renderWithIntl(<Card transaction={pixPayout('11144477735', 'BANK_PIX')} />)
+        fireEvent.click(screen.getByText('***.444.777-**').parentElement!.querySelector('button')!)
+        await waitFor(() => expect(mockCopy).toHaveBeenCalledWith('11144477735'))
+    })
+
+    // the receipt card cuts a copyable value to one line; a key the payer must read stays whole
+    it('prints a copyable random key whole', () => {
+        const key = '123e4567-e89b-12d3-a456-426614174000'
+        renderWithIntl(<Card transaction={pixPayout(key, 'BANK_PIX')} />)
+        expect(screen.getByText(key).closest('.ds-data-row-copyable-value')).toBeNull()
+        expect(screen.getByText(key).parentElement!.querySelector('button')).not.toBeNull()
+    })
+
+    it('copies no key on a shared receipt', () => {
+        renderWithIntl(<Card transaction={pixPayout('+5511987654321', 'BANK_PIX')} isPublic />)
+        expect(screen.getByText('11 98765-4321').parentElement!.querySelector('button')).toBeNull()
+    })
+})
+
+// TASK-25651: the parties and the trace of an Avenia Pix payout, from pixPayoutRows
+describe('ReceiptDetailsCard — Pix payout rows', () => {
+    const E2E = 'E18236120202611061000Fx0Peanut01'
+    const send = {
+        id: 'wd-2',
+        direction: 'send',
+        userName: 'Bruno Lima',
+        fullName: '',
+        initials: 'BL',
+        amount: 18.87,
+        tokenSymbol: 'USDC',
+        status: 'completed',
+        date: '2026-11-06T10:03:00Z',
+        createdAt: '2026-11-06T10:00:00Z',
+        completedAt: '2026-11-06T10:03:00Z',
+        currency: { code: 'BRL', amount: '100.00' },
+        bankAccountDetails: { identifier: '***.444.777-**', type: 'BANK_PIX' },
+        extraDataForDrawer: {
+            originalType: 'TRANSACTION_INTENT',
+            originalUserRole: EHistoryUserRole.SENDER,
+            kind: 'OFFRAMP',
+            provider: 'AVENIA',
+            isPix: true,
+            senderName: 'Demo User',
+            pixPayout: {
+                pixKey: '***.444.777-**',
+                holderName: 'BRUNO LIMA',
+                bankName: 'Nubank',
+                ownAccount: false,
+                endToEndId: E2E,
+            },
+        },
+    } as unknown as TransactionDetails
+
+    it('prints From, To, the key, Bank and the Pix transaction ID, and one date', () => {
+        renderWithIntl(<Card transaction={send} isPublic />)
+        expect(screen.getByText('From').parentElement!.parentElement).toHaveTextContent('Demo User')
+        expect(screen.getByText('To').parentElement!.parentElement).toHaveTextContent('Bruno Lima')
+        expect(screen.getByText('***.444.777-**')).toBeInTheDocument()
+        expect(screen.getByText('Nubank')).toBeInTheDocument()
+        expect(screen.getByText('Pix transaction ID')).toBeInTheDocument()
+        expect(screen.getByText(E2E).closest('.ds-data-row-copyable-value')).toBeNull()
+        expect(screen.getByText('Completed')).toBeInTheDocument()
+        expect(screen.queryByText('Created')).not.toBeInTheDocument()
     })
 })

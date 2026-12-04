@@ -13,6 +13,7 @@ import { type FlowErrorState } from '@/interfaces/interfaces'
 import { type FC } from 'react'
 import { useTranslations } from 'next-intl'
 import { useAmountErrorScroll } from '../useAmountErrorScroll'
+import { WithdrawShortfallActions, type WithdrawShortfall } from '../components/WithdrawShortfallActions'
 
 interface WithdrawAmountViewProps {
     pageTitle: string
@@ -47,6 +48,10 @@ interface WithdrawAmountViewProps {
         /** The field's currency toggle: 'USD' when the user types the USD amount instead. */
         onDenominationChange: (symbol: string) => void
     }
+    /** The amount is above the balance: "Add $X" and "Withdraw $<balance>" replace Continue (TASK-25467). */
+    shortfall?: WithdrawShortfall
+    /** A new value fills the balance into the field, as a tap on the balance row does. */
+    fillBalanceRequest?: number
 }
 
 /** Amount step of the withdraw flow — dumb view, state lives in the flow hook + URL. */
@@ -66,6 +71,8 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
     isCryptoWithdraw,
     limitsValidation,
     bankAmount,
+    shortfall,
+    fillBalanceRequest,
 }) => {
     const tCommon = useTranslations('common')
 
@@ -76,7 +83,8 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
             ? getLimitsWarningCardProps({ validation: limitsValidation, flowType: 'offramp', currency: 'USD' })
             : null
     const amountError = shouldShowAmountError({
-        showError: error.showError && !!error.errorMessage,
+        // a bank transfer on its way replaces the low-balance error with its note
+        showError: error.showError && !!error.errorMessage && !shortfall?.bankSent,
         showsLimitsCard: !isCryptoWithdraw,
         limitsBlocking: limitsValidation?.isBlocking ?? false,
     })
@@ -106,6 +114,7 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                             // floor the USD to cents first so the fill never quotes above it
                             balanceFillAmount={(Math.floor(balanceFillAmount * 100) / 100) * bankAmount.rate}
                             onBalanceFilled={onBalanceFilled}
+                            fillBalanceRequest={fillBalanceRequest}
                         />
                     ) : (
                         <AmountInput
@@ -119,6 +128,7 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
                             walletBalance={walletBalance}
                             balanceFillAmount={balanceFillAmount}
                             onBalanceFilled={onBalanceFilled}
+                            fillBalanceRequest={fillBalanceRequest}
                             hideCurrencyToggle
                         />
                     )}
@@ -126,17 +136,25 @@ export const WithdrawAmountView: FC<WithdrawAmountViewProps> = ({
 
                 {limitsCardProps && <LimitsWarningCard {...limitsCardProps} />}
 
-                <Button
-                    variant="primary"
-                    shadowSize="4"
-                    data-testid="withdraw-amount-continue"
-                    onClick={onContinue}
-                    disabled={continueDisabled}
-                    loading={isLoading}
-                    className="w-full"
+                <WithdrawShortfallActions
+                    shortfall={shortfall}
+                    // "Withdraw $<balance>" continues as this button would, enabled or not
+                    onContinue={() => {
+                        if (!continueDisabled && !isLoading) onContinue()
+                    }}
                 >
-                    {tCommon('continue')}
-                </Button>
+                    <Button
+                        variant="primary"
+                        shadowSize="4"
+                        data-testid="withdraw-amount-continue"
+                        onClick={onContinue}
+                        disabled={continueDisabled}
+                        loading={isLoading}
+                        className="w-full"
+                    >
+                        {tCommon('continue')}
+                    </Button>
+                </WithdrawShortfallActions>
             </PageStack.Center>
         </PageStack>
     )

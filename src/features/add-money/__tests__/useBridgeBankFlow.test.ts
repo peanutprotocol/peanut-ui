@@ -575,4 +575,26 @@ describe('useBridgeBankFlow', () => {
         renderFlow('?step=showDetails', (e) => events.push(e))
         await waitFor(() => expect(events.at(-1)?.searchParams.get('step')).toBe('inputAmount'))
     })
+
+    describe('handleTokenAmountChange', () => {
+        const amountWrites = (events: UrlUpdateEvent[]) => events.map((e) => e.searchParams.get('amount'))
+
+        it('writes nothing when the field reports the amount the URL already holds', async () => {
+            const events: UrlUpdateEvent[] = []
+            const { result } = renderFlow('?step=inputAmount&amount=100', (e) => events.push(e))
+            await act(async () => result.current.handleTokenAmountChange('100'))
+            expect(events).toEqual([])
+            expect(result.current.rawTokenAmount).toBe('100')
+        })
+
+        it('writes a new amount, and a cleared field removes it, so confirm sends what the field shows', async () => {
+            const events: UrlUpdateEvent[] = []
+            const { result } = renderFlow('?step=inputAmount&amount=100', (e) => events.push(e))
+            await act(async () => result.current.handleTokenAmountChange('26.80'))
+            await waitFor(() => expect(result.current.rawTokenAmount).toBe('26.80'))
+            await act(async () => result.current.handleTokenAmountChange(''))
+            await waitFor(() => expect(result.current.rawTokenAmount).toBe(''))
+            expect(amountWrites(events)).toEqual(['26.80', null])
+        })
+    })
 })

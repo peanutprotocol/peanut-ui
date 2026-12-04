@@ -19,7 +19,7 @@ const reward = (
     amountUsd,
     reason: friendId ? 'REFERRAL_INVITER' : 'BUG_BOUNTY',
     friendId,
-    seasonId: friendId ? 'navidad-2026' : null,
+    seasonId: friendId ? 'season-1' : null,
     ...dates,
 })
 
@@ -128,7 +128,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             inReview: false,
         },
     ],
-    season: { id: 'navidad-2026', name: 'Navidad', endDate: '2027-01-07' },
+    season: { id: 'season-1', name: 'Navidad', endDate: '2027-01-07' },
     legacyEarnedUsd: 23.18,
     offerStopped: false,
 }

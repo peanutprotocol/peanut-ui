@@ -149,5 +149,5 @@ export function useAddMoneyAction({
             />
         ) : null
 
-    return { gapUsd, openAddMoney, bankSent: funded ? undefined : bankSent, drawer }
+    return { gapUsd, openAddMoney, isOpen: open, bankSent: funded ? undefined : bankSent, drawer }
 }

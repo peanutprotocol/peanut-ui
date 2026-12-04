@@ -106,6 +106,14 @@ describe('resolveCardViewState (exhaustive priority & safety invariants)', () =>
         expect(view).toEqual({ kind: 'active' })
     })
 
+    it('never covers an active card with a plan refusal', () => {
+        expect(
+            resolveCardViewState(
+                baseInput({ state: 'active', hasActiveCard: true, planRefusal: 'requirements_uncollectable' })
+            )
+        ).toEqual({ kind: 'active' })
+    })
+
     it('falls back to requires-support when state is active but no active card exists (and celebration is off)', () => {
         expect(resolveCardViewState(baseInput({ state: 'active', hasActiveCard: false }))).toEqual({
             kind: 'requires-support',

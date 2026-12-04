@@ -22,9 +22,6 @@ jest.mock('@/features/payments/shared/components/SendWithPeanutCta', () => ({
 let mockAuth: { user: unknown; isFetchingUser: boolean }
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth }))
 
-jest.mock('@/hooks/wallet/useWallet', () => ({
-    useWallet: () => ({ hasSufficientSpendableBalance: () => false, isSpendableBalanceReady: true }),
-}))
 jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ canDo: () => true }) }))
 jest.mock('@/hooks/useDetermineBankRequestType', () => ({
     BankRequestType: { GuestKycNeeded: 'guest-kyc-needed', PayerKycNeeded: 'payer-kyc-needed' },
@@ -104,6 +101,8 @@ function renderList(props: Partial<React.ComponentProps<typeof RequestPotActionL
                 remainingUsd={100}
                 requestId="req-1"
                 bankPayable
+                balance={{ hasSufficientBalance: false, isInsufficientBalance: false, isBalancePending: false }}
+                addMoney={{ gapUsd: undefined, openAddMoney: jest.fn() }}
                 onPayWithPeanut={jest.fn()}
                 onPayWithExternalWallet={jest.fn()}
                 {...props}

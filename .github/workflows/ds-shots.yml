@@ -189,6 +189,9 @@ jobs:
                   # /dev page the regression specs drive. Locally .env sets
                   # it; CI has no .env, so set it here.
                   NEXT_PUBLIC_BASE_URL: http://127.0.0.1:3080
+                  # No fixture render may reach a real API: an unset URL falls back to production
+                  # (general.consts.ts), where CI once sent synthetic /history/fixture-* reads.
+                  NEXT_PUBLIC_PEANUT_API_URL: https://api.ci-placeholder.invalid
                   # Match the screen-library build: restored Webpack hashes crash WasmHash.
                   SCREEN_CAPTURE_BUILD: '1'
                   # Fonts from the repo, not Google Fonts: see scripts/next-font-google/mock.cjs.

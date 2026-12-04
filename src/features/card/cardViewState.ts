@@ -105,7 +105,8 @@ export function resolveCardViewState(input: CardViewInput): CardViewState {
         return { kind: 'terminal-kyc-error', message: input.terminalKycError }
     }
     if (input.hasPendingQuestions) return { kind: 'pending-questions' }
-    if (input.planRefusal) {
+    // a plan refusal is about issuing a card: it never covers one the user already holds
+    if (input.planRefusal && input.state !== 'active') {
         return {
             kind: 'plan-refusal',
             reasonCode: input.planRefusal,

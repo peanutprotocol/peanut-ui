@@ -1,6 +1,7 @@
 name: Preview deploy
 on:
     pull_request:
+        types: [opened, synchronize, reopened, ready_for_review]
         branches:
             - main
             - dev
@@ -16,7 +17,9 @@ permissions:
 
 jobs:
     # Runs first; every job below waits for it (backdoor-scan.yml).
+    # Skips on a draft PR, and so does the deploy that needs it.
     backdoor-scan:
+        if: github.event_name != 'pull_request' || !github.event.pull_request.draft
         uses: ./.github/workflows/backdoor-scan.yml
         secrets:
             TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}

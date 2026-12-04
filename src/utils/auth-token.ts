@@ -58,6 +58,24 @@ let sessionMode: Promise<SessionMode> | null = null
 // bumped on every clearAuthToken; lets in-flight requests detect that the
 // session was wiped underneath them (see useUserQuery's sliding refresh)
 let clearEpoch = 0
+// bumped on both clearAuthToken and suspendAuthSession; lets in-flight
+// hydration and biometric unlock detect that the session was cleared or
+// re-locked while they were awaiting native bridges
+let sessionGen = 0
+// serializes native storage mutations (Preferences.set/remove and
+// guardedWrite/guardedDelete) so an already-started token write always commits
+// before clearAuthToken() deletes storage, and any write queued after clear
+// sees the bumped clearEpoch and bails out
+let storageWriteChain: Promise<void> = Promise.resolve()
+
+function enqueueNativeStorageOp<T>(op: () => Promise<T>): Promise<T> {
+    const next = storageWriteChain.then(op, op)
+    storageWriteChain = next.then(
+        () => undefined,
+        () => undefined
+    )
+    return next
+}
 
 // While the guarded session is locked, authReady() returns this gate's promise
 // instead of resolving — API callers park here until unlock re-materializes
@@ -124,10 +142,16 @@ export function getSessionMode(): Promise<SessionMode> {
 }
 
 async function hydrateFromPreferences(): Promise<void> {
+    const gen = sessionGen
+    // Wait for any pending storage write/clear to settle before reading Preferences,
+    // so hydration cannot read a token that clearAuthToken() is still draining.
+    await storageWriteChain
+    if (sessionGen !== gen || nativeToken !== null) return
     try {
         const { Preferences } = await getPreferences()
         const { value } = await Preferences.get({ key: JWT_STORAGE_KEY })
-        // a login that raced hydration is fresher than the stored value
+        // a logout, lock, or login that raced hydration supersedes the stored value
+        if (sessionGen !== gen) return
         if (value && nativeToken === null) {
             nativeToken = value
         }
@@ -135,7 +159,7 @@ async function hydrateFromPreferences(): Promise<void> {
         // plugin missing (older binary running OTA'd JS) — those builds still
         // authenticate via the CapacitorHttp cookie jar, so this is benign.
     }
-    if (nativeToken !== null) return
+    if (sessionGen !== gen || nativeToken !== null) return
     // Legacy cookie-auth sessions (created by older binaries before header auth)
     // hold the JWT only in the CapacitorHttp cookie jar, never in Preferences.
     // Mirror it into the in-memory cache so getAuthHeaders() attaches the
@@ -152,6 +176,7 @@ async function hydrateFromPreferences(): Promise<void> {
     try {
         const { CapacitorCookies } = await import('@capacitor/core')
         const cookies = await CapacitorCookies.getCookies({ url: PEANUT_API_URL })
+        if (sessionGen !== gen || nativeToken !== null) return
         const cookieToken = cookies?.[JWT_COOKIE_KEY]
         if (cookieToken) {
             nativeToken = cookieToken
@@ -192,8 +217,17 @@ export function authReady(): Promise<void> {
  *                    to /setup as "session expired".
  */
 export async function unlockGuardedToken(reason: string): Promise<UnlockResult> {
+    const gen = sessionGen
+    const epoch = clearEpoch
+    // Wait for any pending storage write/clear to settle before reading Keychain,
+    // so an unlock cannot read a token that clearAuthToken() is still draining.
+    await storageWriteChain
+    if (sessionGen !== gen) return 'cancelled'
     try {
         const token = await guardedRead(reason)
+        // A clearAuthToken() or suspendAuthSession() fired while the OS biometric
+        // sheet was open: do not resurrect the token or unlock behind it.
+        if (sessionGen !== gen) return 'cancelled'
         nativeToken = token
         setLockState('unlocked')
         releaseReadyGate()
@@ -201,13 +235,18 @@ export async function unlockGuardedToken(reason: string): Promise<UnlockResult> 
         return 'unlocked'
     } catch (error) {
         if (error instanceof GuardedStoreError && error.reason === 'not-found') {
+            if (clearEpoch !== epoch) return 'cancelled'
             let plainToken: string | null = null
             try {
                 const { Preferences } = await getPreferences()
+                if (clearEpoch !== epoch) return 'cancelled'
                 plainToken = (await Preferences.get({ key: JWT_STORAGE_KEY })).value ?? null
+                if (clearEpoch !== epoch) return 'cancelled'
                 await Preferences.remove({ key: GUARDED_MARKER_KEY })
             } catch {}
+            if (clearEpoch !== epoch) return 'cancelled'
             await guardedDelete()
+            if (clearEpoch !== epoch) return 'cancelled'
             sessionMode = null
             if (plainToken) return 'downgraded'
             await clearAuthToken()
@@ -226,6 +265,7 @@ export async function unlockGuardedToken(reason: string): Promise<UnlockResult> 
  */
 export function suspendAuthSession(): void {
     if (!isCapacitor()) return
+    sessionGen++
     nativeToken = null
     hydration = null
     armReadyGate()
@@ -242,17 +282,25 @@ export function suspendAuthSession(): void {
  */
 export async function migratePlainToGuarded(): Promise<void> {
     if (!isCapacitor() || !guardedModeEnabled()) return
+    const epoch = clearEpoch
     const mode = await getSessionMode()
-    if (mode !== 'plain') return
+    if (clearEpoch !== epoch || mode !== 'plain') return
     await authReady()
+    if (clearEpoch !== epoch) return
     const token = nativeToken
     if (!token) return
-    if (!(await isBiometryEnrolled())) return
+    if (!(await isBiometryEnrolled()) || clearEpoch !== epoch) return
     try {
-        await guardedWrite(token)
-        const { Preferences } = await getPreferences()
-        await Preferences.set({ key: GUARDED_MARKER_KEY, value: '1' })
-        sessionMode = Promise.resolve('guarded')
+        await enqueueNativeStorageOp(async () => {
+            if (clearEpoch !== epoch) return
+            await guardedWrite(token)
+            if (clearEpoch !== epoch) return
+            const { Preferences } = await getPreferences()
+            if (clearEpoch !== epoch) return
+            await Preferences.set({ key: GUARDED_MARKER_KEY, value: '1' })
+            if (clearEpoch !== epoch) return
+            sessionMode = Promise.resolve('guarded')
+        })
     } catch {
         // stays plain; retried on the next launch
     }
@@ -283,34 +331,52 @@ export function getAuthToken(): string | null {
     return Cookies.get(JWT_COOKIE_KEY) ?? null
 }
 
-async function persistNativeToken(token: string): Promise<void> {
+async function persistNativeToken(token: string, epoch: number): Promise<void> {
     const mode = await getSessionMode()
+    if (clearEpoch !== epoch) return
     if (mode === 'guarded') {
         // Outside the silent-write window (Android) the write would prompt —
         // skip it; the token stays memory-authoritative and the server
         // re-mints on a later /users/me anyway.
         if (!canWriteSilently()) return
         try {
-            await guardedWrite(token)
+            await enqueueNativeStorageOp(async () => {
+                if (clearEpoch !== epoch) return
+                await guardedWrite(token)
+            })
         } catch {}
         return
     }
     // plain/none: sessions are born guarded whenever that is silently possible
     // (always on iOS; on Android only inside the post-auth window).
     if (guardedModeEnabled() && canWriteSilently() && (await isBiometryEnrolled())) {
+        if (clearEpoch !== epoch) return
         try {
-            await guardedWrite(token)
-            const { Preferences } = await getPreferences()
-            await Preferences.set({ key: GUARDED_MARKER_KEY, value: '1' })
-            sessionMode = Promise.resolve('guarded')
+            let wroteGuarded = false
+            await enqueueNativeStorageOp(async () => {
+                if (clearEpoch !== epoch) return
+                await guardedWrite(token)
+                if (clearEpoch !== epoch) return
+                const { Preferences } = await getPreferences()
+                if (clearEpoch !== epoch) return
+                await Preferences.set({ key: GUARDED_MARKER_KEY, value: '1' })
+                if (clearEpoch !== epoch) return
+                sessionMode = Promise.resolve('guarded')
+                wroteGuarded = true
+            })
             // an existing plain copy is kept until the next unlock round-trip
             // proves the guarded one (finishGuardedMigration)
-            return
+            if (wroteGuarded || clearEpoch !== epoch) return
         } catch {}
     }
+    if (clearEpoch !== epoch) return
     try {
-        const { Preferences } = await getPreferences()
-        await Preferences.set({ key: JWT_STORAGE_KEY, value: token })
+        await enqueueNativeStorageOp(async () => {
+            if (clearEpoch !== epoch) return
+            const { Preferences } = await getPreferences()
+            if (clearEpoch !== epoch) return
+            await Preferences.set({ key: JWT_STORAGE_KEY, value: token })
+        })
     } catch {}
 }
 
@@ -324,8 +390,9 @@ async function persistNativeToken(token: string): Promise<void> {
 export function setAuthToken(token: string): void {
     if (isCapacitor()) {
         if (getLockState() === 'locked') return
+        const epoch = clearEpoch
         nativeToken = token
-        void persistNativeToken(token)
+        void persistNativeToken(token, epoch)
         return
     }
     Cookies.set(JWT_COOKIE_KEY, token, { expires: 30, path: '/' })
@@ -405,6 +472,7 @@ export function mayHoldSession(): boolean {
  */
 export function clearAuthToken(): Promise<void> {
     clearEpoch++
+    sessionGen++
     // A session can end without a sign-out (a 401 or 404 on /users/me): its unsaved KYC answers go with it.
     forgetAnswerDraft(tokenUserId(getAuthToken()))
     let nativeClear: Promise<void> = Promise.resolve()
@@ -415,21 +483,24 @@ export function clearAuthToken(): Promise<void> {
         releaseReadyGate()
         setLockState('unlocked')
         localStorage.removeItem(JWT_STORAGE_KEY)
-        const prefsClear = getPreferences()
-            .then(({ Preferences }) =>
-                Promise.all([
-                    Preferences.remove({ key: JWT_STORAGE_KEY }),
-                    Preferences.remove({ key: GUARDED_MARKER_KEY }),
-                ])
-            )
-            .catch(() => {})
+        const storageClear = enqueueNativeStorageOp(async () => {
+            const prefsClear = getPreferences()
+                .then(({ Preferences }) =>
+                    Promise.all([
+                        Preferences.remove({ key: JWT_STORAGE_KEY }),
+                        Preferences.remove({ key: GUARDED_MARKER_KEY }),
+                    ])
+                )
+                .catch(() => {})
+            await Promise.all([prefsClear, guardedDelete().catch(() => {})])
+        })
         const jarClear = import('@capacitor/core')
             .then(({ CapacitorCookies }) => CapacitorCookies.clearCookies({ url: PEANUT_API_URL }))
             .catch(() => {})
         const walletClear = import('./push-provisioning')
             .then(({ clearWalletSession }) => clearWalletSession())
             .catch(() => {})
-        nativeClear = Promise.all([prefsClear, jarClear, guardedDelete(), walletClear]).then(() => undefined)
+        nativeClear = Promise.all([storageClear, jarClear, walletClear]).then(() => undefined)
     }
     // always clear cookie too in case it was set by backend Set-Cookie header
     Cookies.remove(JWT_COOKIE_KEY, { path: '/' })

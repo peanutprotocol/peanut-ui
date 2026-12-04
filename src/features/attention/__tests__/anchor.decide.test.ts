@@ -77,11 +77,24 @@ const baseSession: Session = {
 const run = (patch: Partial<JourneyState> = {}, session: Partial<Session> = {}, ledger: Ledger = {}) =>
     decide(state(patch), ASKS, ledger, { ...baseSession, ...session })
 
+/**
+ * The engine's tier 1 over the anchor, on a tier 1 card that is live while the list is:
+ * verification-due itself waits for the end of the list (TASK-25133), so here it shows on a due task alone.
+ */
+const DUE_OVER_LIST: readonly AttentionAsk[] = ASKS.map((ask) =>
+    ask.id === 'verification-due'
+        ? { ...ask, eligible: (s: JourneyState) => (s.dueTasks > 0 ? ('show' as const) : ('ineligible' as const)) }
+        : ask
+)
+const runOverList = (patch: Partial<JourneyState> = {}, ledger: Ledger = {}) =>
+    decide(state(patch), DUE_OVER_LIST, ledger, baseSession)
+
 const WEB_INSTALL: Partial<JourneyState> = { isNative: false, migration: { on: true } }
 const BLOCKED = 'blocked-card:verification-issue:provider_rejected'
 
 describe('Phase 8: Home anchor selection', () => {
-    test.each([8, 30])('a document advisory %i days before due is visible over the checklist', (days) => {
+    // TASK-25133, spec 6.1 rule 3: the checklist carries the request; the card waits for the end of the list
+    test.each([8, 30])('a document advisory %i days before due waits for the end of the checklist', (days) => {
         const action: NextAction = {
             key: 'document',
             kind: 'sumsub',
@@ -93,11 +106,12 @@ describe('Phase 8: Home anchor selection', () => {
         const tasks = selectHomeTasks([action], capabilities.features, new Date(NOW))
         expect(tasks.documentSlide?.key).toBe(action.key)
         const decision = run({ documentSlideKey: tasks.documentSlide?.key ?? null })
-        expect(decision.zone).toEqual({ id: 'verification-advisory', mode: 'ask', underlay: 'checklist' })
-        expect(run({ documentSlideKey: action.key, dueTasks: 1 }).zone).toEqual({
-            id: 'verification-due',
+        expect(decision.zone).toEqual({ id: 'checklist', mode: 'ask' })
+        expect(run({ documentSlideKey: action.key, dueTasks: 1 }).zone).toEqual({ id: 'checklist', mode: 'ask' })
+        const after = { onboarding: onboarding(true), activated: true }
+        expect(run({ ...after, documentSlideKey: action.key }).zone).toEqual({
+            id: 'verification-advisory',
             mode: 'ask',
-            underlay: 'checklist',
         })
     })
     test.each<AskId>(['checklist', 'blocked-card'])('%s is registered as a Home anchor', (id) => {
@@ -138,12 +152,12 @@ describe('Phase 8: Home anchor selection', () => {
     })
 
     test.each<AskId>(['checklist', 'blocked-card'])('a T1 zone pick keeps %s as its underlay', (anchor) => {
-        const d = run({ dueTasks: 1, ...(anchor === 'blocked-card' ? { blockedCardId: BLOCKED } : {}) })
+        const d = runOverList({ dueTasks: 1, ...(anchor === 'blocked-card' ? { blockedCardId: BLOCKED } : {}) })
         expect(d.zone).toEqual({ id: 'verification-due', mode: 'ask', underlay: anchor })
     })
 
     test('a dismissed T1 zone ask yields back to the anchor without an underlay', () => {
-        const d = run({ dueTasks: 1 }, {}, { 'verification-due': { dismissedAt: new Date(NOW).toISOString() } })
+        const d = runOverList({ dueTasks: 1 }, { 'verification-due': { dismissedAt: new Date(NOW).toISOString() } })
         expect(d.zone).toEqual({ id: 'checklist', mode: 'ask' })
     })
 
@@ -193,7 +207,7 @@ describe('Phase 8: Home anchor selection', () => {
         const resting = { lastSessionShown: 2, consecutiveSessions: 10 }
         const ledger: Ledger = { checklist: resting, 'verification-due': resting }
         expect(run({}, {}, ledger).zone).toEqual({ id: 'checklist', mode: 'ask' })
-        expect(run({ dueTasks: 1 }, {}, ledger).zone).toEqual({
+        expect(runOverList({ dueTasks: 1 }, ledger).zone).toEqual({
             id: 'verification-due',
             mode: 'ask',
             underlay: 'checklist',

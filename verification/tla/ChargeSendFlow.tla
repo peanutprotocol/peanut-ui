@@ -19,7 +19,14 @@
    bundler lost but that is still valid stays "inflight": nothing proves it.
    A hold that no proof ends lasts one wait window (a day, the Age action); the next recovery after
    it offers Pay again with the existing "could not be confirmed, contact support if money left"
-   error (ReleaseWarned). That is the only way Pay comes back without proof. If local storage
+   error (ReleaseWarned). That is the only way Pay comes back without proof, and it never happens
+   while the client knows a transfer that is not booked (op = "landed"): that hold keeps the
+   confirming screen, which sends the payer to support, and every visit records the hash again.
+   A send link is the one exception, outside this model: each tap there opens a new order (a new
+   deposit), so Pay again never repeats a sent one. Past the wait window its known transfer shows
+   as sent and the hold ends (ReleaseSent in decide-recovery.ts), so one stuck link never blocks
+   every later link.
+   If local storage
    refuses the marker, it lives in page memory: the guard holds on this page, and a reload or
    another tab sees no marker (`degraded`).
 
@@ -55,9 +62,14 @@
                           with no proof. The key names the saved account by its id (one hold per user
                           for an unsaved destination), so sign-out keeps the marker and signing
                           in again is a Reload.
+     KnownHashByAge       past the wait window, a transfer with a known hash whose order stayed
+                          unbooked (recording failed, or the order closed) was released like a send
+                          nothing proved: Pay came back and the same payment could go out twice
+                          (Chip on ui#4325). A known transfer never ends its hold by age.
 
    Properties: AtMostOneTransfer and NoSilentDoubleSend (one intent moves money once, unless the
    warning showed or storage refused the marker), NoRetryWhileMoneyMayExist,
+   NoPayAfterKnownTransfer (no warning excuses Pay once the client knows the money moved),
    PayNeverRefusedForStorage and HoldEndsEventually (every hold ends, so no user is locked out of
    paying). *)
 EXTENDS Naturals
@@ -93,7 +105,7 @@ TypeOK == /\ view \in Views
           /\ claimB \in {"none", "claimed"}
           /\ Gaps \subseteq {"SentDeadline", "UnknownByAge", "StorageFail", "SubmitTimeout", "SpentNonce",
                              "CrossTab", "PermanentHold", "RefuseOnStorageFail", "LeaseSteal",
-                             "SignOutForgets"}
+                             "SignOutForgets", "KnownHashByAge"}
 
 Init == /\ view = "input" /\ op = "none" /\ orphans = 0
         /\ chainTxs = 0 /\ pending = FALSE /\ taps = 0
@@ -208,6 +220,9 @@ RecordHttpFail == /\ view = "recording"
 \* nothing moved (Pay again) or the charge is booked (success).
 Proof == op /= "inflight" /\ orphans = 0 /\ (chainTxs = 0 \/ booked)
 
+\* The client holds the hash of a transfer the order has not booked: the money moved.
+KnownUnbooked == op = "landed" /\ ~booked
+
 \* Recovery reads server and chain truth for the intent. Fixed ends the guard
 \* only on proof. dev's recoverPaymentStatus reads the charge only.
 Recover == /\ view = "recovering"
@@ -242,8 +257,9 @@ RecoverNonceSpent == /\ Gap("SpentNonce") /\ view = "recovering" /\ op = "landed
 \* money moved and the charge unbooked (recording keeps failing). The user
 \* sees "confirming" and may leave it; the marker stays, and the next visit
 \* resumes. SentDeadline deleted the marker when the money had moved. Past
-\* the wait window the fix does not wait: ReleaseWarned ends it.
-RecoverTimeout == /\ Fixed /\ view = "recovering" /\ (~aged \/ Gap("PermanentHold"))
+\* the wait window the fix does not wait: ReleaseWarned ends it, unless a
+\* known transfer is unbooked: that one stays here, at any age.
+RecoverTimeout == /\ Fixed /\ view = "recovering" /\ (~aged \/ KnownUnbooked \/ Gap("PermanentHold"))
                   /\ view' = "confirming"
                   /\ IF Gap("SentDeadline") /\ chainTxs > 0 /\ ~booked
                         THEN ClearMarker ELSE UNCHANGED <<pending, bLease, aged, memOnly>>
@@ -255,10 +271,12 @@ LeaveConfirming == /\ view = "confirming" /\ view' = "input"
 Age == /\ Fixed /\ pending /\ ~aged /\ aged' = TRUE
        /\ UNCHANGED <<view, op, orphans, chainTxs, pending, taps, booked, memOnly, bLease, Hist>>
 
-\* Fixed: past the wait window, a recovery with no proof drops the marker and
-\* shows Pay with `errors.externalPaymentNotConfirmed`. An op still in flight
-\* keeps going, untracked.
+\* Fixed: past the wait window, a recovery with no proof and no known transfer
+\* drops the marker and shows Pay with `errors.externalPaymentNotConfirmed`.
+\* An op still in flight keeps going, untracked. KnownHashByAge released a
+\* known unbooked transfer too.
 ReleaseWarned == /\ Fixed /\ ~Gap("PermanentHold") /\ view = "recovering" /\ aged /\ ~Proof
+                 /\ (~KnownUnbooked \/ Gap("KnownHashByAge"))
                  /\ view' = "input" /\ warned' = TRUE /\ ClearMarker /\ Abandon
                  /\ UNCHANGED <<chainTxs, taps, booked, degraded, refused, claimB>>
 
@@ -316,11 +334,14 @@ Next == \/ Tap \/ TapSameTick \/ TapOtherTab \/ TapOtherTabUnseen \/ CreateOk \/
 Spec == Init /\ [][Next]_vars
 
 \* Each call returns, the user comes back to the screen, time passes, and
-\* another tab's attempt ends. Nothing makes an op land or drop.
+\* another tab's attempt ends. Nothing makes an op land or drop. A hash that
+\* every visit records again books in the end (the owner answers it
+\* idempotently); until then the hold of a known transfer stays.
 Fairness == /\ WF_vars(CreateOk \/ CreateFail \/ StoreFail)
             /\ WF_vars(Submit \/ SendFailClean \/ SendOk \/ SendFailAfterSubmit)
             /\ WF_vars(RecordOk \/ RecordTimeout \/ RecordHttpFail)
             /\ WF_vars(Recover \/ RecoverRecord \/ RecoverTimeout \/ ReleaseWarned)
+            /\ SF_vars(RecoverRecord)
             /\ WF_vars(Reload) /\ WF_vars(Age) /\ WF_vars(LeaseExpire)
             /\ WF_vars(OtherTabSend \/ OtherTabRefuse \/ OtherTabRelease \/ OtherTabDies)
 FairSpec == Spec /\ Fairness
@@ -336,6 +357,10 @@ NoSilentDoubleSend == chainTxs > 1 => (warned \/ degraded)
 NoRetryWhileMoneyMayExist ==
     (view \in {"input", "error"} /\ (chainTxs > 0 \/ op = "inflight" \/ orphans > 0))
         => (~CanTap \/ warned \/ degraded)
+
+\* Once the client knows a transfer the order has not booked, Pay stays off:
+\* no warning excuses a second send. Only a marker storage refused loses it.
+NoPayAfterKnownTransfer == (view \in {"input", "error"} /\ KnownUnbooked) => (~CanTap \/ degraded)
 
 \* Storage that refuses the marker never stops a payment.
 PayNeverRefusedForStorage == ~refused

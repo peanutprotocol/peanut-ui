@@ -1,7 +1,7 @@
 /**
  * The unlock offers (default, cross_region, country_payments) open Verify start,
  * the one verify intro, for users the server keeps on today's flow too (Slava,
- * 2026-11-03; Kush, 2026-11-18). Verify now starts the caller's check, and the
+ * 2026-11-03; Kush, 2026-11-18). Verify identity starts the caller's check, and the
  * account provider stays named on the screen (Brazil Resolution 520, TASK-23295).
  */
 /** @jest-environment jsdom */
@@ -42,11 +42,11 @@ const stepLabels = () =>
 
 describe('InitiateKycModal — the ID check intro', () => {
     it.each(['default', 'cross_region', 'country_payments'] as const)(
-        'shows Verify start for the %s offer and Verify now starts the check',
+        'shows Verify start for the %s offer and Verify identity starts the check',
         (variant) => {
             const { onVerify } = renderModal({ variant })
             expect(screen.getByTestId('identity-check-intro')).toBeInTheDocument()
-            expect(screen.getByRole('heading', { name: 'Verify now' })).toBeInTheDocument()
+            expect(screen.getByRole('heading', { name: 'Verify your identity' })).toBeInTheDocument()
             expect(screen.queryByTestId('kyc-prep-checklist')).not.toBeInTheDocument()
             fireEvent.click(screen.getByTestId('kyc-initiate-cta'))
             expect(onVerify).toHaveBeenCalledTimes(1)

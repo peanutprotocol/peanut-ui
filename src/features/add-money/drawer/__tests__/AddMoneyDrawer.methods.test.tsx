@@ -42,6 +42,15 @@ jest.mock('@/features/deposit-accounts/useDepositAccountCopy', () => ({
 }))
 let region = { refused: false, known: true }
 jest.mock('@/features/card/useBankRegionRefusal', () => ({ useBankRegionRefusal: () => region }))
+// the ID check it opens has its own test (useIdentityCheckStart.returnTo)
+const mockIdCheck = jest.fn<void, [{ source: string; returnTo: () => string }]>()
+const idCheckOpened = () => mockIdCheck.mock.calls.at(-1)?.[0]
+jest.mock('../DrawerIdentityCheck', () => ({
+    DrawerIdentityCheck: (props: { source: string; returnTo: () => string }) => {
+        mockIdCheck(props)
+        return null
+    },
+}))
 
 // the place's URL; a step edited after the drawer opened moves it
 let placeUrl = '/send/ana?amount=50'
@@ -66,7 +75,11 @@ function renderDrawer(plan: DrawerBankPlan) {
         onBankSent: jest.fn(),
     }
     const view = render(<AddMoneyDrawer {...props} plan={plan} />)
-    return { ...view, rerender: (next: DrawerBankPlan) => view.rerender(<AddMoneyDrawer {...props} plan={next} />) }
+    return {
+        ...view,
+        props,
+        rerender: (next: DrawerBankPlan) => view.rerender(<AddMoneyDrawer {...props} plan={next} />),
+    }
 }
 
 const opened = () => mockCapture.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.SEND_ADD_MONEY_DRAWER_OPENED)
@@ -113,7 +126,7 @@ it('opens a held account in the drawer and sends a page way to its page with the
 it('a bank the user can act on is one row with its badge; its status has a back to the choice', () => {
     renderDrawer({ kind: 'not-verified' })
     const bank = screen.getByTestId('add-money-method-bank')
-    expect(bank).toHaveTextContent('list.badgeVerifyId')
+    expect(bank).toHaveTextContent('verification.status.notSetUp')
     fireEvent.click(bank)
     expect(screen.getByTestId('card-add-money-status-not-verified')).toBeInTheDocument()
     fireEvent.click(screen.getByText('back'))
@@ -122,12 +135,12 @@ it('a bank the user can act on is one row with its badge; its status has a back 
 
 it.each<[string, DrawerBankPlan, typeof region, string, 'first' | 'last']>([
     ['under review', { kind: 'under-review' }, region, 'list.badgeUnderReview', 'first'],
-    ['setting up', { kind: 'setting-up', corridor: 'ACH_US' }, region, 'list.badgeSettingUp', 'first'],
+    ['setting up', { kind: 'setting-up', corridor: 'ACH_US' }, region, 'verification.status.gettingReady', 'first'],
     [
         'refused for the residence',
         { kind: 'not-offered' },
         { refused: true, known: true },
-        'list.badgeNotOffered',
+        'depositAccounts.list.badgeNotOffered',
         'last',
     ],
 ])(
@@ -166,7 +179,7 @@ it('waits on the plan instead of showing a choice it may take back', () => {
     expect(screen.queryByText('network-sol')).not.toBeInTheDocument()
     expect(opened()).toEqual([])
     rerender({ kind: 'finish-setup' })
-    expect(screen.getByTestId('add-money-method-bank')).toHaveTextContent('list.badgeActionNeeded')
+    expect(screen.getByTestId('add-money-method-bank')).toHaveTextContent('kyc.actionNeeded')
 })
 
 it('counts every pick in the choice as the method picked: crypto, the bank row, a rail', () => {
@@ -193,4 +206,22 @@ it('a page way returns to the step as it is when the page opens, not as it was a
     placeUrl = '/send/ana?amount=80'
     fireEvent.click(screen.getByTestId('card-add-money-rail-bank_transfer_ar'))
     expect(mockPush.mock.calls[0][0]).toContain(`returnTo=${encodeURIComponent('/send/ana?amount=80')}`)
+})
+
+/**
+ * R171 journey review: Verify sent everyone straight to /verify, which sends a user outside the
+ * kyc-paperwork-verification rollout to /home, and Home's "Add $X" back here: a loop. It takes the one
+ * ID-check start every gate uses, which opens today's check for them, and ends back on the step.
+ */
+it('Verify opens the one ID-check start, which ends back on the step as it is when the check opens', () => {
+    const { props } = renderDrawer({ kind: 'not-verified' })
+    fireEvent.click(screen.getByTestId('add-money-method-bank'))
+    expect(mockIdCheck).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('card-add-money-verify'))
+    expect(mockPush).not.toHaveBeenCalled()
+    // the start modal or the check must not open under the drawer
+    expect(props.onDismiss).toHaveBeenCalledTimes(1)
+    expect(idCheckOpened()?.source).toBe('send')
+    placeUrl = '/send/ana?amount=80'
+    expect(idCheckOpened()?.returnTo()).toBe('/send/ana?amount=80')
 })

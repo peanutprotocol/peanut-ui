@@ -1,3 +1,7 @@
+// the amount step's add-money action (TASK-25467) reads the add-money readiness; its own tests cover it
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'legacy-user' } } }) }))
 /**
  * Manteca withdraw — submit-time balance/limits gates (Chip review round 5).

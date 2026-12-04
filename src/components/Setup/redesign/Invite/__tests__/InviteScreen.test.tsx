@@ -492,6 +492,18 @@ describe('04 Invite: Continue and Skip', () => {
         expect(mockAcceptInvite).not.toHaveBeenCalled()
     })
 
+    // blind QA, release 171 (rafael 13): an invite link opened but not chosen left the step empty
+    it('an opened invite link fills the field, checked at once, so Continue takes it', async () => {
+        stashAcquisitionInvite('alice')
+        renderInvite()
+        expect(field()).toHaveValue('alice')
+        await advance(0)
+        expect(mockValidateInviter).toHaveBeenCalledWith('alice')
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('alice')
+        expect(mockHandleNext).toHaveBeenCalledTimes(1)
+    })
+
     it('P2-27 Skip never clears a tracked-link stash; an invite link shows no Skip (TASK-25479)', async () => {
         stashInvite('bobby', EInviteType.PAYMENT_LINK)
         const first = renderInvite()
@@ -954,13 +966,16 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
     })
 
-    it('a tracked creator link keeps today’s step: empty, editable, Skip, usual title and no offer', async () => {
+    // dev (ded47f26b) opens today's step filled with a passive stash; it stays editable and shows no offer
+    it('a tracked creator link keeps today’s step: filled, editable, Skip, usual title and no offer', async () => {
         stashAcquisitionInvite('creator')
         renderInvite({ residence: 'AR' })
         await advance(0)
-        expect(field()).toHaveValue('')
+        expect(field()).toHaveValue('creator')
         expect(field()).not.toHaveAttribute('readonly')
-        expect(mockValidateInviter).not.toHaveBeenCalled()
+        expect(mockValidateInviter).toHaveBeenCalledWith('creator')
+        expect(setupState()).toBe('found')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
         expect(title()).toHaveTextContent(loose(k('invite.title')))
         expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
         expect(skip()).toBeInTheDocument()

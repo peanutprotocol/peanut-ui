@@ -5207,6 +5207,12 @@
 													"rejected"
 												],
 												"type": "string"
+											},
+											{
+												"enum": [
+													"deposits_restricted"
+												],
+												"type": "string"
 											}
 										]
 									},
@@ -10523,6 +10529,10 @@
 														"pattern": "^[A-Z]{3,4}$",
 														"type": "string"
 													},
+													"depositPctFee": {
+														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+														"type": "string"
+													},
 													"direction": {
 														"anyOf": [
 															{
@@ -10563,6 +10573,10 @@
 													"minPayout": {
 														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
 														"type": "string"
+													},
+													"paused": {
+														"description": "The rail is paused for everyone: it starts no new transfer until it reopens.",
+														"type": "boolean"
 													},
 													"payer": {
 														"anyOf": [
@@ -11571,6 +11585,7 @@
 							"schema": {
 								"properties": {
 									"accountIdentifier": {
+										"pattern": "^[^\\u0000]*$",
 										"type": "string"
 									}
 								},
@@ -11741,6 +11756,8 @@
 								"REWARD_PAYOUT",
 								"REFUND",
 								"CHARGEBACK",
+								"REWARD_GRANT",
+								"REWARD_REVERSAL",
 								"PERK_REWARD"
 							],
 							"type": "string"
@@ -11765,6 +11782,10 @@
 										"extraData": {
 											"additionalProperties": true,
 											"properties": {
+												"depositFeeEur": {
+													"description": "On a Bridge EUR deposit (EUR account or one-off top-up): the EUR deposit fee Bridge withheld, in euros to the cent. Absent when none. The receipt shows it as its own Peanut fee row.",
+													"type": "string"
+												},
 												"intentStatus": {
 													"anyOf": [
 														{
@@ -11849,7 +11870,7 @@
 													"type": "object"
 												},
 												"pixPayout": {
-													"description": "Who a Pix withdrawal or send paid, from the key lookup at the review (owner only; never on a public receipt). Null holder and bank on a withdrawal opened before they were kept.",
+													"description": "Who an Avenia Pix withdrawal, send or QR payment paid, as the viewer may read it; on a shared receipt too. Null holder and bank on a withdrawal opened before they were kept.",
 													"properties": {
 														"bankName": {
 															"anyOf": [
@@ -11861,6 +11882,17 @@
 																}
 															]
 														},
+														"endToEndId": {
+															"anyOf": [
+																{
+																	"type": "string"
+																},
+																{
+																	"type": "null"
+																}
+															],
+															"description": "The Pix end-to-end id, from the settlement on; null before."
+														},
 														"holderName": {
 															"anyOf": [
 																{
@@ -11869,7 +11901,8 @@
 																{
 																	"type": "null"
 																}
-															]
+															],
+															"description": "The key’s holder from the lookup at the review, or the QR payment’s merchant. Null for anyone but the owner when the payout paid the user’s own account: the app then names the sender."
 														},
 														"ownAccount": {
 															"anyOf": [
@@ -11879,18 +11912,27 @@
 																{
 																	"type": "null"
 																}
-															]
+															],
+															"description": "The lookup’s precheck that the key is the user’s own; null on a QR payment."
 														},
 														"pixKey": {
-															"description": "Raw: the app formats a CPF, a phone or a CNPJ",
-															"type": "string"
+															"anyOf": [
+																{
+																	"type": "string"
+																},
+																{
+																	"type": "null"
+																}
+															],
+															"description": "The key paid; null on a QR payment, which pays a code. The owner reads it raw (the app formats a CPF, a phone or a CNPJ); anyone else reads a CPF key as ***.456.789-** and every other key in full."
 														}
 													},
 													"required": [
 														"pixKey",
 														"holderName",
 														"bankName",
-														"ownAccount"
+														"ownAccount",
+														"endToEndId"
 													],
 													"type": "object"
 												},
@@ -12579,7 +12621,7 @@
 											"type": "boolean"
 										},
 										"referralOfferEligible": {
-											"description": "True when the inviter's residence country is in the referral offer markets.",
+											"description": "True when the season takes sign-ups and the inviter's residence is in a market where the friend gets their own Reward, not stopped by hand.",
 											"type": "boolean"
 										},
 										"username": {
@@ -14310,6 +14352,27 @@
 		},
 		"/notifications": {
 			"get": {
+				"parameters": [
+					{
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"schema": {
+							"default": 20,
+							"maximum": 100,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"in": "query",
+						"name": "cursor",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
 				"responses": {
 					"200": {
 						"description": "Default Response"
@@ -14319,6 +14382,27 @@
 		},
 		"/notifications/mark-read": {
 			"post": {
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"category": {
+										"type": "string"
+									},
+									"ids": {
+										"items": {
+											"format": "uuid",
+											"type": "string"
+										},
+										"type": "array"
+									}
+								},
+								"type": "object"
+							}
+						}
+					}
+				},
 				"responses": {
 					"200": {
 						"description": "Default Response"
@@ -22237,8 +22321,9 @@
 						"name": "offset",
 						"required": false,
 						"schema": {
+							"maximum": 1000000,
 							"minimum": 0,
-							"type": "number"
+							"type": "integer"
 						}
 					},
 					{
@@ -29821,6 +29906,9 @@
 												},
 												"rules": {
 													"properties": {
+														"feePercent": {
+															"type": "string"
+														},
 														"max": {
 															"properties": {
 																"amount": {
@@ -30401,7 +30489,7 @@
 											"friendId": "00000000-0000-4000-8000-000000000202",
 											"id": "00000000-0000-4000-8000-000000000101",
 											"reason": "REFERRAL_INVITER",
-											"seasonId": "navidad-2026",
+											"seasonId": "season-1",
 											"state": "IN_REVIEW",
 											"unlocksAt": "2026-12-17T10:00:00.000Z"
 										},
@@ -30413,7 +30501,7 @@
 											"friendId": "00000000-0000-4000-8000-000000000201",
 											"id": "00000000-0000-4000-8000-000000000102",
 											"reason": "REFERRAL_INVITER",
-											"seasonId": "navidad-2026",
+											"seasonId": "season-1",
 											"state": "LOCKED",
 											"unlocksAt": "2026-12-16T09:00:00.000Z"
 										},
@@ -30425,7 +30513,7 @@
 											"friendId": "00000000-0000-4000-8000-000000000202",
 											"id": "00000000-0000-4000-8000-000000000103",
 											"reason": "REFERRAL_INVITER",
-											"seasonId": "navidad-2026",
+											"seasonId": "season-1",
 											"state": "LOCKED",
 											"unlocksAt": "2026-12-16T18:30:00.000Z"
 										},
@@ -30449,7 +30537,7 @@
 											"friendId": "00000000-0000-4000-8000-000000000204",
 											"id": "00000000-0000-4000-8000-000000000105",
 											"reason": "REFERRAL_INVITER",
-											"seasonId": "navidad-2026",
+											"seasonId": "season-1",
 											"state": "AVAILABLE",
 											"unlocksAt": "2026-12-05T12:00:00.000Z"
 										},
@@ -30461,7 +30549,7 @@
 											"friendId": "00000000-0000-4000-8000-000000000204",
 											"id": "00000000-0000-4000-8000-000000000106",
 											"reason": "REFERRAL_INVITER",
-											"seasonId": "navidad-2026",
+											"seasonId": "season-1",
 											"state": "SPENT",
 											"unlocksAt": "2026-12-11T08:00:00.000Z"
 										},
@@ -30473,7 +30561,7 @@
 											"friendId": "00000000-0000-4000-8000-000000000202",
 											"id": "00000000-0000-4000-8000-000000000107",
 											"reason": "REFERRAL_INVITER",
-											"seasonId": "navidad-2026",
+											"seasonId": "season-1",
 											"state": "SPENT",
 											"unlocksAt": "2026-12-06T11:00:00.000Z"
 										},
@@ -30485,7 +30573,7 @@
 											"friendId": "00000000-0000-4000-8000-000000000204",
 											"id": "00000000-0000-4000-8000-000000000108",
 											"reason": "REFERRAL_INVITER",
-											"seasonId": "navidad-2026",
+											"seasonId": "season-1",
 											"state": "SPENT",
 											"unlocksAt": "2026-12-04T16:00:00.000Z"
 										},
@@ -30497,14 +30585,14 @@
 											"friendId": "00000000-0000-4000-8000-000000000204",
 											"id": "00000000-0000-4000-8000-000000000109",
 											"reason": "REFERRAL_INVITER",
-											"seasonId": "navidad-2026",
+											"seasonId": "season-1",
 											"state": "SPENT",
 											"unlocksAt": "2026-12-03T19:00:00.000Z"
 										}
 									],
 									"season": {
 										"endDate": "2027-01-07",
-										"id": "navidad-2026",
+										"id": "season-1",
 										"name": "Navidad"
 									}
 								},
@@ -30589,7 +30677,7 @@
 														"type": "string"
 													},
 													"id": {
-														"description": "Stable id of the friend. Rewards point at it, and so will graph edges.",
+														"description": "Stable id of the friend. Rewards point at it, and so does the edge with the same id in GET /invites/user-graph.",
 														"type": "string"
 													},
 													"inReview": {
@@ -30621,7 +30709,7 @@
 																"type": "null"
 															}
 														],
-														"description": "The friend's next step. Null when every step is done or the friend's spend no longer counts."
+														"description": "The friend's next step, as the step sweep would pay it. Null when no further step pays the inviter for this friend: every step done, the spend window closed, a market outside the programme or stopped, or the 10-paid-friend limit."
 													},
 													"spendBand": {
 														"enum": [
@@ -30775,7 +30863,7 @@
 												{
 													"properties": {
 														"endDate": {
-															"description": "The last day a friend can sign up (UTC), inclusive.",
+															"description": "The last day a friend can sign up, inclusive, in Buenos Aires and São Paulo time (UTC-3).",
 															"format": "date",
 															"type": "string"
 														},
@@ -30808,27 +30896,6 @@
 										"season",
 										"legacyEarnedUsd",
 										"offerStopped"
-									],
-									"type": "object"
-								}
-							}
-						},
-						"description": "Default Response"
-					},
-					"501": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
-										},
-										"error": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"error"
 									],
 									"type": "object"
 								}
@@ -32938,8 +33005,35 @@
 																			"action": {
 																				"type": "string"
 																			},
+																			"inReview": {
+																				"const": true,
+																				"type": "boolean"
+																			},
 																			"message": {
 																				"type": "string"
+																			},
+																			"offered": {
+																				"type": "boolean"
+																			},
+																			"provider": {
+																				"anyOf": [
+																					{
+																						"const": "bridge",
+																						"type": "string"
+																					},
+																					{
+																						"const": "manteca",
+																						"type": "string"
+																					},
+																					{
+																						"const": "rain",
+																						"type": "string"
+																					},
+																					{
+																						"const": "avenia",
+																						"type": "string"
+																					}
+																				]
 																			},
 																			"reason": {
 																				"type": "string"
@@ -32986,8 +33080,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -33048,8 +33179,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -33113,8 +33281,35 @@
 																			"action": {
 																				"type": "string"
 																			},
+																			"inReview": {
+																				"const": true,
+																				"type": "boolean"
+																			},
 																			"message": {
 																				"type": "string"
+																			},
+																			"offered": {
+																				"type": "boolean"
+																			},
+																			"provider": {
+																				"anyOf": [
+																					{
+																						"const": "bridge",
+																						"type": "string"
+																					},
+																					{
+																						"const": "manteca",
+																						"type": "string"
+																					},
+																					{
+																						"const": "rain",
+																						"type": "string"
+																					},
+																					{
+																						"const": "avenia",
+																						"type": "string"
+																					}
+																				]
 																			},
 																			"reason": {
 																				"type": "string"
@@ -33161,8 +33356,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -33223,8 +33455,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -33286,6 +33555,82 @@
 														"card"
 													],
 													"type": "object"
+												},
+												"informationRequests": {
+													"items": {
+														"properties": {
+															"deadline": {
+																"format": "date-time",
+																"type": "string"
+															},
+															"id": {
+																"type": "string"
+															},
+															"itemCount": {
+																"minimum": 0,
+																"type": "integer"
+															},
+															"onExpiry": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"pause_account"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"close_request"
+																		],
+																		"type": "string"
+																	}
+																]
+															},
+															"provider": {
+																"enum": [
+																	"bridge"
+																],
+																"type": "string"
+															},
+															"since": {
+																"format": "date-time",
+																"type": "string"
+															},
+															"state": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"preparing"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"open"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"in_review"
+																		],
+																		"type": "string"
+																	}
+																]
+															}
+														},
+														"required": [
+															"id",
+															"provider",
+															"state",
+															"deadline",
+															"onExpiry",
+															"itemCount",
+															"since"
+														],
+														"type": "object"
+													},
+													"type": "array"
 												},
 												"nextActions": {
 													"items": {
@@ -33447,6 +33792,10 @@
 												"rails": {
 													"items": {
 														"properties": {
+															"blockedSince": {
+																"description": "ISO timestamp the rail became blocked for its current reason: the time its writer stored, Rain's first denial, or Manteca's closure. Absent when no stored time records it.",
+																"type": "string"
+															},
 															"blockingActions": {
 																"items": {
 																	"type": "string"
@@ -34753,6 +35102,9 @@
 													},
 													"rules": {
 														"properties": {
+															"feePercent": {
+																"type": "string"
+															},
 															"max": {
 																"properties": {
 																	"amount": {
@@ -35083,6 +35435,9 @@
 													},
 													"rules": {
 														"properties": {
+															"feePercent": {
+																"type": "string"
+															},
 															"max": {
 																"properties": {
 																	"amount": {
@@ -35377,6 +35732,12 @@
 																	"not-open"
 																],
 																"type": "string"
+															},
+															{
+																"enum": [
+																	"paused"
+																],
+																"type": "string"
 															}
 														]
 													},
@@ -35387,6 +35748,12 @@
 														"type": "string"
 													},
 													"method": {
+														"type": "string"
+													},
+													"pauseReason": {
+														"enum": [
+															"information-request"
+														],
 														"type": "string"
 													},
 													"pendingSince": {
@@ -35626,6 +35993,9 @@
 												},
 												"rules": {
 													"properties": {
+														"feePercent": {
+															"type": "string"
+														},
 														"max": {
 															"properties": {
 																"amount": {
@@ -37634,6 +38004,1044 @@
 											"type": "object"
 										}
 									]
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/information-requests/{id}": {
+			"get": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "api-key",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"deadline": "2026-01-31T00:00:00.000Z",
+									"id": "0b9a4c1e-5f3d-4c2a-9e8b-1a2b3c4d5e6f",
+									"itemCount": 2,
+									"items": [
+										{
+											"answerKinds": [
+												"text",
+												"document"
+											],
+											"id": "item_example_1",
+											"question": "Where does the money you add to Peanut come from?",
+											"template": "source_of_funds"
+										},
+										{
+											"answerKinds": [
+												"text"
+											],
+											"id": "item_example_2",
+											"question": "What do you do for work?",
+											"template": "occupation"
+										}
+									],
+									"onExpiry": "close_request",
+									"provider": "bridge",
+									"since": "2026-01-01T00:00:00.000Z",
+									"state": "open",
+									"submission": null,
+									"version": "c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2"
+								},
+								"schema": {
+									"properties": {
+										"deadline": {
+											"format": "date-time",
+											"type": "string"
+										},
+										"id": {
+											"type": "string"
+										},
+										"itemCount": {
+											"minimum": 0,
+											"type": "integer"
+										},
+										"items": {
+											"items": {
+												"properties": {
+													"answerKinds": {
+														"items": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"text"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"document"
+																	],
+																	"type": "string"
+																}
+															]
+														},
+														"type": "array"
+													},
+													"id": {
+														"type": "string"
+													},
+													"question": {
+														"type": "string"
+													},
+													"template": {
+														"anyOf": [
+															{
+																"enum": [
+																	"source_of_funds"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"occupation"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"account_purpose"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"expected_activity"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"proof_of_address"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"identity_document"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"payment_purpose"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"sender_relationship"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"other"
+																],
+																"type": "string"
+															}
+														]
+													}
+												},
+												"required": [
+													"id",
+													"template",
+													"question",
+													"answerKinds"
+												],
+												"type": "object"
+											},
+											"type": "array"
+										},
+										"onExpiry": {
+											"anyOf": [
+												{
+													"enum": [
+														"pause_account"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"close_request"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"provider": {
+											"enum": [
+												"bridge"
+											],
+											"type": "string"
+										},
+										"since": {
+											"format": "date-time",
+											"type": "string"
+										},
+										"state": {
+											"anyOf": [
+												{
+													"enum": [
+														"preparing"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"open"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"in_review"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"submission": {
+											"anyOf": [
+												{
+													"properties": {
+														"at": {
+															"format": "date-time",
+															"type": "string"
+														},
+														"reason": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"refused"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"provider_error"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"not_received"
+																	],
+																	"type": "string"
+																}
+															]
+														},
+														"status": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"sending"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"unconfirmed"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"accepted"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"rejected"
+																	],
+																	"type": "string"
+																}
+															]
+														}
+													},
+													"required": [
+														"status",
+														"at"
+													],
+													"type": "object"
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"version": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"id",
+										"provider",
+										"state",
+										"deadline",
+										"onExpiry",
+										"itemCount",
+										"since",
+										"version",
+										"items",
+										"submission"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"itemId": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"problem": {
+											"anyOf": [
+												{
+													"enum": [
+														"missing_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"unknown_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_text"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"text_too_long"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_document"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"too_many_files"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_type"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"files_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"image_too_small"
+													],
+													"type": "string"
+												}
+											]
+										}
+									},
+									"required": [
+										"code",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/information-requests/{id}/answers": {
+			"post": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "api-key",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"status": "accepted"
+								},
+								"schema": {
+									"properties": {
+										"status": {
+											"anyOf": [
+												{
+													"enum": [
+														"accepted"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"unconfirmed"
+													],
+													"type": "string"
+												}
+											]
+										}
+									},
+									"required": [
+										"status"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"202": {
+						"content": {
+							"application/json": {
+								"example": {
+									"status": "unconfirmed"
+								},
+								"schema": {
+									"properties": {
+										"status": {
+											"anyOf": [
+												{
+													"enum": [
+														"accepted"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"unconfirmed"
+													],
+													"type": "string"
+												}
+											]
+										}
+									},
+									"required": [
+										"status"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"itemId": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"problem": {
+											"anyOf": [
+												{
+													"enum": [
+														"missing_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"unknown_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_text"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"text_too_long"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_document"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"too_many_files"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_type"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"files_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"image_too_small"
+													],
+													"type": "string"
+												}
+											]
+										}
+									},
+									"required": [
+										"code",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"itemId": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"problem": {
+											"anyOf": [
+												{
+													"enum": [
+														"missing_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"unknown_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_text"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"text_too_long"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_document"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"too_many_files"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_type"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"files_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"image_too_small"
+													],
+													"type": "string"
+												}
+											]
+										}
+									},
+									"required": [
+										"code",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"itemId": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"problem": {
+											"anyOf": [
+												{
+													"enum": [
+														"missing_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"unknown_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_text"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"text_too_long"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_document"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"too_many_files"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_type"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"files_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"image_too_small"
+													],
+													"type": "string"
+												}
+											]
+										}
+									},
+									"required": [
+										"code",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"422": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"itemId": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"problem": {
+											"anyOf": [
+												{
+													"enum": [
+														"missing_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"unknown_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_text"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"text_too_long"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_document"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"too_many_files"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_type"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"files_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"image_too_small"
+													],
+													"type": "string"
+												}
+											]
+										}
+									},
+									"required": [
+										"code",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"502": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"itemId": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"problem": {
+											"anyOf": [
+												{
+													"enum": [
+														"missing_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"unknown_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_text"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"text_too_long"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_document"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"too_many_files"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_type"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"files_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"image_too_small"
+													],
+													"type": "string"
+												}
+											]
+										}
+									},
+									"required": [
+										"code",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"itemId": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"problem": {
+											"anyOf": [
+												{
+													"enum": [
+														"missing_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"unknown_item"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_text"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"text_too_long"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_document"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"too_many_files"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_type"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"file_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"files_too_large"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"image_too_small"
+													],
+													"type": "string"
+												}
+											]
+										}
+									},
+									"required": [
+										"code",
+										"message"
+									],
+									"type": "object"
 								}
 							}
 						},
@@ -39963,44 +41371,64 @@
 										"bank": {
 											"accounts": {
 												"EUR": {
+													"offered": true,
+													"provider": "bridge",
 													"since": "2026-01-01T00:00:00.000Z",
 													"state": "setting_up"
 												},
 												"GBP": {
+													"offered": true,
+													"provider": "bridge",
 													"since": "2026-01-01T00:00:00.000Z",
 													"state": "setting_up"
 												},
 												"MXN": {
+													"offered": true,
+													"provider": "bridge",
 													"since": "2026-01-01T00:00:00.000Z",
 													"state": "setting_up"
 												},
 												"USD": {
+													"offered": true,
+													"provider": "bridge",
 													"since": "2026-01-01T00:00:00.000Z",
 													"state": "setting_up"
 												}
 											},
+											"offered": true,
+											"provider": "bridge",
 											"since": "2026-01-01T00:00:00.000Z",
 											"state": "setting_up"
 										},
 										"card": {
 											"action": "activate",
+											"offered": true,
+											"provider": "rain",
 											"state": "ready"
 										},
 										"local": {
 											"accounts": {
 												"ARS": {
+													"offered": false,
+													"provider": "manteca",
 													"reason": "local_residence_unsupported",
 													"state": "refused"
 												},
 												"BRL": {
+													"offered": false,
+													"provider": "manteca",
 													"reason": "local_residence_unsupported",
 													"state": "refused"
 												}
 											},
+											"offered": false,
+											"provider": "manteca",
 											"reason": "local_residence_unsupported",
 											"state": "refused"
 										},
 										"qr": {
+											"offered": true,
+											"provider": "manteca",
 											"state": "on"
 										}
 									}
@@ -40020,8 +41448,35 @@
 																	"action": {
 																		"type": "string"
 																	},
+																	"inReview": {
+																		"const": true,
+																		"type": "boolean"
+																	},
 																	"message": {
 																		"type": "string"
+																	},
+																	"offered": {
+																		"type": "boolean"
+																	},
+																	"provider": {
+																		"anyOf": [
+																			{
+																				"const": "bridge",
+																				"type": "string"
+																			},
+																			{
+																				"const": "manteca",
+																				"type": "string"
+																			},
+																			{
+																				"const": "rain",
+																				"type": "string"
+																			},
+																			{
+																				"const": "avenia",
+																				"type": "string"
+																			}
+																		]
 																	},
 																	"reason": {
 																		"type": "string"
@@ -40068,8 +41523,45 @@
 														"action": {
 															"type": "string"
 														},
+														"inReview": {
+															"enum": [
+																true
+															],
+															"type": "boolean"
+														},
 														"message": {
 															"type": "string"
+														},
+														"offered": {
+															"type": "boolean"
+														},
+														"provider": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"bridge"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"manteca"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"rain"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"avenia"
+																	],
+																	"type": "string"
+																}
+															]
 														},
 														"reason": {
 															"type": "string"
@@ -40130,8 +41622,45 @@
 														"action": {
 															"type": "string"
 														},
+														"inReview": {
+															"enum": [
+																true
+															],
+															"type": "boolean"
+														},
 														"message": {
 															"type": "string"
+														},
+														"offered": {
+															"type": "boolean"
+														},
+														"provider": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"bridge"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"manteca"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"rain"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"avenia"
+																	],
+																	"type": "string"
+																}
+															]
 														},
 														"reason": {
 															"type": "string"
@@ -40195,8 +41724,35 @@
 																	"action": {
 																		"type": "string"
 																	},
+																	"inReview": {
+																		"const": true,
+																		"type": "boolean"
+																	},
 																	"message": {
 																		"type": "string"
+																	},
+																	"offered": {
+																		"type": "boolean"
+																	},
+																	"provider": {
+																		"anyOf": [
+																			{
+																				"const": "bridge",
+																				"type": "string"
+																			},
+																			{
+																				"const": "manteca",
+																				"type": "string"
+																			},
+																			{
+																				"const": "rain",
+																				"type": "string"
+																			},
+																			{
+																				"const": "avenia",
+																				"type": "string"
+																			}
+																		]
 																	},
 																	"reason": {
 																		"type": "string"
@@ -40243,8 +41799,45 @@
 														"action": {
 															"type": "string"
 														},
+														"inReview": {
+															"enum": [
+																true
+															],
+															"type": "boolean"
+														},
 														"message": {
 															"type": "string"
+														},
+														"offered": {
+															"type": "boolean"
+														},
+														"provider": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"bridge"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"manteca"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"rain"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"avenia"
+																	],
+																	"type": "string"
+																}
+															]
 														},
 														"reason": {
 															"type": "string"
@@ -40305,8 +41898,45 @@
 														"action": {
 															"type": "string"
 														},
+														"inReview": {
+															"enum": [
+																true
+															],
+															"type": "boolean"
+														},
 														"message": {
 															"type": "string"
+														},
+														"offered": {
+															"type": "boolean"
+														},
+														"provider": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"bridge"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"manteca"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"rain"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"avenia"
+																	],
+																	"type": "string"
+																}
+															]
 														},
 														"reason": {
 															"type": "string"
@@ -43362,6 +44992,9 @@
 																}
 															]
 														},
+														"notSubmitted": {
+															"type": "boolean"
+														},
 														"oneShot": {
 															"type": "boolean"
 														},
@@ -45257,8 +46890,35 @@
 																			"action": {
 																				"type": "string"
 																			},
+																			"inReview": {
+																				"const": true,
+																				"type": "boolean"
+																			},
 																			"message": {
 																				"type": "string"
+																			},
+																			"offered": {
+																				"type": "boolean"
+																			},
+																			"provider": {
+																				"anyOf": [
+																					{
+																						"const": "bridge",
+																						"type": "string"
+																					},
+																					{
+																						"const": "manteca",
+																						"type": "string"
+																					},
+																					{
+																						"const": "rain",
+																						"type": "string"
+																					},
+																					{
+																						"const": "avenia",
+																						"type": "string"
+																					}
+																				]
 																			},
 																			"reason": {
 																				"type": "string"
@@ -45305,8 +46965,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -45367,8 +47064,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -45432,8 +47166,35 @@
 																			"action": {
 																				"type": "string"
 																			},
+																			"inReview": {
+																				"const": true,
+																				"type": "boolean"
+																			},
 																			"message": {
 																				"type": "string"
+																			},
+																			"offered": {
+																				"type": "boolean"
+																			},
+																			"provider": {
+																				"anyOf": [
+																					{
+																						"const": "bridge",
+																						"type": "string"
+																					},
+																					{
+																						"const": "manteca",
+																						"type": "string"
+																					},
+																					{
+																						"const": "rain",
+																						"type": "string"
+																					},
+																					{
+																						"const": "avenia",
+																						"type": "string"
+																					}
+																				]
 																			},
 																			"reason": {
 																				"type": "string"
@@ -45480,8 +47241,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -45542,8 +47340,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -45605,6 +47440,82 @@
 														"card"
 													],
 													"type": "object"
+												},
+												"informationRequests": {
+													"items": {
+														"properties": {
+															"deadline": {
+																"format": "date-time",
+																"type": "string"
+															},
+															"id": {
+																"type": "string"
+															},
+															"itemCount": {
+																"minimum": 0,
+																"type": "integer"
+															},
+															"onExpiry": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"pause_account"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"close_request"
+																		],
+																		"type": "string"
+																	}
+																]
+															},
+															"provider": {
+																"enum": [
+																	"bridge"
+																],
+																"type": "string"
+															},
+															"since": {
+																"format": "date-time",
+																"type": "string"
+															},
+															"state": {
+																"anyOf": [
+																	{
+																		"enum": [
+																			"preparing"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"open"
+																		],
+																		"type": "string"
+																	},
+																	{
+																		"enum": [
+																			"in_review"
+																		],
+																		"type": "string"
+																	}
+																]
+															}
+														},
+														"required": [
+															"id",
+															"provider",
+															"state",
+															"deadline",
+															"onExpiry",
+															"itemCount",
+															"since"
+														],
+														"type": "object"
+													},
+													"type": "array"
 												},
 												"nextActions": {
 													"items": {
@@ -45766,6 +47677,10 @@
 												"rails": {
 													"items": {
 														"properties": {
+															"blockedSince": {
+																"description": "ISO timestamp the rail became blocked for its current reason: the time its writer stored, Rain's first denial, or Manteca's closure. Absent when no stored time records it.",
+																"type": "string"
+															},
 															"blockingActions": {
 																"items": {
 																	"type": "string"
@@ -46766,6 +48681,9 @@
 														}
 													]
 												},
+												"notSubmitted": {
+													"type": "boolean"
+												},
 												"oneShot": {
 													"type": "boolean"
 												},
@@ -47166,6 +49084,29 @@
 											"required": [
 												"banking",
 												"card"
+											],
+											"type": "object"
+										},
+										"signupIntents": {
+											"properties": {
+												"bank": {
+													"type": "boolean"
+												},
+												"card": {
+													"type": "boolean"
+												},
+												"local": {
+													"type": "boolean"
+												},
+												"qr": {
+													"type": "boolean"
+												}
+											},
+											"required": [
+												"qr",
+												"local",
+												"card",
+												"bank"
 											],
 											"type": "object"
 										},

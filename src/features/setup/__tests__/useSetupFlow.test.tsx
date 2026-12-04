@@ -382,7 +382,7 @@ describe('useSetupFlow — history mode per platform', () => {
     // rateLimitFactor 0: handleNext fire-and-forgets the URL write (void
     // goTo), so without it the assertion can outrun nuqs's throttle queue on
     // a slow runner (this exact pair passed locally and failed in CI)
-    const renderWithUrlSpy = (onUrlUpdate: OnUrlUpdateFunction) =>
+    const renderWithUrlSpy = (onUrlUpdate: OnUrlUpdateFunction, onFinish?: () => Promise<void>) =>
         renderHook(
             () => {
                 const context = useSetupFlowContext()
@@ -396,7 +396,9 @@ describe('useSetupFlow — history mode per platform', () => {
                         onUrlUpdate={onUrlUpdate}
                         rateLimitFactor={0}
                     >
-                        <SetupFlowProvider masterScreenIds={setupScreenIds}>{children}</SetupFlowProvider>
+                        <SetupFlowProvider masterScreenIds={setupScreenIds} onFinish={onFinish}>
+                            {children}
+                        </SetupFlowProvider>
                     </NuqsTestingAdapter>
                 ),
             }
@@ -404,6 +406,21 @@ describe('useSetupFlow — history mode per platform', () => {
 
     afterEach(() => {
         mockIsNativeBridge = false
+    })
+
+    // Smoke review 30 Nov (TASK-25133): a pushed screen kept the close's Exit (router.back) inside /verify.
+    it('web, a host outside /setup (the /verify setup step): transitions replace, so Exit leaves the host', async () => {
+        mockIsNativeBridge = false
+        const onUrlUpdate = jest.fn()
+        const { result } = renderWithUrlSpy(onUrlUpdate, async () => {})
+        await seedSteps(result)
+        await act(async () => {
+            await result.current.flow.handleNext()
+            await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+        const update = onUrlUpdate.mock.calls.at(-1)?.[0]
+        expect(update?.searchParams.get('screen')).toBe('passkey')
+        expect(update?.options.history).toBe('replace')
     })
 
     it('web: transitions push, so browser Back walks the steps', async () => {

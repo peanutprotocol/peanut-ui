@@ -48,8 +48,8 @@ export const stateArb: fc.Arbitrary<JourneyState> = fc
         capNudge: fc.constantFrom(
             null,
             undefined,
-            { state: 'raise', actionKey: 'sumsub:source_of_funds' },
-            { state: 'under-review' }
+            { state: 'raise', actionKey: 'sumsub:source_of_funds', currency: 'ARS' },
+            { state: 'under-review', currency: 'ARS' }
         ),
         maintenance: fc.constantFrom('none', 'none', 'scoped', 'full'),
         userId: fc.constantFrom('user-a', 'user-a', 'user-a', null),

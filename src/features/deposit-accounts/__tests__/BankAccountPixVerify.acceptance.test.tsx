@@ -6,8 +6,9 @@ import { DepositAccountsFlow } from '@/features/deposit-accounts/components/Depo
 import { corridorRecord, DEPOSIT_RAIL_ORDER, emptyCorridorRecord } from '@/features/deposit-accounts/rails'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 
-import { entryChip } from '@/features/kyc-features/report'
-import type { BankRowsInput } from '@/utils/unlock-payments.utils'
+import { entryChip, statusWord } from '@/features/kyc-features/report'
+import type { FeatureReportEntry } from '@/types/capabilities'
+import type { BankRowKey, BankRowsInput } from '@/utils/unlock-payments.utils'
 import type { GateState } from '@/utils/capability-gate'
 
 let mockResidence: 'BR' | 'DE'
@@ -57,17 +58,22 @@ jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({
 }))
 jest.mock('@/hooks/useBankRows', () => ({
     useBankRows: () => {
+        const notOpened: FeatureReportEntry = { state: 'ready' }
+        const entries: Record<BankRowKey, FeatureReportEntry> = {
+            brl: mockResidence === 'BR' ? notOpened : { state: 'refused', reason: 'local_residence_unsupported' },
+            ars: notOpened,
+            usd: notOpened,
+            mxn: notOpened,
+            sepa: notOpened,
+        }
+        const each = <T,>(read: (entry: FeatureReportEntry) => T) =>
+            Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, read(entry)])) as Record<
+                BankRowKey,
+                T
+            >
         const input: BankRowsInput = {
-            bankChips: {
-                brl:
-                    mockResidence === 'BR'
-                        ? 'unlock'
-                        : entryChip({ state: 'refused', reason: 'local_residence_unsupported' }, []),
-                ars: 'unlock',
-                usd: 'unlock',
-                mxn: 'unlock',
-                sepa: 'unlock',
-            },
+            bankChips: each(entryChip),
+            bankWords: each(statusWord),
             closedBecause: mockResidence === 'BR' ? {} : { brl: 'residence' },
             residenceIso2: mockResidence,
             isEuropeResidence: mockResidence === 'DE',
@@ -128,9 +134,8 @@ const pixRow = () => screen.getByTestId('bank-row-brl')
 
 it('opens the same Verify ID drawer for an eligible BRL resident and defers remediation until the CTA', async () => {
     const onExit = show(bankAccountQuery)
-    const verifyBadge = messages.depositAccounts.list.badgeVerifyId
-    expect(within(screen.getByTestId('deposit-account-SEPA_EU')).getByText(verifyBadge)).toBeVisible()
-    expect(within(pixRow()).getByText(verifyBadge)).toBeVisible()
+    // the pill says the state; the action is on the drawer's button
+    expect(within(pixRow()).getByText(messages.verification.status.notSetUp)).toBeVisible()
 
     fireEvent.click(pixRow())
     const dialog = await screen.findByRole('dialog')
@@ -151,11 +156,11 @@ it('opens the same Verify ID drawer for an eligible BRL resident and defers reme
     expect(mockClaim).not.toHaveBeenCalled()
 })
 
-it('keeps Set up and the Pix top-up path when verified identity only needs enrollment', () => {
+it('keeps Not set up and the Pix top-up path when verified identity only needs enrollment', () => {
     mockPixGate = { kind: 'needs-enrollment' }
     show(bankAccountQuery)
 
-    expect(within(pixRow()).getByText(messages.depositAccounts.list.badgeSetUp)).toBeVisible()
+    expect(within(pixRow()).getByText(messages.verification.status.notSetUp)).toBeVisible()
     fireEvent.click(pixRow())
     expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/add-money\/pix(?:\?|$)/))
     expect(mockClaim).not.toHaveBeenCalled()
@@ -172,7 +177,8 @@ it('keeps the residence notice for an ineligible BRL nonresident', async () => {
     }
     show(bankAccountQuery)
 
-    expect(within(pixRow()).queryByText(messages.depositAccounts.list.badgeVerifyId)).not.toBeInTheDocument()
+    expect(within(pixRow()).getByText(messages.depositAccounts.list.badgeNotOffered)).toBeVisible()
+    expect(within(pixRow()).queryByText(messages.verification.status.notSetUp)).not.toBeInTheDocument()
     fireEvent.click(pixRow())
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(messages.depositAccounts.corridors.PIX_BR.residenceTitle)).toBeVisible()

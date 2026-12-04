@@ -13,6 +13,7 @@ name: Code analysis
 
 on:
     pull_request:
+        types: [opened, synchronize, reopened, ready_for_review]
         branches: [main, master, dev, tech-debt]
         # Skip code-analysis on doc-only commits — pure overhead. Not a
         # required gate (just a comment), so paths-ignore is safe here.
@@ -37,7 +38,9 @@ env:
 
 jobs:
     # Runs first; every job below waits for it (backdoor-scan.yml).
+    # Skips on a draft PR, and so does every job that needs it.
     backdoor-scan:
+        if: github.event_name != 'pull_request' || !github.event.pull_request.draft
         uses: ./.github/workflows/backdoor-scan.yml
         secrets:
             TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}

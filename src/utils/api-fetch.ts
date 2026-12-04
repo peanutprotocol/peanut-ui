@@ -4,6 +4,7 @@
 
 import { getAuthHeaders, getAuthToken, authReady } from './auth-token'
 import { fetchWithSentry } from './sentry.utils'
+import type { OfferedStepContext } from './offered-step-refusal'
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import { isCapacitor } from './capacitor'
 import { getCachedBinaryVersion } from './app-version'
@@ -36,6 +37,8 @@ type FetchOptions = RequestInit & {
     redactTelemetry?: boolean
     /** See `FetchWithSentryOptions.idempotent`. Rides through on the spread. */
     idempotent?: boolean
+    /** See `FetchWithSentryOptions.offeredStep`. Rides through on the spread. */
+    offeredStep?: OfferedStepContext
 }
 
 const cancelError = (signal: AbortSignal): unknown =>
@@ -66,6 +69,15 @@ async function callApi(path: string, options?: FetchOptions): Promise<Response> 
     // bundler drops the chunk.
     if (DEV_TOOLS_ENABLED && ensureActiveFixture()) {
         return import('@/dev/fixtures/respond').then((m) => m.fixtureRespond(path, options))
+    }
+    // The server cannot see a tab's fixture, but its receipt routes still read
+    // fixture entries (the drawer prefetches the receipt pdf). Those answers
+    // come from the fixture registry, so a synthetic id never reaches an API.
+    // `typeof window` first: the client build inlines it as false, so webpack
+    // drops this import (server-respond reads next/headers) from client chunks.
+    if (typeof window === 'undefined' && DEV_TOOLS_ENABLED) {
+        const answer = await import('@/dev/fixtures/server-respond').then((m) => m.fixtureServerRespond(path, options))
+        if (answer) return answer
     }
 
     const { timeoutMs, includeAuth = true, beforeDispatch, ...fetchOptions } = options ?? {}

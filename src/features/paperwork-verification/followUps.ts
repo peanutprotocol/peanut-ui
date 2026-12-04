@@ -1,23 +1,28 @@
 import type { FeatureReport, NextAction } from '@/types/capabilities'
 import { isBridgeDocumentTask, isCardDocumentTask, reportTasks, selectVerifyTasks } from '@/utils/bridge-tasks.utils'
-import type { FollowUpLabel } from './components/StepsScreen'
 
-/** A step a feature still asks for once the identity is verified, as the verified timeline shows it. */
+/** A step a feature still asks for once the review passed (Rain's proof of address, a bank document). */
+export type FollowUpLabel = 'cardAddress' | 'cardIdentity' | 'bankDocument' | 'bankTerms' | 'bankCheck'
+
+/** A step a feature still asks for once the identity is verified, as a row above the ways to add money. */
 export interface FollowUpStep {
     label: FollowUpLabel
-    /** the sentence Home's task card says about it, under the timeline's title */
+    /** the sentence Home's task card says about it, under the row's title */
     note:
         | 'home.pendingTasks.cardAddressDescription'
         | 'home.pendingTasks.cardIdentityDescription'
         | 'home.pendingTasks.tosDescription'
         | 'home.pendingTasks.verifyDescription'
         | 'kyc.setup.documentDescription'
-    href: string
+    /** the page that holds the step; none for a bank's, which starts in place as its account's step */
+    href?: string
 }
 
 /**
- * Where each step is done: the card's on /card, which holds the upload; a bank's on
- * Home, whose task card runs its flow (the document, the terms, the partner's own check).
+ * Where each step is done: the card's on /card, which holds the upload; a bank's (the document, the
+ * terms, the partner's own check) in place, as the step of the bank account that asks for it
+ * (`useAccountStep`). Home hid its terms card during onboarding, so a row that sent the user there
+ * led nowhere (Release 171 UX audit F6).
  */
 export function followUpStep(task: NextAction): FollowUpStep {
     if (isCardDocumentTask(task)) {
@@ -26,18 +31,16 @@ export function followUpStep(task: NextAction): FollowUpStep {
             ? { label: 'cardIdentity', note: 'home.pendingTasks.cardIdentityDescription', href: '/card' }
             : { label: 'cardAddress', note: 'home.pendingTasks.cardAddressDescription', href: '/card' }
     }
-    if (task.kind === 'accept-tos')
-        return { label: 'bankTerms', note: 'home.pendingTasks.tosDescription', href: '/home' }
-    if (task.kind === 'sumsub') return { label: 'bankDocument', note: 'kyc.setup.documentDescription', href: '/home' }
-    return { label: 'bankCheck', note: 'home.pendingTasks.verifyDescription', href: '/home' }
+    if (task.kind === 'accept-tos') return { label: 'bankTerms', note: 'home.pendingTasks.tosDescription' }
+    if (task.kind === 'sumsub') return { label: 'bankDocument', note: 'kyc.setup.documentDescription' }
+    return { label: 'bankCheck', note: 'home.pendingTasks.verifyDescription' }
 }
 
 /**
  * The steps still between the verified identity and its payments: Home's tasks whose feature
  * waits on them. A request on a feature that is on (Bridge's terms, its own check or a document,
- * due by a date) keeps a working rail working and unlocks nothing, so Home carries it and the
- * timeline does not: "Unlock eligible payments" stays done (Chip, ui#3913). Once such a request
- * falls due, its feature waits on it again and it is a step.
+ * due by a date) keeps a working rail working, so Home carries it and the verified screen does
+ * not (Chip, ui#3913). Once such a request falls due, its feature waits on it again and it is a step.
  */
 export function verifiedFollowUps(nextActions: NextAction[], report: FeatureReport | undefined): FollowUpStep[] {
     const waitingBankKeys = new Set(

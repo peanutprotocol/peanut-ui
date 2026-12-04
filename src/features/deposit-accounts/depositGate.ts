@@ -20,6 +20,10 @@ import type { DepositCorridor, UnavailableCause, ClaimableCorridor } from './typ
  */
 type DepositGateAction =
     | 'verify'
+    /** `verify` for an ID check left before the scan was sent: the button continues it (TASK-25514) */
+    | 'resume-id'
+    /** `verify` while the sent ID check is reviewed: nothing to press, the drawer says so */
+    | 'id-in-review'
     | 'accept-tos'
     | 'provide-email'
     | 'support'
@@ -93,20 +97,6 @@ const OFFERS_VERIFICATION: ReadonlySet<GateState['kind']> = new Set<GateState['k
 /** Does this gate name a verification step the user can take right now? */
 export function offersVerification(gate: GateState | undefined): boolean {
     return !!gate && OFFERS_VERIFICATION.has(gate.kind)
-}
-
-/**
- * Gate kinds where the user has no usable identity: the only ones a row may
- * say "Verify" for. `fixable-rejection` is a verified user with one more
- * thing the provider asked for, so its row names the ask, not the identity.
- */
-const NEEDS_IDENTITY: ReadonlySet<GateState['kind']> = new Set<GateState['kind']>([
-    'needs-identity',
-    'restart-identity',
-])
-
-export function needsIdentity(gate: GateState | undefined): boolean {
-    return !!gate && NEEDS_IDENTITY.has(gate.kind)
 }
 
 /**

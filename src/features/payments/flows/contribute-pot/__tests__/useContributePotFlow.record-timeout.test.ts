@@ -24,6 +24,7 @@ const resetCtx = () =>
         setCharge: jest.fn(),
         setPayment: jest.fn(),
         setTxHash: jest.fn(),
+        setAmount: jest.fn(),
         setIsSuccess: jest.fn(),
         setCurrentView: jest.fn(),
         refetchRequestPot: jest.fn(),

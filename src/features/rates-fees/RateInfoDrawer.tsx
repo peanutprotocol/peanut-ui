@@ -10,13 +10,20 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import { Icon } from '@/components/Global/Icons/Icon'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import { toSupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
-import { formatAmountNumber } from '@/utils/currency'
+import { formatFiatRate } from '@/utils/currency'
 import { twMerge } from '@/utils/tw'
 import { MarketBenchmarksList } from './MarketBenchmarksList'
-import { BENCHMARK_CURRENCIES, QR_ENABLED_CURRENCIES, RATE_DECIMALS } from './rates-fees.utils'
+import { BENCHMARK_CURRENCIES, QR_ENABLED_CURRENCIES } from './rates-fees.utils'
 import { useAllDisplayRates, useReferenceBenchmarks } from './useRatesAndFees'
 
-export type RateLockMode = 'cbu' | 'qr' | 'indicative'
+export type RateLockMode = 'cbu' | 'qr' | 'withdraw' | 'indicative'
+
+const SUBTITLE_KEY = {
+    cbu: 'drawer.subtitleCbu',
+    qr: 'drawer.subtitleQr',
+    withdraw: 'drawer.subtitleWithdraw',
+    indicative: 'drawer.subtitleLive',
+} as const satisfies Record<RateLockMode, string>
 
 interface RateInfoDrawerProps {
     open: boolean
@@ -48,7 +55,6 @@ export function RateInfoDrawer({
 
     const code = currency.toUpperCase()
     const supported = toSupportedExchangeCurrency(code)
-    const decimals = supported ? RATE_DECIMALS[supported] : 2
     const flagUrl = getCurrencyFlagUrl(code)
     const hasBenchmarks = supported !== null && BENCHMARK_CURRENCIES.has(supported)
     const hasQr = supported !== null && QR_ENABLED_CURRENCIES.has(supported)
@@ -61,15 +67,11 @@ export function RateInfoDrawer({
 
     const entry = ratesSnapshot?.rates[code]
     const buyRate = lockMode === 'cbu' && lockedRate ? lockedRate : entry?.buyRate
-    const sellRate = lockMode === 'qr' && lockedRate ? lockedRate : entry?.sellRate
-
-    const subtitleKey =
-        lockMode === 'cbu' ? 'drawer.subtitleCbu' : lockMode === 'qr' ? 'drawer.subtitleQr' : 'drawer.subtitleLive'
+    const sellRate = (lockMode === 'qr' || lockMode === 'withdraw') && lockedRate ? lockedRate : entry?.sellRate
 
     const formatRate = (value: number | undefined) =>
-        value && Number.isFinite(value)
-            ? `1 USD = ${formatAmountNumber(value, decimals, decimals, locale)} ${code}`
-            : ''
+        value && Number.isFinite(value) ? `1 USD = ${formatFiatRate(value, locale)} ${code}` : '—'
+    const ratesUnavailable = !ratesLoading && !buyRate && !sellRate
 
     return (
         <Drawer open={open} onOpenChange={(next) => !next && onClose()} nested={nested}>
@@ -90,7 +92,7 @@ export function RateInfoDrawer({
                                 {t('drawer.title', { currency: code })}
                             </DrawerTitle>
                             <DrawerDescription className="text-body-xs text-foreground-secondary">
-                                {t(subtitleKey)}
+                                {t(SUBTITLE_KEY[lockMode])}
                             </DrawerDescription>
                         </div>
                     </div>
@@ -98,16 +100,22 @@ export function RateInfoDrawer({
 
                 <div className="flex flex-col gap-3">
                     <Card className="divide-y divide-dashed divide-border-default px-4">
-                        <DataRow
-                            label={t('direction.addShort')}
-                            value={formatRate(buyRate)}
-                            loading={ratesLoading && !buyRate}
-                        />
-                        <DataRow
-                            label={hasQr ? t('direction.withdrawQrShort') : t('direction.withdrawShort')}
-                            value={formatRate(sellRate)}
-                            loading={ratesLoading && !sellRate}
-                        />
+                        {ratesUnavailable ? (
+                            <p className="py-3 text-body-s text-foreground-secondary">{t('widget.rateUnavailable')}</p>
+                        ) : (
+                            <>
+                                <DataRow
+                                    label={t('direction.addShort')}
+                                    value={formatRate(buyRate)}
+                                    loading={ratesLoading && !buyRate}
+                                />
+                                <DataRow
+                                    label={hasQr ? t('direction.withdrawQrShort') : t('direction.withdrawShort')}
+                                    value={formatRate(sellRate)}
+                                    loading={ratesLoading && !sellRate}
+                                />
+                            </>
+                        )}
                     </Card>
 
                     {hasBenchmarks && (

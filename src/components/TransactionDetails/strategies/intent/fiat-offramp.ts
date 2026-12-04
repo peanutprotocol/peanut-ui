@@ -3,7 +3,7 @@ import { personFrom } from '@/lib/person/person'
 import { type TransactionStrategy, type TransactionStrategyOutput } from '../types'
 import { TRANSACTION_NAME_KEYS } from '@/components/TransactionDetails/transaction-name-keys'
 import { normalizeMerchantName } from '@/components/TransactionDetails/transaction-details.utils'
-import { formatPixKey } from '@/utils/pix-key-format.utils'
+import { receiptPixKey } from '@/utils/pix-key-format.utils'
 import { isPixEntry } from '@/components/TransactionDetails/pix-entry'
 
 const BANK_CLAIM: TransactionStrategyOutput = {
@@ -65,11 +65,12 @@ export const fiatOfframp: TransactionStrategy = (entry: HistoryEntry): Transacti
         }
     }
     // A Pix payout to another person's key (TASK-24947) is a send to them, as a Pix-key payment reads
-    // (`qrPay`): the holder the lookup named, owner only, with the key beside the name. A shared
-    // receipt carries no `pixPayout` and reads as a withdrawal.
+    // (`qrPay`): the holder the lookup named, with the key beside the name. The shared receipt carries
+    // the same `pixPayout`, viewer-safe (TASK-25651), so it reads the same. A withdrawal or send always
+    // names its key; only a QR payment's payout has none.
     const payout = entry.extraData?.pixPayout
-    if (payout?.ownAccount === false) {
-        const key = formatPixKey(payout.pixKey)
+    if (payout?.ownAccount === false && payout.pixKey) {
+        const key = receiptPixKey(payout.pixKey)
         return {
             direction: 'send',
             transactionCardType: 'send',

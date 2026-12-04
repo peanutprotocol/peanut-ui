@@ -23,6 +23,11 @@ import type { FeatureReverificationConflict } from '@/app/actions/types/kyc-reve
 import { featureReverificationConflict } from '@/utils/kyc-reverification'
 import type { paths } from '@/types/api.generated'
 import type { RailStatus, RainCardStatus } from '@/constants/api-enums.generated'
+import { parseRainCardFunding } from './rain-card-funding'
+import { parseRainCardOverview } from './rain-card-overview'
+import { reportApiContractError } from '@/utils/api-contracts'
+import type { OfferedStepContext } from '@/utils/offered-step-refusal'
+import { pointerFragment } from '@/utils/json-shape'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -544,6 +549,8 @@ interface RequestOpts {
     stepUpToken?: string
     /** Extra request headers (the Smart Paperwork Verification header on the application). */
     headers?: Record<string, string>
+    /** The request starts a card step the API offered: see `FetchWithSentryOptions.offeredStep`. */
+    offeredStep?: OfferedStepContext
     /**
      * Suppress the GLOBAL cooldown explainer for a 425 (the typed
      * `RainCooldownError` and its telemetry are unchanged). Only the internal
@@ -579,6 +586,7 @@ async function rainRequest<T>(
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
         cache: 'no-store',
         timeoutMs: opts.timeoutMs,
+        ...(opts.offeredStep && { offeredStep: opts.offeredStep }),
     })
 
     if (response.status === 429 && opts.rateLimitSensitive) {
@@ -681,7 +689,13 @@ export class RainVerificationReverificationError extends Error {
 export const rainApi = {
     /** Authoritative card-section state: status + balance + cards. */
     getOverview: async (): Promise<RainCardOverview> => {
-        return rainRequest<RainCardOverview>({ method: 'GET', path: '/rain/cards' })
+        // a failed read: the card screens show their load error, the balance keeps the card out of the sum
+        const overview = parseRainCardOverview(await rainRequest<unknown>({ method: 'GET', path: '/rain/cards' }))
+        if (!overview.ok) {
+            reportApiContractError('/rain/cards', 'GET', pointerFragment(overview.pointer), 200)
+            throw new Error('The card overview has the wrong shape.')
+        }
+        return overview.value
     },
 
     resumeVerification: async (
@@ -707,6 +721,7 @@ export const rainApi = {
             timeoutMs: 10_000,
             callerReportsFailures: true,
             redactTelemetry: true,
+            offeredStep: { step: 'card_verification', family: 'rain', follows: ['entry'] },
         })
         const body: unknown = await response.json().catch(() => null)
         if (!response.ok) {
@@ -726,7 +741,15 @@ export const rainApi = {
      * proxy on the configured chain.
      */
     getCardFunding: async (): Promise<RainCardFunding> => {
-        return rainRequest<RainCardFunding>({ method: 'GET', path: '/rain/cards/funding', noStore: true })
+        // a failed read: the funding state stays unknown, and an unknown state signs nothing
+        const funding = parseRainCardFunding(
+            await rainRequest<unknown>({ method: 'GET', path: '/rain/cards/funding', noStore: true })
+        )
+        if (!funding.ok) {
+            reportApiContractError('/rain/cards/funding', 'GET', pointerFragment(funding.pointer), 200)
+            throw new Error('The card funding state has the wrong shape.')
+        }
+        return funding.value
     },
 
     /**
@@ -747,6 +770,7 @@ export const rainApi = {
             method: 'POST',
             path: '/rain/cards/funding/enroll',
             body: input,
+            offeredStep: { step: 'card_funding', family: 'rain' },
         })
     },
 
@@ -760,6 +784,7 @@ export const rainApi = {
             method: 'POST',
             path: '/rain/cards/funding/grant',
             body: input,
+            offeredStep: { step: 'card_funding', family: 'rain' },
             timeoutMs: 30_000,
         })
     },
@@ -978,6 +1003,11 @@ export const rainApi = {
                     path: '/rain/cards',
                     body,
                     headers: kycClientHeaders(),
+                    offeredStep: {
+                        step: 'card_apply',
+                        family: 'rain',
+                        follows: ['entry', 'pending-residence-blocked'],
+                    },
                     // The first-time-application path runs 7 sequential Sumsub calls, a
                     // deliberate 2.5s readiness sleep, the Rain createApplication call,
                     // and an optional inline issueCard — routinely 7-13s. The default

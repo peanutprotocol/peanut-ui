@@ -1,16 +1,19 @@
 'use client'
 
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion, useIsPresent, useReducedMotion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import { twMerge } from '@/utils/tw'
+import { HELPER_CLEARANCE_CLASS, HELPER_POSITION_CLASS, type HelperClearance } from '../helperFootprint'
 import type { StuckBuddyPose } from '../types'
 import { PeanutBuddyMascot } from './PeanutBuddyMascot'
 
 export const WHIMSY_WAVE_MS = 9_000
 export const WHIMSY_EXIT_SLIDE_MS = 680
 export const LOAD_FALLBACK_MS = 1_500
+/** A stuck prompt nobody answers leaves on its own, so it never sits over the screen for the rest of the visit. */
+export const IGNORED_AUTO_HIDE_MS = 30_000
 
 interface PeanutBuddyProps {
     pose: StuckBuddyPose
@@ -19,7 +22,7 @@ interface PeanutBuddyProps {
     dismissLabel: string
     mascotLabel: string
     /** Offset bottom clearance so Peanut always docks cleanly above BottomNav or a pinned CTA footer. */
-    clearance: 'bottom-nav' | 'footer' | 'setup-footer'
+    clearance: HelperClearance
     /**
      * Playful Home-idle cameo mode (no speech bubble): Peanut walks in, does a friendly Disney
      * hop-wave for ~9s, and walks cheerfully back off the right edge unless tapped.
@@ -30,12 +33,8 @@ interface PeanutBuddyProps {
     onAction: () => void
     onDismiss: () => void
     onAutoLeave?: () => void
-}
-
-const CLEARANCE_CLASS: Record<PeanutBuddyProps['clearance'], string> = {
-    'bottom-nav': 'bottom-[calc(5.5rem_+_var(--safe-bottom))]',
-    footer: 'bottom-[calc(6.5rem_+_var(--safe-bottom))]',
-    'setup-footer': 'bottom-[calc(9.5rem_+_var(--safe-bottom))]',
+    /** Fired when a stuck prompt has been on screen for `IGNORED_AUTO_HIDE_MS` with no tap. */
+    onIgnored?: () => void
 }
 
 /**
@@ -58,8 +57,11 @@ export function PeanutBuddy({
     onAction,
     onDismiss,
     onAutoLeave,
+    onIgnored,
 }: PeanutBuddyProps) {
     const reducedMotion = Boolean(useReducedMotion())
+    // Leaving (a guard fired, a control slid under it): no tap may land on the helper during its exit animation.
+    const isPresent = useIsPresent()
     const [bubbleVisible, setBubbleVisible] = useState(reducedMotion && !whimsy)
     const [whimsyLanded, setWhimsyLanded] = useState(false)
     const [whimsyExiting, setWhimsyExiting] = useState(false)
@@ -144,6 +146,38 @@ export function PeanutBuddy({
         return () => window.clearTimeout(finishTimer)
     }, [whimsy, whimsyExiting, onAutoLeave])
 
+    // The host re-creates its callbacks on every 5 s clock tick; a ref keeps that from restarting the timer.
+    const onIgnoredRef = useRef(onIgnored)
+    onIgnoredRef.current = onIgnored
+    const isPromptOnScreen = !whimsy && (bubbleVisible || reducedMotion)
+    // Visible time only, like the helper's other clocks: time in the bank app is not time spent ignoring it.
+    useEffect(() => {
+        if (!isPromptOnScreen) return
+        let remaining = IGNORED_AUTO_HIDE_MS
+        let startedAt = 0
+        let timer: number | undefined
+        const start = () => {
+            startedAt = Date.now()
+            timer = window.setTimeout(() => onIgnoredRef.current?.(), remaining)
+        }
+        const pause = () => {
+            if (timer === undefined) return
+            window.clearTimeout(timer)
+            timer = undefined
+            remaining = Math.max(0, remaining - (Date.now() - startedAt))
+        }
+        const onVisibility = () => {
+            if (document.visibilityState === 'hidden') pause()
+            else if (timer === undefined) start()
+        }
+        if (document.visibilityState !== 'hidden') start()
+        document.addEventListener('visibilitychange', onVisibility)
+        return () => {
+            document.removeEventListener('visibilitychange', onVisibility)
+            if (timer !== undefined) window.clearTimeout(timer)
+        }
+    }, [isPromptOnScreen])
+
     // Skip unrequested whimsical motion completely under prefers-reduced-motion or mascot load failure.
     if (whimsy && (reducedMotion || mascotFailed)) return null
 
@@ -171,8 +205,10 @@ export function PeanutBuddy({
                         }
             }
             className={twMerge(
-                'pointer-events-none fixed right-3 z-10 flex max-w-[calc(100vw-1.5rem)] items-end gap-2 md:right-6',
-                CLEARANCE_CLASS[clearance]
+                'pointer-events-none z-10 flex max-w-[calc(100vw-1.5rem)] items-end gap-2',
+                HELPER_POSITION_CLASS,
+                HELPER_CLEARANCE_CLASS[clearance],
+                !isPresent && '[&_*]:pointer-events-none!'
             )}
         >
             {!whimsy && (
@@ -201,13 +237,12 @@ export function PeanutBuddy({
                                 onClick={onDismiss}
                                 aria-label={dismissLabel}
                                 data-testid="peanut-buddy-dismiss"
-                                className="-mt-1 -mr-1 w-10 shrink-0 text-foreground-secondary"
+                                className="-mt-1 -mr-1 size-11 shrink-0 text-foreground-secondary"
                             />
                         </div>
                         <Button
                             type="button"
                             variant="primary"
-                            size="small"
                             shadowSize="2"
                             onClick={onAction}
                             data-testid="peanut-buddy-cta"

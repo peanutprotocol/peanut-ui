@@ -1,6 +1,7 @@
 import { parsePositiveRate } from '@/lib/money'
 import { AccountType } from '@/interfaces/interfaces'
 import { serverFetch } from '@/utils/api-fetch'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 
 export interface ExchangeRateResponse {
     from: string
@@ -12,6 +13,13 @@ export interface ExchangeRateResponse {
 }
 
 export type ExchangeRateFailure = 'timeout' | 'network' | 'http' | 'invalid_rate'
+
+const exchangeRateDecoder = customDecoder<ExchangeRateResponse>('GET /bridge/exchange-rate', (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const record = body as Record<string, unknown>
+    if (['buy_rate', 'sell_rate'].some((field) => parsePositiveRate(record[field]) === null)) return null
+    return body as ExchangeRateResponse
+})
 
 /**
  * Fetch the current exchange rate for a given bank account type.
@@ -32,17 +40,27 @@ export async function getExchangeRate(
             ...options,
         })
 
-        // A non-JSON body (an edge error page) is still an HTTP failure with a status, not a transport one.
-        const data = await response.json().catch(() => undefined)
+        const decoded = await decodeApiResponse(response, exchangeRateDecoder, {
+            route: '/bridge/exchange-rate',
+            method: 'GET',
+            fallbackMessage: 'Failed to fetch exchange rate.',
+            invalidShapeMessage: 'Invalid exchange rate response.',
+        })
 
-        if (!response.ok) {
-            return { error: data?.error || 'Failed to fetch exchange rate.', status: response.status, failure: 'http' }
-        }
-        if (!data || ['buy_rate', 'sell_rate'].some((field) => parsePositiveRate(data[field]) === null)) {
-            return { error: 'Invalid exchange rate response.', status: response.status, failure: 'invalid_rate' }
+        if (!decoded.ok) {
+            if (decoded.kind === 'http') {
+                const body =
+                    decoded.body && typeof decoded.body === 'object' && !Array.isArray(decoded.body)
+                        ? (decoded.body as Record<string, unknown>)
+                        : null
+                const error =
+                    typeof body?.error === 'string' && body.error ? body.error : 'Failed to fetch exchange rate.'
+                return { error, status: decoded.status, failure: 'http' }
+            }
+            return { error: 'Invalid exchange rate response.', status: decoded.status, failure: 'invalid_rate' }
         }
 
-        return { data }
+        return { data: decoded.data }
     } catch (error) {
         // apiFetch (or the caller, with callerReportsFailures) records the
         // failure; a second console exception here adds no diagnostic context.

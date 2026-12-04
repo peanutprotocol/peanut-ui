@@ -89,7 +89,9 @@ export const ListItem = ({
             <div className="flex min-w-0 items-center gap-3">
                 {leading}
                 {/* copy wraps, never ellipsizes: a cut title hid the row's meaning at
-                    375px ("Withdraw to your own accou…", QA 2026-09-24). Data titles
+                    375px ("Withdraw to your own accou…", QA 2026-09-24). A word too long for
+                    the line hyphenates in the page language instead of breaking bare
+                    ("Transferênc / ia", blind QA release 171). Data titles
                     opt into one line with `truncate`, so a long address cannot
                     stack three lines. Custom nodes get a div, since a div inside a
                     span is invalid html */}
@@ -98,7 +100,7 @@ export const ListItem = ({
                         <span
                             className={twMerge(
                                 'text-body-m-semibold',
-                                truncate ? 'truncate' : 'break-words',
+                                truncate ? 'truncate' : 'break-words hyphens-auto',
                                 titleColor
                             )}
                         >

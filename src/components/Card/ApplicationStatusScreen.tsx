@@ -10,6 +10,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { DocumentRequestState } from '@/components/Kyc/DocumentRequestState'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
+import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 
 type Variant =
     | 'pending'
@@ -111,7 +112,6 @@ const SUPPORT_VARIANTS: ReadonlySet<Variant> = new Set(['requires-info', 'requir
  * the full list is published. Mirrors CardTermsScreen's absolute-URL pattern.
  */
 const PROHIBITED_ACTIVITIES_POLICY_URL = 'https://peanut.me/en/card-prohibited-activities'
-const RESIDENCE_CHANGE_URL = '/settings/details?open=residence'
 
 const ApplicationStatusScreen: FC<Props> = ({
     variant,
@@ -224,7 +224,7 @@ const ApplicationStatusScreen: FC<Props> = ({
                             </LinkButton>
                         )}
                         {variant === 'pending-residence-blocked' && (
-                            <LinkButton href={RESIDENCE_CHANGE_URL} onClick={() => track('change_residence', 'tap')}>
+                            <LinkButton href={RESIDENCE_CHANGE_HREF} onClick={() => track('change_residence', 'tap')}>
                                 {t('status.pendingResidenceBlockedCta')}
                             </LinkButton>
                         )}

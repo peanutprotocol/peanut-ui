@@ -158,6 +158,8 @@ describe('12 Celebration', () => {
         expect(setupState(container)).toBe('default')
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(copyRx('setupRedesign.done.title'))
         expect(screen.getByText(textMatch('@kim'))).toBeInTheDocument()
+        // a new sign-up has no provider account yet, so no check mark beside the own name (design.md status words)
+        expect(screen.getByTestId('name-chip')).not.toHaveAttribute('data-verified')
         expect(screen.getByText(textMatch(copy('setupRedesign.done.sub')))).toBeInTheDocument()
         expect(screen.getByText(textMatch(copy('setupRedesign.done.going')))).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: copyRx('setup.navigation.goBack') })).toBeNull()
@@ -198,7 +200,7 @@ describe('12 Celebration', () => {
     })
 
     it('after Confirm later (quiet) there is no celebration: no confetti, no headline, straight into the account', () => {
-        // a default sign-up, which would otherwise get the Verify now buttons and hold the redirect
+        // a default sign-up, which would otherwise get the Verify identity buttons and hold the redirect
         renderRedesign(<CelebrationScreen quiet />, {
             screenId: 'advantage-control',
             seed: { signupCompleted: true, username: 'kim' },
@@ -294,7 +296,7 @@ describe('12 Celebration and the one verify screen (a default sign-up)', () => {
     const celebrationVerify = () => screen.getByTestId('setup-redesign-celebration-verify-now')
     const later = () => screen.getByRole('button', { name: copyRx('setupRedesign.verifyStart.remindLater') })
 
-    it("VS-1 Celebration: dev's copy, a white Verify now and a Remind me later link in place of the wait", () => {
+    it("VS-1 Celebration: dev's copy, a white Verify identity and a Remind me later link in place of the wait", () => {
         const { container } = renderStep()
         expect(setupState(container)).toBe('buttons')
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(copyRx('setupRedesign.done.title'))
@@ -312,7 +314,7 @@ describe('12 Celebration and the one verify screen (a default sign-up)', () => {
         expect(mockReplace).not.toHaveBeenCalled()
     })
 
-    it('VS-2 Verify now leaves sign-up for /verify in its place: no Verify start step, so no sign-up footer there', async () => {
+    it('VS-2 Verify identity leaves sign-up for /verify in its place: no Verify start step, so no sign-up footer there', async () => {
         const { container } = renderStep()
         await act(async () => fireEvent.click(celebrationVerify()))
         expect(signupControls(posthog.capture as jest.Mock)).toEqual(['celebration:open', 'celebration-verify-now:tap'])
@@ -327,7 +329,7 @@ describe('12 Celebration and the one verify screen (a default sign-up)', () => {
         expect(screen.queryByTestId('setup-redesign-verify-start')).toBeNull()
     })
 
-    it('VS-3 Verify now clears a stored redirect of an earlier session', async () => {
+    it('VS-3 Verify identity clears a stored redirect of an earlier session', async () => {
         setRedirectUrl('/profile', 'session-end')
         renderStep()
         await act(async () => fireEvent.click(celebrationVerify()))
@@ -395,7 +397,7 @@ describe('12 Celebration and the one verify screen (a default sign-up)', () => {
         expect(mockReplace).toHaveBeenCalledWith('/home')
     })
 
-    it('VS-8 card only (bank rails closed) still gets the buttons, and Verify now opens /verify', async () => {
+    it('VS-8 card only (bank rails closed) still gets the buttons, and Verify identity opens /verify', async () => {
         mockRestrictions = { banking: true, card: false }
         renderStep()
         await act(async () => fireEvent.click(celebrationVerify()))

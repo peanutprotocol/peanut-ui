@@ -2655,7 +2655,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         customerId?: string;
-                        customerStatus?: "active" | "not_started" | "incomplete" | "under_review" | "awaiting_questionnaire" | "awaiting_ubo" | "paused" | "offboarded" | "rejected";
+                        customerStatus?: "active" | "not_started" | "incomplete" | "under_review" | "awaiting_questionnaire" | "awaiting_ubo" | "paused" | "offboarded" | "rejected" | "deposits_restricted";
                         endorsements?: {
                             additionalRequirements?: string[];
                             complete?: string[];
@@ -5756,12 +5756,15 @@ export interface paths {
                         "application/json": {
                             bankTransfers: {
                                 currency: string;
+                                depositPctFee?: string;
                                 direction: "deposit" | "withdraw" | "both";
                                 flatFee: string;
                                 id: string;
                                 minAmount?: string;
                                 minDeposit?: string;
                                 minPayout?: string;
+                                /** @description The rail is paused for everyone: it starts no new transfer until it reopens. */
+                                paused?: boolean;
                                 payer: "peanut" | "provider";
                                 rails: string[];
                                 residency?: string;
@@ -6532,7 +6535,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    kind: "ONRAMP" | "OFFRAMP" | "P2P_SEND" | "P2P_REQUEST_FULFILL" | "DIRECT_TRANSFER" | "SEND_LINK" | "SEND_LINK_CLAIM" | "CRYPTO_DEPOSIT" | "CRYPTO_WITHDRAW" | "CARD_SPEND_AUTH" | "CARD_SPEND_CLEAR" | "CARD_AUTH_REVERSAL" | "QR_PAY" | "INTERNAL_TRANSFER" | "REWARD_PAYOUT" | "REFUND" | "CHARGEBACK" | "PERK_REWARD";
+                    kind: "ONRAMP" | "OFFRAMP" | "P2P_SEND" | "P2P_REQUEST_FULFILL" | "DIRECT_TRANSFER" | "SEND_LINK" | "SEND_LINK_CLAIM" | "CRYPTO_DEPOSIT" | "CRYPTO_WITHDRAW" | "CARD_SPEND_AUTH" | "CARD_SPEND_CLEAR" | "CARD_AUTH_REVERSAL" | "QR_PAY" | "INTERNAL_TRANSFER" | "REWARD_PAYOUT" | "REFUND" | "CHARGEBACK" | "REWARD_GRANT" | "REWARD_REVERSAL" | "PERK_REWARD";
                 };
                 header?: never;
                 path: {
@@ -6550,6 +6553,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             extraData?: {
+                                /** @description On a Bridge EUR deposit (EUR account or one-off top-up): the EUR deposit fee Bridge withheld, in euros to the cent. Absent when none. The receipt shows it as its own Peanut fee row. */
+                                depositFeeEur?: string;
                                 /** @description The intent’s own status, finer than the entry’s status. On a withdrawal: AWAITING_USER_ACTION is not signed yet, PROCESSING is signed and not confirmed. */
                                 intentStatus?: "PENDING" | "AWAITING_USER_ACTION" | "AWAITING_SETTLEMENT" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED" | "REFUNDED";
                                 /**
@@ -6562,13 +6567,17 @@ export interface paths {
                                     codePayable: boolean;
                                     expiresAt: string | null;
                                 };
-                                /** @description Who a Pix withdrawal or send paid, from the key lookup at the review (owner only; never on a public receipt). Null holder and bank on a withdrawal opened before they were kept. */
+                                /** @description Who an Avenia Pix withdrawal, send or QR payment paid, as the viewer may read it; on a shared receipt too. Null holder and bank on a withdrawal opened before they were kept. */
                                 pixPayout?: {
                                     bankName: string | null;
+                                    /** @description The Pix end-to-end id, from the settlement on; null before. */
+                                    endToEndId: string | null;
+                                    /** @description The key’s holder from the lookup at the review, or the QR payment’s merchant. Null for anyone but the owner when the payout paid the user’s own account: the app then names the sender. */
                                     holderName: string | null;
+                                    /** @description The lookup’s precheck that the key is the user’s own; null on a QR payment. */
                                     ownAccount: boolean | null;
-                                    /** @description Raw: the app formats a CPF, a phone or a CNPJ */
-                                    pixKey: string;
+                                    /** @description The key paid; null on a QR payment, which pays a code. The owner reads it raw (the app formats a CPF, a phone or a CNPJ); anyone else reads a CPF key as ***.456.789-** and every other key in full. */
+                                    pixKey: string | null;
                                 };
                                 pixRecovery?: {
                                     failureCode: string | null;
@@ -6914,7 +6923,7 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
-                            /** @description True when the inviter's residence country is in the referral offer markets. */
+                            /** @description True when the season takes sign-ups and the inviter's residence is in a market where the friend gets their own Reward, not stopped by hand. */
                             referralOfferEligible: boolean;
                             username: string;
                         };
@@ -7844,7 +7853,10 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -7884,7 +7896,14 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        category?: string;
+                        ids?: string[];
+                    };
+                };
+            };
             responses: {
                 /** @description Default Response */
                 200: {
@@ -15251,6 +15270,7 @@ export interface paths {
                                 };
                                 railId: string;
                                 rules?: {
+                                    feePercent?: string;
                                     max?: {
                                         amount: string;
                                         currency: string;
@@ -15511,7 +15531,7 @@ export interface paths {
                          *           "friendId": "00000000-0000-4000-8000-000000000202",
                          *           "id": "00000000-0000-4000-8000-000000000101",
                          *           "reason": "REFERRAL_INVITER",
-                         *           "seasonId": "navidad-2026",
+                         *           "seasonId": "season-1",
                          *           "state": "IN_REVIEW",
                          *           "unlocksAt": "2026-12-17T10:00:00.000Z"
                          *         },
@@ -15523,7 +15543,7 @@ export interface paths {
                          *           "friendId": "00000000-0000-4000-8000-000000000201",
                          *           "id": "00000000-0000-4000-8000-000000000102",
                          *           "reason": "REFERRAL_INVITER",
-                         *           "seasonId": "navidad-2026",
+                         *           "seasonId": "season-1",
                          *           "state": "LOCKED",
                          *           "unlocksAt": "2026-12-16T09:00:00.000Z"
                          *         },
@@ -15535,7 +15555,7 @@ export interface paths {
                          *           "friendId": "00000000-0000-4000-8000-000000000202",
                          *           "id": "00000000-0000-4000-8000-000000000103",
                          *           "reason": "REFERRAL_INVITER",
-                         *           "seasonId": "navidad-2026",
+                         *           "seasonId": "season-1",
                          *           "state": "LOCKED",
                          *           "unlocksAt": "2026-12-16T18:30:00.000Z"
                          *         },
@@ -15559,7 +15579,7 @@ export interface paths {
                          *           "friendId": "00000000-0000-4000-8000-000000000204",
                          *           "id": "00000000-0000-4000-8000-000000000105",
                          *           "reason": "REFERRAL_INVITER",
-                         *           "seasonId": "navidad-2026",
+                         *           "seasonId": "season-1",
                          *           "state": "AVAILABLE",
                          *           "unlocksAt": "2026-12-05T12:00:00.000Z"
                          *         },
@@ -15571,7 +15591,7 @@ export interface paths {
                          *           "friendId": "00000000-0000-4000-8000-000000000204",
                          *           "id": "00000000-0000-4000-8000-000000000106",
                          *           "reason": "REFERRAL_INVITER",
-                         *           "seasonId": "navidad-2026",
+                         *           "seasonId": "season-1",
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-11T08:00:00.000Z"
                          *         },
@@ -15583,7 +15603,7 @@ export interface paths {
                          *           "friendId": "00000000-0000-4000-8000-000000000202",
                          *           "id": "00000000-0000-4000-8000-000000000107",
                          *           "reason": "REFERRAL_INVITER",
-                         *           "seasonId": "navidad-2026",
+                         *           "seasonId": "season-1",
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-06T11:00:00.000Z"
                          *         },
@@ -15595,7 +15615,7 @@ export interface paths {
                          *           "friendId": "00000000-0000-4000-8000-000000000204",
                          *           "id": "00000000-0000-4000-8000-000000000108",
                          *           "reason": "REFERRAL_INVITER",
-                         *           "seasonId": "navidad-2026",
+                         *           "seasonId": "season-1",
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-04T16:00:00.000Z"
                          *         },
@@ -15607,14 +15627,14 @@ export interface paths {
                          *           "friendId": "00000000-0000-4000-8000-000000000204",
                          *           "id": "00000000-0000-4000-8000-000000000109",
                          *           "reason": "REFERRAL_INVITER",
-                         *           "seasonId": "navidad-2026",
+                         *           "seasonId": "season-1",
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-03T19:00:00.000Z"
                          *         }
                          *       ],
                          *       "season": {
                          *         "endDate": "2027-01-07",
-                         *         "id": "navidad-2026",
+                         *         "id": "season-1",
                          *         "name": "Navidad"
                          *       }
                          *     }
@@ -15646,11 +15666,11 @@ export interface paths {
                                 earnedUsd: number;
                                 /** @description The friend's username. */
                                 handle: string;
-                                /** @description Stable id of the friend. Rewards point at it, and so will graph edges. */
+                                /** @description Stable id of the friend. Rewards point at it, and so does the edge with the same id in GET /invites/user-graph. */
                                 id: string;
                                 /** @description True while a Reward from this friend is IN_REVIEW. */
                                 inReview: boolean;
-                                /** @description The friend's next step. Null when every step is done or the friend's spend no longer counts. */
+                                /** @description The friend's next step, as the step sweep would pay it. Null when no further step pays the inviter for this friend: every step done, the spend window closed, a market outside the programme or stopped, or the 10-paid-friend limit. */
                                 nextStep: {
                                     /** @description What the inviter gets at that step. */
                                     inviterRewardUsd: number;
@@ -15698,25 +15718,13 @@ export interface paths {
                             season: {
                                 /**
                                  * Format: date
-                                 * @description The last day a friend can sign up (UTC), inclusive.
+                                 * @description The last day a friend can sign up, inclusive, in Buenos Aires and São Paulo time (UTC-3).
                                  */
                                 endDate: string;
                                 id: string;
                                 /** @description For example "Navidad". */
                                 name: string;
                             } | null;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                501: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
                         };
                     };
                 };
@@ -17073,21 +17081,33 @@ export interface paths {
                                         accounts: {
                                             [key: string]: {
                                                 action?: string;
+                                                /** @constant */
+                                                inReview?: true;
                                                 message?: string;
+                                                offered?: boolean;
+                                                provider?: "bridge" | "manteca" | "rain" | "avenia";
                                                 reason?: string;
                                                 since?: string;
                                                 state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                             };
                                         };
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                     card: {
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
@@ -17096,26 +17116,50 @@ export interface paths {
                                         accounts: {
                                             [key: string]: {
                                                 action?: string;
+                                                /** @constant */
+                                                inReview?: true;
                                                 message?: string;
+                                                offered?: boolean;
+                                                provider?: "bridge" | "manteca" | "rain" | "avenia";
                                                 reason?: string;
                                                 since?: string;
                                                 state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                             };
                                         };
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                     qr: {
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                 };
+                                informationRequests?: {
+                                    /** Format: date-time */
+                                    deadline: string;
+                                    id: string;
+                                    itemCount: number;
+                                    onExpiry: "pause_account" | "close_request";
+                                    /** @enum {string} */
+                                    provider: "bridge";
+                                    /** Format: date-time */
+                                    since: string;
+                                    state: "preparing" | "open" | "in_review";
+                                }[];
                                 nextActions: {
                                     currency?: string;
                                     effectiveDate?: string;
@@ -17132,6 +17176,8 @@ export interface paths {
                                     tosUrl?: string;
                                 }[];
                                 rails: {
+                                    /** @description ISO timestamp the rail became blocked for its current reason: the time its writer stored, Rain's first denial, or Manteca's closure. Absent when no stored time records it. */
+                                    blockedSince?: string;
                                     blockingActions?: string[];
                                     channel: "bank" | "card" | "qr-only";
                                     country: string;
@@ -17528,6 +17574,7 @@ export interface paths {
                                     pending: string[];
                                 };
                                 rules?: {
+                                    feePercent?: string;
                                     max?: {
                                         amount: string;
                                         currency: string;
@@ -17592,6 +17639,7 @@ export interface paths {
                                 };
                                 railId: string;
                                 rules?: {
+                                    feePercent?: string;
                                     max?: {
                                         amount: string;
                                         currency: string;
@@ -17630,10 +17678,12 @@ export interface paths {
                                 status: "provisioning" | "active" | "retiring" | "revoked";
                             }[];
                             unavailable: {
-                                cause?: "review-action" | "review-pending" | "not_started" | "setup-pending" | "setup-failed" | "review-closed" | "residence-restricted" | "identity-rejected" | "address-required" | "address-in-review" | "not-open";
+                                cause?: "review-action" | "review-pending" | "not_started" | "setup-pending" | "setup-failed" | "review-closed" | "residence-restricted" | "identity-rejected" | "address-required" | "address-in-review" | "not-open" | "paused";
                                 country: string;
                                 currency: string;
                                 method: string;
+                                /** @enum {string} */
+                                pauseReason?: "information-request";
                                 /** Format: date-time */
                                 pendingSince?: string;
                                 railId: string;
@@ -17706,6 +17756,7 @@ export interface paths {
                                 };
                                 railId: string;
                                 rules?: {
+                                    feePercent?: string;
                                     max?: {
                                         amount: string;
                                         currency: string;
@@ -18448,6 +18499,263 @@ export interface paths {
                         } | {
                             error: string;
                             userMessage: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/information-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                    "api-key"?: string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "deadline": "2026-01-31T00:00:00.000Z",
+                         *       "id": "0b9a4c1e-5f3d-4c2a-9e8b-1a2b3c4d5e6f",
+                         *       "itemCount": 2,
+                         *       "items": [
+                         *         {
+                         *           "answerKinds": [
+                         *             "text",
+                         *             "document"
+                         *           ],
+                         *           "id": "item_example_1",
+                         *           "question": "Where does the money you add to Peanut come from?",
+                         *           "template": "source_of_funds"
+                         *         },
+                         *         {
+                         *           "answerKinds": [
+                         *             "text"
+                         *           ],
+                         *           "id": "item_example_2",
+                         *           "question": "What do you do for work?",
+                         *           "template": "occupation"
+                         *         }
+                         *       ],
+                         *       "onExpiry": "close_request",
+                         *       "provider": "bridge",
+                         *       "since": "2026-01-01T00:00:00.000Z",
+                         *       "state": "open",
+                         *       "submission": null,
+                         *       "version": "c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2"
+                         *     }
+                         */
+                        "application/json": {
+                            /** Format: date-time */
+                            deadline: string;
+                            id: string;
+                            itemCount: number;
+                            items: {
+                                answerKinds: ("text" | "document")[];
+                                id: string;
+                                question: string;
+                                template: "source_of_funds" | "occupation" | "account_purpose" | "expected_activity" | "proof_of_address" | "identity_document" | "payment_purpose" | "sender_relationship" | "other";
+                            }[];
+                            onExpiry: "pause_account" | "close_request";
+                            /** @enum {string} */
+                            provider: "bridge";
+                            /** Format: date-time */
+                            since: string;
+                            state: "preparing" | "open" | "in_review";
+                            submission: {
+                                /** Format: date-time */
+                                at: string;
+                                reason?: "refused" | "provider_error" | "not_received";
+                                status: "sending" | "unconfirmed" | "accepted" | "rejected";
+                            } | null;
+                            version: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/information-requests/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                    "api-key"?: string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "status": "accepted"
+                         *     }
+                         */
+                        "application/json": {
+                            status: "accepted" | "unconfirmed";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "status": "unconfirmed"
+                         *     }
+                         */
+                        "application/json": {
+                            status: "accepted" | "unconfirmed";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
                         };
                     };
                 };
@@ -19393,44 +19701,64 @@ export interface paths {
                          *         "bank": {
                          *           "accounts": {
                          *             "EUR": {
+                         *               "offered": true,
+                         *               "provider": "bridge",
                          *               "since": "2026-01-01T00:00:00.000Z",
                          *               "state": "setting_up"
                          *             },
                          *             "GBP": {
+                         *               "offered": true,
+                         *               "provider": "bridge",
                          *               "since": "2026-01-01T00:00:00.000Z",
                          *               "state": "setting_up"
                          *             },
                          *             "MXN": {
+                         *               "offered": true,
+                         *               "provider": "bridge",
                          *               "since": "2026-01-01T00:00:00.000Z",
                          *               "state": "setting_up"
                          *             },
                          *             "USD": {
+                         *               "offered": true,
+                         *               "provider": "bridge",
                          *               "since": "2026-01-01T00:00:00.000Z",
                          *               "state": "setting_up"
                          *             }
                          *           },
+                         *           "offered": true,
+                         *           "provider": "bridge",
                          *           "since": "2026-01-01T00:00:00.000Z",
                          *           "state": "setting_up"
                          *         },
                          *         "card": {
                          *           "action": "activate",
+                         *           "offered": true,
+                         *           "provider": "rain",
                          *           "state": "ready"
                          *         },
                          *         "local": {
                          *           "accounts": {
                          *             "ARS": {
+                         *               "offered": false,
+                         *               "provider": "manteca",
                          *               "reason": "local_residence_unsupported",
                          *               "state": "refused"
                          *             },
                          *             "BRL": {
+                         *               "offered": false,
+                         *               "provider": "manteca",
                          *               "reason": "local_residence_unsupported",
                          *               "state": "refused"
                          *             }
                          *           },
+                         *           "offered": false,
+                         *           "provider": "manteca",
                          *           "reason": "local_residence_unsupported",
                          *           "state": "refused"
                          *         },
                          *         "qr": {
+                         *           "offered": true,
+                         *           "provider": "manteca",
                          *           "state": "on"
                          *         }
                          *       }
@@ -19442,21 +19770,33 @@ export interface paths {
                                     accounts: {
                                         [key: string]: {
                                             action?: string;
+                                            /** @constant */
+                                            inReview?: true;
                                             message?: string;
+                                            offered?: boolean;
+                                            provider?: "bridge" | "manteca" | "rain" | "avenia";
                                             reason?: string;
                                             since?: string;
                                             state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                         };
                                     };
                                     action?: string;
+                                    /** @enum {boolean} */
+                                    inReview?: true;
                                     message?: string;
+                                    offered?: boolean;
+                                    provider?: "bridge" | "manteca" | "rain" | "avenia";
                                     reason?: string;
                                     since?: string;
                                     state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                 };
                                 card: {
                                     action?: string;
+                                    /** @enum {boolean} */
+                                    inReview?: true;
                                     message?: string;
+                                    offered?: boolean;
+                                    provider?: "bridge" | "manteca" | "rain" | "avenia";
                                     reason?: string;
                                     since?: string;
                                     state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
@@ -19465,21 +19805,33 @@ export interface paths {
                                     accounts: {
                                         [key: string]: {
                                             action?: string;
+                                            /** @constant */
+                                            inReview?: true;
                                             message?: string;
+                                            offered?: boolean;
+                                            provider?: "bridge" | "manteca" | "rain" | "avenia";
                                             reason?: string;
                                             since?: string;
                                             state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                         };
                                     };
                                     action?: string;
+                                    /** @enum {boolean} */
+                                    inReview?: true;
                                     message?: string;
+                                    offered?: boolean;
+                                    provider?: "bridge" | "manteca" | "rain" | "avenia";
                                     reason?: string;
                                     since?: string;
                                     state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                 };
                                 qr: {
                                     action?: string;
+                                    /** @enum {boolean} */
+                                    inReview?: true;
                                     message?: string;
+                                    offered?: boolean;
+                                    provider?: "bridge" | "manteca" | "rain" | "avenia";
                                     reason?: string;
                                     since?: string;
                                     state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
@@ -20401,6 +20753,7 @@ export interface paths {
                                     qr: boolean;
                                 } | null;
                                 kycIntentsSetAt?: string | null;
+                                notSubmitted?: boolean;
                                 oneShot?: boolean;
                                 oneShotStartedAt?: string | null;
                                 reason?: {
@@ -21136,21 +21489,33 @@ export interface paths {
                                         accounts: {
                                             [key: string]: {
                                                 action?: string;
+                                                /** @constant */
+                                                inReview?: true;
                                                 message?: string;
+                                                offered?: boolean;
+                                                provider?: "bridge" | "manteca" | "rain" | "avenia";
                                                 reason?: string;
                                                 since?: string;
                                                 state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                             };
                                         };
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                     card: {
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
@@ -21159,26 +21524,50 @@ export interface paths {
                                         accounts: {
                                             [key: string]: {
                                                 action?: string;
+                                                /** @constant */
+                                                inReview?: true;
                                                 message?: string;
+                                                offered?: boolean;
+                                                provider?: "bridge" | "manteca" | "rain" | "avenia";
                                                 reason?: string;
                                                 since?: string;
                                                 state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                             };
                                         };
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                     qr: {
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                 };
+                                informationRequests?: {
+                                    /** Format: date-time */
+                                    deadline: string;
+                                    id: string;
+                                    itemCount: number;
+                                    onExpiry: "pause_account" | "close_request";
+                                    /** @enum {string} */
+                                    provider: "bridge";
+                                    /** Format: date-time */
+                                    since: string;
+                                    state: "preparing" | "open" | "in_review";
+                                }[];
                                 nextActions: {
                                     currency?: string;
                                     effectiveDate?: string;
@@ -21195,6 +21584,8 @@ export interface paths {
                                     tosUrl?: string;
                                 }[];
                                 rails: {
+                                    /** @description ISO timestamp the rail became blocked for its current reason: the time its writer stored, Rain's first denial, or Manteca's closure. Absent when no stored time records it. */
+                                    blockedSince?: string;
                                     blockingActions?: string[];
                                     channel: "bank" | "card" | "qr-only";
                                     country: string;
@@ -21333,6 +21724,7 @@ export interface paths {
                                     qr: boolean;
                                 } | null;
                                 kycIntentsSetAt?: string | null;
+                                notSubmitted?: boolean;
                                 oneShot?: boolean;
                                 oneShotStartedAt?: string | null;
                                 reason?: {
@@ -21377,6 +21769,12 @@ export interface paths {
                             residenceRestrictions: {
                                 banking: boolean;
                                 card: boolean;
+                            };
+                            signupIntents?: {
+                                bank: boolean;
+                                card: boolean;
+                                local: boolean;
+                                qr: boolean;
                             };
                             signupPreferences: {
                                 fundingChannel: "bank" | "brlBank" | "arsBank" | "crypto" | "peanut";

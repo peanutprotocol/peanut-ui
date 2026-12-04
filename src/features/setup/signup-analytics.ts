@@ -3,6 +3,7 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import type { StoredRedirect } from '@/utils/general.utils'
 import { isReturningDevice } from '@/utils/returning-device'
 import posthog from 'posthog-js'
+import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 
 export const SIGNUP_FLOW_VERSION = 2
 
@@ -16,6 +17,7 @@ export type SetupHost = 'signup' | 'verify-prelude'
 const PEANUT_ORIGIN = 'https://peanut.me'
 
 const VERIFICATION_PAGES = [
+    VERIFICATION_HREF,
     '/profile/accounts',
     '/profile/payments',
     '/profile/accounts-and-payments',

@@ -56,8 +56,8 @@ export function pixResidencePaused(route: Pick<CapabilityRoute, 'state' | 'reaso
  * 2026-11-14). Every user outside Brazil gets a Manteca route that waits for its first use; that
  * route shows no row, and the user keeps the bank lists' BRL row (`useBankRows`). A user still
  * setting up or under review keeps the row: the first tap starts the setup. An outage of Avenia keeps
- * it too, because the Pix page shows the outage itself (`pixScreen`). The Brazil pause shows no row,
- * whatever provider the route names.
+ * it too, because the Pix page shows the outage itself (`pixScreen`). The Brazil pause offers no row,
+ * whatever provider the route names; the Add list shows the row it had as Paused (`pixPaused`).
  */
 export function pixDepositOffered(route: Pick<CapabilityRoute, 'state' | 'provider' | 'reason'> | undefined): boolean {
     return pixRouteOpen(route) && route?.provider === 'avenia' && !pixResidencePaused(route)
@@ -172,9 +172,14 @@ export function pixRouteReportEntry(route: CapabilityRoute): FeatureReportEntry 
     }
 }
 
+/** The BRL account holds the residence address step (to take, in review or unresolved): the route cannot name it. */
+function holdsResidenceAddressStep(report: FeatureReport): boolean {
+    return residenceAddressEntry(accountEntry(report, 'local', 'BRL'), []) !== null
+}
+
 /** The feature report with the BRL account read from the Pix deposit route, where the API sends one. */
 export function withPixRoute(report: FeatureReport, routes: CapabilityRoute[] | undefined): FeatureReport {
-    if (residenceAddressEntry(accountEntry(report, 'local', 'BRL'), [])) return report
+    if (holdsResidenceAddressStep(report)) return report
     const route = findPixRoute(routes, 'deposit')
     if (!route) return report
     return {
@@ -183,7 +188,22 @@ export function withPixRoute(report: FeatureReport, routes: CapabilityRoute[] | 
     }
 }
 
-/** The Pix corridor's gate from the deposit route, for the screens that gate accounts by corridor. */
+/**
+ * The Pix corridor's gate for the screens that gate accounts by corridor: the deposit route's, except
+ * while the BRL account holds the residence address step. Then the corridor keeps its own gate (`gate`),
+ * which opens that step; the route would read it as an enrolment or a refusal (Release 171).
+ */
+export function pixCorridorGate(
+    gate: GateState,
+    report: FeatureReport | undefined,
+    routes: CapabilityRoute[] | undefined
+): GateState {
+    const route = findPixRoute(routes, 'deposit')
+    if (!route || (report && holdsResidenceAddressStep(report))) return gate
+    return pixRouteGate(route)
+}
+
+/** The Pix corridor's gate from the deposit route. */
 export function pixRouteGate(route: CapabilityRoute): GateState {
     const userMessage = route.reason?.userMessage ?? null
     switch (route.state) {

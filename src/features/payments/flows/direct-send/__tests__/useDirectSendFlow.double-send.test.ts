@@ -108,8 +108,10 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
         formattedSpendableBalance: '100',
         hasSufficientSpendableBalance: mockHasSufficientBalance,
         isFetchingSpendableBalance: false,
+        isSpendableBalanceReady: mockBalanceReady.current,
     }),
 }))
+const mockBalanceReady = { current: true }
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
 const mockRefetchTokenData = jest.fn()
 const mockTokenSelection = {
@@ -225,6 +227,8 @@ beforeEach(() => {
     jest.clearAllMocks()
     window.localStorage.clear()
     mockWalletAddress.current = '0x2222222222222222222222222222222222222222'
+    mockBalanceReady.current = true
+    mockHasSufficientBalance.mockReturnValue(true)
     ctx.charge = null
     ctx.amount = '10'
     ctx.usdAmount = '10'
@@ -549,14 +553,10 @@ it.each([
     ['an op whose nonce is spent with no receipt for it or a sibling', { userOps: [OP] }, 'nonce-spent'],
     ['a card-balance broadcast on an open charge', { backendBroadcast: true }, 'unknown'],
     ['an op whose hash was never known', { untrackedBroadcast: true }, 'unknown'],
-    ['money that moved into a charge that closed unbooked', { txHash: '0xmined' }, 'unknown'],
-    ['money that moved while recording keeps failing', { txHash: '0xmined' }, 'unknown'],
 ])('%s: after a day, Send comes back with the warning (BuggyPermanentHold)', async (label, fields, outcome) => {
     marker({ startedAt: DAY_AGO(), ...fields })
     mockReadUserOpOutcome.mockResolvedValue(outcome)
     if (label.includes('reads fail')) mockGetCharge.mockRejectedValue(new TypeError('Failed to fetch'))
-    if (label.includes('closed')) mockGetCharge.mockResolvedValue(charge('CANCELLED'))
-    if (label.includes('recording')) mockRecordPayment.mockRejectedValue(new Error('Internal Server Error'))
     const rendered = render()
     await advance(0)
     expect(ctx.setCurrentView).toHaveBeenLastCalledWith('INITIAL')
@@ -564,6 +564,33 @@ it.each([
     expect(lastError()).not.toBe(NOT_SENT)
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
     expect(rendered.result.current.isLoading).toBe(false)
+    expect(mockSendMoney).not.toHaveBeenCalled()
+})
+
+/*
+ * Chip on ui#4325 (ChargeSendFlow.tla, _BuggyKnownHashByAge): money that moved
+ * under a known hash was released after a day like a send nothing proved, so
+ * Send came back and the same payment could go out twice. A known transfer
+ * keeps the marker and the confirming screen at any age; that screen sends the
+ * payer to support if the payment never shows.
+ */
+it.each([
+    ['money that moved into a charge that closed unbooked', 'CANCELLED'],
+    ['money that moved while recording keeps failing', 'PENDING'],
+])('%s: after a day, Send stays off and the confirming screen shows (BuggyKnownHashByAge)', async (_label, status) => {
+    marker({ startedAt: DAY_AGO(), txHash: '0xmined' })
+    mockGetCharge.mockResolvedValue(charge(status))
+    mockRecordPayment.mockRejectedValue(new Error('Internal Server Error'))
+    const rendered = render()
+    await advance(0)
+    expect(ctx.setCurrentView).toHaveBeenLastCalledWith('STATUS')
+    expect(ctx.setIsSuccess).not.toHaveBeenCalledWith(true)
+    expect(errorShown()).toBe(false)
+    expect(JSON.parse(window.localStorage.getItem(MARKER_KEY) ?? 'null')?.txHash).toBe('0xmined')
+    expect(rendered.result.current.isLoading).toBe(true)
+    await act(async () => {
+        await rendered.result.current.executePayment()
+    })
     expect(mockSendMoney).not.toHaveBeenCalled()
 })
 
@@ -649,4 +676,34 @@ it('a spent nonce is proven taken when another saved op of that nonce reverted: 
     expect(ctx.setCurrentView).toHaveBeenLastCalledWith('INITIAL')
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
     expect(rendered.result.current.isLoading).toBe(false)
+})
+
+/*
+ * Release 171 review (ui-money#10): the input view showed an enabled "Add $X"
+ * during recovery of a full-balance send, and a cold start could flash "Not
+ * enough balance" from the cached total.
+ */
+it('"Add $X" waits while a send may still land', async () => {
+    mockHasSufficientBalance.mockReturnValue(false)
+    marker({ userOps: [OP] })
+    const rendered = render()
+    await advance(0)
+    expect(rendered.result.current.isLoading).toBe(true)
+    expect(rendered.result.current.isInsufficientBalance).toBe(false)
+
+    // no send pending: the same short balance says so
+    writePendingChargeSend(MARKER_KEY, null)
+    rendered.rerender()
+    expect(rendered.result.current.isInsufficientBalance).toBe(true)
+})
+
+it('a cached balance is not an answer: nothing is called short until the live balance reads', () => {
+    mockHasSufficientBalance.mockReturnValue(false)
+    mockBalanceReady.current = false
+    const rendered = render()
+    expect(rendered.result.current.isInsufficientBalance).toBe(false)
+
+    mockBalanceReady.current = true
+    rendered.rerender()
+    expect(rendered.result.current.isInsufficientBalance).toBe(true)
 })

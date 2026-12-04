@@ -55,6 +55,21 @@ interface HostedVerificationOptions {
 const SETTLE_WINDOW_MS = 60_000
 const SETTLE_NUDGES_MS = [20_000, 40_000]
 
+/**
+ * Sends the reserved tab to the hosted check. False when the browser refuses
+ * (a handle it has cut off throws on `location`), so the caller can fall back
+ * to this tab instead of showing an error the user cannot get past.
+ */
+function navigateReservedTab(tab: Window, url: string): boolean {
+    try {
+        tab.location.href = url
+        return true
+    } catch (error) {
+        console.warn('[hosted] reserved tab refused navigation; using this tab', error)
+        return false
+    }
+}
+
 export function useHostedVerification(
     actionKey: 'bridge-hosted' | 'rain-hosted' = 'bridge-hosted',
     { taskPending = true }: HostedVerificationOptions = {}
@@ -169,8 +184,9 @@ export function useHostedVerification(
 
             setIsStarting(true)
             let url: string | undefined
+            let nothingOwed: true | undefined
             try {
-                ;({ url } = await startHostedVerification(actionKey))
+                ;({ url, nothingOwed } = await startHostedVerification(actionKey))
             } catch (error) {
                 Sentry.captureException(error, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'hosted_launch' } })
                 // The action body catches its own errors, but a server action
@@ -185,6 +201,14 @@ export function useHostedVerification(
             } finally {
                 setIsStarting(false)
             }
+            if (nothingOwed) {
+                // Bridge asks for nothing more: no page to open. Wait for the
+                // result as after a return, so the task clears in place.
+                reservedTab?.close()
+                startedRef.current = true
+                onReturn()
+                return
+            }
             if (!url) {
                 // Friendly copy regardless of the server detail (a 403 here just
                 // means the action aged out); refetch so a stale entry point
@@ -197,14 +221,14 @@ export function useHostedVerification(
             try {
                 if (native) {
                     await openExternalUrl(url)
-                } else if (reservedTab && !reservedTab.closed) {
+                } else if (reservedTab && !reservedTab.closed && navigateReservedTab(reservedTab, url)) {
                     // `.closed` matters: assigning href to a closed window is a
                     // silent no-op, so without this the user would tap and see
                     // nothing — the very failure this PR removes.
-                    reservedTab.location.href = url
                 } else {
-                    // No usable tab: pop-ups were blocked, or the user closed
-                    // the blank tab while we fetched. Same-tab
+                    // No usable tab: pop-ups were blocked, the user closed the
+                    // blank tab while we fetched, or the browser refused to
+                    // navigate it (TASK-22169). Same-tab
                     // navigation is never gesture-gated, so it always lands.
                     // A BFCache restore is this path's return leg, so the
                     // launch is armed before navigating away.
@@ -227,7 +251,7 @@ export function useHostedVerification(
         } finally {
             startingRef.current = false
         }
-    }, [fetchUser, actionKey, closeWindow])
+    }, [fetchUser, actionKey, closeWindow, onReturn])
 
     // The same-tab fallback navigates THIS tab away, so the listener below is
     // never armed for it — and a Back that restores from BFCache re-runs no

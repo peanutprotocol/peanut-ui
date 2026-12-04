@@ -48,7 +48,12 @@ const SupportDrawer = () => {
 
     const t = useTranslations('global')
     const tCommon = useTranslations('common')
-    const { isSupportModalOpen, setIsSupportModalOpen, supportPrefilledMessage: prefilledMessage } = useModalsContext()
+    const {
+        isSupportModalOpen,
+        setIsSupportModalOpen,
+        supportPrefilledMessage: prefilledMessage,
+        supportReportId,
+    } = useModalsContext()
     useOverlayVisibility(isSupportModalOpen)
     const userData = useCrispUserData()
     const crispTokenId = useCrispTokenId()
@@ -84,6 +89,7 @@ const SupportDrawer = () => {
         tokenId: crispTokenId,
         userData,
         prefilledMessage,
+        ...(supportReportId ? { reportId: supportReportId } : {}),
     }
     const latestPayloadRef = useRef<CrispInitPayload>(latestPayload)
     useEffect(() => {
@@ -133,7 +139,7 @@ const SupportDrawer = () => {
             { type: CRISP_PROXY_INIT_MSG, payload: latestPayloadRef.current },
             window.location.origin
         )
-    }, [isSupportModalOpen, userData, prefilledMessage])
+    }, [isSupportModalOpen, userData, prefilledMessage, supportReportId])
 
     // Crisp's composer sits at the very bottom of the iframe, so the panel's bottom
     // edge is the thing the iOS keyboard covers. Only measured while the drawer is

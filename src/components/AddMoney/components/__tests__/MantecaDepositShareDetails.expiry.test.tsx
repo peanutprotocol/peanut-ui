@@ -107,15 +107,13 @@ describe('the order countdown', () => {
     })
 })
 
-it('folds the rate, fees and arrival under one row with unchanged values, and keeps the provider named', () => {
+// blind QA, release 171 (lucia 39): a folded section hid the fee until the user opened it
+it('shows the rate, fee and arrival open before the user sends money, and keeps the provider named', () => {
     renderWithIntl(
         <MantecaDepositShareDetails depositDetails={order} arsStatus="pending" onBack={jest.fn()} onDone={jest.fn()} />
     )
-    expect(screen.queryByText('Exchange rate')).not.toBeInTheDocument()
-    // money goes to the provider from this screen: it stays named outside the fold (Resolution 520)
+    // money goes to the provider from this screen: it stays named (Resolution 520)
     expect(screen.getByText('Provider · Manteca')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Rate, fees and arrival' }))
 
     // label → value, exactly as the unfolded screen on dev prints them (the Peanut fee row left with TASK-25349)
     const rows: [string, string][] = [

@@ -6,9 +6,9 @@ function setup(amount: string) {
     const primary = jest.fn()
     const secondary = jest.fn()
     const onAmountTyped = jest.fn()
-    const view = (arsPerUsd = 1200) => (
+    const view = (mxnPerUsd = 1200) => (
         <AmountInput
-            primaryDenomination={{ symbol: 'ARS', price: arsPerUsd, decimals: 2 }}
+            primaryDenomination={{ symbol: 'MXN', price: mxnPerUsd, decimals: 2 }}
             secondaryDenomination={{ symbol: 'USD', price: 1, decimals: 2 }}
             setPrimaryAmount={primary}
             setSecondaryAmount={secondary}
@@ -24,7 +24,7 @@ function setup(amount: string) {
 
 describe('exact payer intent across denomination round trips', () => {
     it.each(['0.05', '4000'].flatMap((amount) => [2, 4, 10].map((toggles) => ({ amount, toggles }))))(
-        'preserves $amount ARS through $toggles untouched toggles',
+        'preserves $amount MXN through $toggles untouched toggles',
         ({ amount, toggles }) => {
             const { field, primary, onAmountTyped, toggle } = setup(amount)
             primary.mockClear()
@@ -35,11 +35,11 @@ describe('exact payer intent across denomination round trips', () => {
                 for (const [value] of primary.mock.calls) expect(Number(value)).toBe(Number(amount))
             }
             expect(onAmountTyped).toHaveBeenCalledTimes(1)
-            expect(onAmountTyped).toHaveBeenLastCalledWith('ARS')
+            expect(onAmountTyped).toHaveBeenLastCalledWith('MXN')
         }
     )
 
-    it.each(['0.05', '4000'])('a real USD edit replaces the original %s ARS intent', (amount) => {
+    it.each(['0.05', '4000'])('a real USD edit replaces the original %s MXN intent', (amount) => {
         const { field, primary, onAmountTyped, toggle } = setup(amount)
         toggle()
         fireEvent.change(field, { target: { value: '1.23' } })
@@ -52,7 +52,7 @@ describe('exact payer intent across denomination round trips', () => {
         expect(onAmountTyped).toHaveBeenCalledTimes(2)
     })
 
-    it.each(['0.05', '4000'])('rate updates preserve the original %s ARS intent', (amount) => {
+    it.each(['0.05', '4000'])('rate updates preserve the original %s MXN intent', (amount) => {
         const { field, primary, secondary, toggle, rerender, view } = setup(amount)
         toggle()
         primary.mockClear()

@@ -7,6 +7,7 @@ import CopyToClipboard from '@/components/Global/CopyToClipboard'
 import { Icon } from '@/components/Global/Icons/Icon'
 import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import { Tooltip } from '@/components/Tooltip'
+import { NativeCoinWarning } from '@/components/AddMoney/components/NativeCoinWarning'
 import { NETWORK_LOGOS, SUPPORTED_EVM_CHAINS } from '@/constants/rhino.consts'
 import type { RhinoChainType } from '@/services/services.types'
 
@@ -57,6 +58,7 @@ export function DepositAddressCard({
                         </p>
                         <CopyToClipboard textToCopy={address} iconSize="4" className="flex-shrink-0" />
                     </div>
+                    <NativeCoinWarning network={network} className="text-body-s text-foreground-secondary" />
                 </div>
                 {children}
             </div>

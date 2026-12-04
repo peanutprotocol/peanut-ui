@@ -41,6 +41,9 @@ import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
 import type { CapabilityRoute } from '@/types/capabilities'
 import { isAmountWithinBalance } from '@/utils/balance.utils'
 import { formatBankAmount } from '@/utils/currency'
+import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
+import { estimatedTargetUsd } from '@/features/add-money/drawer/addMoneyDrawerPlan'
+import { spendableBalanceOffer } from '@/features/withdraw/amount-validation'
 import { pixProviderId } from '@/utils/provider.utils'
 
 /**
@@ -112,7 +115,14 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
         if (showOutcome && step !== 'success') void goTo('success')
     }, [showOutcome, step, goTo])
 
-    const { spendableBalance, formattedSpendableBalance, spendableBalanceDecimal } = useWallet()
+    const {
+        spendableBalance,
+        formattedSpendableBalance,
+        spendableBalanceDecimal,
+        availableSpendableBalance,
+        isSpendableBalanceReady,
+        isSpendableBalanceSettled,
+    } = useWallet()
     // The amount as typed, in the denomination it was typed in, or the balance when it was tapped.
     // Seeded from the draft, so a reload restores the form.
     const [typedBrl, setTypedBrl] = useState<string | undefined>(amountBrl || undefined)
@@ -187,11 +197,12 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
     // again. Reais converted from USD or the balance are an estimate that a bridge fee can put under
     // the minimum while the payout is not (USD 1 can debit 1.10 USDC and still pay R$5), so there
     // the quote's own payout decides: a short one comes back as the API's minimum refusal.
-    const amountError =
-        balanceError ??
-        (enteredIn === 'local' && minimumBrl && isUnderPixMinimum(typedBrl, minimumBrl)
+    const minimumError =
+        enteredIn === 'local' && minimumBrl && isUnderPixMinimum(typedBrl, minimumBrl)
             ? tShared('deposit.minimum', { amount: formatBankAmount(minimumBrl, 'BRL') })
-            : undefined)
+            : undefined
+    // the minimum leads: adding money cannot make an amount under it payable (Chip on ui#4341)
+    const amountError = minimumError ?? balanceError
 
     const amount = pixWithdrawAmount(form)
     const request = pixKey && amount ? { pixKey, ...amount } : null
@@ -201,7 +212,9 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
         // The form shows it; once Confirm opened the ticket (`?intentId=`), the confirmed numbers stand.
         // Only once the field settled: `amountError` reads the field and the request lags it, so typing
         // over R$3 used to quote R$3 and show its refusal next to the minimum (Aleks, 16 Nov 2026).
-        enabled: formOpen && settled && !!request && !amountError && !intentId && !pending,
+        // A short balance still asks for the quote (read only, nothing opens): its debit, every fee
+        // included, is what "Add $X" asks for (TASK-25467). Confirm stays off while the error stands.
+        enabled: formOpen && settled && !!request && !minimumError && !intentId && !pending,
         retry: false,
         staleTime: 30_000,
     })
@@ -253,6 +266,50 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
         : null
     const price = exactPrice ?? brl.price?.sell ?? null
 
+    const fundsShort = !!display && !isAmountWithinBalance(display.withdrawUsd, spendableBalance)
+    // A short balance adds the gap in place (TASK-25467), against the live balance as on Send. Reais
+    // leave today's USD estimate, so the gap asks for it plus 1%: the quote's debit (bridge and provider
+    // fees included) once it answers, else the field's USD while it loads. With no amount there is no
+    // gap to add, so an empty field on a $0 balance is not short (the drawer would close at once).
+    // The key and the amount stay in the session draft; the URL keeps the step.
+    const liveSpendableUsd =
+        isSpendableBalanceReady && availableSpendableBalance !== undefined
+            ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
+            : undefined
+    const shortUsd = display ? Number(display.withdrawUsd) : Number(typedUsd) || 0
+    const isShort = submit.phase === 'idle' && !minimumError && ((!!balanceError && shortUsd > 0) || fundsShort)
+    const addMoney = useAddMoneyAction({
+        place: 'withdraw_pix',
+        targetUsd: estimatedTargetUsd(shortUsd),
+        spendableUsd: liveSpendableUsd,
+        balanceSettled: isSpendableBalanceSettled,
+        step: `pix:${enteredIn}:${entered ?? ''}`,
+        urlState: {},
+    })
+    const bankSent = isShort ? addMoney.bankSent : undefined
+    // "Withdraw $<balance>" only where the balance still pays the provider's minimum after the fees: at the
+    // quote's all-in rate (`withdrawUsd × rate − fixedFeeBrl = amountBrl`), so before a quote nothing is offered
+    // ponytail: the bridge fee's share grows on a smaller amount, so a balance a few cents over can still be refused
+    // the displayed balance, the one balance mode spends and the gate reads (never the live one, which can
+    // differ mid-refetch), and never more than the debit asked (Chip on ui#4341)
+    const balanceOfferUsd = spendableBalanceOffer(
+        spendableBalanceDecimal === undefined ? undefined : Math.min(spendableBalanceDecimal, shortUsd),
+        0.01
+    )
+    const balanceOffer =
+        !minimumBrl || balanceOfferUsd === undefined
+            ? balanceOfferUsd
+            : display && balanceOfferUsd * Number(display.rate) - Number(display.fixedFeeBrl) >= Number(minimumBrl)
+              ? balanceOfferUsd
+              : undefined
+    // "Withdraw $<balance>" is the field's own balance tap, from a button: the form reads its seed at mount
+    const [formKey, setFormKey] = useState(0)
+    const withdrawBalance = (usd: number) => {
+        setTypedUsd(usd.toFixed(2))
+        setEnteredIn('balance')
+        setFormKey((key) => key + 1)
+    }
+
     if (showOutcome) {
         return (
             <PixWithdrawOutcome
@@ -297,7 +354,6 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
     }
 
     const reconfirm = submit.phase === 'reconfirm'
-    const fundsShort = !!display && !isAmountWithinBalance(display.withdrawUsd, spendableBalance)
     // an amount the provider quotes, or has quoted: the opened ticket's, or one the form does not refuse itself
     const quoting = !!submit.opened || (!!request && !amountError && !preview.error)
     // Each refusal offers the one step that can change it: the key step for a refused key, a Retry
@@ -325,24 +381,26 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
     // The form's one message, under the amount (Aleks, 16 Nov 2026). While the field can change
     // (`idle`), its own error leads: it names the amount on screen, and no quote is asked while it
     // stands, so a refusal or a failed Confirm is of an earlier amount. After Confirm the ladder decides.
-    const formError =
-        submit.phase === 'idle' && amountError
-            ? { message: amountError }
-            : submit.error
-              ? // once the withdrawal is open, only a signature that surely sent nothing may be tried again
-                {
-                    message:
-                        submit.lockedAfterInit && !submit.canSignOpened
-                            ? `${submit.error} ${t('errors.afterInit')}`
-                            : submit.error,
-                }
-              : preview.error
-                ? { message: refusalMessage(preview.error), action: previewAction(wireErrorCode(preview.error)) }
-                : fundsShort
-                  ? { message: insufficient }
-                  : reconfirm
-                    ? { message: t('quoteMoved'), priority: 'attention' as const }
-                    : null
+    const formError = bankSent
+        ? // a bank transfer on its way replaces the low-balance error with its note
+          null
+        : submit.phase === 'idle' && amountError
+          ? { message: amountError }
+          : submit.error
+            ? // once the withdrawal is open, only a signature that surely sent nothing may be tried again
+              {
+                  message:
+                      submit.lockedAfterInit && !submit.canSignOpened
+                          ? `${submit.error} ${t('errors.afterInit')}`
+                          : submit.error,
+              }
+            : preview.error
+              ? { message: refusalMessage(preview.error), action: previewAction(wireErrorCode(preview.error)) }
+              : fundsShort
+                ? { message: insufficient }
+                : reconfirm
+                  ? { message: t('quoteMoved'), priority: 'attention' as const }
+                  : null
 
     // the field starts from the amount already typed (a reload, or back from the key step), in its own denomination
     const seed: PixWithdrawAmountSeed | null =
@@ -354,6 +412,15 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
 
     return (
         <PixWithdrawForm
+            key={formKey}
+            addMoneyActions={{
+                short: isShort,
+                addMoney,
+                balanceUsd: balanceOffer,
+                onSpendBalance: withdrawBalance,
+                fromSendFlow: isFromSendFlow,
+                testId: 'withdraw-pix-add-money',
+            }}
             title={title}
             // an opened ticket keeps its key and amount: back leaves instead of editing them
             onBack={() => (submit.lockedAfterInit ? leaveFlow() : void stepper.goTo('pix-key'))}

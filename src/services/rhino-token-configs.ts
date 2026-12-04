@@ -1,6 +1,7 @@
 'use client'
 
 import { captureException } from '@sentry/nextjs'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { fetchWithSentry } from '@/utils/sentry.utils'
 import type { RhinoTokenConfigs } from '@/types/recover-funds'
 
@@ -12,17 +13,25 @@ import type { RhinoTokenConfigs } from '@/types/recover-funds'
 const RHINO_TOKEN_CONFIGS_URL = 'https://api.rhino.fi/bridge/bridge-swap-token-configs'
 const RHINO_TOKEN_CONFIGS_TIMEOUT_MS = 8000
 
+const rhinoTokenConfigsDecoder = customDecoder<RhinoTokenConfigs>('GET rhino/bridge-swap-token-configs', (body) =>
+    body && typeof body === 'object' && !Array.isArray(body) ? (body as RhinoTokenConfigs) : null
+)
+
 export async function fetchRhinoTokenConfigs(): Promise<RhinoTokenConfigs> {
     // fetchWithSentry reports a transport failure or a non-2xx itself
     const response = await fetchWithSentry(RHINO_TOKEN_CONFIGS_URL, { method: 'GET' }, RHINO_TOKEN_CONFIGS_TIMEOUT_MS)
     if (!response.ok) throw new Error(`Failed to fetch Rhino token configs: ${response.status}`)
     // A malformed 200 is the one failure fetchWithSentry never reports — it saw
     // a success. Capture it here, once.
-    const body = (await response.json().catch(() => null)) as unknown
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    const decoded = await decodeApiResponse(response, rhinoTokenConfigsDecoder, {
+        route: 'rhino/bridge-swap-token-configs',
+        method: 'GET',
+        fallbackMessage: 'Failed to fetch Rhino token configs: malformed 200 response',
+    })
+    if (!decoded.ok) {
         const error = new Error('Failed to fetch Rhino token configs: malformed 200 response')
         captureException(error)
         throw error
     }
-    return body as RhinoTokenConfigs
+    return decoded.data
 }

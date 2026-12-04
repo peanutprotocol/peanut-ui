@@ -24,7 +24,7 @@ import { CryptoMethodRow } from '@/features/add-money/drawer/CryptoMethodRow'
 import { useBankMethodState } from '@/features/add-money/drawer/useBankMethodState'
 import { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
 import { captureCardGateAddFundsTapped, captureCardGateCameBackFunded } from '@/features/card/card-gate-analytics'
-import { CARD_FUNDING_RETURN_TO, CARD_MIN_BALANCE_USD } from '@/features/card/cardAddMoney'
+import { CARD_FUNDING_RETURN_TO, CARD_MIN_BALANCE_USD, cardOpenBankKey } from '@/features/card/cardAddMoney'
 import { cardApi } from '@/services/card'
 import { readStoredValue, removeStoredValue, writeStoredValue } from '@/utils/safe-storage'
 import { formatBankAmount } from '@/utils/currency'
@@ -72,7 +72,8 @@ export function CardFundingStep({
 
     // the drawer closes on funding only when it opened short; a funded user who opens it stays in it
     const openedShort = useRef(false)
-    const pickMethod = (method: DrawerMethod) => {
+    /** `tapped`: false when the step opens the bank itself; the tap before it was already reported */
+    const pickMethod = (method: DrawerMethod, tapped = true) => {
         openedShort.current = !funded
         // one bank way, and it is a page: a drawer with one row would only add a tap
         const onlyPage =
@@ -80,7 +81,7 @@ export function CardFundingStep({
                 ? plan.rows[0].corridor
                 : undefined
         // this tap picks that rail itself, so ARS and Pix count as themselves (TASK-25444)
-        captureCardGateAddFundsTapped('funding', funded, onlyPage ? pickerMethodOf(onlyPage) : method)
+        if (tapped) captureCardGateAddFundsTapped('funding', funded, onlyPage ? pickerMethodOf(onlyPage) : method)
         if (onlyPage) {
             captureAddMoneyRailPicked('card', onlyPage, 'page')
             router.push(bankPageHref(onlyPage, gapUsd, readiness.residenceIso2s, CARD_FUNDING_RETURN_TO))
@@ -153,6 +154,21 @@ export function CardFundingStep({
         if (!open || !bank.blocked || bank.unknown || shown.current?.method !== 'bank') return
         dismiss()
     }, [open, bank.blocked, bank.unknown, dismiss])
+    // "Add money" on the step before: once the bank plan is known, a bank way that is ready opens at once
+    // (its details, its page, or the list of them); any other plan leaves the step to show it. The tap is
+    // taken off storage as the step mounts, so leaving before the plan loads drops it with the step.
+    const openBankKey = cardOpenBankKey(userId)
+    const openBankPending = useRef(false)
+    useEffect(() => {
+        if (readStoredValue(openBankKey, 'sessionStorage') !== '1') return
+        removeStoredValue(openBankKey, 'sessionStorage')
+        openBankPending.current = true
+    }, [openBankKey])
+    useEffect(() => {
+        if (!openBankPending.current || bank.unknown) return
+        openBankPending.current = false
+        if (!funded && plan.kind === 'rows') pickMethod('bank', false)
+    })
     const bankRow = <BankMethodRow bank={bank} onClick={() => pickMethod('bank')} testId="card-add-money-bank" />
     return (
         <PageStack>

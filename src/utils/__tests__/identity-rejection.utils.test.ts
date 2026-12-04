@@ -10,7 +10,12 @@ import {
     TERMINAL_REJECT_LABELS,
     type RejectLabelDisplayCode,
 } from '@/constants/sumsub-reject-labels.consts'
-import { identityRejection, profileIdentityRejection, rejectActionOf } from '@/utils/identity-rejection.utils'
+import {
+    identityRejection,
+    profileIdentityRejection,
+    refusalLineKey,
+    rejectActionOf,
+} from '@/utils/identity-rejection.utils'
 import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
@@ -210,5 +215,83 @@ describe('identityRejection', () => {
             profileIdentityRejection({ status: 'action_required', rejectType: 'FINAL', rejectLabels: ['BAD_SELFIE'] })
                 .action
         ).toBe('contact_support')
+    })
+})
+
+// The one rule every screen reads for a final ID rejection (TASK-25133 item 8): labels and reason in, reason and message out.
+describe('the one rule for a final ID rejection', () => {
+    const DUPLICATE_MESSAGE = 'kyc.rejectActions.other_account.description'
+    const SUPPORT_MESSAGE = 'kyc.rejectActions.contact_support.description'
+    const NOT_AVAILABLE_MESSAGE = 'kyc.rejectActions.not_available.description'
+
+    it.each<[string, string[], string | undefined, RejectAction, string, string[]]>([
+        ['a duplicate', ['DUPLICATE'], 'duplicate_account', 'other_account', DUPLICATE_MESSAGE, []],
+        [
+            'a duplicate Sumsub also files under regulations',
+            ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+            'duplicate_account',
+            'other_account',
+            DUPLICATE_MESSAGE,
+            [],
+        ],
+        [
+            'the regulations label without a duplicate',
+            ['REGULATIONS_VIOLATIONS'],
+            undefined,
+            'not_available',
+            NOT_AVAILABLE_MESSAGE,
+            ['REGULATIONS_VIOLATIONS'],
+        ],
+        [
+            'a duplicate under an age decision',
+            ['DUPLICATE', 'REGULATIONS_VIOLATIONS', 'AGE_BELOW_ACCEPTED_LIMIT'],
+            'duplicate_account',
+            'not_available',
+            NOT_AVAILABLE_MESSAGE,
+            ['AGE_BELOW_ACCEPTED_LIMIT'],
+        ],
+        [
+            'a duplicate under a forgery',
+            ['DUPLICATE', 'FORGERY'],
+            'duplicate_account',
+            'contact_support',
+            SUPPORT_MESSAGE,
+            [],
+        ],
+        ['a forgery', ['FORGERY'], undefined, 'contact_support', SUPPORT_MESSAGE, []],
+        ['no label', [], undefined, 'contact_support', SUPPORT_MESSAGE, []],
+    ])('%s', (_, rejectLabels, code, action, descriptionKey, labels) => {
+        const rejection = identityRejection({ rejectLabels, reason: code ? { code } : undefined, retryable: false })
+        expect(rejection).toMatchObject({ action, descriptionKey, labels })
+        // a duplicate is titled by the rule on every screen; any other reason keeps each screen's own title
+        expect(rejection.titleKey).toBe(action === 'other_account' ? 'kyc.rejectLabels.DUPLICATE.title' : undefined)
+    })
+
+    it('an email collision has no title of its own', () => {
+        expect(identityRejection({ rejectLabels: ['DUPLICATE_EMAIL'], retryable: true }).titleKey).toBeUndefined()
+    })
+
+    it('a duplicate prefills support with the duplicate case, whatever else Sumsub filed it under', () => {
+        expect(
+            identityRejection({
+                rejectLabels: ['DUPLICATE', 'REGULATIONS_VIOLATIONS'],
+                reason: { code: 'duplicate_account' },
+                retryable: false,
+            }).support
+        ).toEqual({ code: 'duplicate_account', messageKey: 'kyc.rejectActions.other_account.supportMessage' })
+    })
+
+    it('ranks the labels the same way for every reader', () => {
+        expect(rejectActionOf(['DUPLICATE', 'REGULATIONS_VIOLATIONS'])).toBe('other_account')
+        expect(rejectActionOf(['REGULATIONS_VIOLATIONS'])).toBe('not_available')
+    })
+
+    it('a short surface repeats a duplicate’s message and keeps its own line for any other decision', () => {
+        const duplicate = identityRejection({ rejectLabels: ['DUPLICATE'], retryable: false })
+        const forgery = identityRejection({ rejectLabels: ['FORGERY'], retryable: false })
+        expect(refusalLineKey(duplicate, 'home.verification.documentsRefusedBody')).toBe(DUPLICATE_MESSAGE)
+        expect(refusalLineKey(forgery, 'home.verification.documentsRefusedBody')).toBe(
+            'home.verification.documentsRefusedBody'
+        )
     })
 })

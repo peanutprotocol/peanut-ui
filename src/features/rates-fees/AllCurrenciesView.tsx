@@ -6,9 +6,9 @@ import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
-import { formatAmountNumber } from '@/utils/currency'
+import { formatFiatRate } from '@/utils/currency'
 import type { FxBulkRateEntry } from '@/utils/fx.utils'
-import { getOrderedCurrencies, RATE_DECIMALS } from './rates-fees.utils'
+import { CURRENCY_NAME_KEY, getOrderedCurrencies } from './rates-fees.utils'
 
 interface AllCurrenciesViewProps {
     rates: Record<string, FxBulkRateEntry> | undefined
@@ -16,16 +16,6 @@ interface AllCurrenciesViewProps {
     loading?: boolean
     onSelectCurrency: (currency: SupportedExchangeCurrency) => void
 }
-
-const CURRENCY_NAME_KEY = {
-    ARS: 'currencies.ARS',
-    EUR: 'currencies.EUR',
-    USD: 'currencies.USD',
-    GBP: 'currencies.GBP',
-    MXN: 'currencies.MXN',
-    COP: 'currencies.COP',
-    BRL: 'currencies.BRL',
-} as const satisfies Record<SupportedExchangeCurrency, string>
 
 export function AllCurrenciesView({
     rates,
@@ -47,7 +37,6 @@ export function AllCurrenciesView({
                 {ordered.map((code) => {
                     const flagUrl = getCurrencyFlagUrl(code)
                     const entry = rates?.[code]
-                    const dec = RATE_DECIMALS[code]
 
                     const trailing =
                         code === 'USD' ? (
@@ -57,10 +46,10 @@ export function AllCurrenciesView({
                         ) : entry ? (
                             <div className="flex flex-col items-end text-right">
                                 <span className="text-body-s-semibold text-foreground-primary">
-                                    {formatAmountNumber(entry.buyRate, dec, dec, locale)}
+                                    {formatFiatRate(entry.buyRate, locale)}
                                 </span>
                                 <span className="text-body-xs text-foreground-secondary">
-                                    {formatAmountNumber(entry.sellRate, dec, dec, locale)}
+                                    {formatFiatRate(entry.sellRate, locale)}
                                 </span>
                             </div>
                         ) : (

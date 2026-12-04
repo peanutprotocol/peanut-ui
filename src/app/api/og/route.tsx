@@ -78,6 +78,7 @@ export async function GET(req: NextRequest) {
     let username = searchParams.get('username') || 'someone'
     const amount = Number(searchParams.get('amount') ?? 0)
     const token = searchParams.get('token') || null
+    const currency = searchParams.get('currency') || undefined
     const isReceipt = searchParams.get('isReceipt') || 'false'
     const isPeanutUsername = searchParams.get('isPeanutUsername') || 'false'
     const isInvite = searchParams.get('isInvite') || 'false'
@@ -172,6 +173,7 @@ export async function GET(req: NextRequest) {
         return new ImageResponse(
             <ReceiptCardOG
                 link={link}
+                currency={currency}
                 iconSrc={`${origin}/icons/peanut-icon.svg`}
                 logoSrc={wordmark}
                 scribbleSrc={`${origin}/scribble.svg`}

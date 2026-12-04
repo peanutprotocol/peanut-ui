@@ -1,5 +1,5 @@
 import React from 'react'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import { CardPage } from '../CardPage'
 import type { CardTopLevelState } from '@/components/Card/cardState.utils'
@@ -103,6 +103,17 @@ describe('CardPage state simulation (no infinite spinner, crash, or blank screen
         renderWithIntl(<CardPage />)
         expect(screen.queryByTestId('card-loading-spinner')).toBeNull()
         expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument()
+    })
+
+    it('reads the overview again on Retry while a card is being created, even with no issuance to retry', () => {
+        mockFlowState = baseFlow({
+            state: 'creating-card',
+            overviewError: new Error('503 Service Unavailable'),
+        })
+        renderWithIntl(<CardPage />)
+        fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+        expect(mockFlowState.retryIssuance).toHaveBeenCalledTimes(1)
+        expect(mockFlowState.refetchOverview).toHaveBeenCalledWith({ cancelRefetch: false })
     })
 
     it('falls back to requires-support instead of crashing when state is active but no active card exists', () => {

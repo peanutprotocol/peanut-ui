@@ -18,6 +18,10 @@ interface ModalsContextType {
     supportPrefilledMessage: string
     setSupportPrefilledMessage: (message: string) => void
     openSupportWithMessage: (message: string) => void
+    /** Set while support is open for a report the user chose to send (`sendSupportReport`). */
+    supportReportId: string | null
+    /** Opens support and sends `message` as the user's first message (web); native shows it to the agent only. */
+    sendSupportReport: (message: string) => void
 
     // QR Scanner
     isQRScannerOpen: boolean
@@ -46,6 +50,7 @@ export function ModalsProvider({ children }: { children: ReactNode }) {
     // Support Drawer
     const [isSupportModalOpen, setIsSupportModalOpenState] = useState(false)
     const [supportPrefilledMessage, setSupportPrefilledMessage] = useState('')
+    const [supportReportId, setSupportReportId] = useState<string | null>(null)
 
     /*
      * A prefill belongs to the open cycle that set it. Nothing used to clear it,
@@ -55,7 +60,10 @@ export function ModalsProvider({ children }: { children: ReactNode }) {
      */
     const setIsSupportModalOpen = useCallback((open: boolean) => {
         setIsSupportModalOpenState(open)
-        if (!open) setSupportPrefilledMessage('')
+        if (!open) {
+            setSupportPrefilledMessage('')
+            setSupportReportId(null)
+        }
     }, [])
 
     // QR Scanner
@@ -83,6 +91,13 @@ export function ModalsProvider({ children }: { children: ReactNode }) {
      */
     const openSupportWithMessage = useCallback((message: string) => {
         setSupportPrefilledMessage(redactSupportText(message))
+        setSupportReportId(null)
+        setIsSupportModalOpenState(true)
+    }, [])
+
+    const sendSupportReport = useCallback((message: string) => {
+        setSupportPrefilledMessage(redactSupportText(message))
+        setSupportReportId(`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`)
         setIsSupportModalOpenState(true)
     }, [])
 
@@ -102,6 +117,8 @@ export function ModalsProvider({ children }: { children: ReactNode }) {
             supportPrefilledMessage,
             setSupportPrefilledMessage,
             openSupportWithMessage,
+            supportReportId,
+            sendSupportReport,
 
             // QR Scanner
             isQRScannerOpen,
@@ -119,6 +136,8 @@ export function ModalsProvider({ children }: { children: ReactNode }) {
             setIsSupportModalOpen,
             supportPrefilledMessage,
             openSupportWithMessage,
+            supportReportId,
+            sendSupportReport,
             isQRScannerOpen,
             isSecurityVerificationOpen,
             securityVerificationVariant,

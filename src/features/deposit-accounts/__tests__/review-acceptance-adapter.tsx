@@ -7,12 +7,32 @@ import { corridorRecord, emptyCorridorRecord } from '../rails'
 import type { ClaimableCorridor, DepositAccount } from '../types'
 import type { GateState } from '@/utils/capability-gate'
 import messages from '@/i18n/app/messages/en.json'
+import type { FeatureReportEntry } from '@/types/capabilities'
 
 jest.mock('../useResidenceIso2s', () => ({ useResidenceIso2s: () => [] }))
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => ({ banking: false, card: false }),
 }))
-jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: null }), useOptionalAuth: () => null }))
+/** The EUR entry the API sends for the scenario: the pill reads it, the tap reads the gate. */
+let mockEurEntry: FeatureReportEntry = { state: 'ready' }
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({
+        user: {
+            capabilities: {
+                rails: [],
+                nextActions: [],
+                restrictions: [],
+                features: {
+                    qr: { state: 'on' },
+                    card: { state: 'ready' },
+                    local: { state: 'ready', accounts: {} },
+                    bank: { state: 'ready', accounts: { EUR: mockEurEntry } },
+                },
+            },
+        },
+    }),
+    useOptionalAuth: () => null,
+}))
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContextOptional: () => undefined,
     useModalsContext: () => ({ openSupportWithMessage: jest.fn() }),
@@ -20,6 +40,13 @@ jest.mock('@/context/ModalsContext', () => ({
 
 export async function bankScenario(options: { gateKind: string; blockedBy?: string; identityVerified?: boolean }) {
     const gate = { kind: options.gateKind } as GateState
+    // what the API's feature report says for the same rails: a step the user takes, or a provider review
+    mockEurEntry =
+        options.gateKind === 'fixable-rejection'
+            ? { state: 'action_required', action: 'bridge-hosted:eur' }
+            : options.blockedBy === 'endorsement-pending'
+              ? { state: 'setting_up', inReview: true }
+              : { state: 'ready' }
     const claimable = {
         railId: 'bridge.sepa_eu',
         method: 'SEPA_EU',
@@ -55,12 +82,12 @@ export async function bankScenario(options: { gateKind: string; blockedBy?: stri
     const row = rendered.container.querySelector('[data-testid="deposit-account-SEPA_EU"]') as HTMLElement
     const copy = messages.depositAccounts.list
     const text = within(row)
-    const badge = text.queryByText(copy.badgeActionNeeded)
+    const badge = text.queryByText(messages.kyc.actionNeeded)
         ? 'action-needed'
         : text.queryByText(copy.badgeUnderReview)
           ? 'under-review'
-          : text.queryByText(copy.badgeVerifyId)
-            ? 'verify-id'
+          : text.queryByText(messages.verification.status.notSetUp)
+            ? 'not-set-up'
             : null
     fireEvent.click(row)
     rendered.unmount()

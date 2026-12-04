@@ -64,13 +64,6 @@ export interface BridgeStatusResponse {
     [key: string]: unknown
 }
 
-export interface BridgeChainConfig {
-    chain: string
-    tokens: string[]
-    enabled: boolean
-    contractAddress?: string
-}
-
 async function postJson<TReq, TRes>(path: string, body: TReq, errorLabel: string): Promise<TRes> {
     // apiFetch awaits authReady(), attaches the JWT, and sets Content-Type.
     const response = await apiFetch(path, {
@@ -113,10 +106,6 @@ export function commitBridgeQuote(
 
 export function getBridgeStatus(bridgeId: string): Promise<BridgeStatusResponse> {
     return getJson(`/rhino/bridge/status/${encodeURIComponent(bridgeId)}`, 'Failed to get bridge status')
-}
-
-export function getBridgeChains(): Promise<{ chains: BridgeChainConfig[] }> {
-    return getJson('/rhino/bridge/chains', 'Failed to get bridge chains')
 }
 
 /**

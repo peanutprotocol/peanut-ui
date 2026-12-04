@@ -65,6 +65,17 @@ const mockRouterReplace = jest.fn()
 const mockSearchParams = new Map<string, string>()
 
 // these users are on today's flow: the unlock offer shows (the verify-once redirect has its own tests)
+// the add-money drawer has its own suites; these cover the page states
+const mockOpenAddMoney = jest.fn()
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: () => ({
+        gapUsd: undefined,
+        openAddMoney: mockOpenAddMoney,
+        isOpen: false,
+        bankSent: undefined,
+        drawer: null,
+    }),
+}))
 jest.mock('@/features/paperwork-verification/usePaperworkVerificationRedirect', () => ({
     usePaperworkVerificationRedirect: () => false,
 }))
@@ -141,7 +152,11 @@ jest.mock('@/assets/icons', () => ({
 const mockUseCapabilities = jest.fn()
 let mockIsRegionRestricted = false
 jest.mock('@/hooks/useIdentityVerification', () => ({
-    useIdentityVerification: () => ({ isRegionRestricted: mockIsRegionRestricted }),
+    useIdentityVerification: () => ({
+        isRegionRestricted: mockIsRegionRestricted,
+        identity: { status: 'not_started' },
+        isTerminalFailure: false,
+    }),
 }))
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => mockUseCapabilities(),
@@ -836,6 +851,39 @@ describe('GROUP 1: Loading & KYC Gate', () => {
         expect(screen.getByText('Verify identity')).toBeInTheDocument()
     })
 
+    // The ID check returns to the same /qr-pay URL (QrPayKycGateView). Keeping the scan never pays by itself:
+    // no price lock while the gate is shut, a fresh one on return, and Pay waits for a tap. A merchant charge
+    // that expired meanwhile ends on its own line: "Expired merchant charge names the cashier action" below.
+    test('back from the ID check, the same scan shows the form and nothing is paid without a tap', async () => {
+        const scan = { qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' }
+        setCapabilitiesGate('requires_identity_verification')
+        const gated = renderQrPay(scan)
+        expect(screen.getByText('Unlock QR payments')).toBeInTheDocument()
+        expect(mockMantecaApi.initiateQrPayment).not.toHaveBeenCalled()
+        gated.unmount()
+
+        mockMantecaApi.initiateQrPayment.mockResolvedValue({
+            code: 'LOCK123',
+            type: 'QR3_PAYMENT',
+            paymentRecipientName: 'Kiosco Pepe',
+            paymentAssetAmount: '1200',
+            paymentAsset: 'ARS',
+            paymentPrice: '1200',
+            paymentAgainstAmount: '1',
+            paymentAgainst: 'USD',
+            expireAt: LIVE_QUOTE_EXPIRY,
+            expiresInMs: LIVE_QUOTE_TTL_MS,
+        })
+        setCapabilitiesGate('proceed_to_pay')
+        renderQrPay(scan)
+
+        expect(await screen.findByText('Kiosco Pepe')).toBeInTheDocument()
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Pay' })).toBeEnabled())
+        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(1)
+        expect(mockSignSpend).not.toHaveBeenCalled()
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
+    })
+
     // Pool QR pay is residence-agnostic, so the offer is legitimate for almost
     // every restricted residence — but not when Sumsub refuses the document's
     // jurisdiction, which no rail can survive and no re-upload can change.
@@ -1295,10 +1343,10 @@ describe('GROUP 2: Payment Form States', () => {
             expect(errorAlert).toBeInTheDocument()
             expect(errorAlert).toHaveTextContent('Your balance is $13.40 short. Add money to continue.')
         })
-        // TASK-25444: the balance is the one blocker, so the way on is Add money, back to this scan
+        // TASK-25444, then TASK-25467: the balance is the one blocker, so the way on is adding money in place
         expect(screen.queryByRole('button', { name: 'Pay' })).toBeNull()
-        fireEvent.click(screen.getByRole('button', { name: 'Add money' }))
-        expect(mockRouterPush).toHaveBeenCalledWith(expect.stringMatching(/^\/add-money\?returnTo=/))
+        fireEvent.click(screen.getByTestId('qr-pay-add-money'))
+        expect(mockOpenAddMoney).toHaveBeenCalledTimes(1)
     })
 
     test.skip('Below minimum amount shows ErrorAlert', async () => {

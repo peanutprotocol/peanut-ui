@@ -20,6 +20,8 @@ const IDENTITY_REJECTED_CODE = 'identity_rejected'
 /** Catalog keys are read from the root namespace (`useTranslations()`). */
 export interface IdentityRejection {
     action: RejectAction
+    /** the reason's own title, which every screen shows in place of its own; only a duplicate ID has one */
+    titleKey?: string
     /** why it failed and what to do, in one line */
     descriptionKey: string
     /** the button that takes the action; absent when support or Home is the only way on */
@@ -35,14 +37,23 @@ const SUPPORT = (code: string, messageKey = 'kyc.rejectActions.contact_support.s
     code,
 })
 
-/** The action a set of labels calls for: the most severe one any label maps to. */
+/**
+ * The labels that decide a rejection. Sumsub files most duplicates under REGULATIONS_VIOLATIONS too: that umbrella
+ * label adds nothing, and its "not available" hid that another account holds the ID (TASK-25133 smoke test).
+ */
+function decidingLabels(rejectLabels: readonly string[]): RejectLabelDisplayCode[] {
+    const codes = [...new Set(rejectLabels.map(rejectLabelCode))]
+    return codes.includes('DUPLICATE') ? codes.filter((code) => code !== 'REGULATIONS_VIOLATIONS') : codes
+}
+
+/** The action a set of labels calls for: the most severe one any deciding label maps to. */
 export function rejectActionOf(labels: readonly string[]): RejectAction | null {
-    const actions = new Set(labels.map((label) => REJECT_LABEL_ACTIONS[rejectLabelCode(label)]))
+    const actions = new Set(decidingLabels(labels).map((label) => REJECT_LABEL_ACTIONS[label]))
     return REJECT_ACTION_SEVERITY.find((action) => actions.has(action)) ?? null
 }
 
 /**
- * How a rejected identity is explained and what it is offered, the same on
+ * How a rejected identity is explained and what it is offered: the one rule, the same on
  * every surface. A retry is offered only while `retryable`: a final decision
  * on a retry-type label goes to support. Causes only a person can review are
  * never named, so their labels are not listed.
@@ -56,7 +67,7 @@ export function identityRejection({
     reason?: Partial<CapabilityReason> | null
     retryable: boolean
 }): IdentityRejection {
-    const labels = [...new Set((rejectLabels ?? []).map(rejectLabelCode))]
+    const labels = decidingLabels(rejectLabels ?? [])
     const known = labels.filter((label) => label !== FALLBACK_REJECT_LABEL_CODE)
 
     if (reason?.code === IDENTITY_REGION_RESTRICTED_CODE)
@@ -97,6 +108,7 @@ export function identityRejection({
             const emailOnly = !labels.includes('DUPLICATE')
             return {
                 action,
+                ...(emailOnly ? {} : { titleKey: 'kyc.rejectLabels.DUPLICATE.title' }),
                 descriptionKey: emailOnly
                     ? 'identity.reasons.duplicate_account'
                     : 'kyc.rejectActions.other_account.description',
@@ -140,6 +152,13 @@ export function identityRejection({
             }
     }
 }
+
+/**
+ * The line a short refusal surface shows (a Home card, the Verification screen's notice, a locked row's drawer):
+ * a duplicate's own message, which every screen repeats, or the surface's own line for any other decision.
+ */
+export const refusalLineKey = (rejection: IdentityRejection, ownKey: string): string =>
+    rejection.action === 'other_account' ? rejection.descriptionKey : ownKey
 
 /** A failed identity read off the profile: final unless the API says a new attempt can pass. */
 export function profileIdentityRejection(identity: IdentityVerification): IdentityRejection {

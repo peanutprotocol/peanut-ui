@@ -1,6 +1,7 @@
 import type { ErrorEvent } from '@sentry/nextjs'
 import {
     beforeSendHandler,
+    cleanSensitiveHeaders,
     crossOriginScriptErrorContext,
     getEventSearchTexts,
     isBrowserHostScriptError,
@@ -570,5 +571,54 @@ describe('crossOriginScriptErrorContext', () => {
                 braveIos
             )
         ).toBeNull()
+    })
+})
+
+describe('cleanSensitiveHeaders — step-up proofs and Sumsub tokens (TASK-24812, TASK-24529)', () => {
+    it('redacts the step-up header in request headers and in a header map under contexts', () => {
+        const event = {
+            request: { headers: { 'x-step-up-token': 'proof-jwt', accept: 'application/json' } },
+            contexts: { requestHeaders: { 'x-step-up-token': 'proof-jwt' } },
+        } as unknown as ErrorEvent
+        cleanSensitiveHeaders(event)
+        expect(event.request?.headers).toEqual({ 'x-step-up-token': '[REDACTED]', accept: 'application/json' })
+        expect(event.contexts).toEqual({ requestHeaders: { 'x-step-up-token': '[REDACTED]' } })
+    })
+
+    it('drops every crumb that carries a Sumsub token, in the Sentry 8.55 console crumb shape', () => {
+        const initConfig = { accessToken: '_act-jwt-eyJabc.def', email: 'a@b.co' }
+        const event = {
+            breadcrumbs: [
+                // Object argument: message is "[object Object]", the token sits only in data.arguments.
+                {
+                    category: 'console',
+                    level: 'log',
+                    message: 'InSumSub [object Object]',
+                    data: { arguments: ['InSumSub', initConfig], logger: 'console' },
+                },
+                {
+                    category: 'console',
+                    level: 'log',
+                    message: 'retrying with _act-jwt-eyJxyz.123',
+                    data: { arguments: ['retrying with', '_act-jwt-eyJxyz.123'], logger: 'console' },
+                },
+                {
+                    category: 'console',
+                    level: 'log',
+                    message: 'sdk state [object Object]',
+                    data: { arguments: ['sdk state', { nested: ['_act-jwt-eyJnested.1'] }], logger: 'console' },
+                },
+                {
+                    category: 'console',
+                    level: 'log',
+                    message: 'loaded',
+                    data: { arguments: ['loaded'], logger: 'console' },
+                },
+                { category: 'navigation', message: 'to /home' },
+            ],
+        } as unknown as ErrorEvent
+        cleanSensitiveHeaders(event)
+        expect(event.breadcrumbs?.map((crumb) => crumb.message)).toEqual(['loaded', 'to /home'])
+        expect(JSON.stringify(event.breadcrumbs)).not.toContain('_act-')
     })
 })

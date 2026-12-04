@@ -71,11 +71,20 @@ const FLOW_CASES: Case[] = [
     fixtureCase('home-send-drawer', '/home?drawer=send'),
     fixtureCase('home-add-drawer', '/home?drawer=add'),
     fixtureCase('home-request-drawer', '/home?drawer=request'),
-    // the reported case: "Residence required" (ClosedRowDrawer) and its sibling
-    // sheets on the same list
-    { ...fixtureCase('profile-accounts', '/profile/accounts', tap('bank-row-ars')), name: 'closed row ARS' },
-    { ...fixtureCase('profile-accounts', '/profile/accounts', tap('bank-row-brl')), name: 'unlock row BRL' },
-    { ...fixtureCase('profile-accounts', '/profile/accounts', tap('bank-row-usd')), name: 'unlock row USD' },
+    // the verification drawers (TASK-25133), opened from the URL, and the nested limit drawer
+    fixtureCase('verification-accounts-all-working', '/settings/verification?verification=accounts'),
+    fixtureCase(
+        'verification-account-address-needed',
+        '/settings/verification?verification=account&verificationFor=USD'
+    ),
+    {
+        ...fixtureCase(
+            'verification-accounts-all-working',
+            '/settings/verification?verification=accounts',
+            tap('verification-limit-help')
+        ),
+        name: 'verification limit help',
+    },
     { ...fixtureCase('get-paid', '/add-money?method=bank', tap('bank-row-ars')), name: 'add money closed row ARS' },
     {
         ...fixtureCase('get-paid-blocked', '/add-money?method=bank', tap('deposit-account-SEPA_EU')),

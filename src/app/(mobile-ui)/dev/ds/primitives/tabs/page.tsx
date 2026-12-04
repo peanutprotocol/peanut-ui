@@ -28,7 +28,7 @@ export default function TabsPage() {
     const [chain, setChain] = useState('arb')
     // separate state per "Used in product" recreation, so a doc section never
     // drives the tab row of another one
-    const [limitsPeriod, setLimitsPeriod] = useState('monthly')
+    const [payoutSpeed, setPayoutSpeed] = useState('ach')
     const [depositChainType, setDepositChainType] = useState('EVM')
 
     return (
@@ -385,33 +385,29 @@ export default function TabsPage() {
 
             <ProductUsage>
                 <ProductUsage.Example
-                    title="Limits — monthly vs yearly"
-                    path="src/features/limits/views/MantecaLimitsView.tsx"
-                    description="The smallest row: size='sm', content width, sitting on the right of a card header opposite the asset name. It switches which limit the progress bar below reads."
+                    title="Withdraw — how a USD payout is sent"
+                    path="src/features/withdraw/components/UsdPayoutSpeedChoice.tsx"
+                    description="fullWidth='stretch': two options share the row, ACH and wire. It shows only when both are offered."
                     code={`<Tabs
-    size="sm"
-    tabs={[
-        { value: 'monthly', label: tPeriod('monthly') },
-        { value: 'yearly', label: tPeriod('yearly') },
-    ]}
-    value={period}
-    onValueChange={(v) => setPeriod(v as LimitsPeriod)}
-    aria-label={tPeriod('selectAriaLabel')}
+    tabs={tabs}
+    aria-label={t('sendByLabel')}
+    fullWidth="stretch"
+    value={isWire ? 'wire' : 'ach'}
+    onValueChange={(value) =>
+        onSelect(value === 'wire' ? 'wire' : sameDay && achSameDay ? 'ach_same_day' : 'ach')
+    }
 />`}
                 >
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="text-body-xs text-foreground-secondary">Total allowed in ARS</span>
-                        <Tabs
-                            size="sm"
-                            tabs={[
-                                { value: 'monthly', label: 'Monthly' },
-                                { value: 'yearly', label: 'Yearly' },
-                            ]}
-                            value={limitsPeriod}
-                            onValueChange={setLimitsPeriod}
-                            aria-label="Select a period"
-                        />
-                    </div>
+                    <Tabs
+                        tabs={[
+                            { value: 'ach', label: 'ACH' },
+                            { value: 'wire', label: 'Wire' },
+                        ]}
+                        aria-label="Send by"
+                        fullWidth="stretch"
+                        value={payoutSpeed}
+                        onValueChange={setPayoutSpeed}
+                    />
                 </ProductUsage.Example>
 
                 <ProductUsage.Example

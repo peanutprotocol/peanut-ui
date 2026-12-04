@@ -81,8 +81,6 @@ export const PEANUT_WALLET_TOKEN_NAME = process.env.NEXT_PUBLIC_PEANUT_WALLET_TO
 export const PEANUT_WALLET_TOKEN_IMG_URL =
     'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48/logo.png'
 
-export const USDT_IN_MAINNET = '0xdac17f958d2ee523a2206206994597c13d831ec7'
-
 /**
  * Zerodev needs these to be passed explicitly to avoid breaking changes
  * when upgrading the SDK. At moment of feature development this is

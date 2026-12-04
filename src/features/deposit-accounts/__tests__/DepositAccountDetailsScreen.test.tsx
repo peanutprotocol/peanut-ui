@@ -371,6 +371,13 @@ describe('the details heading names the rails the account takes', () => {
         expect(screen.getByText('USD · ACH or Wire')).toBeInTheDocument()
     })
 
+    // TASK-25580: Bridge's `fednow` covers RTP too
+    it('names RTP beside FedNow on an account that takes FedNow', () => {
+        details(usd(['ach_push', 'fednow', 'wire']), () => {}, true)
+
+        expect(screen.getByText('USD · ACH, FedNow, RTP, or Wire')).toBeInTheDocument()
+    })
+
     it('falls back to the corridor name while the details are being set up', () => {
         details(provisioning)
 

@@ -6,7 +6,12 @@ import { DataRow } from '@/components/0_Bruddle/DataRow'
 import DocsLink from '@/components/Global/DocsLink'
 import { CHAIN_REGISTRY } from '@/constants/chainRegistry.consts'
 import { formatAmountNumber } from '@/utils/currency'
+import { formatFeePercent } from '@/utils/fee-percent'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
+import { formatMoneyFee, usdPayoutFees } from './rates-fees.utils'
+
+/** The local rails the list groups on one $0 row, in this order. */
+const FREE_LOCAL_ROW_IDS = ['gbp-fps', 'mxn-spei', 'cop-local', 'ars-local'] as const
 
 interface FeesScheduleViewProps {
     schedule: FxFeeSchedule
@@ -28,17 +33,8 @@ const CHAIN_DISPLAY_NAMES: Readonly<Record<string, string>> = {
     ETHEREUM: 'Ethereum',
 }
 
-function formatMoneyFee(amountStr: string, symbol: string, locale: string): string {
-    const n = Number(amountStr)
-    if (!Number.isFinite(n) || n === 0) return `${symbol}0`
-    const hasCents = Math.abs(n % 1) > 1e-6
-    return `${symbol}${formatAmountNumber(n, hasCents ? 2 : 0, hasCents ? 2 : 0, locale)}`
-}
-
 function formatCryptoNetworkFee(flatFeeUsd: string, pctFee: string): string {
-    const pct = Number(pctFee) * 100
-    const pctFormatted = Number.isFinite(pct) ? pct.toFixed(2).replace(/0+$/, '').replace(/\.$/, '') : '0'
-    return `$${flatFeeUsd} + ${pctFormatted}%`
+    return `$${flatFeeUsd} + ${formatFeePercent(Number(pctFee) * 100)}`
 }
 
 /**
@@ -60,12 +56,22 @@ function buildQuotedChainsPreview(excludedChains: ReadonlySet<string>): string {
 
 export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     const t = useTranslations('exchangeRate.fees')
+    const tStatus = useTranslations('verification.status')
     const locale = useLocale()
 
     const byId = new Map(schedule.bankTransfers.map((row) => [row.id, row]))
-    const usdAchFee = formatMoneyFee(byId.get('usd-ach-out')?.flatFee ?? '0', '$', locale)
-    const usdWireFee = formatMoneyFee(byId.get('usd-wire-out')?.flatFee ?? '20.00', '$', locale)
+    // a paused rail starts no transfer, so its row says Paused, not a fee
+    const feeOrPaused = (id: string, fee: string) => (byId.get(id)?.paused ? tStatus('paused') : fee)
+    const { ach: usdAchFee, wire: usdWireFee } = usdPayoutFees(schedule, locale)
     const eurSepaFee = formatMoneyFee(byId.get('eur-sepa')?.flatFee ?? '0', '€', locale)
+    const localRows = FREE_LOCAL_ROW_IDS.flatMap((id) => {
+        const row = byId.get(id)
+        return row ? [row] : []
+    })
+    const openLocalCurrencies = localRows.filter((row) => !row.paused).map((row) => row.currency)
+    const pausedLocalCurrencies = localRows.filter((row) => row.paused).map((row) => row.currency)
+    // Peanut's fee on euros coming in; absent while it is off
+    const eurDepositPctFee = byId.get('eur-sepa')?.depositPctFee
     const pixBrRaw = Number(byId.get('brl-pix-br')?.flatFee ?? '0.75')
     const pixBrFee = `R$ ${formatAmountNumber(pixBrRaw, 2, 2, locale)}`
 
@@ -81,10 +87,23 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
             <div className="flex flex-col gap-2">
                 <h2 className="px-0.5 text-label-l text-foreground-primary">{t('sections.bankTransfers')}</h2>
                 <Card className="divide-y divide-dashed divide-border-default px-4">
-                    <DataRow label="USD · ACH / FedNow" value={usdAchFee} />
-                    <DataRow label={t('rows.usdWireOut')} value={usdWireFee} />
-                    <DataRow label="EUR · SEPA" value={eurSepaFee} />
-                    <DataRow label="GBP · MXN · COP · ARS" value="$0" />
+                    <DataRow label="USD · ACH" value={feeOrPaused('usd-ach-out', usdAchFee)} />
+                    <DataRow label={t('rows.usdWireOut')} value={feeOrPaused('usd-wire-out', usdWireFee)} />
+                    {eurDepositPctFee && !byId.get('eur-sepa')?.paused ? (
+                        <>
+                            <DataRow
+                                label={t('rows.eurSepaIn')}
+                                value={formatFeePercent(Number(eurDepositPctFee) * 100)}
+                            />
+                            <DataRow label={t('rows.eurSepaOut')} value={eurSepaFee} />
+                        </>
+                    ) : (
+                        <DataRow label="EUR · SEPA" value={feeOrPaused('eur-sepa', eurSepaFee)} />
+                    )}
+                    {openLocalCurrencies.length > 0 && <DataRow label={openLocalCurrencies.join(' · ')} value="$0" />}
+                    {pausedLocalCurrencies.map((currency) => (
+                        <DataRow key={currency} label={currency} value={tStatus('paused')} />
+                    ))}
                     <DataRow label={t('rows.brlPixBr')} value={pixBrFee} />
                 </Card>
                 <p className="px-0.5 text-body-xs text-foreground-secondary">
@@ -102,11 +121,10 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                 <p className="px-0.5 text-body-xs text-foreground-secondary">{t('notes.cardVisa')}</p>
             </div>
 
-            {/* Crypto (deposits & withdrawals) */}
+            {/* Crypto withdrawals: a deposit fee depends on the network, so it has no flat row */}
             <div className="flex flex-col gap-2">
                 <h2 className="px-0.5 text-label-l text-foreground-primary">{t('sections.crypto')}</h2>
                 <Card className="divide-y divide-dashed divide-border-default px-4">
-                    <DataRow label={t('rows.cryptoDeposits')} value="$0" />
                     <DataRow label="Arbitrum" value="$0" />
                     <DataRow label={t('rows.cryptoL2Withdrawals')} value={t('rows.cryptoL2Quoted')} />
                     {schedule.crypto.networkFeeWithdrawals.map((row) => (

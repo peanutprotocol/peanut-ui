@@ -14,7 +14,9 @@
  */
 
 import { createContext, useContext, useState, useMemo, useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { useQueryStates } from 'nuqs'
 import { type Address, type Hash } from 'viem'
+import { parseAsAmount } from '@/utils/amount-param'
 import {
     type TRequestResponse,
     type TRequestChargeResponse,
@@ -146,10 +148,31 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
         previousView.current = currentView
     }, [currentView, refetchRequestPot])
 
-    // amount state
-    const [amount, setAmount] = useState<string>('')
-    const [lastSuggestedAmount, setLastSuggestedAmount] = useState<string>('')
-    const [usdAmount, setUsdAmount] = useState<string>('')
+    // the amount rides in the URL, so a bank page or /verify opened to add money comes back to this pot
+    // with it (TASK-25467). Never the message: it is free text. `usdAmount` stays in memory, so the
+    // receipt keeps it after a finished contribution clears the URL.
+    // Add money carries the last suggestion out and back as `?suggested=` (the view's `urlState`): this
+    // provider remounts on return, and an amount that was only the suggestion must still read as one, so
+    // the field takes the fresh remainder instead of a stale figure. Read once, at mount; memory owns it after.
+    const [{ amount: urlAmount, suggested: urlSuggested }, setQuery] = useQueryStates({
+        amount: parseAsAmount,
+        suggested: parseAsAmount,
+    })
+    const amount = urlAmount ?? ''
+    // No write that changes nothing: the field reports the URL's own amount back, and a write while the router
+    // leaves for an Add money page reaches that page's amount (Release 171 QA, useBridgeBankFlow).
+    const setAmount = useCallback(
+        (value: string) =>
+            void setQuery((current) => {
+                const next = value || null
+                // a new amount also drops `suggested`, which only carried the last trip's provenance: a refresh
+                // must not read a later amount as that old suggestion
+                return current.amount === next ? {} : { amount: next, suggested: null }
+            }),
+        [setQuery]
+    )
+    const [lastSuggestedAmount, setLastSuggestedAmount] = useState<string>(() => urlSuggested ?? '')
+    const [usdAmount, setUsdAmount] = useState<string>(amount)
 
     // attachment state
     const [attachment, setAttachment] = useState<ContributePotAttachment>({})
@@ -226,7 +249,7 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
         setIsSuccess(false)
         setIsPaymentStatusUnknown(false)
         setIsExternalWalletPayment(false)
-    }, [])
+    }, [setAmount])
 
     const value = useMemo<ContributePotFlowContextValue>(
         () => ({
@@ -270,6 +293,7 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
             refetchRequestPot,
             recipient,
             amount,
+            setAmount,
             lastSuggestedAmount,
             usdAmount,
             attachment,

@@ -52,6 +52,7 @@ export function ClaimAccountContent({
     error,
     onContactSupport,
     isUnavailable = false,
+    isPaused = false,
     onClaim,
     onBack,
 }: {
@@ -66,6 +67,8 @@ export function ClaimAccountContent({
     onContactSupport?: () => void
     /** the backend refused to open an account for this user at all */
     isUnavailable?: boolean
+    /** the rail is paused for everyone (`RAIL_PAUSED`): no claim passes until it reopens */
+    isPaused?: boolean
     onClaim: () => void
     onBack: () => void
 }) {
@@ -160,7 +163,22 @@ export function ClaimAccountContent({
             <PageStack.Footer>
                 {/* one Callout, max: an error the user must act on replaces
                     the general conditions rather than stacking beside them */}
-                {isUnavailable ? (
+                {isPaused ? (
+                    /*
+                     * The rail is paused for everyone, held accounts included, so
+                     * this is the hub drawer's paused copy, not a failure, and
+                     * the claim button goes: a retry is refused the same way.
+                     */
+                    <Callout
+                        priority="attention"
+                        title={t('list.railPausedTitle', { currency: rail.currency })}
+                        ctas={
+                            onContactSupport ? [{ label: t('gate.supportCta'), onClick: onContactSupport }] : undefined
+                        }
+                    >
+                        {t('list.railPausedBody', { currency: rail.currency })}
+                    </Callout>
+                ) : isUnavailable ? (
                     /*
                      * Not a failure the user can retry their way out of: the
                      * rollout gate on the claim route, or a rail that is not
@@ -206,7 +224,7 @@ export function ClaimAccountContent({
                         ]}
                     />
                 )}
-                {!isUnavailable && (
+                {!isUnavailable && !isPaused && (
                     <>
                         <Button
                             variant="primary"

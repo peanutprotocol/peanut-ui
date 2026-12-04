@@ -41,19 +41,6 @@
         "next": "Avançar",
         "notFound": "Não encontrado",
         "countryNotFound": "País não encontrado",
-        "regions": {
-            "europe": "Europa",
-            "north-america": "América do Norte",
-            "latam": "América Latina",
-            "rest-of-the-world": "Resto do mundo",
-            "argentina": "Argentina",
-            "brazil": "Brasil",
-            "mexico": "México",
-            "descriptions": {
-                "argentina": "Só pagamentos com QR do Mercado Pago",
-                "brazil": "Só pagamentos Pix por QR ou chave"
-            }
-        },
         "tryDifferentCountry": "Tente outro país.",
         "status": {
             "completed": "Concluído",
@@ -69,7 +56,12 @@
         },
         "exchangeRate": "Taxa de câmbio",
         "slideToProceed": "Deslize e continue",
-        "userAvatarAlt": "Avatar de {username}"
+        "userAvatarAlt": "Avatar de {username}",
+        "pageNotFound": {
+            "title": "Hmm, não encontramos esta página.",
+            "body": "Se fomos nós que te mandamos aqui, <support>avise o suporte</support> para a gente corrigir.",
+            "home": "Ir para o início"
+        }
     },
     "errors": {
         "balanceSettling": "Seu saldo ainda não está totalmente disponível. Tente novamente em alguns segundos.",
@@ -137,7 +129,7 @@
         "passkeyStillOpen": "A última solicitação de passkey ainda está aberta neste celular. Feche qualquer janela de passkey e tente de novo. Se continuar acontecendo, feche e abra o app de novo."
     },
     "migration": {
-        "downloadPeanut": "Baixar Peanut",
+        "downloadPeanut": "Baixar o Peanut",
         "downloadPrompt": {
             "earlyTitle": "O app do Peanut chegou!",
             "earlyDescription": "O Peanut agora é um app, na App Store e no Google Play. Mesma conta, experiência mais rápida e avisos na hora em que o dinheiro cai.",
@@ -179,7 +171,6 @@
         "peanutLogoAlt": "Logo do Peanut",
         "receipt": "Recibo",
         "supportUnread": "Nova resposta do suporte",
-        "accounts": "Contas",
         "card": "Cartão",
         "exchangeRates": "Câmbio",
         "scanQr": "Escanear QR"

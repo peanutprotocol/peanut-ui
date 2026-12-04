@@ -100,3 +100,24 @@ export function recordSurfaceActionCooldown(
     writeStuckMemory(userId, next)
     return next
 }
+
+/**
+ * Persists a cooldown after a stuck prompt left on its own with no tap. Silences that surface only:
+ * an ignored prompt is not a dismissal, so it sets no quiet period and does not count toward the lifetime cap.
+ */
+export function recordSurfaceIgnoredCooldown(
+    userId: string | null | undefined,
+    surface: StuckSurface,
+    nowMs = Date.now()
+): StuckMemory {
+    const current = readStuckMemory(userId)
+    const next: StuckMemory = {
+        ...current,
+        dismissedUntil: {
+            ...current.dismissedUntil,
+            [surface]: nowMs + DISMISS_COOLDOWN_MS,
+        },
+    }
+    writeStuckMemory(userId, next)
+    return next
+}

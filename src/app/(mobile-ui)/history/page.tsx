@@ -35,10 +35,16 @@ import { formatUnits } from 'viem'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { displayableBadges } from '@/constants/badges.consts'
 import { getUserPreferences } from '@/utils/general.utils'
+import { VerificationActivityRow } from '@/features/home/components/VerificationActivityRow'
+import { useVerificationActivityRows } from '@/features/home/useVerificationActivityRows'
+import { isVerificationActivityEntry, mergeVerificationRows } from '@/features/home/verificationActivityEntry'
+
+/** The date group of an entry without a time: it has no header, and it sits below every dated group. */
+const NO_TIME_GROUP = 'no-time'
 
 /**
  * the oldest timestamp history is known to be loaded through while more pages
- * can still load, for placing badge and kyc rows. Infinity means nothing older
+ * can still load, for placing badge, kyc and verification rows. Infinity means nothing older
  * can be placed yet.
  *
  * uses the api cursor, not the oldest visible row: sources are interleaved and
@@ -87,6 +93,8 @@ const HistoryPage = () => {
         mode: 'infinite',
         limit: 20,
     })
+    // the account and card rows Home shows, so a row stays in Activity after newer ones pass it (TASK-25133)
+    const verificationRows = useVerificationActivityRows(true)
 
     useEffect(() => {
         if (!error) return
@@ -235,14 +243,8 @@ const HistoryPage = () => {
             if (kycEntry && isLoadedThrough(kycEntry.timestamp)) entries.push(kycEntry)
         }
 
-        entries.sort((a, b) => {
-            const dateA = new Date(a.timestamp || 0).getTime()
-            const dateB = new Date(b.timestamp || 0).getTime()
-            return dateB - dateA
-        })
-
-        return entries
-    }, [allEntries, historyData, hasNextPage, user, isLoading])
+        return mergeVerificationRows(entries, verificationRows, { loadedThroughMs })
+    }, [allEntries, historyData, hasNextPage, user, isLoading, verificationRows])
 
     // Memoize per-row drawer projection so the .map() below doesn't recompute
     // mapTransactionDataForDrawer per row on every parent rerender (websocket
@@ -250,7 +252,7 @@ const HistoryPage = () => {
     const drawerByUuid = useMemo(() => {
         const m = new Map<string, ReturnType<typeof mapTransactionDataForDrawer>>()
         for (const item of combinedAndSortedEntries) {
-            if (isKycStatusItem(item) || isBadgeHistoryItem(item)) continue
+            if (isKycStatusItem(item) || isBadgeHistoryItem(item) || isVerificationActivityEntry(item)) continue
             if (!m.has(item.uuid)) m.set(item.uuid, mapTransactionDataForDrawer(item))
         }
         return m
@@ -295,15 +297,19 @@ const HistoryPage = () => {
 
     let lastGroupHeaderKey: string | null = null
     const today = new Date()
+    const groupKeyOf = (timestamp: Date | string | undefined) => {
+        if (!timestamp) return NO_TIME_GROUP
+        const date = new Date(timestamp)
+        return getDateGroupKey(date, getDateGroup(date, today))
+    }
 
     return (
         <PageStack>
             <NavHeader title={t('title')} />
             <div className="h-full w-full">
                 {combinedAndSortedEntries.map((item, index) => {
-                    const itemDate = new Date(item.timestamp)
-                    const group = getDateGroup(itemDate, today)
-                    const currentGroupHeaderKey = getDateGroupKey(itemDate, group)
+                    const itemDate = item.timestamp ? new Date(item.timestamp) : null
+                    const currentGroupHeaderKey = groupKeyOf(item.timestamp)
                     const showHeader = currentGroupHeaderKey !== lastGroupHeaderKey
                     if (showHeader) {
                         lastGroupHeaderKey = currentGroupHeaderKey
@@ -313,12 +319,7 @@ const HistoryPage = () => {
                     // if it starts a new group
                     const isFirstInGroup = showHeader
                     const nextItem = combinedAndSortedEntries[index + 1]
-                    const isLastInGroup =
-                        !nextItem ||
-                        getDateGroupKey(
-                            new Date(nextItem.timestamp),
-                            getDateGroup(new Date(nextItem.timestamp), today)
-                        ) !== currentGroupHeaderKey
+                    const isLastInGroup = !nextItem || groupKeyOf(nextItem.timestamp) !== currentGroupHeaderKey
 
                     let position: CardPosition = 'middle'
                     if (isFirstInGroup && isLastInGroup) position = 'solo'
@@ -328,18 +329,22 @@ const HistoryPage = () => {
                     return (
                         <React.Fragment key={item.uuid}>
                             {/* date group header — board 17966:12128: Label/M, 8px above the group's rows */}
-                            {showHeader && (
+                            {showHeader && itemDate && (
                                 <div
                                     className={twMerge(
                                         'mb-2 text-label-m text-foreground-primary',
                                         index > 0 && 'mt-2'
                                     )}
                                 >
-                                    {groupHeader(itemDate, group)}
+                                    {groupHeader(itemDate, getDateGroup(itemDate, today))}
                                 </div>
                             )}
+                            {/* an entry without a time has no date to show: its group starts after a gap */}
+                            {showHeader && !itemDate && index > 0 && <div className="h-4" />}
                             {isKycStatusItem(item) ? (
                                 <KycStatusItem position={position} />
+                            ) : isVerificationActivityEntry(item) ? (
+                                <VerificationActivityRow row={item.row} position={position} />
                             ) : isBadgeHistoryItem(item) ? (
                                 <BadgeStatusItem position={position} entry={item} />
                             ) : (

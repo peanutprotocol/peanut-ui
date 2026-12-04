@@ -11,6 +11,7 @@ import { parseResidenceRestrictionSets, setServerResidenceRestrictionSets } from
 import { DEMO_RESIDENCE_RESTRICTIONS } from '@/utils/demo-kyc'
 import { KYC_INTENTS_BY_COUNTRY } from '@/test-utils/kycIntents.fixture'
 import openapi from '@/types/api.openapi.json'
+import { parseUsdPayoutRailFees } from '@/services/usd-payout-rail-fees'
 
 // The web-safe test requires @/utils/demo → general.utils → app/actions/clients, whose
 // module-scope viem clients start 60s RPC-ranking timers (fallback rank) that keep the
@@ -83,6 +84,24 @@ describe('demoRespond — routing', () => {
         const res = await demoRespond('/users/me/attention', { method: 'GET' }, { offline: true, strict: true })
         expect(res.status).toBe(200)
         expect(await res.json()).toEqual({ version: 1, ranking: [], verdicts: {}, nextAsk: null })
+    })
+
+    // the information request flow reads and sends these; unmapped, strict mode fails its fixtures (TASK-25645)
+    it('answers the information request routes in strict capture mode', async () => {
+        const read = await demoRespond(
+            '/users/information-requests/req-1',
+            { method: 'GET' },
+            { offline: true, strict: true }
+        )
+        expect(read.status).toBe(200)
+        expect(await read.json()).toMatchObject({ id: 'req-1', state: 'in_review', items: [] })
+        const sent = await demoRespond(
+            '/users/information-requests/req-1/answers',
+            { method: 'POST', body: new FormData() },
+            { offline: true, strict: true }
+        )
+        expect(sent.status).toBe(200)
+        expect(await sent.json()).toEqual({ status: 'accepted' })
     })
 
     it('answers the kill-switch read with an empty map in strict capture mode', async () => {
@@ -421,6 +440,19 @@ describe('demoRespond — card application', () => {
 
         const after = await body('/rain/cards')
         expect(after.data.status).toEqual({ hasApplication: true, railStatus: 'PENDING' })
+    })
+})
+
+describe('demoRespond — USD payout fee table (PEANUT-UI-V2F)', () => {
+    it('answers a table the action accepts, offline included', async () => {
+        const res = await demoRespond('/bridge/offramp/rail-fees', { method: 'GET' }, { offline: true, strict: true })
+        expect(res.status).toBe(200)
+        const table = parseUsdPayoutRailFees(await res.json())
+        expect(table?.rails).toEqual([
+            { rail: 'ach', feeUsd: '0.00' },
+            { rail: 'ach_same_day', feeUsd: '0.00' },
+            { rail: 'wire', feeUsd: '20.00' },
+        ])
     })
 })
 

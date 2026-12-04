@@ -5,7 +5,7 @@
  *
  * shows payment methods for contributing to a request pot:
  * - pay with peanut (primary, uses wallet balance)
- * - bank/mercadopago/pix (redirects to add-money)
+ * - bank/mercadopago/pix (a short balance opens the add-money drawer here, TASK-25467; otherwise /add-money)
  *
  * includes smart "use your peanut balance" modal - if user has
  * enough balance but clicks on bank, suggests using peanut instead
@@ -22,7 +22,6 @@ import Loading from '@/components/Global/Loading'
 import ActionModal from '@/components/Global/ActionModal'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { useAuth } from '@/context/authContext'
-import { useWallet } from '@/hooks/wallet/useWallet'
 import { useGeoFilteredPaymentOptions } from '@/hooks/useGeoFilteredPaymentOptions'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { BankRequestType, useDetermineBankRequestType } from '@/hooks/useDetermineBankRequestType'
@@ -39,6 +38,8 @@ import { isUsdPeggedRequest } from '@/features/deposit-accounts/payerAmount'
 import { formatBankAmount } from '@/utils/currency'
 import { useRequestPayAmounts } from '@/components/Request/Pay/useRequestPayAmounts'
 import { Callout } from '@/components/0_Bruddle/Callout'
+import { Button } from '@/components/0_Bruddle/Button'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { useTranslations } from 'next-intl'
 import { stashInvite } from '@/utils/invite-stash'
 import { usdRemainingOf } from '../collected'
@@ -60,6 +61,13 @@ interface RequestPotActionListProps {
     requestTokenSymbol?: string | null
     /** the fiat currency the requester asked in; absent or null means USD */
     requestCurrency?: string | null
+    /**
+     * The flow's balance answer (useContributePotFlow), the one the amount field's error reads: the
+     * list keeps no balance check of its own (TASK-25467).
+     */
+    balance: { hasSufficientBalance: boolean; isInsufficientBalance: boolean; isBalancePending: boolean }
+    /** "Add $X" for a short balance: the drawer opens on this pot and comes back to it (useAddMoneyAction) */
+    addMoney: { gapUsd: number | undefined; openAddMoney: () => void; bankSent?: { usd: number | null } }
     onPayWithPeanut: () => void
     isPaymentLoading?: boolean
     isExternalWalletLoading?: boolean
@@ -77,6 +85,8 @@ export function RequestPotActionList({
     remainingUsd,
     requestTokenSymbol,
     requestCurrency,
+    balance: { hasSufficientBalance, isInsufficientBalance, isBalancePending },
+    addMoney,
     onPayWithPeanut,
     isPaymentLoading = false,
     isExternalWalletLoading = false,
@@ -85,9 +95,10 @@ export function RequestPotActionList({
     const router = useRouter()
     const t = useTranslations('payment')
     const tCommon = useTranslations('common')
+    const tAdd = useTranslations('addMoney')
+    const tCard = useTranslations('card.addMoney')
     const methodLabels = usePaymentMethodLabels()
     const { user, isFetchingUser } = useAuth()
-    const { hasSufficientSpendableBalance: hasSufficientBalance, isSpendableBalanceReady } = useWallet()
     // MIGRATION-REVIEW: mercadopago/pix are QR `pay` methods over Manteca. Old gate was
     // `isUserMantecaKycApproved`; mapped to canDo('pay', { provider: 'manteca' }) (operation-specific).
     const isMantecaPayEnabled = useCapabilities().canDo('pay', { provider: 'manteca' })
@@ -102,25 +113,13 @@ export function RequestPotActionList({
     const [unavailableRails, setUnavailableRails] = useState<ReadonlySet<string>>(new Set())
 
     const isLoggedIn = !!user?.user?.userId
-    // The view only pays on a live, sufficient balance, so a Send offered before
-    // that is a tap that silently does nothing. A cached total on screen is not
-    // a live balance.
-    const isBalancePending = isLoggedIn && !isSpendableBalanceReady
+    // a known short balance adds the gap here, unless a bank transfer for it is already on its way
+    const showAddMoney = isInsufficientBalance && !addMoney.bankSent
 
     // check if verification is required for bank
     const requiresVerification = useMemo(() => {
         return requestType === BankRequestType.GuestKycNeeded || requestType === BankRequestType.PayerKycNeeded
     }, [requestType])
-
-    // check if user has enough peanut balance for the entered amount
-    // only show insufficient balance after balance has loaded to avoid flash
-    const userHasSufficientPeanutBalance = useMemo(() => {
-        if (!user || !usdAmount) return false
-        // wait on BOTH live terms (smart + Rain overview) — a partial or cached
-        // balance would flash a false "insufficient" for split-funds users.
-        if (!isSpendableBalanceReady) return true // assume sufficient while loading to avoid flash
-        return hasSufficientBalance(usdAmount)
-    }, [user, usdAmount, hasSufficientBalance, isSpendableBalanceReady])
 
     // filter and sort payment methods
     const { filteredMethods: sortedMethods, isLoading: isGeoLoading } = useGeoFilteredPaymentOptions({
@@ -134,6 +133,13 @@ export function RequestPotActionList({
 
     // handle clicking on a payment method
     const handleMethodClick = (method: PaymentMethod, bypassBalanceModal = false) => {
+        // a short balance: Bank, Mercado Pago and Pix add the gap in the drawer on this pot, which lists
+        // every way to add money (Kush, TASK-25467), instead of /add-money, which ended on Home
+        if (isLoggedIn && isInsufficientBalance && ['bank', 'mercadopago', 'pix'].includes(method.id)) {
+            addMoney.openAddMoney()
+            return
+        }
+
         const requestAmountValue = parseFloat(usdAmount || '0')
 
         // validate minimum amount for bank/mercadopago/pix against user-entered amount
@@ -149,7 +155,8 @@ export function RequestPotActionList({
         if (
             !bypassBalanceModal &&
             !isUsePeanutBalanceModalShown &&
-            userHasSufficientPeanutBalance &&
+            isLoggedIn &&
+            hasSufficientBalance &&
             !isBalancePending
         ) {
             setSelectedPaymentMethod(method)
@@ -319,14 +326,48 @@ export function RequestPotActionList({
 
     return (
         <div className="space-y-2">
-            {/* pay with peanut button */}
-            <SendWithPeanutCta
-                onClick={onPayWithPeanut}
-                disabled={!isAmountEntered || isPaymentLoading || isExternalWalletLoading || isBalancePending}
-                loading={isPaymentLoading}
-                insufficientBalance={!userHasSufficientPeanutBalance}
-                inviterUsername={person?.username}
-            />
+            {addMoney.bankSent && (
+                <Callout priority="info" className="w-full" data-testid="pot-add-money-bank-sent">
+                    {addMoney.bankSent.usd
+                        ? tCard('bankSentPending', { amount: formatBankAmount(addMoney.bankSent.usd, 'USD') })
+                        : tCard('bankSentPendingNoAmount')}
+                </Callout>
+            )}
+            {/* the tertiary sits gap-6 under the primary (design.md tertiary CTA) */}
+            <div className="flex flex-col items-center gap-6">
+                {showAddMoney ? (
+                    <Button
+                        variant="primary"
+                        className="w-full"
+                        icon="arrow-down"
+                        onClick={addMoney.openAddMoney}
+                        data-testid="pot-add-money"
+                    >
+                        {addMoney.gapUsd
+                            ? tAdd('addAmount', { amount: formatBankAmount(addMoney.gapUsd, 'USD') })
+                            : tAdd('title')}
+                    </Button>
+                ) : (
+                    // a transfer on its way: Send waits, off, and turns on once the balance covers it
+                    <SendWithPeanutCta
+                        onClick={onPayWithPeanut}
+                        disabled={
+                            !isAmountEntered ||
+                            isPaymentLoading ||
+                            isExternalWalletLoading ||
+                            isBalancePending ||
+                            (isLoggedIn && !hasSufficientBalance)
+                        }
+                        loading={isPaymentLoading}
+                        inviterUsername={person?.username}
+                    />
+                )}
+                {addMoney.bankSent && (
+                    <LinkButton onClick={addMoney.openAddMoney} data-testid="pot-add-money-another-way">
+                        {tAdd('anotherWay')}
+                    </LinkButton>
+                )}
+            </div>
 
             <Divider text={tCommon('or')} />
 
@@ -342,6 +383,7 @@ export function RequestPotActionList({
                     return (
                         <ListItem
                             key={method.id}
+                            data-testid={`pot-method-${method.id}`}
                             position="solo"
                             body={<div className="text-body-xs">{methodLabels(method).description}</div>}
                             title={

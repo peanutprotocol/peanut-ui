@@ -61,11 +61,12 @@ export function chargeOrderState(status: string | null | undefined): SendOrderSt
 const PREFIX = 'peanut:pendingChargeSend:'
 /**
  * How long a hold may last without proof. Past it, recovery that proves
- * neither a booked charge nor that nothing moved drops the marker and offers
- * Pay again with the "could not be confirmed" error (`unconfirmed`, the
- * ReleaseWarned action in the model). Nothing else bounds an op that is still
- * valid, a card-balance send whose charge stays open, or money that moved
- * into a charge that never books.
+ * neither a booked charge nor that nothing moved, and knows no transfer, drops
+ * the marker and offers Pay again with the "could not be confirmed" error
+ * (`unconfirmed`, the ReleaseWarned action in the model). Nothing else bounds
+ * an op that is still valid or a card-balance send whose charge stays open.
+ * A known transfer (a hash) is never released by age: the money moved, so the
+ * hold stays and the confirming screen sends the payer to support.
  */
 const WAIT_WINDOW_MS = 24 * 60 * 60 * 1000
 export const isPastWaitWindow = (send: PendingChargeSend, now: number) => now - send.startedAt > WAIT_WINDOW_MS
@@ -76,6 +77,24 @@ const listeners = new Set<() => void>()
 const memory = new Map<string, string>()
 
 export const pendingChargeSendKey = (userId: string, intent: string) => `${PREFIX}${userId}:${intent}`
+
+/**
+ * A known transfer released from its intent's hold past the wait window (a
+ * send link, where each tap opens a new order): it holds no Pay, and it is
+ * kept so a later visit can still book it.
+ */
+export const keptSendKey = (key: string, chargeId: string) => `${key}:kept:${chargeId}`
+
+/** The kept sends of an intent's key, in storage or in page memory only. */
+export function keptSendKeys(key: string): string[] {
+    const prefix = `${key}:kept:`
+    return [
+        ...new Set([
+            ...storedKeysWithPrefix(prefix),
+            ...[...memory.keys()].filter((stored) => stored.startsWith(prefix)),
+        ]),
+    ].sort()
+}
 
 const MANTECA_WITHDRAW = 'withdraw-manteca:'
 const MANTECA_WITHDRAW_ACCOUNT = `${MANTECA_WITHDRAW}account:`

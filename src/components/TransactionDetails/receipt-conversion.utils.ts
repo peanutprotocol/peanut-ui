@@ -52,6 +52,13 @@ export function receiptProviderFee(transaction: TransactionDetails): string | un
     return formatBankAmount(fee, 'BRL')
 }
 
+/** "€3.00": Peanut's fee on a EUR deposit, as Bridge withheld it. A returned deposit paid none. */
+export function receiptDepositFee(transaction: TransactionDetails): string | undefined {
+    const fee = transaction.extraDataForDrawer?.depositFeeEur
+    if (!fee || transaction.status === 'cancelled' || transaction.status === 'refunded') return undefined
+    return formatBankAmount(fee, 'EUR')
+}
+
 /**
  * Whether the conversion already happened: the entry settled, or it settled
  * and the money was sent back afterwards. Settled, the receipt states the
