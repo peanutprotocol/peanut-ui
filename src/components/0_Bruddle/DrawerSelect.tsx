@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/Global/Drawer'
 import { SelectList } from './SelectList'
 import { type SelectOption } from './SelectList.types'
@@ -15,6 +15,9 @@ interface DrawerSelectProps<T extends string> {
     value: T | null
     /** The drawer closes after this resolves, so an async choice (a locale) lands first. */
     onChange: (value: T) => void | Promise<void>
+    /** Optional controlled open state; omit for trigger-only uncontrolled use. */
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
     onOpen?: () => void
     /** Closed without a choice. */
     onDismiss?: () => void
@@ -33,10 +36,24 @@ export function DrawerSelect<T extends string>({
     options,
     value,
     onChange,
+    open: controlledOpen,
+    onOpenChange,
     onOpen,
     onDismiss,
 }: DrawerSelectProps<T>) {
-    const [open, setOpen] = useState(false)
+    const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
+    const isOpen = controlledOpen ?? uncontrolledOpen
+    const setOpen = (next: boolean) => {
+        if (controlledOpen === undefined) setUncontrolledOpen(next)
+        onOpenChange?.(next)
+    }
+    const onOpenRef = useRef(onOpen)
+    onOpenRef.current = onOpen
+    const wasOpenRef = useRef(false)
+    useEffect(() => {
+        if (isOpen && !wasOpenRef.current) onOpenRef.current?.()
+        wasOpenRef.current = isOpen
+    }, [isOpen])
     const choose = async (next: T) => {
         // close even if an async choice fails (a locale that will not load), so
         // the drawer never sticks open; the rejection still reaches error tracking
@@ -48,11 +65,10 @@ export function DrawerSelect<T extends string>({
     }
     return (
         <Drawer
-            open={open}
+            open={isOpen}
             onOpenChange={(next) => {
                 setOpen(next)
-                if (next) onOpen?.()
-                else onDismiss?.()
+                if (!next) onDismiss?.()
             }}
             shouldScaleBackground={false}
         >

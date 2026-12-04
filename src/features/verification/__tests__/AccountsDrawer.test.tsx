@@ -42,15 +42,27 @@ const renderDrawer = (m: AccountsDrawerModel) => {
 const GETTING_READY: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'getting_ready' }
 
 describe('a wait of over a week', () => {
-    it('a wait under a week says nothing more and offers no support', () => {
+    it('a wait under a week explains the setup and offers no support', () => {
         const { drawer } = renderDrawer(model([GETTING_READY]))
+        expect(drawer).toHaveTextContent(
+            `${messages.verification.drawers.settingUp} ${messages.verification.drawers.nothingToDo}`
+        )
         expect(drawer).not.toHaveTextContent(messages.verification.late.body)
         expect(screen.queryByText(messages.verification.late.messageUs)).toBeNull()
+    })
+
+    it('an under-review row explains the partner review', () => {
+        const underReview: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'under_review' }
+        const { drawer } = renderDrawer(model([underReview]))
+        expect(drawer).toHaveTextContent(
+            `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`
+        )
     })
 
     it('a late wait says so once and links to support, apart from the limit’s support', () => {
         const { drawer, onLateWait, onContactSupport } = renderDrawer(model([GETTING_READY], { lateWait: true }))
         expect(drawer).toHaveTextContent(messages.verification.late.body)
+        expect(drawer).not.toHaveTextContent(messages.verification.drawers.settingUp)
         fireEvent.click(screen.getByText(messages.verification.late.messageUs))
         expect(onLateWait).toHaveBeenCalled()
         expect(onContactSupport).not.toHaveBeenCalled()

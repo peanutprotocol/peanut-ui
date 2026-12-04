@@ -49,6 +49,7 @@ export function AddMoneyMethodList({
     lastUsed,
     onSelect,
     onLeave,
+    onNavigate,
     onStep,
 }: {
     /** where the deposit a row opens goes back to */
@@ -63,6 +64,8 @@ export function AddMoneyMethodList({
     onSelect?: (method: AddMoneyPickerMethod) => void
     /** runs before a row opens a page or a drawer: Home closes its own drawer first */
     onLeave?: () => Promise<unknown>
+    /** runs only before a row navigates to another page (not when opening a drawer in place) */
+    onNavigate?: () => Promise<unknown>
     /** an "Action needed" row starts its step at once (the page after the ID check), not the drawer before it */
     onStep?: (subject: StepSubject) => void
 }) {
@@ -169,8 +172,11 @@ export function AddMoneyMethodList({
             // one URL holds both: the verification drawer opens while the caller closes its own
             void verificationDrawer.open(tap.drawer, tap.subject)
             void onLeave?.()
-        } else if (onLeave) void onLeave().then(() => router.push(tap.href))
-        else router.push(tap.href)
+        } else {
+            const beforePush = onNavigate ?? onLeave
+            if (beforePush) void beforePush().then(() => router.push(tap.href))
+            else router.push(tap.href)
+        }
     }
 
     // a paused Pix sits where an open one would for its user: after the bank row
