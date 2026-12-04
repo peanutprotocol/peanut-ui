@@ -245,12 +245,12 @@
             "closeNotificationPrompt": "Fechar aviso de notificações",
             "iosCopy": {
                 "invite": {
-                    "title": "Convide amigos. Ganhe pontos",
-                    "description": "Ganhe pontos sempre que seus amigos pagarem com o Peanut."
+                    "title": "Convide amigos para o Peanut",
+                    "description": "Você ganha pontos por fazer coisas legais no Peanut."
                 },
                 "latamInvite": {
                     "title": "Ganhe <b>pontos</b> em pagamentos QR",
-                    "description": "Convide amigos para <b>ganhar mais pontos</b>. Quanto mais eles pagam, mais você ganha!"
+                    "description": "Você ganha <b>pontos</b> por fazer coisas legais no Peanut."
                 },
                 "qrPay": {
                     "description": "Tenha a melhor taxa de câmbio, pague como um <b>local</b> e ganhe <b>pontos</b>."
@@ -397,8 +397,8 @@
             "peanutCard": "Cartão Peanut",
             "newBadge": "Novo!",
             "unlockBadge": "Desbloquear",
-            "yourBadges": "Selos",
-            "points": "Pontos",
+            "badgesAndPoints": "Selos e pontos",
+            "rewards": "Recompensas",
             "personalDetails": "Editar perfil",
             "accounts": "Contas",
             "payments": "Pagamentos",
@@ -2002,8 +2002,10 @@
                 "earnedRewardTitle": "Você recebeu uma surpresa!",
                 "earnedHoldToClaim": "Você ganhou ${amount}! Segure para abrir.",
                 "holdToClaim": "Você recebeu uma surpresa! Segure para abrir.",
-                "inviteFriends": "Convide amigos para ganhar ainda mais.",
-                "claimReward": "Abrir"
+                "inviteFriends": "O Peanut é melhor com amigos.",
+                "claimReward": "Abrir",
+                "earnedInviteFriends": "Você recebeu uma surpresa do Peanut!",
+                "inviteFriendsCta": "Convide amigos"
             },
             "claim": {
                 "inviteQrDescription": "Compartilhe onde quiser. Quem escanear pode entrar no Peanut com você."
@@ -3104,10 +3106,10 @@
             },
             "perk": {
                 "title": "Recebido do Peanut",
-                "subtitle": "Ganhe pontos sempre que seus amigos pagarem com o Peanut."
+                "subtitle": "Você ganha pontos por fazer coisas legais no Peanut."
             },
             "actions": {
-                "inviteFriends": "Convide amigos e ganhe mais pontos"
+                "inviteFriends": "Convide amigos para o Peanut"
             }
         }
     },
@@ -3187,8 +3189,8 @@
             "invitesTitle": "Rede",
             "noPendingRewards": "Nada pendente por enquanto.",
             "lifetimeRewards": "Ganho até agora: {amount}",
-            "earnWhenFriendsUse": "Você ganha pontos sempre que seus amigos pagam com o Peanut!",
-            "shareInviteLinkPrompt": "Envie seu link de convite para começar a ganhar mais pontos",
+            "earnWhenFriendsUse": "Você ganha pontos por fazer coisas legais no Peanut.",
+            "shareInviteLinkPrompt": "Envie seu link de convite para seus amigos entrarem.",
             "howItWorks": {
                 "title": "Como funciona",
                 "step3": "Seus ganhos vão se acumulando no saldo.",
@@ -3208,7 +3210,9 @@
         "inviterDescription": "Crie sua carteira por este link e comece a enviar e receber dinheiro no mundo todo.",
         "inviterCta": "Crie sua carteira",
         "alreadyHaveAccount": "Já tem uma conta? Faça login!",
-        "logIn": "Faça login"
+        "logIn": "Faça login",
+        "offerLine": "Receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR. A oferta termina em {endDate}.",
+        "badgeRowTitle": "{username} conquistou {badge}"
     },
     "badges": {
         "title": "Selos",
@@ -3449,6 +3453,31 @@
         "mystery": {
             "title": "Selos misteriosos",
             "description": "Aparecem mais em momentos especiais."
+        },
+        "pageTitle": "Selos e pontos",
+        "points": {
+            "total": "{value} {count, plural, one {ponto} other {pontos}}",
+            "count": "{count, plural, one {# ponto} other {# pontos}}",
+            "toNextTier": "{count, plural, one {# ponto} other {# pontos}} para o próximo nível",
+            "tierAlt": "Nível {tier}",
+            "howItWorks": {
+                "title": "Como funcionam os pontos",
+                "intro": "Pontos são uma pontuação. Eles não têm valor em dinheiro.",
+                "sourcesTitle": "De onde vêm os pontos",
+                "sourcePayments": "Pagar e movimentar dinheiro com o Peanut.",
+                "sourceVerification": "Verificar sua identidade.",
+                "sourceFriends": "Uma parte dos pontos que os amigos que você convida ganham.",
+                "ownActivity": "Atividade própria",
+                "friends": "Amigos",
+                "tiersTitle": "Níveis"
+            }
+        },
+        "iosCopy": {
+            "points": {
+                "howItWorks": {
+                    "sourceFriends": "Fazer outras coisas legais no Peanut."
+                }
+            }
         }
     },
     "notifications": {
@@ -4706,7 +4735,9 @@
             "description": "Compartilhe seu link. Toda vez que um amigo que você trouxe fizer um pagamento, você ganha recompensas.",
             "shareSheetTitle": "Compartilhar link de convite",
             "shareCta": "Compartilhar link de convite",
-            "descriptionNoRewards": "Compartilhe seu link para que seus amigos entrem no Peanut com você."
+            "descriptionNoRewards": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+            "descriptionOffer": "Seu amigo recebe USD {reward} de volta nos primeiros USD {spend}. Você recebe USD {inviterReward}.",
+            "shareTextOffer": "Vem pro Peanut comigo. Receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR. A oferta termina em {endDate}."
         },
         "confirmInviteModal": {
             "title": "{username} convidou você para o Peanut",
@@ -5009,7 +5040,13 @@
         "maintenanceBody": "Esta função está temporariamente indisponível enquanto trabalhamos nela. Seu dinheiro está seguro e todo o resto funciona normalmente.",
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Compartilhe seu link. Toda vez que um amigo que você trouxe fizer um pagamento, você ganha pontos."
+                "description": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+                "descriptionOffer": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+                "shareTextOffer": "Vem pro Peanut comigo."
+            },
+            "earlyUserModal": {
+                "title": "Convide amigos para o Peanut",
+                "description": "A partir de agora, o Peanut está aberto a qualquer pessoa. Você ainda pode convidar seus amigos."
             }
         },
         "countryCombobox": {

@@ -4,6 +4,8 @@ import { type Metadata } from 'next'
 import { validateInviteCode } from '../actions/invites'
 import { BASE_URL } from '@/constants/general.consts'
 import { buildOgImageUrl } from '@/utils/og.utils'
+import { SHARED_BADGE_PARAM } from '@/components/Badges/badge.utils'
+import { fetchPreviewBadge } from '@/components/og/preview-badge'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,14 +44,28 @@ export async function generateMetadata({
     let description = 'Invalid invite link'
 
     if (inviteCodeData) {
-        title = `${inviteCodeData.username} invited you to join Peanut`
+        const badgeParam = resolvedSearchParams[SHARED_BADGE_PARAM]
+        const sharedBadge = await fetchPreviewBadge(
+            inviteCodeData.username,
+            typeof badgeParam === 'string' ? badgeParam : null
+        )
+        title = sharedBadge
+            ? `${inviteCodeData.username} earned the ${sharedBadge.name} badge on Peanut`
+            : `${inviteCodeData.username} invited you to join Peanut`
         description =
             'Join Peanut to send and receive money instantly, shop with merchants, and move funds across borders.'
 
         if (!siteUrl) {
             console.error('Error: Unable to determine site origin')
         } else {
-            ogImageUrl = buildOgImageUrl({ username: inviteCodeData.username, isInvite: true }, siteUrl)
+            ogImageUrl = buildOgImageUrl(
+                {
+                    username: inviteCodeData.username,
+                    isInvite: true,
+                    badgeCode: sharedBadge?.code,
+                },
+                siteUrl
+            )
         }
     }
 

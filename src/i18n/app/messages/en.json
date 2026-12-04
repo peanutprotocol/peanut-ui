@@ -245,12 +245,12 @@
             "closeNotificationPrompt": "Close notification prompt",
             "iosCopy": {
                 "invite": {
-                    "title": "Invite friends. Earn points",
-                    "description": "Earn points every time your friends pay with Peanut."
+                    "title": "Invite friends to Peanut",
+                    "description": "You get points for doing cool things on Peanut."
                 },
                 "latamInvite": {
                     "title": "Earn <b>points</b> on QR payments",
-                    "description": "Invite friends to <b>earn more points</b>. The more they pay, the more you earn!"
+                    "description": "You get <b>points</b> for doing cool things on Peanut."
                 },
                 "qrPay": {
                     "description": "Get the best exchange rate, pay like a <b>local</b> and earn <b>points</b>."
@@ -397,8 +397,8 @@
             "peanutCard": "Peanut Card",
             "newBadge": "New!",
             "unlockBadge": "Unlock",
-            "yourBadges": "Badges",
-            "points": "Points",
+            "badgesAndPoints": "Badges & Points",
+            "rewards": "Rewards",
             "personalDetails": "Edit profile",
             "accounts": "Accounts",
             "payments": "Payments",
@@ -2002,8 +2002,10 @@
                 "earnedRewardTitle": "You got a surprise!",
                 "earnedHoldToClaim": "You earned ${amount}! Hold to unwrap.",
                 "holdToClaim": "You got a surprise! Hold to unwrap.",
-                "inviteFriends": "Invite friends to earn even more.",
-                "claimReward": "Unwrap"
+                "inviteFriends": "Peanut is better with friends.",
+                "claimReward": "Unwrap",
+                "earnedInviteFriends": "Peanut sent you a surprise!",
+                "inviteFriendsCta": "Invite friends"
             },
             "claim": {
                 "inviteQrDescription": "Share anywhere. Anyone who scans can join you on Peanut."
@@ -3104,10 +3106,10 @@
             },
             "perk": {
                 "title": "Received from Peanut",
-                "subtitle": "Earn points every time your friends pay with Peanut."
+                "subtitle": "You get points for doing cool things on Peanut."
             },
             "actions": {
-                "inviteFriends": "Invite friends to earn more points"
+                "inviteFriends": "Invite friends to Peanut"
             }
         }
     },
@@ -3187,8 +3189,8 @@
             "invitesTitle": "Network",
             "noPendingRewards": "Nothing waiting right now.",
             "lifetimeRewards": "Earned so far: {amount}",
-            "earnWhenFriendsUse": "You earn points whenever your friends pay with Peanut!",
-            "shareInviteLinkPrompt": "Send your invite link to start earning more points",
+            "earnWhenFriendsUse": "You get points for doing cool things on Peanut.",
+            "shareInviteLinkPrompt": "Send your invite link so friends can join.",
             "howItWorks": {
                 "title": "How it works",
                 "step3": "Earnings build up in your balance.",
@@ -3208,7 +3210,9 @@
         "inviterDescription": "Create your wallet through this link and start sending and receiving money globally.",
         "inviterCta": "Create your wallet",
         "alreadyHaveAccount": "Already have an account? Log in!",
-        "logIn": "Log in"
+        "logIn": "Log in",
+        "offerLine": "Get ${reward} back on your first ${spend} spent with the Peanut Card or QR. Offer ends {endDate}.",
+        "badgeRowTitle": "{username} earned {badge}"
     },
     "badges": {
         "title": "Badges",
@@ -3449,6 +3453,31 @@
         "mystery": {
             "title": "Mystery badges",
             "description": "More appear for special moments."
+        },
+        "pageTitle": "Badges & Points",
+        "points": {
+            "total": "{value} {count, plural, one {point} other {points}}",
+            "count": "{count, plural, one {# point} other {# points}}",
+            "toNextTier": "{count, plural, one {# point} other {# points}} to next tier",
+            "tierAlt": "Tier {tier}",
+            "howItWorks": {
+                "title": "How points work",
+                "intro": "Points are a score. They have no money value.",
+                "sourcesTitle": "Where points come from",
+                "sourcePayments": "Paying and moving money with Peanut.",
+                "sourceVerification": "Verifying your identity.",
+                "sourceFriends": "A share of the points friends you invite earn.",
+                "ownActivity": "Own activity",
+                "friends": "Friends",
+                "tiersTitle": "Tiers"
+            }
+        },
+        "iosCopy": {
+            "points": {
+                "howItWorks": {
+                    "sourceFriends": "Doing other cool things on Peanut."
+                }
+            }
         }
     },
     "notifications": {
@@ -4706,7 +4735,9 @@
             "description": "Share your link. Every time a friend you brought makes a payment, you earn rewards.",
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
-            "descriptionNoRewards": "Share your link so friends can join you on Peanut."
+            "descriptionNoRewards": "Share your link so friends can join you on Peanut.",
+            "descriptionOffer": "Your friend gets ${reward} back on their first ${spend}. You get ${inviterReward}.",
+            "shareTextOffer": "Join me on Peanut. Get ${reward} back on your first ${spend} spent with the Peanut Card or QR. Offer ends {endDate}."
         },
         "confirmInviteModal": {
             "title": "{username} invited you to Peanut",
@@ -5009,7 +5040,13 @@
         "maintenanceBody": "This feature is temporarily unavailable while we work on it. Your funds are safe and everything else works as usual.",
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Share your link. Every time a friend you brought makes a payment, you earn points."
+                "description": "Share your link so friends can join you on Peanut.",
+                "descriptionOffer": "Share your link so friends can join you on Peanut.",
+                "shareTextOffer": "Join me on Peanut."
+            },
+            "earlyUserModal": {
+                "title": "Invite friends to Peanut",
+                "description": "From now on, Peanut is open to anyone. You can still invite your friends."
             }
         },
         "countryCombobox": {
