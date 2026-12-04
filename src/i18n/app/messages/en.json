@@ -3380,7 +3380,7 @@
         "errorNoResponse": "No response from server. Please try again.",
         "errorStartDocVerification": "Could not start document verification. Please try again.",
         "initiate": {
-            "titleBankSetup": "Finish your bank setup",
+            "titleBankSetup": "Finish bank setup",
             "titleBlocked": "We couldn't unlock this",
             "titleRestartIdentity": "Verify with a different document",
             "titleIdentityDocumentMissing": "Complete your verification",

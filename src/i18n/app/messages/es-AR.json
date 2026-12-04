@@ -1561,7 +1561,7 @@
         "errorNoResponse": "No hubo respuesta del servidor. Intentalo de nuevo.",
         "errorStartDocVerification": "No pudimos iniciar la verificación de documentos. Intentalo de nuevo.",
         "initiate": {
-            "titleBankSetup": "Terminá de configurar tu cuenta bancaria",
+            "titleBankSetup": "Terminá de configurar la cuenta bancaria",
             "titleRestartIdentity": "Verificate con otro documento",
             "titleIdentityDocumentMissing": "Completá tu verificación",
             "descriptionError": "{error} Contactá a soporte para recibir ayuda.",
