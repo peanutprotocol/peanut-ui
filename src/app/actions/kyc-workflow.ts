@@ -255,6 +255,7 @@ export async function resumeKycDocumentAttempt(
     try {
         const response = await serverFetch(`/users/kyc/attempts/${encodeURIComponent(attemptId)}/token`, {
             method: 'POST',
+            offeredStep: { step: 'document_attempt', family: 'workflow' },
             ...(signal
                 ? { signal, beforeDispatch: () => !signal.aborted && (beforeDispatch?.() ?? true) }
                 : beforeDispatch && { beforeDispatch }),

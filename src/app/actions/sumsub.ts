@@ -291,6 +291,11 @@ export const initiateSumsubKyc = async (
         const response = await serverFetch('/users/identity', {
             method: 'POST',
             ...(signal && { signal, beforeDispatch: () => !signal.aborted }),
+            offeredStep: params?.correctSession
+                ? { step: 'identity_correction', family: params.targetCountry ?? 'none' }
+                : qrPool
+                  ? { step: 'qr_unlock', family: 'qr' }
+                  : { step: 'identity_start', family: params?.corridor ?? params?.regionIntent ?? 'none' },
             // lets the API refuse today's start to a user it put on Smart Paperwork Verification
             headers: {
                 'x-residence-format': 'compact',
@@ -415,6 +420,7 @@ export const restartIdentityVerification = async (
         const response = await serverFetch('/users/identity/restart', {
             method: 'POST',
             ...(beforeDispatch && { beforeDispatch }),
+            offeredStep: { step: 'identity_restart', family: intent ?? 'none' },
             headers: { 'Content-Type': 'application/json', 'x-residence-format': 'compact', ...kycClientHeaders() },
             body: JSON.stringify({ ...(intent && { regionIntent: intent }), ...(replacement && { replacement }) }),
         })
@@ -502,6 +508,7 @@ export const startResidenceChangeVerification = async (
         }
         const response = await serverFetch('/users/residence-change/start', {
             method: 'POST',
+            offeredStep: { step: 'residence_change', family: expectedTargetCountry },
             headers: { 'Content-Type': 'application/json', ...kycClientHeaders() },
             body: JSON.stringify({ targetCountry: expectedTargetCountry }),
         })
@@ -569,6 +576,7 @@ export const initiateSelfHealResubmission = async (
     try {
         const response = await serverFetch('/users/identity/resubmit', {
             method: 'POST',
+            offeredStep: { step: 'resubmit', family: provider },
             headers: kycClientHeaders(),
             body: JSON.stringify({ provider, ...(requirementKey ? { requirementKey } : {}) }),
         })
@@ -627,6 +635,7 @@ export const startHostedVerification = async (
             method: 'POST',
             headers: kycClientHeaders(),
             body: JSON.stringify({ key }),
+            offeredStep: { step: 'hosted_verification', family: key },
         })
         status = response.status
         const decoded = await decodeApiResponse(response, startKycActionDecoder, {
@@ -733,6 +742,7 @@ export const startKycAction = async (
             method: 'POST',
             headers: kycClientHeaders(),
             body: JSON.stringify({ key }),
+            offeredStep: { step: 'start_action', family: key.split(':')[0] },
         })
         status = response.status
         const decoded = await decodeApiResponse(response, startKycActionDecoder, {

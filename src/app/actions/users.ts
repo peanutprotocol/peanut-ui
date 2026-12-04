@@ -239,6 +239,7 @@ export const getBridgeTosLink = async (): Promise<{ data?: { tosLink: string }; 
     try {
         const response = await serverFetch('/users/bridge-tos-link', {
             method: 'GET',
+            offeredStep: { step: 'bridge_tos', family: 'bridge' },
             headers: kycClientHeaders(),
         })
         status = response.status
@@ -269,6 +270,7 @@ export const confirmBridgeTos = async (): Promise<{ data?: { accepted: boolean }
     try {
         const response = await serverFetch('/users/bridge-tos-confirm', {
             method: 'POST',
+            offeredStep: { step: 'bridge_tos', family: 'bridge' },
             headers: kycClientHeaders(),
             body: JSON.stringify({}),
         })

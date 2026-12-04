@@ -42,6 +42,7 @@ export async function activateKycFeature(feature: KycActivationFeature): Promise
     try {
         const response = await serverFetch(`/users/kyc/features/${feature}/activate`, {
             method: 'POST',
+            offeredStep: { step: 'feature_activation', family: feature },
             headers: kycClientHeaders(),
             cache: 'no-store',
             redactTelemetry: true,

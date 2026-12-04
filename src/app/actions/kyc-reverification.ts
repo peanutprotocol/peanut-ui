@@ -42,6 +42,7 @@ export async function startFeatureReverification(
     try {
         const response = await serverFetch('/users/kyc/reverification', {
             method: 'POST',
+            offeredStep: { step: 'feature_reverification', family: feature },
             headers: kycClientHeaders(),
             body: JSON.stringify({ feature, requestKey } satisfies FeatureReverificationStartBody),
             cache: 'no-store',

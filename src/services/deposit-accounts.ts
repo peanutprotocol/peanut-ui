@@ -107,6 +107,7 @@ export async function claimDepositAccount(method: string): Promise<DepositClaimR
         method: 'POST',
         headers: kycClientHeaders(),
         body: JSON.stringify({ method }),
+        offeredStep: { step: 'deposit_account', family: method },
     })
     if (response.status === 409) {
         let body: unknown = null

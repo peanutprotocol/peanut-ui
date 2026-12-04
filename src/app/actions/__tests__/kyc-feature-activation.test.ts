@@ -23,6 +23,7 @@ describe('activateKycFeature public contract', () => {
             expect(fetchMock).toHaveBeenCalledTimes(1)
             expect(fetchMock).toHaveBeenCalledWith(`/users/kyc/features/${feature}/activate`, {
                 method: 'POST',
+                offeredStep: { step: 'feature_activation', family: feature },
                 headers: { 'x-kyc-client': '3' },
                 cache: 'no-store',
                 redactTelemetry: true,

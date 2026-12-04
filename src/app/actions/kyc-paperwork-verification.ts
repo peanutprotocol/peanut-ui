@@ -1,5 +1,6 @@
 import * as Sentry from '@/utils/sentry-lazy'
 import { criticalFlowTags } from '@/utils/sentry-critical-flow'
+import type { OfferedStepContext } from '@/utils/offered-step-refusal'
 import { savedFeaturesOutcome } from '@/utils/kyc-feature-outcome.utils'
 import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
@@ -27,7 +28,11 @@ const featureQuery = (feature?: PaperworkQuestionsFeature, attemptId?: string) =
 }
 
 // Answers carry tax numbers and addresses: never in telemetry, never cached.
-async function call(path: string, step: string, init?: RequestInit & { beforeDispatch?: () => boolean }) {
+async function call(
+    path: string,
+    step: string,
+    init?: RequestInit & { beforeDispatch?: () => boolean; offeredStep?: OfferedStepContext }
+) {
     try {
         const response = await serverFetch(path, {
             ...init,
@@ -76,7 +81,11 @@ const userMessageOf = (body: { userMessage?: unknown } | null): { message?: stri
 
 export async function skipProofOfAddress(): Promise<'skipped' | 'failed'> {
     try {
-        const response = await call('/users/kyc/proof-of-address/skip', 'poa_skip', { method: 'POST', body: '{}' })
+        const response = await call('/users/kyc/proof-of-address/skip', 'poa_skip', {
+            method: 'POST',
+            body: '{}',
+            offeredStep: { step: 'poa_skip', family: 'bridge' },
+        })
         return response.ok ? 'skipped' : 'failed'
     } catch {
         return 'failed'
@@ -246,6 +255,7 @@ export async function startPaperworkVerificationIdentity(
     try {
         response = await call(`/users/kyc/attempts/${encodeURIComponent(attemptId)}/token`, 'identity_session', {
             method: 'POST',
+            offeredStep: { step: 'document_attempt', family: 'paperwork' },
             body: JSON.stringify({ document }),
             ...(beforeDispatch && { beforeDispatch }),
         })
@@ -296,6 +306,7 @@ export async function savePaperworkVerificationFeatures(
     try {
         response = await call('/users/kyc-intents', 'feature_selection', {
             method: 'PUT',
+            offeredStep: { step: 'feature_intent', family: 'paperwork' },
             body: JSON.stringify(features),
         })
     } catch {
