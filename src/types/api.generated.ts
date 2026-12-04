@@ -11826,7 +11826,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            code: "geo-blocked" | "pending-residence-blocked" | "provider-not-in-plan";
+                            code: "geo-blocked" | "provider-not-in-plan";
                             message: string;
                             reason?: string;
                             /** @enum {string} */
@@ -16417,7 +16417,7 @@ export interface paths {
                             code: "EMAIL_ON_ACTIVE_ACCOUNT" | "EMAIL_ON_DORMANT_ACCOUNT";
                             error: string;
                         } | {
-                            code: "RESIDENCE_CHANGE_UNAVAILABLE" | "identity_submitted";
+                            code: "RESIDENCE_CHANGE_SUPPORT_ONLY" | "identity_submitted";
                             error: string;
                             userMessage: string;
                         } | {
@@ -17850,7 +17850,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Open a non-destructive residence Applicant Action for legacy clients with a pending residence; otherwise reset IDENTITY only for an authorised document-replacement flow. */
+        /** @description Reset IDENTITY only for an authorised document-replacement flow, re-checking the approved residence. It never moves a residence: only support does (TASK-25678). */
         post: {
             parameters: {
                 query?: never;
@@ -20137,6 +20137,8 @@ export interface paths {
                                     status: "VERIFIED" | "CHANGE_REQUESTED";
                                     updatedAt: string | null;
                                 } | null;
+                                /** @description After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note. */
+                                supportOnly?: boolean;
                             };
                             user: {
                                 email: string | null;
@@ -21057,6 +21059,8 @@ export interface paths {
                                     updatedAt: string | null;
                                 } | null;
                                 secondaryDeclaredCountry: string | null;
+                                /** @description After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note. */
+                                supportOnly?: boolean;
                                 verified: {
                                     country: string;
                                     status: "VERIFIED" | "CHANGE_REQUESTED";
@@ -21657,6 +21661,8 @@ export interface paths {
                                     status: "VERIFIED" | "CHANGE_REQUESTED";
                                     updatedAt: string | null;
                                 } | null;
+                                /** @description After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note. */
+                                supportOnly?: boolean;
                             };
                         };
                     };
@@ -22021,111 +22027,6 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/residence-change/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    Authorization: string;
-                    "api-key"?: string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        targetCountry: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            applicantId: string;
-                            levelName: string;
-                            targetCountry: string;
-                            token: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
                 };
             };
         };
