@@ -103,6 +103,24 @@ export const Badges = () => {
         )
     }
 
+    const emptyState = (
+        <EmptyState
+            concept="badges"
+            title={catalog.isError ? t('loadErrorTitle') : t('emptyTitle')}
+            description={catalog.isError ? t('loadErrorDescription') : t('emptyDescription')}
+        />
+    )
+
+    // nothing else on the screen: the empty state is the page, centred
+    if (!badges.length && !tierInfo) {
+        return (
+            <div className="flex min-h-inherit flex-col gap-8">
+                <NavHeader title={t('pageTitle')} onPrev={onBack} />
+                <div className="my-auto">{emptyState}</div>
+            </div>
+        )
+    }
+
     return (
         <div className="flex h-full w-full flex-col gap-10">
             <NavHeader title={t('pageTitle')} onPrev={onBack} />
@@ -119,13 +137,9 @@ export const Badges = () => {
                         />
                     </>
                 )}
-                {/* the empty and error states sit where the grid would, so the points card stays */}
+                {/* under the points card, the empty and error states sit where the grid would */}
                 {!badges.length ? (
-                    <EmptyState
-                        concept="badges"
-                        title={catalog.isError ? t('loadErrorTitle') : t('emptyTitle')}
-                        description={catalog.isError ? t('loadErrorDescription') : t('emptyDescription')}
-                    />
+                    emptyState
                 ) : (
                     <>
                         <div className="grid grid-cols-2 gap-2" aria-label={t('collectionLabel')}>

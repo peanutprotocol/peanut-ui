@@ -99,7 +99,8 @@ describe('Badges & Points', () => {
         renderBadges()
 
         expect(await screen.findByTestId('points-tier-card')).toBeInTheDocument()
-        expect(screen.getByText(en.badges.emptyTitle)).toBeInTheDocument()
+        // under the card the empty state sits where the grid would, not centred
+        expect(screen.getByText(en.badges.emptyTitle).closest('.my-auto')).toBeNull()
     })
 
     it('keeps the points card when the catalog fails to load', async () => {
@@ -117,6 +118,15 @@ describe('Badges & Points', () => {
         expect(await screen.findByLabelText(en.badges.collectionLabel)).toBeInTheDocument()
         expect(screen.queryByTestId('points-tier-card')).not.toBeInTheDocument()
         expect(screen.queryByTestId('points-how-it-works')).not.toBeInTheDocument()
+    })
+
+    it('centres a whole-page empty state when there is neither a points card nor a badge', async () => {
+        mockTierInfo = null
+        mockCatalog = []
+        renderBadges()
+
+        const empty = await screen.findByText(en.badges.emptyTitle)
+        expect(empty.closest('.my-auto')).not.toBeNull()
     })
 
     it('opens the "How points work" drawer with the sources, the split and the tiers', async () => {

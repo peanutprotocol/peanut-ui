@@ -1995,8 +1995,10 @@
                 "earnedRewardTitle": "¡Recibiste una sorpresa!",
                 "earnedHoldToClaim": "¡Ganaste ${amount}! Mantén presionado para abrir.",
                 "holdToClaim": "¡Recibiste una sorpresa! Mantén presionado para abrirla.",
-                "inviteFriends": "Invita amigos para ganar aún más.",
-                "claimReward": "Abrir"
+                "inviteFriends": "Peanut es mejor con amigos.",
+                "claimReward": "Abrir",
+                "earnedInviteFriends": "¡Recibiste una sorpresa de Peanut!",
+                "inviteFriendsCta": "Invita amigos"
             },
             "claim": {
                 "inviteQrDescription": "Compártelo donde sea. Cualquiera que lo escanee puede unirse a Peanut contigo."
@@ -5034,6 +5036,10 @@
                 "description": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
                 "descriptionOffer": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
                 "shareTextOffer": "Únete a mí en Peanut."
+            },
+            "earlyUserModal": {
+                "title": "Invita amigos a Peanut",
+                "description": "A partir de ahora, Peanut está abierto a cualquiera. Puedes seguir invitando a tus amigos."
             }
         },
         "countryCombobox": {

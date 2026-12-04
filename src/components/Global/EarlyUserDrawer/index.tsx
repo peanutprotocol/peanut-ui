@@ -2,7 +2,8 @@
 import { useState } from 'react'
 import { useAppOrigin } from '@/hooks/useAppOrigin'
 import { REFERRAL_SOURCES } from '@/constants/analytics.consts'
-import { useLocale, useTranslations } from 'next-intl'
+import { useLocale } from 'next-intl'
+import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import * as Sentry from '@sentry/nextjs'
 import { AskShell } from '@/features/attention/AskShell'
 import ShareButton from '../ShareButton'
@@ -23,7 +24,7 @@ import type { AskSurfaceProps } from '@/features/attention/types'
  */
 const EarlyUserDrawer = ({ onDismissed, presentation }: AskSurfaceProps) => {
     const origin = useAppOrigin()
-    const t = useTranslations('global')
+    const t = useAppTranslations('global')
     const tOffer = useReferralOfferTranslations('global')
     const locale = useLocale()
     const { user, fetchUser } = useAuth()

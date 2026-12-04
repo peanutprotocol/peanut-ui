@@ -17,6 +17,7 @@ import EarlyUserDrawer from '..'
 let mockUser: any
 let mockModals: any
 let mockJourney: ReturnType<typeof state>
+let mockIsIOSNative = false
 const mockFetchUser = jest.fn()
 const mockGenerateInviteCodeLink = jest.fn((_username: string, _source?: string, _origin?: string) => ({
     inviteLink: 'https://peanut.me/invite?code=TEST',
@@ -34,6 +35,10 @@ jest.mock('@/utils/general.utils', () => ({
     generateInviteCodeLink: (username: string, source?: string, origin?: string) =>
         mockGenerateInviteCodeLink(username, source, origin),
 }))
+jest.mock('@/utils/native-platform', () => {
+    const actual = jest.requireActual('@/utils/native-platform')
+    return { ...actual, useNativePlatform: () => ({ ...actual.useNativePlatform(), isIOSNative: mockIsIOSNative }) }
+})
 jest.mock('@/hooks/useAppOrigin', () => ({ useAppOrigin: () => 'https://peanut.me' }))
 jest.mock('next/navigation', () => ({ usePathname: () => '/home' }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() }, capture: jest.fn() }))
@@ -115,6 +120,7 @@ beforeAll(() => {
 })
 beforeEach(() => {
     jest.clearAllMocks()
+    mockIsIOSNative = false
     window.localStorage.clear()
     resetAttentionSessionForTests()
     mockUser = { user: { userId: 'alice', username: 'alice' }, showEarlyUserModal: true }
@@ -266,4 +272,22 @@ describe('offer share text (TASK-25478)', () => {
         renderDrawer()
         expect(sharedText()).toBeUndefined()
     })
+})
+
+it('renders the ios twin on ios, which ties no reward to invites', () => {
+    mockIsIOSNative = true
+    render(
+        <NextIntlClientProvider locale="en" messages={en}>
+            <EarlyUserDrawer
+                askId="early-user"
+                presentation="drawer"
+                onActed={jest.fn()}
+                onDismissed={jest.fn()}
+                onSnoozed={jest.fn()}
+            />
+        </NextIntlClientProvider>
+    )
+    expect(screen.getByText(en.global.iosCopy.earlyUserModal.title)).toBeInTheDocument()
+    expect(screen.getByText(en.global.iosCopy.earlyUserModal.description)).toBeInTheDocument()
+    expect(screen.queryByText(en.global.earlyUserModal.description)).not.toBeInTheDocument()
 })
