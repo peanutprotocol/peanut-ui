@@ -36,6 +36,7 @@ export function PaymentPlanScreen(_props: StepComponentProps) {
     const device = useShellDevice()
     const { intents, settled: intentsSettled } = useKycIntents(residenceCountry)
     const [hop, setHop] = useState<PlanHop>(null)
+    const [openPill, setOpenPill] = useState<'funding' | 'payment' | null>(null)
     // The server's answer for the residence, the tiers when it could not be read, the universal options when neither.
     const settled = usePlanOptionsSettled({ intentsSettled, hasIntents: !!intents, setsSettled })
     const options = useMemo(
@@ -56,7 +57,13 @@ export function PaymentPlanScreen(_props: StepComponentProps) {
     }, [settled, residenceCountry, fundingChannel, setFundingChannel, paymentChannel, setPaymentChannel, options])
 
     const onContinue = () => {
-        if (!funding || !payment) return
+        if (!settled || isLoading) return
+        if (!funding || !payment) {
+            // Never block Continue silently: open the missing choice drawer so the user sees what is left to pick.
+            if (!funding && options.funding.length > 0) setOpenPill('funding')
+            else if (!payment && options.payment.length > 0) setOpenPill('payment')
+            return
+        }
         track('continue', 'tap')
         if (sets?.full.has(residenceCountry)) {
             posthog.capture(ANALYTICS_EVENTS.SIGNUP_RESIDENCE_RESTRICTED_CONTINUED, {
@@ -94,7 +101,7 @@ export function PaymentPlanScreen(_props: StepComponentProps) {
                 primary: {
                     label: t('common.continue'),
                     onClick: onContinue,
-                    disabled: !settled || !funding || !payment || isLoading,
+                    disabled: !settled || isLoading,
                     loading: isLoading,
                 },
             }}
@@ -108,6 +115,8 @@ export function PaymentPlanScreen(_props: StepComponentProps) {
                 loading={!settled}
                 // the abroad label is for US residents only (Konrad, Kush decisions round 2); others keep dev's row
                 qrAbroad={residenceCountry === 'US'}
+                openPill={openPill}
+                onOpenPillChange={setOpenPill}
                 onFunding={(channel) => {
                     setFundingChannel(channel)
                     setHop((last) => ({ piece: 'coin', beat: (last?.beat ?? 0) + 1 }))

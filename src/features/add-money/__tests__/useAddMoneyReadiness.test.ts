@@ -1,11 +1,13 @@
-import { renderHook } from '@testing-library/react'
-import type { CapabilityRoute, FeatureReport } from '@/types/capabilities'
+import { act, renderHook } from '@testing-library/react'
+import type { CapabilityRoute, FeatureReport, NextAction } from '@/types/capabilities'
+import { __resetBridgeTosAcceptedForTests, markBridgeTosAccepted } from '@/hooks/useBridgeTosAccepted'
 import { useAddMoneyReadiness, useArsLeadsAddMoney } from '../useAddMoneyReadiness'
 
 const mockGateFor = jest.fn()
 const mockQuery = jest.fn()
 let mockReport: FeatureReport | undefined
 let mockRoutes: CapabilityRoute[] | undefined
+let mockNextActions: NextAction[] | undefined
 let mockUserId: string | undefined
 let mockOneShot: boolean
 let mockStandingEnabled: boolean
@@ -19,7 +21,7 @@ jest.mock('@/context/authContext', () => ({
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({
         gateFor: mockGateFor,
-        capabilities: { features: mockReport, routes: mockRoutes },
+        capabilities: { features: mockReport, routes: mockRoutes, nextActions: mockNextActions },
         isLoading: false,
     }),
 }))
@@ -31,12 +33,14 @@ jest.mock('@/features/deposit-accounts/useDepositAccountsEnabled', () => ({
 jest.mock('@tanstack/react-query', () => ({ useQuery: (...args: unknown[]) => mockQuery(...args) }))
 
 beforeEach(() => {
+    __resetBridgeTosAcceptedForTests()
     mockResidence = ['PT']
     mockStandingEnabled = true
     mockUserId = 'current-owner'
     mockOneShot = false
     mockReport = undefined
     mockRoutes = undefined
+    mockNextActions = undefined
     mockGateFor.mockReset().mockReturnValue({ kind: 'not-offered' })
     mockQuery.mockReset().mockReturnValue({ data: { accounts: [], unavailable: [] }, isLoading: false, isError: false })
 })
@@ -351,5 +355,50 @@ describe('the row states', () => {
         expect(renderHook(() => useAddMoneyReadiness(false, true, true)).result.current.rows.bank).toEqual({
             kind: 'not-asked',
         })
+    })
+
+    it('moves only the confirmed accept-tos key to getting_ready and keeps distinct SEPA v2 terms actionable', () => {
+        mockNextActions = [
+            { key: 'accept-tos', kind: 'accept-tos', purpose: 'unlock-bridge' },
+            { key: 'accept-tos:sepa', kind: 'accept-tos', purpose: 'unlock-bridge-sepa' },
+        ]
+        mockReport = {
+            ...mockReport!,
+            bank: {
+                state: 'action_required',
+                action: 'accept-tos',
+                accounts: { USD: { state: 'action_required', action: 'accept-tos' } },
+            },
+        }
+        const { result, rerender } = renderHook(() => useAddMoneyReadiness(false, true, true))
+        expect(result.current.rows.bank).toEqual({ kind: 'status', word: 'action_needed' })
+
+        act(() => markBridgeTosAccepted('current-owner', 'accept-tos'))
+        expect(result.current.rows.bank).toEqual({ kind: 'status', word: 'getting_ready' })
+
+        // If EUR still needs separate SEPA v2 terms, the bank row stays action_needed
+        mockReport = {
+            ...mockReport!,
+            bank: {
+                state: 'action_required',
+                action: 'accept-tos',
+                accounts: {
+                    USD: { state: 'action_required', action: 'accept-tos' },
+                    EUR: { state: 'action_required', action: 'accept-tos:sepa' },
+                },
+            },
+        }
+        rerender()
+        expect(result.current.rows.bank).toEqual({ kind: 'status', word: 'action_needed' })
+    })
+
+    it('polls deposit-accounts only when pollWhileWaiting is opted in and an account is still setting up', () => {
+        renderHook(() => useAddMoneyReadiness(false, true, true, false))
+        expect(mockQuery.mock.calls.at(-1)?.[0].refetchInterval).toBe(false)
+
+        renderHook(() => useAddMoneyReadiness(false, true, true, true))
+        const intervalFn = mockQuery.mock.calls.at(-1)?.[0].refetchInterval as () => number | false
+        expect(typeof intervalFn).toBe('function')
+        expect(intervalFn()).toBe(10_000)
     })
 })

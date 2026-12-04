@@ -66,7 +66,13 @@ jest.mock('@/context/ModalsContext', () => ({
 const mockRouterPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockRouterPush }) }))
 jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }))
-jest.mock('@/components/Kyc/BridgeTosStep', () => ({ BridgeTosStep: () => null }))
+let mockBridgeTosProps: { onAccepted?: () => void; actionKey?: string } = {}
+jest.mock('@/components/Kyc/BridgeTosStep', () => ({
+    BridgeTosStep: (props: { onAccepted?: () => void; actionKey?: string }) => {
+        mockBridgeTosProps = props
+        return null
+    },
+}))
 jest.mock('@/components/Kyc/ProvideEmailStep', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 
@@ -125,6 +131,17 @@ describe('useDepositGateRemediation', () => {
         expect(mockPostalCorrection.visible).toBe(true)
         expect(mockInvalidate).not.toHaveBeenCalled()
         act(() => mockPostalCorrection.onQueued())
+        expect(mockInvalidate.mock.calls).toEqual([[{ queryKey: [USER] }], [{ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY }]])
+    })
+
+    it('refreshes the user gate and deposit accounts as soon as Bridge confirms terms acceptance', () => {
+        function Host() {
+            const remediation = useDepositGateRemediation()
+            return <>{remediation.modals}</>
+        }
+        render(<Host />)
+        expect(mockInvalidate).not.toHaveBeenCalled()
+        act(() => mockBridgeTosProps.onAccepted?.())
         expect(mockInvalidate.mock.calls).toEqual([[{ queryKey: [USER] }], [{ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY }]])
     })
 

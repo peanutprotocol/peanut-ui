@@ -11,6 +11,7 @@ import { getBridgeTosLink } from '@/app/actions/users'
 import { useAuth } from '@/context/authContext'
 import { resolveBridgeTosClose } from '@/hooks/useMultiPhaseKycFlow'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
+import { markBridgeTosAccepted } from '@/hooks/useBridgeTosAccepted'
 import { BridgeTermsCard } from '@/components/Kyc/BridgeTermsCard'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import posthog from 'posthog-js'
@@ -19,6 +20,10 @@ import { useKycControl } from '@/features/paperwork-verification/analytics'
 interface BridgeTosStepProps {
     visible: boolean
     country?: string
+    /** Exact `accept-tos` action key being completed (e.g. `accept-tos` vs `accept-tos:sepa`). */
+    actionKey?: string
+    /** Fires as soon as Bridge confirms the signature, even if capabilities have not flipped yet. */
+    onAccepted?: () => void
     onComplete: () => void
     onSkip: () => void
 }
@@ -28,7 +33,7 @@ interface BridgeTosStepProps {
 // opens the bridge ToS iframe. The prompt accepts nothing: the user accepts on
 // Bridge's page. The `tos_acceptance_link` endpoint serves the terms the
 // customer still owes (base or SEPA v2), so the prompt is the same for both.
-export const BridgeTosStep = ({ visible, country, onComplete, onSkip }: BridgeTosStepProps) => {
+export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onComplete, onSkip }: BridgeTosStepProps) => {
     const { track } = useKycControl('tos', 'kyc_legacy')
     const t = useTranslations('kyc')
     const tCommon = useTranslations('common')
@@ -47,11 +52,17 @@ export const BridgeTosStep = ({ visible, country, onComplete, onSkip }: BridgeTo
     const openPage = useRef(false)
     const confirming = useRef(false)
     const lifetime = useRef(0)
+    // Capture the exact accept-tos action key before an attempt starts and freeze it while the page is open or
+    // confirming, so a live `/users/me` refresh advancing to another terms variant (e.g. SEPA v2) neither cancels
+    // the in-flight confirmation nor marks the new key as accepted.
+    const activeActionKey = useRef<string | undefined>(actionKey)
+    if (!openPage.current && !confirming.current && !signed && !failedConfirm) activeActionKey.current = actionKey
 
     // reset state when step is hidden
     useEffect(() => {
         openPage.current = false
         confirming.current = false
+        activeActionKey.current = actionKey
         setSigned(false)
         setShowIframe(false)
         setIsConfirming(false)
@@ -63,23 +74,30 @@ export const BridgeTosStep = ({ visible, country, onComplete, onSkip }: BridgeTo
         return () => {
             lifetime.current += 1
         }
+        // Only reset when the step hides or switches country/user — never on a live actionKey refresh mid-attempt.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [visible, country, user?.user?.userId])
 
     const confirm = useCallback(
         async (source: Exclude<IframeCloseSource, 'manual'>) => {
             if (confirming.current) return
             const generation = lifetime.current
+            const attemptActionKey = activeActionKey.current
             confirming.current = true
             setIsConfirming(true)
             try {
                 const outcome = await resolveBridgeTosClose(fetchUser, source, country)
                 if (generation !== lifetime.current) return
                 if (outcome === 'accepted') {
+                    markBridgeTosAccepted(user?.user?.userId, attemptActionKey)
+                    onAccepted?.()
                     onComplete()
                     return
                 }
                 // another terms page cannot change it, so nothing here offers one
                 if (outcome === 'unconfirmed') {
+                    markBridgeTosAccepted(user?.user?.userId, attemptActionKey)
+                    onAccepted?.()
                     setUnconfirmed(true)
                     return
                 }
@@ -98,7 +116,7 @@ export const BridgeTosStep = ({ visible, country, onComplete, onSkip }: BridgeTo
                 }
             }
         },
-        [fetchUser, country, onComplete, t]
+        [fetchUser, country, onAccepted, onComplete, t, user?.user?.userId]
     )
 
     const handleContinue = useCallback(async () => {
@@ -178,12 +196,17 @@ export const BridgeTosStep = ({ visible, country, onComplete, onSkip }: BridgeTo
             />
         )
 
+    const busy = isLoading || isConfirming
+
     return (
         <>
-            {/* confirmation modal — hidden when iframe is open or ToS is being confirmed */}
+            {/* confirmation modal — stays visible while confirming so the user sees progress instead of dead taps behind it */}
             <ActionModal
-                visible={visible && !showIframe && !isConfirming}
+                visible={visible && !showIframe}
+                preventClose={isConfirming}
+                hideModalCloseButton={isConfirming}
                 onClose={() => {
+                    if (isConfirming) return
                     track('tos', 'dismiss')
                     onSkip()
                 }}
@@ -194,9 +217,10 @@ export const BridgeTosStep = ({ visible, country, onComplete, onSkip }: BridgeTo
                 content={error ? undefined : <BridgeTermsCard providerId={providerId} />}
                 ctas={[
                     {
-                        text: isLoading ? tCommon('loading') : error ? tCommon('tryAgain') : tCommon('continue'),
+                        text: error ? tCommon('tryAgain') : tCommon('continue'),
                         onClick: handleContinue,
-                        disabled: isLoading,
+                        disabled: busy,
+                        loading: busy,
                         variant: 'primary',
                         className: 'w-full',
                         shadowSize: '4',
@@ -204,6 +228,7 @@ export const BridgeTosStep = ({ visible, country, onComplete, onSkip }: BridgeTo
                 ]}
                 tertiaryCta={{
                     text: t('bridgeTos.notNow'),
+                    disabled: busy,
                     onClick: () => {
                         track('not_now', 'tap')
                         onSkip()
