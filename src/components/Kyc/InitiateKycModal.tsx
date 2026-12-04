@@ -16,6 +16,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
+import { Card } from '@/components/0_Bruddle/Card'
 import { DocumentRequestState } from '@/components/Kyc/DocumentRequestState'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { KycRegionRestrictedModal } from '@/components/Kyc/modals/KycRegionRestrictedModal'
@@ -455,31 +456,33 @@ export const InitiateKycModal = ({
                 </PageStack>
             )
         return (
-            <div className="flex flex-col gap-6">
+            <PageStack>
                 <NavHeader title={headerTitle} onPrev={back} />
                 {/* NavHeader's title is a div, so without this the page has no
                     heading at all whenever the visible one is dropped. */}
                 {titleIsGeneric && <h1 className="sr-only">{headerTitle}</h1>}
-                <div className="flex flex-col items-center gap-4 text-center">
-                    <IconBubble icon={iconName} size="l" color={iconColor} />
-                    {!titleIsGeneric && <h1 className="text-heading-xs text-foreground-primary">{getTitle()}</h1>}
-                    <div className="w-full text-body-s text-foreground-secondary" data-testid={descriptionTestId}>
-                        {getDescription()}
-                    </div>
-                </div>
-                <Button
-                    variant="primary"
-                    shadowSize="4"
-                    onClick={onCta}
-                    disabled={isLoading && !isBlocked}
-                    className="h-11 w-full"
-                    data-testid={cta.testId}
-                    {...(cta.icon ? { icon: cta.icon } : {})}
-                >
-                    {cta.text}
-                </Button>
-                {footer}
-            </div>
+                <PageStack.Center>
+                    <Card className="items-center gap-4 p-6 text-center">
+                        <IconBubble icon={iconName} size="l" color={iconColor} />
+                        {!titleIsGeneric && <h1 className="text-heading-s text-foreground-primary">{getTitle()}</h1>}
+                        <div className="w-full text-body-s text-foreground-secondary" data-testid={descriptionTestId}>
+                            {getDescription()}
+                        </div>
+                        <Button
+                            variant="primary"
+                            shadowSize="4"
+                            onClick={onCta}
+                            disabled={isLoading && !isBlocked}
+                            className="h-11 w-full"
+                            data-testid={cta.testId}
+                            {...(cta.icon ? { icon: cta.icon } : {})}
+                        >
+                            {cta.text}
+                        </Button>
+                        {footer}
+                    </Card>
+                </PageStack.Center>
+            </PageStack>
         )
     }
 
