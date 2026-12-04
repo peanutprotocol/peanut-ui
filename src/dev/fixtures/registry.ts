@@ -1233,6 +1233,22 @@ const NOT_RECEIVED_EUR_DEPOSIT_ENTRY = {
     },
 }
 
+// An ARS deposit order still open, so More actions offers to cancel it (TASK-25550).
+const PENDING_ARS_DEPOSIT_ENTRY = {
+    ...EXPIRED_ARS_DEPOSIT_ENTRY,
+    uuid: 'fixture-pending-ars-deposit',
+    status: 'PENDING',
+    extraData: { kind: 'ONRAMP', provider: 'MANTECA', usdAmount: '10' },
+}
+
+const OPEN_CANCEL_DEPOSIT_CONFIRM = {
+    actions: [
+        { clickSelector: '[data-testid="more-actions-trigger"]' },
+        { clickSelector: '[data-testid="more-action-cancel"]' },
+    ],
+    expectSelector: '[data-testid="cancel-deposit-confirm"]',
+}
+
 // A PIX-key payment the payer looked up first (TASK-23198): the API sends the
 // owner as fullName beside the key, to the payer only.
 const PIX_KEY_PAYMENT_ENTRY = {
@@ -3756,6 +3772,22 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'profile-accounts-residence-door': {
+        capture: {
+            expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
+        },
+        route: '/dev/surfaces?s=deposit-residence-door',
+        about: 'Closed Pix row drawer for a user with an approved residence: the door reads "Change residence" and leads to the support note.',
+        responses: {
+            'GET /users/me': {
+                residence: {
+                    declared: null,
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
+        },
+    },
     'setup-passkey': {
         route: '/dev/surfaces?s=06-c-passkey',
         about: 'Create a passkey after choosing kimchi, a Portuguese residence and a bank/card payment plan.',
@@ -3916,6 +3948,46 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/me': { identityVerification: { status: 'not_started' }, profileNameLocked: false },
             'POST /users/email-change': { success: true },
         },
+    },
+    'verification-residence-approved': {
+        route: `${VERIFICATION_HREF}?open=residence`,
+        about: 'The residence row opened for a user with an approved residence: the country, the support line and Contact support. No editor.',
+        responses: {
+            'GET /users/me': {
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+            },
+        },
+        capture: { expectSelector: '[data-testid="residence-support-note"]' },
+        views: [
+            {
+                id: 'residence-support-tooltip',
+                name: 'Residence approved: the document tooltip',
+                flow: 'Verification',
+                route: `${VERIFICATION_HREF}?open=residence`,
+                actions: [{ clickSelector: '[data-testid="residence-support-note"] button[aria-label]' }],
+                expectSelector: '[data-testid="residence-support-note"]',
+            },
+        ],
+    },
+    'verification-residence-declared': {
+        route: `${VERIFICATION_HREF}?open=residence`,
+        about: 'The residence row opened for a user who only declared a residence: the country editor and Save, as before.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { status: 'not_started' },
+                profileNameLocked: false,
+                residence: {
+                    verified: null,
+                    declared: { country: 'PT', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
+        },
+        capture: { expectSelector: OPEN_DIALOG },
     },
     'settings-language': { route: '/settings/language', about: 'Language picker, English selected.' },
     'settings-notifications': {
@@ -6354,6 +6426,24 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
             'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
         },
+    },
+    'history-bank-deposit-cancel': {
+        route: '/history?tx=fixture-not-received-eur-deposit',
+        about: 'Cancelling a EUR deposit not received yet: the confirm says money sent anyway goes back to the bank.',
+        responses: {
+            'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
+        },
+        capture: OPEN_CANCEL_DEPOSIT_CONFIRM,
+    },
+    'history-ars-deposit-cancel': {
+        route: '/history?tx=fixture-pending-ars-deposit',
+        about: 'Cancelling a pending ARS deposit: the confirm says pesos that arrive later become dollars in the Peanut balance.',
+        responses: {
+            'GET /users/history': { entries: [PENDING_ARS_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-pending-ars-deposit': PENDING_ARS_DEPOSIT_ENTRY,
+        },
+        capture: OPEN_CANCEL_DEPOSIT_CONFIRM,
     },
     'history-expired-ars-deposit': {
         route: '/history?tx=fixture-expired-ars-deposit',

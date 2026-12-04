@@ -39,7 +39,7 @@ import { useBankEntryFor } from '@/hooks/useBankRows'
 import { entryAction, isLocalResidenceRefusal, isMantecaAccountClosed, refusalOf } from '@/features/kyc-features/report'
 import { useAuth } from '@/context/authContext'
 import { ResidenceRequiredScreen } from '@/features/deposit-accounts/components/ResidenceRequiredScreen'
-import { withReturnTo, readReturnTo, originPastHubs } from '@/utils/return-to.utils'
+import { readReturnTo, originPastHubs } from '@/utils/return-to.utils'
 import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
 import { MantecaAccountUnavailable } from '@/components/Common/MantecaAccountUnavailable'
 import { useModalsContext } from '@/context/ModalsContext'
@@ -47,7 +47,6 @@ import { KycFailedModal } from '@/components/Kyc/modals/KycFailedModal'
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import NavHeader from '@/components/Global/NavHeader'
-import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 
@@ -457,7 +456,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             <ResidenceRequiredScreen
                 residenceIso2={residenceGatedCountry}
                 qrPayHref="/qr-pay"
-                residenceChangeHref={withReturnTo(RESIDENCE_CHANGE_HREF, '/add-money?method=bank')}
+                returnTo="/add-money?method=bank"
                 onBack={onBack}
             />
         )

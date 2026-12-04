@@ -113,6 +113,15 @@ export function AccountsDrawer({
         </Section>
     )
 
+    const allRows = [...model.mine, ...model.transfers]
+    const waitMessage = model.lateWait
+        ? null
+        : allRows.some((row) => row.word === 'under_review')
+          ? `${t('reviewing')} ${t('nothingToDo')}`
+          : allRows.some((row) => row.word === 'getting_ready')
+            ? `${t('settingUp')} ${t('nothingToDo')}`
+            : null
+
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent className="py-4" accessibleTitle={tRoot('depositAccounts.list.heldTitle')}>
@@ -158,6 +167,11 @@ export function AccountsDrawer({
 
                     {model.lateWait && (
                         <p className="text-body-m text-foreground-primary">{tRoot('verification.late.body')}</p>
+                    )}
+                    {waitMessage && (
+                        <p className="text-body-m text-foreground-secondary" data-testid="verification-accounts-wait">
+                            {waitMessage}
+                        </p>
                     )}
                     <div className="flex flex-col items-start gap-1">
                         {model.lateWait && (

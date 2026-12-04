@@ -87,7 +87,6 @@ it('keeps a computed geographic refusal ahead of a cached address requirement', 
         residenceAddressStep: 'required',
         addressStarting: false,
         geoBlocked: false,
-        pendingResidenceBlocked: false,
         handleApply: apply,
         refreshResidenceAddress: jest.fn(),
     })

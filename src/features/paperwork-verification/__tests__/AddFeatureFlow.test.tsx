@@ -17,6 +17,7 @@ jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn()
 
 jest.mock('@/context/authContext', () => ({
     useOptionalAuth: () => ({ user: { user: { userId: 'user-a' } } }),
+    useAuth: () => ({ user: { user: { userId: 'user-a' } } }),
 }))
 
 jest.mock('@/app/actions/kyc-paperwork-verification', () => ({

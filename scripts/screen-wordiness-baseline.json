@@ -93,6 +93,7 @@
         "features/rates-fees/FeesScheduleView.tsx": 85,
         "features/rates-fees/RatesAndFeesScreen.tsx": 105,
         "features/verification/components/AccountDrawer.tsx": 67,
+        "features/verification/components/AccountsDrawer.tsx": 72,
         "features/verification/components/CardDrawer.tsx": 76,
         "features/withdraw/views/BridgeBankWithdrawView.tsx": 250,
         "features/withdraw/views/ConfirmWithdrawView.tsx": 199,

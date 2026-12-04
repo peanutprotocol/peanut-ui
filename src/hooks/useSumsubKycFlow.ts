@@ -22,7 +22,6 @@ import {
     refreshVerificationSession,
     initiateSelfHealResubmission,
     restartIdentityVerification,
-    startResidenceChangeVerification,
     startKycAction,
     isTerminalActionCode,
     QR_POOL_REFUSED,
@@ -95,7 +94,6 @@ const KYC_START_STAGE_TIMEOUT_MS = 30_000
 const ACTION_ERROR_KEYS = {
     initiate_failed: 'errorInitiateFailed',
     restart_failed: 'errorRestartFailed',
-    residence_change_failed: 'errorResidenceChangeFailed',
     resubmit_failed: 'errorResubmitFailed',
     resubmit_unavailable: 'errorResubmitUnavailable',
     start_action_failed: 'errorStartActionFailed',
@@ -148,7 +146,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
     const sdkSubmittedRef = useRef(false)
     const addressGeneration = useRef(0)
     const addressPendingRef = useRef(false)
-    const residenceGeneration = useRef(0)
     const restartGeneration = useRef(0)
     const restartPendingRef = useRef(false)
     useEffect(() => {
@@ -156,7 +153,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         return () => {
             addressGeneration.current += 1
             restartGeneration.current += 1
-            residenceGeneration.current += 1
             startGeneration.current += 1
             controllers.forEach((controller) => controller.abort())
             controllers.clear()
@@ -232,9 +228,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         return () => clearTimeout(timer)
     }, [qrBlock])
     const [isVerificationProgressModalOpen, setIsVerificationProgressModalOpen] = useState(false)
-    const [isResidenceReviewOpen, setIsResidenceReviewOpen] = useState(false)
-    const dismissResidenceReview = useCallback(() => setIsResidenceReviewOpen(false), [])
-    useEffect(() => setIsResidenceReviewOpen(false), [user?.user?.userId])
     const acceptSessionView = useCallback(
         (session: VerificationActionSession) => {
             verificationSessionRef.current = session
@@ -319,7 +312,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
     // the backend reads the level from it, so a refresh without it could open
     // the wrong one
     const corridorRef = useRef<DepositCorridor | undefined>(undefined)
-    const residenceChangeCountryRef = useRef<string | null>(null)
     // guards fetchCurrentStatus from running while handleInitiateKyc is in progress
     const initiatingRef = useRef(false)
     // guard: only fire onKycSuccess when the user initiated a kyc flow in this session.
@@ -332,10 +324,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
     // POST /users/identity ignores levelName and no-ops for an already-approved
     // user, so an RFI token can only be re-minted through start-action.
     const actionKeyRef = useRef<string | null>(null)
-    // Dedicated Applicant Action for a pending residence. Kept separate from
-    // actionKeyRef because it has its own idempotent token endpoint and must
-    // never refresh through ordinary /users/identity.
-    const residenceChangeRef = useRef(false)
     // Analytics only: the open flow answers a provider's request (start-action or self-heal), through to its last modal.
     const [isProviderRequest, setIsProviderRequest] = useState(false)
 
@@ -381,16 +369,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         // Both flags are committed state rather than refs, so an interrupted render
         // can never leak a value this guard acts on.
         if (liveKycStatus === 'ACTION_REQUIRED' && showWrapper && isMultiLevel) return
-
-        // A residence Applicant Action leaves the base identity APPROVED. Ignore
-        // every identity-status transition for the action's full lifetime so a
-        // connect-time or delayed APPROVED event cannot close the action or start
-        // rail orchestration. Advancing the previous status consumes that stale
-        // base event instead of replaying it after the action closes.
-        if (residenceChangeRef.current) {
-            prevStatusRef.current = liveKycStatus
-            return
-        }
 
         // A provider action retains base identity approval. Only its own session
         // can finish this flow, never a stale identity APPROVED websocket event.
@@ -536,7 +514,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         setVerificationSession(null)
         selfHealProviderRef.current = null
         actionKeyRef.current = null
-        residenceChangeRef.current = false
         userInitiatedRef.current = true
         setIsMultiLevel(false)
         setAccessToken(session.token)
@@ -653,7 +630,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
             initiatingRef.current = true
             selfHealProviderRef.current = null
             actionKeyRef.current = null
-            residenceChangeRef.current = false
             if (!correctSession) setIsProviderRequest(false)
             setIsLoading(true)
             setError(null)
@@ -1260,19 +1236,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
             setIsMultiLevel(false)
             return
         }
-        if (residenceChangeRef.current) {
-            userInitiatedRef.current = false
-            residenceChangeRef.current = false
-            residenceChangeCountryRef.current = null
-            setShowWrapper(false)
-            setIsActionFlow(false)
-            setIsMultiLevel(false)
-            setIsVerificationProgressModalOpen(false)
-            setIsResidenceReviewOpen(true)
-            void Promise.resolve(fetchUser()).catch(() => {})
-            onManualClose?.()
-            return
-        }
         if (documentAttemptRef.current) {
             handOffAttemptToVerify()
             return
@@ -1284,7 +1247,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         setIsActionFlow(false)
         setIsMultiLevel(false)
         setIsVerificationProgressModalOpen(true)
-    }, [isMultiLevel, liveKycStatus, onManualClose, handOffAttemptToVerify, fetchUser])
+    }, [isMultiLevel, liveKycStatus, handOffAttemptToVerify])
 
     // Called when the user manually closes the SDK modal. Every manual close
     // replays a deferred ACTION_REQUIRED: the wrapper cannot tell "submitted the
@@ -1307,19 +1270,12 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         if (restartPendingRef.current) setIsLoading(false)
         restartPendingRef.current = false
         const refreshIdentity =
-            showWrapperRef.current &&
-            !sdkSubmittedRef.current &&
-            !documentAttemptRef.current &&
-            !actionKeyRef.current &&
-            !residenceChangeRef.current
+            showWrapperRef.current && !sdkSubmittedRef.current && !documentAttemptRef.current && !actionKeyRef.current
         const generation = showWrapperRef.current ? ++startGeneration.current : startGeneration.current
         const owner = actionOwnerRef.current
         showWrapperRef.current = false
         // Unsubmitted sessions cannot complete later; a closed attempt's approval belongs to /verify.
-        if (!sdkSubmittedRef.current || residenceChangeRef.current || documentAttemptRef.current)
-            userInitiatedRef.current = false
-        residenceChangeRef.current = false
-        residenceChangeCountryRef.current = null
+        if (!sdkSubmittedRef.current || documentAttemptRef.current) userInitiatedRef.current = false
         setShowWrapper(false)
         setIsActionFlow(false)
         setIsMultiLevel(false)
@@ -1331,8 +1287,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
                 !showWrapperRef.current &&
                 !userInitiatedRef.current &&
                 !documentAttemptRef.current &&
-                !actionKeyRef.current &&
-                !residenceChangeRef.current
+                !actionKeyRef.current
             void (async () => {
                 try {
                     const status = await refreshKycIdentityStatus()
@@ -1378,17 +1333,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
             return response.token
         }
         if (verificationSessionRef.current) return refreshVerificationSession(verificationSessionRef.current)
-
-        if (residenceChangeRef.current) {
-            const targetCountry = residenceChangeCountryRef.current
-            if (!targetCountry) throw new Error('Residence verification target is missing')
-            const response = await startResidenceChangeVerification(targetCountry)
-            if (response.error || !response.data?.token) {
-                throw new Error(response.error || 'Failed to refresh residence verification token')
-            }
-            setAccessToken(response.data.token)
-            return response.data.token
-        }
 
         if (actionKeyRef.current) {
             const response = await startKycAction(actionKeyRef.current)
@@ -1503,7 +1447,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
             // refresh through initiateSelfHealResubmission instead of the regular path).
             selfHealProviderRef.current = null
             actionKeyRef.current = null
-            residenceChangeRef.current = false
 
             try {
                 await fence.ready
@@ -1604,73 +1547,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         [restartIdentity]
     )
 
-    // Open the applicant action associated with the current pending residence.
-    // This is intentionally not handleRestartIdentity: the base applicant stays
-    // APPROVED and its ID documents stay active throughout this flow.
-    const handleResidenceChange = useCallback(
-        async (targetCountry: string) => {
-            const generation = ++residenceGeneration.current
-            const owner = actionOwnerRef.current
-            const current = () => generation === residenceGeneration.current && owner === actionOwnerRef.current
-            setIsResidenceReviewOpen(false)
-            documentAttemptRef.current = null
-            setDocumentConfig(undefined)
-            verificationSessionRef.current = null
-            setVerificationSession(null)
-            setTaxIdCorrection(false)
-            setShowCorrection(false)
-            setIsLoading(true)
-            setError(null)
-            setIsTerminalError(false)
-            // The base applicant is already APPROVED, so identity status must
-            // never be allowed to complete this action or drive rail orchestration.
-            userInitiatedRef.current = false
-            selfHealProviderRef.current = null
-            actionKeyRef.current = null
-            residenceChangeRef.current = true
-            residenceChangeCountryRef.current = targetCountry.trim().toUpperCase()
-            setIsProviderRequest(false)
-
-            try {
-                const response = await startResidenceChangeVerification(residenceChangeCountryRef.current)
-                if (!current()) return
-                if (response.code === 'RESIDENCE_ACTION_REVIEW_PENDING') {
-                    userInitiatedRef.current = false
-                    residenceChangeRef.current = false
-                    residenceChangeCountryRef.current = null
-                    setAccessToken(null)
-                    setShowWrapper(false)
-                    setIsResidenceReviewOpen(true)
-                    void Promise.resolve(fetchUser()).catch(() => {})
-                    return
-                }
-                if (response.error || !response.data?.token) {
-                    userInitiatedRef.current = false
-                    residenceChangeRef.current = false
-                    residenceChangeCountryRef.current = null
-                    setError(response.error ? actionErrorMessage(response) : t('errorResidenceChangeFailed'))
-                    setErrorCooldown(response.cooldown ?? null)
-                    return
-                }
-                levelNameRef.current = response.data.levelName
-                setAccessToken(response.data.token)
-                setIsActionFlow(true)
-                setIsMultiLevel(false)
-                sdkSubmittedRef.current = false
-                setShowWrapper(true)
-            } catch (e: unknown) {
-                if (!current()) return
-                userInitiatedRef.current = false
-                residenceChangeRef.current = false
-                residenceChangeCountryRef.current = null
-                setError(e instanceof Error ? e.message : t('unexpectedError'))
-            } finally {
-                if (current()) setIsLoading(false)
-            }
-        },
-        [t, actionErrorMessage, setError, fetchUser]
-    )
-
     // initiate self-heal document resubmission: calls the resubmit API
     // and opens the sumsub SDK with the action token. `requirementKey` targets a
     // specific (e.g. future-dated advisory) Bridge requirement; omitted for the
@@ -1688,7 +1564,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
             userInitiatedRef.current = true
             selfHealProviderRef.current = provider
             actionKeyRef.current = null
-            residenceChangeRef.current = false
             setIsProviderRequest(true)
 
             try {
@@ -1764,7 +1639,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
             userInitiatedRef.current = true
             selfHealProviderRef.current = null
             actionKeyRef.current = null
-            residenceChangeRef.current = false
             setIsProviderRequest(true)
 
             try {
@@ -1921,7 +1795,6 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         handleInitiateKyc,
         handleUnlockQr,
         handleRestartIdentity,
-        handleResidenceChange,
         handleSelfHealResubmit,
         handleStartAction,
         getActionKey,
@@ -1933,14 +1806,8 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         handleClose,
         refreshToken,
         isVerificationProgressModalOpen,
-        isResidenceReviewOpen,
-        dismissResidenceReview,
         closeVerificationProgressModal,
         isActionFlow,
-        // The outer multi-phase orchestrator must not treat this Applicant
-        // Action as an identity/provider approval. The ref is current before
-        // the SDK opens; showWrapper's state update publishes it on render.
-        isResidenceChangeFlow: residenceChangeRef.current,
         isMultiLevel,
         verificationSession,
         showCorrection,

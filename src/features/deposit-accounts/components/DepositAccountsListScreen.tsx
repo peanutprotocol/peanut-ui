@@ -30,7 +30,6 @@ import { useDepositCountryRouting } from '../useDepositCountryRouting'
 import { useResidenceIso2s } from '../useResidenceIso2s'
 import { AccountsHubList } from './AccountsHubList'
 import { ClosedRowDrawer } from './ClosedRowDrawer'
-import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 
 /** the crypto entry point, reached from this screen and from the home Add drawer */
 const CRYPTO_HREF = '/add-money/crypto'
@@ -124,7 +123,6 @@ export function DepositAccountsListScreen({
     useEffect(() => {
         if (!argentinaUnavailable) setShowArgentinaRestriction(false)
     }, [argentinaUnavailable])
-    const openResidenceSettings = () => router.push(withReturnTo(RESIDENCE_CHANGE_HREF, HUB_HREF))
     const [search, setSearch] = useState('')
     const term = bankAccount ? '' : search.trim().toLowerCase()
     const viewed = useRef(false)
@@ -267,23 +265,19 @@ export function DepositAccountsListScreen({
                     onVerifyPix={
                         bankAccount && gates.PIX_BR?.kind === 'needs-identity' ? () => onOpen('PIX_BR') : undefined
                     }
-                    onChangeResidence={openResidenceSettings}
+                    returnTo={HUB_HREF}
                     searchTerm={term}
                     extraRows={cryptoRow ? [cryptoRow] : []}
                     footer={bankAccount ? undefined : countries}
                     topUpAtLimit={bankAccount ? undefined : topUpAtLimit}
                 />
             </div>
-            <ClosedRowDrawer
-                closed={pausedCountry}
-                onClose={() => setPausedCountry(null)}
-                onChangeResidence={openResidenceSettings}
-            />
+            <ClosedRowDrawer closed={pausedCountry} onClose={() => setPausedCountry(null)} returnTo={HUB_HREF} />
             {!bankAccount && showArgentinaRestriction && argentinaUnavailable && (
                 <ClosedRowDrawer
                     closed={{ kind: 'residence', corridor: 'BANK_TRANSFER_AR' }}
                     onClose={() => setShowArgentinaRestriction(false)}
-                    onChangeResidence={openResidenceSettings}
+                    returnTo={HUB_HREF}
                     onPayQr={() => router.push('/qr-pay')}
                 />
             )}

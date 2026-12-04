@@ -18,7 +18,6 @@ import {
     startKycAction,
     isTerminalActionCode,
     restartIdentityVerification,
-    startResidenceChangeVerification,
     startHostedVerification,
     refreshKycState,
     refreshVerificationSession,
@@ -294,68 +293,6 @@ it('uses Retry-After for infrastructure rate limits', async () => {
     expect((await restartIdentityVerification()).cooldown?.retryAt).toBe('2026-09-08T18:57:00.000Z')
 })
 
-describe('startResidenceChangeVerification — wire shape', () => {
-    it('uses the non-destructive residence endpoint and validates the action token', async () => {
-        respondWith(200, {
-            token: 'tok-residence',
-            applicantId: 'app-1',
-            levelName: 'peanut-residence-change',
-            targetCountry: 'PT',
-        })
-
-        const result = await startResidenceChangeVerification('pt')
-
-        expect(mockFetch).toHaveBeenCalledWith('/users/residence-change/start', {
-            method: 'POST',
-            offeredStep: { step: 'residence_change', family: 'PT', follows: ['RESIDENCE_ACTION_REVIEW_PENDING'] },
-            headers: { 'Content-Type': 'application/json', 'x-kyc-client': '3' },
-            body: JSON.stringify({ targetCountry: 'PT' }),
-        })
-        expect(result.data?.targetCountry).toBe('PT')
-        expect(result.data?.token).toBe('tok-residence')
-    })
-
-    it('never silently falls back to the identity-reset endpoint', async () => {
-        respondWith(409, { error: 'Save a new residence before starting verification.' })
-
-        const result = await startResidenceChangeVerification('PT')
-
-        // a 4xx `error` is not user copy: the localized fallback shows instead
-        expect(result.code).toBe('residence_change_failed')
-        expect(mockFetch).toHaveBeenCalledTimes(1)
-        expect(mockFetch).not.toHaveBeenCalledWith('/users/identity/restart', expect.anything())
-    })
-
-    it('preserves the provider review-hold code without returning an SDK token', async () => {
-        respondWith(409, {
-            error: 'This residence action is already under review.',
-            code: 'RESIDENCE_ACTION_REVIEW_PENDING',
-        })
-
-        const result = await startResidenceChangeVerification('PT')
-
-        expect(result.code).toBe('RESIDENCE_ACTION_REVIEW_PENDING')
-        expect(result.data?.token).toBeUndefined()
-        expect(mockFetch).toHaveBeenCalledTimes(1)
-    })
-
-    it('preserves a residence-action retry window from a 409 response', async () => {
-        const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-14T20:00:00.000Z'))
-        try {
-            respondWith(409, {
-                error: 'Wait a few minutes before starting another residence verification.',
-                retryAfterSeconds: 300,
-            })
-
-            const result = await startResidenceChangeVerification('PT')
-
-            expect(result.cooldown).toEqual({ retryAt: '2026-09-14T20:05:00.000Z' })
-        } finally {
-            nowSpy.mockRestore()
-        }
-    })
-})
-
 describe('startKycAction — durable session contract', () => {
     const session = {
         id: 'session-1',
@@ -550,7 +487,6 @@ describe('KYC client version on every request', () => {
     it.each([
         ['restart', () => restartIdentityVerification()],
         ['resubmit', () => initiateSelfHealResubmission('BRIDGE')],
-        ['residence change', () => startResidenceChangeVerification('PT')],
         ['hosted action', () => startHostedVerification()],
         ['Sumsub action', () => startKycAction('supplement:bridge')],
         ['state refresh', () => refreshKycState()],

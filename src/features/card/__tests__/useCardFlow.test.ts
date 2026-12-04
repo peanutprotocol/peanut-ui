@@ -367,18 +367,6 @@ describe('useCardFlow', () => {
         expect(result.current.pendingTerms).toBeNull()
     })
 
-    it('routes a pending-residence block to its recoverable screen instead of the terminal geo block', async () => {
-        mockApplyForCard.mockResolvedValue({ status: 'pending-residence-blocked', message: 'review residence' })
-        const { result } = renderHook(() => useCardFlow())
-
-        await act(async () => {
-            await result.current.handleApply()
-        })
-
-        expect(result.current.pendingResidenceBlocked).toBe(true)
-        expect(result.current.geoBlocked).toBe(false)
-    })
-
     describe('a card the plan does not send to Rain', () => {
         const refused = (reason?: string) => ({
             status: 'provider-not-in-plan',

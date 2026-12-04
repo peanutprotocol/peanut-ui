@@ -456,7 +456,13 @@
                 "unverified": "Not confirmed",
                 "change": "Change",
                 "set": "Set",
-                "pendingReverify": "Change to {country} pending verification"
+                "supportLine": "Moved to another country? Contact support to change it.",
+                "supportWhy": "You will need to upload an official document that shows your address in your new country. Support sends you a secure link for it.",
+                "supportWhyLabel": "What you need to change it",
+                "supportOnlyError": "To change your country of residence, contact support.",
+                "moveWaiting": "Your move to {country} is waiting for your document.",
+                "moveInReview": "Your move to {country} is under review.",
+                "moveRefused": "Your move to {country} was not approved."
             },
             "rows": {
                 "brl": "BRL · Pix",
@@ -471,26 +477,12 @@
             "cardNotAvailableStateNote": "The Peanut card isn't available in your state.",
             "changeModal": {
                 "title": "Change residence",
-                "reviewTitle": "Under review",
-                "reviewBody": "We’re reviewing your residence documents.",
-                "manualReviewBody": "A person is checking your documents. This can take 1 to 3 business days.",
                 "description": "Pick the country where you legally live: the one your documents show.",
                 "countryPlaceholder": "Select country",
-                "verifiedMismatchNote": "Your verified residence stays unchanged until this passes a new verification. While it is pending, availability follows the stricter rules of both countries.",
                 "fullRestrictionNote": "Heads up: bank transfers and card issuing aren't available for residents of this country.",
                 "cardRestrictionNote": "Heads up: the card isn't available for residents of this country.",
                 "bankingRestrictionNote": "Heads up: bank transfers aren't available for residents of this country.",
-                "save": "Save",
-                "saveAndReverify": "Submit documents",
-                "lostTitle": "You'll lose some services",
-                "lostBody": "{country} doesn't allow {services}. They pause when you submit your move.",
-                "saveAnyway": "Move anyway",
-                "lost": {
-                    "card": "the Peanut card",
-                    "bank": "bank accounts",
-                    "local": "local bank transfers",
-                    "qr": "QR payments"
-                }
+                "save": "Save"
             },
             "degraded": {
                 "title": "Verification is temporarily down",
@@ -1951,9 +1943,6 @@
             "geoBlockedTitle": "Cards aren't available in this region yet",
             "geoBlockedBody": "Card availability depends on where you live. You can keep using the other features available to you in Peanut.",
             "geoBlockedPolicyLink": "See which regions are restricted",
-            "pendingResidenceBlockedTitle": "Residence change pending",
-            "pendingResidenceBlockedBody": "Your approved residence is still active, but card applications are paused while a residence change is pending. Review or cancel that change to continue.",
-            "pendingResidenceBlockedCta": "Review residence change",
             "pendingIdentityBody": "We’ll set up your card once your ID check is done."
         },
         "cancel": {
@@ -2889,6 +2878,7 @@
             "cancelConfirm": {
                 "title": "{kind, select, deposit {Cancel this deposit?} request {Cancel this request?} other {Cancel?}}",
                 "description": "This can't be undone. If you already sent the bank transfer, <strong>don't cancel</strong>. A cancelled deposit can no longer be matched to your account, and the money will be returned to your bank instead.",
+                "descriptionArs": "This can't be undone. If you already sent the transfer, <strong>don't cancel</strong>. If your pesos arrive after you cancel, we convert them to dollars and add them to your Peanut balance, usually within a few hours.",
                 "confirm": "{kind, select, deposit {Yes, cancel deposit} request {Yes, cancel request} other {Yes, cancel}}"
             },
             "nativeReceiptShareUnavailable": "Receipt sharing is unavailable in this version of Peanut. Update the app and try again.",
@@ -3411,13 +3401,12 @@
         "errorVerificationFailed": "Verification failed. Please try again.",
         "errorInitiateFailed": "Could not initiate verification. Please try again.",
         "errorRestartFailed": "Could not restart identity verification. Please try again.",
-        "errorResidenceChangeFailed": "Could not start residence verification. Please try again.",
         "errorResubmitFailed": "Could not initiate document resubmission. Please try again.",
         "errorResubmitUnavailable": "There is no document to upload right now.",
         "errorNoResponse": "No response from server. Please try again.",
         "errorStartDocVerification": "Could not start document verification. Please try again.",
         "initiate": {
-            "titleBankSetup": "Finish your bank setup",
+            "titleBankSetup": "Finish bank setup",
             "titleBlocked": "We couldn't unlock this",
             "titleRestartIdentity": "Verify with a different document",
             "titleIdentityDocumentMissing": "Complete your verification",
@@ -4132,7 +4121,7 @@
                 "state": "State or region",
                 "postCode": "Postcode",
                 "country": "Country",
-                "countryLocked": "Your country of residence. You can change it in Profile.",
+                "countryLocked": "Your country of residence. To change it, contact support.",
                 "changeResidence": "Change your country of residence",
                 "phone": "Phone number",
                 "isPep": "I hold a public office",
@@ -5268,7 +5257,8 @@
             "referenceRequired": "Every transfer needs this reference.",
             "termsToggle": "Limits and fees",
             "residenceCta": "Update residence",
-            "qrPayCta": "Pay a QR code"
+            "qrPayCta": "Pay a QR code",
+            "residenceChangeCta": "Change residence"
         },
         "share": {
             "copyCta": "Copy all details",
@@ -5498,7 +5488,7 @@
         "errors": {
             "generic": "We could not open the account. Try again in a moment.",
             "notAvailable": "Bank details are not available for your account yet.",
-            "residenceRestricted": "Bank details are not available where you live. Update your residence if you have moved.",
+            "residenceRestricted": "Bank details are not available where you live. If you have moved, contact support.",
             "accountLimit": "You have reached your account limit. Support can open another one for you.",
             "refused": "We could not open this account right now. Try again in a few minutes. If it still fails, contact support.",
             "providerRefused": "We could not open this account, and trying again will not change that. Contact support and we will look into it.",

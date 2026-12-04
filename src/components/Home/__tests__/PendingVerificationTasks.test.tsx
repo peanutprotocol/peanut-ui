@@ -296,7 +296,7 @@ describe('PendingVerificationTasks', () => {
             expect(container).toBeEmptyDOMElement()
         })
 
-        it('a blocking sumsub step (no date) is not a Home task — its rail gate owns it', () => {
+        it('an undated sumsub step that no report entry names shows no card', () => {
             mockNextActions = [{ ...documentTask, effectiveDate: undefined }]
             const { container } = render(<PendingVerificationTasks />)
             expect(container).toBeEmptyDOMElement()
@@ -680,6 +680,19 @@ describe('PendingVerificationTasks — the Manteca bank step (TASK-25673)', () =
             handleSelfHealResubmit: mockHandleSelfHealResubmit,
             handleFixableRejection: mockHandleFixableRejection,
         }
+    })
+
+    // the step is a short verification (questionnaire and phone check), not a document upload
+    it.each([
+        ['manteca_action_incomplete', en.kyc.initiate.titleBankSetup],
+        ['manteca_action_expired', en.kyc.initiate.titleBankSetup],
+        ['manteca_action_correction_required', en.kyc.correction.title],
+    ])('Home titles the Manteca step for what it is (%s)', (code, title) => {
+        mockRails = [arsRail(code)]
+        render(<PendingVerificationTasks placement="home" />)
+
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.queryByText(en.kyc.documentRequest.title)).not.toBeInTheDocument()
     })
 
     it.each([

@@ -9,6 +9,7 @@ import { useTosGuard } from '@/hooks/useTosGuard'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { useGateActions } from '@/hooks/useGateActions'
+import { entryAction } from '@/features/kyc-features/report'
 import type { NextAction } from '@/types/capabilities'
 import {
     gateFromEntry,
@@ -65,7 +66,7 @@ export function useDepositGateRemediation(): {
             void queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
         },
     })
-    const { gateFor, nextActions } = useCapabilities()
+    const { capabilities, gateFor, nextActions } = useCapabilities()
     const { openTos, showBridgeTos, hideTos } = useTosGuard()
     const gateActions = useGateActions(sumsubFlow)
     const bridgeProviderId = useBridgeProviderId()
@@ -184,6 +185,19 @@ export function useDepositGateRemediation(): {
         }
     }
 
+    const resolveBridgeTosActionKey = (): string | undefined => {
+        const actions = nextActions ?? []
+        const bank = capabilities?.features?.bank
+        if (kycCorridor && bank) {
+            const entry = bank.accounts[DEPOSIT_RAILS[kycCorridor].currency]
+            if (entry && entryAction(entry, actions)?.kind === 'accept-tos') return entry.action
+        }
+        if (bank && entryAction(bank, actions)?.kind === 'accept-tos') return bank.action
+        // Only fall back to nextActions when there is a single unambiguous accept-tos key (never conflate base and SEPA v2).
+        const tosActions = actions.filter((action) => action.kind === 'accept-tos')
+        return tosActions.length === 1 ? tosActions[0].key : undefined
+    }
+    const bridgeTosActionKey = resolveBridgeTosActionKey()
     const addressError = addressStarting ? null : (addressLaunchError ?? sumsubFlow.error)
     const addressVisible =
         addressLaunch?.owner === owner &&
@@ -262,6 +276,11 @@ export function useDepositGateRemediation(): {
             <BridgeTosStep
                 visible={showBridgeTos}
                 country={kycCorridor ? DEPOSIT_RAILS[kycCorridor].flagIso2.toUpperCase() : undefined}
+                actionKey={bridgeTosActionKey}
+                onAccepted={() => {
+                    void queryClient.invalidateQueries({ queryKey: [USER] })
+                    void queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
+                }}
                 onComplete={hideTos}
                 onSkip={hideTos}
             />

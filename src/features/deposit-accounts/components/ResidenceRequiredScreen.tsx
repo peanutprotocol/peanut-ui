@@ -5,6 +5,7 @@ import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import EmptyState from '@/components/Global/EmptyStates/EmptyState'
 import NavHeader from '@/components/Global/NavHeader'
+import { useResidenceDoor } from '@/hooks/useResidenceDoor'
 import { useTranslations } from 'next-intl'
 
 /**
@@ -26,18 +27,19 @@ const CORRIDOR_COPY_BASE = {
 export function ResidenceRequiredScreen({
     residenceIso2,
     qrPayHref,
-    residenceChangeHref,
+    returnTo,
     onBack,
 }: {
     /** the country the corridor opens for — the residence the user is missing */
     residenceIso2: keyof typeof CORRIDOR_COPY_BASE
     /** the QR flow any balance can pay from; omit where the country takes none */
     qrPayHref?: string
-    /** where the user changes the residence on their account, already returnTo-wrapped */
-    residenceChangeHref: string
+    /** where Back from the residence screen lands */
+    returnTo?: string
     onBack: () => void
 }) {
     const t = useTranslations('depositAccounts')
+    const residenceDoor = useResidenceDoor()
     const base = CORRIDOR_COPY_BASE[residenceIso2]
     // Residence closes the account, not the country: the QR payment stays open
     // wherever the user lives, so its line shows whenever the caller offers one.
@@ -61,8 +63,8 @@ export function ResidenceRequiredScreen({
                         // hit area reaches 14px above the text (design.md)
                         <div className="mt-4 flex w-full flex-col items-center gap-6">
                             {/* the residence row on Unlock payments, opened on arrival */}
-                            <Button variant="primary" className="w-full" href={residenceChangeHref}>
-                                {t('details.residenceCta')}
+                            <Button variant="primary" className="w-full" onClick={() => residenceDoor.open(returnTo)}>
+                                {residenceDoor.label}
                             </Button>
                             {qrPayHref && (
                                 <LinkButton href={qrPayHref} data-testid="corridor-qr-pay">
