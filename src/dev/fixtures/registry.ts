@@ -39,7 +39,12 @@ import {
     type PixDraftFlow,
     type PixWithdrawDraft,
 } from '@/features/pix/pixWithdrawDraft'
-import { REWARDS_EXAMPLE, REWARDS_NEW_INVITER, REWARDS_ONE_IN_REVIEW } from '@/features/rewards/v3/__fixtures__/rewards'
+import {
+    REWARDS_EXAMPLE,
+    REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_NEW_INVITER,
+    REWARDS_ONE_IN_REVIEW,
+} from '@/features/rewards/v3/__fixtures__/rewards'
 
 const ROUTES = {
     bank: '/add-money/germany/bank',
@@ -3903,6 +3908,24 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/rewards',
         about: 'Referral v3 Rewards with one friend whose first $20 is under review and nothing spendable yet.',
         responses: { 'GET /rewards': REWARDS_ONE_IN_REVIEW },
+        completeResponses: ['GET /rewards'],
+    },
+    // the rewards-v3- prefix turns REFERRAL_V3_REWARDS_SCREEN on for this capture only
+    'rewards-v3-invite-prompt': {
+        capture: { expectSelector: '[role="dialog"] [data-testid="referral-invite-prompt"]' },
+        route: '/home',
+        about: 'Referral v3 invite prompt over home: an invited friend just earned their first reward.',
+        responses: {
+            'GET /rewards': REWARDS_FIRST_FRIEND_REWARD,
+            // the prompt waits for a session with no other interrupt and no open to-do list; the server's policy lets a capture's first one open it
+            'GET /users/me/attention': {
+                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+                settings: ATTENTION_POLICY.settings,
+                catalogue: ATTENTION_POLICY.catalogue.map((row) =>
+                    row.id === 'referral-invite' ? { ...row, tier: 1, rank: 0, policy: { interrupt: 'always' } } : row
+                ),
+            },
+        },
         completeResponses: ['GET /rewards'],
     },
     'rewards-invites': {

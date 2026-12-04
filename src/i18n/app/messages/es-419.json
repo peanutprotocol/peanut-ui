@@ -4611,6 +4611,10 @@
             "shareCta": "Compartir enlace de invitación",
             "learnMore": "Saber más"
         },
+        "referralInvitePrompt": {
+            "title": "Primera recompensa ganada",
+            "notNow": "Ahora no"
+        },
         "noMoreJailModal": {
             "title": "¡Se acabó la cárcel de Peanut!",
             "line1": "¡Ya eres parte de Peanut!",
@@ -4906,6 +4910,9 @@
             "earlyUserModal": {
                 "title": "Invita amigos a Peanut",
                 "description": "A partir de ahora, Peanut está abierto a cualquiera. Puedes seguir invitando a tus amigos."
+            },
+            "referralInvitePrompt": {
+                "title": "Peanut es mejor con amigos"
             }
         },
         "countryCombobox": {

@@ -111,7 +111,11 @@ export function asCatalogue(value: unknown): CatalogueEntry[] | undefined {
         })
     }
     // The immediately preceding API has neither client-only update ask.
-    const missing = DEFAULT_CATALOGUE.filter((row) => !ids.has(row.id)).map((row) => row.id)
+    // an api without the referral-invite row still serves the rest; that ask keeps its bundled rule
+    // until the api catalogue carries the row (TASK-25382)
+    const missing = DEFAULT_CATALOGUE.filter((row) => !ids.has(row.id) && row.id !== 'referral-invite').map(
+        (row) => row.id
+    )
     if (
         missing.length &&
         !(missing.length === 2 && missing.includes('app-update-important') && missing.includes('app-update-regular'))

@@ -705,6 +705,8 @@ export const REFERRAL_SOURCES = {
     // early-user announcement drawer's share button: invite_link_shared only,
     // no referral cta events.
     EARLY_USER_DRAWER: 'early_user_drawer',
+    // the one invite prompt after an invited friend's first referral v3 reward (TASK-25382): invite_link_shared only
+    FIRST_REWARD_PROMPT: 'first_reward_prompt',
     // Pre-existing wire value — the receipt used this as an inline literal
     // before it was registered here. Do not rename.
     TRANSACTION_RECEIPT: 'transaction_receipt',
