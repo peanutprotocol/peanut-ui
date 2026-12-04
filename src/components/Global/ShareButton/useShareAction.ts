@@ -140,10 +140,11 @@ export function useShareAction({
             const fallbackCopied = await copyTextToClipboard(contentToCopy)
             if (fallbackCopied) {
                 toast.info(shareUrl ? t('shareButton.linkCopied') : t('shareButton.textCopied'))
-            } else {
-                toast.error(t('shareButton.sharingFailed'))
+                onSuccess?.(SHARE_CHANNELS.COPY_LINK)
+                return
             }
 
+            toast.error(t('shareButton.sharingFailed'))
             onError?.(err)
         }
     }, [url, generateUrl, generateText, title, text, onSuccess, onError, t, toast])
