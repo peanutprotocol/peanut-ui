@@ -13,6 +13,8 @@ import CancelSendLinkDrawer from '@/components/Global/CancelSendLinkDrawer'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { Icon } from '@/components/Global/Icons/Icon'
 import ShareButton from '@/components/Global/ShareButton'
+import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
+import { captureShareEvent } from '@/utils/share-events.utils'
 import { PasskeyDocsLink } from '@/components/Setup/components/PasskeyDocsLink'
 import { useModalsContext } from '@/context/ModalsContext'
 import { CancelDepositActions } from './provider-actions/CancelDepositActions'
@@ -330,7 +332,23 @@ export function ReceiptActions({
             {/* share and cancel buttons section (only if qr is shown) */}
             {shouldShowQrShare && transaction.extraDataForDrawer?.link && (
                 <div className="flex flex-col gap-2 print:hidden">
-                    <ShareButton url={transaction.extraDataForDrawer.link} title={t('actions.shareLinkTitle')}>
+                    <ShareButton
+                        url={transaction.extraDataForDrawer.link}
+                        title={t('actions.shareLinkTitle')}
+                        onSuccess={(channel) =>
+                            isSendLinkEntry(transaction)
+                                ? captureShareEvent(ANALYTICS_EVENTS.SEND_LINK_SHARED, {
+                                      amount: transaction.amount.toString(),
+                                      channel,
+                                  })
+                                : // a request link credits its sharer as inviter, as on the request's created screen
+                                  captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, {
+                                      source: REFERRAL_SOURCES.TRANSACTION_RECEIPT,
+                                      link_type: 'payment_link',
+                                      channel,
+                                  })
+                        }
+                    >
                         {t('actions.shareLink')}
                     </ShareButton>
                     {/* show cancel button only if the current user sent the link/request */}

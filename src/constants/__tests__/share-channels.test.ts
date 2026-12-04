@@ -22,6 +22,18 @@ const DIRECT_CAPTURE = new RegExp(
 // the guest's join tap on a public profile shares nothing, so it has no channel
 const NOT_A_SHARE = new Set(['components/Profile/components/PublicProfile.tsx:REFERRAL_CTA_CLICKED'])
 
+const SHARE_BUTTON_DIR = path.join('components', 'Global', 'ShareButton')
+const SHARE_SURFACE = /<ShareButton\b|\buseShareAction\(/
+// captureBadgeShare is badge.utils' one wrapper around captureShareEvent
+const SENDS_SHARE_EVENT = /\b(captureShareEvent|captureBadgeShare)\(/
+// these share bank deposit details as text: no peanut link, so no inviter to credit
+const NO_INVITER_LINK = new Set([
+    'components/AddMoney/components/AddMoneyBankDetails.tsx',
+    'components/AddMoney/components/MantecaDepositShareDetails.tsx',
+    'features/deposit-accounts/components/DepositShareActions.tsx',
+    'features/deposit-accounts/components/RequestShareActions.tsx',
+])
+
 function directShareCaptures(source: string): string[] {
     return [...source.matchAll(DIRECT_CAPTURE)].map((match) => match[2] ?? match[3])
 }
@@ -86,19 +98,15 @@ describe('share channels', () => {
         expect(direct).toEqual([])
     })
 
+    // a new ShareButton or useShareAction caller fails here until it sends a share
+    // event or is listed in NO_INVITER_LINK with its reason
     it('covers every share surface', () => {
-        const callers = files.filter(({ source }) => /\bcaptureShareEvent\(/.test(source)).map(({ name }) => name)
-        expect(callers).toEqual(
-            expect.arrayContaining([
-                'components/Badges/badge.utils.ts',
-                'components/Global/InviteFriendsModal/index.tsx',
-                'components/Global/EarlyUserDrawer/index.tsx',
-                'components/Global/QRBottomDrawer/index.tsx',
-                'components/Profile/components/ProfileHeader.tsx',
-                'components/Request/link/views/RequestCreatedView.tsx',
-                'components/Send/link/views/Success.link.send.view.tsx',
-                'components/TransactionDetails/useReceiptReferralAction.ts',
-            ])
-        )
+        const surfaces = files
+            .filter(({ name, source }) => !name.startsWith(SHARE_BUTTON_DIR) && SHARE_SURFACE.test(source))
+            .map(({ name, source }) => ({ name, sendsEvent: SENDS_SHARE_EVENT.test(source) }))
+        expect(surfaces.length).toBeGreaterThan(NO_INVITER_LINK.size)
+        const silent = surfaces.filter(({ sendsEvent }) => !sendsEvent).map(({ name }) => name)
+        // both ways: an unlisted silent surface fails, and so does a stale entry in the list
+        expect(silent.sort()).toEqual([...NO_INVITER_LINK].sort())
     })
 })
