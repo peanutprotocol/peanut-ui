@@ -966,13 +966,16 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
     })
 
-    it('a tracked creator link keeps today’s step: empty, editable, Skip, usual title and no offer', async () => {
+    // dev (ded47f26b) opens today's step filled with a passive stash; it stays editable and shows no offer
+    it('a tracked creator link keeps today’s step: filled, editable, Skip, usual title and no offer', async () => {
         stashAcquisitionInvite('creator')
         renderInvite({ residence: 'AR' })
         await advance(0)
-        expect(field()).toHaveValue('')
+        expect(field()).toHaveValue('creator')
         expect(field()).not.toHaveAttribute('readonly')
-        expect(mockValidateInviter).not.toHaveBeenCalled()
+        expect(mockValidateInviter).toHaveBeenCalledWith('creator')
+        expect(setupState()).toBe('found')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
         expect(title()).toHaveTextContent(loose(k('invite.title')))
         expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
         expect(skip()).toBeInTheDocument()
