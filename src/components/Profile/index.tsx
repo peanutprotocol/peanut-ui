@@ -23,6 +23,7 @@ import Image from 'next/image'
 import { useQueryState } from 'nuqs'
 import { AVATAR_PICKER_PARAM, avatarPickerParser } from '@/components/Avatar/avatar.consts'
 import { useOtaUpdate } from '@/context/OtaUpdateContext'
+import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
 import dynamic from 'next/dynamic'
 
 const AvatarPicker = dynamic(() => import('@/components/Avatar/AvatarPicker').then((m) => m.AvatarPicker), {
@@ -60,6 +61,8 @@ export const Profile = () => {
     const tVerification = useAppTranslations('verification.screen')
     const { locale } = useAppLocale()
     const { pendingBundle, storeUpdateRequired } = useOtaUpdate()
+    // /rewards shows the legacy points screen until the v3 screen is on, so the row keeps its old name until then
+    const showRewardsV3 = useRewardsV3Screen()
     const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false)
     const [isUpdateModalMounted, setIsUpdateModalMounted] = useState(false)
     const [isStoreUpdateModalOpen, setIsStoreUpdateModalOpen] = useState(false)
@@ -118,7 +121,7 @@ export const Profile = () => {
                         {/* the star marks rewards here and points on badges & points: konrad's open call, kept on both */}
                         <ProfileMenuItem
                             icon={<Image src={STAR_STRAIGHT_ICON} alt={t('menu.starAlt')} width={20} height={20} />}
-                            label={t('menu.rewards')}
+                            label={showRewardsV3 ? t('menu.rewards') : t('menu.points')}
                             href="/rewards"
                         />
                     </ListGroup>

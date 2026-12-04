@@ -2,6 +2,9 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import ShareButton from '../index'
 import { renderWithIntl } from '@/test-utils/intl'
+import posthog from 'posthog-js'
+import { captureShareEvent } from '@/utils/share-events.utils'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 
 const mockToastInfo = jest.fn()
 const mockToastError = jest.fn()
@@ -23,6 +26,7 @@ jest.mock('@/components/Global/Icons/Icon', () => ({
 }))
 
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
+jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
 const mockNativeShare = jest.fn()
 const mockNativeClipboardWrite = jest.fn().mockResolvedValue(undefined)
@@ -283,6 +287,54 @@ describe('ShareButton', () => {
         await expect(item.data['text/plain']).rejects.toThrow()
 
         delete (globalThis as { ClipboardItem?: unknown }).ClipboardItem
+    })
+
+    // a copy that lands only after the sheet failed still
+    // hands the user the link, so it records the share and is no error
+    describe('when the first copy fails and the share sheet errors', () => {
+        function renderInviteShare(writeText: jest.Mock) {
+            Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+            Object.defineProperty(document, 'execCommand', {
+                configurable: true,
+                value: jest.fn().mockReturnValue(false),
+            })
+            Object.defineProperty(navigator, 'share', {
+                configurable: true,
+                value: jest.fn().mockRejectedValue(new Error('share failed')),
+            })
+            const onError = jest.fn()
+            renderWithIntl(
+                <ShareButton
+                    url="https://peanut.me/invite?code=satoshi"
+                    onSuccess={(channel) => captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { channel })}
+                    onError={onError}
+                >
+                    Share invite
+                </ShareButton>
+            )
+            fireEvent.click(screen.getByRole('button', { name: 'Share invite' }))
+            return onError
+        }
+
+        it('records one copy_link share when the fallback copy lands', async () => {
+            const writeText = jest.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValue(undefined)
+            const onError = renderInviteShare(writeText)
+
+            await waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(1))
+            expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { channel: 'copy_link' })
+            expect(writeText).toHaveBeenCalledTimes(2)
+            expect(onError).not.toHaveBeenCalled()
+            expect(mockToastInfo).toHaveBeenCalledTimes(1)
+            expect(mockToastError).not.toHaveBeenCalled()
+        })
+
+        it('reports the error and records no share when the fallback copy fails too', async () => {
+            const onError = renderInviteShare(jest.fn().mockRejectedValue(new Error('denied')))
+
+            await waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+            expect(posthog.capture).not.toHaveBeenCalled()
+            expect(mockToastError).toHaveBeenCalledTimes(1)
+        })
     })
 
     it('stays quiet when the share sheet is cancelled and nothing was copied', async () => {
