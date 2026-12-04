@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useKycControl, usePaperworkVerificationTrack } from '../analytics'
 import { useLocale, useTranslations } from 'next-intl'
@@ -8,12 +8,10 @@ import Image from 'next/image'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { CarouselDots } from '@/components/0_Bruddle/CarouselDots'
-import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
-import { CountryCombobox } from '@/components/Common/CountryCombobox'
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/Global/Drawer'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
@@ -33,10 +31,6 @@ const SCREEN_HEIGHT = 'min-h-[calc(100dvh_-_var(--safe-top)_-_var(--safe-bottom)
 
 /** The list's order: what a resident most likely holds first. */
 const MAIN_TYPES = ['RESIDENCE_PERMIT', 'PASSPORT', 'ID_CARD'] as const
-/** Issued only where the user lives, so another country's list never offers them. */
-const RESIDENCE_ONLY_TYPES: readonly string[] = ['RESIDENCE_PERMIT']
-/** What another country issues, passport first: every type but the residence-only ones. */
-const ANY_COUNTRY_TYPES = ['PASSPORT', 'ID_CARD', 'DRIVERS'] as const satisfies readonly string[]
 const FEATURES = ['qr', 'local', 'card', 'bank'] as const
 type Feature = (typeof FEATURES)[number]
 
@@ -53,7 +47,6 @@ function Flag({ country }: { country: string }) {
 }
 
 type Choice = PaperworkVerificationDocument
-type ChoiceSource = 'list' | 'other' | 'other_country'
 
 /**
  * The midpoint: the questions are done and the user picks the ID they hold.
@@ -111,14 +104,14 @@ export function IdentityDocumentScreen({
     const locale = useLocale()
     const document = identityDocuments(plan?.routes[0])[0]
     const countryName = (code: string) => localizedCountryName(locale, code, code)
-    const countries = useMemo(() => document?.countries ?? [], [document?.countries])
+    const countries = document?.countries ?? []
     const protection = plan?.temporaryProtection ?? null
     const types = document?.types ?? []
     const allowed = (type: string, country: string | null): country is string =>
         !!country && types.includes(type as never) && countries.includes(country)
     const away = nationality && nationality !== residence ? nationality : null
     const issuerOf = (type: string) =>
-        RESIDENCE_ONLY_TYPES.includes(type) || type === 'DRIVERS' ? residence : (away ?? residence)
+        type === 'RESIDENCE_PERMIT' || type === 'DRIVERS' ? residence : (away ?? residence)
     const keep = (candidates: { type: string; issuingCountry: string | null }[]) =>
         candidates.filter((c): c is Choice => allowed(c.type, c.issuingCountry))
     // The nationality may only have defaulted to the residence, so the residence permit always shows.
@@ -167,25 +160,11 @@ export function IdentityDocumentScreen({
     const [otherOpen, setOtherOpen] = useState(false)
     const [chosen, setChosen] = useState<string | null>(null)
     // Kept after the drawer closes, so its content stays while it slides away.
-    const [limited, setLimited] = useState<{ choice: Choice; source: ChoiceSource } | null>(null)
+    const [limited, setLimited] = useState<{ choice: Choice; source: 'list' | 'other' } | null>(null)
     const [limitedOpen, setLimitedOpen] = useState(false)
     const track = usePaperworkVerificationTrack()
     const controls = useKycControl('documents')
     const otherControls = useKycControl('other-document')
-    const otherCountryControls = useKycControl('other-country')
-    const [otherCountryOpen, setOtherCountryOpen] = useState(false)
-    const [otherCountry, setOtherCountry] = useState<string | null>(null)
-    // Every country the route accepts (the API leaves restricted ones out of it), minus those the lists above show.
-    const otherCountryOptions = useMemo(
-        () =>
-            otherCountryOpen
-                ? countries
-                      .filter((code) => code !== residence && code !== away)
-                      .map((value) => ({ value, label: localizedCountryName(locale, value, value) }))
-                      .sort((a, b) => a.label.localeCompare(b.label, locale))
-                : [],
-        [otherCountryOpen, countries, residence, away, locale]
-    )
     useEffect(() => {
         track(ANALYTICS_EVENTS.KYC_PV_ID_VIEWED, {
             step: 'id',
@@ -214,11 +193,10 @@ export function IdentityDocumentScreen({
     const keyOf = (c: Choice) => `${c.type}-${c.issuingCountry}`
     const limits = (c: Choice) => closedBy(c).map((f) => t(`documentList.closes.${f}`))
 
-    const choose = (c: Choice, source: ChoiceSource) => {
+    const choose = (c: Choice, source: 'list' | 'other') => {
         if (busy) return
         setChosen(keyOf(c))
         setOtherOpen(false)
-        setOtherCountryOpen(false)
         track(ANALYTICS_EVENTS.KYC_PV_ID_SUBMITTED, {
             step: 'id',
             document_type: c.type,
@@ -229,17 +207,16 @@ export function IdentityDocumentScreen({
         })
         onContinue(c)
     }
-    const pick = (c: Choice, source: ChoiceSource) => {
+    const pick = (c: Choice, source: 'list' | 'other') => {
         if (busy) return
-        const from = source === 'other' ? otherControls : source === 'other_country' ? otherCountryControls : controls
+        const from = source === 'other' ? otherControls : controls
         from.track('document_type', 'select', c.type)
         if (closedBy(c).length === 0) return choose(c, source)
         setOtherOpen(false)
-        setOtherCountryOpen(false)
         setLimited({ choice: c, source })
         setLimitedOpen(true)
     }
-    const row = (c: Choice, source: ChoiceSource) => {
+    const row = (c: Choice, source: 'list' | 'other') => {
         if (closesAll(c)) return refusedRow(c, t('documentList.closesAll', { country: countryName(c.issuingCountry) }))
         const key = keyOf(c)
         const country = countryName(c.issuingCountry)
@@ -363,21 +340,6 @@ export function IdentityDocumentScreen({
                         )}
                     </ListGroup>
                 )}
-                {document && !frozenDocument && countries.length > 0 && (
-                    <ListGroup>
-                        <ListItem
-                            title={t('documentList.otherCountry')}
-                            leading={<IconBubble {...CONCEPT_ICONS.otherCountries} size="s" />}
-                            chevron
-                            disabled={busy}
-                            onClick={() => {
-                                controls.track('other_country', 'open')
-                                setOtherCountryOpen(true)
-                            }}
-                            data-testid="verify-id-other-country"
-                        />
-                    </ListGroup>
-                )}
                 {!document && documentsLoading && <DocumentListSkeleton />}
                 {(error || (!document && !documentsLoading)) && (
                     <Callout priority="error" className="w-full text-left" data-testid="verify-id-error">
@@ -425,37 +387,6 @@ export function IdentityDocumentScreen({
                         >
                             {t('documentList.backToList')}
                         </Button>
-                    </div>
-                </DrawerContent>
-            </Drawer>
-            <Drawer
-                open={otherCountryOpen}
-                onOpenChange={(open) => {
-                    if (!open) otherCountryControls.track('other_country', 'dismiss')
-                    setOtherCountryOpen(open)
-                }}
-            >
-                <DrawerContent>
-                    <div className="flex min-h-[60vh] flex-col gap-4 pb-4" data-testid="verify-id-other-country-drawer">
-                        <DrawerTitle>{t('documentList.otherCountry')}</DrawerTitle>
-                        <CountryCombobox
-                            showFlags
-                            options={otherCountryOptions}
-                            value={otherCountry ?? undefined}
-                            placeholder={t('documentList.otherCountryPlaceholder')}
-                            aria-label={t('documentList.otherCountry')}
-                            onValueChange={(country) => {
-                                otherCountryControls.track('country', 'select')
-                                setOtherCountry(country)
-                            }}
-                        />
-                        {otherCountry && (
-                            <ListGroup>
-                                {ANY_COUNTRY_TYPES.filter((type) => allowed(type, otherCountry)).map((type) =>
-                                    row({ type, issuingCountry: otherCountry }, 'other_country')
-                                )}
-                            </ListGroup>
-                        )}
                     </div>
                 </DrawerContent>
             </Drawer>
