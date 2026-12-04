@@ -43,8 +43,8 @@ export function useInviteStep() {
     const { user } = useAuth()
     const { handleNext, isLoading } = useSetupFlow()
     const { track, trackOnce, trackError } = useSignupControl()
-    // An invite link the person opened but did not choose (a passive stash) fills the field, checked at once, so
-    // the step does not ask for an inviter the app already knows (blind QA, release 171). Skip still keeps the stash.
+    // an invite link the person opened but did not choose (a passive stash) fills the field, checked at once, so
+    // the step does not ask for an inviter the app already knows (blind qa, release 171)
     const [initial] = useState(() => inviteSelection || (readInviteIntent() === 'acquisition' ? readInviteCode() : ''))
     // the api's offer answer for the value on show; the api owns the market list
     const [offerEligible, setOfferEligible] = useState(false)

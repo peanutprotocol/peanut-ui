@@ -46,8 +46,8 @@ jest.mock('next/navigation', () => ({
     useSearchParams: () => new URLSearchParams(mockSearch),
 }))
 
-// the invite lookup keeps its own fixture; every other query (visitor country,
-// inviter profile) reads its data by the first part of its key
+// the invite lookup keeps its own fixture; every other query (inviter profile)
+// reads its data by the first part of its key
 let mockOtherQueryData: Record<string, unknown> = {}
 jest.mock('@tanstack/react-query', () => ({
     // personQuery's module builds the app query client on import

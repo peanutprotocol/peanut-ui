@@ -99,12 +99,12 @@ afterEach(() => {
 })
 
 // what the surface seeds before the step mounts (src/dev/surfaces/registry.tsx)
-function Seed({ children }: { children: ReactNode }) {
+function Seed({ residence = 'AR', children }: { residence?: string; children: ReactNode }) {
     const context = useSetupFlowContext()
     const [ready, setReady] = useState(false)
     useLayoutEffect(() => {
         context.setUsername('luckyotter')
-        context.setResidenceCountry('AR')
+        context.setResidenceCountry(residence)
         stashInvite('fulano', EInviteType.PAYMENT_LINK)
         setReady(true)
         // seed once, as the surface does
@@ -149,6 +149,24 @@ describe(NAME, () => {
         // the residence answer goes to the api, which decides the offer
         expect(mockRequests.filter((request) => request.path === '/invites/validate').map((r) => r.body)).toEqual([
             { inviteCode: 'fulano', country: 'AR' },
+        ])
+    })
+
+    it.each([
+        ['no residence answer', ''],
+        ['a code outside the residence list', 'QQ'],
+    ])('with %s the lookup sends no country, so the api decides by ip', async (_label, residence) => {
+        mockRequests.length = 0
+        renderInShell('invite', <InviteScreen />, {
+            wrap: (node) => (
+                <SetupFlowProvider masterScreenIds={setupScreenIds}>
+                    <Seed residence={residence}>{node}</Seed>
+                </SetupFlowProvider>
+            ),
+        })
+        await waitFor(() => expect(setupState()).toBe('found'))
+        expect(mockRequests.filter((request) => request.path === '/invites/validate').map((r) => r.body)).toEqual([
+            { inviteCode: 'fulano' },
         ])
     })
 })

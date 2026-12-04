@@ -15,9 +15,12 @@ import { renderWithIntl } from '@/test-utils/intl'
 let mockSearch = ''
 
 jest.mock('@/constants/dev-tools.consts', () => ({ DEV_TOOLS_ENABLED: true }))
+const mockRequests: { path: string; body?: unknown }[] = []
 jest.mock('@/utils/api-fetch', () => {
-    const respond = (path: string, options?: RequestInit) =>
-        jest.requireActual('@/dev/fixtures/respond').fixtureRespond(path, options)
+    const respond = (path: string, options?: RequestInit) => {
+        mockRequests.push({ path, body: typeof options?.body === 'string' ? JSON.parse(options.body) : undefined })
+        return jest.requireActual('@/dev/fixtures/respond').fixtureRespond(path, options)
+    }
     return { apiFetch: respond, serverFetch: respond }
 })
 jest.mock('next/navigation', () => ({
@@ -89,6 +92,7 @@ function openFixture(name: string) {
     const fixture = FIXTURES[name]
     const route = new URL(fixture.route, 'http://fixture.local')
     mockSearch = route.search
+    mockRequests.length = 0
     window.history.replaceState({}, '', `${fixture.route}&__fixture=${name}`)
     // only Date is faked, so the offer window is the fixture's while waits keep real timers
     jest.useFakeTimers({
@@ -117,6 +121,10 @@ describe('guest invite fixtures', () => {
         expect(row.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
         await waitFor(() => expect(screen.getByText(OFFER)).toBeInTheDocument())
         expect(screen.queryByText(PLAIN)).not.toBeInTheDocument()
+        // the page sends no country: the api decides the visitor's market by the request's ip
+        expect(mockRequests.filter((request) => request.path === '/invites/validate').map((r) => r.body)).toEqual([
+            { inviteCode: 'alice' },
+        ])
     })
 
     it('guest-invite-no-offer: a visitor outside the offer markets sees the usual line and no offer', async () => {
