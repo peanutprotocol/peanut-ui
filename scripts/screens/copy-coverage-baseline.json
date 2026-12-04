@@ -1068,8 +1068,6 @@
         "kyc.bridgeTos.lastStepDescription": "No capture state shows this copy yet",
         "kyc.bridgeTos.loadFailed": "No capture state shows this copy yet",
         "kyc.bridgeTos.notAcceptedYet": "No capture state shows this copy yet",
-        "kyc.bridgeTos.unconfirmedDescription": "Shown only after Bridge terms page reports a signature that the account does not reflect yet; the capture records landing states only (TASK-24909)",
-        "kyc.bridgeTos.unconfirmedTitle": "Shown only after Bridge terms page reports a signature that the account does not reflect yet; the capture records landing states only (TASK-24909)",
         "kyc.correction.correct": "No capture state shows this copy yet",
         "kyc.correction.details": "No capture state shows this copy yet",
         "kyc.correction.taxId": "No capture state shows this copy yet",
