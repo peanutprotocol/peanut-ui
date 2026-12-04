@@ -323,7 +323,10 @@ export function useSumsubWebSdk({
                     lang: sumsubLocaleRef.current,
                     theme: 'light',
                     customizationName: SUMSUB_APPEARANCE_SET,
-                    ...documentConfigRef.current,
+                    // Only the pre-fill: the user can change the document and its country on Sumsub's own screen.
+                    ...(documentConfigRef.current?.documentDefinitions
+                        ? { documentDefinitions: documentConfigRef.current.documentDefinitions }
+                        : {}),
                     ...(emailRef.current ? { email: emailRef.current } : {}),
                 })
                 .withOptions({ addViewportTag: false, adaptIframeHeight: true })
