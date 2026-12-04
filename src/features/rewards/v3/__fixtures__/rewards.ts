@@ -130,6 +130,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
     ],
     season: { id: 'season-1', name: 'Navidad', endDate: '2027-01-07' },
     legacyEarnedUsd: 23.18,
+    legacyPendingUsd: 12.4,
     offerStopped: false,
 }
 

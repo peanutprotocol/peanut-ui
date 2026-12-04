@@ -109,6 +109,12 @@ describe('rewards-v3-example', () => {
         expect(screen.getByText('Earned from invites before Nov 30: $23.18.')).toBeInTheDocument()
     })
 
+    it('shows no v2 pending balance: how it reads is not decided and it is never spendable', async () => {
+        renderRoute(REWARDS_EXAMPLE)
+        await screen.findByTestId('rewards-balance')
+        expect(screen.queryByText(/12\.4/)).not.toBeInTheDocument()
+    })
+
     it('keeps the season block amount-free: name, end date, no step amounts from config', async () => {
         renderRoute(REWARDS_EXAMPLE)
         const season = await screen.findByTestId('rewards-season')

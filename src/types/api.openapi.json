@@ -166,7 +166,9 @@
 					"REFERRAL_FRIEND",
 					"BUG_BOUNTY",
 					"APOLOGY",
-					"WIN_BACK"
+					"WIN_BACK",
+					"LEGACY_REFERRAL",
+					"LEGACY_AIRDROP"
 				],
 				"type": "string"
 			},
@@ -12536,16 +12538,15 @@
 						"application/json": {
 							"schema": {
 								"properties": {
+									"country": {
+										"description": "The friend's own residence answer from sign-up, ISO 3166-1 alpha-2. An unknown code is a 400.",
+										"pattern": "^[A-Z]{2}$",
+										"type": "string"
+									},
 									"inviteCode": {
 										"maxLength": 255,
 										"minLength": 1,
 										"pattern": ".*\\S.*",
-										"type": "string"
-									},
-									"country": {
-										"description": "ISO 3166-1 alpha-2 residence country the friend answered in sign-up. Decides referralOfferEligible; without it the request's IP country decides.",
-										"maxLength": 2,
-										"minLength": 2,
 										"type": "string"
 									}
 								},
@@ -12627,7 +12628,7 @@
 											"type": "boolean"
 										},
 										"referralOfferEligible": {
-											"description": "True when the season takes sign-ups, the offer is not stopped, and the friend's country (the request's country, else the request's IP country) is in a market where the friend gets their own Reward. False when neither country is known.",
+											"description": "True when the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair.",
 											"type": "boolean"
 										},
 										"username": {
@@ -30485,6 +30486,7 @@
 										}
 									],
 									"legacyEarnedUsd": 23.18,
+									"legacyPendingUsd": 12.4,
 									"offerStopped": false,
 									"rewards": [
 										{
@@ -30753,6 +30755,11 @@
 											"minimum": 0,
 											"type": "number"
 										},
+										"legacyPendingUsd": {
+											"description": "The old referral programme balance not claimed yet: accrued minus claimed. Not part of balance. 0 when none.",
+											"minimum": 0,
+											"type": "number"
+										},
 										"offerStopped": {
 											"description": "True when Peanut stopped the referral offer by hand.",
 											"type": "boolean"
@@ -30815,7 +30822,9 @@
 															"REFERRAL_FRIEND",
 															"BUG_BOUNTY",
 															"APOLOGY",
-															"WIN_BACK"
+															"WIN_BACK",
+															"LEGACY_REFERRAL",
+															"LEGACY_AIRDROP"
 														],
 														"type": "string"
 													},
@@ -37526,6 +37535,12 @@
 												},
 												{
 													"enum": [
+														"bridge_id_photo_replica"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
 														"identity_verification_required"
 													],
 													"type": "string"
@@ -37545,6 +37560,7 @@
 										"sdkConfig": {
 											"properties": {
 												"autoSelectDocumentDefinitions": {
+													"description": "Deprecated: always true. Released app builds reject a session without it, so it is still sent. The user picks the ID's issuing country inside Sumsub, and documentDefinitions only pre-fills it.",
 													"enum": [
 														true
 													],
@@ -40501,6 +40517,8 @@
 		},
 		"/users/kyc/attempts/{attemptId}/document-check": {
 			"get": {
+				"deprecated": true,
+				"description": "Deprecated: kept for released apps. The user picks the ID's country inside Sumsub, and any country that is not restricted is accepted, so countryMismatch is always false. A refused document is judged at approval (judgeIdentityDocument).",
 				"parameters": [
 					{
 						"in": "path",
@@ -40517,7 +40535,7 @@
 						"content": {
 							"application/json": {
 								"example": {
-									"countryMismatch": true,
+									"countryMismatch": false,
 									"picked": {
 										"issuingCountry": "PT",
 										"type": "RESIDENCE_PERMIT"
@@ -40530,6 +40548,7 @@
 								"schema": {
 									"properties": {
 										"countryMismatch": {
+											"description": "Deprecated: always false. A refused document is judged at approval (judgeIdentityDocument).",
 											"type": "boolean"
 										},
 										"picked": {
@@ -40705,6 +40724,7 @@
 										"sdkConfig": {
 											"properties": {
 												"autoSelectDocumentDefinitions": {
+													"description": "Deprecated: always true. Released app builds reject a session without it, so it is still sent. The user picks the ID's issuing country inside Sumsub, and documentDefinitions only pre-fills it.",
 													"enum": [
 														true
 													],
@@ -43373,15 +43393,22 @@
 									"features": {
 										"bank": true,
 										"card": false,
-										"local": false,
+										"local": true,
 										"qr": true
 									},
 									"flow": "verify-once",
 									"needs": [],
+									"openFeatures": {
+										"bank": true,
+										"card": false,
+										"local": false,
+										"qr": true
+									},
 									"policyVersion": "code-2026-10-30-a1",
 									"proofOfAddress": null,
 									"proofOfAddressIdCountries": [],
 									"proofOfAddressReason": null,
+									"residence": "PT",
 									"routes": [
 										{
 											"documents": [
@@ -43618,6 +43645,30 @@
 											},
 											"type": "array"
 										},
+										"openFeatures": {
+											"additionalProperties": false,
+											"properties": {
+												"bank": {
+													"type": "boolean"
+												},
+												"card": {
+													"type": "boolean"
+												},
+												"local": {
+													"type": "boolean"
+												},
+												"qr": {
+													"type": "boolean"
+												}
+											},
+											"required": [
+												"qr",
+												"local",
+												"card",
+												"bank"
+											],
+											"type": "object"
+										},
 										"policyVersion": {
 											"anyOf": [
 												{
@@ -43659,6 +43710,17 @@
 													"enum": [
 														"temporary_protection"
 													],
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"residence": {
+											"anyOf": [
+												{
+													"pattern": "^[A-Z]{2}$",
 													"type": "string"
 												},
 												{
@@ -43836,6 +43898,8 @@
 										"policyVersion",
 										"features",
 										"routes",
+										"residence",
+										"openFeatures",
 										"flow",
 										"needs",
 										"proofOfAddress",
