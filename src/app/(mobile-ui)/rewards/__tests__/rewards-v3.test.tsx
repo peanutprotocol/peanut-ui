@@ -12,6 +12,11 @@ const mockGetRewards = jest.fn<Promise<RewardsResponse>, []>()
 const mockApiFetch = jest.fn()
 let mockFixture: string | null = null
 let mockIOS = false
+let mockConfigOfferStopped = false
+let mockAuth: { user: { user: { userId: string; username: string } } | null; isFetchingUser: boolean } = {
+    user: { user: { userId: 'user-1', username: 'mike' } },
+    isFetchingUser: false,
+}
 
 jest.mock('@/services/rewards', () => ({ getRewards: () => mockGetRewards() }))
 jest.mock('@/utils/api-fetch', () => ({
@@ -23,8 +28,12 @@ jest.mock('@/utils/capacitor', () => ({
     ...jest.requireActual('@/utils/capacitor'),
     isIOSNative: () => mockIOS,
 }))
-jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ user: { user: { userId: 'user-1', username: 'mike' } } }),
+jest.mock('@/context/authContext', () => ({ useAuth: () => ({ ...mockAuth, fetchUser: jest.fn() }) }))
+jest.mock('@/constants/referral-v3.consts', () => ({
+    ...jest.requireActual('@/constants/referral-v3.consts'),
+    get REFERRAL_V3_OFFER_STOPPED() {
+        return mockConfigOfferStopped
+    },
 }))
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
@@ -40,6 +49,7 @@ jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 jest.mock('@/features/rewards/RewardsPage', () => ({ RewardsPage: () => <div data-testid="todays-rewards" /> }))
 
 import RewardsRoute from '../page'
+import { FIXTURES } from '@/dev/fixtures/registry'
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -55,6 +65,8 @@ function renderRoute(data: RewardsResponse) {
 beforeEach(() => {
     mockFixture = 'rewards-v3-example'
     mockIOS = false
+    mockConfigOfferStopped = false
+    mockAuth = { user: { user: { userId: 'user-1', username: 'mike' } }, isFetchingUser: false }
     mockGetRewards.mockReset()
     mockApiFetch.mockReset()
 })
@@ -121,16 +133,16 @@ describe('rewards-v3-example', () => {
         expect(within(sheet).queryByText('Under review')).not.toBeInTheDocument()
     })
 
-    it('opens the friend sheet for a friend under review too, and its review line opens the "Under review" sheet', async () => {
+    it('opens the friend sheet for a friend under review too, with the review explained inside it', async () => {
         renderRoute(REWARDS_EXAMPLE)
         fireEvent.click(await screen.findByTestId('rewards-friend-mia'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(within(sheet).getByText('Active')).toBeInTheDocument()
         expect(within(sheet).getByText('$100–$10k')).toBeInTheDocument()
         expect(within(sheet).getByText('$50')).toBeInTheDocument()
-        fireEvent.click(within(sheet).getByTestId('rewards-friend-under-review'))
-        const review = await screen.findByTestId('rewards-under-review-sheet')
+        const review = within(sheet).getByTestId('rewards-friend-under-review')
         expect(within(review).getByText('$20 under review')).toBeInTheDocument()
+        expect(review.textContent).toContain('Peanut is reviewing this reward')
         expect(review.textContent).not.toMatch(/day|hour/i)
     })
 
@@ -165,17 +177,56 @@ describe('rewards-v3-example', () => {
 })
 
 describe('offer stopped', () => {
-    it.each([['the api', { ...REWARDS_EXAMPLE, offerStopped: true }]])(
-        'when %s stops it, shows no season block and no step amounts',
-        async (_who, data) => {
-            renderRoute(data)
-            await screen.findByTestId('rewards-balance')
-            expect(screen.queryByTestId('rewards-season')).not.toBeInTheDocument()
-            expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
-            expect(screen.getByTestId('rewards-friends').textContent).not.toMatch(/Next|→/)
-            fireEvent.click(screen.getByTestId('rewards-friend-sam'))
-            const sheet = await screen.findByTestId('rewards-friend-sheet')
-            expect(sheet.textContent).not.toMatch(/Next step|→/)
+    it.each([
+        ['the api', true, false],
+        ['the config stand-in', false, true],
+    ])('when %s stops it, shows no season block and no step amounts', async (_who, apiStopped, configStopped) => {
+        mockConfigOfferStopped = configStopped
+        renderRoute({ ...REWARDS_EXAMPLE, offerStopped: apiStopped })
+        await screen.findByTestId('rewards-balance')
+        expect(screen.queryByTestId('rewards-season')).not.toBeInTheDocument()
+        expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
+        expect(screen.getByTestId('rewards-friends').textContent).not.toMatch(/Next|→/)
+        fireEvent.click(screen.getByTestId('rewards-friend-sam'))
+        const sheet = await screen.findByTestId('rewards-friend-sheet')
+        expect(sheet.textContent).not.toMatch(/Next step|→/)
+    })
+})
+
+describe('no user', () => {
+    it('shows the load failure instead of a loader that never ends', async () => {
+        mockAuth = { user: null, isFetchingUser: false }
+        renderRoute(REWARDS_EXAMPLE)
+        expect(await screen.findByText('Rewards did not load.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    })
+
+    it('waits while auth is still loading the user', () => {
+        mockAuth = { user: null, isFetchingUser: true }
+        renderRoute(REWARDS_EXAMPLE)
+        expect(screen.queryByText('Rewards did not load.')).not.toBeInTheDocument()
+    })
+})
+
+describe('rewards-v3 fixture views', () => {
+    const views = Object.entries(FIXTURES)
+        .filter(([name]) => name.startsWith('rewards-v3-'))
+        .flatMap(([name, fixture]) => (fixture.views ?? []).map((view) => ({ name, fixture, view })))
+
+    it('exist for the friend sheet, the review in it and the history', () => {
+        expect(views.map(({ view }) => view.id)).toEqual([
+            'rewards-v3-friend-sheet',
+            'rewards-v3-friend-under-review',
+            'rewards-v3-history-sheet',
+        ])
+    })
+
+    it.each(views.map((v) => [v.view.id, v] as const))(
+        '%s: its clicks, in order, reach its expected element',
+        async (_id, { fixture, view }) => {
+            renderRoute(fixture.responses!['GET /rewards'] as RewardsResponse)
+            for (const testId of view.clickTestIds ?? []) fireEvent.click(await screen.findByTestId(testId))
+            await screen.findByTestId(view.expectSelector!.match(/data-testid="([^"]+)"/)![1])
         }
     )
 })

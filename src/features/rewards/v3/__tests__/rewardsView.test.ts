@@ -51,6 +51,22 @@ describe('balanceLine', () => {
         ).toEqual([{ key: 'onTheWay', amountUsd: 10 }])
     })
 
+    it('floors its amounts like the balance, so an expiry never reads more than "You have"', () => {
+        expect(
+            balanceLine({
+                availableUsd: 19.999,
+                lockedUsd: 24.9995,
+                inReviewUsd: 1.0095,
+                nextExpiry: { amountUsd: 19.999, expiresAt: EXPIRY },
+            })
+        ).toEqual([
+            { key: 'onTheWay', amountUsd: 24.99 },
+            { key: 'inReview', amountUsd: 1 },
+            { key: 'expires', amountUsd: spendableUsd(19.999), at: EXPIRY },
+        ])
+        expect(spendableUsd(19.999)).toBe(19.99)
+    })
+
     it('names only keys the catalog has', () => {
         for (const part of balanceLine(REWARDS_EXAMPLE.balance)) expect(catalog[part.key]).toEqual(expect.any(String))
     })
@@ -64,7 +80,9 @@ describe('spendableUsd', () => {
         [0.29, 0.29],
         [24.999, 24.99],
         [30, 30],
-    ])('%s rounds down to %s without losing a cent to float error', (usd, shown) => {
+        [1.0095, 1],
+        [24.9995, 24.99],
+    ])('%s floors to %s: never a cent lost to float error, never a cent more than is spendable', (usd, shown) => {
         expect(spendableUsd(usd)).toBe(shown)
     })
 })
@@ -165,6 +183,10 @@ describe('rewardReasonLabel', () => {
         for (const friendId of [null, friends[0].id]) {
             expect(catalog[rewardReasonLabel({ reason, friendId }, friends).key]).toEqual(expect.any(String))
         }
+    })
+
+    it('names no amount: what a step pays differs per market', () => {
+        expect(catalog.reasonFriend).not.toMatch(/\$|\d|\{/)
     })
 
     it('names the friend an invite Reward came from', () => {

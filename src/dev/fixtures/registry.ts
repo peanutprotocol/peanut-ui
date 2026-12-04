@@ -3201,12 +3201,12 @@ export const FIXTURES: Record<string, Fixture> = {
                 expectSelector: '[data-testid="rewards-friend-sheet"]',
             },
             {
-                id: 'rewards-v3-under-review-sheet',
-                name: 'Rewards: the "Under review" sheet',
+                id: 'rewards-v3-friend-under-review',
+                name: 'Rewards: the sheet of a friend whose reward is under review',
                 flow: 'Rewards',
                 route: '/rewards',
                 clickTestIds: ['rewards-friend-mia'],
-                expectSelector: '[data-testid="rewards-under-review-sheet"]',
+                expectSelector: '[data-testid="rewards-friend-under-review"]',
             },
             {
                 id: 'rewards-v3-history-sheet',

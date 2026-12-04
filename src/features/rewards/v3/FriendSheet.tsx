@@ -1,17 +1,15 @@
 'use client'
 
-import { useState } from 'react'
 import { UserAvatar } from '@/components/Avatar/UserAvatar'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { Card } from '@/components/0_Bruddle/Card'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
-import { ListItem } from '@/components/0_Bruddle/ListItem'
+import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import { friendFacts, friendStatusKey, spendBandKey } from './rewardsView'
-import { UnderReviewSheet } from './UnderReviewSheet'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface FriendSheetProps {
@@ -27,18 +25,10 @@ interface FriendSheetProps {
 export function FriendSheet({ friend, inReviewUsd, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useAppTranslations('referralRewards')
     const { money } = useRewardsFormat()
-    const [reviewOpen, setReviewOpen] = useState(false)
     const facts = friendFacts(showMoney, offerStopped)
 
     return (
-        <Drawer
-            open={!!friend}
-            onOpenChange={(isOpen) => {
-                if (isOpen) return
-                setReviewOpen(false)
-                onClose()
-            }}
-        >
+        <Drawer open={!!friend} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent accessibleTitle={friend?.handle ?? ''} className="py-4">
                 {friend && (
                     <div className="flex flex-col items-center gap-4" data-testid="rewards-friend-sheet">
@@ -68,24 +58,26 @@ export function FriendSheet({ friend, inReviewUsd, showMoney, offerStopped, onCl
                             )}
                             {facts.earned && <DataRow label={t('earnedLabel')} value={money(friend.earnedUsd)} />}
                         </Card>
+                        {/* explained here, not in a second drawer: a nested drawer is for decisions (design.md) */}
                         {friend.inReview && (
-                            <ListItem
-                                className="w-full"
-                                leading={<IconBubble icon="clock" color="yellow" size="s" />}
-                                title={t('underReview')}
-                                chevron
-                                onClick={() => setReviewOpen(true)}
+                            <div
+                                className="flex flex-col items-center gap-2 text-center"
                                 data-testid="rewards-friend-under-review"
-                            />
+                            >
+                                <IconBubble icon="clock" color="yellow" size="s" />
+                                <TitleBlock
+                                    align="center"
+                                    title={
+                                        showMoney && inReviewUsd > 0
+                                            ? t('underReviewTitle', { amount: money(inReviewUsd) })
+                                            : t('underReview')
+                                    }
+                                    description={t('underReviewBody')}
+                                />
+                            </div>
                         )}
                     </div>
                 )}
-                <UnderReviewSheet
-                    amountUsd={inReviewUsd}
-                    showMoney={showMoney}
-                    open={reviewOpen}
-                    onClose={() => setReviewOpen(false)}
-                />
             </DrawerContent>
         </Drawer>
     )

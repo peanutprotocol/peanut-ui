@@ -1,5 +1,8 @@
 import type { InvitedFriendStatus, RewardDisplayState, RewardReason, SpendBand } from '@/constants/api-enums.generated'
+import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
 import type { InvitedFriend, Reward, RewardsBalance } from '@/services/rewards'
+import { printableUsdc } from '@/utils/balance.utils'
+import { parseUnits } from 'viem'
 
 // the pure view decisions of the referral v3 rewards screen; the components only translate and lay them out
 
@@ -9,21 +12,28 @@ export type BalanceLinePart =
     | { key: 'inReview'; amountUsd: number }
     | { key: 'expires'; amountUsd: number; at: string }
 
-/** what is on the way, what waits for review and what expires first; empty when none of them applies */
+/**
+ * what is on the way, what waits for review and what expires first; empty when none of them applies.
+ * floored like the balance above it, so "$20 expires" never sits under "You have $19.99"
+ */
 export function balanceLine(balance: RewardsBalance): BalanceLinePart[] {
+    const locked = spendableUsd(balance.lockedUsd)
+    const inReview = spendableUsd(balance.inReviewUsd)
+    const expiring = balance.nextExpiry ? spendableUsd(balance.nextExpiry.amountUsd) : 0
     const parts: BalanceLinePart[] = []
-    if (balance.lockedUsd > 0) parts.push({ key: 'onTheWay', amountUsd: balance.lockedUsd })
-    if (balance.inReviewUsd > 0) parts.push({ key: 'inReview', amountUsd: balance.inReviewUsd })
-    if (balance.nextExpiry && balance.nextExpiry.amountUsd > 0)
-        parts.push({ key: 'expires', amountUsd: balance.nextExpiry.amountUsd, at: balance.nextExpiry.expiresAt })
+    if (locked > 0) parts.push({ key: 'onTheWay', amountUsd: locked })
+    if (inReview > 0) parts.push({ key: 'inReview', amountUsd: inReview })
+    if (balance.nextExpiry && expiring > 0)
+        parts.push({ key: 'expires', amountUsd: expiring, at: balance.nextExpiry.expiresAt })
     return parts
 }
 
 /**
- * a spendable balance never shows more than the user can spend (design.md amounts). rounds to a tenth of
- * a cent first, so binary float error (8.2 * 100 = 819.99…) cannot take a cent away
+ * a spendable amount never shows more than the user can spend (design.md amounts): the usdc floor of
+ * printableUsdc, read at usdc precision so float error (8.2 * 100 = 819.99…) cannot take a cent away
  */
-export const spendableUsd = (usd: number): number => Math.floor(Math.round(usd * 1000) / 10) / 100
+export const spendableUsd = (usd: number): number =>
+    Number(printableUsdc(parseUnits(usd.toFixed(PEANUT_WALLET_TOKEN_DECIMALS), PEANUT_WALLET_TOKEN_DECIMALS)))
 
 const SPEND_BAND_KEYS: Record<SpendBand, 'spendUnder100' | 'spend100To10k' | 'spend10kPlus'> = {
     UNDER_100: 'spendUnder100',

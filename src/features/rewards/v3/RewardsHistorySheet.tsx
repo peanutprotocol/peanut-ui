@@ -4,7 +4,6 @@ import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Section } from '@/components/0_Bruddle/Section'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
-import { REFERRAL_V3_FRIEND_SPEND_USD } from '@/constants/referral-v3.consts'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import type { InvitedFriend, Reward } from '@/services/rewards'
 import { rewardReasonLabel, rewardStateLabel } from './rewardsView'
@@ -36,7 +35,7 @@ export function RewardsHistorySheet({ rewards, friends, open, onClose }: Rewards
                                     title={
                                         reason.key === 'reasonInvite'
                                             ? t(reason.key, { handle: reason.handle })
-                                            : t(reason.key, { spend: money(REFERRAL_V3_FRIEND_SPEND_USD) })
+                                            : t(reason.key)
                                     }
                                     body={'at' in state ? t(state.key, { day: instant(state.at) }) : t(state.key)}
                                     trailing={<span className="text-body-m-semibold">{money(reward.amountUsd)}</span>}

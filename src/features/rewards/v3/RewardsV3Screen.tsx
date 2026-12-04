@@ -50,7 +50,7 @@ export function RewardsV3Screen() {
     const t = useAppTranslations('referralRewards')
     const tCommon = useTranslations('common')
     const { money, instant, calendarDay } = useRewardsFormat()
-    const { user } = useAuth()
+    const { user, isFetchingUser, fetchUser } = useAuth()
     const { isIOSNative } = useNativePlatform()
     const onBack = useSafeBack('/home')
     const [inviteOpen, setInviteOpen] = useState(false)
@@ -64,7 +64,9 @@ export function RewardsV3Screen() {
         enabled: !!user?.user.userId,
     })
 
-    if (isError) {
+    // with no user the query never runs; once auth settles that is a failed load, not a reason to wait
+    const noUser = !user?.user.userId && !isFetchingUser
+    if (isError || noUser) {
         return (
             <PageContainer>
                 <PageStack>
@@ -74,7 +76,11 @@ export function RewardsV3Screen() {
                         iconColor="red"
                         title={t('loadFailed')}
                         cta={
-                            <Button variant="primary" className="w-full" onClick={() => refetch()}>
+                            <Button
+                                variant="primary"
+                                className="w-full"
+                                onClick={() => (noUser ? fetchUser() : refetch())}
+                            >
                                 {tCommon('tryAgain')}
                             </Button>
                         }

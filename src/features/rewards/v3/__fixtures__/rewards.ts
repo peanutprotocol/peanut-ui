@@ -133,7 +133,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
     offerStopped: false,
 }
 
-/** A new inviter: nothing earned, nobody invited, no old earnings. */
+/** a new inviter: nothing earned, nobody invited, no old earnings */
 export const REWARDS_NEW_INVITER: RewardsResponse = {
     balance: { availableUsd: 0, lockedUsd: 0, inReviewUsd: 0, nextExpiry: null },
     rewards: [],
@@ -143,7 +143,7 @@ export const REWARDS_NEW_INVITER: RewardsResponse = {
     offerStopped: false,
 }
 
-/** One friend's first step is held for review: nothing spendable yet. */
+/** one friend's first step is held for review: nothing spendable yet */
 export const REWARDS_ONE_IN_REVIEW: RewardsResponse = {
     balance: { availableUsd: 0, lockedUsd: 0, inReviewUsd: 20, nextExpiry: null },
     rewards: [REWARDS_EXAMPLE.rewards[0]],
