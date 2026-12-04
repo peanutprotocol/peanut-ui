@@ -168,11 +168,15 @@ export function SavedAccountsMapping({
                         truncate
                         body={
                             recipientBankName ? (
-                                // the key, then the bank on its own line, so neither is cut mid-name
-                                <>
-                                    <span className="block truncate">{destination.identifier}</span>
-                                    <span className="block break-words">{recipientBankName}</span>
-                                </>
+                                // one line like every other saved row (TASK-24118): the key gives way
+                                // first, so the bank stays whole unless it alone fills most of the line
+                                <span className="flex min-w-0 gap-1">
+                                    <span className="min-w-0 truncate">{destination.identifier}</span>
+                                    <span aria-hidden className="shrink-0">
+                                        ·
+                                    </span>
+                                    <span className="max-w-[70%] shrink-0 truncate">{recipientBankName}</span>
+                                </span>
                             ) : (
                                 destination.identifier
                             )

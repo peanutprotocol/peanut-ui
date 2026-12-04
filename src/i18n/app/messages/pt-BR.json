@@ -2311,7 +2311,7 @@
             "supportOrderPrefill": "O pedido de depósito em pesos {orderId} terminou. Posso ter enviado dinheiro.",
             "sendTo": "Enviar para",
             "validFor": "Válido por",
-            "detailsComeNext": "Os dados bancários vêm em seguida. Valem por 30 minutos.",
+            "detailsComeNext": "Os dados bancários vêm em seguida. Valem por tempo limitado.",
             "orderCheckingTitle": "Verificando o pedido",
             "orderCheckingDescription": "Estamos verificando se chegou uma transferência.",
             "startNewDeposit": "Iniciar um novo depósito",
