@@ -769,6 +769,98 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
     })
 
+    const ACCEPTED = { success: true, attributionResolved: true, onboardingResolved: true, claims: [] }
+    const answers = (byCode: Record<string, unknown>) =>
+        mockValidateInviter.mockImplementation(async (code: string) => byCode[code] ?? FOUND)
+    const settle = async (userId: string) => {
+        await act(async () => {
+            await settlePendingInviteAttribution(userId, 'registration')
+        })
+    }
+
+    it('(a) a link inviter not found, then "bobby" found and Continue: bobby is accepted, the link inviter is not', async () => {
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        answers({ ghost: NOT_FOUND })
+        stashInvite('ghost', EInviteType.PAYMENT_LINK)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('not-found')
+        await typeAndSettle('bobby')
+        expect(setupState()).toBe('found')
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('bobby')
+        await settle('user-a')
+        expect(mockAcceptInvite.mock.calls).toEqual([['bobby', EInviteType.DIRECT]])
+    })
+
+    it('(b) a link inviter whose check failed, then "bobby" and Continue: bobby is accepted', async () => {
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        answers({ alice: CHECK_FAILED })
+        stashInvite('alice', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('check-failed')
+        await typeAndSettle('bobby')
+        await tap(primary())
+        await settle('user-b')
+        expect(mockAcceptInvite.mock.calls).toEqual([['bobby', EInviteType.DIRECT]])
+    })
+
+    it('(c) a link inviter whose check failed, then Skip: no invite is accepted', async () => {
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        answers({ alice: CHECK_FAILED })
+        stashInvite('alice', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('check-failed')
+        await tap(skip())
+        expect(probe.context.inviteSelection).toBe('')
+        expect(readInviteCode()).toBe('')
+        await settle('user-c')
+        expect(mockAcceptInvite).not.toHaveBeenCalled()
+    })
+
+    it('while the field is locked, Continue keeps the link stash as it is', async () => {
+        stashInvite('mike', EInviteType.PAYMENT_LINK)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        await tap(primary())
+        expect(readInviteCode()).toBe('mike')
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        await settle('user-d')
+        expect(mockAcceptInvite.mock.calls).toEqual([['mike', EInviteType.PAYMENT_LINK]])
+    })
+
+    it('a second link stashed after the prefill moves the locked field to the new inviter', async () => {
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(field()).toHaveValue('mike')
+        await act(async () => stashInvite('nora', EInviteType.DIRECT))
+        await advance(0)
+        expect(field()).toHaveValue('nora')
+        expect(field()).toHaveAttribute('readonly')
+        expect(setupState()).toBe('found')
+        expect(title()).toHaveTextContent(loose(k('invite.titleInvited', { name: 'nora' })))
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('nora')
+    })
+
+    it('once unlocked, the field stays editable while typing, even the link inviter, and Clear works', async () => {
+        answers({ ghost: NOT_FOUND })
+        stashInvite('ghost', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('not-found')
+        type('gho')
+        expect(field()).not.toHaveAttribute('readonly')
+        type('ghost')
+        expect(field()).toHaveValue('ghost')
+        expect(field()).not.toHaveAttribute('readonly')
+        fireEvent.click(screen.getByRole('button', { name: k('invite.clearAria') }))
+        expect(field()).toHaveValue('')
+    })
+
     it('shows the offer line only once the inviter is found', async () => {
         const answer = deferred<typeof FOUND>()
         mockValidateInviter.mockReturnValue(answer.promise)

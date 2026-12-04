@@ -11,7 +11,8 @@ import { useStashedInviteCode } from '@/features/setup/useStashedInviteCode'
 import { useSetupFlow } from '@/hooks/useSetupFlow'
 import { invitesApi } from '@/services/invites'
 import { toInviteCode } from '@/utils/invite-code.utils'
-import { readInviteIntent } from '@/utils/invite-stash'
+import { EInviteType } from '@/services/services.types'
+import { clearInvite, readInviteIntent, stashInvite } from '@/utils/invite-stash'
 
 /** The lookup waits this long after the last edit (dev's ValidatedInput default). */
 export const INVITE_CHECK_DEBOUNCE_MS = 750
@@ -50,7 +51,11 @@ export function useInviteStep() {
     const stashedCode = useStashedInviteCode()
     // only an explicit invite link names the inviter; a tracked creator link keeps the empty, optional step
     const invitedCode = stashedCode && readInviteIntent() === 'explicit' ? toInviteCode(stashedCode) : ''
-    const prefilledRef = useRef(false)
+    // set once a link inviter's lookup misses; the person then owns the field until a new link arrives
+    const [unlocked, setUnlocked] = useState(false)
+    const locked = !!invitedCode && !unlocked
+    const lockedRef = useRef(locked)
+    lockedRef.current = locked
 
     const check = (value: string) => {
         if (value !== valueRef.current || !shouldCheckInviter(value)) return
@@ -84,12 +89,11 @@ export function useInviteStep() {
         return () => clearTimeout(timerRef.current)
     }, [])
 
-    // the stash is read after mount, so the prefill waits for it. the link inviter replaces any typed value
-    // because attribution accepts the stashed code, not the field
+    // the stash is read after mount and can change (a second link), so the field follows it: attribution
+    // accepts the stashed code, not the field. a value equal to the stash is already shown and checked
     useEffect(() => {
-        if (!invitedCode || prefilledRef.current) return
-        prefilledRef.current = true
-        if (valueRef.current === invitedCode) return
+        if (!invitedCode || valueRef.current === invitedCode) return
+        setUnlocked(false)
         valueRef.current = invitedCode
         requestRef.current++
         setDraft(invitedCode)
@@ -97,11 +101,12 @@ export function useInviteStep() {
         checkRef.current(invitedCode)
     }, [invitedCode])
 
-    const code = toInviteCode(draft)
     // a link inviter the lookup cannot confirm unlocks the step, so the person is never stuck
-    const locked = !!invitedCode && code === invitedCode && !MISS_STATUSES.includes(status)
-    const lockedRef = useRef(locked)
-    lockedRef.current = locked
+    useEffect(() => {
+        if (locked && MISS_STATUSES.includes(status)) setUnlocked(true)
+    }, [locked, status])
+
+    const code = toInviteCode(draft)
 
     const onChange = useCallback(
         (value: string) => {
@@ -136,6 +141,8 @@ export function useInviteStep() {
     const onContinue = async () => {
         if (!canContinue) return
         track('continue', 'tap')
+        // after a failed link lookup the person chose another inviter; attribution reads only the stash
+        if (unlocked && invitedCode && code !== invitedCode) stashInvite(code, EInviteType.DIRECT)
         setInviteSelection(code)
         await handleNext()
     }
@@ -143,6 +150,8 @@ export function useInviteStep() {
     const onSkip = () => {
         if (isLoading || locked) return
         track('skip', 'tap')
+        // a link whose inviter could not be confirmed must not be accepted after Skip
+        if (unlocked && invitedCode) clearInvite()
         setInviteSelection('')
         posthog.capture(ANALYTICS_EVENTS.SIGNUP_INVITE_SKIPPED)
         void handleNext()
