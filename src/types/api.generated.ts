@@ -6898,9 +6898,9 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        inviteCode: string;
-                        /** @description ISO 3166-1 alpha-2 residence country the friend answered in sign-up. Decides referralOfferEligible; without it the request's IP country decides. */
+                        /** @description The friend's own residence answer from sign-up, ISO 3166-1 alpha-2. An unknown code is a 400. */
                         country?: string;
+                        inviteCode: string;
                     };
                 };
             };
@@ -6925,7 +6925,7 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
-                            /** @description True when the season takes sign-ups, the offer is not stopped, and the friend's country (the request's country, else the request's IP country) is in a market where the friend gets their own Reward. False when neither country is known. */
+                            /** @description True when the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
                             referralOfferEligible: boolean;
                             username: string;
                         };
@@ -15523,6 +15523,7 @@ export interface paths {
                          *         }
                          *       ],
                          *       "legacyEarnedUsd": 23.18,
+                         *       "legacyPendingUsd": 12.4,
                          *       "offerStopped": false,
                          *       "rewards": [
                          *         {
@@ -15686,6 +15687,8 @@ export interface paths {
                             }[];
                             /** @description Lifetime earnings from the old referral programme, for the grey line. 0 when none. */
                             legacyEarnedUsd: number;
+                            /** @description The old referral programme balance not claimed yet: accrued minus claimed. Not part of balance. 0 when none. */
+                            legacyPendingUsd?: number;
                             /** @description True when Peanut stopped the referral offer by hand. */
                             offerStopped: boolean;
                             /** @description Open Rewards first, then history; newest first in each. */
@@ -15705,7 +15708,7 @@ export interface paths {
                                 friendId: string | null;
                                 id: string;
                                 /** @enum {string} */
-                                reason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK";
+                                reason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK" | "LEGACY_REFERRAL" | "LEGACY_AIRDROP";
                                 /** @description The season this Reward belongs to. Null for a Reward outside the seasons. */
                                 seasonId: string | null;
                                 /** @enum {string} */
@@ -18242,11 +18245,14 @@ export interface paths {
                             /** Format: uuid */
                             attemptId?: string;
                             levelName: string;
-                            reasonCode?: "document_policy_hold" | "id_expired" | "id_verification_failed" | "identity_verification_required" | "card_id_not_accepted";
+                            reasonCode?: "document_policy_hold" | "id_expired" | "id_verification_failed" | "bridge_id_photo_replica" | "identity_verification_required" | "card_id_not_accepted";
                             /** @description The intent the server resolved for this restart. The caller must drive its SDK session from THIS value, not from what it asked for: the declared residence can overrule the request, and `levelName` alone cannot tell EU from NA or LATAM from ROW (each pair shares a level). */
                             regionIntent: string;
                             sdkConfig?: {
-                                /** @enum {boolean} */
+                                /**
+                                 * @description Deprecated: always true. Released app builds reject a session without it, so it is still sent. The user picks the ID's issuing country inside Sumsub, and documentDefinitions only pre-fills it.
+                                 * @enum {boolean}
+                                 */
                                 autoSelectDocumentDefinitions: true;
                                 documentDefinitions: {
                                     IDENTITY: {
@@ -19181,6 +19187,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * @deprecated
+         * @description Deprecated: kept for released apps. The user picks the ID's country inside Sumsub, and any country that is not restricted is accepted, so countryMismatch is always false. A refused document is judged at approval (judgeIdentityDocument).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -19200,7 +19210,7 @@ export interface paths {
                     content: {
                         /**
                          * @example {
-                         *       "countryMismatch": true,
+                         *       "countryMismatch": false,
                          *       "picked": {
                          *         "issuingCountry": "PT",
                          *         "type": "RESIDENCE_PERMIT"
@@ -19212,6 +19222,7 @@ export interface paths {
                          *     }
                          */
                         "application/json": {
+                            /** @description Deprecated: always false. A refused document is judged at approval (judgeIdentityDocument). */
                             countryMismatch: boolean;
                             picked: {
                                 issuingCountry: string;
@@ -19313,7 +19324,10 @@ export interface paths {
                             attemptId: string;
                             levelName: string;
                             sdkConfig: {
-                                /** @enum {boolean} */
+                                /**
+                                 * @description Deprecated: always true. Released app builds reject a session without it, so it is still sent. The user picks the ID's issuing country inside Sumsub, and documentDefinitions only pre-fills it.
+                                 * @enum {boolean}
+                                 */
                                 autoSelectDocumentDefinitions?: true;
                                 documentDefinitions?: {
                                     IDENTITY: {
@@ -20364,15 +20378,22 @@ export interface paths {
                          *       "features": {
                          *         "bank": true,
                          *         "card": false,
-                         *         "local": false,
+                         *         "local": true,
                          *         "qr": true
                          *       },
                          *       "flow": "verify-once",
                          *       "needs": [],
+                         *       "openFeatures": {
+                         *         "bank": true,
+                         *         "card": false,
+                         *         "local": false,
+                         *         "qr": true
+                         *       },
                          *       "policyVersion": "code-2026-10-30-a1",
                          *       "proofOfAddress": null,
                          *       "proofOfAddressIdCountries": [],
                          *       "proofOfAddressReason": null,
+                         *       "residence": "PT",
                          *       "routes": [
                          *         {
                          *           "documents": [
@@ -20428,10 +20449,17 @@ export interface paths {
                             };
                             flow: "verify-once" | null;
                             needs: ("residence" | "features")[];
+                            openFeatures: {
+                                bank: boolean;
+                                card: boolean;
+                                local: boolean;
+                                qr: boolean;
+                            };
                             policyVersion: string | null;
                             proofOfAddress: "suggested" | null;
                             proofOfAddressIdCountries: string[];
                             proofOfAddressReason: "id_abroad" | "temporary_protection" | null;
+                            residence: string | null;
                             routes: {
                                 documents: {
                                     /** @enum {string} */
@@ -23699,7 +23727,7 @@ export interface components {
         /** @enum {string} */
         RewardDisplayState: "LOCKED" | "AVAILABLE" | "EXPIRING" | "IN_REVIEW" | "SPENT" | "EXPIRED" | "FORFEITED";
         /** @enum {string} */
-        RewardReason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK";
+        RewardReason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK" | "LEGACY_REFERRAL" | "LEGACY_AIRDROP";
         /** @enum {string} */
         SendLinkStatus: "creating" | "completed" | "CLAIMING" | "CLAIMED" | "CANCELLED" | "FAILED";
         /** @enum {string} */

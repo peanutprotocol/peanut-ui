@@ -158,6 +158,8 @@ export const RewardReason = {
     BUG_BOUNTY: 'BUG_BOUNTY',
     APOLOGY: 'APOLOGY',
     WIN_BACK: 'WIN_BACK',
+    LEGACY_REFERRAL: 'LEGACY_REFERRAL',
+    LEGACY_AIRDROP: 'LEGACY_AIRDROP',
 } as const
 export type RewardReason = (typeof RewardReason)[keyof typeof RewardReason]
 
