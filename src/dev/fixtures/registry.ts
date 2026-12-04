@@ -42,6 +42,7 @@ import {
 import {
     REWARDS_EXAMPLE,
     REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
     REWARDS_ONE_IN_REVIEW,
 } from '@/features/rewards/v3/__fixtures__/rewards'
@@ -3986,6 +3987,23 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Referral v3 Rewards with one friend whose first $20 is under review and nothing spendable yet.',
         responses: { 'GET /rewards': REWARDS_ONE_IN_REVIEW },
         completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-legacy': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 Rewards after the v2 cutover: the old invite balance and the airdrop sit inside Available with their expiry, next to one v3 invite Reward.',
+        responses: { 'GET /rewards': REWARDS_LEGACY },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-legacy-history-sheet',
+                name: 'Rewards: migrated v2 Rewards in the history',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-history'],
+                expectSelector: '[data-testid="rewards-history-sheet"]',
+            },
+        ],
     },
     // the rewards-v3- prefix turns REFERRAL_V3_REWARDS_SCREEN on for this capture only
     'rewards-v3-invite-prompt': {

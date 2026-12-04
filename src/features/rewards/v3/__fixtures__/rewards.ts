@@ -176,3 +176,49 @@ export const REWARDS_FIRST_FRIEND_REWARD: RewardsResponse = {
     legacyEarnedUsd: 0,
     offerStopped: false,
 }
+
+// assumed cutover 1 dec 2026; migrated v2 lots expire 3 months later (api config default, kush 4 dec item 2)
+const LEGACY_EXPIRES_AT = '2027-03-01T12:00:00.000Z'
+const legacyLot = (
+    n: number,
+    reason: RewardsResponse['rewards'][number]['reason'],
+    amountUsd: number
+): RewardsResponse['rewards'][number] => ({
+    id: `00000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}`,
+    state: 'AVAILABLE',
+    amountUsd,
+    reason,
+    friendId: null,
+    seasonId: null,
+    earnedAt: '2026-12-01T12:00:00.000Z',
+    unlocksAt: '2026-12-01T12:00:00.000Z',
+    expiresAt: LEGACY_EXPIRES_AT,
+    closedAt: null,
+})
+
+/**
+ * a v2 user after the cutover: the old invite balance and the june airdrop are AVAILABLE Rewards inside the
+ * balance, expiring first; one v3 invite Reward next to them. the migrated user has no v2 pending left
+ */
+export const REWARDS_LEGACY: RewardsResponse = {
+    balance: {
+        availableUsd: 32.4,
+        lockedUsd: 0,
+        inReviewUsd: 0,
+        nextExpiry: { amountUsd: 12.4, expiresAt: LEGACY_EXPIRES_AT },
+    },
+    rewards: [
+        reward(10, 'AVAILABLE', 20, SAM, {
+            earnedAt: '2026-12-08T12:00:00.000Z',
+            unlocksAt: '2026-12-09T12:00:00.000Z',
+            expiresAt: '2027-03-09T12:00:00.000Z',
+            closedAt: null,
+        }),
+        legacyLot(1, 'LEGACY_REFERRAL', 8.4),
+        legacyLot(2, 'LEGACY_AIRDROP', 4),
+    ],
+    friends: [{ ...REWARDS_EXAMPLE.friends[0], earnedUsd: 20 }],
+    season: REWARDS_EXAMPLE.season,
+    legacyEarnedUsd: 23.18,
+    offerStopped: false,
+}
