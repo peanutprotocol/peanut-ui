@@ -7,7 +7,12 @@ import type { RewardsResponse } from '@/services/rewards'
 import en from '@/i18n/app/messages/en.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
 import { renderWithIntl } from '@/test-utils/intl'
-import { REWARDS_EXAMPLE, REWARDS_NEW_INVITER, REWARDS_ONE_IN_REVIEW } from '@/features/rewards/v3/__fixtures__/rewards'
+import {
+    REWARDS_EXAMPLE,
+    REWARDS_LEGACY,
+    REWARDS_NEW_INVITER,
+    REWARDS_ONE_IN_REVIEW,
+} from '@/features/rewards/v3/__fixtures__/rewards'
 
 const mockGetRewards = jest.fn<Promise<RewardsResponse>, []>()
 const mockApiFetch = jest.fn()
@@ -240,6 +245,7 @@ describe('rewards-v3 fixture views', () => {
             'rewards-v3-friend-sheet',
             'rewards-v3-friend-under-review',
             'rewards-v3-history-sheet',
+            'rewards-v3-legacy-history-sheet',
         ])
     })
 
@@ -318,6 +324,43 @@ describe('rewards-v3-in-review', () => {
         expect(within(balance).getByText('$0')).toBeInTheDocument()
         expect(within(balance).getByText('$20 under review.')).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-mia')).getByText('Under review')).toBeInTheDocument()
+    })
+})
+
+// kush, 4 dec: migrated v2 balances are AVAILABLE Rewards inside the balance with their expiry, never a separate amount
+describe('rewards-v3-legacy', () => {
+    it('counts both migrated lots inside Available and names their expiry first', async () => {
+        renderRoute(REWARDS_LEGACY)
+        const balance = await screen.findByTestId('rewards-balance')
+        expect(within(balance).getByText('$32.40')).toBeInTheDocument()
+        expect(within(balance).getByText('$12.40 expires on Mar 1.')).toBeInTheDocument()
+    })
+
+    it('lists the migrated lots in the history like any other available Reward, with their expiry', async () => {
+        renderRoute(REWARDS_LEGACY)
+        fireEvent.click(await screen.findByTestId('rewards-history'))
+        const sheet = await screen.findByTestId('rewards-history-sheet')
+        expect(within(sheet).getByText('Invite: sam')).toBeInTheDocument()
+        expect(within(sheet).getByText('Available until Mar 9')).toBeInTheDocument()
+        expect(within(sheet).getByText('Invite')).toBeInTheDocument()
+        expect(within(sheet).getByText('From Peanut')).toBeInTheDocument()
+        expect(within(sheet).getAllByText('Available until Mar 1')).toHaveLength(2)
+        expect(within(sheet).getByText('$8.40')).toBeInTheDocument()
+        expect(within(sheet).getByText('$4')).toBeInTheDocument()
+    })
+
+    it('shows no separate pending amount, even when the api still sends one', async () => {
+        renderRoute({ ...REWARDS_LEGACY, legacyPendingUsd: 7.77 })
+        await screen.findByTestId('rewards-balance')
+        expect(document.body.textContent).not.toMatch(/7\.77|pending/i)
+    })
+
+    it('on iOS hides every amount and the history', async () => {
+        mockIOS = true
+        renderRoute(REWARDS_LEGACY)
+        await screen.findByTestId('rewards-balance')
+        expect(document.body.textContent).not.toMatch(/\$/)
+        expect(screen.queryByTestId('rewards-history')).not.toBeInTheDocument()
     })
 })
 
