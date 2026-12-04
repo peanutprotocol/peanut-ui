@@ -17,6 +17,7 @@ import EarlyUserDrawer from '..'
 let mockUser: any
 let mockModals: any
 let mockJourney: ReturnType<typeof state>
+let mockIsIOSNative = false
 const mockFetchUser = jest.fn()
 const mockGenerateInviteCodeLink = jest.fn((_username: string, _source?: string, _origin?: string) => ({
     inviteLink: 'https://peanut.me/invite?code=TEST',
@@ -34,15 +35,23 @@ jest.mock('@/utils/general.utils', () => ({
     generateInviteCodeLink: (username: string, source?: string, origin?: string) =>
         mockGenerateInviteCodeLink(username, source, origin),
 }))
+jest.mock('@/utils/native-platform', () => {
+    const actual = jest.requireActual('@/utils/native-platform')
+    return { ...actual, useNativePlatform: () => ({ ...actual.useNativePlatform(), isIOSNative: mockIsIOSNative }) }
+})
 jest.mock('@/hooks/useAppOrigin', () => ({ useAppOrigin: () => 'https://peanut.me' }))
 jest.mock('next/navigation', () => ({ usePathname: () => '/home' }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() }, capture: jest.fn() }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn(), captureMessage: jest.fn() }))
 jest.mock('@/components/0_Bruddle/IconBubble', () => ({ IconBubble: () => null }))
 jest.mock('@/components/Global/Icons/Icon', () => ({ Icon: () => null }))
+const mockShareButton = jest.fn()
 jest.mock('@/components/Global/ShareButton', () => ({
     __esModule: true,
-    default: ({ children }: any) => <button>{children}</button>,
+    default: (props: any) => {
+        mockShareButton(props)
+        return <button>{props.children}</button>
+    },
 }))
 jest.mock('@/components/Global/DocsLink', () => ({
     __esModule: true,
@@ -111,6 +120,7 @@ beforeAll(() => {
 })
 beforeEach(() => {
     jest.clearAllMocks()
+    mockIsIOSNative = false
     window.localStorage.clear()
     resetAttentionSessionForTests()
     mockUser = { user: { userId: 'alice', username: 'alice' }, showEarlyUserModal: true }
@@ -227,4 +237,57 @@ it.each(APP_LOCALES)('renders the translated body in %s through the real locale 
     expect(messages.global.earlyUserModal.description).not.toContain('referral rewards.')
     if (locale !== 'en')
         expect(messages.global.earlyUserModal.description).not.toBe(en.global.earlyUserModal.description)
+})
+
+describe('offer share text (TASK-25478)', () => {
+    const renderDrawer = () =>
+        render(
+            <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+                <EarlyUserDrawer
+                    askId="early-user"
+                    presentation="drawer"
+                    onActed={jest.fn()}
+                    onDismissed={jest.fn()}
+                    onSnoozed={jest.fn()}
+                />
+            </NextIntlClientProvider>
+        )
+    const sharedText = () => mockShareButton.mock.calls.at(-1)?.[0].text
+
+    beforeEach(() => {
+        jest.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), doNotFake: ['nextTick', 'queueMicrotask'] })
+    })
+    afterEach(() => jest.useRealTimers())
+
+    it('names the offer when the sharer lives in a paid market', () => {
+        mockUser.residence = { verified: null, declared: { country: 'AR' } }
+        renderDrawer()
+        expect(sharedText()).toBe(
+            'Join me on Peanut. Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.'
+        )
+    })
+
+    it('shares the plain link outside the paid markets', () => {
+        mockUser.residence = { verified: null, declared: { country: 'US' } }
+        renderDrawer()
+        expect(sharedText()).toBeUndefined()
+    })
+})
+
+it('renders the ios twin on ios, which ties no reward to invites', () => {
+    mockIsIOSNative = true
+    render(
+        <NextIntlClientProvider locale="en" messages={en}>
+            <EarlyUserDrawer
+                askId="early-user"
+                presentation="drawer"
+                onActed={jest.fn()}
+                onDismissed={jest.fn()}
+                onSnoozed={jest.fn()}
+            />
+        </NextIntlClientProvider>
+    )
+    expect(screen.getByText(en.global.iosCopy.earlyUserModal.title)).toBeInTheDocument()
+    expect(screen.getByText(en.global.iosCopy.earlyUserModal.description)).toBeInTheDocument()
+    expect(screen.queryByText(en.global.earlyUserModal.description)).not.toBeInTheDocument()
 })

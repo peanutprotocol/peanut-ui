@@ -10,6 +10,9 @@ import { useAuth } from '@/context/authContext'
 import { generateInviteCodeLink } from '@/utils/general.utils'
 import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
+import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useLocale } from 'next-intl'
 import { hasReferralNudge } from './transaction-predicates'
 import { type ReceiptMoreAction } from './ReceiptMoreActionsDrawer'
 import { type TransactionDetails } from './transactionTransformer'
@@ -45,6 +48,8 @@ export function useReceiptReferralAction(
 ): ReceiptMoreAction | null {
     const origin = useAppOrigin()
     const t = useAppTranslations('transaction')
+    const tOffer = useReferralOfferTranslations('global')
+    const locale = useLocale()
     const { user } = useAuth()
     const { isActivated } = useActivationStatus()
 
@@ -59,8 +64,11 @@ export function useReceiptReferralAction(
         ? generateInviteCodeLink(inviteUsername, REFERRAL_SOURCES.TRANSACTION_RECEIPT, origin).inviteLink
         : ''
 
+    const offer = sharerSeesReferralOffer(user?.residence) ? referralOfferValues(locale) : null
+
     const share = useShareAction({
         url: inviteLink,
+        text: offer ? tOffer('inviteFriendsModal.shareTextOffer', offer) : undefined,
         onSuccess: (channel) => {
             captureShareEvent(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, { ...referralNudgeProps(), channel })
             captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { ...referralNudgeProps(), channel })

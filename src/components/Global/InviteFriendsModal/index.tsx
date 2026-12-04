@@ -8,6 +8,10 @@ import { ANALYTICS_EVENTS, MODAL_TYPES, REFERRAL_SOURCES, SHARE_CHANNELS } from 
 import posthog from 'posthog-js'
 import { captureShareEvent } from '@/utils/share-events.utils'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
+import { useAuth } from '@/context/authContext'
+import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useLocale } from 'next-intl'
 import { useEffect, useRef } from 'react'
 import QRCode from 'react-qr-code'
 
@@ -28,7 +32,11 @@ interface InviteFriendsModalProps {
 export default function InviteFriendsModal({ visible, onClose, username, source }: InviteFriendsModalProps) {
     const origin = useAppOrigin()
     const t = useAppTranslations('global')
+    const tOffer = useReferralOfferTranslations('global')
+    const locale = useLocale()
+    const { user } = useAuth()
     const { inviteLink } = generateInviteCodeLink(username, REFERRAL_SOURCES.INVITE_MODAL, origin)
+    const offer = sharerSeesReferralOffer(user?.residence) ? referralOfferValues(locale) : null
 
     const hasTrackedShow = useRef(false)
 
@@ -55,7 +63,9 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
             visible={visible}
             onClose={handleClose}
             title={t('inviteFriendsModal.title')}
-            description={t('inviteFriendsModal.description')}
+            description={
+                offer ? tOffer('inviteFriendsModal.descriptionOffer', offer) : t('inviteFriendsModal.description')
+            }
             tone="peanut"
             icon="user-plus"
             content={
@@ -77,6 +87,7 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
                     <ShareButton
                         url={inviteLink}
                         title={t('inviteFriendsModal.shareSheetTitle')}
+                        text={offer ? tOffer('inviteFriendsModal.shareTextOffer', offer) : undefined}
                         onSuccess={(channel) => {
                             const properties = {
                                 source: source ?? REFERRAL_SOURCES.INVITE_MODAL,

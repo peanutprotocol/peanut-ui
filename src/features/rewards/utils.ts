@@ -13,10 +13,15 @@ export const getTierBadge = (tier: number) => {
  * tier progress bar fill percent. tiers >= 2 are maxed; below that the ratio
  * to the next threshold is eased with pow 0.6 so early points feel visible.
  */
-export const getTierProgressPercent = (currentTier: number, totalPoints: number, nextTierThreshold: number): number =>
+export const getTierProgressPercent = (
+    currentTier: number,
+    totalPoints: number,
+    nextTierThreshold: number | null
+): number =>
     currentTier >= 2
         ? 100
-        : Math.pow(Math.min(1, nextTierThreshold > 0 ? totalPoints / nextTierThreshold : 0), 0.6) * 100
+        : Math.pow(Math.min(1, nextTierThreshold && nextTierThreshold > 0 ? totalPoints / nextTierThreshold : 0), 0.6) *
+          100
 
 /**
  * The name to show for an invitee. The API already applies their showFullName

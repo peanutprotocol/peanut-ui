@@ -30,7 +30,8 @@ export function HomeTopNav({ showRewards }: HomeTopNavProps) {
             </Button>
             {showRewards && (
                 <Link
-                    href="/rewards"
+                    // the chip says points, and points live on badges & points
+                    href="/badges"
                     onClick={() => triggerHaptic()}
                     // 20px visual — extend the pressable area to 44px (touch-target law)
                     className="relative flex items-center gap-1 after:absolute after:-inset-3"

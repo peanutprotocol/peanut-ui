@@ -62,7 +62,7 @@ describe('useAppTranslations', () => {
         it('never reaches for an ios override even where one exists', () => {
             expect(t('qrPay')('success.earnedRewardTitle')).toBe('You earned a reward!')
             expect(t('transaction')('type.reward')).toBe('Reward')
-            expect(t('profile')('menu.points')).toBe('Points')
+            expect(t('profile')('menu.rewards')).toBe('Rewards')
         })
     })
 
@@ -75,10 +75,10 @@ describe('useAppTranslations', () => {
             expect(t('transaction')('type.reward')).toBe('Receive')
         })
 
-        it('names the entry Points, the same as every other platform', () => {
+        it('names the entries the same as every other platform', () => {
             expect(t('home')('rewards')).toBe('Points')
             expect(t('rewards')('title')).toBe('Points')
-            expect(t('profile')('menu.points')).toBe('Points')
+            expect(t('profile')('menu.rewards')).toBe('Rewards')
         })
 
         it('attributes earnings to the payment, not the signup', () => {
@@ -104,9 +104,7 @@ describe('useAppTranslations', () => {
             expect(t('rewards', 'pt-BR')('howItWorks.title')).toBe('Como funciona')
             // es-AR overrides only what voseo changes; `howItWorks.title` comes from es-419
             expect(t('rewards', 'es-AR')('howItWorks.title')).toBe('Cómo funciona')
-            expect(t('rewards', 'es-AR')('earnWhenFriendsUse')).toBe(
-                '¡Ganás puntos cada vez que tus amigos pagan con Peanut!'
-            )
+            expect(t('rewards', 'es-AR')('earnWhenFriendsUse')).toBe('Sumás puntos por hacer cosas copadas en Peanut.')
         })
 
         it('never says cashback in any locale', () => {
@@ -124,7 +122,7 @@ describe('useAppTranslations', () => {
 })
 
 describe('iosCopy catalog invariants', () => {
-    const OVERRIDDEN = ['rewards', 'home.perk', 'home.carousel', 'qrPay', 'transaction', 'global']
+    const OVERRIDDEN = ['rewards', 'home.perk', 'home.carousel', 'qrPay', 'transaction', 'global', 'badges']
 
     const at = (root: unknown, path: string): unknown =>
         path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown>)?.[key], root)
