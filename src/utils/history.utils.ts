@@ -654,8 +654,8 @@ export async function completeHistoryEntry(entry: HistoryEntry): Promise<History
 
                 if (!hasCurrencyAmount || !isFinite(currNum) || approximatelyEqual) {
                     if (isFinalState(entry)) {
-                        // The API's withdrawal rate, the one every withdrawal screen shows: it
-                        // carries Peanut's FX margin whenever the margin is on (TASK-25700).
+                        // The API's withdrawal rate, the one every withdrawal screen shows, so a
+                        // Bridge row carries Peanut's FX margin whenever it is on (TASK-25700).
                         try {
                             const rate = await getCachedDisplayRate('USD', entry.currency.code)
                             const converted = Number.isFinite(usdNum) ? usdNum * rate : usdNum
