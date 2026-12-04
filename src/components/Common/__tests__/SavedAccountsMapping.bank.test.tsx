@@ -1,6 +1,6 @@
 /**
  * A PIX key saved to favorites after a payment keeps the bank the PIX directory
- * named, and its row shows it under the key (TASK-23738). Other saved accounts
+ * named, and its row shows it beside the key (TASK-23738, TASK-24118). Other saved accounts
  * keep their rows as they were.
  */
 import { render, screen } from '@testing-library/react'
@@ -28,10 +28,13 @@ const renderRows = (accounts: Account[]) =>
     render(<SavedAccountsMapping accounts={accounts} onItemClick={() => {}} />, { wrapper: IntlWrapper })
 
 describe('SavedAccountsMapping — the bank of a saved PIX key', () => {
-    it('shows the bank on its own line under the key', () => {
+    it('shows the bank beside the key, on the one body line every saved row has', () => {
         renderRows([pixKey()])
-        expect(screen.getByText('maria@silva.com.br')).toBeInTheDocument()
-        expect(screen.getByText('NU PAGAMENTOS S.A.')).toBeInTheDocument()
+        const key = screen.getByText('maria@silva.com.br')
+        const bank = screen.getByText('NU PAGAMENTOS S.A.')
+        // same line container, so the row is no taller than its siblings (TASK-24118)
+        expect(bank.parentElement).toBe(key.parentElement)
+        expect(bank).toHaveClass('truncate')
     })
 
     it('shows the key alone when no bank was kept', () => {
