@@ -80,14 +80,16 @@ jest.mock('@/utils/bridge.utils', () => ({
 }))
 
 // bank amount typed in its currency (TASK-23054): the quote the review shows and
-// funds. Its rate (local currency per 1 USD) also converts the rail minimum.
-let mockQuote: { rate: string; sourceAmount?: string } | null = null
+// funds. Its rate (local currency per 1 USD) also converts the rail minimum. For
+// USD typed, its destinationAmount is the payout the review shows (TASK-25700).
+let mockQuote: { rate: string; sourceAmount?: string; destinationAmount?: string } | null = null
 // the last refresh failed: the quote stays, but is no longer current
 let mockQuoteError = false
 const mockQuoteRefetch = jest.fn()
-const mockQuoteCalls: Array<{ currency: string | null; destinationAmount?: string; enabled?: boolean }> = []
+type QuoteArgs = { currency: string | null; destinationAmount?: string; sourceAmount?: string; enabled?: boolean }
+const mockQuoteCalls: QuoteArgs[] = []
 jest.mock('@/hooks/useBridgeOfframpQuote', () => ({
-    useBridgeOfframpQuote: (args: { currency: string | null; destinationAmount?: string; enabled?: boolean }) => {
+    useBridgeOfframpQuote: (args: QuoteArgs) => {
         mockQuoteCalls.push(args)
         return {
             quote: args.currency ? mockQuote : null,
@@ -878,26 +880,66 @@ describe('useBridgeOfframpFlow — bank amount typed in its currency (TASK-23054
         expect(view.result.current.executedPayout).toMatchObject({ amount: '2000', enteredInBankCurrency: true })
     })
 
-    it('typed in USD to a EUR account: USDC exact, the bank amount an estimate at the quote rate', async () => {
+    it('typed in USD to a EUR account: USDC exact, the bank amount the API payout for it', async () => {
         armHappyOfframp()
-        mockQuote = { rate: '0.9' }
+        // 50 × 0.91234 = 45.617: the API floors to 45.61, where a client toFixed showed 45.62
+        mockQuote = { rate: '0.91234', sourceAmount: '50', destinationAmount: '45.61' }
         const view = renderFlow({ amount: '50', step: 'review' })
 
-        // the rate is quoted for the account's currency even with no bank amount typed
-        expect(mockQuoteCalls.at(-1)).toMatchObject({ currency: 'eur', destinationAmount: undefined })
+        // the payout is quoted for exactly the USDC typed, never multiplied here
+        expect(mockQuoteCalls.at(-1)).toMatchObject({
+            currency: 'eur',
+            destinationAmount: undefined,
+            sourceAmount: '50',
+        })
         expect(view.result.current.amountToWithdraw).toBe('50')
         expect(view.result.current.payout).toMatchObject({
             currency: 'eur',
-            rate: '0.9',
-            amount: '45.00',
+            rate: '0.91234',
+            amount: '45.61',
             enteredInBankCurrency: false,
         })
+        expect(view.result.current.isSubmitReady).toBe(true)
         await act(async () => {
             view.result.current.handleCreateAndInitiateOfframp()
         })
         expect(mockCreateOfframp).toHaveBeenCalledWith(
             expect.objectContaining({ amount: '50', destination: expect.objectContaining({ currency: 'eur' }) })
         )
+    })
+
+    it('typed in USD: a failed payout quote is never confirmed, and the review offers a retry', async () => {
+        armHappyOfframp()
+        mockQuote = { rate: '0.8955', sourceAmount: '50', destinationAmount: '44.77' }
+        mockQuoteError = true
+        const view = renderFlow({ amount: '50', step: 'review' })
+
+        expect(view.result.current.isSubmitReady).toBe(false)
+        // the terms step calls the handler directly, past the disabled button
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+        expect(mockCreateOfframp).not.toHaveBeenCalled()
+        act(() => view.result.current.retryQuote?.())
+        expect(mockQuoteRefetch).toHaveBeenCalled()
+    })
+
+    it('typed in USD: no payout shows until the quote for that amount arrives', () => {
+        mockQuote = null
+        const view = renderFlow({ amount: '50', step: 'review' })
+
+        expect(view.result.current.payout?.amount).toBeUndefined()
+        expect(view.result.current.isSubmitReady).toBe(false)
+    })
+
+    // The quote and the margin take cents; the API pays such an amount without
+    // a fixed payout, so the review shows no bank amount instead of guessing one.
+    it('typed in USD past the cent: quoted for the rate alone, with no bank amount', () => {
+        mockQuote = { rate: '0.8955' }
+        const view = renderFlow({ amount: '50.123456', step: 'review' })
+
+        expect(mockQuoteCalls.at(-1)).toMatchObject({ currency: 'eur', sourceAmount: undefined })
+        expect(view.result.current.payout).toMatchObject({ rate: '0.8955', amount: undefined })
     })
 
     it('a US account ignores a bank amount: USD pays 1:1 and needs ?amount=', () => {
@@ -917,6 +959,7 @@ describe('useBridgeOfframpFlow — bank amount typed in its currency (TASK-23054
 
         expect(view.result.current.bankAmount?.quote).toEqual(mockQuote)
         expect(view.result.current.bankAmount?.quoteFailed).toBe(true)
+        expect(view.result.current.retryQuote).toBeDefined()
         expect(view.result.current.isSubmitReady).toBe(false)
         // the terms step calls the handler directly, past the disabled button
         await act(async () => {

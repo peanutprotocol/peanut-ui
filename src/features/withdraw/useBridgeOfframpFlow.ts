@@ -267,17 +267,26 @@ export function useBridgeOfframpFlow() {
     // than under-enforcing.
     const payoutMinimum = bankPayoutMinimum(accountCurrency)
     const minNeedsRate = !bankCurrency && payoutMinimum > 1
+    // USD typed for an account paid in EUR, GBP, MXN or COP: the quote gives
+    // the bank payout for exactly that USDC, so the review shows the API's
+    // figure and never multiplies a rate itself (TASK-25700). The quote takes
+    // cents; a longer amount gets no fixed payout and is quoted for the rate.
+    const usdAmountToQuote =
+        !bankCurrency && accountCurrency ? (normalizeBankAmount(urlAmount) ?? undefined) : undefined
     // One rate for the amount, the minimum and the bank amount the review
-    // shows: the quote. Without a typed bank amount it is fetched for the rate
+    // shows: the quote. Without an amount to price it is fetched for the rate
     // alone, for every account paid in EUR, GBP, MXN or COP.
     const bankQuote = useBridgeOfframpQuote({
         currency: bankCurrency ?? accountCurrency,
         destinationAmount: bankCurrency ? destinationAmount : undefined,
+        sourceAmount: usdAmountToQuote,
         enabled: step === 'review' && !isLoading && !pendingSend.isPending,
     })
     const amountToWithdraw = bankCurrency ? (bankQuote.quote?.sourceAmount ?? '') : urlAmount
     // a quote whose refresh failed stays on screen but is not confirmed
     const isQuoteCurrent = !!bankQuote.quote && !bankQuote.isError
+    // the quote prices the payout on both paths, so only a current one is confirmed
+    const isPayoutQuoted = !!bankCurrency || !!usdAmountToQuote
     const quoteRate = parseFloat(bankQuote.quote?.rate ?? '0')
     const isMinReady = !minNeedsRate || (isQuoteCurrent && quoteRate > 0)
     // What the bank receives, in its currency; undefined when only the $1 floor applies.
@@ -294,14 +303,10 @@ export function useBridgeOfframpFlow() {
         const { currency, bankConvertsTo } = getBankPayout(bankAccount)
         // a USD payout converts nothing, so it has no rate and no bank amount
         const rate = accountCurrency ? bankQuote.quote?.rate : undefined
-        const usdAmount = Number(urlAmount)
-        const amount = bankCurrency
-            ? destinationAmount
-            : rate && usdAmount > 0
-              ? (usdAmount * Number(rate)).toFixed(2)
-              : undefined
+        // the bank amount typed, or the API's payout for the USDC typed
+        const amount = bankCurrency ? destinationAmount : rate ? bankQuote.quote?.destinationAmount : undefined
         return { currency, bankConvertsTo, rate, amount, enteredInBankCurrency: !!bankCurrency }
-    }, [bankAccount, accountCurrency, bankCurrency, destinationAmount, urlAmount, bankQuote.quote])
+    }, [bankAccount, accountCurrency, bankCurrency, destinationAmount, bankQuote.quote])
     const gate = useMemo(() => gateFor('withdraw', { channel: 'bank', country: bankCountry }), [gateFor, bankCountry])
     // bridge re-verification ("we're reviewing your details") modal for the
     // waiting-on-provider gate — keeps the status poll alive + auto-dismisses.
@@ -460,7 +465,7 @@ export function useBridgeOfframpFlow() {
         if (!isMinReady) return
         // The ToS step calls this directly, past the disabled button: a quote
         // whose refresh failed is never confirmed.
-        if (bankCurrency && !isQuoteCurrent) return
+        if (isPayoutQuoted && !isQuoteCurrent) return
 
         // the submit is disabled while the reference breaks the rail's limits
         if (referenceProblem) return
@@ -704,7 +709,7 @@ export function useBridgeOfframpFlow() {
         isSubmitReady:
             balance !== undefined &&
             isMinReady &&
-            (!bankCurrency || isQuoteCurrent) &&
+            (!isPayoutQuoted || isQuoteCurrent) &&
             isSpeedReady &&
             !pendingSend.isPending,
         // the amount the completed offramp moved — success screens render this,
@@ -721,6 +726,8 @@ export function useBridgeOfframpFlow() {
         },
         payout,
         isRateLoading: !!accountCurrency && !bankQuote.quote && bankQuote.isFetching,
+        // a payout quote that failed: the review offers a retry, and the confirm waits for a current one
+        retryQuote: isPayoutQuoted && bankQuote.isError ? () => void bankQuote.refetch() : undefined,
         // bank amount typed in its currency (TASK-23054): null on the USD path
         bankAmount: bankCurrency
             ? {
