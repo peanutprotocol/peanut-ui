@@ -4,6 +4,7 @@ import { useAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
 import { corridorTopUpHref } from '@/features/add-money/countryRoutes'
 import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
+import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { DEPOSIT_RAILS } from '../rails'
 import { rewriteMethodPath } from '@/utils/native-routes'
@@ -70,6 +71,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
     } = useDepositAccounts({ onVerificationRequired: verifyCorridor })
     const { user } = useAuth()
     const { capabilities } = useCapabilities()
+    const { disabledMantecaCurrencies } = useKillSwitches()
     const router = useRouter()
     const [returnToParam] = useQueryState('returnTo', parseAsString)
     const returnTo = readReturnTo(new URLSearchParams(returnToParam ? { returnTo: returnToParam } : {}), '/add-money')
@@ -134,6 +136,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
                         routes: capabilities.routes,
                         residenceIso2s,
                         excludeCurrency: DEPOSIT_RAILS[corridor].currency,
+                        disabledMantecaCurrencies,
                     })
                     return { kind: route.kind, onOpen: () => router.push(route.href) }
                 }}

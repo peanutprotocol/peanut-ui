@@ -13,6 +13,7 @@ import { trackAddMoney } from '@/features/add-money/analytics'
 import { corridorTopUpHref } from '@/features/add-money/countryRoutes'
 import { useArsLeadsAddMoney } from '@/features/add-money/useAddMoneyReadiness'
 import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
+import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { useBankRows } from '@/hooks/useBankRows'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import type { GateState } from '@/utils/capability-gate'
@@ -99,6 +100,7 @@ export function DepositAccountsListScreen({
     const router = useRouter()
     const { rows: bankRows } = useBankRows()
     const { capabilities } = useCapabilities()
+    const { disabledMantecaCurrencies } = useKillSwitches()
     const residenceIso2s = useResidenceIso2s()
     // ARS already leads the Add list for this user, so Add money's other ways do not offer the peso
     // top-up again (the owner, 25 Nov). Argentina stays among all countries, where a search finds it.
@@ -230,6 +232,7 @@ export function DepositAccountsListScreen({
               routes: capabilities.routes,
               residenceIso2s,
               excludeCurrency: closedRowCurrency(pausedCountry),
+              disabledMantecaCurrencies,
           })
         : undefined
 

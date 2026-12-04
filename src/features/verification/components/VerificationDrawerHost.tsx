@@ -5,6 +5,7 @@ import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
+import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { closedRowCurrency, type ClosedRow } from '@/features/deposit-accounts/hubRows'
 import { isPausedCorridor, pauseReasonOf } from '@/features/deposit-accounts/pausedCorridor'
@@ -88,6 +89,7 @@ function VerificationDrawers() {
     const router = useRouter()
     const { openSupportWithMessage } = useModalsContext()
     const { capabilities } = useCapabilities()
+    const { disabledMantecaCurrencies } = useKillSwitches()
     const { identity, isTerminalFailure } = useIdentityVerification()
     const refusal = useIdentityRefusal()
     const { identityVerified: isVerified } = useVerification()
@@ -229,6 +231,7 @@ function VerificationDrawers() {
                         routes: capabilities.routes,
                         residenceIso2s,
                         excludeCurrency: subject,
+                        disabledMantecaCurrencies,
                     })
                     return (
                         <ClosedRowDrawer
@@ -265,6 +268,7 @@ function VerificationDrawers() {
                     routes: capabilities.routes,
                     residenceIso2s,
                     excludeCurrency: subject,
+                    disabledMantecaCurrencies,
                 })
                 return (
                     <AccountDrawer
@@ -297,6 +301,7 @@ function VerificationDrawers() {
                     report,
                     routes: capabilities.routes,
                     residenceIso2s,
+                    disabledMantecaCurrencies,
                 })
                 const pixRoute = capabilities.routes?.find(
                     (route) => route.operation === 'withdraw' && route.method === 'PIX_BR'
@@ -363,6 +368,7 @@ function VerificationDrawers() {
               routes: capabilities.routes,
               residenceIso2s,
               excludeCurrency: closedRowCurrency(closedRow),
+              disabledMantecaCurrencies,
           })
         : undefined
 

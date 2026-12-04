@@ -3,6 +3,7 @@
 import { useMemo } from 'react'
 import { useOptionalAuth } from '@/context/authContext'
 import { gatingResidenceIso2s } from '@/features/deposit-accounts/residenceGate'
+import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { readInformationRequests, withInformationRequests } from '@/services/information-requests'
 import { readDeclaredResidence } from '@/utils/declared-residence.storage'
 import { useHydrationSnapshot } from '@/utils/native-platform'
@@ -17,6 +18,7 @@ export function useWorkingAddMoneyRoute(options?: {
     returnTo?: string
 }): WorkingAddMoneyRoute {
     const user = useOptionalAuth()?.user
+    const { disabledMantecaCurrencies } = useKillSwitches()
     const userId = user?.user?.userId
     const residence = user?.residence
     const rawCapabilities = user?.capabilities
@@ -46,8 +48,16 @@ export function useWorkingAddMoneyRoute(options?: {
                 routes: rawCapabilities?.routes,
                 residenceIso2s,
                 excludeCurrency: options?.excludeCurrency,
+                disabledMantecaCurrencies,
                 returnTo: options?.returnTo,
             }),
-        [report, rawCapabilities?.routes, residenceIso2s, options?.excludeCurrency, options?.returnTo]
+        [
+            report,
+            rawCapabilities?.routes,
+            residenceIso2s,
+            options?.excludeCurrency,
+            disabledMantecaCurrencies,
+            options?.returnTo,
+        ]
     )
 }

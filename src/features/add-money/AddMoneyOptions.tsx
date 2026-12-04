@@ -32,6 +32,7 @@ import {
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import { isBlockedOrReviewWord } from './addMoneyMethods'
 import { workingAddMoneyRoute } from './workingRoute'
+import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useReturnTo } from '@/hooks/useSafeBack'
@@ -67,6 +68,7 @@ export function AddMoneyOptions() {
     const deposit = useDepositAccounts({ enabled: method === 'account' })
     const { isTerminalFailure } = useIdentityVerification()
     const { capabilities } = useCapabilities()
+    const { disabledMantecaCurrencies } = useKillSwitches()
     const { residenceIso2s, standingEnabled } = readiness
     const viewed = useRef(false)
     const [accountClosed, setAccountClosed] = useState<ClosedRow | null>(null)
@@ -123,6 +125,7 @@ export function AddMoneyOptions() {
               routes: capabilities.routes,
               residenceIso2s,
               excludeCurrency: closedRowCurrency(accountClosed),
+              disabledMantecaCurrencies,
           })
         : undefined
     const closedWorkingRoute = closedRoute

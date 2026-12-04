@@ -91,4 +91,42 @@ describe('workingAddMoneyRoute', () => {
             })
         ).toEqual({ kind: 'crypto', href: '/add-money/crypto?returnTo=%2Fhome' })
     })
+
+    it('skips ARS during a Manteca outage and picks Pix (if ready) or crypto instead', () => {
+        expect(
+            workingAddMoneyRoute({
+                report: reportWithLocal({ ARS: ON }),
+                residenceIso2s: ['AR'],
+                disabledMantecaCurrencies: ['ARS'],
+            })
+        ).toEqual({ kind: 'crypto', href: CRYPTO_ADD_MONEY_PATH })
+
+        expect(
+            workingAddMoneyRoute({
+                report: reportWithLocal({ ARS: ON }),
+                routes: [pixDepositRoute('ready')],
+                residenceIso2s: ['AR', 'BR'],
+                disabledMantecaCurrencies: ['ARS'],
+            })
+        ).toEqual({ kind: 'pix', href: '/add-money/pix' })
+    })
+
+    it('skips Manteca BRL fallback when BRL is disabled, while keeping ready Avenia Pix', () => {
+        expect(
+            workingAddMoneyRoute({
+                report: reportWithLocal({ BRL: ON }),
+                residenceIso2s: ['BR'],
+                disabledMantecaCurrencies: ['BRL'],
+            })
+        ).toEqual({ kind: 'crypto', href: CRYPTO_ADD_MONEY_PATH })
+
+        expect(
+            workingAddMoneyRoute({
+                report: reportWithLocal({ BRL: ON }),
+                routes: [pixDepositRoute('ready')],
+                residenceIso2s: ['BR'],
+                disabledMantecaCurrencies: ['BRL'],
+            })
+        ).toEqual({ kind: 'pix', href: '/add-money/pix' })
+    })
 })

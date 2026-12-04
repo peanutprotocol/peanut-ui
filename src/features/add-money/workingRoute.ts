@@ -24,9 +24,10 @@ const withOptionalReturnTo = (path: string, returnTo: string | null | undefined)
 
 /**
  * Picks one add-money route that works for this user right now (local rail if enabled and not the
- * blocked rail itself, else crypto deposit, which always works without ID or provider approval).
+ * blocked rail itself or disabled by a Manteca outage kill switch, else crypto deposit, which always
+ * works without ID or provider approval).
  *
- * Pure: reads only the API's feature report, deposit routes and verified/declared residences.
+ * Pure: reads only the API's feature report, deposit routes, kill-switch outages, and residences.
  */
 export function workingAddMoneyRoute(input: {
     report: FeatureReport | undefined
@@ -34,13 +35,17 @@ export function workingAddMoneyRoute(input: {
     residenceIso2s: readonly string[]
     /** Currency of the blocked rail itself, so a refused/in-review local rail never points to itself. */
     excludeCurrency?: string
+    /** Manteca currencies currently disabled for maintenance (`useKillSwitches().disabledMantecaCurrencies`). */
+    disabledMantecaCurrencies?: readonly string[]
     returnTo?: string | null
 }): WorkingAddMoneyRoute {
-    const { report, routes, residenceIso2s, excludeCurrency, returnTo } = input
+    const { report, routes, residenceIso2s, excludeCurrency, disabledMantecaCurrencies, returnTo } = input
     const upperExclude = excludeCurrency?.toUpperCase()
+    const disabledManteca = new Set((disabledMantecaCurrencies ?? []).map((currency) => currency.toUpperCase()))
 
     if (
         upperExclude !== 'ARS' &&
+        !disabledManteca.has('ARS') &&
         report &&
         residenceAllows('BANK_TRANSFER_AR', [...residenceIso2s]) &&
         offeredStatusWord(accountEntry(report, 'local', 'ARS')) === 'available'
@@ -53,11 +58,14 @@ export function workingAddMoneyRoute(input: {
 
     if (upperExclude !== 'BRL') {
         const pixRoute = findPixRoute(routes ? [...routes] : undefined, 'deposit')
-        const pixEnabled = pixRoute
-            ? pixRoute.state === 'ready'
-            : !!report &&
-              residenceAllows('PIX_BR', [...residenceIso2s]) &&
-              offeredStatusWord(accountEntry(report, 'local', 'BRL')) === 'available'
+        const pixDisabledByManteca = disabledManteca.has('BRL') && (!pixRoute || pixRoute.provider === 'manteca')
+        const pixEnabled = !pixDisabledByManteca
+            ? pixRoute
+                ? pixRoute.state === 'ready'
+                : !!report &&
+                  residenceAllows('PIX_BR', [...residenceIso2s]) &&
+                  offeredStatusWord(accountEntry(report, 'local', 'BRL')) === 'available'
+            : false
         if (pixEnabled) {
             return {
                 kind: 'pix',

@@ -11,6 +11,7 @@ import Badge from '@/components/Global/Badges/Badge'
 import MoreInfo from '@/components/Global/MoreInfo'
 import { isBlockedOrReviewWord } from '@/features/add-money/addMoneyMethods'
 import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
+import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { actionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
     accountEntry,
@@ -119,6 +120,7 @@ export function AccountsHubList({
     const residenceIso2s = useResidenceIso2s()
     const { isTerminalFailure: identityFailed } = useIdentityVerification()
     const { capabilities } = useCapabilities()
+    const { disabledMantecaCurrencies } = useKillSwitches()
 
     const isLoading = !!accounts?.isLoading
     const isError = !!accounts?.isError
@@ -357,6 +359,7 @@ export function AccountsHubList({
                   routes: capabilities.routes,
                   residenceIso2s,
                   excludeCurrency: closedRowCurrency(closed),
+                  disabledMantecaCurrencies,
               })
             : undefined
     const closedWorkingRoute =
