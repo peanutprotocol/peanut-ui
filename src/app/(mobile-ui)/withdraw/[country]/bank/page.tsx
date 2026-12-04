@@ -14,6 +14,7 @@ export default function WithdrawBankPage() {
     return (
         <KycFeatureActivationGate
             feature="bank"
+            operation="withdraw"
             scope={{ channel: 'bank', country: railJurisdictionForBank(getCountryFromPath(country)?.id) }}
         >
             <BridgeBankWithdrawView />

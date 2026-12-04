@@ -44,8 +44,35 @@ describe('the bank row', () => {
         expect(rows(report({ USD: IN_REVIEW, EUR: IN_REVIEW })).bank).toEqual({ kind: 'status', word: 'under_review' })
     })
 
-    it('reads Action needed when the provider asks for a document', () => {
-        expect(rows(report({ USD: ADDRESS, EUR: ADDRESS })).bank).toMatchObject({ word: 'action_needed' })
+    it('reads Action needed when the provider asks for a document, naming the step and currency', () => {
+        expect(rows(report({ USD: ADDRESS, EUR: ADDRESS })).bank).toEqual({
+            kind: 'status',
+            word: 'action_needed',
+            actionSummary: 'addHomeAddress',
+            actionCurrency: 'USD',
+            actionKey: 'sumsub:address_of_residence',
+        })
+    })
+
+    it('derives acceptTerms and the asking currency for SEPA terms_of_service_v2', () => {
+        const sepaTos: FeatureReportEntry = {
+            state: 'action_required',
+            reason: 'bridge_tos_v2_required',
+            action: 'accept-tos:sepa',
+        }
+        const result = addMoneyRowStates({
+            report: report({ USD: IN_REVIEW, EUR: sepaTos }),
+            held: {},
+            identityVerified: true,
+            nextActions: [{ key: 'accept-tos:sepa', kind: 'accept-tos', purpose: 'accept-bridge-tos-sepa' }],
+        })
+        expect(result.bank).toEqual({
+            kind: 'status',
+            word: 'action_needed',
+            actionSummary: 'acceptTerms',
+            actionCurrency: 'EUR',
+            actionKey: 'accept-tos:sepa',
+        })
     })
 
     it('reads Not approved when the provider refused the accounts asked for', () => {

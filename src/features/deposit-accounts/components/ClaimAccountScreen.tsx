@@ -13,6 +13,7 @@ export function ClaimAccountScreen(props: ComponentProps<typeof ClaimAccountCont
     return (
         <KycFeatureActivationGate
             feature="bank"
+            operation="deposit"
             scope={{ channel: 'bank', method: props.rail.corridor }}
             startOnArrival={signupIntentsOf(user)?.bank === true}
         >

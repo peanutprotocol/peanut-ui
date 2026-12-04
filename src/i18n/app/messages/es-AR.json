@@ -254,8 +254,8 @@
                 "unverified": "Sin confirmar",
                 "change": "Cambiar",
                 "set": "Definir",
-                "supportLine": "¿Te mudaste a otro país? Contactá a soporte para cambiarlo.",
-                "supportWhy": "Vas a tener que subir un documento oficial que muestre tu dirección en tu nuevo país. Soporte te envía un enlace seguro para hacerlo.",
+                "supportLine": "¿Te mudaste de país?",
+                "supportWhy": "Vas a necesitar un documento de identidad oficial emitido por tu nuevo país, como un permiso de residencia o un pasaporte.",
                 "supportWhyLabel": "Qué necesitás para cambiarlo",
                 "supportOnlyError": "Para cambiar tu país de residencia, contactá a soporte.",
                 "moveWaiting": "Tu cambio a {country} espera tu documento.",
@@ -2503,6 +2503,9 @@
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
+        },
+        "actionSummary": {
+            "takeSelfie": "Sacar una selfie"
         }
     },
     "informationRequest": {

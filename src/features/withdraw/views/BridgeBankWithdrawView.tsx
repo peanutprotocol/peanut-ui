@@ -189,6 +189,7 @@ export default function BridgeBankWithdrawView() {
             />
 
             <InitiateKycModal
+                source="withdraw_bank"
                 providerId={
                     providerForRegionIntent(bankRegionIntent(countryFromPath)) === 'bridge' ? providerId : undefined
                 }

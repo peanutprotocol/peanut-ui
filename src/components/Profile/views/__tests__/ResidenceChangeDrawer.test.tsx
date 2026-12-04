@@ -54,17 +54,19 @@ describe('ResidenceChangeDrawer, residence approved', () => {
         window.localStorage.clear()
     })
 
-    it('shows the approved country and the way to support, with no editor and no save', () => {
+    it('heads the drawer with the approved country and its flag, and shows the way to support, with no editor and no save', () => {
         render({ declared: 'BR', approved: 'BR' })
-        expect(screen.getByTestId('residence-approved-country')).toHaveTextContent('Brazil')
-        expect(screen.getByText('Moved to another country? Contact support to change it.')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Brazil' })).toBeInTheDocument()
+        expect(screen.getByRole('dialog').querySelector('img[src*="/flags/br.svg"]')).not.toBeNull()
+        expect(screen.queryByRole('heading', { name: 'Residence' })).not.toBeInTheDocument()
+        expect(screen.getByText('Moved to another country?')).toBeInTheDocument()
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
         expect(screen.queryByText('Save')).not.toBeInTheDocument()
     })
 
     it('keeps the approved country when the declared one differs', () => {
         render({ declared: 'ES', approved: 'BR' })
-        expect(screen.getByTestId('residence-approved-country')).toHaveTextContent('Brazil')
+        expect(screen.getByRole('heading', { name: 'Brazil' })).toBeInTheDocument()
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     })
 
@@ -79,7 +81,7 @@ describe('ResidenceChangeDrawer, residence approved', () => {
         fireEvent.click(screen.getByRole('button', { name: 'What you need to change it' }))
         expect(
             screen.getByText(
-                'You will need to upload an official document that shows your address in your new country. Support sends you a secure link for it.'
+                "You'll need an official ID issued by your new country, such as a residence permit or passport."
             )
         ).toBeInTheDocument()
         expect(mockedUpdate).not.toHaveBeenCalled()
@@ -88,8 +90,9 @@ describe('ResidenceChangeDrawer, residence approved', () => {
     // C10: a missing, ended or Sumsub-only approval has no verified country; the API still refuses the editor's write.
     it('shows the way to support, with no editor, when the API marks the residence support-only', () => {
         render({ declared: 'ES', approved: null, supportOnly: true })
-        expect(screen.getByText('Moved to another country? Contact support to change it.')).toBeInTheDocument()
-        expect(screen.queryByTestId('residence-approved-country')).not.toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Residence' })).toBeInTheDocument()
+        expect(screen.getByRole('dialog').querySelector('img[src*="/flags/"]')).toBeNull()
+        expect(screen.getByText('Moved to another country?')).toBeInTheDocument()
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
         expect(screen.queryByText('Save')).not.toBeInTheDocument()
     })

@@ -19,6 +19,7 @@ export function AddMoneyBankPage() {
     return (
         <KycFeatureActivationGate
             feature="bank"
+            operation="deposit"
             selectedCurrency={
                 selectedCountry ? getCurrencyConfig(selectedCountry.id, 'onramp').currency.toUpperCase() : undefined
             }
