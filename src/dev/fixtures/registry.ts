@@ -1180,7 +1180,7 @@ const PENDING_EUR_DEPOSIT_ENTRY = {
 }
 
 // Release 171 journey: a EUR top-up the person started and never sent. Bridge's awaiting_funds is the
-// wire status; the receipt reads "Not received yet" with the bank details open.
+// wire status; the receipt reads "Pending" with the next step under it and the bank details open (TASK-25708).
 const NOT_RECEIVED_EUR_DEPOSIT_ENTRY = {
     ...PENDING_EUR_DEPOSIT_ENTRY,
     uuid: 'fixture-not-received-eur-deposit',
@@ -6223,7 +6223,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'history-bank-deposit-not-received': {
         route: '/history?tx=fixture-not-received-eur-deposit',
-        about: 'A EUR top-up the provider has not received: the receipt reads "Not received yet", bank details open.',
+        about: 'A EUR top-up the provider has not received: "Pending", a line to send the transfer or cancel it, bank details open.',
         responses: {
             'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
             'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,

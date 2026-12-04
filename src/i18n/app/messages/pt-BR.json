@@ -2819,7 +2819,7 @@
         "returnedReasonTooManyRecent": "Chegaram depósitos demais em pouco tempo. Espere antes de enviar o próximo e fale com o suporte se acontecer outra vez.",
         "returnedReasonNameMismatch": "O nome na transferência não correspondia a esta conta. Envie de novo com o nome exato dos dados bancários.",
         "returnedStatus": "Devolvido",
-        "notReceivedStatus": "Ainda não recebido",
+        "awaitingTransferNote": "Envie a transferência bancária com a mensagem do depósito abaixo. Se não for enviar, toque em Mais ações e depois em Cancelar depósito.",
         "verificationDepositNote": "Usado para confirmar sua conta. Não é adicionado ao seu saldo.",
         "belowMinimumNote": "Este depósito ficou abaixo do mínimo de {min}, então não pode ser adicionado nem devolvido.",
         "perkBanner": {
