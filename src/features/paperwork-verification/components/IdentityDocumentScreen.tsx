@@ -8,6 +8,7 @@ import Image from 'next/image'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { CarouselDots } from '@/components/0_Bruddle/CarouselDots'
+import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
@@ -366,7 +367,7 @@ export function IdentityDocumentScreen({
                     <ListGroup>
                         <ListItem
                             title={t('documentList.otherCountry')}
-                            leading={<IconBubble icon="globe" size="s" color="gray" />}
+                            leading={<IconBubble {...CONCEPT_ICONS.otherCountries} size="s" />}
                             chevron
                             disabled={busy}
                             onClick={() => {
