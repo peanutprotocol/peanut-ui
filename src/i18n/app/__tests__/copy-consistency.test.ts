@@ -253,3 +253,11 @@ describe.each([
         }
     })
 })
+
+// Aleks ruled 30 Nov (TASK-25133 smoke): the Home refusal card's line is the final ID check screen's last sentence, word for word
+describe.each(APP_LOCALES)('Home refusal card line (%s)', (locale) => {
+    it('is the last sentence of the final ID check screen', () => {
+        const finalScreen = read(locale, 'kyc.rejectActions.not_available.description')
+        expect(finalScreen.endsWith(` ${read(locale, 'home.verification.documentsRefusedBody')}`)).toBe(true)
+    })
+})

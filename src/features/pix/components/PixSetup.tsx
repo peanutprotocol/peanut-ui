@@ -4,9 +4,10 @@ import { useTranslations } from 'next-intl'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
-import ProcessingScreen from '@/components/Global/ProcessingScreen'
 import ProvideEmailStep from '@/components/Kyc/ProvideEmailStep'
+import { useAuth } from '@/context/authContext'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
+import { PixCheckingScreen } from '@/features/pix/components/PixCheckingScreen'
 import { PixAccountOpening } from '@/features/pix/components/PixAccountOpening'
 import { PixUnavailableScreen } from '@/features/pix/components/PixUnavailableScreen'
 import { PixVerifyScreen } from '@/features/pix/components/PixVerifyScreen'
@@ -32,7 +33,7 @@ export function PixSetup({
     route: CapabilityRoute | undefined
 }) {
     const t = useTranslations('pix.setup')
-    const tLoading = useTranslations('loadingStates')
+    const { fetchUser } = useAuth()
     const state = pixSetupState(route)
 
     if (state === 'support')
@@ -61,13 +62,6 @@ export function PixSetup({
             </PageStack>
         )
 
-    // pending, and ready for the moment before the flow under it renders
-    return (
-        <PageStack>
-            <NavHeader title={title} onPrev={onBack} />
-            <PageStack.Center>
-                <ProcessingScreen title={tLoading('gettingKycStatus')} description={t('reviewing')} />
-            </PageStack.Center>
-        </PageStack>
-    )
+    // pending, and ready for the moment before the flow under it renders; a retry reads the route again
+    return <PixCheckingScreen title={title} onBack={onBack} onRetry={() => void fetchUser()} />
 }

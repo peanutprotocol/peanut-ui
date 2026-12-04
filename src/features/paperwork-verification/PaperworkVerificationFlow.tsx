@@ -14,8 +14,6 @@ import { RETRY_ACTIONS } from '@/constants/sumsub-reject-actions.consts'
 import { isTerminalRejection } from '@/constants/sumsub-reject-labels.consts'
 import type { IdentityVerification } from '@/types/capabilities'
 import { identityRejection, rejectionSupportMessage, type IdentityRejection } from '@/utils/identity-rejection.utils'
-import { useCapabilities } from '@/hooks/useCapabilities'
-import { verifiedFollowUps } from './followUps'
 import { useFlowStepper } from '@/hooks/useFlowStepper'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useSessionFence } from '@/hooks/useSessionFence'
@@ -49,6 +47,7 @@ import {
 import { localizedCountryName } from '@/utils/country-name.utils'
 import { pendingResidenceCountry } from '@/utils/residence-profile'
 import { identityDocuments } from '@/utils/kyc-document-plan.utils'
+import { ExitButton } from './components/ExitButton'
 import { IdentityDocumentScreen } from './components/IdentityDocumentScreen'
 import { QuestionStepScreen, trackSaveOutcome } from './components/QuestionStepScreen'
 import { LoadFailed, VerifyLoading } from './components/LoadScreens'
@@ -57,15 +56,10 @@ import { VerifySetupPrelude } from './components/VerifySetupPrelude'
 import { restoreNativeStatusBar } from './useInsetColor'
 import { ClosedFeaturesNotice, ProofOfAddressScreen, ReviewScreen } from './components/StatusScreens'
 import { StepsScreen } from './components/StepsScreen'
+import { VerifyQuestionLayout } from './components/VerifyLayout'
 import { VerifyStartIntro } from '@/components/Setup/redesign/VerifyStart/VerifyStartIntro'
 import { currentVerifySource } from './verifySource'
-import {
-    isSelfStartedVerification,
-    markIdentityApproved,
-    VERIFIED_PAGE_PATH,
-} from '@/features/add-money/verified/verifiedRows'
-import { BankRefusalNotice } from './components/BankRefusalNotice'
-import { supportRefusal } from '@/features/kyc-features/report'
+import { markIdentityApproved, verifiedPagePath } from '@/features/add-money/verified/verifiedRows'
 import {
     stepsLabel,
     trackPaperworkVerification,
@@ -100,12 +94,16 @@ import {
     type VerifyStep,
 } from './paperworkVerification.utils'
 import { saveSteps, type AnswerFormError, type SaveOutcome } from './useAnswerForm'
+import type { UnsavedExit } from './exitForNow.types'
 import { paperworkVerificationFeaturePath, RESIDENCE_NOT_SUPPORTED_PATH } from './paperworkVerificationEntry'
 import { useVerificationOpening } from './useVerificationOpening'
+import { setStuckVerifyStep } from '@/features/stuck-detector/signalStore'
 
 const STATUS_POLL_MS = 15_000
 const REFRESH_EVERY_POLLS = 4
 const SAVE_RETRY_DELAYS_MS = [1_000, 3_000]
+/** How long Exit waits for the queued saves: a working network saves well within it */
+const EXIT_SAVE_WAIT_MS = 5_000
 
 type Candidate = FeatureReverificationEntry & { attemptId: string }
 type CandidateProps = { candidate?: Candidate; startedStatus?: SumsubKycStatus; returnTo?: string | null }
@@ -628,14 +626,6 @@ function PaperworkVerificationSteps({
     const { user, fetchUser } = useAuth()
     const completeCandidate = useCandidateReturn(returnTo)
     const modals = useModalsContextOptional()
-    // What a feature still waits on once the identity is verified: steps of the verified timeline.
-    const tRoot = useTranslations()
-    const { nextActions, capabilities } = useCapabilities()
-    const followUps = useMemo(
-        () => verifiedFollowUps(nextActions, capabilities.features),
-        [nextActions, capabilities.features]
-    )
-    const bankRefusal = supportRefusal(capabilities.features?.bank, nextActions)
     // The picked document's name for Sumsub's ID step; a retry without a pick keeps the last one.
     const [identityStepTitle, setIdentityStepTitle] = useState<string>()
     const exit = useSafeBack('/home')
@@ -662,10 +652,16 @@ function PaperworkVerificationSteps({
     const [queryStep] = useQueryState('step')
     const stepParam = candidate ? null : queryStep
     const [returnToFeature] = useQueryState('returnToFeature')
-    // a self-started check (sign-up, Home, Settings, a direct visit) ends on the verified page; one opened from a
-    // task (a feature, a re-verification) keeps the verified step, which returns to that task
-    const endsOnVerifiedPage = () =>
-        !candidate && !replacing.current && returnToFeature !== '1' && isSelfStartedVerification(currentVerifySource())
+    // First-time completion (submitted or verified) goes back where the check was opened from, when
+    // that place passed a safe returnTo (the card step does); without one it ends as before.
+    const firstTimeReturn = candidate ? null : safeReverificationReturnTo(returnTo)
+    // a check started again from a feature (a replacement document) keeps the verified step, which goes back to
+    // that feature, as on dev; it never passes through the page after the ID check
+    const backToFeature = !candidate && !firstTimeReturn && returnToFeature === '1'
+    // the page after the ID check is for a first approval only (Kushagra, ui#4317; Aleks, 29 Nov): a check started
+    // again from a feature, and a replacement of an approved identity, end on the verified step. Read at approval,
+    // because the replacement is only known once the status says so
+    const keepsVerifiedStep = () => backToFeature || replacing.current
     const linkedQuestion = useRef(stepParam)
     const enterLastPage = useRef<PaperworkVerificationStepId | undefined>(undefined)
     // A replacement hands off before its submission webhook necessarily arrives.
@@ -764,6 +760,12 @@ function PaperworkVerificationSteps({
     })
     const step = stepper.step
     const goToStep = stepper.goTo
+    // The Peanut helper keys Verify checkpoints by this step (mono model-design-2026-12.md, rules v2 R2).
+    // The intro shows while the stepper already points at the first question: it is a step of its own.
+    useEffect(() => {
+        setStuckVerifyStep(showIntro ? 'intro' : step)
+    }, [showIntro, step])
+    useEffect(() => () => setStuckVerifyStep(null), [])
     useEffect(() => {
         if (!showIntro) return
         introShown.current = true
@@ -777,6 +779,37 @@ function PaperworkVerificationSteps({
     // Screens save in order. Address and CUIT wait in place so a field refusal stays with its inputs.
     const saves = useRef<Promise<void>>(Promise.resolve())
     const captureSession = useSessionFence()
+    // Saves that failed after their retries or were refused: an Exit waiting for the queue counts the new ones.
+    const failedSaves = useRef(0)
+    // The close's Exit waits for the queued saves: leaving unmounts the flow, which drops a save not yet sent,
+    // and "Exit for now?" says the progress is saved. At most EXIT_SAVE_WAIT_MS: a dead network's retries take a
+    // minute. Saves not confirmed by then keep the user here, and the drawer says the answers are not saved yet:
+    // the session draft never keeps a tax ID, so leaving would lose it. Once the drawer says so, Exit leaves at
+    // once. Once, and only while the flow is open: a second tap, or a Back that already left, must not move the
+    // user again. Dismissing the drawer cancels it.
+    const leaving = useRef(false)
+    const leave = async (cancelled?: AbortSignal, warned = false): Promise<UnsavedExit | void> => {
+        if (leaving.current) return
+        leaving.current = true
+        cancelled?.addEventListener('abort', () => {
+            leaving.current = false
+        })
+        const session = captureSession()
+        if (warned) return session.current() ? exit() : undefined
+        const failed = failedSaves.current
+        const landed = saves.current.then(
+            () => failedSaves.current === failed,
+            () => false
+        )
+        const saved = await Promise.race([
+            landed,
+            new Promise<false>((resolve) => setTimeout(() => resolve(false), EXIT_SAVE_WAIT_MS)),
+        ])
+        if (cancelled?.aborted || !session.current()) return
+        if (saved) return exit()
+        leaving.current = false
+        return { landed }
+    }
     const queueGeneration = useRef(0)
     useEffect(
         () => () => {
@@ -811,6 +844,7 @@ function PaperworkVerificationSteps({
     }
 
     const saveFailed = (sent: PaperworkVerificationStep[], outcome: SaveOutcome & { ok: false }, navigate: boolean) => {
+        failedSaves.current += 1
         saveRefused.current = true
         const refused = outcome.step ?? outcome.rejected?.step ?? sent[0].id
         // Saves stop at the refused step, so it and every step after it are still unsaved.
@@ -1265,15 +1299,12 @@ function PaperworkVerificationSteps({
                     return
                 }
                 if (fresh) setPlan(fresh)
-                if (fresh?.proofOfAddress !== 'suggested' && endsOnVerifiedPage()) {
-                    markIdentityApproved()
-                    router.replace(VERIFIED_PAGE_PATH)
-                    return
-                }
-                void stepper.goTo(fresh?.proofOfAddress === 'suggested' ? 'address-proof' : 'verified')
+                if (fresh?.proofOfAddress === 'suggested') void stepper.goTo('address-proof')
+                else if (keepsVerifiedStep()) void stepper.goTo('verified')
+                else toVerifiedPage()
             }
         )
-        // endsOnVerifiedPage reads session storage and the query param at approval
+        // toVerifiedPage reads the returnTo at approval
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [candidate, decided, fetchUser, stepper, status, router, captureSession])
 
@@ -1291,6 +1322,13 @@ function PaperworkVerificationSteps({
     )
     const track = (event: Parameters<typeof trackPaperworkVerification>[1], properties?: Record<string, unknown>) =>
         trackPaperworkVerification(tracking, event, properties)
+    // every first-time approval ends on the page after the ID check; one opened from a task with a returnTo (the
+    // card's funding step) goes back there from it. Replaced, so Back never reopens the finished check.
+    const toVerifiedPage = () => {
+        track(ANALYTICS_EVENTS.KYC_PV_VERIFIED_VIEWED)
+        markIdentityApproved()
+        router.replace(verifiedPagePath(firstTimeReturn))
+    }
     useEffect(() => {
         track(ANALYTICS_EVENTS.KYC_PV_VIEWED, {
             entry,
@@ -1308,7 +1346,11 @@ function PaperworkVerificationSteps({
     }, [showIntro])
     useEffect(() => {
         if (step === 'review') track(ANALYTICS_EVENTS.KYC_PV_REVIEW_VIEWED, { status: status ?? null })
-        if (step === 'verified') track(ANALYTICS_EVENTS.KYC_PV_VERIFIED_VIEWED)
+        // a first-time check opened already approved hands over to the page after the ID check
+        if (step === 'verified') {
+            if (candidate || keepsVerifiedStep()) track(ANALYTICS_EVENTS.KYC_PV_VERIFIED_VIEWED)
+            else toVerifiedPage()
+        }
         if (step === 'address-proof') track(ANALYTICS_EVENTS.KYC_PV_POA_VIEWED)
         // A screen view per step change, and per review status while the review is in view.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1319,10 +1361,7 @@ function PaperworkVerificationSteps({
 
     const goHome = () =>
         candidate ? router.replace('/home') : returnToFeature === '1' ? exit() : router.replace('/home')
-    // First-time completion (submitted or verified) goes back where the check was opened from, when
-    // that place passed a safe returnTo (the card step does); without one it ends as before. The user is
-    // read again first, so that place sees the new verification status.
-    const firstTimeReturn = candidate ? null : safeReverificationReturnTo(returnTo)
+    // The user is read again before the check returns to firstTimeReturn, so that place sees the new status;
     // the read is a courtesy to the place returned to: a slow one never holds the user here past 3 s
     const returnToOpener = useCandidateReturn(firstTimeReturn, { waitMs: 3000, orElse: () => goHome() })
     const finish = () => void returnToOpener()
@@ -1334,15 +1373,18 @@ function PaperworkVerificationSteps({
     let screen: React.ReactNode = null
     if (documentMismatch) {
         screen = (
-            <ResidenceCompare
-                residence={documentMismatch.declared}
-                nationality={documentMismatch.document}
-                labelOf={(country) => localizedCountryName(locale, country, country)}
-                restrictionSets={null}
-                busy={mismatchBusy}
-                onChoose={(country) => void chooseDocumentCountry(country)}
-                description={t('documentMismatch.description')}
-            />
+            // Leaving here is what keeping the declared country does: the next visit opens the ID choice again.
+            <VerifyQuestionLayout close={<ExitButton screenId="document-mismatch" onExit={leave} />} footer={null}>
+                <ResidenceCompare
+                    residence={documentMismatch.declared}
+                    nationality={documentMismatch.document}
+                    labelOf={(country) => localizedCountryName(locale, country, country)}
+                    restrictionSets={null}
+                    busy={mismatchBusy}
+                    onChoose={(country) => void chooseDocumentCountry(country)}
+                    description={t('documentMismatch.description')}
+                />
+            </VerifyQuestionLayout>
         )
     } else if (showIntro) {
         screen = (
@@ -1376,6 +1418,8 @@ function PaperworkVerificationSteps({
                 startAtStep={startAtStep}
                 startFromEnd={enterLastPage.current === current.id}
                 onBack={backThroughQuestions}
+                // Back walks the questions one by one; the close leaves from any of them, as on the ID screen
+                onExit={leave}
                 onSubmitted={(values, seconds) => submitAnswers(shown, values, seconds)}
                 returned={returned && shown.some((s) => s.id === returned.step) ? returned : undefined}
                 onConflict={onConflict}
@@ -1402,7 +1446,7 @@ function PaperworkVerificationSteps({
                 error={idError}
                 progress={{ current: progressTotal, total: progressTotal }}
                 onBack={backThroughQuestions}
-                onExit={exit}
+                onExit={leave}
                 onContinue={(document) => void startIdentity(document)}
                 onChangeResidence={
                     candidate
@@ -1460,30 +1504,20 @@ function PaperworkVerificationSteps({
             />
         )
     } else if (step === 'verified') {
-        screen = (
-            <StepsScreen
-                phase="verified"
-                hasQuestions={questionIds.length > 0}
-                // The identity's own status page also names what a feature still asks for (Rain's
-                // proof of address, a bank's document) as steps of its own, before Unlock. Opened with a
-                // returnTo, Continue goes back to the opener, not to those steps, and the opener (the card
-                // funding step) does not lead to each of them, so the screen does not list them.
-                followUps={candidate || firstTimeReturn ? undefined : followUps.map((followUp) => followUp.label)}
-                note={!candidate && !firstTimeReturn && followUps[0] ? tRoot(followUps[0].note) : undefined}
-                // a returnTo target is not "payments": the neutral label is true for any place returned to
-                cta={candidate || followUps[0] || firstTimeReturn ? t('continue') : undefined}
-                aside={!candidate && bankRefusal && <BankRefusalNotice refusal={bankRefusal} />}
-                onBack={finish}
-                // opened with a returnTo (the card step): back there
-                onContinue={
-                    candidate
-                        ? completeCandidate
-                        : firstTimeReturn
-                          ? finish
-                          : () => router.push(followUps[0]?.href ?? PAYMENT_METHODS_HREF)
-                }
-            />
-        )
+        screen =
+            candidate || keepsVerifiedStep() ? (
+                <StepsScreen
+                    phase="verified"
+                    hasQuestions={questionIds.length > 0}
+                    cta={t('continue')}
+                    onBack={finish}
+                    // a replaced identity goes on to Verification, which shows that each account still stands
+                    // (dev sent it to Payment methods, the screen Verification replaces)
+                    onContinue={
+                        candidate ? completeCandidate : backToFeature ? finish : () => router.push(PAYMENT_METHODS_HREF)
+                    }
+                />
+            ) : null
     } else if (step === 'address-proof') {
         screen = (
             <ProofOfAddressStep
@@ -1495,10 +1529,8 @@ function PaperworkVerificationSteps({
                             ? ANALYTICS_EVENTS.KYC_PV_POA_SKIPPED
                             : ANALYTICS_EVENTS.KYC_PV_POA_UPLOADED
                     )
-                    if (endsOnVerifiedPage()) {
-                        markIdentityApproved()
-                        router.replace(VERIFIED_PAGE_PATH)
-                    } else void stepper.goTo('verified')
+                    if (keepsVerifiedStep()) void stepper.goTo('verified')
+                    else toVerifiedPage()
                 }}
                 onUploadStarted={() => track(ANALYTICS_EVENTS.KYC_PV_POA_UPLOAD_STARTED)}
             />

@@ -20,7 +20,7 @@ describe('card FAQ catalog (shhhhh namespace)', () => {
         expect(es419.shhhhh.faq.q3.answer).toContain('Puedes agregar')
         expect(esArResolved.shhhhh.faq.q3.answer).toContain('Podés agregar')
         // untouched keys still fall through to es-419
-        expect(esArResolved.shhhhh.faq.q2.answer).toBe(es419.shhhhh.faq.q2.answer)
+        expect(esArResolved.shhhhh.faq.q7.answer).toBe(es419.shhhhh.faq.q7.answer)
     })
 
     it('the es-AR delta stays a strict subset of es-419', () => {

@@ -26,7 +26,7 @@ import type { IUserProfile } from '@/interfaces/interfaces'
 import type { BankRowsInput } from '@/utils/unlock-payments.utils'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 import { closeRefusedCorridors } from '../reportClosures'
-import { accountEntry, entryChip } from '@/features/kyc-features/report'
+import { accountEntry, entryChip, statusWord } from '@/features/kyc-features/report'
 import type { BankRowKey } from '@/utils/unlock-payments.utils'
 import type { IdentityVerificationStatus, RailCapability } from '@/types/capabilities'
 import { withReturnTo } from '@/utils/return-to.utils'
@@ -34,6 +34,8 @@ import { withReturnTo } from '@/utils/return-to.utils'
 /** the hub the top-ups return to — the origin every top-up push carries */
 const HUB_RETURN = '/add-money?method=bank'
 const LIST = messages.depositAccounts.list
+const PAUSED = messages.verification.status.paused
+const NOT_SET_UP = messages.verification.status.notSetUp
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
@@ -137,8 +139,11 @@ jest.mock('@/hooks/useBankRows', () => ({
         const input: BankRowsInput = {
             ...mockBankInput,
             bankChips: Object.fromEntries(
-                entries.map(([key, entry]) => [key, entryChip(entry, [])])
+                entries.map(([key, entry]) => [key, entryChip(entry)])
             ) as BankRowsInput['bankChips'],
+            bankWords: Object.fromEntries(
+                entries.map(([key, entry]) => [key, statusWord(entry)])
+            ) as BankRowsInput['bankWords'],
             closedBecause: Object.fromEntries(
                 entries.map(([key, entry]) => [
                     key,
@@ -162,6 +167,7 @@ beforeEach(() => {
     mockIsCountrySupported.mockReturnValue(true)
     mockBankInput = {
         bankChips: UNLOCK_ALL,
+        bankWords: { brl: null, ars: null, usd: null, mxn: null, sepa: null },
         closedBecause: {},
         restrictions: { banking: false, card: false },
         residenceIso2: 'BR',
@@ -319,25 +325,25 @@ describe('the virtual accounts, held and to open', () => {
         expect(screen.getByTestId('account-counter')).toHaveTextContent('2 of 2 used')
     })
 
+    // TASK-25133: one word per state, from the one mapping (`heldAccountWord`, `statusWord`)
+    it('reads a held account by its status and an account to open by its currency', () => {
+        const revoked = { ...heldAccount('ACH_US'), status: 'revoked' as const }
+        const { container } = list(false, { accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU'), ACH_US: revoked } })
+        unfoldOpenAccounts()
+
+        expect(inRow(container, 'SEPA_EU').getByText(messages.kyc.setup.available)).toBeInTheDocument()
+        expect(inRow(container, 'ACH_US').getByText(messages.verification.status.closed)).toBeInTheDocument()
+        // verified, nothing opened yet: the currency is not set up
+        expect(inRow(container, 'SPEI_MX').getByText(messages.verification.status.notSetUp)).toBeInTheDocument()
+    })
+
     it('opens a held account, revoked included, so support stays reachable', () => {
         const onOpen = jest.fn()
         const revoked = { ...heldAccount('ACH_US'), status: 'revoked' as const }
         const { container } = list(false, { accounts: { ...NONE, ACH_US: revoked }, onOpen })
 
-        // revoked is a terminal-bad state: error red, like failed (design.md, badges)
-        expect(inRow(container, 'ACH_US').getByText(LIST.badgeRevoked)).toHaveClass('bg-background-badge-error')
         fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
         expect(onOpen).toHaveBeenCalledWith('ACH_US')
-    })
-
-    it('calls a held account Ready only when a payer can be handed it', () => {
-        const retiring = { ...heldAccount('ACH_US'), status: 'retiring' as const }
-        const { container } = list(false, {
-            accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU'), ACH_US: retiring },
-        })
-
-        expect(inRow(container, 'SEPA_EU').getByText(LIST.badgeReady)).toBeInTheDocument()
-        expect(inRow(container, 'ACH_US').getByText(LIST.badgeActive)).toBeInTheDocument()
     })
 })
 
@@ -417,9 +423,6 @@ describe('the accounts still to open fold once one is held', () => {
         })
 
         unfoldOpenAccounts()
-        for (const corridor of ['FASTER_PAYMENTS_GB', 'ACH_US', 'BANK_TRANSFER_CO'] as const) {
-            expect(inRow(container, corridor).getByText(LIST.badgeLimitReached)).toBeInTheDocument()
-        }
         // a row the backend offers takes the claim step's own limit screen
         fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
         expect(onOpen).toHaveBeenCalledWith('ACH_US')
@@ -429,7 +432,57 @@ describe('the accounts still to open fold once one is held', () => {
         expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
     })
 
+    // TASK-25508: the limit drawer was a dead end; the accounts already held are how money comes in
+    it('lists the held accounts in the limit drawer, and a tap opens that account', () => {
+        jest.useFakeTimers()
+        try {
+            const onOpen = jest.fn()
+            const { container } = list(false, {
+                presentation: 'bank-account',
+                accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU'), SPEI_MX: heldAccount('SPEI_MX') },
+                accountLimit: 2,
+                onOpen,
+            })
+
+            unfoldOpenAccounts()
+            fireEvent.click(rowOf(container, 'FASTER_PAYMENTS_GB') as HTMLElement)
+            expect(drawer().getByText(messages.depositAccounts.gate.limitBodyHeld)).toBeInTheDocument()
+            expect(drawer().getByTestId('limit-held-SEPA_EU')).toHaveTextContent('EUR')
+            expect(drawer().getByTestId('limit-held-SPEI_MX')).toHaveTextContent('MXN')
+            // support stays, as the link under the accounts
+            expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
+
+            fireEvent.click(drawer().getByTestId('limit-held-SPEI_MX'))
+            act(() => jest.runOnlyPendingTimers())
+            expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
     // chip, ui#3479: a support or verification block cleared alone would still not open a third account
+    // chip on ui#4358: an account still provisioning, or revoked, has no details that take money
+    it('lists only active accounts in the limit drawer, and keeps support first when none is active', () => {
+        const { container } = list(false, {
+            presentation: 'bank-account',
+            accounts: {
+                ...NONE,
+                SEPA_EU: { ...heldAccount('SEPA_EU'), status: 'provisioning' },
+                SPEI_MX: { ...heldAccount('SPEI_MX'), status: 'revoked' },
+            },
+            slotsHeld: 2,
+            accountLimit: 2,
+        })
+
+        unfoldOpenAccounts()
+        fireEvent.click(rowOf(container, 'FASTER_PAYMENTS_GB') as HTMLElement)
+        expect(drawer().getByText('2 accounts already open')).toBeInTheDocument()
+        expect(drawer().queryByTestId('limit-held-SEPA_EU')).not.toBeInTheDocument()
+        expect(drawer().queryByTestId('limit-held-SPEI_MX')).not.toBeInTheDocument()
+        expect(drawer().queryByText(messages.depositAccounts.gate.limitBodyHeld)).not.toBeInTheDocument()
+        expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
+    })
+
     it('puts the cap first at the limit, before a support or verification block', () => {
         const onOpen = jest.fn()
         const { container } = list(false, {
@@ -445,9 +498,7 @@ describe('the accounts still to open fold once one is held', () => {
 
         unfoldOpenAccounts()
         for (const corridor of ['BANK_TRANSFER_CO', 'FASTER_PAYMENTS_GB'] as const) {
-            expect(inRow(container, corridor).getByText(LIST.badgeLimitReached)).toBeInTheDocument()
             expect(inRow(container, corridor).queryByText('Contact support')).not.toBeInTheDocument()
-            expect(inRow(container, corridor).queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
         }
         fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
         expect(onOpen).not.toHaveBeenCalled()
@@ -479,8 +530,7 @@ describe('the accounts still to open fold once one is held', () => {
         })
 
         unfoldOpenAccounts()
-        expect(inRow(container, 'ACH_US').getByText(LIST.badgeNotOffered)).toBeInTheDocument()
-        expect(inRow(container, 'ACH_US').queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
+        expect(inRow(container, 'ACH_US').queryByText(messages.verification.status.notSetUp)).not.toBeInTheDocument()
     })
 
     // chip, ui#3479: no verdict from the backend is unknown, never "Not set up" and never residence
@@ -503,7 +553,6 @@ describe('the accounts still to open fold once one is held', () => {
         })
 
         unfoldOpenAccounts()
-        expect(inRow(container, corridor).getByText(LIST.badgeNotOffered)).toBeInTheDocument()
         expect(inRow(container, corridor).queryByText(LIST.badgeSetUp)).not.toBeInTheDocument()
         fireEvent.click(rowOf(container, corridor) as HTMLElement)
         expect(onOpen).not.toHaveBeenCalled()
@@ -543,7 +592,6 @@ describe('an account the user could open', () => {
         const onOpen = jest.fn()
         const { container } = list(false, { claimable: { SEPA_EU: offered('SEPA_EU') }, onOpen })
 
-        expect(inRow(container, 'SEPA_EU').getByText(LIST.badgeSetUp)).toHaveClass('bg-background-badge-info')
         fireEvent.click(rowOf(container, 'SEPA_EU') as HTMLElement)
         expect(onOpen).toHaveBeenCalledWith('SEPA_EU')
     })
@@ -558,7 +606,6 @@ describe('an account the user could open', () => {
                 onOpen,
             })
 
-            expect(inRow(container, 'SEPA_EU').getByText(LIST.badgeVerifyId)).toBeInTheDocument()
             fireEvent.click(rowOf(container, 'SEPA_EU') as HTMLElement)
             expect(onOpen).toHaveBeenCalledWith('SEPA_EU')
         }
@@ -573,8 +620,6 @@ describe('an account the user could open', () => {
             onOpen,
         })
 
-        expect(inRow(container, 'SEPA_EU').getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
-        expect(inRow(container, 'SEPA_EU').queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
         fireEvent.click(rowOf(container, 'SEPA_EU') as HTMLElement)
         expect(onOpen).toHaveBeenCalledWith('SEPA_EU')
     })
@@ -586,7 +631,6 @@ describe('an account the user could open', () => {
             claimable: { SEPA_EU: offered('SEPA_EU', 'endorsement-required') },
         })
 
-        expect(inRow(container, 'SEPA_EU').getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
         expect(inRow(container, 'SEPA_EU').queryByText(LIST.badgeUnderReview)).not.toBeInTheDocument()
     })
 
@@ -597,18 +641,7 @@ describe('an account the user could open', () => {
             claimable: { SEPA_EU: offered('SEPA_EU', 'endorsement-pending') },
         })
 
-        expect(inRow(container, 'SEPA_EU').getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
         expect(inRow(container, 'SEPA_EU').queryByText(LIST.badgeUnderReview)).not.toBeInTheDocument()
-        expect(inRow(container, 'SEPA_EU').queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
-    })
-
-    it('says Verify ID where the backend withholds the corridor until the identity is verified', () => {
-        const { container } = list(false, {
-            corridors: ['SEPA_EU'],
-            unavailable: { SEPA_EU: withheld('SEPA_EU', 'identity-required') },
-        })
-
-        expect(inRow(container, 'SEPA_EU').getByText(LIST.badgeVerifyId)).toBeInTheDocument()
     })
 
     /*
@@ -626,50 +659,22 @@ describe('an account the user could open', () => {
         })
         unfoldOpenAccounts()
 
-        expect(inRow(container, 'SPEI_MX').getByText(LIST.badgeLimitReached)).toBeInTheDocument()
         expect(inRow(container, 'SPEI_MX').queryByText('Active')).not.toBeInTheDocument()
         fireEvent.click(rowOf(container, 'SPEI_MX') as HTMLElement)
         expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
     })
 
-    it('shows a provider review in progress, and one that waits on the user', () => {
-        const { container } = list(false, {
-            gates: { ...allGates(), BANK_TRANSFER_CO: { kind: 'pending' }, SPEI_MX: { kind: 'pending' } },
-            claimable: {
-                BANK_TRANSFER_CO: offered('BANK_TRANSFER_CO', 'endorsement-pending'),
-                SPEI_MX: offered('SPEI_MX', 'endorsement-required'),
-            },
-        })
-
-        expect(inRow(container, 'BANK_TRANSFER_CO').getByText(LIST.badgeUnderReview)).toBeInTheDocument()
-        expect(inRow(container, 'SPEI_MX').getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
-    })
-
-    it.each([['pending'], ['waiting-on-provider']] as const)(
-        'says Under review for a provider review in progress when the gate reads %s',
-        (kind) => {
-            const { container } = list(false, {
-                gates: allGates({ kind, userMessage: null } as GateState),
-                claimable: { SEPA_EU: offered('SEPA_EU', 'endorsement-pending') },
-            })
-
-            expect(inRow(container, 'SEPA_EU').getByText(LIST.badgeUnderReview)).toBeInTheDocument()
-        }
-    )
-
     // TASK-24909: Bridge reviewing the customer read as a refusal with a support button
-    // "Under review" when a provider acts next; our own setup in flight is "Setting up" (design.md, rows)
     it.each([
-        ['waiting-on-provider', { kind: 'waiting-on-provider', userMessage: null }, LIST.badgeUnderReview],
+        ['waiting-on-provider', { kind: 'waiting-on-provider', userMessage: null }],
         [
             'pending in review',
             { kind: 'pending', userMessage: null, reason: { code: 'requirements_in_review', userMessage: '' } },
-            LIST.badgeUnderReview,
         ],
-        ['pending', { kind: 'pending', userMessage: null }, LIST.badgeSettingUp],
+        ['pending', { kind: 'pending', userMessage: null }],
     ] as const)(
         'opens the wait drawer where the backend lists the corridor nowhere and the gate reads %s',
-        (_, gate, badge) => {
+        (_, gate) => {
             const onOpen = jest.fn()
             const { container } = list(false, {
                 gates: { ...allGates(), BANK_TRANSFER_CO: gate as unknown as GateState },
@@ -677,8 +682,6 @@ describe('an account the user could open', () => {
             })
 
             const row = rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement
-            expect(within(row).getByText(badge)).toBeInTheDocument()
-            expect(within(row).queryByText(LIST.badgeNotOffered)).not.toBeInTheDocument()
             fireEvent.click(row)
             // the claim step's wait drawer explains it; the closed-row drawer never opens
             expect(onOpen).toHaveBeenCalledWith('BANK_TRANSFER_CO')
@@ -693,7 +696,6 @@ describe('an account the user could open', () => {
             onOpen,
         })
 
-        expect(inRow(container, 'BANK_TRANSFER_CO').getByText(/contact support/i)).toBeInTheDocument()
         fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
         expect(onOpen).toHaveBeenCalledWith('BANK_TRANSFER_CO')
     })
@@ -713,7 +715,6 @@ describe('a withheld account with the cause the backend names', () => {
         })
 
         const row = rowOf(container, 'SEPA_EU') as HTMLElement
-        expect(within(row).getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
         fireEvent.click(row)
         // never "set a residence" while their own review is the cause
         expect(onOpen).toHaveBeenCalledWith('SEPA_EU')
@@ -728,7 +729,6 @@ describe('a withheld account with the cause the backend names', () => {
         })
 
         const row = rowOf(container, 'SPEI_MX') as HTMLElement
-        expect(within(row).getByText(LIST.badgeUnderReview)).toBeInTheDocument()
         expect(within(row).queryByText(LIST.badgeNotOffered)).not.toBeInTheDocument()
         fireEvent.click(row)
         expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
@@ -740,8 +740,43 @@ describe('a withheld account with the cause the backend names', () => {
         })
 
         const row = rowOf(container, 'ACH_US') as HTMLElement
-        expect(within(row).getByText(LIST.badgeSettingUp)).toBeInTheDocument()
         expect(within(row).queryByText(LIST.badgeNotOffered)).not.toBeInTheDocument()
+    })
+
+    // 30 Nov (ACH_US): the tap on a setting-up row said "not offered" and prefilled support with it
+    it.each(['setup-pending', 'review-pending', 'review-action', 'address-in-review'] as const)(
+        'opens the claim step for %s, still in flight, never the "not offered" drawer or its support prefill',
+        (cause) => {
+            residenceIso2s = ['AR']
+            const onOpen = jest.fn()
+            const { container } = list(false, {
+                unavailable: { ACH_US: withheld('ACH_US', 'not-offered', cause) },
+                onOpen,
+            })
+
+            fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
+            expect(onOpen).toHaveBeenCalledWith('ACH_US')
+            expect(screen.queryByTestId('closed-row-drawer')).not.toBeInTheDocument()
+            expect(mockOpenSupport).not.toHaveBeenCalled()
+        }
+    )
+
+    it('keeps the "not offered" drawer and its support prefill where the backend names no step in flight', () => {
+        residenceIso2s = ['AR']
+        const onOpen = jest.fn()
+        const { container } = list(false, {
+            unavailable: { ACH_US: withheld('ACH_US', 'not-offered') },
+            onOpen,
+        })
+
+        fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
+        expect(onOpen).not.toHaveBeenCalled()
+        expect(drawer().getByText(LIST.notOfferedHereBody)).toBeInTheDocument()
+        jest.useFakeTimers()
+        fireEvent.click(drawer().getByRole('button', { name: messages.common.contactSupport }))
+        jest.runAllTimers()
+        jest.useRealTimers()
+        expect(mockOpenSupport).toHaveBeenCalledWith('Account not offered: ACH_US')
     })
 
     it('offers normal setup for a picked feature whose provider onboarding has not started', () => {
@@ -751,8 +786,6 @@ describe('a withheld account with the cause the backend names', () => {
             onOpen,
         })
         const row = rowOf(container, 'ACH_US') as HTMLElement
-        expect(within(row).getByText(LIST.badgeSetUp)).toBeInTheDocument()
-        expect(within(row).queryByText(LIST.badgeSettingUp)).not.toBeInTheDocument()
         fireEvent.click(row)
         expect(onOpen).toHaveBeenCalledWith('ACH_US')
     })
@@ -784,7 +817,6 @@ describe('a withheld account with the cause the backend names', () => {
         })
 
         const row = rowOf(container, 'SPEI_MX') as HTMLElement
-        expect(within(row).getByText(messages.common.contactSupport)).toBeInTheDocument()
         expect(within(row).queryByText(LIST.badgeNotOffered)).not.toBeInTheDocument()
         fireEvent.click(row)
         expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
@@ -797,7 +829,6 @@ describe('a withheld account with the cause the backend names', () => {
         })
 
         const row = rowOf(container, 'SEPA_EU') as HTMLElement
-        expect(within(row).getByText(LIST.badgeNotOffered)).toBeInTheDocument()
         fireEvent.click(row)
         expect(drawer().getByText(LIST.residenceRestrictedBody.replace('{currency}', 'EUR'))).toBeInTheDocument()
         expect(drawer().queryByText(LIST.notOfferedHereBody)).not.toBeInTheDocument()
@@ -819,15 +850,79 @@ describe('a withheld account with the cause the backend names', () => {
         expect(drawer().queryByRole('button', { name: 'Update residence' })).not.toBeInTheDocument()
     })
 
-    it('describes the paused COP opening without implying this user never had access', () => {
+    // Neon review of Release 171: the API hides a paused rail's accounts, so a COP holder read their own
+    // account as "Not set up", with a dead row under the limit and the limit drawer at it
+    it('shows a paused COP row as Paused, and the tap explains the pause with support', () => {
         const { container } = list(false, {
-            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'not-open') },
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
+        })
+
+        expect(inRow(container, 'BANK_TRANSFER_CO').getByText(PAUSED)).toBeInTheDocument()
+        expect(inRow(container, 'BANK_TRANSFER_CO').queryByText(NOT_SET_UP)).not.toBeInTheDocument()
+        fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
+        expect(drawer().getByText(LIST.railPausedTitle.replace('{currency}', 'COP'))).toBeInTheDocument()
+        expect(drawer().getByText(LIST.railPausedBody.replace('{currency}', 'COP'))).toBeInTheDocument()
+        expect(drawer().queryByText(LIST.notOpenTitle)).not.toBeInTheDocument()
+        // held COP accounts are hidden while paused, so a holder gets a person to ask
+        expect(drawer().getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
+    })
+
+    // TASK-25643: our payment partner returns this user's deposits until they answer its request for
+    // information; the pause is theirs alone, so the drawer says what to do, not that the rail is closed
+    it('a corridor paused by the partner’s request says so, keeps withdrawals in the copy, and opens support', () => {
+        const { container } = list(false, {
+            unavailable: {
+                SEPA_EU: { ...withheld('SEPA_EU', 'not-offered', 'paused'), pauseReason: 'information-request' },
+            },
+        })
+
+        expect(inRow(container, 'SEPA_EU').getByText(PAUSED)).toBeInTheDocument()
+        fireEvent.click(rowOf(container, 'SEPA_EU') as HTMLElement)
+        expect(drawer().getByText(LIST.railPausedTitle.replace('{currency}', 'EUR'))).toBeInTheDocument()
+        expect(drawer().getByText(LIST.informationRequestPausedBody)).toBeInTheDocument()
+        expect(drawer().queryByText(LIST.railPausedBody.replace('{currency}', 'EUR'))).not.toBeInTheDocument()
+        jest.useFakeTimers()
+        fireEvent.click(drawer().getByRole('button', { name: messages.common.contactSupport }))
+        jest.runAllTimers()
+        jest.useRealTimers()
+        expect(mockOpenSupport).toHaveBeenCalledWith('Deposits paused, information request to answer: SEPA_EU')
+    })
+
+    it('a paused row stays closed even where its gate asks for the postal code fix', () => {
+        const onOpen = jest.fn()
+        const { container } = list(false, {
+            gates: {
+                ...allGates(),
+                BANK_TRANSFER_CO: {
+                    kind: 'blocked-fixable',
+                    reason: { code: 'invalid_bank_postal_code' },
+                } as unknown as GateState,
+            },
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
+            onOpen,
         })
 
         fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
-        expect(drawer().getByText(LIST.copPausedTitle)).toBeInTheDocument()
-        expect(drawer().getByText(LIST.copPausedBody)).toBeInTheDocument()
-        expect(drawer().queryByText(LIST.notOpenTitle)).not.toBeInTheDocument()
+        expect(onOpen).not.toHaveBeenCalled()
+        expect(drawer().getByText(LIST.railPausedTitle.replace('{currency}', 'COP'))).toBeInTheDocument()
+    })
+
+    it('says the pause before the limit, for a COP holder at the account limit', () => {
+        const onOpen = jest.fn()
+        const { container } = list(false, {
+            accounts: { ...NONE, SEPA_EU: heldAccount('SEPA_EU') },
+            // the hidden COP account still takes a slot
+            slotsHeld: 2,
+            accountLimit: 2,
+            unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') },
+            onOpen,
+        })
+        unfoldOpenAccounts()
+
+        expect(inRow(container, 'BANK_TRANSFER_CO').getByText(PAUSED)).toBeInTheDocument()
+        fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
+        expect(onOpen).not.toHaveBeenCalled()
+        expect(drawer().getByText(LIST.railPausedTitle.replace('{currency}', 'COP'))).toBeInTheDocument()
     })
 })
 
@@ -878,9 +973,7 @@ describe('a rejected identity', () => {
 
         for (const corridor of ACCOUNT_CORRIDORS) {
             const row = inRow(container, corridor)
-            expect(row.getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
             expect(row.queryByText(LIST.badgeNotOffered)).not.toBeInTheDocument()
-            expect(row.queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
             expect(row.queryByText(messages.common.contactSupport)).not.toBeInTheDocument()
         }
     })
@@ -911,7 +1004,6 @@ describe('a rejected identity', () => {
 
             for (const corridor of ACCOUNT_CORRIDORS) {
                 const row = inRow(container, corridor)
-                expect(row.getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
                 expect(row.queryByText(LIST.badgeNotOffered)).not.toBeInTheDocument()
                 expect(row.queryByText(messages.common.contactSupport)).not.toBeInTheDocument()
             }
@@ -942,7 +1034,6 @@ describe('a rejected identity', () => {
             for (const corridor of ACCOUNT_CORRIDORS) {
                 expect(unavailable[corridor]?.reason).toBe('support-required')
                 const row = inRow(container, corridor)
-                expect(row.getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
                 expect(row.queryByText(LIST.badgeNotOffered)).not.toBeInTheDocument()
             }
             fireEvent.click(rowOf(container, 'SEPA_EU') as HTMLElement)
@@ -990,7 +1081,6 @@ describe('a rejected identity', () => {
         mockIdentity = { status: 'action_required', reason: { code: 'duplicate_account', userMessage: '' } }
         const { container } = list(false, { gates: reportGates(mockIdentity) })
 
-        expect(inRow(container, 'ACH_US').getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
         fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
         expect(drawer().getByText(messages.identity.reasons.duplicate_account)).toBeInTheDocument()
 
@@ -1000,51 +1090,23 @@ describe('a rejected identity', () => {
 
     it('never asks a finally rejected user to verify again', () => {
         mockIdentity = { status: 'failed' }
-        const { container } = list(false, {
+        list(false, {
             gates: allGates({ kind: 'needs-identity' }),
             unavailable: { SEPA_EU: withheld('SEPA_EU', 'identity-required') },
         })
 
-        expect(inRow(container, 'SEPA_EU').getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
-        expect(inRow(container, 'ACH_US').getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
-        expect(screen.queryByText(LIST.badgeVerifyId)).not.toBeInTheDocument()
+        // the bank rows the identity holds say only support lifts it, never that they wait to be set up
+        expect(within(bankRow('brl')).getByText(messages.verification.status.notApproved)).toBeInTheDocument()
+        expect(within(bankRow('brl')).queryByText(messages.verification.status.notSetUp)).not.toBeInTheDocument()
     })
 
-    it('keeps Not available for a residence refusal beside it', () => {
-        mockIdentity = { status: 'failed' }
-        const residenceRefused: GateState = {
-            kind: 'blocked-rejection',
-            userMessage: null,
-            reason: { code: 'residence_bank_restricted', userMessage: '' },
-        }
-        const { container } = list(false, {
-            gates: { ...reportGates(mockIdentity), FASTER_PAYMENTS_GB: residenceRefused },
-            unavailable: { ACH_US: withheld('ACH_US', 'not-offered', 'residence-restricted') },
-        })
-
-        expect(inRow(container, 'FASTER_PAYMENTS_GB').getByText(LIST.badgeNotOffered)).toBeInTheDocument()
-        expect(inRow(container, 'ACH_US').getByText(LIST.badgeNotOffered)).toBeInTheDocument()
-        expect(inRow(container, 'SEPA_EU').getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
-    })
-
-    it('keeps a jurisdictional rejection of the ID a residence answer', () => {
-        mockIdentity = { status: 'failed', reason: { code: 'identity_region_restricted', userMessage: '' } }
-        const { container } = list(false, { gates: reportGates(mockIdentity) })
-
-        for (const corridor of ACCOUNT_CORRIDORS) {
-            expect(inRow(container, corridor).getByText(LIST.badgeNotOffered)).toBeInTheDocument()
-            expect(inRow(container, corridor).queryByText(LIST.badgeActionNeeded)).not.toBeInTheDocument()
-        }
-    })
-
-    it('says the same on the bank rows: Action needed for the identity, Not available for the residence', () => {
+    it('says the same on the bank rows: Not approved for the identity, Not available for the residence', () => {
         mockIdentity = { status: 'failed' }
         mockBankInput = { ...mockBankInput, residenceIso2: 'BR' }
         list(false, { gates: reportGates(mockIdentity, 'BR') })
 
-        const ROWS = messages.profile.unlockPayments.chips
-        expect(within(bankRow('brl')).getByText(ROWS.attention)).toBeInTheDocument()
-        expect(within(bankRow('ars')).getByText(ROWS.notAvailable)).toBeInTheDocument()
+        expect(within(bankRow('brl')).getByText(messages.verification.status.notApproved)).toBeInTheDocument()
+        expect(within(bankRow('ars')).getByText(LIST.badgeNotOffered)).toBeInTheDocument()
 
         fireEvent.click(bankRow('brl'))
         expect(mockPush).not.toHaveBeenCalled()
@@ -1069,7 +1131,6 @@ describe('a row the user cannot use', () => {
 
         expect(corridorsIn('open-virtual-accounts').at(-1)).toBe('FASTER_PAYMENTS_GB')
         const row = rowOf(container, 'FASTER_PAYMENTS_GB') as HTMLElement
-        expect(within(row).getByText(LIST.badgeNotOffered)).toBeInTheDocument()
         expect(row).not.toHaveAttribute('aria-disabled')
 
         fireEvent.click(row)
@@ -1101,7 +1162,7 @@ describe('a row the user cannot use', () => {
         fireEvent.click(link)
         jest.runAllTimers()
         jest.useRealTimers()
-        expect(mockPush).toHaveBeenCalledWith(withReturnTo('/settings/details?open=residence', HUB_RETURN))
+        expect(mockPush).toHaveBeenCalledWith(withReturnTo('/settings/verification?open=residence', HUB_RETURN))
         expect(mockOpenSupport).not.toHaveBeenCalled()
     })
 
@@ -1113,7 +1174,6 @@ describe('a row the user cannot use', () => {
         })
 
         const row = rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement
-        expect(within(row).getByText(LIST.badgeNotOffered)).toBeInTheDocument()
         expect(within(row).queryByText(LIST.badgeSetUp)).not.toBeInTheDocument()
         fireEvent.click(row)
         expect(drawer().getByText(LIST.notOfferedBody.replace('{currency}', 'COP'))).toBeInTheDocument()
@@ -1139,7 +1199,7 @@ describe('a row the user cannot use', () => {
         fireEvent.click(drawer().getByRole('button', { name: messages.depositAccounts.details.residenceCta }))
         jest.runAllTimers()
         jest.useRealTimers()
-        expect(mockPush).toHaveBeenCalledWith(withReturnTo('/settings/details?open=residence', HUB_RETURN))
+        expect(mockPush).toHaveBeenCalledWith(withReturnTo('/settings/verification?open=residence', HUB_RETURN))
     })
 
     it('says bank transfers and the card are closed where the country of residence closes both', () => {
@@ -1175,7 +1235,7 @@ describe('the other ways in', () => {
         const section = within(screen.getByTestId('other-ways'))
         expect(section.getByRole('heading', { name: LIST.otherWaysTitle })).toBeInTheDocument()
         expect(section.getByText(LIST.otherWaysBody)).toBeInTheDocument()
-        expect(within(bankRow('brl')).getByText('Active')).toBeInTheDocument()
+        expect(within(bankRow('brl')).getByText(messages.kyc.setup.available)).toBeInTheDocument()
         // C16: USD is listed to open above, with its own status; a second USD
         // row down here could only say it again in other words
         expect(screen.queryByTestId('bank-row-usd')).not.toBeInTheDocument()
@@ -1186,6 +1246,24 @@ describe('the other ways in', () => {
 
         fireEvent.click(bankRow('brl'))
         expect(mockPush).toHaveBeenCalledWith(withReturnTo('/add-money/pix', HUB_RETURN))
+    })
+
+    // TASK-25643 (Chip, ui#4459): the bank transfer rides the paused euro rail, and the API refuses it.
+    // With claims off there is no EUR account row, so the paused set comes from the API's answer.
+    it.each([
+        ['claims on', true],
+        ['claims off', false],
+    ])('drops the bank row of a paused corridor, %s', (_case, claimsOn) => {
+        depositAccountsEnabled = claimsOn
+        mockBankInput = { ...mockBankInput, bankChips: { ...UNLOCK_ALL, sepa: 'active', brl: 'active' } }
+        list(false, {
+            unavailable: {
+                SEPA_EU: { ...withheld('SEPA_EU', 'not-offered', 'paused'), pauseReason: 'information-request' },
+            },
+        })
+
+        expect(screen.queryByTestId('bank-row-sepa')).not.toBeInTheDocument()
+        expect(bankRow('brl')).toBeInTheDocument()
     })
 
     it('drops the bank row an active virtual account already covers', () => {
@@ -1613,14 +1691,13 @@ describe('the hub copy exists in every catalog', () => {
         'openTitle',
         'otherWaysTitle',
         'otherWaysBody',
-        'badgeLimitReached',
         'notOfferedBody',
         'countriesTitle',
         'badgeNotOffered',
         'notOpenTitle',
         'notOpenBody',
-        'copPausedTitle',
-        'copPausedBody',
+        'railPausedTitle',
+        'railPausedBody',
     ]
 
     it('es-419 and pt-BR carry every key the hub reads', () => {
@@ -1662,7 +1739,6 @@ describe('an account that waits for the home address', () => {
         })
 
         const row = rowOf(container, 'ACH_US') as HTMLElement
-        expect(within(row).getByText(LIST.badgeActionNeeded)).toBeInTheDocument()
         expect(within(row).queryByText(LIST.badgeNotOffered)).not.toBeInTheDocument()
         fireEvent.click(row)
         expect(onOpen).toHaveBeenCalledWith('ACH_US')
@@ -1682,7 +1758,6 @@ describe('an account that waits for the home address', () => {
         })
 
         const row = rowOf(container, 'ACH_US') as HTMLElement
-        expect(within(row).getByText(LIST.badgeUnderReview)).toBeInTheDocument()
         fireEvent.click(row)
         expect(onOpen).toHaveBeenCalledWith('ACH_US')
         expect(capture).toHaveBeenCalledWith('deposit_account_address_step_viewed', {
@@ -1706,10 +1781,9 @@ describe('an account that waits for the home address', () => {
     })
 
     it('keeps a residence the backend refuses Not available', () => {
-        const { container } = list(false, {
+        list(false, {
             unavailable: { ACH_US: withheld('ACH_US', 'not-offered', 'residence-restricted') },
         })
-        expect(inRow(container, 'ACH_US').getByText(LIST.badgeNotOffered)).toBeInTheDocument()
         expect(capture).not.toHaveBeenCalledWith('deposit_account_address_step_viewed', expect.anything())
     })
 })
@@ -1737,7 +1811,6 @@ describe('Add money at the account limit', () => {
         const { container } = atLimit(onOpen)
         unfoldOpenAccounts()
 
-        expect(inRow(container, 'ACH_US').queryByText(LIST.badgeLimitReached)).not.toBeInTheDocument()
         fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
         expect(mockPush).toHaveBeenCalledWith(withReturnTo('/add-money/usa/bank', HUB_RETURN))
         expect(onOpen).not.toHaveBeenCalled()
@@ -1748,7 +1821,6 @@ describe('Add money at the account limit', () => {
         const { container } = atLimit()
         unfoldOpenAccounts()
 
-        expect(inRow(container, 'FASTER_PAYMENTS_GB').queryByText(LIST.badgeLimitReached)).not.toBeInTheDocument()
         fireEvent.click(rowOf(container, 'FASTER_PAYMENTS_GB') as HTMLElement)
         expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/add-money\/[a-z-]+\/bank\?returnTo=/))
     })
@@ -1757,7 +1829,6 @@ describe('Add money at the account limit', () => {
         const { container } = atLimit()
         unfoldOpenAccounts()
 
-        expect(inRow(container, 'BANK_TRANSFER_CO').getByText(LIST.badgeLimitReached)).toBeInTheDocument()
         fireEvent.click(rowOf(container, 'BANK_TRANSFER_CO') as HTMLElement)
         expect(mockPush).not.toHaveBeenCalled()
         expect(drawer().getByText('2 accounts already open')).toBeInTheDocument()

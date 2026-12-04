@@ -13,6 +13,7 @@ jest.mock('@/components/Global/NavHeader', () => ({
     __esModule: true,
     default: ({ onPrev }: { onPrev: () => void }) => <button aria-label="Back" onClick={onPrev} />,
 }))
+jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: {} }) }))
 jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({ isTerminalFailure: false }) }))
 const loading = new Proxy({}, { get: () => ({ kind: 'loading' }) })
 jest.mock('../useAddMoneyReadiness', () => ({

@@ -6,9 +6,11 @@
 import { requestsApi } from '@/services/requests'
 import type { CreateRequestRequest } from '@/services/services.types'
 import { serverFetch } from '@/utils/api-fetch'
+import * as Sentry from '@/utils/sentry-lazy'
 
 jest.mock('@/utils/api-fetch', () => ({ serverFetch: jest.fn() }))
 jest.mock('@/utils/general.utils', () => ({ jsonStringify: (value: unknown) => JSON.stringify(value) }))
+jest.mock('@/utils/sentry-lazy', () => ({ captureMessage: jest.fn() }))
 
 const mockFetch = serverFetch as jest.MockedFunction<typeof serverFetch>
 const response = (status: number, body: unknown = {}): Response =>
@@ -90,7 +92,7 @@ describe('requestsApi.depositInstructions', () => {
 
 describe('requestsApi.payAmounts', () => {
     it('returns the per-rail amounts', async () => {
-        const body = { requestCurrency: 'EUR', requestAmount: '100.00', rails: [] }
+        const body = { requestCurrency: 'EUR', requestAmount: '100.00', remainingAmount: '40.00', rails: [] }
         mockFetch.mockResolvedValue(response(200, body))
 
         await expect(requestsApi.payAmounts('req-1')).resolves.toEqual(body)
@@ -108,5 +110,19 @@ describe('requestsApi.payAmounts', () => {
         mockFetch.mockResolvedValue(response(500))
 
         await expect(requestsApi.payAmounts('req-1')).rejects.toThrow('Failed to fetch pay amounts')
+    })
+
+    // PEANUT-UI-V2V: a body without a rails array crashed the pay screen on `rails.find`.
+    it.each([
+        ['an empty body', {}],
+        ['rails that are not an array', { requestCurrency: 'USD', requestAmount: null, rails: {} }],
+    ])('throws, with a warning naming only the route, for %s', async (_, body) => {
+        mockFetch.mockResolvedValue(response(200, body))
+
+        await expect(requestsApi.payAmounts('req-1')).rejects.toThrow('The pay amounts have the wrong shape.')
+        expect(Sentry.captureMessage).toHaveBeenCalledWith('Request pay amounts have the wrong shape', {
+            level: 'warning',
+            extra: { route: '/requests/:uuid/pay-amounts', method: 'GET' },
+        })
     })
 })

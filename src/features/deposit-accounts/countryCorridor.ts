@@ -1,5 +1,5 @@
-import { BRIDGE_ALPHA3_TO_ALPHA2, type CountryData } from '@/components/AddMoney/consts'
-import { DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER } from './rails'
+import { BRIDGE_ALPHA3_TO_ALPHA2, countryData, type CountryData } from '@/components/AddMoney/consts'
+import { DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, isClaimable } from './rails'
 import type { DepositCorridor } from './types'
 
 /**
@@ -53,4 +53,24 @@ export function corridorForCountry(
     country: Pick<CountryData, 'type' | 'iso2' | 'currency'>
 ): DepositCorridor | undefined {
     return corridorsForCountry(country)[0]
+}
+
+/**
+ * The one account in the user's name that their residence opens at home: euro in Spain, peso in Mexico,
+ * dollar in the US. None when the residence has no such account (Argentina and Brazil have a local
+ * transfer, not an account) or when it is unknown. The bank hub lists it first; it is never a route on its own,
+ * because it can be paused (COP) and the hub is where the other currencies are.
+ */
+export function residenceAccountCorridor(residenceIso2s: readonly string[]): DepositCorridor | undefined {
+    const corridors = new Set(
+        residenceIso2s.flatMap((iso2) => {
+            const country = countryData.find(
+                (entry) => entry.type === 'country' && entry.iso2?.toUpperCase() === iso2.toUpperCase()
+            )
+            return country
+                ? corridorsForCountry(country).filter((corridor) => isClaimable(DEPOSIT_RAILS[corridor]))
+                : []
+        })
+    )
+    return corridors.size === 1 ? [...corridors][0] : undefined
 }

@@ -24,9 +24,3 @@ export const FULL_MAINTENANCE_ALLOWED_PATHS = ['/', '/maintenance', '/support']
 // shared user-facing copy for cross-chain disabled paths — keep wording aligned with TokenSelector banner
 export const CROSS_CHAIN_DISABLED_MESSAGE =
     'Cross-chain claims are temporarily unavailable. Try claiming to an external wallet on the same chain as the link, or try again later.'
-
-// Catalog key (under the `addMoney` namespace) for the BRL-via-PIX onramp
-// maintenance tag — the switch carries the key, the render site translates.
-export const PIX_BRAZIL_ONRAMP_MAINTENANCE = {
-    badgeKey: 'pixMaintenanceBadge',
-} as const

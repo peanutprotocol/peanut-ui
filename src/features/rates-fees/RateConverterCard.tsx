@@ -8,16 +8,19 @@ import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
-import { formatAmountNumber } from '@/utils/currency'
+import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
+import { formatDepositFee } from '@/utils/fee-percent'
 import type { FxBulkRateEntry, FxFeeSchedule } from '@/utils/fx.utils'
 import {
     convertCurrencyAmount,
     getActiveFlatFeeForCurrency,
+    getDepositPctFee,
     parseLocaleAmount,
     QR_ENABLED_CURRENCIES,
-    RATE_DECIMALS,
     type RatesDirection,
+    usdPayoutFees,
 } from './rates-fees.utils'
+import { RatesCurrencyPicker } from './RatesCurrencyPicker'
 
 interface RateConverterCardProps {
     currency: SupportedExchangeCurrency
@@ -29,6 +32,7 @@ interface RateConverterCardProps {
     rateLoading: boolean
     feeSchedule: FxFeeSchedule
     userCountryCode?: string | null
+    onSelectCurrency: (currency: SupportedExchangeCurrency) => void
     ctaLabel: string
     ctaDisabled: boolean
     onCtaClick: () => void
@@ -44,18 +48,18 @@ export function RateConverterCard({
     rateLoading,
     feeSchedule,
     userCountryCode,
+    onSelectCurrency,
     ctaLabel,
     ctaDisabled,
     onCtaClick,
 }: RateConverterCardProps) {
     const t = useTranslations('exchangeRate')
+    const tCommon = useTranslations('common')
     const locale = useLocale()
     const isAdd = direction === 'add'
     const isUsd = currency === 'USD'
-    const dec = RATE_DECIMALS[currency]
     const hasQr = QR_ENABLED_CURRENCIES.has(currency)
 
-    const currencyFlag = getCurrencyFlagUrl(currency)
     const usdFlag = getCurrencyFlagUrl('USD')
 
     const activeRate = isUsd ? 1 : isAdd ? rateEntry?.buyRate : rateEntry?.sellRate
@@ -63,12 +67,16 @@ export function RateConverterCard({
 
     const parsedAmount = parseLocaleAmount(amountInput, locale)
     const activeFlatFee = getActiveFlatFeeForCurrency(feeSchedule, currency, direction, userCountryCode)
+    const usdFees = usdPayoutFees(feeSchedule, locale)
     // Deduct mandatory local-rail flat fees (e.g. BR resident Avenia Pix R$ 0.75) on both
     // deposit and withdrawal estimates, but never deduct optional USD Wire ($20) from the default ACH estimate.
     const flatFeeLocal =
         activeFlatFee && activeFlatFee.currency === currency && activeFlatFee.railHint !== 'wire'
             ? activeFlatFee.amount
             : 0
+    // Peanut's fee on euros coming in comes off the amount before it converts
+    const depositPctFee = getDepositPctFee(feeSchedule, currency, direction)
+    const depositFeeLocal = depositPctFee && parsedAmount > 0 ? parsedAmount * depositPctFee : 0
 
     const convertedAmount =
         activeRate && activeRate > 0
@@ -76,17 +84,12 @@ export function RateConverterCard({
                   amount: parsedAmount,
                   rate: activeRate,
                   direction,
-                  flatFeeLocal,
+                  flatFeeLocal: flatFeeLocal + depositFeeLocal,
               })
             : null
 
-    const outDecimals = isAdd ? 2 : dec > 2 ? 2 : dec
     const formattedOutput =
-        convertedAmount !== null
-            ? formatAmountNumber(convertedAmount, outDecimals, outDecimals, locale)
-            : rateLoading
-              ? '…'
-              : '—'
+        convertedAmount !== null ? formatAmountNumber(convertedAmount, 2, 2, locale) : rateLoading ? '…' : '—'
 
     const formatFlatFeeValue = () => {
         if (!activeFlatFee) return null
@@ -97,7 +100,7 @@ export function RateConverterCard({
             return `€${formatAmountNumber(activeFlatFee.amount, 2, 2, locale)}`
         }
         if (activeFlatFee.railHint === 'wire') {
-            return `$${formatAmountNumber(activeFlatFee.amount, 0, 0, locale)} (${t('converter.achZero')})`
+            return `$${formatAmountNumber(activeFlatFee.amount, 0, 0, locale)} (${t('converter.achFee', { fee: usdFees.ach })})`
         }
         return `$${formatAmountNumber(activeFlatFee.amount, 2, 2, locale)}`
     }
@@ -106,10 +109,23 @@ export function RateConverterCard({
         ? new Date(rateEntry.effectiveAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
         : null
 
-    const fromCode = isAdd ? currency : 'USD'
-    const toCode = isAdd ? 'USD' : currency
-    const fromFlag = isAdd ? currencyFlag : usdFlag
-    const toFlag = isAdd ? usdFlag : currencyFlag
+    // the side that shows `currency` (the sent side when adding, the received side
+    // when withdrawing) is the picker; the balance side is always USD
+    const currencyPicker = (
+        <RatesCurrencyPicker
+            currency={currency}
+            userCountryCode={userCountryCode}
+            onSelectCurrency={onSelectCurrency}
+        />
+    )
+    const usdChip = (
+        <span className="inline-flex shrink-0 items-center gap-2 text-label-l text-foreground-primary">
+            {usdFlag && (
+                <Image src={usdFlag} alt="" width={20} height={20} className="size-5 rounded-full object-cover" />
+            )}
+            USD
+        </span>
+    )
 
     return (
         <Card className="flex flex-col gap-3 p-4">
@@ -128,18 +144,7 @@ export function RateConverterCard({
                         aria-label={t('converter.amountAria')}
                         className="w-full min-w-0 bg-transparent text-body-m-semibold text-foreground-primary outline-none"
                     />
-                    <span className="inline-flex shrink-0 items-center gap-2 text-label-l text-foreground-primary">
-                        {fromFlag && (
-                            <Image
-                                src={fromFlag}
-                                alt={fromCode}
-                                width={20}
-                                height={20}
-                                className="size-5 rounded-full object-cover"
-                            />
-                        )}
-                        {fromCode}
-                    </span>
+                    {isAdd ? currencyPicker : usdChip}
                 </Card>
             </div>
 
@@ -168,18 +173,7 @@ export function RateConverterCard({
                     >
                         {formattedOutput}
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-2 text-label-l text-foreground-primary">
-                        {toFlag && (
-                            <Image
-                                src={toFlag}
-                                alt={toCode}
-                                width={20}
-                                height={20}
-                                className="size-5 rounded-full object-cover"
-                            />
-                        )}
-                        {toCode}
-                    </span>
+                    {isAdd ? usdChip : currencyPicker}
                 </div>
             </div>
 
@@ -192,19 +186,19 @@ export function RateConverterCard({
                     {isUsd
                         ? '1 USD = 1 USD'
                         : activeRate
-                          ? `1 USD = ${formatAmountNumber(activeRate, dec, dec, locale)} ${currency}`
+                          ? `1 USD = ${formatFiatRate(activeRate, locale)} ${currency}`
                           : rateLoading
                             ? '…'
                             : t('widget.rateUnavailable')}
                 </span>
                 <span className="text-body-xs text-foreground-secondary">
                     {isUsd
-                        ? t('converter.usdSubline')
+                        ? t('converter.usdSubline', { achFee: usdFees.ach, wireFee: usdFees.wire })
                         : oppositeRate
                           ? [
                                 isAdd
-                                    ? `${hasQr ? t('direction.withdrawQrShort') : t('direction.withdrawShort')}: ${formatAmountNumber(oppositeRate, dec, dec, locale)} ${currency}`
-                                    : `${t('direction.addShort')}: ${formatAmountNumber(oppositeRate, dec, dec, locale)} ${currency}`,
+                                    ? `${hasQr ? t('direction.withdrawQrShort') : t('direction.withdrawShort')}: ${formatFiatRate(oppositeRate, locale)} ${currency}`
+                                    : `${t('direction.addShort')}: ${formatFiatRate(oppositeRate, locale)} ${currency}`,
                                 updatedTime ? t('converter.updatedAt', { time: updatedTime }) : null,
                             ]
                                 .filter(Boolean)
@@ -213,13 +207,22 @@ export function RateConverterCard({
                 </span>
             </div>
 
+            {depositPctFee !== null && (
+                <div className="border-t border-dashed border-border-default">
+                    <DataRow
+                        label={tCommon('peanutFee')}
+                        value={formatDepositFee(parsedAmount, currency, depositPctFee)}
+                    />
+                </div>
+            )}
+
             {/* Fee row renders ONLY when a non-zero flat/provider fee actually applies */}
             {activeFlatFee && (
                 <div className="border-t border-dashed border-border-default">
                     <DataRow
                         label={
                             activeFlatFee.railHint === 'wire'
-                                ? 'Wire'
+                                ? t('converter.wireFee')
                                 : activeFlatFee.payer === 'provider'
                                   ? t('converter.providerFee')
                                   : t('converter.flatFee')

@@ -26,16 +26,21 @@ export function sharerSeesReferralOffer(
     return showsReferralOffer(residence?.verified?.country || residence?.declared?.country || null, now)
 }
 
-// the offer copy writes the end date day first; pt-BR's short month ends in a period that
-// would double the sentence's own, so the date drops it
+// pt-BR's short month ends in a period that would double the sentence's own, so a date that
+// ends a sentence drops it
+export function withoutTrailingPeriod(formattedDate: string): string {
+    return formattedDate.replace(/\.$/, '')
+}
+
+// the offer copy writes the end date day first
 export function referralOfferValues(locale: string) {
-    const endDate = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, {
-        day: 'numeric',
-        month: 'short',
-        timeZone: 'UTC',
-    })
-        .format(new Date(`${REFERRAL_V3_OFFER_END}T00:00:00Z`))
-        .replace(/\.$/, '')
+    const endDate = withoutTrailingPeriod(
+        new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, {
+            day: 'numeric',
+            month: 'short',
+            timeZone: 'UTC',
+        }).format(new Date(`${REFERRAL_V3_OFFER_END}T00:00:00Z`))
+    )
     return {
         reward: REFERRAL_V3_FRIEND_REWARD_USD,
         spend: REFERRAL_V3_FRIEND_SPEND_USD,

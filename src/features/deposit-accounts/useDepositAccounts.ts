@@ -30,7 +30,7 @@ import {
 } from './rails'
 import { applyDepositPreviewGate } from './depositGate'
 import { closeRefusedCorridors } from './reportClosures'
-import { findPixRoute, pixRouteGate, withPixRoute } from '@/features/pix/pixRoute.utils'
+import { pixCorridorGate, withPixRoute } from '@/features/pix/pixRoute.utils'
 import { holdsSlot } from './resolveScreen'
 import type {
     ClaimableCorridor,
@@ -109,6 +109,7 @@ export interface UseDepositAccountsResult {
     isError: boolean
     claimingCorridor?: DepositCorridor
     claimError?: DepositClaimError
+    clearClaimError: () => void
     claim: (corridor: DepositCorridor) => void
     refetch: () => void
 }
@@ -342,10 +343,9 @@ export function useDepositAccounts({
             gates[corridor] = effectiveGate
         }
         // Pix is the route's, whichever provider serves it: a resident of Brazil has no local rail for it
-        const pixRoute = findPixRoute(capabilities.routes, 'deposit')
-        if (pixRoute) gates.PIX_BR = pixRouteGate(pixRoute)
+        gates.PIX_BR = pixCorridorGate(gates.PIX_BR, capabilities.features, capabilities.routes)
         return { gates, staleReviewAction }
-    }, [gateFor, unavailable, capabilities.routes])
+    }, [gateFor, unavailable, capabilities.features, capabilities.routes])
 
     useEffect(() => {
         // A withheld corridor cannot be tapped through to a claim. Fetch its
@@ -407,6 +407,7 @@ export function useDepositAccounts({
     }, [claimable])
 
     const doClaim = useCallback((corridor: DepositCorridor) => claim.mutate(corridor), [claim])
+    const clearClaimError = useCallback(() => setClaimError(undefined), [])
 
     return {
         corridors,
@@ -421,10 +422,12 @@ export function useDepositAccounts({
         isError: query.isError,
         claimingCorridor,
         claimError,
+        clearClaimError,
         claim: doClaim,
         refetch: () => {
             // an explicit retry is the user saying to wait again, on every
-            // account that is still waiting
+            // account that is still waiting, and clears any stale claim failure
+            setClaimError(undefined)
             setProvisioningPolls({})
             void query.refetch()
         },
@@ -464,7 +467,7 @@ function hasAccountStillWaiting(accounts: DepositAccount[] | undefined, polls: R
  * wins, and only then does arrival order decide, so the worst case is
  * arbitrary rather than wrong.
  */
-function preferred(current: DepositAccountView | undefined, next: DepositAccountView): DepositAccountView {
+export function preferred(current: DepositAccountView | undefined, next: DepositAccountView): DepositAccountView {
     if (!current) return next
     if (next.isPrimary !== current.isPrimary) return next.isPrimary ? next : current
     const retiring = (account: DepositAccountView) => account.status === 'retiring'

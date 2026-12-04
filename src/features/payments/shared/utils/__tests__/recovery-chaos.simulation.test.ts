@@ -120,6 +120,11 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
                     if (decision.action === 'ReleaseWarned') {
                         expect(scenario.elapsedMs).toBeGreaterThan(24 * 60 * 60 * 1000)
                     }
+
+                    // Safety invariant 5: a known transfer never brings Pay back, at any age.
+                    if (send.txHash || order?.txHash || anyExecuted) {
+                        expect(decision.action).not.toBe('ReleaseWarned')
+                    }
                 }
             ),
             { numRuns: 500, seed: 20261128 }
@@ -219,8 +224,49 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
         expect(isAmbiguousMantecaSubmitResult({ error: 'Unexpected error' })).toBe(true)
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.FUNDING_PENDING_CONFIRMATION })).toBe(true)
         expect(isAmbiguousMantecaSubmitResult({ code: 'USER_OP_RECEIPT_TIMEOUT' })).toBe(true)
+        expect(
+            isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.WITHDRAWAL_PENDING_CONFIRMATION, status: 409 })
+        ).toBe(true)
+        expect(
+            isAmbiguousMantecaSubmitResult({ error: 'Rain reservation expired or no longer owned', status: 409 })
+        ).toBe(true)
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.USER_OP_REVERTED })).toBe(false)
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.PROVIDER_REJECTED })).toBe(false)
         expect(isAmbiguousMantecaSubmitResult({})).toBe(false)
+    })
+
+    it('fails closed on 408 and unrecognized 5xx while keeping proven pre-broadcast 5xx and 4xx final', () => {
+        for (const error of ['Manteca withdraw failed', 'Withdraw cancelled']) {
+            expect(isAmbiguousMantecaSubmitResult({ error, status: 500 })).toBe(true)
+            expect(isAmbiguousMantecaSubmitResult({ error, status: 400 })).toBe(false)
+            expect(isAmbiguousMantecaSubmitResult({ error })).toBe(false)
+        }
+        // Unrecognized 5xx (Fastify 500, proxy 502/503/504 JSON) and 408 fail closed
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Internal Server Error', status: 500 })).toBe(true)
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Bad Gateway', status: 502 })).toBe(true)
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Gateway Timeout', status: 504 })).toBe(true)
+        expect(isAmbiguousMantecaSubmitResult({ status: 503 })).toBe(true)
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Request Timeout', status: 408 })).toBe(true)
+
+        // Post-broadcast corporate-account 500 from mantecaPublicError also fails closed
+        expect(
+            isAmbiguousMantecaSubmitResult({
+                error: 'Transfers temporarily unavailable',
+                code: API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE,
+                status: 500,
+            })
+        ).toBe(true)
+        expect(
+            isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE, status: 503 })
+        ).toBe(true)
+
+        // Proven pre-broadcast / confirmed-reverted 5xx responses remain final
+        expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.USER_OP_REVERTED, status: 500 })).toBe(false)
+        expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.USER_OP_REJECTED, status: 500 })).toBe(false)
+        expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.PROVIDER_REJECTED, status: 500 })).toBe(false)
+        expect(isAmbiguousMantecaSubmitResult({ error: 'CLAIM_STORE_UNAVAILABLE', status: 503 })).toBe(false)
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Failed to broadcast UserOp', status: 500 })).toBe(false)
+
+        expect(isAmbiguousMantecaSubmitResult({ error: 'Duplicate transaction', status: 400 })).toBe(false)
     })
 })

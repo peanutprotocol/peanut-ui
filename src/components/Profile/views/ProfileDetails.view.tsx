@@ -10,6 +10,7 @@ import NavHeader from '@/components/Global/NavHeader'
 import { Accordion } from '@/components/0_Bruddle/Accordion'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
+import { Section } from '@/components/0_Bruddle/Section'
 import DeleteAccountButton from '@/components/Settings/DeleteAccountButton'
 import ResidenceMenuItem from '../components/ResidenceMenuItem'
 import ShowNameToggle from '../components/ShowNameToggle'
@@ -22,6 +23,8 @@ import { humanizeOccupation, useOccupationLabels } from '@/features/paperwork-ve
 import { DOCUMENT_KEYS } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { useOptionLabel } from '@/features/paperwork-verification/useOptionLabel'
 import { useSafeBack } from '@/hooks/useSafeBack'
+import { VerificationIdCheck } from '@/features/verification/components/VerificationIdCheck'
+import { VerificationPaymentMethods } from '@/features/verification/components/VerificationPaymentMethods'
 import { localizedCountryName } from '@/utils/country-name.utils'
 
 export const PROFILE_DETAILS_QUERY_KEY = ['kyc-details'] as const
@@ -95,16 +98,19 @@ function NameVisibilitySetting({ visible, label }: { visible: boolean; label: st
 }
 
 /**
- * Profile: what the user gave at sign-up and in verification, read from Sumsub,
- * including an address and tax number when the API returns them.
+ * Verification (TASK-25133, spec 4.3): where the ID check stands, the payment methods with one pill
+ * each, then the personal details: what the user gave at sign-up and in verification, read from
+ * Sumsub, including an address and tax number when the API returns them. The file keeps its old name
+ * so the screen keeps its wordiness baseline.
  */
-export const ProfileDetailsView = () => {
+export const VerificationView = () => {
     const { user } = useAuth()
-    return <ProfileDetails key={user?.user.userId} />
+    return <Verification key={user?.user.userId} />
 }
 
-function ProfileDetails() {
+function Verification() {
     const t = useTranslations('profile.details')
+    const tScreen = useTranslations('verification.screen')
     const tDocuments = useTranslations('kyc.documents')
     const tMenu = useTranslations('profile.menu')
     const tEmail = useTranslations('profile.edit.fields')
@@ -189,54 +195,67 @@ function ProfileDetails() {
         : null
     return (
         <div className="flex w-full flex-col gap-6">
-            <NavHeader title={t('title')} onPrev={onBack} />
-            <ResidenceMenuItem />
-            {!!user?.user.fullName?.trim() && (
-                <NameVisibilitySetting visible={user.user.showFullName ?? false} label={tMenu('showFullName')} />
-            )}
-            <Card position="solo" className={receiptDataRowCardClassName} data-testid="profile-details">
-                <DataRowGroup>
-                    {name && row('name', t('rows.name'), name)}
-                    {surname && row('surname', t('rows.surname'), surname)}
-                    {email && row('email', t('rows.email'), email)}
-                </DataRowGroup>
-                <DataRowGroup>
-                    {verifiedResidence && row('residence', t('rows.verifiedResidence'), country(verifiedResidence))}
-                    {residence?.secondaryDeclaredCountry &&
-                        row('secondResidence', t('rows.secondResidence'), country(residence.secondaryDeclaredCountry))}
-                    {details?.nationality && row('nationality', t('rows.nationality'), country(details.nationality))}
-                    {details?.idNationality &&
-                        details.idNationality !== details.nationality &&
-                        row('idNationality', t('rows.idNationality'), country(details.idNationality))}
-                    {detailRows(IDENTITY_ROWS)}
-                    {documentName && row('document', t('rows.document'), documentName)}
-                </DataRowGroup>
-                {isPending ? (
-                    <SkeletonRows />
-                ) : (
-                    <>
+            <NavHeader title={tScreen('title')} onPrev={onBack} />
+            <VerificationIdCheck />
+            <VerificationPaymentMethods />
+            <Section title={tScreen('personalDetails')}>
+                <div className="flex flex-col gap-4">
+                    <ResidenceMenuItem />
+                    {!!user?.user.fullName?.trim() && (
+                        <NameVisibilitySetting
+                            visible={user.user.showFullName ?? false}
+                            label={tMenu('showFullName')}
+                        />
+                    )}
+                    <Card position="solo" className={receiptDataRowCardClassName} data-testid="profile-details">
                         <DataRowGroup>
-                            {detailRows(['phone'])}
-                            {detailRows(['address', 'taxId'])}
+                            {name && row('name', t('rows.name'), name)}
+                            {surname && row('surname', t('rows.surname'), surname)}
+                            {email && row('email', t('rows.email'), email)}
                         </DataRowGroup>
-                        <DataRowGroup>{detailRows(MONEY_ROWS)}</DataRowGroup>
-                        <DataRowGroup>{detailRows(PERSONAL_ROWS)}</DataRowGroup>
-                    </>
-                )}
-            </Card>
-            {user && (
-                <>
-                    <Accordion type="single" collapsible value={openSection} onValueChange={setOpenSection}>
-                        <Accordion.Item value="email">
-                            <Accordion.Trigger title={tEmail('email')} data-testid="profile-email-settings" />
-                            <Accordion.Content>
-                                <EmailSettings onSaved={() => setOpenSection('')} />
-                            </Accordion.Content>
-                        </Accordion.Item>
-                    </Accordion>
-                    <DeleteAccountButton />
-                </>
-            )}
+                        <DataRowGroup>
+                            {verifiedResidence &&
+                                row('residence', t('rows.verifiedResidence'), country(verifiedResidence))}
+                            {residence?.secondaryDeclaredCountry &&
+                                row(
+                                    'secondResidence',
+                                    t('rows.secondResidence'),
+                                    country(residence.secondaryDeclaredCountry)
+                                )}
+                            {details?.nationality &&
+                                row('nationality', t('rows.nationality'), country(details.nationality))}
+                            {details?.idNationality &&
+                                details.idNationality !== details.nationality &&
+                                row('idNationality', t('rows.idNationality'), country(details.idNationality))}
+                            {detailRows(IDENTITY_ROWS)}
+                            {documentName && row('document', t('rows.document'), documentName)}
+                        </DataRowGroup>
+                        {isPending ? (
+                            <SkeletonRows />
+                        ) : (
+                            <>
+                                <DataRowGroup>
+                                    {detailRows(['phone'])}
+                                    {detailRows(['address', 'taxId'])}
+                                </DataRowGroup>
+                                <DataRowGroup>{detailRows(MONEY_ROWS)}</DataRowGroup>
+                                <DataRowGroup>{detailRows(PERSONAL_ROWS)}</DataRowGroup>
+                            </>
+                        )}
+                    </Card>
+                    {user && (
+                        <Accordion type="single" collapsible value={openSection} onValueChange={setOpenSection}>
+                            <Accordion.Item value="email">
+                                <Accordion.Trigger title={tEmail('email')} data-testid="profile-email-settings" />
+                                <Accordion.Content>
+                                    <EmailSettings onSaved={() => setOpenSection('')} />
+                                </Accordion.Content>
+                            </Accordion.Item>
+                        </Accordion>
+                    )}
+                </div>
+            </Section>
+            {user && <DeleteAccountButton />}
         </div>
     )
 }

@@ -26,7 +26,7 @@ describe('KycVerificationInProgressModal — supplement phase', () => {
         const onStartSupplement = jest.fn()
         renderSupplementPhase({ onStartSupplement })
 
-        expect(screen.getByText('Add a proof of address')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Add a proof of address' })).toBeInTheDocument()
         expect(
             screen.getByText(
                 'Your ID is verified. To open your bank accounts, our payment partner also needs a proof of address, such as a recent bank statement or utility bill.'
@@ -34,7 +34,7 @@ describe('KycVerificationInProgressModal — supplement phase', () => {
         ).toBeInTheDocument()
         screen.getByTestId('kyc-supplement-cta').click()
         expect(onStartSupplement).toHaveBeenCalledTimes(1)
-        expect(screen.getByTestId('kyc-supplement-cta')).toHaveTextContent('Add proof of address')
+        expect(screen.getByTestId('kyc-supplement-cta')).toHaveTextContent('Add a proof of address')
     })
 
     it('lets the user do it later', () => {
@@ -43,6 +43,6 @@ describe('KycVerificationInProgressModal — supplement phase', () => {
 
         screen.getByTestId('kyc-supplement-later').click()
         expect(onSkipSupplement).toHaveBeenCalledTimes(1)
-        expect(screen.getByTestId('kyc-supplement-later')).toHaveTextContent('Do this later')
+        expect(screen.getByTestId('kyc-supplement-later')).toHaveTextContent('Not now')
     })
 })

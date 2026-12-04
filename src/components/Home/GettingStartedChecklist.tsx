@@ -14,6 +14,7 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useModalsContext } from '@/context/ModalsContext'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
+import { useWallet } from '@/hooks/wallet/useWallet'
 import { checklistProgress, type OnboardingState } from '@/utils/activation-step.utils'
 import { KycStatusDrawer } from '@/components/Kyc/KycStatusDrawer'
 import posthog from 'posthog-js'
@@ -21,6 +22,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import type { SignupPreferences } from '@/types/signup-preferences'
+import type { AddMoneyRow, IdCheckRow } from '@/features/home/homeVerification'
+import { STATUS_WORD_KEYS } from '@/features/kyc-features/statusWordKeys'
 
 type SignupPaymentChannel = SignupPreferences['paymentChannel']
 
@@ -34,10 +37,8 @@ interface ChecklistItem {
     /** always one line (copy sized for 320px), in every state, so every row is the same height */
     sub: string | null
     done: boolean
-    /** open but nothing to do yet (ID check in review): "In review" on the subtitle line */
+    /** open but nothing to do yet (documents in review) */
     inReview?: boolean
-    /** the ID check needs something from the user: "Action needed" on the subtitle line */
-    needsAction?: boolean
     /** the row holds its place while its content is unknown (card eligibility loading) */
     pending?: boolean
     /** done and still tappable: the ID check opens its status, which names any follow-up a feature asks for */
@@ -63,6 +64,22 @@ const FIRST_PAYMENT_HELD_CARD_NOTE_KEY = {
     card_qr: 'firstPaymentHeldCardQrNote',
     card: 'firstPaymentHeldCardNote',
     qr: 'firstPaymentQrNote',
+} as const
+
+/** What the checklist says about verification (TASK-25133, spec 6.1), decided in `homeVerification.ts`. */
+export interface ChecklistVerification {
+    idRow: IdCheckRow
+    addMoney: AddMoneyRow
+    /** the declared card's word, or null for today's line */
+    cardWord: 'under_review' | 'not_approved' | null
+}
+
+const ID_ROW_KEY = {
+    start: 'verifyIdentityNote',
+    continue: 'continueIdCheck',
+    in_review: 'documentsInReview',
+    selfie_retake: 'selfieRetake',
+    done: 'verifyIdentityDone',
 } as const
 
 /** the pulse placeholder for a one-line subtitle (design.md skeleton recipe) */
@@ -93,8 +110,16 @@ const GettingStartedChecklist = ({
     showWelcome = true,
     onStartIdentityCheck,
     signupPaymentChannel,
+    verification,
+    onAccountStep,
+    refusalTitleKey,
 }: {
     onboarding: OnboardingState
+    verification: ChecklistVerification
+    /** a final ID refusal's own title from the one rule (`identityRejection`); the row's line otherwise */
+    refusalTitleKey?: string
+    /** starts the step an account asks for (ActivationCTAs owns the flow) */
+    onAccountStep: (currency: string) => void
     showWelcome?: boolean
     /** how the user said at signup they would pay; null on accounts made before the question */
     signupPaymentChannel?: SignupPaymentChannel | null
@@ -107,10 +132,15 @@ const GettingStartedChecklist = ({
 }) => {
     const t = useTranslations('home.gettingStarted')
     const tKyc = useTranslations('kyc')
+    const tRoot = useTranslations()
+    const tDrawers = useTranslations('verification.drawers')
     const router = useRouter()
     const { setIsQRScannerOpen } = useModalsContext()
     const restrictions = useResidenceRestrictions()
     const depositAccountsEnabled = useDepositAccountsEnabled()
+    const { spendableBalance, isSpendableBalanceSettled } = useWallet()
+    // a settled live zero only: a balance loading or refreshing (a deposit landing) keeps the payment row as it is
+    const noMoney = isSpendableBalanceSettled && spendableBalance === 0n
     const [isChooserOpen, setIsChooserOpen] = useState(false)
     // the identity status drawer: what the check needs, and its one fix
     const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState(false)
@@ -118,11 +148,41 @@ const GettingStartedChecklist = ({
     const [keepStatusDrawerMounted, setKeepStatusDrawerMounted] = useState(false)
 
     const { verify, addMoneyDone, firstPaymentDone, firstPaymentRoute } = onboarding
+    const { idRow, addMoney, cardWord } = verification
 
-    const items: ChecklistItem[] = useMemo(() => {
+    // the rows, and the QR payment the chooser shares with the payment row
+    const { items, payByQr } = useMemo(() => {
         const tap = (id: ChecklistItemId, action: () => void) => () => {
             posthog.capture(ANALYTICS_EVENTS.HOME_CHECKLIST_ITEM_CLICKED, { item: id })
             action()
+        }
+        const idNeedsAction = idRow === 'selfie_retake' || idRow === 'action_needed'
+        const accountNeedsAction = !addMoneyDone && addMoney.kind === 'account' && addMoney.word === 'action_needed'
+        const accountName = (currency: string, transfer: boolean) =>
+            transfer ? currency : tDrawers('accountName', { currency })
+        const openIdCheck = () => {
+            if (verify !== 'todo') {
+                // the check's own status: its fix (resubmit, or
+                // the email collision's way out), "in review", or
+                // verified with what a feature still asks for (/verify)
+                setIsStatusDrawerOpen(true)
+            } else {
+                // the start picks the flow, then the residence (ActivationCTAs)
+                onStartIdentityCheck?.()
+            }
+        }
+        // a request opens its step; every other state opens Add money
+        const openAddMoney = () =>
+            addMoney.kind === 'account' && accountNeedsAction
+                ? onAccountStep(addMoney.account.currency)
+                : router.push('/add-money')
+        // a QR cannot be paid with nothing in: the scanner was a dead end for 243 people (Release 171
+        // replays, pattern 1), so money comes first. Before the ID check every Add money way says to verify
+        // first, so the check comes first. A balance loading or refreshing keeps the scanner.
+        const payByQr = () => {
+            if (!noMoney) setIsQRScannerOpen(true)
+            else if (verify === 'done' || verify === 'failed') openAddMoney()
+            else openIdCheck()
         }
         const rows: ChecklistItem[] = [
             {
@@ -134,54 +194,41 @@ const GettingStartedChecklist = ({
             },
             {
                 id: 'verify-identity',
-                bubble: CONCEPT_ICONS.verification,
+                bubble: idNeedsAction ? { ...CONCEPT_ICONS.verification, color: 'yellow' } : CONCEPT_ICONS.verification,
                 label: t('verifyIdentity'),
                 sub:
-                    verify === 'done'
-                        ? t('verifyIdentityDone')
-                        : verify === 'in_review'
-                          ? t('inReview')
-                          : verify === 'action_required'
-                            ? tKyc('actionNeeded')
-                            : verify === 'failed'
-                              ? tKyc('statusFailed')
-                              : t('verifyIdentityNote'),
-                done: verify === 'done',
-                inReview: verify === 'in_review',
-                needsAction: verify === 'action_required',
+                    idRow === 'action_needed'
+                        ? tKyc('actionNeeded')
+                        : idRow === 'failed'
+                          ? tRoot((refusalTitleKey ?? 'home.verification.documentsRefusedTitle') as never)
+                          : t(ID_ROW_KEY[idRow]),
+                done: idRow === 'done',
+                inReview: idRow === 'in_review',
                 opensWhenDone: true,
                 // a final decision has no step for the user: support is on
                 // the blocked card this list replaces once it is hidden
-                onTap:
-                    verify === 'failed'
-                        ? undefined
-                        : tap('verify-identity', () => {
-                              if (verify === 'action_required' || verify === 'in_review' || verify === 'done') {
-                                  // the check's own status: its fix (resubmit, or
-                                  // the email collision's way out), "in review", or
-                                  // verified with what a feature still asks for (/verify)
-                                  setIsStatusDrawerOpen(true)
-                              } else {
-                                  // the start picks the flow, then the residence (ActivationCTAs)
-                                  onStartIdentityCheck?.()
-                              }
-                          }),
+                onTap: verify === 'failed' ? undefined : tap('verify-identity', openIdCheck),
             },
             {
                 id: 'add-money',
-                bubble: { ...CONCEPT_ICONS.addMoney, icon: 'plus' },
+                bubble: { ...CONCEPT_ICONS.addMoney, icon: 'plus', ...(accountNeedsAction && { color: 'yellow' }) },
                 label: t('addMoney'),
                 // A residence no bank provider onboards drops the bank half
                 // rather than offering a route that cannot deliver.
                 sub: addMoneyDone
                     ? t('addMoneyDone')
-                    : restrictions.banking
-                      ? t('addMoneyRoutesNoBank')
-                      : depositAccountsEnabled
-                        ? t('addMoneyStandingAccounts')
-                        : t('addMoneyRoutes'),
+                    : addMoney.kind === 'account'
+                      ? t('rowStatus', {
+                            name: accountName(addMoney.account.currency, addMoney.account.transfer),
+                            status: tRoot(STATUS_WORD_KEYS[addMoney.word]),
+                        })
+                      : restrictions.banking
+                        ? t('addMoneyRoutesNoBank')
+                        : depositAccountsEnabled
+                          ? t('addMoneyStandingAccounts')
+                          : t('addMoneyRoutes'),
                 done: addMoneyDone,
-                onTap: tap('add-money', () => router.push('/add-money')),
+                onTap: tap('add-money', openAddMoney),
             },
         ]
         if (firstPaymentRoute === 'pending') {
@@ -199,22 +246,34 @@ const GettingStartedChecklist = ({
                 id: 'first-payment',
                 bubble: firstPaymentBubble(route, signupPaymentChannel),
                 label: t('firstPayment'),
-                sub: t((onboarding.cardHeld ? FIRST_PAYMENT_HELD_CARD_NOTE_KEY : FIRST_PAYMENT_NOTE_KEY)[route]),
+                sub: cardWord
+                    ? t('rowStatus', { name: tRoot('card.entry.navTitle'), status: tRoot(STATUS_WORD_KEYS[cardWord]) })
+                    : t((onboarding.cardHeld ? FIRST_PAYMENT_HELD_CARD_NOTE_KEY : FIRST_PAYMENT_NOTE_KEY)[route]),
                 done: firstPaymentDone,
                 onTap: tap('first-payment', () => {
-                    if (route === 'card_qr') setIsChooserOpen(true)
-                    else if (route === 'card') router.push('/card')
-                    else setIsQRScannerOpen(true)
+                    // The card's own flow funds its $10 in place, so with nothing in, a user the card is
+                    // open to goes to the card (Release 171 review round 2).
+                    if (route === 'card' || (route === 'card_qr' && noMoney)) router.push('/card')
+                    else if (route === 'card_qr') setIsChooserOpen(true)
+                    else payByQr()
                 }),
             })
         }
-        return rows
+        return { items: rows, payByQr }
     }, [
         onboarding.cardHeld,
+        addMoney,
+        cardWord,
+        idRow,
+        onAccountStep,
+        refusalTitleKey,
+        tDrawers,
+        tRoot,
         addMoneyDone,
         depositAccountsEnabled,
         firstPaymentDone,
         firstPaymentRoute,
+        noMoney,
         restrictions.banking,
         onStartIdentityCheck,
         signupPaymentChannel,
@@ -295,8 +354,6 @@ const GettingStartedChecklist = ({
                                     <Badge status="completed" type="icon" />
                                 ) : item.inReview ? (
                                     <Badge status="processing" type="icon" />
-                                ) : item.needsAction ? (
-                                    <Badge status="pending" type="icon" />
                                 ) : undefined
                             }
                             chevron={tappable}
@@ -313,7 +370,7 @@ const GettingStartedChecklist = ({
                 />
             )}
             {firstPaymentRoute === 'card_qr' && (
-                <FirstPaymentChooser open={isChooserOpen} onClose={() => setIsChooserOpen(false)} />
+                <FirstPaymentChooser open={isChooserOpen} onClose={() => setIsChooserOpen(false)} onScanQr={payByQr} />
             )}
         </Section>
     )

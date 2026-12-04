@@ -3,13 +3,13 @@
 import { formatFiniteDisplay } from '@/utils/currency'
 
 import { useTranslations } from 'next-intl'
-import { useRouter } from 'next/navigation'
 import { formatUnits } from 'viem'
 import { loadingStateKey } from '@/i18n/app/loading-states'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import CooldownErrorText from '@/components/Global/RainCooldown/CooldownErrorText'
 import RateUnavailable from '@/components/Global/RateUnavailable'
 import NavHeader from '@/components/Global/NavHeader'
@@ -25,7 +25,7 @@ import { useCardMarkupRate } from '@/hooks/useCardMarkupRate'
 import { useModalsContext } from '@/context/ModalsContext'
 import { calculateSavingsInCents, hasCardMarkupComparison } from '@/utils/qr-payment.utils'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
-import { withReturnTo } from '@/utils/return-to.utils'
+import { formatBankAmount } from '@/utils/currency'
 import { useQrPayFlow } from '../QrPayFlowContext'
 import { pixKeyOwnerDetails } from '@/utils/pix.utils'
 import { AmountCard } from '@/features/payments/shared/components/AmountCard'
@@ -37,13 +37,15 @@ export function QrPayFormView() {
     const t = useAppTranslations('qrPay')
     const tNav = useTranslations('navigation')
     const tLoading = useTranslations('loadingStates')
-    const router = useRouter()
+    const tAdd = useTranslations('addMoney')
+    const tCard = useTranslations('card.addMoney')
     const {
         qrPayment,
         merchantName,
         merchantTaxId,
         recipientBankName,
         providerFee,
+        noFee,
         providerId,
         amountFixed,
         shownRate,
@@ -63,6 +65,7 @@ export function QrPayFormView() {
         isBlockingError,
         balanceErrorMessage,
         isShortOfBalance,
+        addMoney,
         rateUnavailable,
         retryRate,
         shouldBlockPay,
@@ -124,10 +127,6 @@ export function QrPayFormView() {
               }
             : null
 
-    // The scan lives in this page's URL, so Add money can bring the user back to the same QR.
-    const addMoney = () =>
-        router.push(withReturnTo('/add-money', `${window.location.pathname}${window.location.search}`))
-
     const limitsCardProps = getLimitsWarningCardProps({
         validation: limitsValidation,
         flowType: 'qr-payment',
@@ -151,6 +150,8 @@ export function QrPayFormView() {
         !usdAmount ||
         usdAmount === '0.00' ||
         limitsValidation.isBlocking
+    // "I've sent the transfer" (TASK-25467): the note and a waiting Pay replace the error and "Add $X"
+    const bankSent = isShortOfBalance && !payBlocked ? addMoney.bankSent : undefined
 
     return (
         <>
@@ -200,7 +201,11 @@ export function QrPayFormView() {
                         walletBalance={balance ? formatUnits(balance, PEANUT_WALLET_TOKEN_DECIMALS) : undefined}
                         hideBalance
                         // only show balance error if limits blocking card is not displayed (warnings can coexist)
-                        error={balanceErrorMessage && !limitsValidation.isBlocking ? balanceErrorMessage : undefined}
+                        error={
+                            balanceErrorMessage && !limitsValidation.isBlocking && !bankSent
+                                ? balanceErrorMessage
+                                : undefined
+                        }
                     />
 
                     {/* Limits Warning/Error Card */}
@@ -220,25 +225,55 @@ export function QrPayFormView() {
                         rate={hideRate ? undefined : { price: shownRate ?? currency.price, code: currency.code }}
                         savings={savings}
                         providerFee={providerFee}
+                        noFee={noFee}
                         providerId={providerId}
                     />
 
-                    {/* The balance is the one thing in the way: adding money is the way on, not a disabled Pay */}
-                    {isShortOfBalance && !payBlocked ? (
-                        <Button data-testid="qr-pay-add-money" onClick={addMoney} shadowSize="4">
-                            {t('addMoney')}
-                        </Button>
-                    ) : (
-                        <Button
-                            data-testid="qr-pay-confirm"
-                            onClick={payQR}
-                            shadowSize="4"
-                            loading={isLoading || isQuoteRecovering}
-                            disabled={payBlocked || !!balanceErrorMessage}
-                        >
-                            {isLoading ? tLoading(loadingStateKey(loadingState)) : tNav('pay')}
-                        </Button>
+                    {bankSent && (
+                        <Callout priority="info" className="w-full" data-testid="qr-pay-add-money-bank-sent">
+                            {bankSent.usd
+                                ? tCard('bankSentPending', { amount: formatBankAmount(bankSent.usd, 'USD') })
+                                : tCard('bankSentPendingNoAmount')}
+                        </Callout>
                     )}
+
+                    {/* the tertiary sits gap-6 under the primary (design.md tertiary CTA) */}
+                    <div className="flex flex-col gap-6">
+                        {/* The balance is the one thing in the way: adding money in place is the way on, not a
+                            disabled Pay. Funding never pays: Pay comes back for a tap. */}
+                        {isShortOfBalance && !payBlocked && !bankSent ? (
+                            <Button
+                                variant="primary"
+                                icon="arrow-down"
+                                onClick={addMoney.open}
+                                data-testid="qr-pay-add-money"
+                            >
+                                {addMoney.gapUsd
+                                    ? tAdd('addAmount', { amount: formatBankAmount(addMoney.gapUsd, 'USD') })
+                                    : tAdd('title')}
+                            </Button>
+                        ) : (
+                            <Button
+                                data-testid="qr-pay-confirm"
+                                onClick={payQR}
+                                shadowSize="4"
+                                loading={isLoading || isQuoteRecovering}
+                                disabled={payBlocked || !!balanceErrorMessage}
+                            >
+                                {isLoading ? tLoading(loadingStateKey(loadingState)) : tNav('pay')}
+                            </Button>
+                        )}
+                        {bankSent && (
+                            <LinkButton
+                                className="self-center"
+                                onClick={addMoney.open}
+                                data-testid="qr-pay-add-money-another-way"
+                            >
+                                {tAdd('anotherWay')}
+                            </LinkButton>
+                        )}
+                    </div>
+                    {addMoney.drawer}
 
                     {/* Neutral controller-rotation notice — the quote moved, the payment did not fail */}
                     {quoteUpdatedNotice && (

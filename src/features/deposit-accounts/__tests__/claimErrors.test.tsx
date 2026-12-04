@@ -12,11 +12,14 @@ jest.mock('@/context/authContext', () => ({
 import { fireEvent, render, screen } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import messages from '@/i18n/app/messages/en.json'
+import esMessages from '@/i18n/app/messages/es-419.json'
+import esArMessages from '@/i18n/app/messages/es-AR.json'
+import ptMessages from '@/i18n/app/messages/pt-BR.json'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { DepositAccountsFlow } from '../components/DepositAccountsFlow'
 import { claimErrorKey } from '../claimErrors'
 import { corridorRecord, emptyCorridorRecord } from '../rails'
-import type { DepositAccountView } from '../types'
+import type { DepositAccountView, DepositCorridor } from '../types'
 import type { DepositClaimError } from '../useDepositAccounts'
 import type { GateState } from '@/utils/capability-gate'
 
@@ -35,12 +38,16 @@ jest.mock('../components/DepositAccountsListScreen', () => ({
 
 const BACKEND_SENTENCE = 'Could not open the account'
 
-const claimFailedWith = (claimError: DepositClaimError, onContactSupport: jest.Mock = jest.fn()) =>
+const claimFailedWith = (
+    claimError: DepositClaimError,
+    onContactSupport: jest.Mock = jest.fn(),
+    corridor: DepositCorridor = 'SEPA_EU'
+) =>
     render(
         <NextIntlClientProvider locale="en" messages={messages}>
-            <NuqsTestingAdapter searchParams="?step=claim&corridor=SEPA_EU">
+            <NuqsTestingAdapter searchParams={`?step=claim&corridor=${corridor}`}>
                 <DepositAccountsFlow
-                    corridors={['SEPA_EU']}
+                    corridors={[corridor]}
                     accounts={emptyCorridorRecord<DepositAccountView>()}
                     gates={corridorRecord(() => ({ kind: 'ready' }) as GateState)}
                     isLoading={false}
@@ -148,9 +155,48 @@ describe('the claim error a user reads', () => {
         expect(screen.queryByRole('button', { name: messages.depositAccounts.gate.supportCta })).not.toBeInTheDocument()
     })
 
+    /**
+     * Release 171 support case: with the COP kill switch on, a holder whose
+     * account the list hides tried to open a new one and read the generic
+     * failure. The paused rail refuses every claim, so the screen says paused,
+     * offers a person and no retry.
+     */
+    it('says a paused rail is paused, with support and no retry', () => {
+        const onContactSupport = jest.fn()
+        claimFailedWith(
+            {
+                corridor: 'BANK_TRANSFER_CO',
+                message: 'Colombian peso deposits are paused',
+                code: 'RAIL_PAUSED',
+                status: 409,
+                unavailable: false,
+            },
+            onContactSupport,
+            'BANK_TRANSFER_CO'
+        )
+
+        const list = messages.depositAccounts.list
+        expect(screen.getByText(list.railPausedTitle.replace('{currency}', 'COP'))).toBeInTheDocument()
+        expect(screen.getByText(list.railPausedBody.replace('{currency}', 'COP'))).toBeInTheDocument()
+        expect(screen.queryByText(messages.depositAccounts.claim.errorTitle)).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Open COP account' })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.gate.supportCta }))
+        expect(onContactSupport).toHaveBeenCalledWith('BANK_TRANSFER_CO', 'blocked')
+    })
+
     it('names the residence rule on the refusal that carries no code', () => {
         claimFailedWith({ corridor: 'SEPA_EU', message: BACKEND_SENTENCE, status: 403, unavailable: false })
 
         expect(screen.getByText(messages.depositAccounts.errors.residenceRestricted)).toBeInTheDocument()
+    })
+})
+
+describe('the paused copy', () => {
+    it('exists in every catalog', () => {
+        for (const catalog of [messages, esMessages, esArMessages, ptMessages]) {
+            const list = (catalog as any).depositAccounts.list
+            expect(list.railPausedTitle).toContain('{currency}')
+            expect(list.railPausedBody).toContain('{currency}')
+        }
     })
 })

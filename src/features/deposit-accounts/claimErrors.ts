@@ -1,3 +1,5 @@
+import { API_ERROR_CODES } from '@/services/api-error'
+
 /**
  * Which sentence a failed claim gets, from the wire discriminant rather than
  * the backend's own words.
@@ -51,4 +53,13 @@ export function claimErrorKey(code: string | undefined, status: number | undefin
 
 export function claimErrorOffersSupport(key: ClaimErrorKey): boolean {
     return OFFERS_SUPPORT.has(key)
+}
+
+/**
+ * The rail is paused for everyone, not refused for this user: the claim screen
+ * says so with the paused copy and offers no retry, since none can pass until
+ * the rail reopens.
+ */
+export function claimRailPaused(code: string | undefined): boolean {
+    return code === API_ERROR_CODES.RAIL_PAUSED
 }

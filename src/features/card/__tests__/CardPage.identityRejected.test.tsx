@@ -89,7 +89,7 @@ it('a Sumsub duplicate on the card tab shows the duplicate reason with support f
         user: { user: { userId: 'u1' }, identityVerification: mockIdentity },
     })
     renderPage()
-    expect(screen.getByText(/already linked to another Peanut account/)).toBeInTheDocument()
+    expect(screen.getByText(/is on another Peanut account/)).toBeInTheDocument()
     expect(screen.queryByText('We need more information')).toBeNull()
     const names = screen.getAllByRole('button').map((b) => b.textContent)
     expect(names.indexOf('Contact support')).toBeLessThan(names.indexOf('Log in to another account'))
@@ -105,5 +105,5 @@ it('a cardholder is never sent to the rejection screen', () => {
         user: { user: { userId: 'u1' }, identityVerification: mockIdentity },
     })
     renderPage()
-    expect(screen.queryByText(/already linked to another Peanut account/)).toBeNull()
+    expect(screen.queryByText(/is on another Peanut account/)).toBeNull()
 })

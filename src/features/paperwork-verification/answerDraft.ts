@@ -15,6 +15,8 @@ const keyFor = (userId: string) => `${PREFIX}${userId}`
 const TTL_MS = 7 * 24 * 60 * 60 * 1000
 // The tax number never touches storage, as nowhere else at Peanut: after a restart it is asked again.
 const NEVER_KEPT = new Set(['taxId'])
+/** Whether the draft keeps a typed answer to this field until its step is saved. */
+export const draftKeeps = (key: string) => !NEVER_KEPT.has(key)
 
 /** `residence`: the residence the account had declared when the answers were typed. */
 type Draft = { values: PaperworkVerificationAnswers; updatedAt: number; residence?: string | null }

@@ -134,26 +134,6 @@ export default function DataRowPage() {
                         <DataRow label="Beneficiary" value="Jane Doe" allowCopy />
                     </Card>
                 </ProductUsage.Example>
-
-                <ProductUsage.Example
-                    title="Accounts & payments — per-transfer caps"
-                    path="src/components/Profile/views/MethodLimits.tsx"
-                    description="A per-transfer bank cap is a plain labelled value, so it reads as a receipt row — this replaced a hand-rolled ListItem title/trailing pair."
-                    code={`<Card position="solo" className="divide-y divide-dashed divide-border-default px-4 py-0">
-    {bridgeSummaries.map((summary) => (
-        <DataRow
-            key={summary.direction}
-            label={t(summary.direction === 'deposit' ? 'limits.depositPerTransfer' : 'limits.withdrawalPerTransfer')}
-            value={summary.perTransaction}
-        />
-    ))}
-</Card>`}
-                >
-                    <Card position="solo" className="divide-y divide-dashed divide-border-default px-4 py-0">
-                        <DataRow label="Deposit per transfer" value="$10,000" />
-                        <DataRow label="Withdrawal per transfer" value="$10,000" />
-                    </Card>
-                </ProductUsage.Example>
             </ProductUsage>
         </DocPage>
     )

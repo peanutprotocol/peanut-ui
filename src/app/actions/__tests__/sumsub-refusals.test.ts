@@ -307,6 +307,7 @@ describe('startResidenceChangeVerification — wire shape', () => {
 
         expect(mockFetch).toHaveBeenCalledWith('/users/residence-change/start', {
             method: 'POST',
+            offeredStep: { step: 'residence_change', family: 'PT', follows: ['RESIDENCE_ACTION_REVIEW_PENDING'] },
             headers: { 'Content-Type': 'application/json', 'x-kyc-client': '3' },
             body: JSON.stringify({ targetCountry: 'PT' }),
         })
@@ -608,5 +609,17 @@ describe('a Manteca Brazil session refused with PIX_PROVIDER_MOVED keeps its cod
         respondWith(409, MOVED)
         const result = await startKycAction('sumsub:manteca_br')
         expect(result).toMatchObject({ code: 'PIX_PROVIDER_MOVED', error: MOVED.userMessage })
+    })
+})
+
+describe('startHostedVerification — Bridge owes nothing (TASK-25642)', () => {
+    it('reads the 409 wait answer as nothing owed, not as a failed launch', async () => {
+        respondWith(409, { error: 'Nothing left to verify', reason: 'nothing_owed', fallback: 'wait' })
+        expect(await startHostedVerification()).toEqual({ nothingOwed: true })
+    })
+
+    it('keeps any other refusal an error', async () => {
+        respondWith(409, { error: 'Something else' })
+        expect(await startHostedVerification()).toEqual({ error: 'Something else' })
     })
 })

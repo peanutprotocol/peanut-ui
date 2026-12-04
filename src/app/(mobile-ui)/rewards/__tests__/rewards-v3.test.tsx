@@ -5,6 +5,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import type { RewardsResponse } from '@/services/rewards'
 import en from '@/i18n/app/messages/en.json'
+import ptBR from '@/i18n/app/messages/pt-BR.json'
 import { renderWithIntl } from '@/test-utils/intl'
 import { REWARDS_EXAMPLE, REWARDS_NEW_INVITER, REWARDS_ONE_IN_REVIEW } from '@/features/rewards/v3/__fixtures__/rewards'
 
@@ -274,6 +275,20 @@ describe('dates', () => {
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText(/\$20 expires on Mar 4\./)).toBeInTheDocument()
         expect(screen.getByTestId('rewards-season').textContent).toContain('Invite until Jan 7.')
+    })
+
+    // pt-BR's short month ends in its own period, which must not double the sentence's
+    it('ends the pt-BR season line with one period', async () => {
+        mockGetRewards.mockResolvedValue(REWARDS_EXAMPLE)
+        render(
+            <NextIntlClientProvider locale="pt-BR" messages={ptBR} timeZone="America/Sao_Paulo">
+                <QueryClientProvider client={client()}>
+                    <RewardsRoute />
+                </QueryClientProvider>
+            </NextIntlClientProvider>
+        )
+        const season = await screen.findByTestId('rewards-season')
+        expect(within(season).getByText('Convide até 7 de jan.')).toBeInTheDocument()
     })
 })
 

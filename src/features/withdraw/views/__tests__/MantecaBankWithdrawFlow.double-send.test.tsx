@@ -42,13 +42,42 @@ jest.mock('@/hooks/useFriendlyError', () => ({
 }))
 
 const WALLET = '0x2222222222222222222222222222222222222222'
+// the spendable balance, displayed and live alike; the add-money cases (TASK-25467) lower it
+let mockBalanceUsd = 100
+let mockLiveUsd: number | undefined
 jest.mock('@/hooks/wallet/useWallet', () => ({
-    useWallet: () => ({
-        address: WALLET,
-        spendableBalance: 100n * 10n ** 6n,
-        formattedSpendableBalance: '100.00',
-        spendableBalanceDecimal: 100,
-    }),
+    useWallet: () => {
+        const units = BigInt(Math.round(mockBalanceUsd * 1e6))
+        return {
+            address: WALLET,
+            spendableBalance: units,
+            formattedSpendableBalance: mockBalanceUsd.toFixed(2),
+            spendableBalanceDecimal: mockBalanceUsd,
+            // the live total; a test splits it from the displayed one to model a refetch
+            availableSpendableBalance: mockLiveUsd === undefined ? units : BigInt(Math.round(mockLiveUsd * 1e6)),
+            isSpendableBalanceReady: true,
+            isSpendableBalanceSettled: true,
+        }
+    },
+}))
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
+// the drawer's own views have their own tests; the add-money cases check what the step hands it
+type DrawerProps = {
+    open: boolean
+    targetUsd: number
+    gapUsd?: number
+    place: string
+    returnTo: () => string
+    onBankSent: (inDollars: boolean) => void
+}
+let drawerProps: DrawerProps | undefined
+jest.mock('@/features/add-money/drawer/AddMoneyDrawer', () => ({
+    AddMoneyDrawer: (props: DrawerProps) => {
+        drawerProps = props
+        return props.open ? <div data-testid="drawer" /> : null
+    },
 }))
 const mockSignSpend = jest.fn()
 jest.mock('@/hooks/wallet/useSignSpendBundle', () => ({ useSignSpendBundle: () => ({ signSpend: mockSignSpend }) }))
@@ -88,8 +117,15 @@ jest.mock('@/hooks/usePointsConfetti', () => ({ usePointsConfetti: () => {} }))
 jest.mock('@/hooks/useCurrency', () => ({
     useCurrency: () => ({ code: 'ARS', price: { sell: 1000, buy: 1000 }, isLoading: false, refetch: jest.fn() }),
 }))
+// over the limit, for the add-money case that must not offer "Add $X"
+let mockLimitsBlocking = false
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
-    useLimitsValidation: () => ({ isLoading: false, isBlocking: false, currency: 'ARS', servedByAvenia: false }),
+    useLimitsValidation: () => ({
+        isLoading: false,
+        isBlocking: mockLimitsBlocking,
+        currency: 'ARS',
+        servedByAvenia: false,
+    }),
 }))
 jest.mock('@/features/limits/utils', () => ({
     getLimitsWarningCardProps: () => null,
@@ -104,6 +140,8 @@ jest.mock('@/hooks/useLimits', () => ({ useLimits: () => ({ mantecaLimits: null,
 jest.mock('@/utils/regions.utils', () => ({}))
 jest.mock('@/components/AddMoney/consts', () => ({
     countryData: [{ type: 'country', path: 'argentina', id: 'AR', iso2: 'AR', currency: 'ARS', title: 'Argentina' }],
+    // read at load by the add-money drawer's plan
+    BRIDGE_ALPHA3_TO_ALPHA2: {},
 }))
 jest.mock('@/utils/withdraw.utils', () => ({ validateCbuCvuAlias: () => ({ valid: true }) }))
 jest.mock('@/utils/network-triage', () => ({
@@ -126,7 +164,10 @@ jest.mock('@/services/rain', () => ({ rainApi: { getWithdrawalStatus: jest.fn() 
 // the user's activity: the Manteca withdrawals booked since the send began
 const mockHistory = jest.fn()
 jest.mock('@/utils/api-fetch', () => ({
-    serverFetch: async (path: string) => ({ ok: true, json: async () => ({ entries: mockHistory(path) }) }),
+    serverFetch: async (path: string) => ({
+        ok: true,
+        json: async () => ({ entries: mockHistory(path), hasMore: false }),
+    }),
 }))
 
 // views: stubs that expose what the flow decides
@@ -274,6 +315,7 @@ async function openReview(params: URLSearchParams = searchParams, typedDestinati
 const withdrawButton = () => screen.getByText('navigation.withdraw')
 /** A Manteca withdrawal in the owner's activity: the API names its destination as sent. */
 const withdrawalTo = (destination: string, status: string, amounts: object = {}) => ({
+    uuid: `withdrawal-${destination}-${status}`,
     status,
     ...amounts,
     recipientAccount: { identifier: destination },
@@ -284,7 +326,13 @@ beforeEach(() => {
     jest.useFakeTimers()
     jest.clearAllMocks()
     window.localStorage.clear()
+    window.sessionStorage.clear()
     mockUserId = 'u1'
+    mockBalanceUsd = 100
+    mockLiveUsd = undefined
+    mockLimitsBlocking = false
+    drawerProps = undefined
+    window.sessionStorage.clear()
     mockStepper.step = 'amount'
     mockStepper.goTo.mockImplementation((step: string) => {
         mockStepper.step = step
@@ -451,6 +499,39 @@ it('a refusal the provider names keeps its message and the review (no regression
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
 })
 
+// complete-with-signed-tx answers these 5xx after it broadcast the funding leg;
+// the Manteca order POST may still have landed, so a retry could pay twice.
+it.each(['Manteca withdraw failed', 'Withdraw cancelled'])(
+    'a 5xx "%s" after broadcast is read back, not offered as a retry',
+    async (error) => {
+        mockWithdrawWithSignedTx.mockResolvedValue({ error, status: 500 })
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        const view = await openReview()
+
+        fireEvent.click(withdrawButton())
+        await flush()
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+        expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+        expect(screen.queryByText('common.tryAgain')).toBeNull()
+        expect(mockStepper.step).not.toBe('failure')
+        expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
+    }
+)
+
+it('a 4xx refusal with the same label stays final and releases the hold', async () => {
+    mockWithdrawWithSignedTx.mockResolvedValue({ error: 'Manteca withdraw failed', status: 400 })
+    const view = await openReview()
+
+    fireEvent.click(withdrawButton())
+    await flush()
+    view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+    expect(screen.queryByTestId('payment-confirming')).toBeNull()
+    expect(mockReadUserOpOutcome).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+})
+
 it("another account's completed withdrawal is not this send's: the read keeps waiting", async () => {
     mockWithdrawWithSignedTx.mockResolvedValue({ error: 'Unexpected error' })
     mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
@@ -609,9 +690,39 @@ it('an unsaved destination is held under no name, and a later visit through a sa
     })
 })
 
-it('an unsaved destination hold stays unsettled and does not match an uncorrelated Manteca history row', async () => {
+it('an unsaved destination hold is released in the tab that sent it, once its booked row completes', async () => {
     const typed = new URLSearchParams({ country: 'argentina' })
     await loseTheAnswerAndLeave(typed, NEW_DESTINATION_KEY, 'otra.cuenta.peanut')
+    // local storage never names the typed account; only this tab's session storage does
+    expect(storageNames('otra.cuenta.peanut')).toBe(false)
+
+    // another account's completed row is not this send's: the read keeps waiting
+    mockHistory.mockReturnValue([withdrawalTo(DESTINATION, 'COMPLETED')])
+    const reloaded = render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    await flush()
+    reloaded.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    expect(mockStepper.step).not.toBe('success')
+    expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+
+    // Manteca pays the typed account: the next read finds its row, and the hold is released
+    mockHistory.mockReturnValue([
+        withdrawalTo('otra.cuenta.peanut', 'COMPLETED', { amount: '50', currency: { amount: '50000', code: 'ARS' } }),
+    ])
+    await act(async () => {
+        await jest.advanceTimersByTimeAsync(3_000)
+    })
+    reloaded.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    expect(mockStepper.step).toBe('success')
+    expect(window.localStorage.getItem(NEW_DESTINATION_KEY)).toBeNull()
+    // nothing is held any more: the typed account leaves session storage too
+    expect(Object.values({ ...window.sessionStorage }).join()).not.toContain('otra.cuenta.peanut')
+})
+
+it('an unsaved destination hold stays unsettled in another tab, which never saw the destination', async () => {
+    const typed = new URLSearchParams({ country: 'argentina' })
+    await loseTheAnswerAndLeave(typed, NEW_DESTINATION_KEY, 'otra.cuenta.peanut')
+    // a new tab: its session storage is empty
+    window.sessionStorage.clear()
 
     // Another device's completed Manteca withdrawal cannot be correlated without a saved destination
     // or server-issued opaque id: keep recovery unsettled and retain the guard.
@@ -693,4 +804,79 @@ it('opening the flow drops a marker stored under an older key format, which name
     expect(window.localStorage.getItem(raw)).toBeNull()
     expect(window.localStorage.getItem(hashed)).toBeNull()
     expect(storageNames(DESTINATION)).toBe(false)
+})
+
+// TASK-25467: a short balance on the amount step adds the gap in place; nothing locks or withdraws by itself
+describe('a short balance adds money in place', () => {
+    const addButton = (amount: string) => screen.getByText(`addMoney.addAmount {"amount":"${amount}"}`)
+    const spendButton = (amount: string) =>
+        screen.getByText(`addMoney.spendBalance {"action":"withdraw","amount":"${amount}"}`)
+
+    beforeEach(() => {
+        mockBalanceUsd = 14.1
+        window.history.replaceState({}, '', '/withdraw/manteca?country=argentina&account=acct-1')
+    })
+
+    it('"Add $X" for the gap leads and "Withdraw $<balance>" follows, in place of Continue', async () => {
+        render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        expect(addButton('$35.90')).toBeInTheDocument()
+        expect(spendButton('$14.10')).toBeInTheDocument()
+        expect(screen.queryByText('common.continue')).toBeNull()
+
+        fireEvent.click(addButton('$35.90'))
+        expect(screen.getByTestId('drawer')).toBeInTheDocument()
+        // a USD amount from the hand-off is the one the lock prices: no margin
+        expect(drawerProps).toMatchObject({ place: 'withdraw_bank', targetUsd: 50, gapUsd: 35.9 })
+        expect(drawerProps!.returnTo()).toBe('/withdraw/manteca?country=argentina&account=acct-1&amount=50.00')
+        expect(mockInitiateWithdraw).not.toHaveBeenCalled()
+    })
+
+    // Chip on ui#4341: the offer is the displayed balance the amount gate reads, never the live one
+    it('"Withdraw $<balance>" offers the displayed balance while the live one differs mid-refetch', async () => {
+        mockBalanceUsd = 3
+        mockLiveUsd = 12
+        render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        expect(spendButton('$3')).toBeInTheDocument()
+        expect(screen.queryByText(/spendBalance .*\$12/)).toBeNull()
+    })
+
+    // Kush on ui#4342: adding money cannot lift a limit, so Continue stays (off) with the limits card
+    it('over the limit: no "Add $X", Continue stays', async () => {
+        mockLimitsBlocking = true
+        render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        expect(screen.queryByText('addMoney.addAmount {"amount":"$35.90"}')).toBeNull()
+        expect(screen.getByText('common.continue')).toBeDisabled()
+    })
+
+    // Kush on TASK-25467: one tap, through Continue's own path: it locks a price for the review and withdraws nothing
+    it('"Withdraw $<balance>" makes the balance the amount and runs Continue in the same tap, withdrawing nothing', async () => {
+        mockInitiateWithdraw.mockClear()
+        render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        fireEvent.click(spendButton('$14.10'))
+        await flush()
+        expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1)
+        expect(Number(mockInitiateWithdraw.mock.calls[0][0].amount)).toBe(14.1)
+        expect(mockSignSpend).not.toHaveBeenCalled()
+        expect(mockWithdrawWithSignedTx).not.toHaveBeenCalled()
+    })
+
+    it('"I\'ve sent the transfer": the note and a waiting Continue until the money lands', async () => {
+        const view = render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        fireEvent.click(addButton('$35.90'))
+        act(() => drawerProps!.onBankSent(true))
+        expect(screen.getByText('card.addMoney.bankSentPending {"amount":"$35.90"}')).toBeInTheDocument()
+        expect(screen.getByText('common.continue')).toBeDisabled()
+        expect(screen.getByText('addMoney.anotherWay')).toBeInTheDocument()
+
+        mockBalanceUsd = 60
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        expect(screen.getByText('common.continue')).not.toBeDisabled()
+        expect(screen.queryByText('card.addMoney.bankSentPending {"amount":"$35.90"}')).toBeNull()
+    })
 })

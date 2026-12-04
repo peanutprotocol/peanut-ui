@@ -15,7 +15,7 @@ import type { HistoryIntentStatus } from '@/utils/history.utils'
 import { usePendingTransactions } from '@/hooks/wallet/usePendingTransactions'
 import { isTxReverted } from '@/utils/general.utils'
 import { useParams, useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Hash } from 'viem'
 import { useQueryClient } from '@tanstack/react-query'
 import { TRANSACTIONS } from '@/constants/query.consts'
@@ -49,11 +49,12 @@ import { useSafeBack } from '@/hooks/useSafeBack'
 import { useSendFlowOrigin } from '@/hooks/useSendFlowOrigin'
 import { useTranslations } from 'next-intl'
 import { resolveSettledTxHash } from '@/utils/settled-tx-hash.utils'
-import { type Account } from '@/interfaces/interfaces'
+import { AccountType, type Account } from '@/interfaces/interfaces'
 import { parseAsString, parseAsStringEnum, useQueryState } from 'nuqs'
 import { useFlowStepper } from '@/hooks/useFlowStepper'
 import { useWithdrawFlow } from './WithdrawFlowContext'
 import { useWithdrawAmount, useWithdrawDestinationAmount } from './useWithdrawAmount'
+import { SAVED_ACCOUNT_PARAM, useSavedAccountParam } from './useSavedAccountParam'
 import { bankAmountCurrency, normalizeBankAmount } from './bank-amount'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
 import { bankStepGuards } from './step-guards'
@@ -122,12 +123,23 @@ export function useBridgeOfframpFlow() {
     const { selectedBankAccount: bankAccount, setSelectedBankAccount, error, setError } = useWithdrawFlow()
     // The provider refused the saved account for good; the review offers to add it again instead of Retry.
     const [isBankAccountNotUsable, setIsBankAccountNotUsable] = useState(false)
-    const [urlAmount] = useWithdrawAmount()
-    const [destinationAmountParam] = useWithdrawDestinationAmount()
+    const [urlAmount, setUrlAmount] = useWithdrawAmount()
+    const [destinationAmountParam, setDestinationAmountParam] = useWithdrawDestinationAmount()
     // the URL is editable: "90." or ".5" is read the way the quote API accepts
     // it, and anything else counts as no amount
     const destinationAmount = normalizeBankAmount(destinationAmountParam) ?? ''
     const { user, fetchUser } = useAuth()
+    // A saved account named by id (`SAVED_ACCOUNT_PARAM`): the way back from adding money on another
+    // page (TASK-25467), where the /withdraw-scoped context is gone. Never the account number.
+    const [accountParam, setAccountParam] = useQueryState(SAVED_ACCOUNT_PARAM)
+    const urlAccount = useSavedAccountParam({ get: () => accountParam })
+    const urlBankAccount = urlAccount && urlAccount.type !== AccountType.MANTECA ? urlAccount : null
+    const seededFromUrl = useRef(false)
+    useEffect(() => {
+        if (seededFromUrl.current || bankAccount || !urlBankAccount) return
+        seededFromUrl.current = true
+        setSelectedBankAccount(urlBankAccount)
+    }, [bankAccount, urlBankAccount, setSelectedBankAccount])
     const { address, sendMoney, spendableBalance: balance } = useWallet()
     const { guardWithTos, showBridgeTos, hideTos } = useTosGuard()
     const queryClient = useQueryClient()
@@ -376,12 +388,26 @@ export function useBridgeOfframpFlow() {
             // If no amount, go back to main page
             router.replace(`/withdraw${recoveryQuery}`)
         } else if (!bankAccount) {
+            // the account the URL names is still loading, or is about to seed the context
+            if (accountParam && (!user || urlBankAccount)) return
             // An amount with no destination — send the user to the country's
             // bank form, named in the URL, with the amount still on it
             recovery.set('step', 'form')
             router.replace(withdrawCountryUrl(country, `?${recovery.toString()}`))
         }
-    }, [bankAccount, router, urlAmount, destinationAmount, bankCurrency, country, step, fromSendFlow])
+    }, [
+        bankAccount,
+        router,
+        urlAmount,
+        destinationAmount,
+        bankCurrency,
+        country,
+        step,
+        fromSendFlow,
+        accountParam,
+        user,
+        urlBankAccount,
+    ])
 
     const destinationDetails = (account: Account) => {
         // Derive currency + rail from the account's actual type (GB→GBP, IBAN→EUR,
@@ -686,6 +712,13 @@ export function useBridgeOfframpFlow() {
         executedAmountUsd,
         executedPayout,
         amountToWithdraw,
+        // the balance the gate and the submit check read (displayed total); the balance offer reads it too
+        spendableBalance: balance,
+        // "Withdraw $<balance>" on a short balance (TASK-25467): a USD amount in place of the one asked
+        setAmountUsd: (usd: string) => {
+            void setUrlAmount(usd)
+            void setDestinationAmountParam(null)
+        },
         payout,
         isRateLoading: !!accountCurrency && !bankQuote.quote && bankQuote.isFetching,
         // bank amount typed in its currency (TASK-23054): null on the USD path
@@ -734,6 +767,8 @@ export function useBridgeOfframpFlow() {
                   setIsBankAccountNotUsable(false)
                   setError({ showError: false, errorMessage: '' })
                   setSelectedBankAccount(null)
+                  // the refused account the URL names must not hold the recovery redirect back
+                  void setAccountParam(null)
               }
             : undefined,
         // gate + modal surface

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { PROVIDERS } from '@/constants/providers.consts'
@@ -19,6 +19,10 @@ export interface ProviderHelpProps {
     onOpenChange?: (open: boolean) => void
     /** a terms or privacy link in the sheet was opened */
     onDocumentClick?: (document: 'terms' | 'privacy') => void
+    /** shown in the sheet, above "Got it" */
+    children?: ReactNode
+    /** `children` carries its own primary action: "Got it" is then the tertiary link */
+    dismissAsLink?: boolean
 }
 
 /** The (?) beside a provider's name. It opens the sheet with the provider's legal details. */
@@ -29,6 +33,8 @@ export const ProviderHelp = ({
     className,
     onOpenChange,
     onDocumentClick,
+    children,
+    dismissAsLink,
 }: ProviderHelpProps) => {
     const t = useTranslations('provider')
     const [open, setOpen] = useState(false)
@@ -40,6 +46,7 @@ export const ProviderHelp = ({
                 aria-label={t('about', { brand: PROVIDERS[providerId].brand })}
                 // the (?) has no visible text: a capture taps it by this id in every locale
                 data-testid="provider-help"
+                data-provider={providerId}
                 onClick={(event) => {
                     // the row it sits on may be a button of its own
                     event.stopPropagation()
@@ -64,7 +71,10 @@ export const ProviderHelp = ({
                 nested={nested}
                 prospective={prospective}
                 onDocumentClick={onDocumentClick}
-            />
+                dismissAsLink={dismissAsLink}
+            >
+                {children}
+            </ProviderSheet>
         </>
     )
 }

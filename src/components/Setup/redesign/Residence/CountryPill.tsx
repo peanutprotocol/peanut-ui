@@ -46,8 +46,8 @@ function centreChosenRow(area: HTMLElement | null) {
 
 /**
  * A country pill inside the 07 sentence, opening a searchable country drawer. Behaviour and analytics as dev's
- * SetupCountryPicker. With `same`, an empty value means "the same country": the pill shows that country's name with
- * no icon, and the drawer leads with a "The same country" row. The pill shrinks to its line and truncates only there.
+ * SetupCountryPicker. With `same`, an empty value means "the same country": the pill shows that country's name and
+ * flag, and the drawer leads with a "The same country" row. The pill shrinks to its line and truncates only there.
  */
 export function CountryPill({
     title,
@@ -77,6 +77,7 @@ export function CountryPill({
     const { track, trackOnce, trackError } = useSignupControl()
     const labelOf = (country: string) => options.find((o) => o.value === country)?.label ?? country
     const isSame = !!same && !value
+    const flagCountry = value || same
     const shown = isSame ? labelOf(same) : value ? labelOf(value) : t('choose')
     const words = normalizeSearch(query).split(/\s+/).filter(Boolean)
     const listed = words.length
@@ -134,8 +135,8 @@ export function CountryPill({
                     data-pill-state={isSame ? 'same' : value ? 'chosen' : 'empty'}
                     className="mx-1.5 inline-flex w-fit min-w-0 shrink signup-sm:mx-1"
                     icon={
-                        isSame ? undefined : value ? (
-                            <Flag country={value} size="xs" />
+                        flagCountry ? (
+                            <Flag country={flagCountry} size="xs" />
                         ) : (
                             <Icon name="question-mark" size={20} className="text-foreground-secondary" />
                         )

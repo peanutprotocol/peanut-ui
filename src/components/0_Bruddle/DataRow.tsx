@@ -15,6 +15,9 @@ interface DataRowProps {
     trailing?: React.ReactNode
     /** A long label (the Profile details rows) wraps instead of pushing the value out. */
     wrapLabel?: boolean
+    /** A copyable value the reader must see whole (a Pix key, a Pix transaction ID) wraps; the
+     *  receipt card otherwise cuts a copyable value to one line. */
+    wrapValue?: boolean
     /** A sentence value (a card decline reason) sits under the label, full width and left-aligned, instead of a narrow right column. */
     stacked?: boolean
 }
@@ -37,6 +40,7 @@ export const DataRow = ({
     onClick,
     trailing,
     wrapLabel = false,
+    wrapValue = false,
     stacked = false,
 }: DataRowProps) => (
     <div
@@ -87,7 +91,7 @@ export const DataRow = ({
                 <span
                     className={twMerge(
                         'min-w-0 break-words',
-                        allowCopy && typeof value === 'string' && 'ds-data-row-copyable-value'
+                        allowCopy && typeof value === 'string' && !wrapValue && 'ds-data-row-copyable-value'
                     )}
                 >
                     {value}

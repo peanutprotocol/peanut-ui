@@ -8,7 +8,8 @@ import Loading from '@/components/Global/Loading'
 import { useSetupShell } from '@/components/Setup/redesign/shell/SetupShellContext'
 import { USERNAME_MAX } from '@/features/setup/username-suggestions'
 import { twMerge } from '@/utils/tw'
-import { SETUP_SUPPORT_FALLBACK_URL, useSetupSupportClick } from '@/components/Setup/useSetupSupportClick'
+import { SetupSupportInlineLink } from '@/components/Setup/SetupSupportInlineLink'
+import { useSetupSupportClick } from '@/components/Setup/useSetupSupportClick'
 import type { UsernameKind } from './username-state'
 
 const Spinner = ({ size }: { size: 'size-3' | 'size-3.5' }) => (
@@ -92,15 +93,9 @@ export function UsernameHelpRow({
                 <span className="text-wrap">
                     {t.rich('checkFailed', {
                         link: (chunks) => (
-                            <a
-                                href={SETUP_SUPPORT_FALLBACK_URL}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={supportLink.onClick}
-                                className="relative whitespace-nowrap underline after:absolute after:inset-x-0 after:-inset-y-3.5"
-                            >
+                            <SetupSupportInlineLink supportLink={supportLink} className="whitespace-nowrap">
                                 {chunks}
-                            </a>
+                            </SetupSupportInlineLink>
                         ),
                     })}
                 </span>

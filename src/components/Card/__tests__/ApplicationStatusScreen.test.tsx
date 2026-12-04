@@ -116,7 +116,7 @@ describe('ApplicationStatusScreen — pending residence block', () => {
         expect(screen.getByText('Residence change pending')).toBeInTheDocument()
         expect(screen.getByText(/approved residence is still active/i)).toBeInTheDocument()
         const link = screen.getByRole('link', { name: 'Review residence change' })
-        expect(link).toHaveAttribute('href', '/settings/details?open=residence')
+        expect(link).toHaveAttribute('href', '/settings/verification?open=residence')
         expect(screen.queryByText('See which regions are restricted')).not.toBeInTheDocument()
     })
 })

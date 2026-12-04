@@ -77,14 +77,74 @@ export function classifyMantecaHistoryEntries(
 }
 
 /**
+ * 5xx responses from `complete-with-signed-tx` proven to occur before broadcast
+ * or after a confirmed on-chain revert (peanut-api-ts `src/routes/manteca/withdraw.ts`).
+ *
+ * `MANTECA_TEMPORARILY_UNAVAILABLE` is intentionally excluded: `mantecaPublicError`
+ * also emits it post-broadcast when a corporate account refuses after UserOp
+ * funding, so it must fail closed and route to recovery.
+ *
+ * Every other 5xx (including `Manteca withdraw failed`, `Withdraw cancelled`,
+ * `Unexpected error`, Fastify unhandled 500s, proxy JSON 502/503/504 bodies,
+ * or any newly added 5xx) fails closed and routes to recovery so `pendingSend`
+ * is never cleared while signed funds may have moved.
+ */
+const DEFINITE_PRE_BROADCAST_5XX_CODES: ReadonlySet<string> = new Set([
+    API_ERROR_CODES.USER_OP_REVERTED,
+    API_ERROR_CODES.USER_OP_REJECTED,
+    API_ERROR_CODES.PROVIDER_REJECTED,
+    API_ERROR_CODES.PROVIDER_UNAVAILABLE,
+    API_ERROR_CODES.MANTECA_KYC_REQUIRED,
+    API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED,
+    API_ERROR_CODES.MANTECA_SENDER_REJECTED,
+])
+
+const DEFINITE_PRE_BROADCAST_5XX_ERRORS: ReadonlySet<string> = new Set([
+    'CLAIM_STORE_UNAVAILABLE',
+    'Failed to broadcast UserOp',
+])
+
+function isDefinitePreBroadcast5xx(result: { error?: string; code?: string }): boolean {
+    return (
+        (result.code !== undefined && DEFINITE_PRE_BROADCAST_5XX_CODES.has(result.code)) ||
+        (result.error !== undefined && DEFINITE_PRE_BROADCAST_5XX_ERRORS.has(result.error))
+    )
+}
+
+/**
+ * The 409s a signed-funding submit answers while a send for it may still move money
+ * (peanut-api-ts src/routes/manteca/withdraw.ts, also through POST /pix/withdraw/submit):
+ * the funding attempt is confirming (`FUNDING_PENDING_CONFIRMATION`), the card leg is
+ * (`WITHDRAWAL_PENDING_CONFIRMATION`, Rain's answer passed through), or the card
+ * reservation moved after a send may have started elsewhere (no code, only this text).
+ */
+const STILL_CONFIRMING_CODES: ReadonlySet<string> = new Set([
+    API_ERROR_CODES.FUNDING_PENDING_CONFIRMATION,
+    API_ERROR_CODES.WITHDRAWAL_PENDING_CONFIRMATION,
+])
+const RAIN_RESERVATION_LOST = 'Rain reservation expired or no longer owned'
+
+/** A 4xx that does not prove "nothing sent": the submit's funding may still land. */
+export function isSubmitStillConfirming(answer: { code?: string; error?: string }): boolean {
+    return (
+        (answer.code !== undefined && STILL_CONFIRMING_CODES.has(answer.code)) || answer.error === RAIN_RESERVATION_LOST
+    )
+}
+
+/**
  * Whether a Manteca withdraw response represents an ambiguous outcome where the
  * signed UserOp / funding leg may have moved on-chain and recovery must take
  * over instead of clearing the pay guard.
+ *
+ * Fails closed on `408` and any `5xx` not proven pre-broadcast / reverted.
+ * Any other 4xx is a refusal before anything moved, so it stays final.
  */
-export function isAmbiguousMantecaSubmitResult(result: { error?: string; code?: string }): boolean {
+export function isAmbiguousMantecaSubmitResult(result: { error?: string; code?: string; status?: number }): boolean {
     return (
         result.error === 'Unexpected error' ||
-        result.code === API_ERROR_CODES.FUNDING_PENDING_CONFIRMATION ||
+        result.status === 408 ||
+        (result.status !== undefined && result.status >= 500 && !isDefinitePreBroadcast5xx(result)) ||
+        isSubmitStillConfirming(result) ||
         result.code === 'USER_OP_RECEIPT_TIMEOUT'
     )
 }

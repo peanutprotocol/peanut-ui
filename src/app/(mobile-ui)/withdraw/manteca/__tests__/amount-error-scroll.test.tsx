@@ -10,6 +10,10 @@ const mockPush = jest.fn()
 let mockParams = 'country=argentina&method=bank-transfer&account=qa-ar-1'
 let mockBalance: bigint | undefined = parseUnits('10', 6)
 // The first-use activation has its own tests; the amount screen behind it is what these cover.
+// the amount step's add-money action (TASK-25467) reads the add-money readiness; its own tests cover it
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         user: { user: { userId: 'user-1' }, accounts: [{ id: 'qa-ar-1', type: 'manteca', identifier: 'qa.account' }] },

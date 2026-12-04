@@ -132,7 +132,7 @@ export function useBridgeBankFlow() {
     // unrelated jurisdiction (e.g. a ghost BANK_TRANSFER_AR row) can't keep
     // this page in a "Setting up your account…" wait loop. Unknown country
     // → undefined → falls back to channel-only filter.
-    const { gateFor } = useCapabilities()
+    const { gateFor, nextActions } = useCapabilities()
     const bankRegionIntent = useBankRegionIntent()
     const bankCountry = useMemo(() => railJurisdictionForBank(selectedCountry?.id), [selectedCountry?.id])
     const gate = useMemo(() => gateFor('deposit', { channel: 'bank', country: bankCountry }), [gateFor, bankCountry])
@@ -236,11 +236,14 @@ export function useBridgeBankFlow() {
         [minimumAmount, t]
     )
 
-    // Handle amount change - sync to URL state
+    // Handle amount change - sync to URL state. The field reports the URL's own amount back, so a write that
+    // changes nothing is skipped: arriving from a page that wrote `amount` just before (a pot's Add money), the
+    // field first reads that page's amount, then this URL's, and writing each back swapped them for ever
+    // (React error 185 on this page, Release 171 QA).
     const handleTokenAmountChange = useCallback(
         (value: string | undefined) => {
             const newAmount = value || null // null removes from URL
-            setUrlState({ amount: newAmount })
+            void setUrlState((current) => (current.amount === newAmount ? {} : { amount: newAmount }))
         },
         [setUrlState]
     )
@@ -372,6 +375,7 @@ export function useBridgeBankFlow() {
     return {
         // url + entry state
         urlState,
+        nextActions,
         setUrlState,
         user,
         selectedCountry,

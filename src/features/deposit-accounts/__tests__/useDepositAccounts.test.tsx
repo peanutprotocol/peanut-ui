@@ -610,6 +610,26 @@ describe('useDepositAccounts on a refused claim', () => {
         await waitFor(() => expect(result.current.claimError?.corridor).toBe('SEPA_EU'))
         expect(result.current.claimError?.unavailable).toBe(false)
     })
+
+    it('clears a latched RAIL_PAUSED claimError on clearClaimError and refetch', async () => {
+        resolveAccounts([])
+        claimDepositAccount.mockRejectedValue(new FakeApiError('Paused', 503, 'RAIL_PAUSED'))
+
+        const { result } = renderHook(() => useDepositAccounts(), { wrapper })
+        await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+        act(() => result.current.claim('SEPA_EU'))
+        await waitFor(() => expect(result.current.claimError?.code).toBe('RAIL_PAUSED'))
+
+        act(() => result.current.clearClaimError())
+        expect(result.current.claimError).toBeUndefined()
+
+        act(() => result.current.claim('SEPA_EU'))
+        await waitFor(() => expect(result.current.claimError?.code).toBe('RAIL_PAUSED'))
+
+        act(() => result.current.refetch())
+        expect(result.current.claimError).toBeUndefined()
+    })
 })
 
 describe('deposit-account cache isolation', () => {

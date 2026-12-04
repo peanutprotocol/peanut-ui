@@ -176,6 +176,8 @@ jest.mock('@/hooks/useCapabilities', () => ({
 jest.mock('@/utils/bridge-tasks.utils', () => ({
     selectBridgeTasks: (actions: unknown[]) => actions,
     hasNativeBridgeStep: () => false,
+    selectBridgeSelfie: () => undefined,
+    offersBridgeSelfie: () => false,
 }))
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
@@ -484,7 +486,7 @@ it('records status resume, support, logout, retry and drawer exits', async () =>
 
 it('records opening the identity status drawer from its history row', async () => {
     renderWithIntl(<KycStatusItem />)
-    tap('Identity verification')
+    tap('ID check')
     await screen.findByRole('button', { name: /re-submit verification/i })
     expectControls([['kyc_status', 'open']], 'kyc_status')
 })
@@ -493,7 +495,7 @@ it.each([
     ['verifying', 'Close and notify me', 'home', 'id-checking'],
     ['preparing', 'Go to Home', 'home', 'account-setup'],
     ['bridge_tos', 'Continue', 'continue', 'tos'],
-    ['supplement', 'Add proof of address', 'continue', 'poa'],
+    ['supplement', 'Add a proof of address', 'continue', 'poa'],
     ['complete', 'Continue', 'continue', 'id-confirmed'],
 ] as const)('records progress modal %s primary control', (phase, label, control, screenId) => {
     renderWithIntl(
@@ -514,7 +516,7 @@ it.each([
 
 it('records supplement not-now and dismissal', () => {
     renderWithIntl(<KycVerificationInProgressModal isOpen phase="supplement" onClose={close} />)
-    tap('Do this later')
+    tap('Not now')
     tap('modal-dismiss')
     expectControls(
         [

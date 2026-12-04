@@ -4,6 +4,7 @@ import {
     sanitizeBadgeCampaignIdentities,
     savePendingBadgeCampaigns,
 } from '@/components/Invites/badge-campaign-context'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
 import type { paths } from '@/types/api.generated'
 
@@ -172,12 +173,17 @@ function parseBackendBadgeCampaignClaim(value: unknown): BackendBadgeCampaignCla
     }
 }
 
-async function responseJson(response: Response): Promise<unknown> {
-    try {
-        return await response.json()
-    } catch {
-        return null
-    }
+const badgeCampaignPayloadDecoder = customDecoder<Record<string, unknown>>('POST /badge/claims', (body) =>
+    body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null
+)
+
+async function responseJson(response: Response, route: string): Promise<unknown> {
+    const decoded = await decodeApiResponse(response, badgeCampaignPayloadDecoder, {
+        route,
+        method: 'POST',
+        fallbackMessage: 'Invalid badge campaign response',
+    })
+    return decoded.ok ? decoded.data : null
 }
 
 function alignClaims(
@@ -224,7 +230,7 @@ async function claimThroughLegacyEndpoint(badgeCampaigns: readonly string[]): Pr
                 // Published compatibility field; do not rename.
                 body: JSON.stringify({ campaignTag: badgeCampaign }),
             })
-            const body = await responseJson(response)
+            const body = await responseJson(response, '/badge/award')
             const structured =
                 body && typeof body === 'object'
                     ? ((body as { claim?: unknown; claims?: unknown }).claim ??
@@ -280,7 +286,7 @@ async function requestBadgeCampaignClaims(badgeCampaigns: readonly string[]): Pr
             }
         }
 
-        const body = await responseJson(response)
+        const body = await responseJson(response, '/badge/claims')
         return {
             claims: badgeCampaignClaimsFromPayload(body, badgeCampaigns),
             transport: 'canonical',

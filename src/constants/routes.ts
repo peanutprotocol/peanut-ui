@@ -39,7 +39,6 @@ export const DEDICATED_ROUTES = [
     'sdk',
     'qr-pay',
     'badges',
-    'limits',
     'recover-funds',
     'card-recovery',
     'recover-wallet',
@@ -125,6 +124,10 @@ export const STATIC_REDIRECT_ROUTES = [
     // Kept reserved so the catch-all and native deep-link mapper never read
     // 'quests' as a recipient username.
     'quests',
+    // Retired route: the Payment limits page (/limits, /limits/<provider>) was
+    // removed in ui#4349; its limits now show in the Providers and limits
+    // drawer. /limits and /limits/* redirect to /home in redirects.json.
+    'limits',
 ] as const
 
 /**

@@ -1,17 +1,23 @@
 import { type PaymentLink } from '@/interfaces/interfaces'
 import { knerdTitle } from '@/components/0_Bruddle/Title.consts'
+import { formatBankAmount } from '@/utils/currency'
 
-function formatTokenAmount(amount: string, token?: string) {
+/** A fiat amount as money in its currency ("R$503"); a token amount by its symbol, USDC as dollars. */
+function formatReceiptAmount(amount: number, token?: string, currency?: string) {
+    if (currency) return formatBankAmount(amount, currency)
     return token && token.toLowerCase() !== 'usdc' ? `${amount} ${token}` : `$${amount}`
 }
 
 export function ReceiptCardOG({
     link,
+    currency,
     iconSrc,
     logoSrc,
     arrowSrcs,
 }: {
     link: PaymentLink & { token?: string }
+    /** the receipt headline's currency (`receiptHeadlineAmount`); absent on a paid request's card */
+    currency?: string
     iconSrc: string
     logoSrc: string
     scribbleSrc: string
@@ -128,7 +134,7 @@ export function ReceiptCardOG({
                                     letterSpacing: knerdTitle.letterSpacing,
                                 }}
                             >
-                                {formatTokenAmount(link.amount.toString(), link.token)}
+                                {formatReceiptAmount(link.amount, link.token, currency)}
                             </span>
 
                             {/* Black outline */}
@@ -146,7 +152,7 @@ export function ReceiptCardOG({
                                     letterSpacing: knerdTitle.letterSpacing,
                                 }}
                             >
-                                {formatTokenAmount(link.amount.toString(), link.token)}
+                                {formatReceiptAmount(link.amount, link.token, currency)}
                             </span>
                         </span>
 

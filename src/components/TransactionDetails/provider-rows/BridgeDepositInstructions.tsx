@@ -8,7 +8,7 @@ import MoreInfo from '@/components/Global/MoreInfo'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { resolveBridgeAccountHolderName } from '@/constants/payment.consts'
 import { shortDepositReference } from '@/utils/format.utils'
-import { formatIban } from '@/utils/general.utils'
+import { compactIban, formatIban } from '@/utils/general.utils'
 import { useTranslations } from 'next-intl'
 
 /**
@@ -24,7 +24,10 @@ import { useTranslations } from 'next-intl'
  */
 export function BridgeDepositInstructions({ transaction }: { transaction: TransactionDetails }) {
     const t = useTranslations('transaction')
-    const [openSection, setOpenSection] = useState('')
+    // money not sent yet: the details to send to are the point of the receipt, so they start open
+    const [openSection, setOpenSection] = useState(
+        transaction.extraDataForDrawer?.awaitingTransfer ? 'bank-details' : ''
+    )
     const instructions = transaction.extraDataForDrawer?.depositInstructions
     if (!instructions) return null
 
@@ -63,10 +66,20 @@ export function BridgeDepositInstructions({ transaction }: { transaction: Transa
                         className="divide-y divide-dashed divide-border-default border-t border-dashed border-border-default"
                     >
                         {/* resolveBridgeAccountHolderName maps Bridge's stale/absent legal entity name to the current one (Sp. Z.o.o. -> S.A.) */}
+                        {/* not allowCopy: the receipt card truncates copyable values, and a payer must read the whole name */}
                         <DataRow
                             label={t('bridge.accountHolderName')}
-                            value={resolveBridgeAccountHolderName(instructions.account_holder_name)}
-                            allowCopy
+                            value={
+                                <div className="flex items-center gap-2">
+                                    <span className="min-w-0 break-words">
+                                        {resolveBridgeAccountHolderName(instructions.account_holder_name)}
+                                    </span>
+                                    <CopyToClipboard
+                                        textToCopy={resolveBridgeAccountHolderName(instructions.account_holder_name)}
+                                        iconSize="4"
+                                    />
+                                </div>
+                            }
                         />
                         <DataRow
                             label={t('bridge.bankName')}
@@ -113,7 +126,7 @@ export function BridgeDepositInstructions({ transaction }: { transaction: Transa
                                     value={
                                         <div className="flex items-center gap-2">
                                             <span>{formatIban(instructions.iban)}</span>
-                                            <CopyToClipboard textToCopy={formatIban(instructions.iban)} iconSize="4" />
+                                            <CopyToClipboard textToCopy={compactIban(instructions.iban)} iconSize="4" />
                                         </div>
                                     }
                                 />

@@ -161,7 +161,7 @@ describe('exchange-rate CTA & routing', () => {
             const destination = new URL(mockRouterPush.mock.calls[0][0], 'https://peanut.test')
             expect(destination.pathname.startsWith(funds > 0n ? '/withdraw' : '/add-money')).toBe(true)
             expect(destination.searchParams.get('returnTo')).toBe('/profile/exchange-rate')
-            expect(mockGetRedirectRoute).toHaveBeenLastCalledWith('USD', 'EUR', Number(funds) / 1_000_000, [])
+            expect(mockGetRedirectRoute).toHaveBeenLastCalledWith('USD', 'EUR', Number(funds) / 1_000_000, [], false)
         }
     )
 
@@ -218,6 +218,26 @@ describe('exchange-rate CTA & routing', () => {
             expect(to).toBe('USD')
         }
     })
+
+    it.each([
+        ['add', 'Add money', '/add-money'],
+        ['withdraw', 'Withdraw now', '/withdraw'],
+    ])('follows the %s direction for the USD converter with a positive balance', (dir, label, path) => {
+        mockQuery.from = ''
+        mockQuery.to = ''
+        mockQuery.cur = 'USD'
+        mockQuery.dir = dir
+        mockUseWallet.mockReturnValue({ spendableBalance: 50_000_000n, isFetchingSpendableBalance: false })
+        mockGetRedirectRoute.mockImplementation(
+            jest.requireActual('@/utils/exchangeRateWidget.utils').getExchangeRateWidgetRedirectRoute
+        )
+        renderPage()
+
+        expect(screen.getByTestId('widget-cta')).toHaveTextContent(label)
+        fireEvent.click(screen.getByTestId('widget-cta'))
+        const destination = new URL(mockRouterPush.mock.calls[0][0], 'https://peanut.test')
+        expect(destination.pathname.startsWith(path)).toBe(true)
+    })
 })
 
 describe('Rates & Fees tabs and sub-views', () => {
@@ -235,12 +255,12 @@ describe('Rates & Fees tabs and sub-views', () => {
         mockQuery.tab = 'fees'
         renderPage()
 
-        expect(screen.getByText('USD · ACH / FedNow')).toBeInTheDocument()
+        expect(screen.getByText('USD · ACH')).toBeInTheDocument()
         expect(screen.getByText('$20')).toBeInTheDocument()
         expect(screen.getByText('€0')).toBeInTheDocument()
         expect(screen.getByText('R$ 0.75')).toBeInTheDocument()
         expect(screen.getByText('0%')).toBeInTheDocument()
-        expect(screen.getByText('USDC / USDT deposits')).toBeInTheDocument()
+        expect(screen.queryByText('USDC / USDT deposits')).not.toBeInTheDocument()
         expect(screen.getByText('Shown in quote')).toBeInTheDocument()
         expect(screen.getByText('$0.50 + 0.07%')).toBeInTheDocument()
     })
@@ -264,5 +284,17 @@ describe('Rates & Fees tabs and sub-views', () => {
 
         expect(screen.getByTestId('currency-row-BRL')).toBeInTheDocument()
         expect(screen.getByTestId('currency-row-USD')).toHaveTextContent('1:1')
+    })
+
+    it('shows every fiat rate with exactly two decimals (design.md → amounts)', () => {
+        mockQuery.view = 'all'
+        renderPage()
+
+        expect(screen.getByTestId('currency-row-EUR')).toHaveTextContent('0.93')
+        expect(screen.getByTestId('currency-row-EUR')).not.toHaveTextContent('0.928')
+        expect(screen.getByTestId('currency-row-GBP')).toHaveTextContent('0.79')
+        expect(screen.getByTestId('currency-row-GBP')).not.toHaveTextContent('0.794')
+        expect(screen.getByTestId('currency-row-COP')).toHaveTextContent('4,415.00')
+        expect(screen.getByTestId('currency-row-COP')).toHaveTextContent('4,350.00')
     })
 })

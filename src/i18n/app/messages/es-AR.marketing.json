@@ -11,7 +11,10 @@
         "fundsOnTheWay": "Fondos en camino",
         "genericError": "Algo salió mal. Intentá de nuevo o contactá soporte.",
         "tryDifferentCountry": "Probá con otro país.",
-        "slideToProceed": "Deslizá y continuá"
+        "slideToProceed": "Deslizá y continuá",
+        "pageNotFound": {
+            "body": "Si te mandamos acá, <support>avisale a soporte</support> para que lo arreglemos."
+        }
     },
     "errors": {
         "mantecaAccountRejectedForCountry": "No podés agregar ni retirar dinero en {country}. Podés seguir pagando con QR.",
@@ -93,6 +96,9 @@
             },
             "q6": {
                 "answer": "Sí. Para solicitar tu primera tarjeta necesitás al menos USD 10 en tu saldo de Peanut. No es una comisión: la plata sigue siendo tuya para gastarla con la tarjeta."
+            },
+            "q2": {
+                "answer": "Usá tu tarjeta en comercios en línea que aceptan Visa y para pagos sin contacto con Apple Pay o Google Pay donde estén disponibles."
             }
         }
     }

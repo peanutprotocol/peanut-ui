@@ -8,6 +8,10 @@ import React from 'react'
 import { screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 
+// the add-money drawer has its own tests (SemanticRequestInputView.add-money.test.tsx)
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: () => ({ openAddMoney: jest.fn(), drawer: null }),
+}))
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: jest.fn() }),
     useSearchParams: () => ({ get: () => null }),

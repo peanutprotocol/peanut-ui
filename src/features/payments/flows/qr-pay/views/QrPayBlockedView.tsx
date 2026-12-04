@@ -9,6 +9,9 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { Icon, type IconName } from '@/components/Global/Icons/Icon'
 import { useModalsContext } from '@/context/ModalsContext'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
+import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
+import { refusalLineKey } from '@/utils/identity-rejection.utils'
+import { useTranslations } from 'next-intl'
 import { useQrPayFlow } from '../QrPayFlowContext'
 
 /**
@@ -17,23 +20,25 @@ import { useQrPayFlow } from '../QrPayFlowContext'
  */
 export function QrPayBlockedView() {
     const t = useAppTranslations('qrPay')
-    const tKyc = useAppTranslations('kyc')
     const tCommon = useAppTranslations('common')
+    const tRoot = useTranslations()
     const {
         view,
         paymentMethodName,
         errorInitiatingPayment,
         initErrorNeedsSupport,
-        initErrorNeedsVerification,
+        initErrorKycStep,
         gate,
         onBack,
         retryOrderNotReady,
     } = useQrPayFlow()
     const { setIsSupportModalOpen } = useModalsContext()
+    // a final ID decision reads the one rule: a duplicate is explained, and support prefilled, as on every screen
+    const refusal = useIdentityRefusal()
 
-    const supportLink = (
+    const supportLink = (onClick = () => setIsSupportModalOpen(true)) => (
         <button
-            onClick={() => setIsSupportModalOpen(true)}
+            onClick={onClick}
             className="flex w-full items-center justify-center gap-2 text-body-s text-foreground-secondary transition-colors hover:text-black active:text-black"
         >
             <Icon name="peanut-support" size={16} className="text-foreground-secondary" />
@@ -43,11 +48,14 @@ export function QrPayBlockedView() {
 
     // Offer support only for refusals that direct the user there.
     if (view === 'INIT_ERROR') {
-        // A refusal for identity starts the verification from here, unless the
-        // ID check already ended on a final decision: then only support helps.
-        const refused = initErrorNeedsVerification && gate.sumsubFlow.isQrUnlockRefused
-        const canVerify = initErrorNeedsVerification && !gate.isTerminalFailure && !refused
-        const isVerificationClosed = initErrorNeedsVerification && gate.isTerminalFailure
+        // A refusal for identity starts the verification from here only where it
+        // can change the answer (qrKycRefusalStep); otherwise support is the way out.
+        const refused = initErrorKycStep === 'refused'
+        const canVerify = initErrorKycStep === 'verify'
+        const isVerificationClosed = initErrorKycStep === 'closed'
+        // a final QR-start refusal on a final ID decision keeps the prefilled support entry
+        const offersRefusalSupport = isVerificationClosed || (refused && gate.isTerminalFailure)
+        const needsAccountSupport = initErrorKycStep === 'support'
         return (
             <PageStack>
                 <PageStack.Center className="gap-4">
@@ -57,8 +65,10 @@ export function QrPayBlockedView() {
                             refused
                                 ? (gate.sumsubFlow.error ?? t('kyc.blockedDescription'))
                                 : isVerificationClosed
-                                  ? tKyc('terminalDescription')
-                                  : errorInitiatingPayment || t('errors.genericQrDetails')
+                                  ? tRoot(refusalLineKey(refusal.rejection, 'kyc.terminalDescription') as never)
+                                  : needsAccountSupport
+                                    ? t('kyc.verifiedSetupDescription')
+                                    : errorInitiatingPayment || t('errors.genericQrDetails')
                         }
                     >
                         {canVerify ? (
@@ -72,13 +82,23 @@ export function QrPayBlockedView() {
                                 {t('kyc.unlockCta')}
                             </Button>
                         ) : null}
-                        <Button onClick={onBack} variant={canVerify ? 'secondary' : 'primary'}>
+                        {needsAccountSupport ? (
+                            <Button onClick={() => setIsSupportModalOpen(true)} variant="primary">
+                                {tCommon('contactSupport')}
+                            </Button>
+                        ) : null}
+                        <Button onClick={onBack} variant={canVerify || needsAccountSupport ? 'secondary' : 'primary'}>
                             {t('maintenance.goBack')}
                         </Button>
                     </CenteredStatusCard>
-                    {initErrorNeedsSupport || isVerificationClosed ? supportLink : null}
+                    {offersRefusalSupport
+                        ? supportLink(refusal.contactSupport)
+                        : initErrorNeedsSupport
+                          ? supportLink()
+                          : null}
                 </PageStack.Center>
-                {canVerify ? <SumsubKycModals flow={gate.sumsubFlow} /> : null}
+                {/* kept through the flip to support: a verification that just passed must close its own modals */}
+                {canVerify || needsAccountSupport ? <SumsubKycModals flow={gate.sumsubFlow} /> : null}
             </PageStack>
         )
     }
@@ -115,7 +135,7 @@ export function QrPayBlockedView() {
                         {t('orderNotReady.cta')}
                     </Button>
                 )}
-                {supportLink}
+                {supportLink()}
             </PageStack.Center>
         </PageStack>
     )

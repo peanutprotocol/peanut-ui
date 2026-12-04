@@ -4,6 +4,8 @@
 // Dependency-free like registry.ts (Playwright loads it).
 
 import type { Fixture } from './types'
+import type { FeatureReportEntry } from '@/types/capabilities'
+import { DUPLICATE_IDENTITY } from './verification'
 
 // A slice of the 858 Peanut job codes (one list for Rain and Bridge): enough to search and to show the popular list.
 const OCCUPATIONS = [
@@ -73,6 +75,15 @@ const SOURCES = [
     'savings',
     'someone_elses_funds',
 ]
+
+/** A Bridge account refused over the postal code of the verified address (api resolver, `INVALID_BRIDGE_POSTAL_CODE`). */
+const BANK_POSTAL_REFUSED: FeatureReportEntry = {
+    state: 'refused',
+    reason: 'invalid_bank_postal_code',
+    action: 'contact-support',
+    provider: 'bridge',
+}
+const LOCAL_NOT_HERE: FeatureReportEntry = { state: 'refused', reason: 'local_residence_unsupported', offered: false }
 
 const ADD_BANK_MONEY = {
     id: 'money',
@@ -350,6 +361,9 @@ const asking = (residence: string, steps: unknown[]) => ({
     'GET /users/kyc/profile': profile('NOT_STARTED'),
 })
 
+/** Rain asks for the identity document again, in its own portal (the card's second document task). */
+const CARD_IDENTITY_TASK = { key: 'rain-hosted:identity', kind: 'rain-hosted', purpose: 'rain-card' } as const
+
 export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     ...Object.fromEntries(
         (
@@ -462,6 +476,16 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/profile': profile('REJECTED'),
         },
     },
+    'paperwork-verification-rejected-duplicate': {
+        capture: { expectSelector: '[data-testid="verify-review-home"]' },
+        route: '/verify',
+        about: 'A final rejection because the ID is on another Peanut account: one account per person, with support for a lost account.',
+        responses: {
+            ...asking('US', answered(US_STEPS)),
+            'GET /users/me': { identityVerification: { oneShot: true, ...DUPLICATE_IDENTITY } },
+            'GET /users/kyc/profile': profile('REJECTED'),
+        },
+    },
     'paperwork-verification-ars-setting-up': {
         capture: { expectSelector: '[data-testid="verify-feature-done"]' },
         route: '/add-money/argentina/manteca',
@@ -513,9 +537,10 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         route: '/home',
         geoCountry: 'PY',
         balance: '0',
-        about: 'A verified Paraguayan user is directed to support to correct their bank account postal code.',
+        about: 'A verified Paraguayan user whose Bridge bank setup failed on the postal code: every bank account reads Action needed, and Add money opens "Correct postal code".',
         responses: {
             'GET /card': { isEligible: false, geoProhibited: true },
+            'GET /users/deposit-accounts': { depositAccounts: [], claimable: [], accountLimit: 2 },
             'GET /users/me': {
                 user: {
                     badges: [],
@@ -524,7 +549,14 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                     firstPaymentAt: null,
                     activationCelebratedAt: '2026-09-01T00:00:00Z',
                 },
+                residence: {
+                    verified: { country: 'PY', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
                 identityVerification: { oneShot: true, status: 'verified' },
+                // the bank declared at signup: the checklist's Add money row names the USD account
+                signupIntents: { qr: true, local: false, bank: true, card: false },
                 capabilities: {
                     rails: [
                         {
@@ -539,10 +571,30 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                                 code: 'invalid_bank_postal_code',
                                 userMessage: 'The bank postal code needs correction.',
                             },
+                            blockingActions: ['contact-support'],
                         },
                     ],
-                    nextActions: [],
+                    nextActions: [{ key: 'contact-support', kind: 'contact-support', purpose: 'submission-failed' }],
                     restrictions: [],
+                    // the API's report for a Bridge customer whose submission failed on the postal code: every
+                    // Bridge account refused for it, with the support action the rail carries
+                    features: {
+                        qr: { state: 'on' },
+                        local: {
+                            ...LOCAL_NOT_HERE,
+                            accounts: { ARS: LOCAL_NOT_HERE, BRL: LOCAL_NOT_HERE },
+                        },
+                        bank: {
+                            ...BANK_POSTAL_REFUSED,
+                            accounts: {
+                                USD: BANK_POSTAL_REFUSED,
+                                EUR: BANK_POSTAL_REFUSED,
+                                GBP: BANK_POSTAL_REFUSED,
+                                MXN: BANK_POSTAL_REFUSED,
+                            },
+                        },
+                        card: { state: 'refused', reason: 'geo-blocked', offered: false },
+                    },
                 },
             },
         },
@@ -587,6 +639,16 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         },
     },
     'paperwork-verification-needs-signup': {
+        views: [
+            {
+                id: 'paperwork-verification-needs-signup-exit',
+                name: 'Setup prelude: the close asks "Exit for now?", the answers not saved yet',
+                flow: 'Verification',
+                route: '/verify',
+                clickTestIds: ['verify-id-exit'],
+                expectSelector: '[data-testid="verify-id-exit-drawer"]',
+            },
+        ],
         route: '/verify',
         about: 'An older account with no residence and no payment plan: signup’s residence screen, then its payment plan, before the questions.',
         responses: {
@@ -651,18 +713,71 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-questions-answered': {
         route: '/verify',
-        about: 'Every question answered: Verify start lists only the ID photo and selfie, Verify now · 2 min.',
+        about: 'Every question answered: Verify start lists only the ID photo and selfie, Verify identity · 2 min.',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': plan(),
             'GET /users/kyc/profile': profile('NOT_STARTED'),
         },
     },
+    // TASK-25133 smoke item 4: the country question after the ID step, with its close
+    'paperwork-verification-document-mismatch': {
+        route: '/verify?step=id',
+        about: 'After the ID step, Sumsub read a German passport for a US resident: the user picks which country the profile is for, or leaves with the close.',
+        sumsub: 'identity-step',
+        // the demo API keeps its user out of the ID check (409) and has no document check
+        completeResponses: [
+            'POST /users/kyc/attempts/vo-attempt/token',
+            'GET /users/kyc/attempts/vo-attempt/document-check',
+        ],
+        capture: {
+            actions: [{ clickSelector: '[data-testid="verify-id-option-PASSPORT-US"]' }],
+            expectSelector: '[data-testid="setup-residence-select-DE"]',
+        },
+        responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': plan(),
+            'GET /users/kyc/profile': profile('NOT_STARTED'),
+            'POST /users/kyc/attempts/vo-attempt/token': {
+                attemptId: 'vo-attempt',
+                token: 'fixture-sdk-token',
+                applicantId: 'fixture-applicant',
+                sdkConfig: {
+                    documentDefinitions: { IDENTITY: { country: 'USA', idDocType: 'PASSPORT' } },
+                    autoSelectDocumentDefinitions: true,
+                },
+            },
+            'GET /users/kyc/attempts/vo-attempt/document-check': {
+                countryMismatch: true,
+                picked: { type: 'PASSPORT', issuingCountry: 'US' },
+                recognised: { type: 'PASSPORT', issuingCountry: 'DE' },
+            },
+        },
+    },
+    // TASK-25133 mock case "new-user": the ID check not started, a German resident who asked for a bank transfer
+    'paperwork-verification-new-user': {
+        route: '/verify',
+        about: 'The ID check not started (mock case new-user): Verify start, then the four steps of the check.',
+        responses: asking('DE', DE_STEPS),
+    },
+    // TASK-25133 mock case "documents-started": answers given, then the user left before the ID photo
+    'paperwork-verification-started': {
+        route: '/verify',
+        about: 'The ID check left part way (mock case documents-started): the first answers saved, the rest still open.',
+        responses: {
+            ...asking('DE', DE_STEPS),
+            'GET /users/kyc/questions': questions(
+                'DE',
+                DE_STEPS.map((step, index) => (index < 2 ? { ...step, answered: true } : step)),
+                'money'
+            ),
+        },
+    },
     'paperwork-verification-review': {
         route: '/verify',
-        about: 'ID and selfie submitted: the review is running.',
+        about: 'ID and selfie submitted (mock case documents-in-review): the four steps done, the review in progress, and how long it takes.',
         isLoadingState: true,
-        waitFor: '[data-testid="verify-steps"][data-phase="review"] [aria-current="step"] .animate-spin',
+        waitFor: '[data-testid="verify-steps"][data-phase="review"]',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': plan(),
@@ -671,7 +786,18 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-verified': {
         route: '/verify',
-        about: 'Approved: "You’re verified!", next stop Home and adding money.',
+        landsOn: '/verified',
+        about: 'Approved, self-started: the page after the ID check, "ID verified", the ways to add money, Not now.',
+        responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': approvedPlan(),
+            'GET /users/kyc/profile': profile('APPROVED'),
+        },
+    },
+    'paperwork-verification-verified-card-return': {
+        route: `/verify?returnTo=${encodeURIComponent('/card?card_step=funding')}`,
+        landsOn: `/verified?returnTo=${encodeURIComponent('/card?card_step=funding')}`,
+        about: 'Approved, opened from the card funding step: the same page, its rows and Not now go back to the card.',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': approvedPlan(),
@@ -680,7 +806,8 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-verified-card-follow-up': {
         route: '/verify',
-        about: 'Approved, and the card application then asks for a proof of address: the verified screen names it.',
+        landsOn: '/verified',
+        about: 'Approved, and the card application then asks for a proof of address: a row above the ways to add money.',
         responses: {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': approvedPlan(),
@@ -710,6 +837,36 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                     ],
                     restrictions: [],
                     features: { card: { state: 'action_required', action: 'sumsub:proof_of_address' } },
+                },
+            },
+        },
+    },
+    'paperwork-verification-verified-card-identity-follow-up': {
+        route: '/verify',
+        landsOn: '/verified',
+        about: 'Approved, and the card application then asks for the identity document again: a row above the ways to add money.',
+        responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': approvedPlan(),
+            'GET /users/kyc/profile': profile('APPROVED'),
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: [CARD_IDENTITY_TASK.key],
+                        },
+                    ],
+                    nextActions: [CARD_IDENTITY_TASK],
+                    restrictions: [],
+                    features: { card: { state: 'action_required', action: CARD_IDENTITY_TASK.key } },
                 },
             },
         },

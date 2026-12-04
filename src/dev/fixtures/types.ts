@@ -1,5 +1,5 @@
 export const OPEN_DIALOG = '[role="dialog"]:not([aria-modal="false"])'
-export const HOME_ADD_DRAWER_CHECKPOINT = '[role="dialog"][data-state="open"] [data-testid="home-drawer-add-bank"]'
+export const HOME_ADD_DRAWER_CHECKPOINT = '[role="dialog"][data-state="open"] [data-testid="home-drawer-add-crypto"]'
 export type CaptureRecipe = {
     /** Optional stable control(s) to reach the state before capture. */
     actions?: Array<
@@ -103,4 +103,9 @@ export type Fixture = {
      * message, say — so the shot is not the frame before it.
      */
     waitFor?: string
+    /**
+     * Stands in for Sumsub's WebSDK (sumsubStandIn.ts): `identity-step` reports the ID step done once the SDK
+     * opens, for a screen that only that event shows, such as the document-country question.
+     */
+    sumsub?: 'identity-step'
 }

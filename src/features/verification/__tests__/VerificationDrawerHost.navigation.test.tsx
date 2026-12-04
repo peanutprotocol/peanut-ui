@@ -1,0 +1,139 @@
+/**
+ * A link out of a verification drawer. The drawer lives in the URL, so closing it is a URL write. A write
+ * that lands after `router.push` has started makes Next drop the navigation (TASK-24960): the tap then
+ * closed the drawer and went nowhere. The push waits for the write.
+ */
+import { act, fireEvent, screen } from '@testing-library/react'
+import { renderWithIntl } from '@/test-utils/intl'
+import type { AccountsDrawerModel } from '../accountsDrawerModel'
+import { VerificationDrawerHost } from '../components/VerificationDrawerHost'
+
+let resolveClose: () => void
+const mockClose = jest.fn(() => new Promise<void>((resolve) => (resolveClose = resolve)))
+const mockPush = jest.fn()
+let mockDrawer = 'crypto'
+let mockIdCheck: 'start' | 'resume' | 'wait' | null = null
+const mockOpenIdCheck = jest.fn()
+
+// the cap-nudge flow reads the limits and the user; it plays no part here
+jest.mock('@/features/limits/useCapNudge', () => ({
+    useCapNudge: () => ({
+        nudge: undefined,
+        showsCta: false,
+        isStarting: false,
+        error: null,
+        start: jest.fn(),
+        sdk: null,
+    }),
+}))
+jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
+jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
+jest.mock('../useIdCheckGate', () => ({
+    useIdCheckGate: () => ({ gate: mockIdCheck, open: mockOpenIdCheck, modals: null }),
+}))
+jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
+// the Accounts drawer mounts "Providers and limits", which reads the limits
+jest.mock('@/hooks/useLimits', () => ({ useLimits: () => ({ limits: null }) }))
+jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: {}, nextActions: [] }) }))
+jest.mock('@/hooks/useIdentityVerification', () => ({
+    useIdentityVerification: () => ({ isTerminalFailure: false, identity: {} }),
+}))
+jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: true }) }))
+jest.mock('@/features/deposit-accounts/useResidenceIso2s', () => ({ useResidenceIso2s: () => ['AR'] }))
+jest.mock('@/features/deposit-accounts/useDepositGateRemediation', () => ({
+    useDepositGateRemediation: () => ({ resolveGate: jest.fn(), verifyCorridor: jest.fn(), modals: null }),
+}))
+const mockDeposit = { isLoading: false, accounts: {}, gates: {} }
+jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({ useDepositAccounts: () => mockDeposit }))
+let mockAccountsModel: AccountsDrawerModel | null = null
+jest.mock('../useAccountsDrawerModel', () => ({
+    useAccountsDrawerModel: () => ({ model: mockAccountsModel, deposit: mockDeposit }),
+}))
+jest.mock('../verificationDrawerParams', () => ({
+    ...jest.requireActual('../verificationDrawerParams'),
+    useVerificationDrawer: () => ({ drawer: mockDrawer, subject: 'bank', open: jest.fn(), close: mockClose }),
+}))
+jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: null }) }))
+jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
+// the closed-row drawer reads half the app and plays no part here
+jest.mock('@/features/deposit-accounts/components/ClosedRowDrawer', () => ({ ClosedRowDrawer: () => null }))
+
+beforeEach(() => {
+    jest.clearAllMocks()
+    mockDrawer = 'crypto'
+    mockIdCheck = null
+    mockAccountsModel = null
+})
+
+describe('a link out of a verification drawer', () => {
+    it('navigates only after the drawer has left the URL', async () => {
+        renderWithIntl(<VerificationDrawerHost />)
+        fireEvent.click(screen.getByRole('button', { name: 'Deposit crypto' }))
+        expect(mockClose).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
+
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+})
+
+/**
+ * TASK-25514: Add money's rows before the ID check open "This opens after the ID check." Its one button
+ * starts the check, or continues one left before the scan was sent; a sent check in review only says so.
+ */
+describe('the "after the ID check" drawer', () => {
+    beforeEach(() => {
+        mockDrawer = 'after-id-check'
+    })
+
+    it.each([
+        ['start', 'Verify identity'],
+        ['resume', 'Continue'],
+    ] as const)('%s: its button opens the ID check once the drawer has left the URL', async (idCheck, label) => {
+        mockIdCheck = idCheck
+        renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.getByText('This opens after the ID check.')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: label }))
+        expect(mockClose).toHaveBeenCalledTimes(1)
+        expect(mockOpenIdCheck).not.toHaveBeenCalled()
+
+        await act(async () => resolveClose())
+        expect(mockOpenIdCheck).toHaveBeenCalledTimes(1)
+    })
+
+    it('wait: says the documents are in review and offers no check to start', () => {
+        mockIdCheck = 'wait'
+        renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.getByText('Documents in review. Nothing to do for now.')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Verify identity' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
+        expect(mockClose).toHaveBeenCalled()
+        expect(mockOpenIdCheck).not.toHaveBeenCalled()
+    })
+})
+
+// Release 171 review round 2 (finding 6): Settings and the retired /profile/accounts land on the Accounts drawer
+describe('the Accounts drawer', () => {
+    it('an Available account opens its bank details once the drawer has left the URL', async () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'available',
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'details' }],
+            holders: { user: ['USD'], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: false,
+            lateWait: false,
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        fireEvent.click(screen.getByRole('button', { name: /USD account/ }))
+        expect(mockClose).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
+
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=details&corridor=ACH_US')
+    })
+})

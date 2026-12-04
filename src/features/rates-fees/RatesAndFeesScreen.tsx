@@ -24,7 +24,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { printableUsdc } from '@/utils/balance.utils'
-import { formatAmountNumber } from '@/utils/currency'
+import { formatFiatRate } from '@/utils/currency'
 import { getExchangeRateWidgetRedirectRoute } from '@/utils/exchangeRateWidget.utils'
 import { useNativePlatform } from '@/utils/native-platform'
 import { deriveRegionAccess } from '@/utils/regions.utils'
@@ -37,7 +37,6 @@ import {
     BENCHMARK_CURRENCIES,
     DEFAULT_INPUT_AMOUNT,
     defaultCurrencyForCountry,
-    RATE_DECIMALS,
     type RatesDirection,
 } from './rates-fees.utils'
 import { useAllDisplayRates, useFeeSchedule, useReferenceBenchmarks } from './useRatesAndFees'
@@ -124,10 +123,13 @@ export function RatesAndFeesScreen() {
 
     const sourceForRouting = activeDirection === 'add' ? activeCurrency : 'USD'
     const destinationForRouting = activeDirection === 'add' ? 'USD' : activeCurrency
+    // USD→USD carries no direction, so the helper picks add or withdraw by balance alone.
+    // Adding money never depends on the balance: a zero balance keeps the add direction.
+    const balanceForRouting = activeDirection === 'add' ? 0 : formattedBalance
     const destination = getExchangeRateWidgetRedirectRoute(
         sourceForRouting,
         destinationForRouting,
-        formattedBalance,
+        balanceForRouting,
         unlockedRegionPaths,
         native.isCapacitor
     )
@@ -135,18 +137,22 @@ export function RatesAndFeesScreen() {
 
     const handleCtaClick = () => {
         if (balancePending) return
-        const redirectRoute = getExchangeRateWidgetRedirectRoute(
-            sourceForRouting,
-            destinationForRouting,
-            formattedBalance,
-            unlockedRegionPaths
-        )
         const currentUrl =
             typeof window !== 'undefined'
                 ? `${window.location.pathname}${window.location.search}`
                 : '/profile/exchange-rate'
-        router.push(withReturnTo(redirectRoute, currentUrl))
+        router.push(withReturnTo(destination, currentUrl))
     }
+
+    // one path for the converter's picker and the all-currencies list
+    const handleSelectCurrency = (selected: SupportedExchangeCurrency) =>
+        void setQuery({
+            cur: selected,
+            view: 'main',
+            tab: 'rates',
+            from: '',
+            to: '',
+        })
 
     const handleBack = () => {
         if (subView !== 'main') {
@@ -158,8 +164,6 @@ export function RatesAndFeesScreen() {
 
     const headerTitle =
         subView === 'compare' ? t('compare.pageTitle') : subView === 'all' ? t('allCurrencies.pageTitle') : t('title')
-
-    const dec = RATE_DECIMALS[activeCurrency]
 
     return (
         <PageContainer>
@@ -199,6 +203,7 @@ export function RatesAndFeesScreen() {
                                     rateLoading={ratesLoading}
                                     feeSchedule={feeSchedule}
                                     userCountryCode={userCountryCode}
+                                    onSelectCurrency={handleSelectCurrency}
                                     ctaLabel={goesToAddMoney ? t('addMoneyCta') : t('tryIt')}
                                     ctaDisabled={balancePending}
                                     onCtaClick={handleCtaClick}
@@ -234,24 +239,32 @@ export function RatesAndFeesScreen() {
                 {subView === 'compare' && (
                     <div className="flex flex-col gap-4">
                         <Card className="divide-y divide-dashed divide-border-default px-4">
-                            <DataRow
-                                label={t('direction.addShort')}
-                                value={
-                                    rateEntry
-                                        ? `1 USD = ${formatAmountNumber(rateEntry.buyRate, dec, dec, locale)} ${activeCurrency}`
-                                        : ''
-                                }
-                                loading={ratesLoading && !rateEntry}
-                            />
-                            <DataRow
-                                label={t('direction.withdrawQrShort')}
-                                value={
-                                    rateEntry
-                                        ? `1 USD = ${formatAmountNumber(rateEntry.sellRate, dec, dec, locale)} ${activeCurrency}`
-                                        : ''
-                                }
-                                loading={ratesLoading && !rateEntry}
-                            />
+                            {!ratesLoading && !rateEntry ? (
+                                <p className="py-3 text-body-s text-foreground-secondary">
+                                    {t('widget.rateUnavailable')}
+                                </p>
+                            ) : (
+                                <>
+                                    <DataRow
+                                        label={t('direction.addShort')}
+                                        value={
+                                            rateEntry
+                                                ? `1 USD = ${formatFiatRate(rateEntry.buyRate, locale)} ${activeCurrency}`
+                                                : ''
+                                        }
+                                        loading={ratesLoading && !rateEntry}
+                                    />
+                                    <DataRow
+                                        label={t('direction.withdrawQrShort')}
+                                        value={
+                                            rateEntry
+                                                ? `1 USD = ${formatFiatRate(rateEntry.sellRate, locale)} ${activeCurrency}`
+                                                : ''
+                                        }
+                                        loading={ratesLoading && !rateEntry}
+                                    />
+                                </>
+                            )}
                         </Card>
 
                         <div className="flex flex-col gap-2">
@@ -272,15 +285,7 @@ export function RatesAndFeesScreen() {
                         rates={ratesSnapshot?.rates}
                         userCountryCode={userCountryCode}
                         loading={ratesLoading}
-                        onSelectCurrency={(selected) =>
-                            void setQuery({
-                                cur: selected,
-                                view: 'main',
-                                tab: 'rates',
-                                from: '',
-                                to: '',
-                            })
-                        }
+                        onSelectCurrency={handleSelectCurrency}
                     />
                 )}
             </PageStack>

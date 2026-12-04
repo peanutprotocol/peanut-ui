@@ -6,16 +6,24 @@ const names = Object.keys(FIXTURES)
 
 const APP_DIR = join(process.cwd(), 'src', 'app', '(mobile-ui)')
 
-// A dynamic segment is a real route: /limits/manteca is served by limits/[provider].
+// A dynamic segment is a real route: /add-money/argentina is served by add-money/[country].
 // A fixture route may carry a query string (deep-linked flow steps) — only the
 // pathname resolves against the filesystem.
 function routeExists(route: string): boolean {
     const pathname = new URL(route, 'http://fixture.local').pathname
     if (['', '(setup)'].some((group) => existsSync(join(process.cwd(), 'src', 'app', group, pathname, 'page.tsx'))))
         return true
-    let dir = APP_DIR
     // a fixture may open a route with its own query (nuqs URL state)
-    for (const segment of new URL(route, 'http://fixture.local').pathname.split('/').filter(Boolean)) {
+    const segments = pathname.split('/').filter(Boolean)
+    // a page outside the app shell, such as the shared receipt page, sits in its own folder under src/app
+    const ownFolder = segments.length > 0 ? join(process.cwd(), 'src', 'app', segments[0]) : undefined
+    if (ownFolder && existsSync(ownFolder) && pageAt(ownFolder, segments.slice(1))) return true
+    return pageAt(APP_DIR, segments)
+}
+
+function pageAt(root: string, segments: string[]): boolean {
+    let dir = root
+    for (const segment of segments) {
         if (existsSync(join(dir, segment))) {
             dir = join(dir, segment)
             continue
@@ -53,6 +61,24 @@ describe('fixture registry', () => {
             })
         )
         expect(me.capabilities.nextActions).toEqual([expect.objectContaining({ key: 'supplement:bridge' })])
+    })
+
+    // api#2352 sends the refusal's time, which places its Activity row; some refusals still come without one
+    it.each([
+        ['home-activity-not-approved', true],
+        ['home-activity-not-approved-no-time', false],
+    ])('%s: provider refusals carry a since: %s', (name, timed) => {
+        const refused: Array<{ since?: string }> = []
+        const collect = (value: unknown) => {
+            if (!value || typeof value !== 'object') return
+            // a provider's no; a region that does not offer the feature is refused too, but shows no row
+            if ((value as { reason?: unknown }).reason === 'provider_rejected')
+                refused.push(value as { since?: string })
+            Object.values(value).forEach(collect)
+        }
+        collect(FIXTURES[name].responses?.['GET /users/me'])
+        expect(refused.length).toBeGreaterThan(0)
+        for (const entry of refused) expect(typeof entry.since === 'string').toBe(timed)
     })
 
     it('has unique kebab-case names', () => {

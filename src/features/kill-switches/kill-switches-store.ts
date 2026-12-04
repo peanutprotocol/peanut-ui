@@ -1,3 +1,4 @@
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import { isCapacitor } from '@/utils/capacitor'
 import { DEFAULT_KILL_SWITCHES, KILL_SWITCHES_PATH, KILL_SWITCHES_STORAGE_KEY } from './kill-switches.consts'
@@ -56,13 +57,23 @@ export function subscribeKillSwitches(listener: () => void): () => void {
     }
 }
 
+const killSwitchesPayloadDecoder = customDecoder<Record<string, unknown>>('GET /config/kill-switches', (body) =>
+    body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null
+)
+
 async function fetchKillSwitches(foreground: number | null): Promise<void> {
-    let server: unknown
+    let server: Record<string, unknown>
     try {
         // a failure here is expected and handled (saved values stay), so it leaves only a breadcrumb
         const response = await apiFetch(KILL_SWITCHES_PATH, { includeAuth: false, callerReportsFailures: true })
         if (!response.ok) return
-        server = await response.json()
+        const decoded = await decodeApiResponse(response, killSwitchesPayloadDecoder, {
+            route: KILL_SWITCHES_PATH,
+            method: 'GET',
+            fallbackMessage: 'Invalid kill-switches response',
+        })
+        if (!decoded.ok) return
+        server = decoded.data
     } catch {
         return
     }

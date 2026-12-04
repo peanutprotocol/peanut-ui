@@ -16,11 +16,12 @@ import { findPixRoute, pixDepositOffered, pixResidencePaused, pixRouteOpen } fro
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { residenceAllows } from '@/features/deposit-accounts/residenceGate'
 import type { UnavailableCause } from '@/features/deposit-accounts/types'
+import { accountEntry, heldAccountWord, type StatusWord } from '@/features/kyc-features/report'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { fetchDepositAccounts } from '@/services/deposit-accounts'
 import type { GateState } from '@/utils/capability-gate'
 import { useQuery } from '@tanstack/react-query'
-import { arsRowShown, resolveAddMoneyMethods } from './addMoneyMethods'
+import { addMoneyRowStates, arsRowShown, resolveAddMoneyMethods } from './addMoneyMethods'
 
 /**
  * Each corridor's deposit gate, narrowed by the feature report (`accountGates`), and the top-up's, which a
@@ -64,8 +65,12 @@ export function useArsLeadsAddMoney(): boolean {
     })
 }
 
-/** One owner-scoped read shared by the Home button and drawer, without polling. */
-export function useAddMoneyReadiness(cryptoReady: boolean, readAccounts = true) {
+/**
+ * One owner-scoped read shared by the Home button and drawer, without polling. `identityVerified`
+ * overrides the user's ID check state where the screen knows it passed (the page after the ID check,
+ * before the user is read again).
+ */
+export function useAddMoneyReadiness(cryptoReady: boolean, readAccounts = true, identityVerified?: boolean) {
     const { user, userId } = useAuth()
     const { capabilities, isLoading: capabilitiesLoading } = useCapabilities()
     const standingEnabled = useDepositAccountsEnabled()
@@ -110,9 +115,25 @@ export function useAddMoneyReadiness(cryptoReady: boolean, readAccounts = true) 
         pixDepositRouteOpen: pixRouteOpen(pixDepositRoute) && pixDepositRoute?.state !== 'paused',
         arsTopUpOpen: arsTopUpOpen(topUpGates.BANK_TRANSFER_AR),
     })
+    const report = capabilities.features
+    // a held account's own status decides its word (spec 7.1, layer 2)
+    const held: Partial<Record<string, StatusWord>> = {}
+    for (const account of accounts) {
+        const corridor = corridorFromRailId(account.railId)
+        if (!corridor || !report) continue
+        const rail = DEPOSIT_RAILS[corridor]
+        const feature = rail.provider === 'manteca' ? 'local' : 'bank'
+        held[rail.currency] = heldAccountWord(account.status, accountEntry(report, feature, rail.currency))
+    }
+    const rows = addMoneyRowStates({
+        report,
+        held,
+        identityVerified: identityVerified ?? user?.identityVerification?.status === 'verified',
+    })
     const isLoading = !userId || capabilitiesLoading || (readAccounts && standingEnabled && query.isLoading)
     return {
         ...resolved,
+        rows,
         isLoading,
         residenceIso2s,
         brazilPaused,

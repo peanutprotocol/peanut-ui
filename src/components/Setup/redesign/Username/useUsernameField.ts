@@ -163,6 +163,7 @@ export function useUsernameField() {
                 if (token.current !== at || !found) return
                 setSuggestion(found)
                 setValue(found)
+                setUsername(found)
             })
         }
         return () => {
@@ -217,7 +218,7 @@ export function useUsernameField() {
         if (kind !== 'empty' || value || !suggestion) return
         setValue(suggestion)
         setKind(suggestionRolled ? 'rolled' : 'default')
-        setUsername(suggestionRolled ? suggestion : '')
+        setUsername(suggestion)
     }
 
     const onClear = () => {
@@ -288,9 +289,9 @@ export function useUsernameField() {
 
     /** Claim's reservation said the name is taken or refused (contract § 4.2). */
     const onClaimRefused = (result: 'taken' | 'refused' | 'invalid') => {
-        // the availability check cannot see another device's hold, so a rolled name can still lose at claim;
+        // the availability check cannot see another device's hold, so an offered name can still lose at claim;
         // roll again instead of showing a name we offered as taken
-        if (result === 'taken' && kind === 'rolled') return void onRoll(true)
+        if (result === 'taken' && (kind === 'rolled' || kind === 'default')) return void onRoll(true)
         const at = nextToken()
         if (result === 'taken') showTaken(value, at)
         else {

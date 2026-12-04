@@ -996,12 +996,13 @@ describe('selectMantecaCapNudge', () => {
         expect(selectMantecaCapNudge([rail], [raiseAction])).toEqual({
             state: 'raise',
             actionKey: 'sumsub:source_of_funds',
+            currency: 'BRL',
         })
     })
 
     test('a completed RFI surfaces the non-actionable review state', () => {
         const rail = mantecaRail({ hintActions: ['manteca:limit-review'] })
-        expect(selectMantecaCapNudge([rail], [reviewAction])).toEqual({ state: 'under-review' })
+        expect(selectMantecaCapNudge([rail], [reviewAction])).toEqual({ state: 'under-review', currency: 'BRL' })
     })
 
     test('a NEW cap block outranks an in-review sibling — the CTA comes back', () => {
@@ -1013,9 +1014,11 @@ describe('selectMantecaCapNudge', () => {
             currency: 'ARS',
             hintActions: ['sumsub:source_of_funds'],
         })
+        // the currency is the blocked rail's: the nudge shows on that Manteca entity's sheet
         expect(selectMantecaCapNudge([reviewing, reBlocked], [reviewAction, raiseAction])).toEqual({
             state: 'raise',
             actionKey: 'sumsub:source_of_funds',
+            currency: 'ARS',
         })
     })
 
@@ -1024,6 +1027,7 @@ describe('selectMantecaCapNudge', () => {
         expect(selectMantecaCapNudge([rail], [])).toEqual({
             state: 'raise',
             actionKey: 'sumsub:source_of_funds',
+            currency: 'BRL',
         })
     })
 
@@ -1056,6 +1060,7 @@ describe('selectMantecaCapNudge', () => {
         expect(selectMantecaCapNudge([bridgeRail, rail], [bridgeWon])).toEqual({
             state: 'raise',
             actionKey: 'sumsub:source_of_funds',
+            currency: 'BRL',
         })
     })
 

@@ -27,6 +27,16 @@ jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
     usePathname: () => '/qr-pay',
 }))
+// the add-money drawer has its own suites; these cover the payment
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: () => ({
+        gapUsd: undefined,
+        openAddMoney: jest.fn(),
+        isOpen: false,
+        bankSent: undefined,
+        drawer: null,
+    }),
+}))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn(), captureMessage: jest.fn() }))
 jest.mock('@/assets/payment-apps', () => ({ MERCADO_PAGO: '/mp.png', PIX: '/pix.png' }))

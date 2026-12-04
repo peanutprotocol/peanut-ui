@@ -74,11 +74,22 @@ export const balanceBackup: AttentionAsk = defineAsk('balance-backup', {
 const DAY_MS = 24 * 60 * 60 * 1000
 export const NEXT_PAYMENT_AFTER_DAYS = DEFAULT_SETTINGS.nextPaymentAfterDays
 
+/**
+ * While the to-do list is live it carries every verification state on the row of its step, so no
+ * verification card replaces it (TASK-25133, spec 6.1 rule 3); the ID check's final refusal is the
+ * blocked card. After the list, a due task, the ID check's card or the postal code card takes the zone
+ * (before the first payment the postal code card sits above the list, in its surface).
+ */
+const checklistCarriesVerification = (s: JourneyState) =>
+    !s.onboarding ? 'unknown' : s.onboarding.step !== 'completed' ? 'ineligible' : 'ready'
+
 export const verificationDue: AttentionAsk = defineAsk('verification-due', {
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
-        return s.dueTasks > 0 ? 'show' : 'ineligible'
+        const list = checklistCarriesVerification(s)
+        if (list !== 'ready') return list
+        return s.dueTasks > 0 || s.homeIdentityCard || s.homePostalStep ? 'show' : 'ineligible'
     },
 })
 
@@ -177,6 +188,8 @@ export const verificationAdvisory: AttentionAsk = defineAsk('verification-adviso
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
+        const list = checklistCarriesVerification(s)
+        if (list !== 'ready') return list
         return s.documentSlideKey ? 'show' : 'ineligible'
     },
     version: (s) => s.documentSlideKey ?? undefined,
@@ -325,13 +338,16 @@ export const addEmail = defineAsk('add-email', {
     },
 }) // N17
 
+/** Below this many dollars waiting, "You have rewards waiting" oversells a few cents (Release 171 QA: $0.01). */
+const REWARDS_CTA_MIN_USD = 0.5
+
 export const rewards = defineAsk('rewards', {
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
         if (!s.activated) return 'ineligible'
         if (s.rewardsPendingUsd === undefined) return 'unknown'
-        return s.rewardsPendingUsd > 0 ? 'show' : 'ineligible'
+        return s.rewardsPendingUsd >= REWARDS_CTA_MIN_USD ? 'show' : 'ineligible'
     },
     version: (s) => (s.rewardsPendingUsd === undefined ? undefined : String(s.rewardsPendingUsd)),
 }) // N20

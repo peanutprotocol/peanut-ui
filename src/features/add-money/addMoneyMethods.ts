@@ -1,6 +1,9 @@
 import { corridorHasTopUp } from './countryRoutes'
 import { ARS_ADD_MONEY_PATH, DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS, isClaimable } from '@/features/deposit-accounts/rails'
 import { residenceAllows } from '@/features/deposit-accounts/residenceGate'
+import { askedBankAccounts, groupWord } from '@/features/kyc-features/accountsGroup'
+import { accountEntry, offeredStatusWord, type StatusWord } from '@/features/kyc-features/report'
+import type { FeatureReport } from '@/types/capabilities'
 import { PIX_ADD_MONEY_PATH } from '@/features/pix/pix.routes'
 import { rewriteMethodPath } from '@/utils/native-routes'
 import { withReturnTo } from '@/utils/return-to.utils'
@@ -121,10 +124,83 @@ export function resolveAddMoneyMethods(input: {
     pickerMethods.push('bank')
     if (pixRow === 'after-bank') pickerMethods.push('pix')
     pickerMethods.push('crypto')
+    // The Brazil pause keeps the row a resident or a past Pix depositor had, as Paused, and the Pix page says
+    // why (blind QA, release 171: a row that vanished read as a bug, while a paused COP showed). The row is no
+    // usable method, so it moves nobody to the drawer and stays out of pickerMethods.
+    const pixPaused =
+        pixRow === null &&
+        input.brazilPaused &&
+        (input.residenceIso2s.includes('BR') || input.readyTopUps.includes('BRL'))
     return {
         // the Home drawer lists the same rows as the picker (Kush, 27 Nov); `entry` only says which one opens
         entry: usable && returning ? ('drawer' as const) : ('picker' as const),
         ready,
         pickerMethods,
+        pixPaused,
+    }
+}
+
+/**
+ * The bank row of the Add lists (TASK-25133, spec 6.5), read from the word of the bank accounts the
+ * user asked for (`askedBankAccounts`):
+ * - `before-id-check`: nothing asked and the ID check not done; the row opens the drawer that says why.
+ * - `not-asked`: verified, nothing asked; the row opens the bank hub, which leads with the residence's own account.
+ * - `works`: one account is Available; the row is today's bank transfer.
+ * - `status`: the asked accounts wait or need something; the row shows the word as a pill.
+ * - `unknown`: no report, or no bank account is offered here; the row is today's bank transfer.
+ */
+export type BankRowState =
+    | { kind: 'before-id-check' | 'not-asked' | 'works' | 'unknown' }
+    | { kind: 'status'; word: Exclude<StatusWord, 'available' | 'not_set_up'> }
+
+/** A local transfer row (ARS, Pix): its word, and whether it opens only after the ID check. */
+export interface LocalRowState {
+    word: StatusWord | null
+    beforeIdCheck: boolean
+}
+
+export interface AddMoneyRowStates {
+    bank: BankRowState
+    ars: LocalRowState
+    pix: LocalRowState
+}
+
+/**
+ * Where each row of the Add lists stands, in the six words of the verification screens. The words
+ * come from `offeredStatusWord`; `held` is the word of each standing account the user holds, by currency
+ * (`heldAccountWord`).
+ */
+export function addMoneyRowStates(input: {
+    report: FeatureReport | undefined
+    held: Readonly<Partial<Record<string, StatusWord>>>
+    identityVerified: boolean
+}): AddMoneyRowStates {
+    const { report, held, identityVerified } = input
+    const opensAfterIdCheck = (word: StatusWord | null) => !identityVerified && (word === null || word === 'not_set_up')
+    const local = (currency: 'ARS' | 'BRL'): LocalRowState => {
+        const word = held[currency] ?? (report ? offeredStatusWord(accountEntry(report, 'local', currency)) : null)
+        return { word, beforeIdCheck: opensAfterIdCheck(word) }
+    }
+    return { bank: bankRowState(report, held, opensAfterIdCheck), ars: local('ARS'), pix: local('BRL') }
+}
+
+function bankRowState(
+    report: FeatureReport | undefined,
+    held: Readonly<Partial<Record<string, StatusWord>>>,
+    opensAfterIdCheck: (word: StatusWord | null) => boolean
+): BankRowState {
+    if (!report) return { kind: 'unknown' }
+    const asked = askedBankAccounts(report, held)
+    const word = groupWord(asked.map((account) => account.word))
+    if (opensAfterIdCheck(word)) return { kind: 'before-id-check' }
+    switch (word) {
+        case null:
+            return { kind: 'unknown' }
+        case 'not_set_up':
+            return { kind: 'not-asked' }
+        case 'available':
+            return { kind: 'works' }
+        default:
+            return { kind: 'status', word }
     }
 }

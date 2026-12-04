@@ -90,7 +90,9 @@ export const useSetupFlow = () => {
         steps: screenIds,
         defaultStep: SETUP_DEFAULT_SCREEN,
         urlKey: SETUP_SCREEN_PARAM,
-        history: nativePlatform.isNativeBridge ? 'replace' : 'push',
+        // A host outside /setup (onFinish: /verify's setup step) replaces on web too: its close and the ID check's
+        // exit leave through history, and a pushed screen would keep them inside /verify (TASK-25133).
+        history: nativePlatform.isNativeBridge || onFinish ? 'replace' : 'push',
         guards,
     })
 

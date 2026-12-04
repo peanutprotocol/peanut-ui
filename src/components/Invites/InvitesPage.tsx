@@ -38,7 +38,7 @@ import {
     isUnavailableBadgeCampaignClaim,
 } from '@/services/badge-campaigns'
 import { getPasskeyErrorCode, getPasskeyErrorSetupKey } from '@/utils/webauthn.utils'
-import { stashInvite } from '@/utils/invite-stash'
+import { stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
 import { fetchEdgeCountry } from '@/features/setup/country-signals'
 import { referralOfferValues, showsReferralOffer } from '@/utils/referral-offer.utils'
 import { findSharedBadge, SHARED_BADGE_PARAM, sharedBadgeCode } from '@/components/Badges/badge.utils'
@@ -140,6 +140,15 @@ function InvitePageContent() {
     const { interceptGuestCta, storeHandoffModal, handoffActive } = useGuestStoreHandoff({
         trackImpressionWhenGuest: shouldShowContent && !user?.user && !isDeadBareLink && !showsInvalidInvite,
     })
+
+    // A signed-out visitor carries a valid invite from the moment the page shows it, not only from a tap on the
+    // store button: blind QA (release 171) left /invite?code=hugo for /setup another way, and the inviter step
+    // came up empty. A view is passive: it binds only at registration, never to an account that logs in, and
+    // never replaces a chosen invite or a pending retry. Landing names the inviter and the step opens filled.
+    const carriesInvite = !isFetchingUser && !user?.user && hasValidInvite
+    useEffect(() => {
+        if (carriesInvite) stashAcquisitionInvite(inviteCode)
+    }, [carriesInvite, inviteCode])
 
     // track invite page view (ref guard prevents duplicate fires when shouldShowContent toggles)
     const hasTrackedPageView = useRef(false)

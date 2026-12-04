@@ -5,6 +5,7 @@ import ActionModal from '../ActionModal'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { generateInviteCodeLink } from '@/utils/general.utils'
+import { BANK_ACCOUNT_HREF } from '@/utils/unlock-payments.utils'
 
 interface GuestVerificationModalProps {
     description: string
@@ -44,7 +45,7 @@ export const GuestVerificationModal = ({
                             const { inviteLink } = generateInviteCodeLink(inviterUsername)
                             router.push(inviteLink)
                         } else if (redirectToVerification) {
-                            router.push('/setup?redirect_uri=/profile/accounts')
+                            router.push(`/setup?redirect_uri=${encodeURIComponent(BANK_ACCOUNT_HREF)}`)
                             return
                         } else {
                             router.push('/setup')

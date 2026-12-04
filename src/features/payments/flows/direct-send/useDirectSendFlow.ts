@@ -156,20 +156,33 @@ export function useDirectSendFlow() {
     }, [amount, hasSufficientBalance])
 
     // check if should show insufficient balance error
-    // gate on !isFetchingSpendableBalance so we wait for both smart-account
-    // and Rain collateral to settle. See useSemanticRequestFlow for the
-    // same fix + reasoning (TASK-19573).
+    // gate on the live balance (smart-account + Rain collateral), as the pot
+    // flow does: a cached total on screen is not an answer yet (TASK-19573).
+    // A send that may still land is not a shortfall either: "Add $X" waits
+    // until the recovery says it is final.
     const isInsufficientBalance = useMemo(() => {
         return (
             isLoggedIn &&
             !!amount &&
             !hasEnoughBalance &&
             !isFetchingSpendableBalance &&
+            isSpendableBalanceReady &&
             !isLoading &&
             !isCreatingCharge &&
-            !isRecording
+            !isRecording &&
+            !pendingSend.isPending
         )
-    }, [isLoggedIn, amount, hasEnoughBalance, isFetchingSpendableBalance, isLoading, isCreatingCharge, isRecording])
+    }, [
+        isLoggedIn,
+        amount,
+        hasEnoughBalance,
+        isFetchingSpendableBalance,
+        isSpendableBalanceReady,
+        isLoading,
+        isCreatingCharge,
+        isRecording,
+        pendingSend.isPending,
+    ])
 
     // execute the payment (called from input view)
     const executePayment = useCallback(async () => {

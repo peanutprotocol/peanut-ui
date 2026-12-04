@@ -182,7 +182,7 @@ beforeEach(() => {
 // ---- sentence view -----------------------------------------------------------------------------------------
 
 describe('07 Residence: sentence view', () => {
-    it('P3-11 prefills the residence from a geo suggestion, nationality reads the same country without a flag, no auto-advance', async () => {
+    it('P3-11 prefills the residence from a geo suggestion, nationality reads the same country with its flag, no auto-advance', async () => {
         mockIpCountry = 'AR'
         const view = render()
         await waitFor(() => expect(view.flow().residenceCountry).toBe('AR'))
@@ -192,7 +192,7 @@ describe('07 Residence: sentence view', () => {
         expect(residence.querySelector('img[src*="/flags/ar"]')).not.toBeNull()
         const nationality = view.nationalityPill()
         expect(visibleText(nationality)).toBe(labelOf('AR'))
-        expect(nationality.querySelector('img')).toBeNull()
+        expect(nationality.querySelector('img[src*="/flags/ar"]')).not.toBeNull()
         expect(mockHandleNext).not.toHaveBeenCalled()
     })
 

@@ -4,6 +4,9 @@
  */
 const mockServerFetch = jest.fn()
 jest.mock('@/utils/api-fetch', () => ({ serverFetch: (...args: unknown[]) => mockServerFetch(...args) }))
+jest.mock('@/utils/sentry-lazy', () => ({ captureMessage: jest.fn() }))
+
+import * as Sentry from '@/utils/sentry-lazy'
 
 import { getExternalAccountPaymentRails, getUsdPayoutRailFees } from '../offramp'
 
@@ -25,6 +28,21 @@ describe('getUsdPayoutRailFees', () => {
         expect(mockServerFetch).toHaveBeenCalledWith('/bridge/offramp/rail-fees', { method: 'GET' })
         expect(data).toEqual(FEES)
         expect(error).toBeUndefined()
+    })
+
+    // PEANUT-UI-V2F: the demo layer answered `{}`, which reached render code typed as a table.
+    it.each([
+        ['an empty body', {}],
+        ['rails that are not an array', { ...FEES, rails: null }],
+    ])('returns an error, and no table, for %s', async (_, body) => {
+        mockServerFetch.mockResolvedValue({ ok: true, json: async () => body })
+        const { data, error } = await getUsdPayoutRailFees()
+        expect(data).toBeUndefined()
+        expect(error).toBe('The payout fees have the wrong shape.')
+        expect(Sentry.captureMessage).toHaveBeenCalledWith('USD payout fee table has the wrong shape', {
+            level: 'warning',
+            extra: { route: '/bridge/offramp/rail-fees', method: 'GET' },
+        })
     })
 
     it('returns an error, and no table, when the backend refuses', async () => {

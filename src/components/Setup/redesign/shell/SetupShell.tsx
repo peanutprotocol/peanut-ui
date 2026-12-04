@@ -45,6 +45,8 @@ export type SetupShellProps = {
     onBack?: () => void
     /** The dot row: the current dot and the dot count. Null hides it (landing, after sign-up completes). */
     progress?: { index: number; total: number } | null
+    /** The top bar's close, right of the language switch: /verify's setup prelude leaves the ID check with it. */
+    close?: ReactNode
 }
 
 /**
@@ -52,7 +54,15 @@ export type SetupShellProps = {
  * fixed footer. A step slides the new stage in over the old one (500 ms) while the seam eases to the new stage
  * height (300 ms); the CTA never moves. Mock: mono _temp/signup-redesign/r2/scaffold (core/shell.js, MOTION.md).
  */
-export function SetupShell({ screenId, children, direction = 0, showBackButton, onBack, progress }: SetupShellProps) {
+export function SetupShell({
+    screenId,
+    children,
+    direction = 0,
+    showBackButton,
+    onBack,
+    progress,
+    close,
+}: SetupShellProps) {
     const reducedMotion = !!useReducedMotion()
     const [store] = useState(createShellStore)
     const screen = useSyncExternalStore(store.subscribe, store.get, () => null)
@@ -149,6 +159,7 @@ export function SetupShell({ screenId, children, direction = 0, showBackButton, 
                         onBack={back}
                         progress={chrome.dots === false ? null : (progress ?? null)}
                         showLanguage={chrome.lang !== false}
+                        close={close}
                         reduced={reducedMotion}
                     />
                     <ShellFooter

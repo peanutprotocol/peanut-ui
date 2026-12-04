@@ -68,10 +68,13 @@ export const PROVIDERS: Record<ProviderId, ProviderRecord> = {
         legalName: 'SIXALIME S.A.U.',
         registeredOffice: ['República de la India 2781', 'CABA'],
         taxId: 'CUIT 30-71678854-3',
-        regulator: 'CNV: Proveedor de Servicios de Activos Virtuales (PSAV) No. 21',
+        // QR payments run through Plus Billetera S.A. (manteca.dev/es/licenses; BCRA PSP register, 2026-12-01)
+        // registers' own names, as the CNV line already is: no English inside a Spanish or Portuguese sheet
+        regulator:
+            'CNV: Proveedor de Servicios de Activos Virtuales (PSAV) No. 21 · BCRA: Proveedor de Servicios de Pago (PSP) No. 34.533, Plus Billetera S.A.',
         role: 'mantecaAr',
         userContract: true,
-        termsUrl: 'https://manteca.dev/es/tyc/crypto',
+        termsUrl: 'https://manteca.dev/es/tyc/arg/crypto',
         privacyUrl: 'https://manteca.dev/es/pp/crypto',
         support: 'hola@manteca.dev · soporte@manteca.dev',
         answersFor: { provider: 'MANTECA', currency: 'ARS' },
@@ -91,17 +94,17 @@ export const PROVIDERS: Record<ProviderId, ProviderRecord> = {
         answersFor: { provider: 'MANTECA', currency: 'BRL' },
     },
     // Pix deposits for residents of Brazil, and Pix withdrawals, sends and QR payments for every residence
-    // (TASK-24947). Legal name and CNPJ as read on the Receita Federal register
-    // (mono product/providers/fiat/evidence/counterparty-health-tier1-latam-2026-08-27.md). No BCB
-    // authorisation is on record, so the sheet names no regulator. The dynamic Pix code and the payout
-    // name this entity as the payee.
+    // (TASK-24947). Legal name, CNPJ and address as read on the Receita Federal register (2026-12-01).
+    // Not authorised by the BCB: its application under Res. BCB 520/2025 art. 88 is "em exame" on the
+    // BCB's list of applicants (updated 2026-11-06), which lets it operate until the BCB decides. The
+    // dynamic Pix code and the payout name this entity as the payee.
     'avenia-br': {
         id: 'avenia-br',
         brand: 'Avenia',
         legalName: 'AVENIA SOCIEDADE PRESTADORA DE SERVICOS DE ATIVOS VIRTUAIS LTDA',
-        // confirm in writing from Avenia: mono records the city only, not the street address
-        registeredOffice: ['São Paulo, SP'],
+        registeredOffice: ['Rua Tabapuã 82, conj. 301 e 302, Itaim Bibi', 'São Paulo, SP 04533-000'],
         taxId: 'CNPJ 50.224.164/0001-70',
+        regulator: 'BCB: pedido de autorização em exame (Resolução BCB 520/2025)',
         role: 'aveniaBr',
         userContract: true,
         // confirm in writing from Avenia: the address comes from a partner's terms that point to it, not from Avenia

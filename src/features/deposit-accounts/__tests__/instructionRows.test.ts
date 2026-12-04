@@ -3,6 +3,7 @@ import {
     corridorNeedsReference,
     instructionRowKeys,
     instructionRows,
+    namedRails,
     type RailLabels,
 } from '../instructionRows'
 import type { DepositInstructions, DepositRowKey, DepositRowLabels } from '../types'
@@ -11,6 +12,8 @@ const railLabels: RailLabels = {
     sepa: 'SEPA',
     sepa_instant: 'SEPA',
     ach_push: 'ACH',
+    fednow: 'FedNow',
+    rtp: 'RTP',
     wire: 'Wire',
     fallback: 'Bank transfer',
 }
@@ -126,6 +129,24 @@ describe('acceptedRails', () => {
         expect(acceptedRails({ accountHolderName: 'A', paymentRails: ['transfer_ar'] }, railLabels)).toBe(
             'Bank transfer'
         )
+    })
+})
+
+/**
+ * TASK-25580: Bridge lists `fednow` for both US instant networks, so an account
+ * that lists it takes RTP too.
+ */
+describe('namedRails names RTP wherever the account takes FedNow', () => {
+    it('names RTP right after FedNow, in the provider order', () => {
+        expect(namedRails(['ach_push', 'fednow', 'wire'], railLabels)).toEqual(['ACH', 'FedNow', 'RTP', 'Wire'])
+    })
+
+    it('names no RTP on an account without FedNow', () => {
+        expect(namedRails(['ach_push', 'wire'], railLabels)).toEqual(['ACH', 'Wire'])
+    })
+
+    it('names RTP once if the provider ever lists it as well', () => {
+        expect(namedRails(['fednow', 'rtp'], railLabels)).toEqual(['FedNow', 'RTP'])
     })
 })
 

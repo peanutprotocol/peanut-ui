@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import { isCapacitor } from '@/utils/capacitor'
 import { twMerge } from '@/utils/tw'
 import type { BugReportCategory } from '../types'
 import { StuckDrawerShell } from './StuckDrawerShell'
@@ -24,17 +25,22 @@ export function ActiveIssueDrawer({ open, onClose, onSubmitBugReport }: ActiveIs
     const t = useTranslations('stuckBuddy')
     const tCommon = useTranslations('common')
 
-    const [selectedCategory, setSelectedCategory] = useState<BugReportCategory>('payment_failed')
+    // No preset: a preselected "Payment failed" put words in the mouth of every user who opened the drawer.
+    const [selectedCategory, setSelectedCategory] = useState<BugReportCategory | null>(null)
     const [note, setNote] = useState('')
+    // Native Crisp cannot send for the user: the button only opens the chat, and says so.
+    const sendsReport = !isCapacitor()
 
     const handleClose = () => {
         setNote('')
+        setSelectedCategory(null)
         onClose()
     }
 
     const handleSendToSupport = () => {
-        const picked = BUG_CATEGORIES.find((c) => c.id === selectedCategory) ?? BUG_CATEGORIES[0]
-        onSubmitBugReport(selectedCategory, t(picked.labelKey), note.trim())
+        const picked = BUG_CATEGORIES.find((c) => c.id === selectedCategory)
+        if (!picked) return
+        onSubmitBugReport(picked.id, t(picked.labelKey), note.trim())
         handleClose()
     }
 
@@ -45,7 +51,7 @@ export function ActiveIssueDrawer({ open, onClose, onSubmitBugReport }: ActiveIs
             icon="info"
             iconColor="blue"
             title={t('drawers.activeIssue.title')}
-            description={t('drawers.activeIssue.description')}
+            description={t(sendsReport ? 'drawers.activeIssue.description' : 'drawers.activeIssue.descriptionNative')}
             testId="stuck-drawer-active_issue"
         >
             <div className="flex flex-wrap gap-2" role="group" aria-label={t('drawers.activeIssue.categoryLabel')}>
@@ -87,8 +93,13 @@ export function ActiveIssueDrawer({ open, onClose, onSubmitBugReport }: ActiveIs
             </div>
 
             <div className="flex w-full flex-col items-center gap-6 pt-1">
-                <Button className="w-full justify-center" onClick={handleSendToSupport} data-testid="stuck-bug-submit">
-                    {t('drawers.activeIssue.submitCta')}
+                <Button
+                    className="w-full justify-center"
+                    onClick={handleSendToSupport}
+                    disabled={selectedCategory === null}
+                    data-testid="stuck-bug-submit"
+                >
+                    {t(sendsReport ? 'drawers.activeIssue.submitCta' : 'drawers.activeIssue.submitCtaNative')}
                 </Button>
                 <LinkButton onClick={handleClose}>{tCommon('maybeLater')}</LinkButton>
             </div>

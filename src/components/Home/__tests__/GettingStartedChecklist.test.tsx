@@ -6,12 +6,15 @@
  * the first payment. Every open row stays tappable in any order; the first
  * row has the same border (no highlight on the next step); an ID check in
  * review says so. The first-payment row follows the one route
- * selector: card_qr → chooser, card → /card, qr → scanner, none → no row.
+ * selector: card_qr → chooser, card → /card, qr → scanner, none → no row;
+ * with no money, card_qr opens /card (it funds itself) and qr opens Add
+ * money, or the ID check before it is done.
  */
 import React from 'react'
 import { render as rtlRender, screen, fireEvent } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
-import GettingStartedChecklist from '@/components/Home/GettingStartedChecklist'
+import GettingStartedChecklist, { type ChecklistVerification } from '@/components/Home/GettingStartedChecklist'
+import { idCheckRow } from '@/features/home/homeVerification'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import type { OnboardingState } from '@/utils/activation-step.utils'
 
@@ -24,10 +27,18 @@ const NEW_USER: OnboardingState = {
 }
 
 const mockStartIdentityCheck = jest.fn()
+const mockAccountStep = jest.fn()
+/** what the checklist says about verification when the identity adds nothing to the onboarding rule */
+const verificationOf = (onboarding: OnboardingState): ChecklistVerification => ({
+    idRow: idCheckRow({ verify: onboarding.verify, identity: undefined, isTerminalFailure: false }),
+    addMoney: { kind: 'default' },
+    cardWord: null,
+})
 const render = (
     onboarding: Partial<OnboardingState> = {},
     showWelcome = true,
-    signupPaymentChannel?: 'card' | 'qr' | 'bank' | null
+    signupPaymentChannel?: 'card' | 'qr' | 'bank' | null,
+    verification: Partial<ChecklistVerification> = {}
 ) =>
     rtlRender(
         <NuqsTestingAdapter searchParams="?returnTo=%2Fprofile">
@@ -36,6 +47,8 @@ const render = (
                 showWelcome={showWelcome}
                 onStartIdentityCheck={mockStartIdentityCheck}
                 signupPaymentChannel={signupPaymentChannel}
+                verification={{ ...verificationOf({ ...NEW_USER, ...onboarding }), ...verification }}
+                onAccountStep={mockAccountStep}
             />
         </NuqsTestingAdapter>,
         { wrapper: IntlWrapper }
@@ -63,6 +76,10 @@ jest.mock('@/features/deposit-accounts/useDepositAccountsEnabled', () => ({
     useDepositAccountsEnabled: () => mockDepositAccounts,
 }))
 
+// the live spendable balance: $5 by default, so the payment row keeps its route
+let mockWallet: { spendableBalance: bigint | undefined; isSpendableBalanceSettled: boolean }
+jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => mockWallet }))
+
 let mockRestrictions = { banking: false, card: false }
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => mockRestrictions,
@@ -85,10 +102,16 @@ jest.mock('@/components/Kyc/KycStatusDrawer', () => ({
     KycStatusDrawer: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div>identity-status-drawer</div> : null),
 }))
 
-// the chooser is its own component; here it is a marker that says whether it is open
+// the chooser is its own component; here it is a marker that says whether it is open, with its Scan QR button
 jest.mock('@/components/Home/FirstPaymentChooser', () => ({
     __esModule: true,
-    default: ({ open }: { open: boolean }) => (open ? <div>first-payment-chooser</div> : null),
+    default: ({ open, onScanQr }: { open: boolean; onScanQr: () => void }) =>
+        open ? (
+            <div>
+                first-payment-chooser
+                <button onClick={onScanQr}>chooser-scan-qr</button>
+            </div>
+        ) : null,
 }))
 
 describe('GettingStartedChecklist', () => {
@@ -96,6 +119,7 @@ describe('GettingStartedChecklist', () => {
         jest.clearAllMocks()
         mockRestrictions = { banking: false, card: false }
         mockDepositAccounts = false
+        mockWallet = { spendableBalance: 5_000_000n, isSpendableBalanceSettled: true }
     })
 
     it('renders four rows, account pre-checked, 1 of 4 done for a new user', () => {
@@ -121,7 +145,7 @@ describe('GettingStartedChecklist', () => {
 
     it('an ID check in review says so on its subtitle line', () => {
         render({ verify: 'in_review', step: 'add_money' })
-        expect(screen.getByText('In review')).toBeInTheDocument()
+        expect(screen.getByText('Documents in review')).toBeInTheDocument()
         expect(screen.queryByText('One-time ID check')).not.toBeInTheDocument()
     })
 
@@ -148,9 +172,9 @@ describe('GettingStartedChecklist', () => {
             }
         })
 
-        it('in review: "In review", the tap shows the status and starts nothing', () => {
+        it('in review: "Documents in review", the tap shows the status and starts nothing', () => {
             render({ verify: 'in_review', step: 'add_money' })
-            expect(screen.getByText('In review')).toBeInTheDocument()
+            expect(screen.getByText('Documents in review')).toBeInTheDocument()
             fireEvent.click(screen.getByText('Verify identity'))
             expect(screen.getByText('identity-status-drawer')).toBeInTheDocument()
             expect(mockStartIdentityCheck).not.toHaveBeenCalled()
@@ -167,8 +191,26 @@ describe('GettingStartedChecklist', () => {
             expect(mockPush).not.toHaveBeenCalled()
         })
 
-        it('failed: not tappable (Home shows the support card instead of the list)', () => {
+        it('failed on a duplicate ID: the row reads the one rule’s title', () => {
+            rtlRender(
+                <NuqsTestingAdapter>
+                    <GettingStartedChecklist
+                        onboarding={{ ...NEW_USER, verify: 'failed' }}
+                        verification={verificationOf({ ...NEW_USER, verify: 'failed' })}
+                        onAccountStep={mockAccountStep}
+                        refusalTitleKey="kyc.rejectLabels.DUPLICATE.title"
+                    />
+                </NuqsTestingAdapter>,
+                { wrapper: IntlWrapper }
+            )
+            expect(screen.getByText('Duplicate account')).toBeInTheDocument()
+            expect(screen.queryByText('The documents were not accepted')).not.toBeInTheDocument()
+        })
+
+        it('failed: says the documents were not accepted, not "Failed", and is not tappable', () => {
             render({ verify: 'failed' })
+            expect(screen.getByText('The documents were not accepted')).toBeInTheDocument()
+            expect(screen.queryByText('Failed')).not.toBeInTheDocument()
             fireEvent.click(screen.getByText('Verify identity'))
             expect(mockStartIdentityCheck).not.toHaveBeenCalled()
             expect(screen.queryByText('identity-status-drawer')).not.toBeInTheDocument()
@@ -212,11 +254,122 @@ describe('GettingStartedChecklist', () => {
             expect(screen.getByText('first-payment-chooser')).toBeInTheDocument()
         })
 
+        it("the chooser's Scan QR, with money in: the scanner", () => {
+            render({ firstPaymentRoute: 'card_qr', verify: 'done' })
+            fireEvent.click(screen.getByText('First payment'))
+            fireEvent.click(screen.getByText('chooser-scan-qr'))
+            expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
+            expect(mockPush).not.toHaveBeenCalled()
+        })
+
+        // Release 171 review round 2: the chooser's Scan QR opened the scanner at $0, the replays' largest drop-off
+        it.each([
+            ['done', () => expect(mockPush).toHaveBeenCalledWith('/add-money')],
+            ['todo', () => expect(mockStartIdentityCheck).toHaveBeenCalledTimes(1)],
+        ] as const)(
+            "the chooser's Scan QR once the balance settles at $0, ID check %s: money first, as the row does",
+            (verify, expectMoneyFirst) => {
+                // the chooser opened while the balance was still loading
+                mockWallet = { spendableBalance: undefined, isSpendableBalanceSettled: false }
+                const onboarding = { ...NEW_USER, firstPaymentRoute: 'card_qr' as const, verify }
+                const tree = () => (
+                    <NuqsTestingAdapter>
+                        <GettingStartedChecklist
+                            onboarding={onboarding}
+                            verification={verificationOf(onboarding)}
+                            onAccountStep={mockAccountStep}
+                            onStartIdentityCheck={mockStartIdentityCheck}
+                        />
+                    </NuqsTestingAdapter>
+                )
+                const view = rtlRender(tree(), { wrapper: IntlWrapper })
+                fireEvent.click(screen.getByText('First payment'))
+                mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+                view.rerender(tree())
+                fireEvent.click(screen.getByText('chooser-scan-qr'))
+                expectMoneyFirst()
+                expect(mockSetIsQRScannerOpen).not.toHaveBeenCalled()
+            }
+        )
+
         it('qr: QR copy, the tap opens the scanner', () => {
             render({ firstPaymentRoute: 'qr' })
             expect(screen.getByText('Pay a QR code')).toBeInTheDocument()
             fireEvent.click(screen.getByText('First payment'))
             expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
+        })
+
+        // Release 171 replays, pattern 1: 243 people opened the scanner with $0 and left
+        it('qr, verified, with no money: the tap opens Add money, not the scanner', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+            render({ firstPaymentRoute: 'qr', verify: 'done' })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockPush).toHaveBeenCalledWith('/add-money')
+            expect(mockSetIsQRScannerOpen).not.toHaveBeenCalled()
+        })
+
+        // R171 journey review: before the ID check every Add money way says to verify first
+        it('qr, not verified, with no money: the tap starts the ID check, not Add money', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+            render({ firstPaymentRoute: 'qr', verify: 'todo' })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockStartIdentityCheck).toHaveBeenCalledTimes(1)
+            expect(mockPush).not.toHaveBeenCalled()
+            expect(mockSetIsQRScannerOpen).not.toHaveBeenCalled()
+        })
+
+        // Release 171 review round 2: Add money took the card away from a user the card is open to,
+        // though the card's own flow funds its $10 in place
+        it.each(['done', 'todo'] as const)('card_qr, ID check %s, with no money: the tap opens the card', (verify) => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+            render({ firstPaymentRoute: 'card_qr', verify })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockPush).toHaveBeenCalledWith('/card')
+            expect(mockPush).not.toHaveBeenCalledWith('/add-money')
+            expect(mockStartIdentityCheck).not.toHaveBeenCalled()
+            expect(screen.queryByText('first-payment-chooser')).toBeNull()
+        })
+
+        it('a check that needs the user, with no money: the tap opens its status, as the Verify row does', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+            render({ firstPaymentRoute: 'qr', verify: 'action_required' })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(screen.getByText('identity-status-drawer')).toBeInTheDocument()
+            expect(mockStartIdentityCheck).not.toHaveBeenCalled()
+            expect(mockPush).not.toHaveBeenCalled()
+        })
+
+        it('with no money and an account that asks for a step, the tap starts that step, as Add money does', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+            render({ firstPaymentRoute: 'qr', verify: 'done' }, true, undefined, {
+                addMoney: { kind: 'account', account: { currency: 'USD', transfer: false }, word: 'action_needed' },
+            })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockAccountStep).toHaveBeenCalledWith('USD')
+            expect(mockSetIsQRScannerOpen).not.toHaveBeenCalled()
+        })
+
+        // Chip on #4364: a deposit landing refreshes the balance while the last settled read was zero
+        it('a balance refreshing keeps the route: the tap opens the scanner', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: false }
+            render({ firstPaymentRoute: 'qr' })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
+            expect(mockPush).not.toHaveBeenCalled()
+        })
+
+        it('a balance still loading keeps the route: the tap opens the scanner', () => {
+            mockWallet = { spendableBalance: undefined, isSpendableBalanceSettled: false }
+            render({ firstPaymentRoute: 'qr' })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockSetIsQRScannerOpen).toHaveBeenCalledWith(true)
+        })
+
+        it('the card route keeps /card with no money: the card flow asks for its own funding', () => {
+            mockWallet = { spendableBalance: 0n, isSpendableBalanceSettled: true }
+            render({ firstPaymentRoute: 'card', cardHeld: true })
+            fireEvent.click(screen.getByText('First payment'))
+            expect(mockPush).toHaveBeenCalledWith('/card')
         })
 
         it('a held card (issued or applied for) says pay with it, never get it again', () => {
@@ -230,14 +383,22 @@ describe('GettingStartedChecklist', () => {
             const onboarding = { ...NEW_USER, firstPaymentRoute: 'card' as const, cardHeld: false }
             const view = rtlRender(
                 <NuqsTestingAdapter>
-                    <GettingStartedChecklist onboarding={onboarding} />
+                    <GettingStartedChecklist
+                        onboarding={onboarding}
+                        verification={verificationOf(onboarding)}
+                        onAccountStep={mockAccountStep}
+                    />
                 </NuqsTestingAdapter>,
                 { wrapper: IntlWrapper }
             )
             expect(screen.getByText('Get the Peanut Card')).toBeInTheDocument()
             view.rerender(
                 <NuqsTestingAdapter>
-                    <GettingStartedChecklist onboarding={{ ...onboarding, cardHeld: true }} />
+                    <GettingStartedChecklist
+                        onboarding={{ ...onboarding, cardHeld: true }}
+                        verification={verificationOf(onboarding)}
+                        onAccountStep={mockAccountStep}
+                    />
                 </NuqsTestingAdapter>
             )
             expect(screen.getByText('Pay with the card')).toBeInTheDocument()
@@ -320,7 +481,7 @@ describe('GettingStartedChecklist', () => {
 
         it('the in-review row says so on its subtitle line', () => {
             render({ verify: 'in_review', step: 'add_money' })
-            expect(screen.getByText('In review')).toBeInTheDocument()
+            expect(screen.getByText('Documents in review')).toBeInTheDocument()
         })
     })
 
@@ -394,5 +555,85 @@ describe('GettingStartedChecklist — welcome card and one done row', () => {
         render({ addMoneyDone: true })
         const ids = screen.getAllByTestId(/^checklist-/).map((row) => row.getAttribute('data-testid'))
         expect(ids).toEqual(['checklist-verify-identity', 'checklist-add-money', 'checklist-first-payment'])
+    })
+
+    // TASK-25133, spec 6.1: the checklist carries every verification state on the row of its step
+    describe('verification states on their rows', () => {
+        beforeEach(() => jest.clearAllMocks())
+
+        const yellow = (id: string) =>
+            !!screen.getByTestId(`checklist-${id}`).querySelector('.bg-background-icon-bubble-yellow')
+
+        it.each([
+            ['start', 'One-time ID check'],
+            ['continue', 'Continue the ID check'],
+            ['in_review', 'Documents in review'],
+            ['selfie_retake', 'The selfie needs a retake'],
+            ['action_needed', 'Action needed'],
+        ] as const)('the Verify row, %s: "%s"', (idRow, line) => {
+            render({ verify: idRow === 'in_review' ? 'in_review' : 'action_required' }, true, undefined, { idRow })
+            expect(screen.getByText(line)).toBeInTheDocument()
+            expect(yellow('verify-identity')).toBe(idRow === 'selfie_retake' || idRow === 'action_needed')
+            // the yellow bubble is the whole signal, as on Add money and in the mock: no attention chip too
+            expect(
+                screen.getByTestId('checklist-verify-identity').querySelector('.bg-background-badge-attention')
+            ).toBeNull()
+        })
+
+        it('a selfie retake opens the identity status, which starts it', () => {
+            render({ verify: 'action_required' }, true, undefined, { idRow: 'selfie_retake' })
+            fireEvent.click(screen.getByText('Verify identity'))
+            expect(screen.getByText('identity-status-drawer')).toBeInTheDocument()
+        })
+
+        it.each([
+            ['under_review', 'USD account · Under review'],
+            ['getting_ready', 'USD account · Getting ready'],
+            ['not_set_up', 'USD account · Not set up'],
+            ['not_approved', 'USD account · Not approved'],
+        ] as const)('the Add money row names the declared account, %s, and opens Add money', (word, line) => {
+            render({ verify: 'done', step: 'add_money' }, true, undefined, {
+                addMoney: { kind: 'account', account: { currency: 'USD', transfer: false }, word },
+            })
+            expect(screen.getByText(line)).toBeInTheDocument()
+            expect(yellow('add-money')).toBe(false)
+            fireEvent.click(screen.getByText('Add money'))
+            expect(mockPush).toHaveBeenCalledWith('/add-money')
+            expect(mockAccountStep).not.toHaveBeenCalled()
+        })
+
+        it('Action needed on the declared account: a yellow row that opens its step', () => {
+            render({ verify: 'done', step: 'add_money' }, true, undefined, {
+                addMoney: { kind: 'account', account: { currency: 'USD', transfer: false }, word: 'action_needed' },
+            })
+            expect(screen.getByText('USD account · Action needed')).toBeInTheDocument()
+            expect(yellow('add-money')).toBe(true)
+            fireEvent.click(screen.getByText('Add money'))
+            expect(mockAccountStep).toHaveBeenCalledWith('USD')
+            expect(mockPush).not.toHaveBeenCalled()
+        })
+
+        it('a local transfer is named by its currency', () => {
+            render({ verify: 'done', step: 'add_money' }, true, undefined, {
+                addMoney: { kind: 'account', account: { currency: 'ARS', transfer: true }, word: 'getting_ready' },
+            })
+            expect(screen.getByText('ARS · Getting ready')).toBeInTheDocument()
+        })
+
+        it('money received keeps the done line, whatever an account says', () => {
+            render({ verify: 'done', addMoneyDone: true, step: 'first_payment' }, true, undefined, {
+                addMoney: { kind: 'account', account: { currency: 'USD', transfer: false }, word: 'action_needed' },
+            })
+            expect(screen.getByText('Money received')).toBeInTheDocument()
+        })
+
+        it.each([
+            ['under_review', 'Peanut Card · Under review'],
+            ['not_approved', 'Peanut Card · Not approved'],
+        ] as const)('the First payment row with a declared card, %s', (cardWord, line) => {
+            render({ verify: 'done', step: 'add_money' }, true, 'card', { cardWord })
+            expect(screen.getByText(line)).toBeInTheDocument()
+            expect(screen.queryByText('Get the card or pay a QR')).not.toBeInTheDocument()
+        })
     })
 })

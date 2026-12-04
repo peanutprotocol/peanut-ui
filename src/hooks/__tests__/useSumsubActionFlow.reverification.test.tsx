@@ -19,7 +19,7 @@ const reverification: FeatureReverificationConflict = {
 beforeEach(() => {
     mockPush.mockClear()
     mockUserId = 'owner'
-    window.history.replaceState(null, '', '/limits?currency=BRL')
+    window.history.replaceState(null, '', '/withdraw/manteca?country=brazil')
 })
 
 it('opens the invitation without opening the legacy SDK', async () => {
@@ -34,7 +34,7 @@ it('opens the invitation without opening the legacy SDK', async () => {
         mode: 'reverify',
         feature: 'local',
         targetProvider: 'MANTECA',
-        returnTo: '/limits?currency=BRL',
+        returnTo: '/withdraw/manteca?country=brazil',
     })
     expect(result.current.showWrapper).toBe(false)
     expect(fetchToken).toHaveBeenCalledTimes(1)

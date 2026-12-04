@@ -36,10 +36,8 @@ const MANTECA_SUPPORTED_REGIONS = ['LATAM']
 const BRIDGE_SUPPORTED_REGIONS = ['North America', 'Europe']
 
 /** Internal region identifier, NOT display copy — `deriveRegionAccess` branches
- *  on it, so it must stay English. Display copy is localized at the render site
- *  from the region's `path` (see `useRegionLabel`); exported so the one caller
- *  that builds a synthetic rest-of-world region does not retype the string. */
-export const REST_OF_THE_WORLD_REGION = 'Rest of the world'
+ *  on it, so it must stay English. */
+const REST_OF_THE_WORLD_REGION = 'Rest of the world'
 
 const SUPPORTED_REGIONS: Region[] = [
     {
@@ -260,23 +258,6 @@ export const getBankRegionIntent = (
 
     const countryCode = country?.iso2 ?? country?.id
     return getRegionIntent(RAIL_COUNTRY_TO_REGION_PATH[countryCode ?? ''] ?? country?.region ?? 'rest-of-the-world')
-}
-
-/**
- * Region picker paths with a mid-flight bank rail (`pending` = BE provisioning,
- * `requires-info` = user must finish ToS/proof). Scoped per region via the
- * rail's jurisdiction — a pending PIX_BR rail badges 'latam' only, not every
- * locked region (the old page-level any-bank-rail-pending boolean did).
- */
-export function pendingBankRailRegionPaths(rails: RailCapability[]): Set<string> {
-    const paths = new Set<string>()
-    for (const rail of rails) {
-        if (rail.channel !== 'bank') continue
-        if (rail.status !== 'pending' && rail.status !== 'requires-info') continue
-        const path = RAIL_COUNTRY_TO_REGION_PATH[rail.country.toUpperCase()]
-        if (path) paths.add(path)
-    }
-    return paths
 }
 
 // precompute bridge alpha2 values for O(1) lookup

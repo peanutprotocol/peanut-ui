@@ -8,9 +8,22 @@ import { apiFetch } from '@/utils/api-fetch'
 import { clearAuthToken, getAuthToken, getClearEpoch, setAuthToken } from '@/utils/auth-token'
 import { isDemoMode } from '@/utils/demo'
 import { normalizeUserProfile, type UserProfileWire } from '@/utils/residence-profile'
+import { parseUserProfile } from '@/services/user-profile'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
+import { reportApiContractError } from '@/utils/api-contracts'
+import { isRecord } from '@/utils/is-record'
+import { pointerFragment } from '@/utils/json-shape'
 import { DEMO_USER } from '@/constants/demo-data'
 import { useHydrationSnapshot } from '@/utils/native-platform'
 import { clearAccountQueries } from '@/utils/account-query-cache'
+
+type RawUserProfileBody = { body: unknown }
+const rawUserProfileBodyDecoder = customDecoder<RawUserProfileBody>('UserProfileRawBody', (body) => ({ body }))
+
+const demoUserProfileDecoder = customDecoder<{ profile: IUserProfile | null }>('DemoUserProfile', (body) => {
+    if (body === null) return { profile: null }
+    return isRecord(body) ? { profile: body as unknown as IUserProfile } : null
+})
 
 // custom error class for backend errors (5xx) that should trigger retry
 export class BackendError extends Error {
@@ -35,8 +48,14 @@ export const useUserQuery = (dependsOn: boolean = true) => {
         // does the same).
         if (isDemoMode()) {
             const { demoRespond } = await import('@/utils/demo-api')
-            const payload: IUserProfile = await (await demoRespond('/users/me')).json()
-            return payload ? normalizeUserProfile(payload) : null
+            const demoResponse = await demoRespond('/users/me')
+            const decoded = await decodeApiResponse(demoResponse, demoUserProfileDecoder, {
+                route: '/users/me',
+                method: 'GET',
+                fallbackMessage: 'The user profile has the wrong shape.',
+            })
+            if (!decoded.ok) return null
+            return decoded.data.profile ? normalizeUserProfile(decoded.data.profile) : null
         }
 
         const epochAtRequest = getClearEpoch()
@@ -54,9 +73,27 @@ export const useUserQuery = (dependsOn: boolean = true) => {
         }
         assertCurrentSession()
         if (userResponse.ok) {
-            const payload: (UserProfileWire & { token?: string }) | null = await userResponse.json()
+            const decodedBody = await decodeApiResponse(userResponse, rawUserProfileBodyDecoder, {
+                route: '/users/me',
+                method: 'GET',
+                fallbackMessage: 'The user profile has the wrong shape.',
+            })
 
             assertCurrentSession()
+
+            if (!decodedBody.ok) {
+                throw new BackendError('The user profile has the wrong shape.', userResponse.status)
+            }
+            const body: unknown = decodedBody.data.body
+
+            // A malformed profile is a failed read, never a user with missing fields: the cached
+            // profile stays, or the app shows its retry screen. Its token is not trusted either.
+            const profile = body === null ? null : parseUserProfile(body)
+            if (profile && !profile.ok) {
+                reportApiContractError('/users/me', 'GET', pointerFragment(profile.pointer), userResponse.status)
+                throw new BackendError('The user profile has the wrong shape.', userResponse.status)
+            }
+            const payload: (UserProfileWire & { token?: string }) | null = profile?.ok ? profile.value : null
 
             if (previousUserId && payload?.user.userId && previousUserId !== payload.user.userId)
                 clearAccountQueries(queryClient)
@@ -91,9 +128,19 @@ export const useUserQuery = (dependsOn: boolean = true) => {
         // await: the native Preferences.remove must be dispatched before the
         // redirect-to-/setup teardown, or the dead JWT survives into the next
         // cold start and re-enters the home→401→setup loop.
-        const invalidIdentifier =
-            userResponse.status === 400 &&
-            (await userResponse.json().catch(() => null))?.error === 'Invalid user identifier format'
+        let invalidIdentifier = false
+        if (userResponse.status === 400) {
+            const errorResult = await decodeApiResponse(userResponse, rawUserProfileBodyDecoder, {
+                route: '/users/me',
+                method: 'GET',
+                fallbackMessage: 'Backend error fetching user',
+            })
+            invalidIdentifier =
+                !errorResult.ok &&
+                errorResult.kind === 'http' &&
+                isRecord(errorResult.body) &&
+                errorResult.body.error === 'Invalid user identifier format'
+        }
         if (userResponse.status === 401 || userResponse.status === 404 || invalidIdentifier) {
             assertCurrentSession()
             // A login that completed while this request was in flight stored a

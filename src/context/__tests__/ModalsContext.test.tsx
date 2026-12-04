@@ -46,4 +46,23 @@ describe('ModalsContext support prefill', () => {
         act(() => result.current.setIsSupportModalOpen(false))
         expect(result.current.supportPrefilledMessage).toBe('')
     })
+
+    it('a report carries an id while support is open; a plain open or a close clears it', () => {
+        const { result } = renderHook(() => useModalsContext(), { wrapper })
+
+        act(() => result.current.sendSupportReport('Bug report (Payment failed) on /card'))
+        expect(result.current.supportReportId).toEqual(expect.any(String))
+        expect(result.current.supportPrefilledMessage).toBe('Bug report (Payment failed) on /card')
+        expect(result.current.isSupportModalOpen).toBe(true)
+        const first = result.current.supportReportId
+
+        act(() => result.current.setIsSupportModalOpen(false))
+        expect(result.current.supportReportId).toBeNull()
+
+        act(() => result.current.sendSupportReport('Bug report (Payment failed) on /card'))
+        expect(result.current.supportReportId).not.toBe(first)
+
+        act(() => result.current.openSupportWithMessage('Verification help'))
+        expect(result.current.supportReportId).toBeNull()
+    })
 })

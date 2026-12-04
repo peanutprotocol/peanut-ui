@@ -6,11 +6,9 @@ import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
-import { Section } from '@/components/0_Bruddle/Section'
 import { countryData } from '@/components/AddMoney/consts'
 import { CountryList } from '@/components/Common/CountryList'
 import Card from '@/components/Global/Card'
-import { Icon } from '@/components/Global/Icons/Icon'
 import { MAX_QR_PAYMENT_AMOUNT_FOREIGN } from '@/constants/payment.consts'
 import { DocHeader } from '../../_components/DocHeader'
 import { DocSection } from '../../_components/DocSection'
@@ -30,8 +28,6 @@ const logCountry = (country: { title: string }) => console.log(`[ds/accordion] t
 
 export default function AccordionPage() {
     const [value, setValue] = useState<string>('expanded')
-    // mirrors BridgeLimitsView's expandedCountry state
-    const [expandedCountry, setExpandedCountry] = useState<string | undefined>('argentina')
 
     return (
         <DocPage>
@@ -265,67 +261,34 @@ export default function AccordionPage() {
                     second country (link).
                 </p>
                 <ProductUsage.Example
-                    title="Limits — QR payment limits per country"
-                    path="src/features/limits/views/BridgeLimitsView.tsx"
-                    description="Bridge users without Manteca KYC scan country names and open only the one they pay in. The open item is preselected from the ?region query param."
-                    code={`<Section title={t('qrPaymentLimits')}>
-    <Accordion
-        type="single"
-        collapsible
-        value={expandedCountry}
-        onValueChange={(value) => setExpandedCountry(value as QrCountryId | undefined)}
-    >
-        {qrCountries.map((country) => (
-            <Accordion.Item key={country.id} value={country.id}>
-                <Accordion.Trigger>
-                    <div className="flex items-center gap-2">
-                        <Image src={country.flag} alt="" width={24} height={24} className="size-5 rounded-full object-cover" />
-                        <span>{country.name}</span>
-                    </div>
-                </Accordion.Trigger>
-                <Accordion.Content>
-                    <div className="flex items-center gap-2">
-                        <Icon name="check" className="text-green-500" size={16} />
-                        <span>{t('qrPayLimit', { amount: \`$\${MAX_QR_PAYMENT_AMOUNT_FOREIGN.toLocaleString()}\` })}</span>
-                    </div>
-                </Accordion.Content>
-            </Accordion.Item>
-        ))}
-    </Accordion>
-</Section>`}
+                    title="Rates — market benchmarks behind one row"
+                    path="src/features/rates-fees/RateInfoDrawer.tsx"
+                    description="One collapsible item under the rate card: the ARS market benchmarks stay folded until asked for, and opening it is what loads them."
+                    code={`<Accordion
+    type="single"
+    collapsible
+    onValueChange={(value) => setBenchmarksOpen(value === 'benchmarks')}
+>
+    <Accordion.Item value="benchmarks">
+        <Accordion.Trigger title={t('compare.title')} />
+        <Accordion.Content className="px-4 pb-3">
+            <MarketBenchmarksList
+                benchmarks={benchmarkData?.benchmarks ?? []}
+                source={benchmarkData?.source}
+                loading={benchmarksLoading}
+            />
+        </Accordion.Content>
+    </Accordion.Item>
+</Accordion>`}
                 >
-                    <Section title="QR payment limits">
-                        <Accordion
-                            type="single"
-                            collapsible
-                            value={expandedCountry}
-                            onValueChange={(value) => setExpandedCountry(value || undefined)}
-                        >
-                            {[
-                                { id: 'argentina', name: 'Argentina' },
-                                { id: 'brazil', name: 'Brazil' },
-                            ].map((country) => (
-                                <Accordion.Item key={country.id} value={country.id}>
-                                    <Accordion.Trigger>
-                                        <div className="flex items-center gap-2">
-                                            {/* the real row puts a next/image flag here */}
-                                            <span className="size-5 shrink-0 rounded-full bg-background-disabled" />
-                                            <span>{country.name}</span>
-                                        </div>
-                                    </Accordion.Trigger>
-                                    <Accordion.Content>
-                                        <div className="flex items-center gap-2">
-                                            <Icon name="check" className="text-green-500" size={16} />
-                                            <span>
-                                                Pay up to ${MAX_QR_PAYMENT_AMOUNT_FOREIGN.toLocaleString()} per QR
-                                                payment.
-                                            </span>
-                                        </div>
-                                    </Accordion.Content>
-                                </Accordion.Item>
-                            ))}
-                        </Accordion>
-                    </Section>
+                    <Accordion type="single" collapsible>
+                        <Accordion.Item value="benchmarks">
+                            <Accordion.Trigger title="Compare with the market" />
+                            <Accordion.Content className="px-4 pb-3">
+                                <p className="text-body-s text-foreground-secondary">The market rates load here.</p>
+                            </Accordion.Content>
+                        </Accordion.Item>
+                    </Accordion>
                 </ProductUsage.Example>
             </ProductUsage>
         </DocPage>

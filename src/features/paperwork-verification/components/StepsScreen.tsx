@@ -11,14 +11,13 @@ import { useKycControl } from '../analytics'
 
 const SCREEN_HEIGHT = 'min-h-[calc(100dvh_-_var(--safe-top)_-_var(--safe-bottom))]'
 
-type StepKey = 'residence' | 'questions' | 'photo' | 'selfie' | 'review' | 'unlock'
-/** A step a feature still asks for once the review passed (Rain's proof of address, a bank document). */
-export type FollowUpLabel = 'cardAddress' | 'cardIdentity' | 'bankDocument' | 'bankTerms' | 'bankCheck'
-type StepRow = { key: string; label: `steps.${StepKey}` | `steps.followUp.${FollowUpLabel}`; state: StepTimelineState }
+type StepKey = 'residence' | 'questions' | 'photo' | 'selfie' | 'review'
+type StepRow = { key: StepKey; label: `steps.${StepKey}`; state: StepTimelineState }
 
 /**
- * Loading, waiting for the review, or verified: one timeline, its rows filled in as far as the user got. Before
- * the ID check the intro is Verify start (VerifyStartIntro), not this screen.
+ * Loading, waiting for the review, or verified: one timeline of the four steps, its rows filled in as far as the
+ * user got. Before the ID check the intro is Verify start (VerifyStartIntro), not this screen. A first-time
+ * approval ends on the page after the ID check (`VerifiedPage`); `verified` is a reverification's end.
  */
 export type StepsPhase = 'loading' | 'review' | 'verified'
 
@@ -38,7 +37,7 @@ const PHASE_COPY = {
     review: {
         title: 'steps.title',
         note: 'review.description',
-        cta: 'steps.backHome',
+        cta: 'review.cta',
         testId: 'verify-review-home',
         screenId: 'id-checking',
         control: 'home',
@@ -46,51 +45,31 @@ const PHASE_COPY = {
     verified: {
         title: 'steps.title',
         note: 'steps.verifiedNote',
-        cta: 'steps.setUpPayments',
+        cta: 'continue',
         testId: 'verify-verified-payments',
         screenId: 'id-confirmed',
         control: 'set_up_payments',
     },
 } as const
 
-function stepRows(phase: 'review' | 'verified', hasQuestions: boolean, followUps: readonly FollowUpLabel[]): StepRow[] {
-    const keys: StepKey[] = [
-        'residence',
-        ...(hasQuestions ? (['questions'] as const) : []),
-        'photo',
-        'selfie',
-        'review',
-        'unlock',
-    ]
-    const row = (key: StepKey, state: StepTimelineState): StepRow => ({ key, label: `steps.${key}`, state })
-    if (phase === 'verified') {
-        // Payments unlock only once every step a feature still asks for is done: those steps
-        // come after the review, the first one current, and Unlock waits behind them.
-        const reviewed = keys.filter((key) => key !== 'unlock').map((key) => row(key, 'done'))
-        const asked = followUps.map(
-            (label, index): StepRow => ({
-                key: `follow-up-${index}`,
-                label: `steps.followUp.${label}`,
-                state: index === 0 ? 'current' : 'next',
-            })
-        )
-        return [...reviewed, ...asked, row('unlock', followUps.length ? 'next' : 'done')]
-    }
-    return keys.map((key) => row(key, key === 'review' ? 'current' : key === 'unlock' ? 'next' : 'done'))
-}
+// every step the user acts on is done; in review the review itself is the step in progress, so the timeline
+// does not say "Done" while the note says "in review" (Release 171 UX audit R4, as production showed it)
+const stepRows = (phase: 'review' | 'verified', hasQuestions: boolean): StepRow[] => [
+    ...(['residence', ...(hasQuestions ? (['questions'] as const) : []), 'photo', 'selfie'] as const).map(
+        (key): StepRow => ({ key, label: `steps.${key}`, state: 'done' })
+    ),
+    ...(phase === 'review' ? [{ key: 'review', label: 'steps.review', state: 'current' } as const] : []),
+]
 
 /**
  * Where the user is on the way to verified: the questions show only when the
  * features ask any. `loading` is every visit's first frame while the server
  * says which steps are left: the screen with its rows still to fill. After the
- * selfie the same timeline waits on the review, and once verified sends the
- * user on to their payment methods, or first to what a feature still asks for.
+ * selfie the same timeline waits on the review.
  */
 export function StepsScreen({
     phase,
     hasQuestions = true,
-    aside,
-    followUps = [],
     note,
     title,
     cta,
@@ -99,11 +78,7 @@ export function StepsScreen({
 }: {
     phase: StepsPhase
     hasQuestions?: boolean
-    /** above the button: a notice for the next step (the bank's refusal) */
-    aside?: React.ReactNode
-    /** verified: the steps a feature still asks for, after the review and before Unlock */
-    followUps?: readonly FollowUpLabel[]
-    /** in place of the phase's note and button, for the open follow-up */
+    /** in place of the phase's note */
     note?: string
     title?: string
     cta?: string
@@ -113,7 +88,7 @@ export function StepsScreen({
     const t = useTranslations('kyc.paperworkVerification')
     useInsetColor(false)
     const loading = phase === 'loading'
-    const rows = loading ? [] : stepRows(phase, hasQuestions, phase === 'verified' ? followUps : [])
+    const rows = loading ? [] : stepRows(phase, hasQuestions)
     const copy = PHASE_COPY[phase]
     const control = useKycControl(copy.screenId)
     const noteText = note ?? (copy.note ? t(copy.note) : null)
@@ -170,7 +145,6 @@ export function StepsScreen({
                 />
             )}
             <div className="mt-auto flex flex-col gap-4 pt-8">
-                {aside}
                 <Button
                     shadowSize="4"
                     className="w-full"

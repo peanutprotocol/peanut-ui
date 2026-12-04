@@ -14,6 +14,8 @@ import { useDepositAccountsEnabled } from '../useDepositAccountsEnabled'
 import { useDepositGateRemediation } from '../useDepositGateRemediation'
 import { useResidenceIso2s } from '../useResidenceIso2s'
 import { useEndorsementReview } from '../useEndorsementReview'
+import { idCheckGate } from '@/features/verification/idCheckStage'
+import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 
 /** What support reads first. English on purpose: it is for the agent, not the user. */
 const SUPPORT_SUBJECT: Record<DepositSupportReason, string> = {
@@ -46,6 +48,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
     // lever. Only the claim step and the corridors on offer go dark.
     const claimsEnabled = useDepositAccountsEnabled()
     const { resolveGate, verifyCorridor, modals } = useDepositGateRemediation()
+    const { identity, isTerminalFailure } = useIdentityVerification()
     const {
         corridors,
         accounts,
@@ -58,6 +61,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
         isError,
         claimingCorridor,
         claimError,
+        clearClaimError,
         claim,
         refetch,
     } = useDepositAccounts({ onVerificationRequired: verifyCorridor })
@@ -87,6 +91,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
                 userName={user?.user.fullName || user?.user.username || ''}
                 claimingCorridor={claimingCorridor}
                 claimError={claimError}
+                onClearClaimError={clearClaimError}
                 onExit={onExit}
                 onClaim={claim}
                 onResolveGate={resolveGate}
@@ -116,6 +121,9 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
                     }
                 }}
                 review={review}
+                // the verify button's start (InitiateKycModal) sends a check left part way to /verify,
+                // which continues it at its step
+                idCheck={idCheckGate(identity, isTerminalFailure)}
             />
             {modals}
         </>

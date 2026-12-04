@@ -1,5 +1,8 @@
 import {
     beginIntentionalLogout,
+    otherCurrencyInAmountText,
+    compactIban,
+    formatIban,
     clearRedirectUrl,
     endIntentionalLogout,
     formatAmount,
@@ -883,5 +886,54 @@ describe('numeric formatting boundaries', () => {
         expect(formatAmount(Infinity)).toBe('—')
         expect(formatExtendedNumber(Infinity)).toBe('—')
         expect(formatNumberForDisplay('9'.repeat(400))).toBe('—')
+    })
+})
+
+describe('otherCurrencyInAmountText', () => {
+    it.each([
+        ['€25', '$', { sign: '€', currency: 'USD' }],
+        ['25 €', 'USD', { sign: '€', currency: 'USD' }],
+        ['R$ 10', '$', { sign: 'R$', currency: 'USD' }],
+        ['£5', '€', { sign: '£', currency: 'EUR' }],
+        ['$25', '€', { sign: '$', currency: 'EUR' }],
+    ])('%j in a %j field names another currency', (text, field, expected) => {
+        expect(otherCurrencyInAmountText(text, field)).toEqual(expected)
+    })
+
+    it.each([
+        ['25', '$'],
+        ['$25', '$'],
+        ['US$25', '$'],
+        ['€25', '€'],
+        ['25 €', 'EUR'],
+        ['R$ 1.234,56', 'R$'],
+        // "$" is also the peso: no verdict in a peso or real field
+        ['$10', 'ARS'],
+        ['$10', 'R$'],
+        // a field with no known currency keeps today's behaviour
+        ['€25', 'some token'],
+    ])('%j in a %j field passes', (text, field) => {
+        expect(otherCurrencyInAmountText(text, field)).toBeNull()
+    })
+})
+
+describe('formatIban', () => {
+    it('groups a compact IBAN in fours', () => {
+        expect(formatIban('lu894080000041403511')).toBe('LU89 4080 0000 4140 3511')
+    })
+
+    it('regroups an IBAN that arrives already grouped, never splitting a group (blind QA, Release 171)', () => {
+        expect(formatIban('LU89 4080 0000 4140 3511')).toBe('LU89 4080 0000 4140 3511')
+        expect(formatIban('LU89  4080 0000\t4140 3511 ')).toBe('LU89 4080 0000 4140 3511')
+    })
+
+    it('leaves a non-IBAN account number as it is', () => {
+        expect(formatIban('123456789')).toBe('123456789')
+    })
+})
+
+describe('compactIban', () => {
+    it('gives the IBAN without spaces, uppercase', () => {
+        expect(compactIban('lu89 4080 0000 4140 3511')).toBe('LU894080000041403511')
     })
 })

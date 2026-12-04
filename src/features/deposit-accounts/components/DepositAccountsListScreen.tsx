@@ -21,6 +21,7 @@ import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { parseAsStringEnum, useQueryStates } from 'nuqs'
 import { useEffect, useRef, useState } from 'react'
+import type { ClosedRow } from '../hubRows'
 import { residenceAllows } from '../residenceGate'
 import type { ClaimableCorridor, DepositAccountView, DepositCorridor, UnavailableCorridor } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
@@ -29,6 +30,7 @@ import { useDepositCountryRouting } from '../useDepositCountryRouting'
 import { useResidenceIso2s } from '../useResidenceIso2s'
 import { AccountsHubList } from './AccountsHubList'
 import { ClosedRowDrawer } from './ClosedRowDrawer'
+import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 
 /** the crypto entry point, reached from this screen and from the home Add drawer */
 const CRYPTO_HREF = '/add-money/crypto'
@@ -99,11 +101,14 @@ export function DepositAccountsListScreen({
     // ARS already leads the Add list for this user, so Add money's other ways do not offer the peso
     // top-up again (the owner, 25 Nov). Argentina stays among all countries, where a search finds it.
     const arsLeads = useArsLeadsAddMoney() && !bankAccount
+    // a country whose account is paused: its drawer, as the account row's tap opens it
+    const [pausedCountry, setPausedCountry] = useState<ClosedRow | null>(null)
     const { openCountry, isCountrySupported } = useDepositCountryRouting({
         accounts,
         claimable,
         unavailable,
         isLoading,
+        onPaused: setPausedCountry,
     })
     // The flag gates opening an account, not reading one: money keeps landing
     // on accounts the user already handed out, so those stay readable.
@@ -119,7 +124,7 @@ export function DepositAccountsListScreen({
     useEffect(() => {
         if (!argentinaUnavailable) setShowArgentinaRestriction(false)
     }, [argentinaUnavailable])
-    const openResidenceSettings = () => router.push(withReturnTo('/settings/details?open=residence', HUB_HREF))
+    const openResidenceSettings = () => router.push(withReturnTo(RESIDENCE_CHANGE_HREF, HUB_HREF))
     const [search, setSearch] = useState('')
     const term = bankAccount ? '' : search.trim().toLowerCase()
     const viewed = useRef(false)
@@ -269,6 +274,11 @@ export function DepositAccountsListScreen({
                     topUpAtLimit={bankAccount ? undefined : topUpAtLimit}
                 />
             </div>
+            <ClosedRowDrawer
+                closed={pausedCountry}
+                onClose={() => setPausedCountry(null)}
+                onChangeResidence={openResidenceSettings}
+            />
             {!bankAccount && showArgentinaRestriction && argentinaUnavailable && (
                 <ClosedRowDrawer
                     closed={{ kind: 'residence', corridor: 'BANK_TRANSFER_AR' }}

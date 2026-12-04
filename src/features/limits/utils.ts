@@ -6,10 +6,6 @@ import { findPixRoute } from '@/features/pix/pixRoute.utils'
 import { SYMBOLS_BY_CURRENCY_CODE } from '@/constants/currency-symbols.consts'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import { formatExtendedNumber } from '@/utils/general.utils'
-import type { IconName } from '@/components/Global/Icons/Icon'
-
-// limits period type, used in tabs for limits page
-export type LimitsPeriod = 'monthly' | 'yearly'
 
 export type LimitFlowType = 'onramp' | 'offramp' | 'qr-payment'
 
@@ -25,53 +21,14 @@ export type LimitValidationResult = {
     limitCurrency: LimitCurrency | null
 }
 
-// region routing configuration
-// maps region paths to their respective limits page routes
-const REGION_ROUTES: Record<string, { provider: 'bridge' | 'manteca'; param?: string }> = {
-    // bridge regions
-    europe: { provider: 'bridge', param: 'europe' },
-    'north-america': { provider: 'bridge', param: 'us' },
-    mexico: { provider: 'bridge', param: 'mexico' },
-    argentina: { provider: 'bridge', param: 'argentina' },
-    brazil: { provider: 'bridge', param: 'brazil' },
-    latam: { provider: 'manteca' },
-}
-
-// regions that show bank transfer limits (not qr-only)
-export const BANK_TRANSFER_REGIONS = ['us', 'mexico', 'europe'] as const
-export type BridgeRegion = 'us' | 'mexico' | 'europe' | 'argentina' | 'brazil'
-
 // ux copy constants
 export const LIMITS_COPY = {
     BLOCKING_TITLE: 'This amount exceeds the limit',
     WARNING_TITLE: 'Close to the limit',
-    CHECK_LIMITS: 'Check limits',
     SUPPORT_MESSAGE: 'Hi, I would like to increase my payment limits.',
 } as const
 
 // utility functions - used across the limits feature
-
-/**
- * determines which provider route to navigate to based on region path
- */
-export function getProviderRoute(regionPath: string, hasMantecaKyc: boolean): string {
-    const route = REGION_ROUTES[regionPath]
-
-    // latam region goes to manteca if user has manteca kyc
-    if (regionPath === 'latam' && hasMantecaKyc) {
-        return '/limits/manteca'
-    }
-
-    if (route) {
-        if (route.provider === 'manteca') {
-            return '/limits/manteca'
-        }
-        return `/limits/bridge${route.param ? `?region=${route.param}` : ''}`
-    }
-
-    // default fallback
-    return '/limits/bridge?region=us'
-}
 
 /** The Pix operation a limits check stands for. */
 const PIX_OPERATION: Record<LimitFlowType, RailOperation> = {
@@ -104,6 +61,14 @@ export function limitsUnavailable(limits: UserLimitsResponse | null, provider: L
 }
 
 const BRL_OPERATIONS: readonly RailOperation[] = ['deposit', 'withdraw', 'pay']
+
+/** Which of the payout operations (withdraw, pay) a provider serves, for a limit row's label. */
+export function payoutOperations(operations: readonly RailOperation[]): 'both' | 'withdraw' | 'pay' | null {
+    const withdraws = operations.includes('withdraw')
+    const pays = operations.includes('pay')
+    if (withdraws && pays) return 'both'
+    return withdraws ? 'withdraw' : pays ? 'pay' : null
+}
 
 /**
  * The BRL operations a provider serves for this user, each read from its own Pix route: inside Avenia's
@@ -195,52 +160,14 @@ export function formatAmountWithCurrency(amount: number, currency: string): stri
     return `${symbol}${separator}${formatExtendedNumber(amount)}`
 }
 
-/**
- * get limit and remaining values for the selected period
- */
-export function getLimitData(limit: MantecaLimit, period: LimitsPeriod) {
-    if (period === 'monthly') {
-        return {
-            limit: parseFloat(limit.monthlyLimit),
-            remaining: parseFloat(limit.availableMonthlyLimit),
-        }
-    }
-    return {
-        limit: parseFloat(limit.yearlyLimit),
-        remaining: parseFloat(limit.availableYearlyLimit),
-    }
-}
-
-// limit color thresholds
-const LIMIT_HEALTHY_THRESHOLD = 70 // >70% remaining = green
-const LIMIT_WARNING_THRESHOLD = 20 // 20-70% remaining = yellow, <20% = red
-
-/**
- * get color class for remaining percentage
- * used by both progress bar and text coloring
- */
-export function getLimitColorClass(remainingPercent: number, type: 'bg' | 'text'): string {
-    if (remainingPercent > LIMIT_HEALTHY_THRESHOLD) {
-        // green-800 borrowed as green-on-white text — no foreground-success token exists (flagged)
-        return type === 'bg' ? 'bg-background-icon-bubble-green' : 'text-green-800'
-    }
-    if (remainingPercent > LIMIT_WARNING_THRESHOLD) {
-        return type === 'bg' ? 'bg-background-accent-yellow' : 'text-foreground-attention'
-    }
-    return type === 'bg' ? 'bg-red-200' : 'text-foreground-error'
-}
-
 // limits warning card helper - eliminates DRY violations
 // generates props for LimitsWarningCard based on validation result
 
 export interface LimitsWarningItem {
     text: string
-    isLink?: boolean
-    href?: string
-    icon?: IconName
     // discriminator + values so LimitsWarningCard can map items to translated
     // copy (this util can't call useTranslations; `text` is the English fallback)
-    kind?: 'limit-amount' | 'reset-days' | 'check-limits'
+    kind?: 'limit-amount' | 'reset-days'
     amount?: string
     days?: number
     flowType?: LimitFlowType
@@ -318,15 +245,6 @@ export function getLimitsWarningCardProps({
             days: validation.daysUntilReset,
         })
     }
-
-    // add check limits link
-    items.push({
-        text: LIMITS_COPY.CHECK_LIMITS,
-        isLink: true,
-        href: '/limits',
-        icon: 'external-link',
-        kind: 'check-limits',
-    })
 
     return {
         type: validation.isBlocking ? 'error' : 'attention',

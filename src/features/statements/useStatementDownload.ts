@@ -8,7 +8,7 @@ import {
     StatementDownloadError,
     downloadFailure,
     downloadStatement,
-    prepareStatement,
+    prepareStatementWithBusyRetry,
     saveStatement,
     type StatementDownloadFailure,
     type StatementFile,
@@ -54,11 +54,14 @@ export function useStatementDownload({ format, from, to, fromIso, toIso, preset,
     const [failure, setFailure] = useState<StatementDownloadFailure | null>(null)
     const [busy, setBusy] = useState<StatementAction | null>(null)
     const busyRef = useRef(false)
+    // stops a busy export's retries when the page goes or the request changes
+    const retries = useRef<AbortController | null>(null)
     const mounted = useRef(false)
     useEffect(() => {
         mounted.current = true
         return () => {
             mounted.current = false
+            retries.current?.abort()
         }
     }, [])
 
@@ -67,6 +70,7 @@ export function useStatementDownload({ format, from, to, fromIso, toIso, preset,
     const identityRef = useRef(identity)
     identityRef.current = identity
     useEffect(() => {
+        retries.current?.abort()
         setPrepared(null)
         setFailure(null)
     }, [identity])
@@ -81,6 +85,8 @@ export function useStatementDownload({ format, from, to, fromIso, toIso, preset,
         setFailure(null)
         const current = identity
         const isCurrent = () => mounted.current && identityRef.current === current
+        const controller = new AbortController()
+        retries.current = controller
         // one shape for all four events, so a funnel can be built on it
         const event = {
             format,
@@ -90,7 +96,7 @@ export function useStatementDownload({ format, from, to, fromIso, toIso, preset,
             let file = prepared
             if (!file) {
                 posthog.capture(ANALYTICS_EVENTS.ACTIVITY_EXPORT_STARTED, event)
-                file = await prepareStatement({ format, locale, fromIso, toIso })
+                file = await prepareStatementWithBusyRetry({ format, locale, fromIso, toIso }, controller.signal)
                 if (!isCurrent()) return
                 if (isCapacitor()) {
                     // Share and Download open on a later tap, with active user consent
@@ -105,6 +111,8 @@ export function useStatementDownload({ format, from, to, fromIso, toIso, preset,
             if (!isCurrent()) return
             onSaved(file, saved === 'documents')
         } catch (cause) {
+            // the user left or changed the request while a busy export waited: nothing failed
+            if (controller.signal.aborted && cause === controller.signal.reason) return
             const reason = cause instanceof Error ? cause.message : 'EXPORT_FAILED'
             // `refusal` is the API's check name (e.g. reward-credit-missing): which
             // ledger gap stopped the file, without any record id

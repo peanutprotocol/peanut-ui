@@ -1,5 +1,5 @@
 import { CARD_FUNDING_RETURN_TO, CARD_MIN_BALANCE_USD } from '@/features/card/cardAddMoney'
-import { addMoneyGapUsd, bankPageHref, cryptoAskUsd, drawerBankPlan } from '../addMoneyDrawerPlan'
+import { addMoneyGapUsd, bankPageHref, cryptoAskUsd, drawerBankPlan, estimatedTargetUsd } from '../addMoneyDrawerPlan'
 import type { GateState } from '@/utils/capability-gate'
 import type { AddMoneyPickerMethod } from '@/features/add-money/addMoneyMethods'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
@@ -33,6 +33,17 @@ describe('addMoneyGapUsd', () => {
     })
 })
 
+// TASK-25467: a payout in another currency asks for today's estimate plus 1%
+describe('estimatedTargetUsd', () => {
+    it('adds 1% and rounds up to the cent', () => {
+        expect(estimatedTargetUsd(100)).toBe(101)
+        expect(estimatedTargetUsd(54.3)).toBe(54.85)
+        // 10.1001 would read $10.10 rounded down and leave the user short
+        expect(estimatedTargetUsd(10.0001)).toBe(10.11)
+        expect(estimatedTargetUsd(0)).toBe(0)
+    })
+})
+
 describe('cryptoAskUsd', () => {
     it('asks for the gap when the network minimum is lower', () => {
         expect(cryptoAskUsd(6.8, 1)).toEqual({ askUsd: 6.8, raisedToMinimum: false })
@@ -48,6 +59,18 @@ describe('cryptoAskUsd', () => {
 
     it('treats an equal gap and minimum as the gap', () => {
         expect(cryptoAskUsd(10, 10)).toEqual({ askUsd: 10, raisedToMinimum: false })
+    })
+
+    it('caps the ask at the network maximum, rounded down to the cent', () => {
+        expect(cryptoAskUsd(15_000, 5, 10_000)).toEqual({ askUsd: 10_000, raisedToMinimum: false })
+        expect(cryptoAskUsd(15_000, 5, 9_999.999)).toEqual({ askUsd: 9_999.99, raisedToMinimum: false })
+        expect(cryptoAskUsd(6.8, 1, 10_000)).toEqual({ askUsd: 6.8, raisedToMinimum: false })
+    })
+
+    it('ignores a missing maximum, or one below the minimum', () => {
+        expect(cryptoAskUsd(15_000, 5)).toEqual({ askUsd: 15_000, raisedToMinimum: false })
+        expect(cryptoAskUsd(15_000, 5, 0)).toEqual({ askUsd: 15_000, raisedToMinimum: false })
+        expect(cryptoAskUsd(15_000, 5, 2)).toEqual({ askUsd: 15_000, raisedToMinimum: false })
     })
 })
 

@@ -6,6 +6,7 @@ import { SUPPORT_EMAIL } from '@/constants/crisp'
 import { RAGDOLL_ENABLED } from '@/constants/ragdoll.consts'
 import { useModalsContextOptional } from '@/context/ModalsContext'
 import dynamic from 'next/dynamic'
+import { useTranslations } from 'next-intl'
 
 // Same dynamic-import + kill-switch pattern as the rewards easter egg. When
 // RAGDOLL_ENABLED is false the chunk + p2-es never ship; the play area just
@@ -16,6 +17,9 @@ export default function NotFoundScreen() {
     // Localized marketing misses intentionally render without AppFlowProviders.
     // Keep their 404 page provider-free; app routes still get the support drawer.
     const modals = useModalsContextOptional()
+    // every route sits under an intl provider (marketing or app); the 404 was English for everyone
+    const t = useTranslations('common.pageNotFound')
+    const tCommon = useTranslations('common')
     const supportHref = `mailto:${SUPPORT_EMAIL}`
 
     // Send only the pathname — query + hash can carry magic-link tokens,
@@ -39,23 +43,24 @@ export default function NotFoundScreen() {
                 <div className="flex flex-grow flex-col justify-center overflow-y-auto bg-background-default px-6 py-8 md:px-12">
                     <div className="mx-auto flex w-full max-w-md flex-col gap-8">
                         <div className="flex flex-col gap-3">
-                            <h1 className="text-heading-m">{"Hmm, we can't find that page."}</h1>
+                            <h1 className="text-heading-m">{t('title')}</h1>
                             <p className="text-body-m text-foreground-secondary">
-                                {"If we've sent you here, please "}
-                                {modals ? (
-                                    <button
-                                        type="button"
-                                        onClick={openSupport}
-                                        className="text-foreground-primary underline"
-                                    >
-                                        {'let support know'}
-                                    </button>
-                                ) : (
-                                    <a href={supportHref} className="text-foreground-primary underline">
-                                        {'let support know'}
-                                    </a>
-                                )}{' '}
-                                {'so we can fix it.'}
+                                {t.rich('body', {
+                                    support: (chunks) =>
+                                        modals ? (
+                                            <button
+                                                type="button"
+                                                onClick={openSupport}
+                                                className="text-foreground-primary underline"
+                                            >
+                                                {chunks}
+                                            </button>
+                                        ) : (
+                                            <a href={supportHref} className="text-foreground-primary underline">
+                                                {chunks}
+                                            </a>
+                                        ),
+                                })}
                             </p>
                         </div>
                         <div className="flex flex-col gap-3">
@@ -65,15 +70,15 @@ export default function NotFoundScreen() {
                                 load that avoids the historical React error 310 from
                                 hook-count mismatch between this route and the (mobile-ui) tree. */}
                             <Button href="/" plainAnchor className="w-full">
-                                {'Take me home'}
+                                {t('home')}
                             </Button>
                             {modals ? (
                                 <Button variant="secondary" className="w-full" onClick={openSupport}>
-                                    {'Contact support'}
+                                    {tCommon('contactSupport')}
                                 </Button>
                             ) : (
                                 <Button variant="secondary" href={supportHref} className="w-full">
-                                    {'Contact support'}
+                                    {tCommon('contactSupport')}
                                 </Button>
                             )}
                         </div>

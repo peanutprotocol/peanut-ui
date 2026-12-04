@@ -138,18 +138,6 @@ export function isClaimable(rail: DepositRail): boolean {
 }
 
 /**
- * The top-up flow a corridor points at, where that flow is its whole way in.
- *
- * Argentina is the case: the provider mints a CVU per deposit and holds it, so
- * there is no account to open, no details to hand a payer and nothing for a
- * corridor screen to say. The row points at the flow, which states its own
- * verification rule.
- */
-export function topUpOnlyHref(rail: DepositRail): string | undefined {
-    return isClaimable(rail) ? undefined : rail.topUpHref
-}
-
-/**
  * May these details be handed to somebody else at all?
  *
  * The answer is `matching.sender`, which the backend derives from the rail
@@ -172,20 +160,6 @@ export function firstPayableCorridor(
     accounts: Record<DepositCorridor, DepositAccountView | undefined>
 ): DepositCorridor | undefined {
     return DEPOSIT_RAIL_ORDER.find((corridor) => accounts[corridor]?.status === 'active')
-}
-
-/**
- * The account a new payer would be handed: the first active one in catalogue
- * order, the same one the deposit-instructions route picks. The "pay by bank
- * transfer" opt-in reads its sender policy — both to name who may pay and to
- * decide whether the opt-in starts on — so the two can never describe
- * different accounts.
- */
-export function firstPayableAccount(
-    accounts: Record<DepositCorridor, DepositAccountView | undefined>
-): DepositAccountView | undefined {
-    const corridor = firstPayableCorridor(accounts)
-    return corridor ? accounts[corridor] : undefined
 }
 
 /**

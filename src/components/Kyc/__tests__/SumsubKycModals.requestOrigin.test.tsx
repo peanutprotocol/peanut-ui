@@ -183,7 +183,7 @@ it('keeps a provider action the provider request through its SDK and the modal a
     tap('Continue')
     await completeSdk()
     // The action is done and the account asks for its proof of address next.
-    tap('Do this later')
+    tap('Not now')
 
     expect(controls()).toEqual([
         ['kyc_provider_request', 'id-check', 'close:tap'],

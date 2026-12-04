@@ -30,6 +30,10 @@ import { tokenSelectorContext } from '@/context/tokenSelector.context'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
 import { personFrom } from '@/lib/person/person'
 import { useTranslations } from 'next-intl'
+import { Button } from '@/components/0_Bruddle/Button'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
+import { formatBankAmount } from '@/utils/currency'
 
 // the amount field is in USD, to USDC precision
 const USD_DENOMINATION = { symbol: '$', price: 1, decimals: 6 }
@@ -37,6 +41,8 @@ const USD_DENOMINATION = { symbol: '$', price: 1, decimals: 6 }
 export function SemanticRequestInputView() {
     const onBack = useSafeBack('/')
     const t = useTranslations('payment')
+    const tAdd = useTranslations('addMoney')
+    const tCard = useTranslations('card.addMoney')
     const {
         amount,
         recipient,
@@ -47,7 +53,10 @@ export function SemanticRequestInputView() {
         error,
         formattedBalance,
         balanceFillAmount,
+        liveSpendableUsd,
+        isSpendableBalanceSettled,
         canProceed,
+        hasSufficientBalance,
         isInsufficientBalance,
         isLoading,
         isLoggedIn,
@@ -55,6 +64,18 @@ export function SemanticRequestInputView() {
         handlePayment,
         setCurrentView,
     } = useSemanticRequestFlow()
+
+    // a short balance adds the gap in place (TASK-25467): the drawer comes back to this request, amount
+    // kept. The amount is USD: a request is paid in USDC or USDT only (TASK-23850).
+    const addMoney = useAddMoneyAction({
+        place: 'request_pay',
+        targetUsd: parseFloat(amount) || 0,
+        spendableUsd: liveSpendableUsd,
+        balanceSettled: isSpendableBalanceSettled,
+        step: `${recipient?.identifier ?? ''}:${chargeIdFromUrl ?? ''}:${amount}`,
+        // an amount in the path stays in the path
+        urlState: { amount: isAmountFromUrl ? undefined : amount },
+    })
 
     // token selector context for setting initial values from url
     const { setSelectedChainID, setSelectedTokenAddress, supportedChainsAndTokens } = useContext(tokenSelectorContext)
@@ -164,17 +185,51 @@ export function SemanticRequestInputView() {
                         // a charge fixes the amount, unless the requestee is asked to choose it
                         disabled={isAmountFromUrl || (!!chargeIdFromUrl && !charge?.openAmount)}
                     />
-                    {isInsufficientBalance && <FieldError>{t('errors.insufficientPayment')}</FieldError>}
+                    {isInsufficientBalance && !addMoney.bankSent && (
+                        <FieldError>{t('errors.insufficientPayment')}</FieldError>
+                    )}
                 </div>
 
                 {/* button and error */}
                 <div className="space-y-4">
-                    <SendWithPeanutCta
-                        onClick={handleSubmit}
-                        disabled={isButtonDisabled}
-                        loading={isLoading}
-                        insufficientBalance={isInsufficientBalance}
-                    />
+                    {addMoney.bankSent && (
+                        <Callout priority="info" className="w-full" data-testid="request-pay-add-money-bank-sent">
+                            {addMoney.bankSent.usd
+                                ? tCard('bankSentPending', {
+                                      amount: formatBankAmount(addMoney.bankSent.usd, 'USD'),
+                                  })
+                                : tCard('bankSentPendingNoAmount')}
+                        </Callout>
+                    )}
+                    {/* the tertiary sits gap-6 under the primary (design.md tertiary CTA) */}
+                    <div className="flex flex-col items-center gap-6">
+                        {/* a transfer on its way: Pay waits, off, and turns on once the balance covers it */}
+                        {isInsufficientBalance && !addMoney.bankSent ? (
+                            <Button
+                                variant="primary"
+                                className="w-full"
+                                icon="arrow-down"
+                                onClick={addMoney.openAddMoney}
+                                data-testid="request-pay-add-money"
+                            >
+                                {addMoney.gapUsd
+                                    ? tAdd('addAmount', { amount: formatBankAmount(addMoney.gapUsd, 'USD') })
+                                    : tAdd('title')}
+                            </Button>
+                        ) : (
+                            <SendWithPeanutCta
+                                onClick={handleSubmit}
+                                disabled={isButtonDisabled || (isLoggedIn && !hasSufficientBalance)}
+                                loading={isLoading}
+                            />
+                        )}
+                        {addMoney.bankSent && (
+                            <LinkButton onClick={addMoney.openAddMoney} data-testid="request-pay-add-money-another-way">
+                                {tAdd('anotherWay')}
+                            </LinkButton>
+                        )}
+                    </div>
+                    {addMoney.drawer}
                     {error.showError && (
                         <Callout priority="error">
                             <CooldownErrorText message={error.errorMessage} />

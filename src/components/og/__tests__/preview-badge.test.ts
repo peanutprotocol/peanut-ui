@@ -13,7 +13,9 @@ const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: '/badges
 describe('fetchPreviewBadge profile path (TASK-25435)', () => {
     beforeEach(() => {
         mockServerFetch.mockReset()
-        mockServerFetch.mockResolvedValue({ ok: true, json: async () => ({ badges: [betaTester] }) })
+        // a whole public profile: dev's users api decodes the shape (parsePublicProfile) and rejects a partial one
+        const profile = { userId: 'u-konrad', username: 'konrad', accounts: [], badges: [betaTester] }
+        mockServerFetch.mockResolvedValue({ ok: true, status: 200, headers: new Headers(), json: async () => profile })
     })
 
     it('reads the inviter profile and returns the badge with its local art', async () => {

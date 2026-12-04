@@ -1,4 +1,5 @@
 import { validateInviteCode } from '@/app/actions/invites'
+import { customDecoder, decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
 import { toInviteCode } from '@/utils/general.utils'
 import { EInviteType, type PointsInvitesResponse } from './services.types'
@@ -32,6 +33,11 @@ function isRetryableInviteStatus(status: number): boolean {
     return status >= 500 || status === 408 || status === 425 || status === 429
 }
 
+const acceptInviteBodyDecoder = customDecoder<Record<string, unknown>>('POST /invites/accept', (body) =>
+    body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null
+)
+const getPointsInvitesDecoder = openApiDecoder('GET /points/invites')
+
 export type ValidateInviteResult = {
     success: boolean
     /** The API answered that no such invite or user exists (not a failed request). */
@@ -60,12 +66,15 @@ export const invitesApi = {
             return failedAcceptInvite(true)
         }
 
-        let body: unknown
-        try {
-            body = await response.json()
-        } catch {
+        const decoded = await decodeApiResponse(response, acceptInviteBodyDecoder, {
+            route: '/invites/accept',
+            method: 'POST',
+            fallbackMessage: 'Failed to accept invite',
+        })
+        if (!decoded.ok && decoded.kind !== 'http') {
             return failedAcceptInvite(isRetryableInviteStatus(response.status), response.status)
         }
+        const body: unknown = decoded.ok ? decoded.data : decoded.body
         const typedCampaignOnly =
             response.status === 409 &&
             isTypedCampaignOnlyInviteResponse(body) &&
@@ -101,8 +110,15 @@ export const invitesApi = {
             if (!response.ok) {
                 throw new Error('Failed to fetch invites')
             }
-            const invitesRes: PointsInvitesResponse = await response.json()
-            return invitesRes
+            const decoded = await decodeApiResponse(response, getPointsInvitesDecoder, {
+                route: '/points/invites',
+                method: 'GET',
+                fallbackMessage: 'Failed to fetch invites',
+            })
+            if (!decoded.ok) {
+                throw new Error('Failed to fetch invites')
+            }
+            return decoded.data
         } catch (e) {
             console.log(e)
             throw new Error('Failed to fetch invites')

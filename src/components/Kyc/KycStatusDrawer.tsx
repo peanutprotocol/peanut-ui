@@ -46,6 +46,7 @@ export const KycStatusDrawer = ({ isOpen, onClose, onKeepMounted }: KycStatusDra
     const rejection =
         !isEmailCollision && (status === 'failed' || isTerminalFailure) ? profileIdentityRejection(identity) : null
     const rejectionMessage = rejection ? tRoot(rejection.descriptionKey as never) : undefined
+    const rejectionTitle = rejection?.titleKey ? tRoot(rejection.titleKey as never) : undefined
     const contactSupport = () =>
         rejection?.support
             ? openSupportWithMessage(
@@ -144,6 +145,7 @@ export const KycStatusDrawer = ({ isOpen, onClose, onKeepMounted }: KycStatusDra
                             isTerminal
                             onContactSupport={contactSupport}
                             terminalMessage={rejectionMessage}
+                            statusText={rejectionTitle}
                         />
                     )
                 }
@@ -177,6 +179,7 @@ export const KycStatusDrawer = ({ isOpen, onClose, onKeepMounted }: KycStatusDra
                         isTerminal={isTerminalFailure}
                         onContactSupport={contactSupport}
                         terminalMessage={isTerminalFailure ? rejectionMessage : undefined}
+                        statusText={isTerminalFailure ? rejectionTitle : undefined}
                     />
                 )
             default:
