@@ -357,21 +357,39 @@ describe('the row states', () => {
         })
     })
 
-    it('moves a stale accept-tos bank row to getting_ready right after Bridge confirms terms acceptance', () => {
-        mockNextActions = [{ key: 'bridge-tos', kind: 'accept-tos', purpose: 'unlock-bridge' }]
+    it('moves only the confirmed accept-tos key to getting_ready and keeps distinct SEPA v2 terms actionable', () => {
+        mockNextActions = [
+            { key: 'accept-tos', kind: 'accept-tos', purpose: 'unlock-bridge' },
+            { key: 'accept-tos:sepa', kind: 'accept-tos', purpose: 'unlock-bridge-sepa' },
+        ]
         mockReport = {
             ...mockReport!,
             bank: {
                 state: 'action_required',
-                action: 'bridge-tos',
-                accounts: { USD: { state: 'action_required', action: 'bridge-tos' } },
+                action: 'accept-tos',
+                accounts: { USD: { state: 'action_required', action: 'accept-tos' } },
             },
         }
-        const { result } = renderHook(() => useAddMoneyReadiness(false, true, true))
+        const { result, rerender } = renderHook(() => useAddMoneyReadiness(false, true, true))
         expect(result.current.rows.bank).toEqual({ kind: 'status', word: 'action_needed' })
 
-        act(() => markBridgeTosAccepted('current-owner'))
+        act(() => markBridgeTosAccepted('current-owner', 'accept-tos'))
         expect(result.current.rows.bank).toEqual({ kind: 'status', word: 'getting_ready' })
+
+        // If EUR still needs separate SEPA v2 terms, the bank row stays action_needed
+        mockReport = {
+            ...mockReport!,
+            bank: {
+                state: 'action_required',
+                action: 'accept-tos',
+                accounts: {
+                    USD: { state: 'action_required', action: 'accept-tos' },
+                    EUR: { state: 'action_required', action: 'accept-tos:sepa' },
+                },
+            },
+        }
+        rerender()
+        expect(result.current.rows.bank).toEqual({ kind: 'status', word: 'action_needed' })
     })
 
     it('polls deposit-accounts only when pollWhileWaiting is opted in and an account is still setting up', () => {

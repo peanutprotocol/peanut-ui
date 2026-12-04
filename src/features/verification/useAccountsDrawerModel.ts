@@ -6,7 +6,7 @@ import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccoun
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
-import { applyBridgeTosAccepted, useBridgeTosAccepted } from '@/hooks/useBridgeTosAccepted'
+import { applyBridgeTosAccepted, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useVerification } from '@/hooks/useVerification'
@@ -22,7 +22,7 @@ export function useAccountsDrawerModel(enabled: boolean): {
     deposit: ReturnType<typeof useDepositAccounts>
 } {
     const userId = useAuth().user?.user?.userId
-    const tosAccepted = useBridgeTosAccepted(userId)
+    const acceptedTosKeys = useAcceptedBridgeTosKeys(userId)
     const { capabilities } = useCapabilities()
     const { isTerminalFailure } = useIdentityVerification()
     const { identityVerified: isVerified } = useVerification()
@@ -30,7 +30,7 @@ export function useAccountsDrawerModel(enabled: boolean): {
     const claimsEnabled = useDepositAccountsEnabled()
     const deposit = useDepositAccounts({ enabled })
     const report =
-        applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, tosAccepted) ?? UNKNOWN_REPORT
+        applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, acceptedTosKeys) ?? UNKNOWN_REPORT
     const model = deposit.isLoading
         ? null
         : accountsDrawerModel({

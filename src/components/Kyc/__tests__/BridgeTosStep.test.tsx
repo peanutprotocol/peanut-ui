@@ -10,10 +10,10 @@ import { normalizeResidence } from '@/utils/residence-profile'
  * step is done.
  */
 import React from 'react'
-import { render, screen, act } from '@testing-library/react'
+import { render, renderHook, screen, act } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { BridgeTosStep } from '../BridgeTosStep'
-import { __resetBridgeTosAcceptedForTests } from '@/hooks/useBridgeTosAccepted'
+import { __resetBridgeTosAcceptedForTests, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 // type-only imports — the modules themselves are mocked below
 import { type IframeCloseSource } from '@/components/Global/IframeWrapper'
 import type { resolveBridgeTosClose } from '@/hooks/useMultiPhaseKycFlow'
@@ -73,10 +73,21 @@ describe('BridgeTosStep', () => {
         mockGetBridgeTosLink.mockResolvedValue({ data: { tosLink: 'https://compliance.test/tos' } })
     })
 
-    const renderStep = (onComplete = jest.fn(), onSkip = jest.fn(), onAccepted = jest.fn()) => {
+    const renderStep = (
+        onComplete = jest.fn(),
+        onSkip = jest.fn(),
+        onAccepted = jest.fn(),
+        actionKey = 'accept-tos'
+    ) => {
         render(
             <IntlWrapper>
-                <BridgeTosStep visible onAccepted={onAccepted} onComplete={onComplete} onSkip={onSkip} />
+                <BridgeTosStep
+                    visible
+                    actionKey={actionKey}
+                    onAccepted={onAccepted}
+                    onComplete={onComplete}
+                    onSkip={onSkip}
+                />
             </IntlWrapper>
         )
         return { onComplete, onSkip, onAccepted }
@@ -288,13 +299,17 @@ describe('BridgeTosStep', () => {
         expect(onSkip).not.toHaveBeenCalled()
     })
 
-    it('calls onAccepted on unconfirmed so callers invalidate caches and do not re-prompt for terms', async () => {
+    it('calls onAccepted on unconfirmed and marks only that exact accept-tos action key', async () => {
         mockResolveClose.mockResolvedValue('unconfirmed')
-        const { onAccepted, onComplete } = renderStep()
+        const { onAccepted, onComplete } = renderStep(jest.fn(), jest.fn(), jest.fn(), 'accept-tos')
         await openTos()
 
         await act(async () => closeIframe?.('tos_accepted'))
         expect(onAccepted).toHaveBeenCalledTimes(1)
         expect(onComplete).not.toHaveBeenCalled()
+
+        const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
+        expect(result.current.has('accept-tos')).toBe(true)
+        expect(result.current.has('accept-tos:sepa')).toBe(false)
     })
 })

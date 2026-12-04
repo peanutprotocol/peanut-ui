@@ -20,6 +20,8 @@ import { useKycControl } from '@/features/paperwork-verification/analytics'
 interface BridgeTosStepProps {
     visible: boolean
     country?: string
+    /** Exact `accept-tos` action key being completed (e.g. `accept-tos` vs `accept-tos:sepa`). */
+    actionKey?: string
     /** Fires as soon as Bridge confirms the signature, even if capabilities have not flipped yet. */
     onAccepted?: () => void
     onComplete: () => void
@@ -31,7 +33,7 @@ interface BridgeTosStepProps {
 // opens the bridge ToS iframe. The prompt accepts nothing: the user accepts on
 // Bridge's page. The `tos_acceptance_link` endpoint serves the terms the
 // customer still owes (base or SEPA v2), so the prompt is the same for both.
-export const BridgeTosStep = ({ visible, country, onAccepted, onComplete, onSkip }: BridgeTosStepProps) => {
+export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onComplete, onSkip }: BridgeTosStepProps) => {
     const { track } = useKycControl('tos', 'kyc_legacy')
     const t = useTranslations('kyc')
     const tCommon = useTranslations('common')
@@ -50,11 +52,15 @@ export const BridgeTosStep = ({ visible, country, onAccepted, onComplete, onSkip
     const openPage = useRef(false)
     const confirming = useRef(false)
     const lifetime = useRef(0)
+    // Snapshot the exact accept-tos action key this prompt started for, so confirming it never suppresses a different variant.
+    const activeActionKey = useRef<string | undefined>(actionKey)
+    if (actionKey) activeActionKey.current = actionKey
 
     // reset state when step is hidden
     useEffect(() => {
         openPage.current = false
         confirming.current = false
+        activeActionKey.current = actionKey
         setSigned(false)
         setShowIframe(false)
         setIsConfirming(false)
@@ -66,7 +72,7 @@ export const BridgeTosStep = ({ visible, country, onAccepted, onComplete, onSkip
         return () => {
             lifetime.current += 1
         }
-    }, [visible, country, user?.user?.userId])
+    }, [visible, country, actionKey, user?.user?.userId])
 
     const confirm = useCallback(
         async (source: Exclude<IframeCloseSource, 'manual'>) => {
@@ -78,14 +84,14 @@ export const BridgeTosStep = ({ visible, country, onAccepted, onComplete, onSkip
                 const outcome = await resolveBridgeTosClose(fetchUser, source, country)
                 if (generation !== lifetime.current) return
                 if (outcome === 'accepted') {
-                    markBridgeTosAccepted(user?.user?.userId)
+                    markBridgeTosAccepted(user?.user?.userId, activeActionKey.current)
                     onAccepted?.()
                     onComplete()
                     return
                 }
                 // another terms page cannot change it, so nothing here offers one
                 if (outcome === 'unconfirmed') {
-                    markBridgeTosAccepted(user?.user?.userId)
+                    markBridgeTosAccepted(user?.user?.userId, activeActionKey.current)
                     onAccepted?.()
                     setUnconfirmed(true)
                     return

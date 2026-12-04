@@ -20,7 +20,7 @@ import { trackKycControl, type PaperworkVerificationTrackingContext } from '@/fe
 import { verifiedFollowUps, type FollowUpLabel } from '@/features/paperwork-verification/followUps'
 import { restoreNativeStatusBar } from '@/features/paperwork-verification/useInsetColor'
 import { currentVerifySource } from '@/features/paperwork-verification/verifySource'
-import { applyBridgeTosAccepted, useBridgeTosAccepted } from '@/hooks/useBridgeTosAccepted'
+import { applyBridgeTosAccepted, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useReturnTo } from '@/hooks/useSafeBack'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
@@ -73,7 +73,7 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     const { user, fetchUser } = useAuth()
     const { capabilities } = useCapabilities()
     const userId = user?.user.userId
-    const tosAccepted = useBridgeTosAccepted(userId)
+    const acceptedTosKeys = useAcceptedBridgeTosKeys(userId)
     const readiness = useAddMoneyReadiness(true, true, undefined, true)
     const accountStep = useAccountStep(true)
     const backToTask = useReturnTo(returnTo ?? '/home')
@@ -89,7 +89,7 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
         return () => clearTimeout(timer)
     }, [])
 
-    const report = applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, tosAccepted)
+    const report = applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, acceptedTosKeys)
     const methods = readiness.pickerMethods
     // the open accounts this page has a row for: named in "Your USD and EUR accounts are open", recorded as shown
     const rowReady = readiness.isLoading ? [] : rowAccountIds(readyAccountIds(report), methods)
@@ -175,7 +175,10 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     // Bridge provisions a USD account in 2-4 min (longer than the 30 s submission window): keep refreshing while an
     // account on this screen is still setting up, capped at 4 min, so the row turns ready without a reload.
     const waitingOnAccount =
-        tosAccepted || rows.bank === 'getting_ready' || rows.ars === 'getting_ready' || rows.pix === 'getting_ready'
+        acceptedTosKeys.size > 0 ||
+        rows.bank === 'getting_ready' ||
+        rows.ars === 'getting_ready' ||
+        rows.pix === 'getting_ready'
     const userRefreshInFlight = useRef(false)
     useEffect(() => {
         if (access !== 'show' || !waitingOnAccount || typeof fetchUser !== 'function') return

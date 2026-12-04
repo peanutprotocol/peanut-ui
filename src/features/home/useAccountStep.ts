@@ -7,7 +7,7 @@ import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
 import { accountEntry, entryAction, UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { corridorOf } from '@/features/verification/accountsDrawerModel'
 import { useVerificationDrawer, type AccountCurrency } from '@/features/verification/verificationDrawerParams'
-import { useBridgeTosAccepted } from '@/hooks/useBridgeTosAccepted'
+import { useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useCallback } from 'react'
 
@@ -19,7 +19,7 @@ import { useCallback } from 'react'
  */
 export function useAccountStep(enabled: boolean) {
     const userId = useAuth().user?.user?.userId
-    const tosAccepted = useBridgeTosAccepted(userId)
+    const acceptedTosKeys = useAcceptedBridgeTosKeys(userId)
     const deposit = useDepositAccounts({ enabled })
     const remediation = useDepositGateRemediation()
     const { capabilities, nextActions } = useCapabilities()
@@ -39,15 +39,15 @@ export function useAccountStep(enabled: boolean) {
                 return void openDrawer('account', currency as AccountCurrency)
             const action = entryAction(entry, nextActions)
             if (action?.kind === 'accept-tos') {
-                // Bridge already confirmed the signature in this tab: show the waiting accounts drawer instead of a second terms prompt.
-                if (tosAccepted) return void openDrawer('accounts')
+                // Bridge already confirmed this exact terms variant in this tab: show the waiting accounts drawer instead of re-prompting.
+                if (acceptedTosKeys.has(action.key)) return void openDrawer('accounts')
                 resolveGate({ kind: 'accept-tos', userMessage: null }, corridor)
                 return
             }
             if (action?.kind === 'restart-identity') verifyCorridor(corridor, action)
             else resolveGate(gates[corridor], corridor)
         },
-        [gates, nextActions, openDrawer, report, resolveGate, tosAccepted, verifyCorridor]
+        [acceptedTosKeys, gates, nextActions, openDrawer, report, resolveGate, verifyCorridor]
     )
     return { start, modals: remediation.modals }
 }

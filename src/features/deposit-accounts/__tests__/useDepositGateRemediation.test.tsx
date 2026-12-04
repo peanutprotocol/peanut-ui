@@ -66,9 +66,9 @@ jest.mock('@/context/ModalsContext', () => ({
 const mockRouterPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockRouterPush }) }))
 jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }))
-let mockBridgeTosProps: { onAccepted?: () => void } = {}
+let mockBridgeTosProps: { onAccepted?: () => void; actionKey?: string } = {}
 jest.mock('@/components/Kyc/BridgeTosStep', () => ({
-    BridgeTosStep: (props: { onAccepted?: () => void }) => {
+    BridgeTosStep: (props: { onAccepted?: () => void; actionKey?: string }) => {
         mockBridgeTosProps = props
         return null
     },

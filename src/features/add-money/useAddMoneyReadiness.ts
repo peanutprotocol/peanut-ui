@@ -17,7 +17,7 @@ import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s
 import { residenceAllows } from '@/features/deposit-accounts/residenceGate'
 import type { UnavailableCause } from '@/features/deposit-accounts/types'
 import { accountEntry, heldAccountWord, type StatusWord } from '@/features/kyc-features/report'
-import { applyBridgeTosAccepted, useBridgeTosAccepted } from '@/hooks/useBridgeTosAccepted'
+import { applyBridgeTosAccepted, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { fetchDepositAccounts } from '@/services/deposit-accounts'
 import type { GateState } from '@/utils/capability-gate'
@@ -84,14 +84,15 @@ export function useAddMoneyReadiness(
 ) {
     const { user, userId } = useAuth()
     const { capabilities, isLoading: capabilitiesLoading } = useCapabilities()
-    const tosAccepted = useBridgeTosAccepted(userId)
+    const acceptedTosKeys = useAcceptedBridgeTosKeys(userId)
+    const hasAcceptedTos = acceptedTosKeys.size > 0
     const standingEnabled = useDepositAccountsEnabled()
     const residenceIso2s = useResidenceIso2s()
     const shouldPollRef = useRef(false)
     const pollUntilRef = useRef(Date.now() + WAITING_ACCOUNTS_POLL_MAX_MS)
     useEffect(() => {
-        if (tosAccepted) pollUntilRef.current = Date.now() + WAITING_ACCOUNTS_POLL_MAX_MS
-    }, [tosAccepted])
+        if (hasAcceptedTos) pollUntilRef.current = Date.now() + WAITING_ACCOUNTS_POLL_MAX_MS
+    }, [hasAcceptedTos])
     const query = useQuery({
         queryKey: [...DEPOSIT_ACCOUNTS_QUERY_KEY, userId],
         queryFn: fetchDepositAccounts,
@@ -135,7 +136,7 @@ export function useAddMoneyReadiness(
         pixDepositRouteOpen: pixRouteOpen(pixDepositRoute) && pixDepositRoute?.state !== 'paused',
         arsTopUpOpen: arsTopUpOpen(topUpGates.BANK_TRANSFER_AR),
     })
-    const report = applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, tosAccepted)
+    const report = applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, acceptedTosKeys)
     // a held account's own status decides its word (spec 7.1, layer 2)
     const held: Partial<Record<string, StatusWord>> = {}
     for (const account of accounts) {
@@ -151,7 +152,7 @@ export function useAddMoneyReadiness(
         identityVerified: identityVerified ?? user?.identityVerification?.status === 'verified',
     })
     shouldPollRef.current =
-        tosAccepted ||
+        hasAcceptedTos ||
         (rows.bank.kind === 'status' && (rows.bank.word === 'getting_ready' || rows.bank.word === 'under_review')) ||
         rows.ars.word === 'getting_ready' ||
         rows.pix.word === 'getting_ready'
