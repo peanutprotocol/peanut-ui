@@ -9,8 +9,11 @@ import { upliftTriggerFromAdvisory } from '@/utils/eea-uplift.utils'
 import { bridgeDocumentActionKey, isBridgeDocumentTask } from '@/utils/bridge-tasks.utils'
 
 /**
- * Starts a future-dated document request (a Bridge advisory Sumsub step) from
- * wherever the request is shown: the task card or the Home carousel slide.
+ * Starts a Sumsub step from wherever it is shown: the task card or the Home
+ * carousel slide. The step is Bridge's future-dated document request, a bank
+ * account's blocking document step, or the local account's step (Manteca's
+ * bank step, PEP or UIF ask). The local account's step needs `provider` set to
+ * Manteca: Bridge's resubmit has nothing open for it and answers 404.
  *
  * `modals` must stay mounted after the request disappears from the list, so a
  * flow in progress survives the capability refetch. `error` is set only after
