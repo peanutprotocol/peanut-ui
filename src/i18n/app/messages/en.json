@@ -2916,7 +2916,7 @@
         },
         "decline": {
             "limitTooLow": "Card limit reached. Increase the limit",
-            "insufficientBalance": "Insufficient balance",
+            "insufficientBalance": "Not enough balance",
             "spendingLimitReached": "Spending limit reached",
             "blockedMerchant": "This merchant isn't supported",
             "cashLikeMerchant": "This card can't pay for money transfers, wallet top-ups or cash-like purchases.",

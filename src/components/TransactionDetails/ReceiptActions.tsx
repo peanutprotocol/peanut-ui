@@ -18,6 +18,7 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { CancelDepositActions } from './provider-actions/CancelDepositActions'
 import { getCancelDepositKind } from './provider-actions/cancel-deposit.utils'
 import { ReceiptSupportLink } from './ReceiptSupportLink'
+import { ReceiptAddMoneyAction } from './ReceiptAddMoneyAction'
 import { DownloadReceiptPdfLink } from './DownloadReceiptPdfLink'
 import { ReceiptMoreActionsDrawer, type ReceiptMoreAction } from './ReceiptMoreActionsDrawer'
 import { openReceiptPdfUrl, receiptPdfPath, receiptPdfVersion } from './receipt-pdf-link.utils'
@@ -28,7 +29,13 @@ import { useRepeatPayment } from './useRepeatPayment'
 import { type ReceiptViewModel } from './useReceiptViewModel'
 import { useReceiptActions } from './useReceiptActions'
 import { type TransactionDetails } from './transactionTransformer'
-import { hasPublicReceipt, isRequestEntry, isSendLinkEntry, isSplittable } from './transaction-predicates'
+import {
+    hasPublicReceipt,
+    isInsufficientBalanceCardDecline,
+    isRequestEntry,
+    isSendLinkEntry,
+    isSplittable,
+} from './transaction-predicates'
 import { buildSplitBillRequestUrl } from './splitBill.utils'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import { openExternalUrl } from '@/utils/capacitor'
@@ -45,7 +52,7 @@ const CANCEL_LINK_KEYS = {
 } as const satisfies Record<CancelLinkState, string>
 
 /** The one primary button of a final-state receipt in the app. */
-type ReceiptPrimaryAction = 'share-link' | 'split' | 'share-pdf'
+type ReceiptPrimaryAction = 'add-money' | 'share-link' | 'split' | 'share-pdf'
 
 /**
  * The receipt's CTA stack: one state-aware primary, then More actions for
@@ -98,6 +105,7 @@ export function ReceiptActions({
     const [cancelLinkState, setCancelLinkState] = useState<CancelLinkState>('idle')
     const [showCancelConfirm, setShowCancelConfirm] = useState(false)
     const [showCloseRequestConfirm, setShowCloseRequestConfirm] = useState(false)
+    const [showAddMoneyDrawer, setShowAddMoneyDrawer] = useState(false)
     // Closing a request that already took money ends it short of its goal, so
     // it asks first and names what is unpaid. It used to close in one tap,
     // beside contributor rows that summed to the full goal (TASK-23856).
@@ -116,14 +124,19 @@ export function ReceiptActions({
     const canSharePdf = vm.shouldShowShareReceipt && vm.shouldShowDownloadPdf && !!kind
     const canDownloadPdf = vm.shouldShowDownloadPdf && !!kind
     const canSplit = !isPublic && isSplittable(transaction)
-    // one primary per state, never two: the link, else split, else the pdf
-    const primaryAction: ReceiptPrimaryAction | null = canShareLink
-        ? 'share-link'
-        : canSplit
-          ? 'split'
-          : canSharePdf
-            ? 'share-pdf'
-            : null
+    const canAddMoney = !isPublic && isInsufficientBalanceCardDecline(transaction)
+    // one primary per state, never two: Add money on a low-balance card decline,
+    // else the link, else split, else the pdf
+    const primaryAction: ReceiptPrimaryAction | null = canAddMoney
+        ? 'add-money'
+        : canShareLink
+          ? 'share-link'
+          : canSplit
+            ? 'split'
+            : canSharePdf
+              ? 'share-pdf'
+              : null
+    const addMoneyDrawerOpen = primaryAction === 'add-money' && showAddMoneyDrawer
     // cancelling a pending deposit or bank-paid request is a More actions row,
     // never a receipt button, so the receipt shows two buttons at most. the
     // cancel needs the loading/close handlers, which public pages never pass.
@@ -143,6 +156,9 @@ export function ReceiptActions({
     useEffect(() => {
         setShowCloseRequestConfirm(false)
     }, [closeNeedsConfirm, transaction.id])
+    useEffect(() => {
+        setShowAddMoneyDrawer(false)
+    }, [primaryAction, transaction.id])
 
     // Sync child-drawer state to the parent details drawer — it keeps itself
     // open while any of our drawers are up (vaul NestedRoot contract). The
@@ -150,8 +166,21 @@ export function ReceiptActions({
     // closes the more-actions drawer; this effect runs after the child's and
     // would otherwise release the lock the child just took.
     useEffect(() => {
-        setIsModalOpen?.(showCancelLinkDrawer || showMoreActions || cancelConfirmOpen || closeRequestConfirmOpen)
-    }, [showCancelLinkDrawer, showMoreActions, cancelConfirmOpen, closeRequestConfirmOpen, setIsModalOpen])
+        setIsModalOpen?.(
+            showCancelLinkDrawer ||
+                showMoreActions ||
+                cancelConfirmOpen ||
+                closeRequestConfirmOpen ||
+                addMoneyDrawerOpen
+        )
+    }, [
+        showCancelLinkDrawer,
+        showMoreActions,
+        cancelConfirmOpen,
+        closeRequestConfirmOpen,
+        addMoneyDrawerOpen,
+        setIsModalOpen,
+    ])
     const isTest = isTestTransaction(transaction.userName)
 
     // hooks are unconditional; finals fetch eagerly with the stored bearer so
@@ -434,6 +463,14 @@ export function ReceiptActions({
                 primary, then the overflow trigger */}
             {(primaryAction || showMoreActionsButton) && (
                 <div className="flex flex-col gap-2 print:hidden">
+                    {primaryAction === 'add-money' && (
+                        <ReceiptAddMoneyAction
+                            transaction={transaction}
+                            nested={!!setIsModalOpen}
+                            onOpenChange={setShowAddMoneyDrawer}
+                        />
+                    )}
+
                     {primaryAction === 'share-link' && receiptPageUrl && (
                         <ShareButton
                             url={receiptPageUrl}
