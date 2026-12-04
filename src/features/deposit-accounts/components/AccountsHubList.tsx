@@ -9,8 +9,18 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Section } from '@/components/0_Bruddle/Section'
 import Badge from '@/components/Global/Badges/Badge'
 import MoreInfo from '@/components/Global/MoreInfo'
-import { accountEntry, heldAccountWord, statusWord, UNKNOWN_REPORT } from '@/features/kyc-features/report'
+import { isBlockedOrReviewWord } from '@/features/add-money/addMoneyMethods'
+import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
+import { actionSummaryKey } from '@/features/kyc-features/actionSummary'
+import {
+    accountEntry,
+    heldAccountWord,
+    statusWord,
+    UNKNOWN_REPORT,
+    type StatusWord,
+} from '@/features/kyc-features/report'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
+import type { FeatureReportEntry } from '@/types/capabilities'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { twMerge } from '@/utils/tw'
@@ -24,6 +34,7 @@ import {
     bankRowRefusedByIdentity,
     closedBankRow,
     closedOpenRow,
+    closedRowCurrency,
     corridorMatchesSearch,
     otherWaysRows,
     virtualAccountRows,
@@ -69,6 +80,7 @@ export function AccountsHubList({
     extraRows = [],
     footer,
     topUpAtLimit,
+    onOpenWorkingRoute,
 }: {
     /** absent where the virtual accounts are not read (their rollout flag is off) */
     accounts?: HubAccounts
@@ -94,9 +106,13 @@ export function AccountsHubList({
      * account row opens it in place of the limit (the owner, 25 Nov), as Add money's country list does.
      */
     topUpAtLimit?: (corridor: DepositCorridor) => (() => void) | undefined
+    /** Opens a working add-money route (local rail or crypto) from a refused or paused row drawer. */
+    onOpenWorkingRoute?: (href: string) => void
 }) {
     const { t, railName } = useDepositAccountCopy()
     const tRows = useTranslations('profile.unlockPayments')
+    const tMethods = useTranslations('addMoney.methods')
+    const tAction = useTranslations('verification.actionSummary')
     const locale = useLocale()
     const [closed, setClosed] = useState<ClosedRow | null>(null)
     const residenceIso2s = useResidenceIso2s()
@@ -152,20 +168,27 @@ export function AccountsHubList({
     // One word per account (TASK-25133): a held account reads its own status, one to open its currency's entry.
     const report = capabilities.features ?? UNKNOWN_REPORT
     const currencyEntry = (corridor: DepositCorridor) => accountEntry(report, 'bank', DEPOSIT_RAILS[corridor].currency)
-    const heldBadge = (corridor: DepositCorridor) => {
+    const heldWord = (corridor: DepositCorridor): StatusWord | null => {
         const account = accounts?.accounts[corridor]
-        return account && <StatusPill word={heldAccountWord(account.status, currencyEntry(corridor))} />
+        return account ? heldAccountWord(account.status, currencyEntry(corridor)) : null
     }
 
     // the rail is paused for everyone, a holder's account included: the row says so whatever else holds
     const paused = (corridor: DepositCorridor) => isPausedCorridor(accounts?.unavailable?.[corridor])
-    const openBadge = (row: OpenAccountRow) => {
-        if (paused(row.corridor)) return <StatusPill word="paused" />
+    const openWord = (row: OpenAccountRow): StatusWord | null => {
+        if (paused(row.corridor)) return 'paused'
         // the tap gives the one-time transfer, which the limit does not touch: nothing to flag.
         // At the limit the tap explains the cap, and a read that failed, or a corridor the backend gave
         // no verdict on, says nothing about the row.
         if (limitTopUp(row) || capFirst(row.corridor) || isError || row.unchecked) return null
-        return <StatusPill word={statusWord(currencyEntry(row.corridor))} />
+        return statusWord(currencyEntry(row.corridor))
+    }
+
+    const rowDetails = (word: StatusWord | null, entry?: FeatureReportEntry) => {
+        if (word === 'under_review') return tMethods('underReviewDetails')
+        if (word === 'not_approved') return tMethods('notApprovedDetails')
+        if (word === 'action_needed') return tAction(actionSummaryKey(entry, capabilities.nextActions) ?? 'oneMoreStep')
+        return undefined
     }
 
     /*
@@ -232,22 +255,27 @@ export function AccountsHubList({
 
     const accountRow = (
         corridor: DepositCorridor,
-        badge: ReactNode,
+        word: StatusWord | null,
         onClick: () => void,
         position?: 'middle' | 'bottom'
-    ) => (
-        <ListItem
-            key={corridor}
-            position={position}
-            leading={<CorridorFlag iso2={DEPOSIT_RAILS[corridor].flagIso2} />}
-            title={DEPOSIT_RAILS[corridor].currency}
-            trailing={badge}
-            chevron={!isError}
-            disabled={isError}
-            onClick={onClick}
-            data-testid={`deposit-account-${corridor}`}
-        />
-    )
+    ) => {
+        const body = rowDetails(word, currencyEntry(corridor))
+        return (
+            <ListItem
+                key={corridor}
+                position={position}
+                leading={<CorridorFlag iso2={DEPOSIT_RAILS[corridor].flagIso2} />}
+                title={DEPOSIT_RAILS[corridor].currency}
+                body={body}
+                bodyWrap={!!body}
+                trailing={word ? <StatusPill word={word} /> : null}
+                chevron={!isError && !isBlockedOrReviewWord(word)}
+                disabled={isError}
+                onClick={onClick}
+                data-testid={`deposit-account-${corridor}`}
+            />
+        )
+    }
 
     const bankIdentity = (row: UnlockRow) => ({
         failed: identityFailed,
@@ -259,14 +287,19 @@ export function AccountsHubList({
         const verifyPix = row.corridor === 'PIX_BR' && row.chip === 'unlock' && !identityRefused && onVerifyPix
         // a refused identity holds the row whatever its own entry says, and only support lifts it
         const word = identityRefused ? 'not_approved' : row.word
+        const isLocal = row.corridor === 'BANK_TRANSFER_AR' || row.corridor === 'PIX_BR'
+        const entry = row.currency ? accountEntry(report, isLocal ? 'local' : 'bank', row.currency) : undefined
+        const body = rowDetails(word, entry)
         return (
             <ListItem
                 key={row.id}
                 // a bank row with no country flag still names a bank
                 leading={row.flag ? <CorridorFlag iso2={row.flag} /> : <IconBubble {...CONCEPT_ICONS.bank} size="s" />}
                 title={row.currency ?? label}
+                body={body}
+                bodyWrap={!!body}
                 trailing={<StatusPill word={word} />}
-                chevron
+                chevron={!isBlockedOrReviewWord(word)}
                 onClick={() => {
                     const reason = closedBankRow(row, isKycDegraded, bankIdentity(row))
                     if (reason) setClosed(reason)
@@ -289,7 +322,7 @@ export function AccountsHubList({
             {shownOpen.map((row, index) =>
                 accountRow(
                     row.corridor,
-                    openBadge(row),
+                    openWord(row),
                     () => {
                         const topUp = limitTopUp(row)
                         if (topUp) return topUp()
@@ -309,12 +342,26 @@ export function AccountsHubList({
         </ListGroup>
     )
     const heldRows = shownHeld.map((corridor) =>
-        accountRow(corridor, heldBadge(corridor), () => accounts?.onOpen(corridor))
+        accountRow(corridor, heldWord(corridor), () => accounts?.onOpen(corridor))
     )
     const showFold = foldOpen && shownOpen.length > 0
     const accountSkeletons = isLoading
         ? (accounts?.corridors.filter((corridor) => isClaimable(DEPOSIT_RAILS[corridor])).length ?? 0)
         : 0
+
+    const closedRoute =
+        onOpenWorkingRoute && closed
+            ? workingAddMoneyRoute({
+                  report: capabilities.features,
+                  routes: capabilities.routes,
+                  residenceIso2s,
+                  excludeCurrency: closedRowCurrency(closed),
+              })
+            : undefined
+    const closedWorkingRoute =
+        onOpenWorkingRoute && closedRoute
+            ? { kind: closedRoute.kind, onOpen: () => onOpenWorkingRoute(closedRoute.href) }
+            : undefined
 
     return (
         <>
@@ -379,6 +426,7 @@ export function AccountsHubList({
                 // only an active account has details that take money now; one provisioning or revoked does not
                 heldAccounts={held.filter((corridor) => accounts?.accounts[corridor]?.status === 'active')}
                 onOpenAccount={accounts?.onOpen}
+                workingRoute={closedWorkingRoute}
             />
         </>
     )

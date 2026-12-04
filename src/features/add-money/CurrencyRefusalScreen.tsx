@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { useModalsContextOptional } from '@/context/ModalsContext'
 import { reasonCodeKey, refusalTitleKey } from '@/constants/capability-reason-labels.consts'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
@@ -11,6 +12,7 @@ import { VerifyFooter, VerifyHeroLayout } from '@/features/paperwork-verificatio
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { isLocalResidenceRefusal } from '@/features/kyc-features/report'
 import { noteRailUnavailableShown } from '@/features/stuck-detector/signalStore'
+import { useWorkingAddMoneyRoute } from './useWorkingAddMoneyRoute'
 
 export function CurrencyRefusalScreen({
     currency,
@@ -28,6 +30,8 @@ export function CurrencyRefusalScreen({
     const tIdentity = useTranslations('identity')
     const tKyc = useTranslations('kyc')
     const t = useTranslations('common')
+    const tRoot = useTranslations()
+    const workingRoute = useWorkingAddMoneyRoute({ excludeCurrency: currency })
     const controls = useKycControl('feature-status', 'kyc_status')
     const modals = useModalsContextOptional()
     // the Peanut helper's checkpoint records that a bank rail was refused (S3)
@@ -71,7 +75,18 @@ export function CurrencyRefusalScreen({
                             />
                         ) : (
                             <Button
+                                href={workingRoute.href}
                                 className="w-full"
+                                onClick={() => controls.track('other_ways', 'tap')}
+                                data-testid="currency-refusal-working-route"
+                            >
+                                {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
+                            </Button>
+                        )
+                    }
+                    secondary={
+                        reason === 'identity_document_insufficient' ? undefined : (
+                            <LinkButton
                                 onClick={() => {
                                     if (!modals) return onBack()
                                     controls.track('contact_support', 'tap')
@@ -79,7 +94,7 @@ export function CurrencyRefusalScreen({
                                 }}
                             >
                                 {t(modals ? 'contactSupport' : 'gotIt')}
-                            </Button>
+                            </LinkButton>
                         )
                     }
                 />

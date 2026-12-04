@@ -2245,7 +2245,13 @@
             "mercadoPagoOrBank": "Mercado Pago or Bank",
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
-            "pixDescription": "Instant transfers in reais"
+            "pixDescription": "Instant transfers in reais",
+            "underReviewDetails": "Under review by our provider — usually a few minutes, or longer",
+            "notApprovedDetails": "Our provider did not approve this"
+        },
+        "workingRoute": {
+            "primary": "{kind, select, ars {Add money with ARS} pix {Add money with Pix} other {Add money with crypto}}",
+            "instead": "{kind, select, ars {Add money with ARS instead} pix {Add money with Pix instead} other {Add money with crypto instead}}"
         },
         "networkDrawer": {
             "title": "Choose network",
@@ -5622,6 +5628,7 @@
             "providerTransfers": "Transfers",
             "settingUp": "Our provider is setting this up.",
             "reviewing": "Our provider is reviewing the request.",
+            "reviewTypicalWait": "Usually takes a few minutes, though it can take longer.",
             "nothingToDo": "Nothing to do for now.",
             "proofOfAddressBody": "We need a proof of address to open this account.",
             "stepBody": "We need one more step to open this account.",
@@ -5638,6 +5645,27 @@
             "bankTitle": "Bank transfer",
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up."
+        },
+        "actionSummary": {
+            "answerQuestions": "Answer questions",
+            "correctPostalCode": "Confirm postal code",
+            "acceptTerms": "Review provider terms",
+            "addEmail": "Add an email address",
+            "addHomeAddress": "Add home address",
+            "addProofOfAddress": "Add a proof of address",
+            "addTaxId": "Add tax ID",
+            "addSourceOfFunds": "Add source of funds",
+            "addDeclaration": "Add required declaration",
+            "addBirthDetails": "Add birth details",
+            "addDetails": "Add missing details",
+            "idExpired": "Upload a valid ID",
+            "retakeIdPhoto": "Retake ID photo",
+            "takeSelfie": "Take a selfie",
+            "verifyDifferentId": "Verify with another ID",
+            "verifyAgain": "Verify identity again",
+            "providerCheck": "Complete provider check",
+            "finishVerification": "Finish verification",
+            "oneMoreStep": "One more step needed"
         },
         "late": {
             "idCheck": "ID check in review",

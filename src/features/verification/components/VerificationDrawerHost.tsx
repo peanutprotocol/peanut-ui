@@ -4,8 +4,9 @@ import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
+import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
-import type { ClosedRow } from '@/features/deposit-accounts/hubRows'
+import { closedRowCurrency, type ClosedRow } from '@/features/deposit-accounts/hubRows'
 import { isPausedCorridor, pauseReasonOf } from '@/features/deposit-accounts/pausedCorridor'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
@@ -13,6 +14,7 @@ import { useCapNudge } from '@/features/limits/useCapNudge'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
+import { actionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
     accountEntry,
     accountWord,
@@ -56,7 +58,6 @@ import { QrPaymentsDrawer } from './QrPaymentsDrawer'
 
 const CLAIM_HREF = (corridor: string) => `/add-money?method=bank&step=claim&corridor=${corridor}`
 const DETAILS_HREF = (corridor: string) => `/add-money?method=bank&step=details&corridor=${corridor}`
-const ADD_MONEY_HREF = '/add-money'
 const CRYPTO_DEPOSIT_HREF = '/add-money/crypto'
 
 const isAccountCurrency = (subject: DrawerSubject | null): subject is AccountCurrency =>
@@ -223,7 +224,13 @@ function VerificationDrawers() {
                 const entry = accountEntry(report, feature, subject)
                 const corridor = corridorOf(subject)
                 // a paused rail's accounts are not listed: a holder's account reads the pause, not "Not set up"
-                if (isPausedCorridor(deposit.unavailable?.[corridor]))
+                if (isPausedCorridor(deposit.unavailable?.[corridor])) {
+                    const route = workingAddMoneyRoute({
+                        report,
+                        routes: capabilities.routes,
+                        residenceIso2s,
+                        excludeCurrency: subject,
+                    })
                     return (
                         <ClosedRowDrawer
                             closed={{
@@ -233,8 +240,10 @@ function VerificationDrawers() {
                             }}
                             onClose={close}
                             onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
+                            workingRoute={{ kind: route.kind, onOpen: () => go(route.href) }}
                         />
                     )
+                }
                 const account = deposit.accounts[corridor]
                 const word = accountWord(account?.status, entry)
                 if (lockedOut(word)) return afterIdCheck(subject)
@@ -253,6 +262,12 @@ function VerificationDrawers() {
                             onAnswer={() => go(informationRequestHref(request.id))}
                         />
                     )
+                const route = workingAddMoneyRoute({
+                    report,
+                    routes: capabilities.routes,
+                    residenceIso2s,
+                    excludeCurrency: subject,
+                })
                 return (
                     <AccountDrawer
                         open
@@ -262,10 +277,12 @@ function VerificationDrawers() {
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         postalStep={isBankPostalCodeStep(entry)}
+                        actionSummary={actionSummaryKey(entry, capabilities.nextActions)}
                         reasonCode={entry.reason}
                         since={entry.since}
+                        workingRoute={route.kind}
                         onStep={() => step(subject)}
-                        onOtherWays={() => go(ADD_MONEY_HREF)}
+                        onOtherWays={() => go(route.href)}
                         onContactSupport={() =>
                             support(
                                 `${subject} account ${word === 'closed' ? 'closed' : word === 'not_approved' ? 'not approved' : 'waiting for over a week'}`
@@ -278,6 +295,11 @@ function VerificationDrawers() {
                 const model = accountsModel
                 if (!model) return deposit.isLoading ? loadingDrawer(tRoot('depositAccounts.list.heldTitle')) : null
                 if (lockedOut(model.word)) return afterIdCheck('accounts')
+                const route = workingAddMoneyRoute({
+                    report,
+                    routes: capabilities.routes,
+                    residenceIso2s,
+                })
                 const pixRoute = capabilities.routes?.find(
                     (route) => route.operation === 'withdraw' && route.method === 'PIX_BR'
                 )
@@ -316,7 +338,8 @@ function VerificationDrawers() {
                             } else
                                 support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}
-                        onOtherWays={() => go(ADD_MONEY_HREF)}
+                        workingRoute={route.kind}
+                        onOtherWays={() => go(route.href)}
                         onContactSupport={() => support('more accounts')}
                         mantecaHelp={{
                             // the Manteca entity whose rail hit its monthly limit: ARS or BRL
@@ -336,6 +359,15 @@ function VerificationDrawers() {
         }
     }
 
+    const closedRoute = closedRow
+        ? workingAddMoneyRoute({
+              report,
+              routes: capabilities.routes,
+              residenceIso2s,
+              excludeCurrency: closedRowCurrency(closedRow),
+          })
+        : undefined
+
     return (
         <>
             {content()}
@@ -347,6 +379,7 @@ function VerificationDrawers() {
                 closed={closedRow}
                 onClose={() => setClosedRow(null)}
                 onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
+                workingRoute={closedRoute ? { kind: closedRoute.kind, onOpen: () => go(closedRoute.href) } : undefined}
             />
         </>
     )

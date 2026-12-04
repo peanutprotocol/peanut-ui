@@ -159,3 +159,24 @@ describe('a row closed by a final ID rejection', () => {
         expect(screen.getByTestId('closed-row-title')).toHaveTextContent('Verification issue')
     })
 })
+
+it('offers the working add-money route as primary CTA when a row is refused or not open', async () => {
+    const onOpenWorking = jest.fn()
+    const messages = await loadMessages('en')
+    render(
+        <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+            <ClosedRowDrawer
+                closed={{ kind: 'refused', reason: 'provider_rejected', currency: 'USD' }}
+                onClose={() => {}}
+                onChangeResidence={() => {}}
+                workingRoute={{ kind: 'crypto', onOpen: onOpenWorking }}
+            />
+        </NextIntlClientProvider>
+    )
+    const button = await screen.findByRole('button', { name: 'Add money with crypto' })
+    jest.useFakeTimers()
+    fireEvent.click(button)
+    jest.runAllTimers()
+    jest.useRealTimers()
+    expect(onOpenWorking).toHaveBeenCalledTimes(1)
+})

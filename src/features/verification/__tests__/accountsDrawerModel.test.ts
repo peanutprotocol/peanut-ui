@@ -189,6 +189,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             link: 'step',
             addressStep: false,
             postalStep: true,
+            actionSummary: 'correctPostalCode',
         })
         expect(
             rest(m)
@@ -211,15 +212,23 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             word: 'action_needed',
             link: 'step',
             addressStep: true,
+            actionSummary: 'addHomeAddress',
         })
     })
 
-    it('a wait: Under review only with inReview, Getting ready without it', () => {
-        expect(
-            main(model({ report: report({ USD: e('setting_up', { inReview: true }), EUR: e('setting_up') }) })).map(
-                (row) => row.word
-            )
-        ).toEqual(['under_review', 'getting_ready'])
+    it('a wait: Under review only with inReview, Getting ready without it, and offers otherWays during review', () => {
+        const m = model({
+            report: report({
+                USD: e('setting_up', { inReview: true }),
+                EUR: e('setting_up'),
+                GBP: e('ready'),
+                MXN: e('ready'),
+            }),
+        })
+        expect(main(m).map((row) => row.word)).toEqual(['under_review', 'getting_ready'])
+        expect(m.underReview).toBe(true)
+        expect(m.otherWays).toBe(true)
+        expect(m.hasWorkingBank).toBe(false)
     })
 
     it('before the ID check: Not set up, and nothing offers to open', () => {
@@ -272,7 +281,14 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         })
         expect(m.transfers).toEqual([
             { corridor: 'BANK_TRANSFER_AR', currency: 'ARS', word: 'not_approved' },
-            { corridor: 'PIX_BR', currency: 'BRL', word: 'action_needed', link: 'step', addressStep: false },
+            {
+                corridor: 'PIX_BR',
+                currency: 'BRL',
+                word: 'action_needed',
+                link: 'step',
+                addressStep: false,
+                actionSummary: 'oneMoreStep',
+            },
         ])
     })
 

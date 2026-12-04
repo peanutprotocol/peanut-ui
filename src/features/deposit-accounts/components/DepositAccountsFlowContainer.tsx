@@ -3,6 +3,9 @@
 import { useAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
 import { corridorTopUpHref } from '@/features/add-money/countryRoutes'
+import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
+import { useCapabilities } from '@/hooks/useCapabilities'
+import { DEPOSIT_RAILS } from '../rails'
 import { rewriteMethodPath } from '@/utils/native-routes'
 import { readReturnTo, withReturnTo } from '@/utils/return-to.utils'
 import { useRouter } from 'next/navigation'
@@ -66,6 +69,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
         refetch,
     } = useDepositAccounts({ onVerificationRequired: verifyCorridor })
     const { user } = useAuth()
+    const { capabilities } = useCapabilities()
     const router = useRouter()
     const [returnToParam] = useQueryState('returnTo', parseAsString)
     const returnTo = readReturnTo(new URLSearchParams(returnToParam ? { returnTo: returnToParam } : {}), '/add-money')
@@ -124,6 +128,15 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
                 // the verify button's start (InitiateKycModal) sends a check left part way to /verify,
                 // which continues it at its step
                 idCheck={idCheckGate(identity, isTerminalFailure)}
+                workingRouteFor={(corridor) => {
+                    const route = workingAddMoneyRoute({
+                        report: capabilities.features,
+                        routes: capabilities.routes,
+                        residenceIso2s,
+                        excludeCurrency: DEPOSIT_RAILS[corridor].currency,
+                    })
+                    return { kind: route.kind, onOpen: () => router.push(route.href) }
+                }}
             />
             {modals}
         </>

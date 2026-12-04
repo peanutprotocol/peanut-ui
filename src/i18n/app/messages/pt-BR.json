@@ -2245,7 +2245,13 @@
             "mercadoPagoOrBank": "Mercado Pago ou Banco",
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
-            "pixDescription": "Transferências instantâneas em reais"
+            "pixDescription": "Transferências instantâneas em reais",
+            "underReviewDetails": "Em análise pelo nosso provedor — costuma levar alguns minutos, ou mais",
+            "notApprovedDetails": "Nosso provedor não aprovou isso"
+        },
+        "workingRoute": {
+            "primary": "{kind, select, ars {Adicionar dinheiro com ARS} pix {Adicionar dinheiro com Pix} other {Adicionar dinheiro com cripto}}",
+            "instead": "{kind, select, ars {Adicionar dinheiro com ARS} pix {Adicionar dinheiro com Pix} other {Adicionar dinheiro com cripto}}"
         },
         "networkDrawer": {
             "title": "Escolher rede",
@@ -5622,6 +5628,7 @@
             "providerTransfers": "Transferências",
             "settingUp": "Nosso provedor está configurando isso.",
             "reviewing": "Nosso provedor está analisando a solicitação.",
+            "reviewTypicalWait": "Costuma levar alguns minutos, mas pode demorar mais.",
             "nothingToDo": "Nada a fazer por enquanto.",
             "proofOfAddressBody": "Precisamos de um comprovante de endereço para abrir esta conta.",
             "stepBody": "Precisamos de mais uma etapa para abrir esta conta.",
@@ -5638,6 +5645,27 @@
             "bankTitle": "Transferência bancária",
             "afterIdCheck": "Fica disponível depois da verificação de identidade.",
             "afterIdRefused": "Os documentos não foram aceitos, então não dá para configurar isso."
+        },
+        "actionSummary": {
+            "answerQuestions": "Responder perguntas",
+            "correctPostalCode": "Confirmar código postal",
+            "acceptTerms": "Revisar termos do provedor",
+            "addEmail": "Adicionar e-mail",
+            "addHomeAddress": "Adicionar endereço",
+            "addProofOfAddress": "Adicionar comprovante de endereço",
+            "addTaxId": "Adicionar identificação fiscal",
+            "addSourceOfFunds": "Adicionar origem dos recursos",
+            "addDeclaration": "Adicionar declaração obrigatória",
+            "addBirthDetails": "Adicionar dados de nascimento",
+            "addDetails": "Adicionar dados faltantes",
+            "idExpired": "Enviar documento válido",
+            "retakeIdPhoto": "Tirar nova foto do documento",
+            "takeSelfie": "Tirar uma selfie",
+            "verifyDifferentId": "Verificar com outro documento",
+            "verifyAgain": "Verificar identidade novamente",
+            "providerCheck": "Concluir revisão do provedor",
+            "finishVerification": "Concluir verificação",
+            "oneMoreStep": "Falta mais uma etapa"
         },
         "late": {
             "idCheck": "Verificação em análise",

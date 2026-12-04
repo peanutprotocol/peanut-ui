@@ -150,6 +150,7 @@ export function useAddMoneyReadiness(
         report,
         held,
         identityVerified: identityVerified ?? user?.identityVerification?.status === 'verified',
+        nextActions: capabilities.nextActions,
     })
     shouldPollRef.current =
         hasAcceptedTos ||

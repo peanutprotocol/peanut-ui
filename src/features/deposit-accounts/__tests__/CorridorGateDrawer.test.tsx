@@ -522,3 +522,37 @@ describe('the verify gate by where the ID check stands', () => {
         expect(screen.queryByTestId('corridor-gate-resume-id')).not.toBeInTheDocument()
     })
 })
+
+describe('working route on in-review and refused corridor gates (Release 172)', () => {
+    it('leads with a working route on an open endorsement review without hosted link, never Contact support alone', () => {
+        const onOpenWorking = jest.fn()
+        const props = {
+            ...flowProps({ blockedBy: 'endorsement-required' }),
+            workingRouteFor: () => ({ kind: 'crypto' as const, onOpen: onOpenWorking }),
+        }
+        renderFlow(props)
+        const primary = screen.getByTestId('corridor-gate-working-route')
+        expect(primary).toHaveTextContent('Add money with crypto')
+        fireEvent.click(primary)
+        expect(onOpenWorking).toHaveBeenCalledTimes(1)
+        const support = screen.getByTestId('corridor-gate-finish-review-support')
+        expect(support).toHaveTextContent(GATE.supportCta)
+        tapGateButton(support)
+        expect(props.onContactSupport).toHaveBeenCalledWith(CORRIDOR, 'review')
+    })
+
+    it('leads with the enabled local rail on pending-review and keeps Got it tertiary', async () => {
+        const onOpenWorking = jest.fn()
+        const props = {
+            ...flowProps({ blockedBy: 'endorsement-pending' }),
+            workingRouteFor: () => ({ kind: 'ars' as const, onOpen: onOpenWorking }),
+        }
+        const { onUrlUpdate } = renderFlow(props)
+        const primary = screen.getByTestId('corridor-gate-working-route')
+        expect(primary).toHaveTextContent('Add money with ARS')
+        fireEvent.click(primary)
+        expect(onOpenWorking).toHaveBeenCalledTimes(1)
+        tapGateButton(screen.getByTestId('corridor-gate-pending-review'))
+        await expectBackOnList(onUrlUpdate)
+    })
+})

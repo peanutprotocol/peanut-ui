@@ -5,16 +5,19 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
+import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
 import { useHomeDrawer, type HomeDrawer } from '../useHomeDrawer'
 import { homeDrawerOptions } from '../home-drawer-options'
 import { parseAsString, useQueryState } from 'nuqs'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { readLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import type { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
 import { AddMoneyMethodList } from '@/features/add-money/AddMoneyMethodList'
+import { corridorOf } from '@/features/verification/accountsDrawerModel'
 import { readReturnTo, RETURN_TO_PARAM, withReturnTo } from '@/utils/return-to.utils'
 
 /**
@@ -42,6 +45,8 @@ export function HomeActionDrawers({
     const depositAccounts = useDepositAccountsEnabled()
     const redirecting = useRef(false)
     const navigating = useRef(false)
+    // One-tap Bridge ToS modal when the bank row only needs terms acceptance.
+    const [tosTarget, setTosTarget] = useState<{ country?: string; actionKey?: string } | null>(null)
     const suppressAdd = drawer === 'add' && addMoney.entry === 'picker'
     const staleAdd = suppressAdd && !addMoney.isLoading
     useEffect(() => {
@@ -76,48 +81,68 @@ export function HomeActionDrawers({
     }
 
     return (
-        <Drawer
-            open={drawer !== null && !suppressAdd}
-            onOpenChange={(isOpen) => !isOpen && setDrawer(null)}
-            hideBottomNav
-        >
-            <DrawerContent className="pb-2">
-                {content && (
-                    <div className="flex flex-col gap-4">
-                        <DrawerTitle className="text-center text-heading-s text-foreground-primary">
-                            {tNav(content)}
-                        </DrawerTitle>
-                        {content === 'add' ? (
-                            // an Add row returns to its origin, else Home; the bank hub keeps only a real origin.
-                            // The method of the last completed deposit leads, with a "Last used" pill.
-                            <AddMoneyMethodList
-                                returnTo={origin ?? '/home'}
-                                bankReturnTo={origin}
-                                lastUsed={{ method: readLastDepositMethod(), label: t('lastUsed') }}
-                                testIdPrefix="home-drawer-add"
-                                onLeave={closeHomeDrawer}
-                            />
-                        ) : (
-                            <ListGroup>
-                                {options.map((option) => (
-                                    <ListItem
-                                        key={option.key}
-                                        leading={option.leading}
-                                        title={option.title}
-                                        body={'body' in option ? option.body : undefined}
-                                        // the descriptions are a sentence, and a one-line
-                                        // cut ate half of it in pt-BR and es-419
-                                        bodyWrap
-                                        chevron
-                                        onClick={() => navigate(option)}
-                                        data-testid={`home-drawer-${content}-${option.key}`}
-                                    />
-                                ))}
-                            </ListGroup>
-                        )}
-                    </div>
-                )}
-            </DrawerContent>
-        </Drawer>
+        <>
+            <Drawer
+                open={drawer !== null && !suppressAdd}
+                onOpenChange={(isOpen) => !isOpen && setDrawer(null)}
+                hideBottomNav
+            >
+                <DrawerContent className="pb-2">
+                    {content && (
+                        <div className="flex flex-col gap-4">
+                            <DrawerTitle className="text-center text-heading-s text-foreground-primary">
+                                {tNav(content)}
+                            </DrawerTitle>
+                            {content === 'add' ? (
+                                // an Add row returns to its origin, else Home; the bank hub keeps only a real origin.
+                                // The method of the last completed deposit leads, with a "Last used" pill.
+                                <AddMoneyMethodList
+                                    returnTo={origin ?? '/home'}
+                                    bankReturnTo={origin}
+                                    lastUsed={{ method: readLastDepositMethod(), label: t('lastUsed') }}
+                                    testIdPrefix="home-drawer-add"
+                                    onLeave={closeHomeDrawer}
+                                    onAcceptTerms={({ currency, actionKey }) => {
+                                        const corridor = currency ? corridorOf(currency) : undefined
+                                        setTosTarget({
+                                            country: corridor
+                                                ? DEPOSIT_RAILS[corridor].flagIso2.toUpperCase()
+                                                : undefined,
+                                            actionKey,
+                                        })
+                                    }}
+                                />
+                            ) : (
+                                <ListGroup>
+                                    {options.map((option) => (
+                                        <ListItem
+                                            key={option.key}
+                                            leading={option.leading}
+                                            title={option.title}
+                                            body={'body' in option ? option.body : undefined}
+                                            // the descriptions are a sentence, and a one-line
+                                            // cut ate half of it in pt-BR and es-419
+                                            bodyWrap
+                                            chevron
+                                            onClick={() => navigate(option)}
+                                            data-testid={`home-drawer-${content}-${option.key}`}
+                                        />
+                                    ))}
+                                </ListGroup>
+                            )}
+                        </div>
+                    )}
+                </DrawerContent>
+            </Drawer>
+            {tosTarget !== null && (
+                <BridgeTosStep
+                    visible
+                    country={tosTarget.country}
+                    actionKey={tosTarget.actionKey}
+                    onComplete={() => setTosTarget(null)}
+                    onSkip={() => setTosTarget(null)}
+                />
+            )}
+        </>
     )
 }

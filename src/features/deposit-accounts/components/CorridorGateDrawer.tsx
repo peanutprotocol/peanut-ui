@@ -9,6 +9,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import { useTranslations } from 'next-intl'
 import { reasonCodeKey, refusalTitleKey } from '@/constants/capability-reason-labels.consts'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
+import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
 import type { DepositGateView } from '../depositGate'
 import type { DepositRail } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
@@ -93,6 +94,17 @@ const ICONS = {
 /** Reasons with nothing to press: the button closes the drawer, and the drawer updates by itself. */
 const WAITS: ReadonlySet<string> = new Set(['none', 'pending-review', 'address-in-review', 'id-in-review'])
 
+/** Gates where no bank action clears the block now: lead with a working add-money route instead of a dead end. */
+const WORKING_ROUTE_ACTIONS: ReadonlySet<string> = new Set([
+    'none',
+    'pending-review',
+    'address-in-review',
+    'id-in-review',
+    'finish-review-support',
+    'support',
+    'residence-restricted',
+])
+
 /**
  * A corridor the user cannot open yet, and the one thing that changes it.
  *
@@ -126,6 +138,7 @@ export function CorridorGateDrawer({
     onDismiss = onClose,
     onAct,
     onTopUp,
+    workingRoute,
 }: {
     open: boolean
     rail: DepositRail
@@ -147,6 +160,8 @@ export function CorridorGateDrawer({
      * Absent where the corridor has no country live for it.
      */
     onTopUp?: () => void
+    /** One add-money route that works for this user now, shown on in-review and refused gates. */
+    workingRoute?: { kind: WorkingRouteKind; onOpen: () => void }
 }) {
     const { t } = useDepositAccountCopy()
     const tCommon = useTranslations('common')
@@ -169,6 +184,7 @@ export function CorridorGateDrawer({
      * keeps its own button first — those DO clear the block.
      */
     const topUpLeads = !!onTopUp && notice.action === 'account-limit'
+    const workingRouteLeads = !onTopUp && !!workingRoute && WORKING_ROUTE_ACTIONS.has(notice.action)
     const bodyKey = notice.action === 'residence-restricted' ? undefined : BODIES[notice.action]
     const reasonKey = reasonCodeKey(notice.reasonCode)
     const body = idInReview
@@ -281,6 +297,24 @@ export function CorridorGateDrawer({
                             {topUpButton}
                             <LinkButton
                                 onClick={onAct}
+                                disabled={isActing}
+                                data-testid={`corridor-gate-${notice.action}`}
+                            >
+                                {label}
+                            </LinkButton>
+                        </div>
+                    ) : workingRouteLeads ? (
+                        <div className="mt-6 flex w-full flex-col items-center gap-6">
+                            <Button
+                                variant="primary"
+                                className="w-full"
+                                onClick={workingRoute.onOpen}
+                                data-testid="corridor-gate-working-route"
+                            >
+                                {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
+                            </Button>
+                            <LinkButton
+                                onClick={closesOnly ? onClose : onAct}
                                 disabled={isActing}
                                 data-testid={`corridor-gate-${notice.action}`}
                             >

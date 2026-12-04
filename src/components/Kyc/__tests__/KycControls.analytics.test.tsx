@@ -179,13 +179,14 @@ jest.mock('@/utils/bridge-tasks.utils', () => ({
     selectBridgeSelfie: () => undefined,
     offersBridgeSelfie: () => false,
 }))
-jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({
+jest.mock('@/context/authContext', () => {
+    const auth = () => ({
         user: { user: { userId: 'private-user', email: 'saved-private@example.com' } },
         fetchUser: jest.fn(),
         logoutUser: jest.fn(),
-    }),
-}))
+    })
+    return { useAuth: auth, useOptionalAuth: auth }
+})
 const mockTosLink = { data: { tosLink: 'https://private-provider.example/secret-token' } }
 const mockGetTosLink = jest.fn()
 jest.mock('@/app/actions/users', () => ({

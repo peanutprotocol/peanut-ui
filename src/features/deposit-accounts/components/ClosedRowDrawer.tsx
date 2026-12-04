@@ -23,6 +23,7 @@ import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import { buildContactSupportMessage } from '@/utils/contact-support.utils'
 import { identityRejection, rejectionSupportMessage } from '@/utils/identity-rejection.utils'
+import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
 import { CorridorFlag } from './CorridorFlag'
 
 /** the residence-gated corridors' own copy, keyed by corridor */
@@ -47,6 +48,7 @@ export function ClosedRowDrawer({
     onRetry,
     heldAccounts = [],
     onOpenAccount,
+    workingRoute,
 }: {
     /** the tapped row and why it is closed; null keeps the drawer shut */
     closed: ClosedRow | null
@@ -60,6 +62,8 @@ export function ClosedRowDrawer({
     heldAccounts?: DepositCorridor[]
     /** opens a held account's details */
     onOpenAccount?: (corridor: DepositCorridor) => void
+    /** One add-money route that works for this user right now (local rail or crypto). */
+    workingRoute?: { kind: WorkingRouteKind; onOpen: () => void }
 }) {
     const { t } = useDepositAccountCopy()
     const tCommon = useTranslations('common')
@@ -89,7 +93,12 @@ export function ClosedRowDrawer({
         accounts?: DepositCorridor[]
         /** a tertiary link under the primary */
         link?: { label: string; act: () => void }
+        /** optional second tertiary link when both residence update and support stay available */
+        extraLink?: { label: string; act: () => void }
     } {
+        const routeCta = workingRoute
+            ? { label: tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind }), act: workingRoute.onOpen }
+            : undefined
         switch (row.kind) {
             case 'residence': {
                 const base = RESIDENCE_COPY[row.corridor]
@@ -101,23 +110,26 @@ export function ClosedRowDrawer({
                     link: onPayQr ? { label: t('details.qrPayCta'), act: onPayQr } : undefined,
                 }
             }
-            case 'not-offered':
+            case 'not-offered': {
+                const support = {
+                    label: tCommon('contactSupport'),
+                    // English on purpose: it is for the support agent, not the user
+                    act: () => openSupportWithMessage(`Account not offered: ${row.corridor}`),
+                }
                 return {
                     title: t('list.badgeNotOffered'),
                     body: t('list.notOfferedBody', { currency: DEPOSIT_RAILS[row.corridor].currency }),
-                    cta: {
-                        label: tCommon('contactSupport'),
-                        // English on purpose: it is for the support agent, not the user
-                        act: () => openSupportWithMessage(`Account not offered: ${row.corridor}`),
-                    },
+                    cta: routeCta ?? support,
+                    link: routeCta ? support : undefined,
                 }
+            }
             // names card issuing only where the residence closes the card too:
             // a banking-only residence keeps its card (the Accounts note, ui#3506)
             case 'restricted-country':
                 return {
                     title: t('list.badgeNotOffered'),
                     body: tAccounts(restrictions.card ? 'bankNotAvailableNote' : 'bankOnlyNotAvailableNote'),
-                    cta: { label: tCommon('gotIt') },
+                    cta: routeCta ?? { label: tCommon('gotIt') },
                 }
             // the provider's own refusal, worded as the currency refusal screen words it (TASK-24969)
             case 'refused': {
@@ -130,7 +142,7 @@ export function ClosedRowDrawer({
                             : key
                               ? tIdentity(key)
                               : tKyc(kycFeatureRefusalCopy(row.reason), { feature: tKyc('documents.bank') }),
-                    cta: { label: tCommon('gotIt') },
+                    cta: routeCta ?? { label: tCommon('gotIt') },
                 }
             }
             // the route's own reason (an outage, the rollout, a pause), as the Pix pages word it; a refusal
@@ -138,19 +150,21 @@ export function ClosedRowDrawer({
             case 'pix-route': {
                 const reason = findPixRoute(capabilities.routes, 'deposit')?.reason
                 const kind = pixRefusalCopy(reason)
+                const support =
+                    kind === 'rejected' || kind === 'setup-failed'
+                        ? {
+                              label: tCommon('contactSupport'),
+                              act: () =>
+                                  openSupportWithMessage(
+                                      buildContactSupportMessage({ reason, userId: user?.user?.userId })
+                                  ),
+                          }
+                        : undefined
                 return {
                     title: t('list.badgeNotOffered'),
                     body: pixRefusalLine(reason),
-                    cta:
-                        kind === 'rejected' || kind === 'setup-failed'
-                            ? {
-                                  label: tCommon('contactSupport'),
-                                  act: () =>
-                                      openSupportWithMessage(
-                                          buildContactSupportMessage({ reason, userId: user?.user?.userId })
-                                      ),
-                              }
-                            : { label: tCommon('gotIt') },
+                    cta: routeCta ?? support ?? { label: tCommon('gotIt') },
+                    link: routeCta ? support : undefined,
                 }
             }
             case 'card-restricted':
@@ -180,24 +194,28 @@ export function ClosedRowDrawer({
             }
             // the API cannot tell a region refusal from "not opened yet", so the
             // drawer names both: support can check, and a move is one tap away
-            case 'not-offered-here':
+            case 'not-offered-here': {
+                const support = {
+                    label: tCommon('contactSupport'),
+                    // English on purpose: it is for the support agent, not the user
+                    act: () => openSupportWithMessage(`Account not offered: ${row.corridor}`),
+                }
+                const residenceLink = { label: t('details.residenceCta'), act: onChangeResidence }
                 return {
                     title: t('gate.blockedTitle', { currency: DEPOSIT_RAILS[row.corridor].currency }),
                     body: t('list.notOfferedHereBody'),
-                    cta: {
-                        label: tCommon('contactSupport'),
-                        // English on purpose: it is for the support agent, not the user
-                        act: () => openSupportWithMessage(`Account not offered: ${row.corridor}`),
-                    },
-                    link: { label: t('details.residenceCta'), act: onChangeResidence },
+                    cta: routeCta ?? support,
+                    link: residenceLink,
+                    extraLink: routeCta ? support : undefined,
                 }
+            }
             // a residence rule, not something support can change: the one fix is
             // a move, and the residence row is where that is said
             case 'residence-restricted':
                 return {
                     title: t('gate.blockedTitle', { currency: DEPOSIT_RAILS[row.corridor].currency }),
                     body: t('list.residenceRestrictedBody', { currency: DEPOSIT_RAILS[row.corridor].currency }),
-                    cta: { label: tCommon('gotIt') },
+                    cta: routeCta ?? { label: tCommon('gotIt') },
                     link: { label: t('details.residenceCta'), act: onChangeResidence },
                 }
             // nothing about the user: the corridor is not open to them yet
@@ -205,33 +223,36 @@ export function ClosedRowDrawer({
                 return {
                     title: t('list.notOpenTitle'),
                     body: t('list.notOpenBody', { currency: DEPOSIT_RAILS[row.corridor].currency }),
-                    cta: { label: tCommon('gotIt') },
+                    cta: routeCta ?? { label: tCommon('gotIt') },
                 }
             case 'paused': {
                 const currency = DEPOSIT_RAILS[row.corridor].currency
                 // our payment partner's request holds only this user's deposits; support takes the answer
-                if (row.pauseReason === 'information-request')
+                if (row.pauseReason === 'information-request') {
+                    const support = {
+                        label: tCommon('contactSupport'),
+                        // English on purpose: it is for the support agent, not the user
+                        act: () =>
+                            openSupportWithMessage(`Deposits paused, information request to answer: ${row.corridor}`),
+                    }
                     return {
                         title: t('list.railPausedTitle', { currency }),
                         body: t('list.informationRequestPausedBody'),
-                        cta: {
-                            label: tCommon('contactSupport'),
-                            // English on purpose: it is for the support agent, not the user
-                            act: () =>
-                                openSupportWithMessage(
-                                    `Deposits paused, information request to answer: ${row.corridor}`
-                                ),
-                        },
+                        cta: routeCta ?? support,
+                        link: routeCta ? support : undefined,
                     }
+                }
+                const support = {
+                    label: tCommon('contactSupport'),
+                    // English on purpose: it is for the support agent, not the user
+                    act: () => openSupportWithMessage(`Accounts paused: ${row.corridor}`),
+                }
                 return {
                     title: t('list.railPausedTitle', { currency }),
                     body: t('list.railPausedBody', { currency }),
                     // held accounts are paused too, so a holder may well have questions
-                    cta: {
-                        label: tCommon('contactSupport'),
-                        // English on purpose: it is for the support agent, not the user
-                        act: () => openSupportWithMessage(`Accounts paused: ${row.corridor}`),
-                    },
+                    cta: routeCta ?? support,
+                    link: routeCta ? support : undefined,
                 }
             }
             case 'residence-missing':
@@ -335,6 +356,16 @@ export function ClosedRowDrawer({
                                     }}
                                 >
                                     {content.link.label}
+                                </LinkButton>
+                            )}
+                            {content.extraLink && (
+                                <LinkButton
+                                    onClick={() => {
+                                        onClose()
+                                        setTimeout(content.extraLink!.act, DRAWER_CLOSE_MS)
+                                    }}
+                                >
+                                    {content.extraLink.label}
                                 </LinkButton>
                             )}
                         </div>

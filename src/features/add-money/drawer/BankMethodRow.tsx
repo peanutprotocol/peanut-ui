@@ -21,10 +21,16 @@ export function BankMethodRow({
     position?: CardPosition
 }) {
     const tAdd = useTranslations('addMoney')
+    const body =
+        bank.word === 'under_review'
+            ? tAdd('methods.underReviewDetails')
+            : bank.word === 'not_approved'
+              ? tAdd('methods.notApprovedDetails')
+              : tAdd('methods.bankTransferDescription')
     return (
         <ListItem
             title={tAdd('methods.bankTransfer')}
-            body={tAdd('methods.bankTransferDescription')}
+            body={body}
             bodyWrap
             // the bank concept keeps its blue in every state (design.md icon bubble colour: a call site never
             // overrides a concept's colour); the disabled fill, title colour and badge say the state

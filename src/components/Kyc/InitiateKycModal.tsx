@@ -33,6 +33,7 @@ import { usePaperworkVerificationRedirect } from '@/features/paperwork-verificat
 import { IdentityCheckIntroScreen } from '@/features/paperwork-verification/components/IdentityCheckIntroScreen'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 import type { VerifySource } from '@/features/paperwork-verification/verifySource'
+import { useWorkingAddMoneyRoute } from '@/features/add-money/useWorkingAddMoneyRoute'
 
 type InitiateKycVariant =
     | 'default'
@@ -135,6 +136,7 @@ export const InitiateKycModal = ({
     // the hosted check keeps the words of the Home task that also offers it
     const tHome = useTranslations('home')
     const tVerification = useTranslations('verification')
+    const tRoot = useTranslations()
     // Enforced HERE rather than at each call site on purpose. Six gates open this
     // modal (add-money, withdraw, the two bank pages, and both Manteca flow
     // managers), and each one computes its variant from a rail gate that cannot
@@ -184,6 +186,15 @@ export const InitiateKycModal = ({
     const isCrossRegion = resolvedVariant === 'cross_region'
     const isCountryPayments = resolvedVariant === 'country_payments'
     const router = useRouter()
+    const workingRoute = useWorkingAddMoneyRoute()
+    const isWithdrawRoute =
+        source.startsWith('withdraw') ||
+        (typeof window !== 'undefined' && window.location.pathname.startsWith('/withdraw'))
+    const showWorkingRoute = !isWithdrawRoute && !error && (slow || isSupplementInReview || isBlocked)
+    const openWorkingRoute = () => {
+        if (presentation === 'modal') onClose()
+        router.push(workingRoute.href)
+    }
     // Bridge takes a selfie on its own page or a proof of address: the step reads as one more step, and its
     // Continue opens the two ways. A proof of address with no selfie choice keeps the upload below.
     const isSelfieChoice = isProviderRejection && !error && offersBridgeSelfie(nextAction, nextActions)
@@ -253,6 +264,13 @@ export const InitiateKycModal = ({
         if (isBankUnavailable) {
             return { text: regionRestrictedCta.label, onClick: regionRestrictedCta.onClick, control: 'send' }
         }
+        if (showWorkingRoute) {
+            return {
+                text: tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind }),
+                onClick: openWorkingRoute,
+                control: 'other_ways',
+            }
+        }
         if (slow) return { text: tCommon('contactSupport'), onClick: onContactSupport ?? onClose, control: 'support' }
         if (isSupplementInReview) return { text: tCommon('gotIt'), onClick: onClose, control: 'got_it' }
         if (error || isBlocked) {
@@ -301,6 +319,14 @@ export const InitiateKycModal = ({
     }
 
     const cta = getCta()
+    const tertiaryAction: { label: string; onClick: () => void; control: string } | undefined = showWorkingRoute
+        ? isSupplementInReview
+            ? { label: tCommon('gotIt'), onClick: onClose, control: 'got_it' }
+            : { label: tCommon('contactSupport'), onClick: onContactSupport ?? onClose, control: 'support' }
+        : slow && !error
+          ? // Never leave "Contact support" as the only action while a review is open, even on withdraw routes.
+            { label: tCommon('gotIt'), onClick: onClose, control: 'got_it' }
+          : undefined
     const onCta = () => {
         control.track(cta.control, 'tap')
         cta.onClick()
@@ -442,7 +468,8 @@ export const InitiateKycModal = ({
                             onCta={cta.onClick}
                             ctaLoading={isLoading}
                             ctaTestId={cta.testId}
-                            onContactSupport={slow ? undefined : onContactSupport}
+                            onContactSupport={slow || tertiaryAction ? undefined : onContactSupport}
+                            secondaryAction={tertiaryAction}
                         />
                     </PageStack.Center>
                     {selfieChoice}
@@ -472,6 +499,18 @@ export const InitiateKycModal = ({
                 >
                     {cta.text}
                 </Button>
+                {tertiaryAction && (
+                    <div className="flex justify-center">
+                        <LinkButton
+                            onClick={() => {
+                                control.track(tertiaryAction.control, 'tap')
+                                tertiaryAction.onClick()
+                            }}
+                        >
+                            {tertiaryAction.label}
+                        </LinkButton>
+                    </div>
+                )}
                 {footer}
             </div>
         )
@@ -519,6 +558,18 @@ export const InitiateKycModal = ({
                         >
                             {cta.text}
                         </Button>
+                        {tertiaryAction && (
+                            <div className="mt-2 flex justify-center">
+                                <LinkButton
+                                    onClick={() => {
+                                        control.track(tertiaryAction.control, 'tap')
+                                        tertiaryAction.onClick()
+                                    }}
+                                >
+                                    {tertiaryAction.label}
+                                </LinkButton>
+                            </div>
+                        )}
                         {footer}
                     </div>
                 </div>

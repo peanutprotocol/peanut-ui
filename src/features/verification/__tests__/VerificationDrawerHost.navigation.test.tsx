@@ -127,6 +127,8 @@ describe('the Accounts drawer', () => {
             arsPay: null,
             pixSend: null,
             otherWays: false,
+            underReview: false,
+            hasWorkingBank: true,
             lateWait: false,
         }
         renderWithIntl(<VerificationDrawerHost />)
@@ -144,5 +146,28 @@ describe('the Accounts drawer', () => {
         mockDeposit = { isLoading: true, accounts: {}, gates: {} }
         renderWithIntl(<VerificationDrawerHost />)
         expect(screen.getByTestId('verification-drawer-loading')).toBeInTheDocument()
+    })
+
+    it('routes from an in-review Accounts drawer straight to a working add-money route (crypto)', async () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'under_review',
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'under_review' }],
+            holders: { user: ['USD'], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: true,
+            underReview: true,
+            hasWorkingBank: false,
+            lateWait: false,
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        fireEvent.click(screen.getByTestId('verification-working-route-cta'))
+        expect(mockClose).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
+
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
     })
 })

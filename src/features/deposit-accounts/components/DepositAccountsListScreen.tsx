@@ -12,7 +12,9 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { trackAddMoney } from '@/features/add-money/analytics'
 import { corridorTopUpHref } from '@/features/add-money/countryRoutes'
 import { useArsLeadsAddMoney } from '@/features/add-money/useAddMoneyReadiness'
+import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
 import { useBankRows } from '@/hooks/useBankRows'
+import { useCapabilities } from '@/hooks/useCapabilities'
 import type { GateState } from '@/utils/capability-gate'
 import { rewriteMethodPath } from '@/utils/native-routes'
 import { withReturnTo } from '@/utils/return-to.utils'
@@ -21,7 +23,7 @@ import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { parseAsStringEnum, useQueryStates } from 'nuqs'
 import { useEffect, useRef, useState } from 'react'
-import type { ClosedRow } from '../hubRows'
+import { closedRowCurrency, type ClosedRow } from '../hubRows'
 import { residenceAllows } from '../residenceGate'
 import type { ClaimableCorridor, DepositAccountView, DepositCorridor, UnavailableCorridor } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
@@ -97,6 +99,7 @@ export function DepositAccountsListScreen({
     const tSearch = useTranslations('withdraw.currencyList')
     const router = useRouter()
     const { rows: bankRows } = useBankRows()
+    const { capabilities } = useCapabilities()
     const residenceIso2s = useResidenceIso2s()
     // ARS already leads the Add list for this user, so Add money's other ways do not offer the peso
     // top-up again (the owner, 25 Nov). Argentina stays among all countries, where a search finds it.
@@ -223,6 +226,15 @@ export function DepositAccountsListScreen({
         </Accordion>
     )
 
+    const pausedRoute = pausedCountry
+        ? workingAddMoneyRoute({
+              report: capabilities.features,
+              routes: capabilities.routes,
+              residenceIso2s,
+              excludeCurrency: closedRowCurrency(pausedCountry),
+          })
+        : undefined
+
     return (
         <PageStack gap={bankAccount ? '6' : '8'} className={bankAccount ? 'pb-10' : undefined}>
             <NavHeader
@@ -272,12 +284,16 @@ export function DepositAccountsListScreen({
                     extraRows={cryptoRow ? [cryptoRow] : []}
                     footer={bankAccount ? undefined : countries}
                     topUpAtLimit={bankAccount ? undefined : topUpAtLimit}
+                    onOpenWorkingRoute={(href) => router.push(href)}
                 />
             </div>
             <ClosedRowDrawer
                 closed={pausedCountry}
                 onClose={() => setPausedCountry(null)}
                 onChangeResidence={openResidenceSettings}
+                workingRoute={
+                    pausedRoute ? { kind: pausedRoute.kind, onOpen: () => router.push(pausedRoute.href) } : undefined
+                }
             />
             {!bankAccount && showArgentinaRestriction && argentinaUnavailable && (
                 <ClosedRowDrawer

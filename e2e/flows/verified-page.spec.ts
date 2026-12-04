@@ -27,9 +27,11 @@ test('right after approval the rows have no word yet; crypto works at once', asy
     await expect(page.getByTestId('name-chip')).not.toHaveAttribute('data-verified')
 })
 
-test('a step to take reads Action needed and opens that step; no row names a provider', async ({ page }) => {
+test('a step to take reads Action needed with its action summary and opens that step; no row names a provider', async ({
+    page,
+}) => {
     await open(page, 'verified-not-ready')
-    await expect(row(page, 'bank')).toHaveText('Bank transferFrom your bank accountAction needed')
+    await expect(row(page, 'bank')).toHaveText('Bank transferReview provider termsAction needed')
     for (const method of ['ars', 'bank']) await expect(row(page, method)).not.toContainText(/Bridge|Manteca|Avenia/)
     await expect(page.getByTestId('name-chip')).not.toHaveAttribute('data-verified')
 
@@ -293,7 +295,7 @@ test('accepting Bridge terms on /verified stays visibly confirming, prevents dou
     await page.goto('/verified', { waitUntil: 'domcontentloaded' })
     await dismissModals(page)
     await expect(page.getByRole('heading', { name: 'ID verified' })).toBeVisible({ timeout: 30_000 })
-    await expect(row(page, 'bank')).toHaveText('Bank transferFrom your bank accountAction needed')
+    await expect(row(page, 'bank')).toHaveText('Bank transferReview provider termsAction needed')
 
     // 1. Tap Bank transfer -> Accept terms modal opens -> Continue opens Bridge iframe
     await row(page, 'bank').click()

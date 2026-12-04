@@ -13,6 +13,8 @@ export type BankMethodState = {
     unknown: boolean
     /** the user cannot use bank now: the row is disabled and opens nothing */
     blocked: boolean
+    /** resolved status word once known; null when bank is ready */
+    word?: StatusWord | null
     badge: ReactNode
 }
 
@@ -30,8 +32,9 @@ export function useBankMethodState(plan: DrawerBankPlan): BankMethodState {
     const offered = !(plan.kind === 'not-offered' && region.refused)
     const unknown = plan.kind === 'loading' || (plan.kind === 'not-offered' && !region.known)
     const blocked = unknown || !offered || plan.kind === 'under-review' || plan.kind === 'setting-up'
-    const badge = unknown ? undefined : <StatusPill word={offered ? bankPlanWord(plan) : 'not_available'} />
-    return { offered, unknown, blocked, badge }
+    const word = unknown ? undefined : offered ? bankPlanWord(plan) : 'not_available'
+    const badge = unknown ? undefined : <StatusPill word={word ?? null} />
+    return { offered, unknown, blocked, word, badge }
 }
 
 /**

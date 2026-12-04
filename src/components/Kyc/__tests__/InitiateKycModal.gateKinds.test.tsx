@@ -99,7 +99,7 @@ describe('page processing actions match their purpose', () => {
         const gotIt = screen.getByRole('button', { name: /got it/i })
         expect(gotIt.querySelector('svg')).toBeNull()
     })
-    it('slow processing has one support control without an upload icon', () => {
+    it('slow processing has a working route alongside one support control without an upload icon', () => {
         const onContactSupport = jest.fn()
         renderModal({
             variant: 'provider_rejection',
@@ -107,6 +107,7 @@ describe('page processing actions match their purpose', () => {
             pendingSince: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
             onContactSupport,
         })
+        expect(screen.getByRole('button', { name: 'Add money with crypto' })).toBeInTheDocument()
         const support = screen.getAllByRole('button', { name: /contact support/i })
         expect(support).toHaveLength(1)
         expect(support[0].querySelector('svg')).toBeNull()

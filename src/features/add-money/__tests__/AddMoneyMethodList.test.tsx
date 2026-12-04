@@ -13,7 +13,11 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), use
 jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
 // Kushagra's titles and subtitles, the same in every state
 const BANK = 'Bank transferFrom your bank account'
+const BANK_UNDER_REVIEW = 'Bank transferUnder review by our provider — usually a few minutes, or longer'
+const BANK_NOT_APPROVED = 'Bank transferOur provider did not approve this'
 const ARS = 'ARSMercado Pago or your bank'
+const ARS_UNDER_REVIEW = 'ARSUnder review by our provider — usually a few minutes, or longer'
+const ARS_NOT_APPROVED = 'ARSOur provider did not approve this'
 const AVAILABLE: LocalRowState = { word: 'available', beforeIdCheck: false }
 let mockPickerMethods: AddMoneyPickerMethod[]
 let mockRows: AddMoneyRowStates
@@ -78,15 +82,54 @@ describe('the bank row', () => {
     })
 
     it.each([
-        ['getting_ready', 'Getting ready'],
-        ['under_review', 'Under review'],
-        ['action_needed', 'Action needed'],
-        ['not_approved', 'Not approved'],
-    ] as const)('shows %s as a pill under the same subtitle, and opens the Accounts drawer', async (word, pill) => {
-        const bank = withBank({ kind: 'status', word })
-        expect(bank.textContent).toBe(`${BANK}${pill}`)
-        fireEvent.click(bank)
-        await waitFor(() => expect(lastDrawer()).toEqual(['accounts', null]))
+        ['getting_ready', BANK, 'Getting ready'],
+        ['under_review', BANK_UNDER_REVIEW, 'Under review'],
+        ['action_needed', 'Bank transferOne more step needed', 'Action needed'],
+        ['not_approved', BANK_NOT_APPROVED, 'Not approved'],
+    ] as const)(
+        'shows %s as a pill with its state copy, and opens the Accounts drawer',
+        async (word, expectedBody, pill) => {
+            const bank = withBank({ kind: 'status', word })
+            expect(bank.textContent).toBe(`${expectedBody}${pill}`)
+            fireEvent.click(bank)
+            await waitFor(() => expect(lastDrawer()).toEqual(['accounts', null]))
+            expect(mockPush).not.toHaveBeenCalled()
+        }
+    )
+
+    it('sorts under_review and not_approved bank rows after working rows and hides the navigation chevron', () => {
+        for (const word of ['under_review', 'not_approved'] as const) {
+            mockPickerMethods = ['bank', 'crypto']
+            mockRows = { ...mockRows, bank: { kind: 'status', word } }
+            const { unmount } = render()
+            const keys = screen.getAllByTestId(/^add-money-method-/).map((node) => node.dataset.testid)
+            expect(keys).toEqual(['add-money-method-crypto', 'add-money-method-bank'])
+            expect(row('bank').querySelector('svg[data-icon="chevron-right"], .lucide-chevron-right')).toBeNull()
+            unmount()
+        }
+    })
+
+    it('shows the specific one-line action summary on an action_needed bank row and routes accept-tos directly', () => {
+        const onAcceptTerms = jest.fn()
+        mockRows = {
+            ...mockRows,
+            bank: {
+                kind: 'status',
+                word: 'action_needed',
+                actionSummary: 'acceptTerms',
+                actionCurrency: 'EUR',
+                actionKey: 'accept-tos:sepa',
+            },
+        }
+        renderWithIntl(
+            <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+                <AddMoneyMethodList returnTo="/add-money" onAcceptTerms={onAcceptTerms} />
+            </NuqsTestingAdapter>
+        )
+        expect(row('bank').textContent).toBe('Bank transferReview provider termsAction needed')
+        fireEvent.click(row('bank'))
+        expect(onAcceptTerms).toHaveBeenCalledWith({ currency: 'EUR', actionKey: 'accept-tos:sepa' })
+        expect(urlUpdates).toEqual([])
         expect(mockPush).not.toHaveBeenCalled()
     })
 
@@ -127,16 +170,19 @@ describe('a local transfer row', () => {
     })
 
     it.each([
-        ['getting_ready', 'Getting ready'],
-        ['under_review', 'Under review'],
-        ['action_needed', 'Action needed'],
-        ['not_approved', 'Not approved'],
-    ] as const)('shows %s as a pill and opens its account drawer', async (word, pill) => {
-        const ars = withArs({ word, beforeIdCheck: false })
-        expect(ars.textContent).toBe(`${ARS}${pill}`)
-        fireEvent.click(ars)
-        await waitFor(() => expect(lastDrawer()).toEqual(['account', 'ARS']))
-    })
+        ['getting_ready', ARS, 'Getting ready'],
+        ['under_review', ARS_UNDER_REVIEW, 'Under review'],
+        ['action_needed', 'ARSOne more step needed', 'Action needed'],
+        ['not_approved', ARS_NOT_APPROVED, 'Not approved'],
+    ] as const)(
+        'shows %s as a pill with its state copy and opens its account drawer',
+        async (word, expectedBody, pill) => {
+            const ars = withArs({ word, beforeIdCheck: false })
+            expect(ars.textContent).toBe(`${expectedBody}${pill}`)
+            fireEvent.click(ars)
+            await waitFor(() => expect(lastDrawer()).toEqual(['account', 'ARS']))
+        }
+    )
 
     it('opens after the ID check before it', async () => {
         const ars = withArs({ word: 'not_set_up', beforeIdCheck: true })
@@ -147,9 +193,9 @@ describe('a local transfer row', () => {
 
     it('reads the Pix row the same way, by its BRL state', async () => {
         mockPickerMethods = ['pix', 'bank', 'crypto']
-        mockRows = { ...mockRows, pix: { word: 'action_needed', beforeIdCheck: false } }
+        mockRows = { ...mockRows, pix: { word: 'action_needed', beforeIdCheck: false, actionSummary: 'addTaxId' } }
         render()
-        expect(row('pix').textContent).toBe('PixScan or copy codeAction needed')
+        expect(row('pix').textContent).toBe('PixAdd tax IDAction needed')
         fireEvent.click(row('pix'))
         await waitFor(() => expect(lastDrawer()).toEqual(['account', 'BRL']))
     })
