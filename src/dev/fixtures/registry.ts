@@ -29,7 +29,9 @@ import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_HUB_FIXTURES, VERIFICATION_S
 import { ADD_MONEY_VERIFICATION_FIXTURES } from './add-money-verification'
 import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 import { HOME_VERIFICATION_FIXTURES } from './home-verification'
+import { INFORMATION_REQUEST_FIXTURES } from './information-requests'
 import { PARTNERS_FIXTURES } from './partners'
+import { ADDITIONAL_VERIFICATION_ROUTE, BRIDGE_HOSTED_SELFIE_PURPOSE } from '@/constants/kyc.consts'
 import { DEMO_ADDRESS, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
 import {
     EMPTY_PIX_WITHDRAW_DRAFT,
@@ -437,6 +439,8 @@ const MANTECA_PIX_DEPOSIT_ID = 'fixture-pix-manteca-deposit'
 
 const AVENIA_OWN_KEY = '11144477735'
 const AVENIA_OTHER_KEY = '+5511987654321'
+/** A made-up Pix end-to-end id in the Central Bank's shape: E, the payer bank's ISPB, the minute, 11 characters. */
+const AVENIA_E2E_ID = 'E18236120202611061000Fx0Peanut01'
 const AVENIA_WITHDRAW_ROUTE = '/withdraw/pix'
 /** The Pix withdraw form, which lives in the account's session draft and never in the URL. */
 const pixWithdrawForm = (fields: Partial<PixWithdrawDraft>, flow: PixDraftFlow = 'withdraw') => ({
@@ -665,9 +669,84 @@ const aveniaSend = (status: string) => ({
         usdAmount: '18.87',
         pixRecovery: null,
         paymentMethod: 'PIX',
-        pixPayout: { pixKey: AVENIA_OTHER_KEY, holderName: 'Bruno Lima', bankName: 'Nubank', ownAccount: false },
+        pixPayout: {
+            pixKey: AVENIA_OTHER_KEY,
+            holderName: 'Bruno Lima',
+            bankName: 'Nubank',
+            ownAccount: false,
+            endToEndId: status === 'COMPLETED' ? AVENIA_E2E_ID : null,
+        },
     },
 })
+/**
+ * Pix payout receipts (TASK-25651): one key of each kind, as the owner reads it (raw) and as anyone
+ * else reads it (the API masks a CPF key and withholds the holder of an own-account payout).
+ * Made-up values only: peanut-ui is public.
+ */
+const PIX_RECEIPT_KEYS = {
+    cpf: { owner: '11144477735', public: '***.444.777-**' },
+    phone: { owner: AVENIA_OTHER_KEY, public: AVENIA_OTHER_KEY },
+    random: { owner: '123e4567-e89b-12d3-a456-426614174000', public: '123e4567-e89b-12d3-a456-426614174000' },
+} as const
+type PixReceiptViewer = 'owner' | 'public'
+/** Created, and settled three minutes later once paid: the receipt prints one of them. */
+const PIX_RECEIPT_DATES = (status: string) => ({
+    createdAt: '2026-11-06T10:00:00.000Z',
+    completedAt: status === 'COMPLETED' ? '2026-11-06T10:03:00.000Z' : undefined,
+})
+/** The sender block: raw to the owner, through Show full name (off for the demo user) to anyone else. */
+const pixReceiptSender = (viewer: PixReceiptViewer, showFullName = false) => ({
+    identifier: 'demo',
+    type: 'PEANUT_WALLET',
+    isUser: true,
+    username: 'demo',
+    userId: DEMO_USER.user.userId,
+    fullName: viewer === 'owner' || showFullName ? 'Demo User' : 'demo',
+})
+/** A completed Avenia send of R$100 to another person's key, as `viewer` reads it. */
+const pixReceiptSend = (key: keyof typeof PIX_RECEIPT_KEYS, viewer: PixReceiptViewer, status = 'COMPLETED') => {
+    const pixKey = PIX_RECEIPT_KEYS[key][viewer]
+    return {
+        ...aveniaSend(status),
+        ...PIX_RECEIPT_DATES(status),
+        senderAccount: pixReceiptSender(viewer),
+        recipientAccount: { identifier: pixKey, type: 'BANK_PIX', isUser: false },
+        extraData: {
+            ...aveniaSend(status).extraData,
+            publicReceipt: true,
+            pixPayout: {
+                pixKey,
+                holderName: 'Bruno Lima',
+                bankName: 'Nubank',
+                ownAccount: false,
+                endToEndId: status === 'COMPLETED' ? AVENIA_E2E_ID : null,
+            },
+        },
+    }
+}
+/** A completed withdrawal of R$503 to the user's own CPF key: the public copy carries no holder name. */
+const pixReceiptOwnWithdrawal = (viewer: PixReceiptViewer, showFullName = false) => {
+    const pixKey = PIX_RECEIPT_KEYS.cpf[viewer]
+    return {
+        ...aveniaWithdrawal('COMPLETED'),
+        ...PIX_RECEIPT_DATES('COMPLETED'),
+        senderAccount: pixReceiptSender(viewer, showFullName),
+        recipientAccount: { identifier: pixKey, type: 'BANK_PIX', isUser: false },
+        extraData: {
+            ...aveniaWithdrawal('COMPLETED').extraData,
+            publicReceipt: true,
+            pixPayout: {
+                pixKey,
+                holderName: viewer === 'owner' ? 'DEMO USER' : null,
+                bankName: 'Banco Inter',
+                ownAccount: true,
+                endToEndId: AVENIA_E2E_ID,
+            },
+        },
+    }
+}
+/** The public receipt page of an entry, signed in (`fails` left empty) or not. */
+const pixReceiptPage = (entryId: string) => `/receipt/${entryId}?kind=OFFRAMP`
 /** Another person's key as Avenia's lookup names it; a foreign holder's payouts are always third-party. */
 const AVENIA_OTHER_KEY_INFO = {
     provider: 'avenia',
@@ -939,7 +1018,21 @@ const aveniaQrEntry = (status: string) => ({
     senderAccount: { identifier: 'demo', type: 'PEANUT_WALLET', isUser: true, username: 'demo' },
     recipientAccount: { identifier: 'PADARIA PAO DOURADO LTDA', type: 'BANK_CBU', isUser: false },
     currency: { amount: '42.50', code: 'BRL' },
-    extraData: { kind: 'QR_PAY', provider: 'AVENIA', usdAmount: '8.062211', pixRecovery: null, paymentMethod: 'PIX' },
+    extraData: {
+        kind: 'QR_PAY',
+        provider: 'AVENIA',
+        usdAmount: '8.062211',
+        pixRecovery: null,
+        paymentMethod: 'PIX',
+        // a QR payment names the merchant and its bank, never a key
+        pixPayout: {
+            pixKey: null,
+            holderName: 'PADARIA PAO DOURADO LTDA',
+            bankName: 'Banco do Brasil',
+            ownAccount: null,
+            endToEndId: status === 'COMPLETED' ? AVENIA_E2E_ID : null,
+        },
+    },
 })
 
 const PIX_FAVORITE = {
@@ -1104,6 +1197,22 @@ const NOT_RECEIVED_EUR_DEPOSIT_ENTRY = {
     },
 }
 
+// An ARS deposit order still open, so More actions offers to cancel it (TASK-25550).
+const PENDING_ARS_DEPOSIT_ENTRY = {
+    ...EXPIRED_ARS_DEPOSIT_ENTRY,
+    uuid: 'fixture-pending-ars-deposit',
+    status: 'PENDING',
+    extraData: { kind: 'ONRAMP', provider: 'MANTECA', usdAmount: '10' },
+}
+
+const OPEN_CANCEL_DEPOSIT_CONFIRM = {
+    actions: [
+        { clickSelector: '[data-testid="more-actions-trigger"]' },
+        { clickSelector: '[data-testid="more-action-cancel"]' },
+    ],
+    expectSelector: '[data-testid="cancel-deposit-confirm"]',
+}
+
 // A PIX-key payment the payer looked up first (TASK-23198): the API sends the
 // owner as fullName beside the key, to the payer only.
 const PIX_KEY_PAYMENT_ENTRY = {
@@ -1148,6 +1257,30 @@ const CARD_SPEND_ENTRY = {
         cardAuthAmount: '4.50',
         cardSettledAmount: '4.50',
         settlementAdjusted: false,
+    },
+}
+
+// A card payment declined for low balance (TASK-25687): Rain sends
+// "account credit limit exceeded" with synthetic category "insufficient_balance".
+const CARD_DECLINE_LOW_BALANCE_ENTRY = {
+    ...CARD_SPEND_ENTRY,
+    uuid: 'fixture-card-decline-low-balance',
+    amount: '25',
+    status: 'FAILED',
+    recipientAccount: { identifier: 'Starlink', type: 'merchant', isUser: false },
+    currency: { amount: '25.00', code: 'USD' },
+    extraData: {
+        ...CARD_SPEND_ENTRY.extraData,
+        kind: 'CARD_SPEND_AUTH',
+        usdAmount: '25',
+        merchantName: 'Starlink',
+        merchantCategory: 'Telecom',
+        merchantCountry: 'US',
+        merchantMcc: '4814',
+        cardAuthAmount: '25.00',
+        cardSettledAmount: null,
+        declineReason: 'account credit limit exceeded',
+        declineCategory: 'insufficient_balance',
     },
 }
 
@@ -1886,6 +2019,31 @@ const mantecaArStepCapabilities = (code: 'manteca_action_incomplete' | 'manteca_
 }
 
 /**
+ * The expired ARS step with no account that works, as for the users Home's card reached (TASK-25673). The
+ * demo baseline's USD and BRL accounts would merge in as working, and Home drops the card then (spec 6.2).
+ */
+const MANTECA_AR_STEP_EXPIRED_NO_ACCOUNT = (() => {
+    const capabilities = mantecaArStepCapabilities('manteca_action_expired')
+    const local = capabilities.features.local
+    // the reason the card explains, as the API's report names it, so the capture reads as users saw it
+    const reason = { reason: 'manteca_action_expired', message: capabilities.rails[0].reason.userMessage }
+    return {
+        ...capabilities,
+        features: {
+            local: {
+                ...local,
+                ...reason,
+                accounts: {
+                    ARS: { ...local.accounts.ARS, ...reason },
+                    BRL: { state: 'ready', action: 'enroll', offered: false },
+                },
+            },
+            bank: { state: 'ready', action: 'enroll', accounts: { USD: { state: 'ready', action: 'enroll' } } },
+        },
+    }
+})()
+
+/**
  * TASK-25345: Manteca parked the ARS bank rail for a missing email (`REQUIRES_SUPPORT` / `NO_EMAIL`),
  * as the API reports it for a user with no email on file (capabilities/resolver.ts, feature-report.ts).
  */
@@ -1931,6 +2089,50 @@ const BRIDGE_CO_CAPABILITIES = {
         },
     ],
     nextActions: [],
+    restrictions: [],
+}
+
+/** Bridge asks a EUR account for a proof of address and also takes a selfie on its own page (TASK-25642). */
+const PROOF_OF_ADDRESS_UPLOAD = {
+    key: 'sumsub:proof_of_address',
+    kind: 'sumsub',
+    purpose: 'unlock-bridge',
+    levelKey: 'proof_of_address',
+} as const
+const PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES = {
+    rails: [
+        {
+            id: 'bridge.sepa_eu',
+            provider: 'bridge',
+            method: 'SEPA_EU',
+            channel: 'bank',
+            country: 'EU',
+            currency: 'EUR',
+            status: 'requires-info',
+            blockingActions: [PROOF_OF_ADDRESS_UPLOAD.key],
+            reason: { code: 'proof_of_address', userMessage: 'We need a proof of address to finish the check.' },
+            resolved: {
+                status: 'fixable',
+                blocking: {
+                    code: 'proof_of_address',
+                    userMessage: 'We need a proof of address to finish the check.',
+                    selfHealable: true,
+                    selfHealKind: 'document-resubmit',
+                },
+                nextAction: PROOF_OF_ADDRESS_UPLOAD,
+            },
+        },
+    ],
+    nextActions: [
+        PROOF_OF_ADDRESS_UPLOAD,
+        {
+            key: 'bridge-hosted',
+            kind: 'bridge-hosted',
+            purpose: BRIDGE_HOSTED_SELFIE_PURPOSE,
+            requirementKey: 'selfie_verification',
+            currency: 'EUR',
+        },
+    ],
     restrictions: [],
 }
 
@@ -3500,6 +3702,22 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'profile-accounts-residence-door': {
+        capture: {
+            expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
+        },
+        route: '/dev/surfaces?s=deposit-residence-door',
+        about: 'Closed Pix row drawer for a user with an approved residence: the door reads "Change residence" and leads to the support note.',
+        responses: {
+            'GET /users/me': {
+                residence: {
+                    declared: null,
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
+        },
+    },
     'setup-passkey': {
         route: '/dev/surfaces?s=06-c-passkey',
         about: 'Create a passkey after choosing kimchi, a Portuguese residence and a bank/card payment plan.',
@@ -3571,6 +3789,53 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    // TASK-25642: Bridge takes a selfie on its own page in place of the proof of address it asks for.
+    'home-proof-of-address-or-selfie': {
+        route: '/home',
+        balance: '120',
+        about: 'Home after onboarding: Bridge takes a selfie on its page or a proof of address for EUR; the card has one Continue, which opens Take a selfie and Upload proof of address.',
+        responses: {
+            'GET /users/me': {
+                capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES,
+                user: {
+                    activationMilestone: 'activated',
+                    isActivated: true,
+                    activatedAt: '2026-11-01T00:00:00Z',
+                    firstPaymentAt: '2026-11-01T00:00:00Z',
+                    activationCelebratedAt: '2026-11-01T00:00:00Z',
+                },
+            },
+        },
+    },
+    // TASK-25673: the card's Continue verification starts the Manteca step; it went to Bridge's resubmit (404).
+    'home-manteca-bank-step-expired': {
+        route: '/home',
+        geoCountry: 'AR',
+        about: 'Home after onboarding when the Argentine bank step expired: Continue verification restarts the short Manteca verification.',
+        responses: {
+            'GET /users/me': {
+                residence: ARS_TOP_UP_RESIDENT.residence,
+                capabilities: MANTECA_AR_STEP_EXPIRED_NO_ACCOUNT,
+                user: {
+                    activationMilestone: 'activated',
+                    isActivated: true,
+                    activatedAt: '2026-11-01T00:00:00Z',
+                    firstPaymentAt: '2026-11-01T00:00:00Z',
+                    activationCelebratedAt: '2026-11-01T00:00:00Z',
+                },
+            },
+        },
+    },
+    'add-money-bank-proof-of-address-or-selfie': {
+        route: '/add-money/germany/bank?step=verify',
+        about: 'Add money by EUR bank transfer when Bridge takes a selfie or a proof of address: one Continue, which opens Take a selfie and Upload proof of address.',
+        responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
+    },
+    'hosted-selfie-prep': {
+        route: ADDITIONAL_VERIFICATION_ROUTE,
+        about: 'The hosted check screen opened from "Take a selfie": the selfie on the partner page, in place of the proof of address.',
+        responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
+    },
     profile: { route: '/settings', about: 'Profile menu, verified user, card row present.' },
     'profile-edit': {
         views: [
@@ -3594,6 +3859,46 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/me': { identityVerification: { status: 'not_started' }, profileNameLocked: false },
             'POST /users/email-change': { success: true },
         },
+    },
+    'verification-residence-approved': {
+        route: `${VERIFICATION_HREF}?open=residence`,
+        about: 'The residence row opened for a user with an approved residence: the country, the support line and Contact support. No editor.',
+        responses: {
+            'GET /users/me': {
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+            },
+        },
+        capture: { expectSelector: '[data-testid="residence-support-note"]' },
+        views: [
+            {
+                id: 'residence-support-tooltip',
+                name: 'Residence approved: the document tooltip',
+                flow: 'Verification',
+                route: `${VERIFICATION_HREF}?open=residence`,
+                actions: [{ clickSelector: '[data-testid="residence-support-note"] button[aria-label]' }],
+                expectSelector: '[data-testid="residence-support-note"]',
+            },
+        ],
+    },
+    'verification-residence-declared': {
+        route: `${VERIFICATION_HREF}?open=residence`,
+        about: 'The residence row opened for a user who only declared a residence: the country editor and Save, as before.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { status: 'not_started' },
+                profileNameLocked: false,
+                residence: {
+                    verified: null,
+                    declared: { country: 'PT', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
+        },
+        capture: { expectSelector: OPEN_DIALOG },
     },
     'settings-language': { route: '/settings/language', about: 'Language picker, English selected.' },
     'settings-notifications': {
@@ -4148,6 +4453,79 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/history': { entries: [aveniaWithdrawal('PENDING')], hasMore: false },
             [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: aveniaWithdrawal('PENDING'),
         },
+    },
+    // TASK-25651: one key of each kind, in the owner's drawer and on the receipt page a stranger opens
+    ...Object.fromEntries(
+        (Object.keys(PIX_RECEIPT_KEYS) as Array<keyof typeof PIX_RECEIPT_KEYS>).flatMap((key) => [
+            [
+                `pix-receipt-send-${key}-key`,
+                {
+                    route: `/history?tx=${AVENIA_SEND_ID}`,
+                    about: `The owner's receipt of a Pix send to a ${key} key: R$ headline, From, To, the key (a CPF masked), Bank, Pix transaction ID, one date.`,
+                    responses: {
+                        'GET /users/history': { entries: [pixReceiptSend(key, 'owner')], hasMore: false },
+                        [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend(key, 'owner'),
+                    },
+                    completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
+                },
+            ],
+            [
+                `pix-receipt-public-${key}-key`,
+                {
+                    route: pixReceiptPage(AVENIA_SEND_ID),
+                    about: `The shared receipt page of a Pix send to a ${key} key, opened signed out: the viewer-safe key and the same rows.`,
+                    fails: ['GET /users/me'],
+                    responses: { [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend(key, 'public') },
+                    completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
+                },
+            ],
+        ])
+    ),
+    'pix-receipt-page-signed-in': {
+        route: pixReceiptPage(AVENIA_SEND_ID),
+        about: 'The receipt page of a Pix send, opened by its signed-in owner: the shared copy under the app header.',
+        responses: { [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend('phone', 'public') },
+        completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
+    },
+    'pix-receipt-send-pending': {
+        route: `/history?tx=${AVENIA_SEND_ID}`,
+        about: 'The receipt of a Pix send on its way: R$ headline, Created as its one date, no Pix transaction ID yet.',
+        responses: {
+            'GET /users/history': { entries: [pixReceiptSend('phone', 'owner', 'PENDING')], hasMore: false },
+            [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend('phone', 'owner', 'PENDING'),
+        },
+        completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
+    },
+    'pix-receipt-own-withdrawal-name-hidden': {
+        route: `/history?tx=${AVENIA_WITHDRAWAL_ID}`,
+        about: "The receipt of a Pix withdrawal to the user's own key with Show full name off: From and To read the username.",
+        responses: {
+            'GET /users/history': { entries: [pixReceiptOwnWithdrawal('owner')], hasMore: false },
+            [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('owner'),
+        },
+        completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],
+    },
+    'pix-receipt-public-own-withdrawal': {
+        route: pixReceiptPage(AVENIA_WITHDRAWAL_ID),
+        about: "The shared receipt page of a withdrawal to the user's own key: no legal name, From and To read the username.",
+        fails: ['GET /users/me'],
+        responses: { [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('public') },
+        completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],
+    },
+    'pix-receipt-public-qr-pay': {
+        route: `/receipt/${AVENIA_QR_PAYMENT_ID}?kind=QR_PAY`,
+        about: 'The shared receipt page of an Avenia QR payment, opened signed out: R$ headline, To the merchant, its bank.',
+        fails: ['GET /users/me'],
+        responses: {
+            [`GET /history/${AVENIA_QR_PAYMENT_ID}`]: {
+                ...aveniaQrEntry('COMPLETED'),
+                createdAt: '2026-11-15T12:00:00.000Z',
+                completedAt: '2026-11-15T12:01:00.000Z',
+                senderAccount: pixReceiptSender('public'),
+                extraData: { ...aveniaQrEntry('COMPLETED').extraData, publicReceipt: true },
+            },
+        },
+        completeResponses: [`GET /history/${AVENIA_QR_PAYMENT_ID}`],
     },
     'pix-activity-payouts': {
         route: '/history',
@@ -5851,6 +6229,24 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
         },
     },
+    'history-bank-deposit-cancel': {
+        route: '/history?tx=fixture-not-received-eur-deposit',
+        about: 'Cancelling a EUR deposit not received yet: the confirm says money sent anyway goes back to the bank.',
+        responses: {
+            'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
+        },
+        capture: OPEN_CANCEL_DEPOSIT_CONFIRM,
+    },
+    'history-ars-deposit-cancel': {
+        route: '/history?tx=fixture-pending-ars-deposit',
+        about: 'Cancelling a pending ARS deposit: the confirm says pesos that arrive later become dollars in the Peanut balance.',
+        responses: {
+            'GET /users/history': { entries: [PENDING_ARS_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-pending-ars-deposit': PENDING_ARS_DEPOSIT_ENTRY,
+        },
+        capture: OPEN_CANCEL_DEPOSIT_CONFIRM,
+    },
     'history-expired-ars-deposit': {
         route: '/history?tx=fixture-expired-ars-deposit',
         about: 'An expired ARS deposit order: the receipt names the expired order.',
@@ -7527,6 +7923,7 @@ export const FIXTURES: Record<string, Fixture> = {
     ...VERIFICATION_HUB_FIXTURES,
     ...ADD_MONEY_VERIFICATION_FIXTURES,
     ...HOME_VERIFICATION_FIXTURES,
+    ...INFORMATION_REQUEST_FIXTURES,
     ...PARTNERS_FIXTURES,
     ...KYC_FEATURE_ACTIVATION_FIXTURES,
     // The local account refused because the residence's Pix comes from its route (M5): under the ARS title the
@@ -7654,6 +8051,16 @@ Object.assign(FIXTURES, {
         responses: {
             'GET /users/history': { entries: [EUR_FEE_DEPOSIT_ENTRY], hasMore: false },
             'GET /history/fixture-eur-deposit-fee': EUR_FEE_DEPOSIT_ENTRY,
+        },
+    },
+    'history-card-decline-low-balance': {
+        route: '/history?tx=fixture-card-decline-low-balance',
+        about: 'Card spend declined for low balance: Decline reason reads "Not enough balance" and primary CTA opens Add money in place.',
+        balance: '3.20',
+        responses: {
+            'GET /rain/cards': { status: { hasApplication: false }, cards: [], balance: null },
+            'GET /users/history': { entries: [CARD_DECLINE_LOW_BALANCE_ENTRY], hasMore: false },
+            'GET /history/fixture-card-decline-low-balance': CARD_DECLINE_LOW_BALANCE_ENTRY,
         },
     },
     'profile-exchange-rate-fees-eur-fee': {

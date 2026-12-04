@@ -4,6 +4,7 @@
 
 import { getAuthHeaders, getAuthToken, authReady } from './auth-token'
 import { fetchWithSentry } from './sentry.utils'
+import type { OfferedStepContext } from './offered-step-refusal'
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import { isCapacitor } from './capacitor'
 import { getCachedBinaryVersion } from './app-version'
@@ -36,6 +37,8 @@ type FetchOptions = RequestInit & {
     redactTelemetry?: boolean
     /** See `FetchWithSentryOptions.idempotent`. Rides through on the spread. */
     idempotent?: boolean
+    /** See `FetchWithSentryOptions.offeredStep`. Rides through on the spread. */
+    offeredStep?: OfferedStepContext
 }
 
 const cancelError = (signal: AbortSignal): unknown =>

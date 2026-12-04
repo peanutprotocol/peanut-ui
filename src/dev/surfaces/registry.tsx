@@ -642,12 +642,12 @@ export const SURFACES: Record<string, Surface> = {
     'deposit-card-state-blocked': {
         ...SURFACE_META['deposit-card-state-blocked'],
         render: () => (
-            <ClosedRowDrawer
-                closed={{ kind: 'card-restricted', reason: 'geo-blocked' }}
-                onClose={() => {}}
-                onChangeResidence={() => {}}
-            />
+            <ClosedRowDrawer closed={{ kind: 'card-restricted', reason: 'geo-blocked' }} onClose={() => {}} />
         ),
+    },
+    'deposit-residence-door': {
+        ...SURFACE_META['deposit-residence-door'],
+        render: () => <ClosedRowDrawer closed={{ kind: 'residence', corridor: 'PIX_BR' }} onClose={() => {}} />,
     },
     'deposit-account-limit-held': {
         ...SURFACE_META['deposit-account-limit-held'],
@@ -655,7 +655,6 @@ export const SURFACES: Record<string, Surface> = {
             <ClosedRowDrawer
                 closed={{ kind: 'account-limit', limit: 2 }}
                 onClose={() => {}}
-                onChangeResidence={() => {}}
                 heldAccounts={['SEPA_EU', 'ACH_US']}
                 onOpenAccount={() => {}}
             />
@@ -1171,45 +1170,22 @@ export const SURFACES: Record<string, Surface> = {
                 visible
                 onClose={noop}
                 userId="demo-user"
-                declared="ESP"
-                verified="ESP"
+                declared="ES"
+                approved={null}
                 onSaved={asyncNoop}
-                onReverify={noop}
             />
         ),
     },
-    '45-d-residence-review': {
-        ...SURFACE_META['45-d-residence-review'],
+    '45-d-residence-support-note': {
+        ...SURFACE_META['45-d-residence-support-note'],
         render: () => (
             <ResidenceChangeDrawer
                 visible
                 onClose={noop}
                 userId="demo-user"
                 declared="ES"
-                verified="BR"
-                pending="ES"
-                pendingStatus="REVIEW_PENDING"
+                approved="ES"
                 onSaved={asyncNoop}
-                onReverify={noop}
-                onContactSupport={noop}
-            />
-        ),
-    },
-    '45-e-residence-manual-review': {
-        ...SURFACE_META['45-e-residence-manual-review'],
-        render: () => (
-            <ResidenceChangeDrawer
-                visible
-                onClose={noop}
-                userId="demo-user"
-                declared="ES"
-                verified="BR"
-                pending="ES"
-                pendingStatus="REVIEW_PENDING"
-                pendingManualReview
-                onSaved={asyncNoop}
-                onReverify={noop}
-                onContactSupport={noop}
             />
         ),
     },

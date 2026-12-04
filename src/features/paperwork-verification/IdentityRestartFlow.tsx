@@ -112,8 +112,9 @@ function RestartSteps({
     const router = useRouter()
     const { user, fetchUser } = useAuth()
     const [, setVerifyUrl] = useQueryStates({ step: parseAsString, [VERIFY_RESTART_PARAM]: parseAsString })
-    // a requested change is the residence the new check is for
-    const residence = user?.residence?.declared?.country ?? user?.residence?.verified?.country ?? null
+    // Verify again re-checks the approved residence; the API plans it, and an older API sends none.
+    const residence = plan.residence ?? user?.residence?.verified?.country ?? null
+    const features = plan.openFeatures ?? plan.features
     const reasonKey = reasonCodeKey(
         providerIdRequestReason(user?.capabilities?.rails ?? [], user?.capabilities?.nextActions ?? [])
     )
@@ -136,8 +137,8 @@ function RestartSteps({
     const step = stepper.step
 
     const tracking = useMemo<PaperworkVerificationTrackingContext>(
-        () => ({ flow: 'paperwork_verification', residence, features: plan.features, restart: true }),
-        [residence, plan.features]
+        () => ({ flow: 'paperwork_verification', residence, features, restart: true }),
+        [residence, features]
     )
     const track = (event: AnalyticsEvent, properties?: Record<string, unknown>) =>
         trackPaperworkVerification(tracking, event, properties)

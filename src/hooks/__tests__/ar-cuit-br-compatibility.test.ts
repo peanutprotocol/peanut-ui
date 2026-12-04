@@ -30,7 +30,6 @@ jest.mock('@/app/actions/sumsub', () => ({
     refreshVerificationSession: jest.fn(),
     initiateSelfHealResubmission: jest.fn(),
     restartIdentityVerification: jest.fn(),
-    startResidenceChangeVerification: jest.fn(),
     startKycAction: jest.fn(),
 }))
 jest.mock('@/hooks/useWebSocket', () => ({

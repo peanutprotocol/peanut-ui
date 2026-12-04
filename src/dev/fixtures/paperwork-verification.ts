@@ -638,6 +638,136 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'paperwork-verification-restart-declared-differs': {
+        capture: { expectSelector: '[data-testid="verify-id"]' },
+        route: '/verify?step=id&restart=1',
+        about: 'A user approved in Portugal who later declared Germany: "Verify again" lists the IDs of the approved residence the API plans for (Portugal), and greys the driver\'s licence that closes the one open feature.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'action_required' },
+                // approved in Portugal, Germany declared since
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: { country: 'DE', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(null, { qr: false, bank: false, local: true, card: true }),
+                // the API judges the open picks: the local account is not open in Portugal
+                residence: 'PT',
+                openFeatures: { qr: false, bank: false, local: false, card: true },
+                documentTypeRefusals: { PT: { DRIVERS: ['card'] } },
+                routes: [
+                    {
+                        id: 'base',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                types: ['PASSPORT', 'ID_CARD', 'DRIVERS'],
+                                countries: ['PT', 'DE'],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'GET /users/kyc/profile': {
+                ...profile('ACTION_REQUIRED'),
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'ACTION_REQUIRED',
+                    },
+                ],
+            },
+        },
+    },
+    'paperwork-verification-restart-id-photo-replica': {
+        capture: { expectSelector: '[data-testid="verify-restart-reason"]' },
+        route: '/verify?step=id&restart=1',
+        about: 'Bridge took the ID photo for a picture of a screen or a copy: the restart asks for a new photo of the physical ID and says why.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'action_required' },
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'bridge.sepa_eu',
+                            provider: 'bridge',
+                            method: 'SEPA_EU',
+                            channel: 'bank',
+                            country: 'EU',
+                            currency: 'EUR',
+                            status: 'blocked',
+                            blockingActions: ['restart-identity'],
+                            reason: {
+                                code: 'bridge_id_photo_replica',
+                                userMessage:
+                                    'Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        { key: 'restart-identity', kind: 'restart-identity', purpose: 'bridge_id_photo_replica' },
+                    ],
+                    restrictions: [],
+                },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(null, { qr: false, bank: true, local: false, card: false }),
+                residence: 'PT',
+                openFeatures: { qr: false, bank: true, local: false, card: false },
+                routes: [
+                    {
+                        id: 'base',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                types: ['PASSPORT', 'ID_CARD', 'RESIDENCE_PERMIT'],
+                                countries: ['PT'],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'GET /users/kyc/profile': {
+                ...profile('ACTION_REQUIRED'),
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'ACTION_REQUIRED',
+                    },
+                ],
+            },
+        },
+    },
     'paperwork-verification-needs-signup': {
         views: [
             {
@@ -718,40 +848,6 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': plan(),
             'GET /users/kyc/profile': profile('NOT_STARTED'),
-        },
-    },
-    // TASK-25133 smoke item 4: the country question after the ID step, with its close
-    'paperwork-verification-document-mismatch': {
-        route: '/verify?step=id',
-        about: 'After the ID step, Sumsub read a German passport for a US resident: the user picks which country the profile is for, or leaves with the close.',
-        sumsub: 'identity-step',
-        // the demo API keeps its user out of the ID check (409) and has no document check
-        completeResponses: [
-            'POST /users/kyc/attempts/vo-attempt/token',
-            'GET /users/kyc/attempts/vo-attempt/document-check',
-        ],
-        capture: {
-            actions: [{ clickSelector: '[data-testid="verify-id-option-PASSPORT-US"]' }],
-            expectSelector: '[data-testid="setup-residence-select-DE"]',
-        },
-        responses: {
-            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
-            'GET /users/kyc/plan': plan(),
-            'GET /users/kyc/profile': profile('NOT_STARTED'),
-            'POST /users/kyc/attempts/vo-attempt/token': {
-                attemptId: 'vo-attempt',
-                token: 'fixture-sdk-token',
-                applicantId: 'fixture-applicant',
-                sdkConfig: {
-                    documentDefinitions: { IDENTITY: { country: 'USA', idDocType: 'PASSPORT' } },
-                    autoSelectDocumentDefinitions: true,
-                },
-            },
-            'GET /users/kyc/attempts/vo-attempt/document-check': {
-                countryMismatch: true,
-                picked: { type: 'PASSPORT', issuingCountry: 'US' },
-                recognised: { type: 'PASSPORT', issuingCountry: 'DE' },
-            },
         },
     },
     // TASK-25133 mock case "new-user": the ID check not started, a German resident who asked for a bank transfer

@@ -11925,7 +11925,7 @@
 													"type": "object"
 												},
 												"pixPayout": {
-													"description": "Who a Pix withdrawal or send paid, from the key lookup at the review (owner only; never on a public receipt). Null holder and bank on a withdrawal opened before they were kept.",
+													"description": "Who an Avenia Pix withdrawal, send or QR payment paid, as the viewer may read it; on a shared receipt too. Null holder and bank on a withdrawal opened before they were kept.",
 													"properties": {
 														"bankName": {
 															"anyOf": [
@@ -11937,6 +11937,17 @@
 																}
 															]
 														},
+														"endToEndId": {
+															"anyOf": [
+																{
+																	"type": "string"
+																},
+																{
+																	"type": "null"
+																}
+															],
+															"description": "The Pix end-to-end id, from the settlement on; null before."
+														},
 														"holderName": {
 															"anyOf": [
 																{
@@ -11945,7 +11956,8 @@
 																{
 																	"type": "null"
 																}
-															]
+															],
+															"description": "The key’s holder from the lookup at the review, or the QR payment’s merchant. Null for anyone but the owner when the payout paid the user’s own account: the app then names the sender."
 														},
 														"ownAccount": {
 															"anyOf": [
@@ -11955,18 +11967,27 @@
 																{
 																	"type": "null"
 																}
-															]
+															],
+															"description": "The lookup’s precheck that the key is the user’s own; null on a QR payment."
 														},
 														"pixKey": {
-															"description": "Raw: the app formats a CPF, a phone or a CNPJ",
-															"type": "string"
+															"anyOf": [
+																{
+																	"type": "string"
+																},
+																{
+																	"type": "null"
+																}
+															],
+															"description": "The key paid; null on a QR payment, which pays a code. The owner reads it raw (the app formats a CPF, a phone or a CNPJ); anyone else reads a CPF key as ***.456.789-** and every other key in full."
 														}
 													},
 													"required": [
 														"pixKey",
 														"holderName",
 														"bankName",
-														"ownAccount"
+														"ownAccount",
+														"endToEndId"
 													],
 													"type": "object"
 												},
@@ -23341,12 +23362,6 @@
 												},
 												{
 													"enum": [
-														"pending-residence-blocked"
-													],
-													"type": "string"
-												},
-												{
-													"enum": [
 														"provider-not-in-plan"
 													],
 													"type": "string"
@@ -31858,7 +31873,7 @@
 													"anyOf": [
 														{
 															"enum": [
-																"RESIDENCE_CHANGE_UNAVAILABLE"
+																"RESIDENCE_CHANGE_SUPPORT_ONLY"
 															],
 															"type": "string"
 														},
@@ -36845,7 +36860,7 @@
 		},
 		"/users/identity/restart": {
 			"post": {
-				"description": "Open a non-destructive residence Applicant Action for legacy clients with a pending residence; otherwise reset IDENTITY only for an authorised document-replacement flow.",
+				"description": "Reset IDENTITY only for an authorised document-replacement flow, re-checking the approved residence. It never moves a residence: only support does (TASK-25678).",
 				"requestBody": {
 					"content": {
 						"application/json": {
@@ -41787,15 +41802,22 @@
 									"features": {
 										"bank": true,
 										"card": false,
-										"local": false,
+										"local": true,
 										"qr": true
 									},
 									"flow": "verify-once",
 									"needs": [],
+									"openFeatures": {
+										"bank": true,
+										"card": false,
+										"local": false,
+										"qr": true
+									},
 									"policyVersion": "code-2026-10-30-a1",
 									"proofOfAddress": null,
 									"proofOfAddressIdCountries": [],
 									"proofOfAddressReason": null,
+									"residence": "PT",
 									"routes": [
 										{
 											"documents": [
@@ -42032,6 +42054,30 @@
 											},
 											"type": "array"
 										},
+										"openFeatures": {
+											"additionalProperties": false,
+											"properties": {
+												"bank": {
+													"type": "boolean"
+												},
+												"card": {
+													"type": "boolean"
+												},
+												"local": {
+													"type": "boolean"
+												},
+												"qr": {
+													"type": "boolean"
+												}
+											},
+											"required": [
+												"qr",
+												"local",
+												"card",
+												"bank"
+											],
+											"type": "object"
+										},
 										"policyVersion": {
 											"anyOf": [
 												{
@@ -42073,6 +42119,17 @@
 													"enum": [
 														"temporary_protection"
 													],
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"residence": {
+											"anyOf": [
+												{
+													"pattern": "^[A-Z]{2}$",
 													"type": "string"
 												},
 												{
@@ -42250,6 +42307,8 @@
 										"policyVersion",
 										"features",
 										"routes",
+										"residence",
+										"openFeatures",
 										"flow",
 										"needs",
 										"proofOfAddress",
@@ -43737,6 +43796,10 @@
 															"type": "null"
 														}
 													]
+												},
+												"supportOnly": {
+													"description": "After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note.",
+													"type": "boolean"
 												}
 											},
 											"required": [
@@ -47251,6 +47314,10 @@
 																}
 															]
 														},
+														"supportOnly": {
+															"description": "After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note.",
+															"type": "boolean"
+														},
 														"verified": {
 															"anyOf": [
 																{
@@ -49116,6 +49183,10 @@
 															"type": "null"
 														}
 													]
+												},
+												"supportOnly": {
+													"description": "After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note.",
+													"type": "boolean"
 												}
 											},
 											"required": [
@@ -49684,187 +49755,6 @@
 			"post": {
 				"responses": {
 					"200": {
-						"description": "Default Response"
-					}
-				}
-			}
-		},
-		"/users/residence-change/start": {
-			"post": {
-				"parameters": [
-					{
-						"in": "header",
-						"name": "Authorization",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					},
-					{
-						"in": "header",
-						"name": "api-key",
-						"required": false,
-						"schema": {
-							"type": "string"
-						}
-					}
-				],
-				"requestBody": {
-					"content": {
-						"application/json": {
-							"schema": {
-								"properties": {
-									"targetCountry": {
-										"pattern": "^[A-Za-z]{2}$",
-										"type": "string"
-									}
-								},
-								"required": [
-									"targetCountry"
-								],
-								"type": "object"
-							}
-						}
-					},
-					"required": true
-				},
-				"responses": {
-					"200": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"applicantId": {
-											"type": "string"
-										},
-										"levelName": {
-											"type": "string"
-										},
-										"targetCountry": {
-											"type": "string"
-										},
-										"token": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"token",
-										"levelName",
-										"applicantId",
-										"targetCountry"
-									],
-									"type": "object"
-								}
-							}
-						},
-						"description": "Default Response"
-					},
-					"409": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
-										},
-										"error": {
-											"type": "string"
-										},
-										"retryAfterSeconds": {
-											"type": "number"
-										},
-										"userMessage": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"error"
-									],
-									"type": "object"
-								}
-							}
-						},
-						"description": "Default Response"
-					},
-					"500": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
-										},
-										"error": {
-											"type": "string"
-										},
-										"retryAfterSeconds": {
-											"type": "number"
-										},
-										"userMessage": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"error"
-									],
-									"type": "object"
-								}
-							}
-						},
-						"description": "Default Response"
-					},
-					"502": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
-										},
-										"error": {
-											"type": "string"
-										},
-										"retryAfterSeconds": {
-											"type": "number"
-										},
-										"userMessage": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"error"
-									],
-									"type": "object"
-								}
-							}
-						},
-						"description": "Default Response"
-					},
-					"503": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
-										},
-										"error": {
-											"type": "string"
-										},
-										"retryAfterSeconds": {
-											"type": "number"
-										},
-										"userMessage": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"error"
-									],
-									"type": "object"
-								}
-							}
-						},
 						"description": "Default Response"
 					}
 				}

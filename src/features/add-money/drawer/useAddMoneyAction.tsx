@@ -27,8 +27,11 @@ export function useAddMoneyAction({
     balanceSettled,
     step,
     urlState,
+    nested = false,
 }: {
     place: AddMoneyPlace
+    /** true when rendered inside another Drawer (vaul NestedRoot contract) */
+    nested?: boolean
     /**
      * The place's URL state as its form holds it now (Send: `{ amount }`). Where a bank page or /verify
      * sends the user back to is the URL as that route opens, with these values on top: nuqs may not have
@@ -85,12 +88,32 @@ export function useAddMoneyAction({
     // funds on a bank page and comes back counts too. The tapped target, not the live one: an amount
     // lowered after the tap is not money added.
     const shortKey = `${place}_add_money_short_v1:${userId ?? ''}`
+    // Tracks whether the balance was short when the drawer opened (e.g. tapping Add money on an
+    // older declined receipt after already topping up, or while the balance is still loading): a
+    // drawer that opens already covered stays open and does not emit a false "came back funded".
+    const openShortStateRef = useRef<'unknown' | 'short' | 'covered'>('short')
     const openAddMoney = () => {
-        writeStoredValue(shortKey, String(targetUsd), 'sessionStorage')
+        if (gapUsd === undefined) {
+            openShortStateRef.current = 'unknown'
+        } else if (gapUsd > 0) {
+            openShortStateRef.current = 'short'
+            writeStoredValue(shortKey, String(targetUsd), 'sessionStorage')
+        } else {
+            openShortStateRef.current = 'covered'
+        }
         shown.current = null
         setN((last) => last + 1)
         setOpen(true)
     }
+    useEffect(() => {
+        if (!open || openShortStateRef.current !== 'unknown' || !balanceSettled || gapUsd === undefined) return
+        if (gapUsd > 0) {
+            openShortStateRef.current = 'short'
+            writeStoredValue(shortKey, String(targetUsd), 'sessionStorage')
+        } else {
+            openShortStateRef.current = 'covered'
+        }
+    }, [open, balanceSettled, gapUsd, shortKey, targetUsd])
     useEffect(() => {
         const tapped = Number(readStoredValue(shortKey, 'sessionStorage'))
         if (!tapped || !balanceSettled || addMoneyGapUsd(tapped, spendableUsd) !== 0) return
@@ -100,7 +123,7 @@ export function useAddMoneyAction({
 
     // funded with the drawer open: back to the step, whose own button is now on
     useEffect(() => {
-        if (funded && open) setOpen(false)
+        if (funded && open && openShortStateRef.current === 'short') setOpen(false)
     }, [funded, open])
 
     // "I've sent the transfer": back to the step with the transfer named on it until the balance covers
@@ -135,6 +158,7 @@ export function useAddMoneyAction({
         n > 0 ? (
             <AddMoneyDrawer
                 key={n}
+                nested={nested}
                 open={open}
                 targetUsd={targetUsd}
                 funded={funded}

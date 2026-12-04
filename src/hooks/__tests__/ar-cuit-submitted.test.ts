@@ -10,12 +10,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
 import { act } from '@testing-library/react'
 import { renderHookWithIntl as renderHook } from '@/test-utils/intl'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
-import {
-    getVerificationSession,
-    refreshVerificationSession,
-    initiateSumsubKyc,
-    startResidenceChangeVerification,
-} from '@/app/actions/sumsub'
+import { getVerificationSession, refreshVerificationSession, initiateSumsubKyc } from '@/app/actions/sumsub'
 
 // Pins the KYC_REJECTED capture + user-store refresh effect: it must be
 // edge-triggered on the status (its other deps churn during resubmit rounds)
@@ -35,7 +30,6 @@ jest.mock('@/app/actions/sumsub', () => ({
     refreshVerificationSession: jest.fn(),
     initiateSelfHealResubmission: jest.fn(),
     restartIdentityVerification: jest.fn(),
-    startResidenceChangeVerification: jest.fn(),
     startKycAction: jest.fn(),
 }))
 jest.mock('@/hooks/useWebSocket', () => ({
@@ -56,9 +50,6 @@ jest.mock('@/utils/capability-gate', () => ({ deriveGate: () => ({ kind: 'none' 
 jest.mock('@/app/actions/users', () => ({ getBridgeTosLink: jest.fn(), confirmBridgeTos: jest.fn() }))
 
 const mockInitiate = initiateSumsubKyc as jest.MockedFunction<typeof initiateSumsubKyc>
-const mockResidenceChange = startResidenceChangeVerification as jest.MockedFunction<
-    typeof startResidenceChangeVerification
->
 
 // Independent acceptance from the CUIT unlock spec. No production source was read.
 const pendingStates = ['COLLECTING', 'REVIEW_PENDING', 'SUBMISSION_PENDING', 'PROVIDER_PENDING'] as const
@@ -302,27 +293,5 @@ describe('CUIT accepted submission remains submitted until the requested bank is
         expect(onKycSuccess).not.toHaveBeenCalled()
         expect(onKycApproved).not.toHaveBeenCalled()
         expect(mockInitiate).toHaveBeenCalledTimes(1)
-    })
-
-    it('residence action completion keeps its existing non-session behavior', async () => {
-        mockResidenceChange.mockResolvedValue({
-            data: {
-                token: 'fixture-residence-token',
-                applicantId: 'fixture-applicant',
-                levelName: 'peanut-residence-change',
-                targetCountry: 'PT',
-            },
-        })
-        const onKycSuccess = jest.fn()
-        const { result } = renderHook(() => useMultiPhaseKycFlow({ onKycSuccess }))
-        await act(async () => {
-            await result.current.handleResidenceChange('PT')
-        })
-        act(() => result.current.handleSdkComplete())
-        expect(result.current.isModalOpen).toBe(false)
-        expect(result.current.showWrapper).toBe(false)
-        expect(result.current.modalPhase).toBe('verifying')
-        expect(onKycSuccess).not.toHaveBeenCalled()
-        expect(mockGetSession).not.toHaveBeenCalled()
     })
 })

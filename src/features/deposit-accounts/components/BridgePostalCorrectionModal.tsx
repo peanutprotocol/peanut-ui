@@ -6,10 +6,29 @@ import ActionModal from '@/components/Global/ActionModal'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { PostalCodeField } from '@/features/paperwork-verification/components/PostalCodeField'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
 
 const path = '/users/kyc/bridge-postal-code'
 type State = 'loading' | 'editing' | 'unavailable' | 'temporary' | 'saving' | 'queued'
+
+const postalContextDecoder = customDecoder<{ country: string; revision: string }>('BridgePostalContext', (body) => {
+    if (
+        !isRecord(body) ||
+        typeof body.country !== 'string' ||
+        !/^[A-Z]{2}$/.test(body.country) ||
+        typeof body.revision !== 'string' ||
+        !/^[a-f0-9]{64}$/i.test(body.revision)
+    ) {
+        return null
+    }
+    return { country: body.country, revision: body.revision }
+})
+
+const postalSubmitDecoder = customDecoder<{ status: 'queued' }>('BridgePostalSubmit', (body) =>
+    isRecord(body) && body.status === 'queued' ? { status: 'queued' } : null
+)
 
 export function BridgePostalCorrectionModal({
     visible,
@@ -43,19 +62,18 @@ export function BridgePostalCorrectionModal({
                 setState(response.status === 503 ? 'temporary' : 'unavailable')
                 return
             }
-            const body = (await response.json()) as { country?: unknown; revision?: unknown }
+            const decoded = await decodeApiResponse(response, postalContextDecoder, {
+                route: path,
+                method: 'GET',
+                fallbackMessage: 'Invalid postal code context',
+            })
             if (request !== generation.current) return
-            if (
-                typeof body.country !== 'string' ||
-                !/^[A-Z]{2}$/.test(body.country) ||
-                typeof body.revision !== 'string' ||
-                !/^[a-f0-9]{64}$/i.test(body.revision)
-            ) {
-                setState('unavailable')
+            if (!decoded.ok) {
+                setState(decoded.kind === 'invalid_json' ? 'temporary' : 'unavailable')
                 return
             }
-            setCountry(body.country)
-            setRevision(body.revision)
+            setCountry(decoded.data.country)
+            setRevision(decoded.data.revision)
             setState('editing')
         } catch {
             if (request === generation.current) setState('temporary')
@@ -103,9 +121,13 @@ export function BridgePostalCorrectionModal({
                 setState('temporary')
                 return
             }
-            const body = (await response.json()) as { status?: unknown }
+            const decoded = await decodeApiResponse(response, postalSubmitDecoder, {
+                route: path,
+                method: 'POST',
+                fallbackMessage: 'Invalid postal code submit response',
+            })
             if (request !== generation.current) return
-            if (body.status !== 'queued') {
+            if (!decoded.ok) {
                 setState('temporary')
                 return
             }

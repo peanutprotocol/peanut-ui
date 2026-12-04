@@ -21,14 +21,10 @@ import { captureSessionFence } from '@/utils/session-fence'
 import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import {
-    getIdentityDocumentMismatch,
     getKycQuestions,
     savePaperworkVerificationFeatures,
     skipProofOfAddress,
 } from '@/app/actions/kyc-paperwork-verification'
-import { updateUserById } from '@/app/actions/users'
-import { ResidenceCompare } from '@/components/Setup/components/ResidenceCompare'
-import { storeDeclaredResidence } from '@/utils/declared-residence.storage'
 import { findKycDocumentPlan, getKycDocumentStatus, refreshKycIdentityStatus } from '@/app/actions/kyc-workflow'
 import type { FeatureReverificationEntry } from '@/app/actions/types/kyc-reverification.types'
 import { safeReverificationReturnTo } from '@/utils/kyc-reverification'
@@ -45,9 +41,8 @@ import {
     type KycPlanNeed,
 } from '@/app/actions/types/kyc-workflow.types'
 import { localizedCountryName } from '@/utils/country-name.utils'
-import { pendingResidenceCountry } from '@/utils/residence-profile'
+import { approvedResidenceCountry, residenceMoveOf, residenceSupportOnly } from '@/utils/residence-profile'
 import { identityDocuments } from '@/utils/kyc-document-plan.utils'
-import { ExitButton } from './components/ExitButton'
 import { IdentityDocumentScreen } from './components/IdentityDocumentScreen'
 import { QuestionStepScreen, trackSaveOutcome } from './components/QuestionStepScreen'
 import { LoadFailed, VerifyLoading } from './components/LoadScreens'
@@ -56,7 +51,6 @@ import { VerifySetupPrelude } from './components/VerifySetupPrelude'
 import { restoreNativeStatusBar } from './useInsetColor'
 import { ClosedFeaturesNotice, ProofOfAddressScreen, ReviewScreen } from './components/StatusScreens'
 import { StepsScreen } from './components/StepsScreen'
-import { VerifyQuestionLayout } from './components/VerifyLayout'
 import { VerifyStartIntro } from '@/components/Setup/redesign/VerifyStart/VerifyStartIntro'
 import { currentVerifySource } from './verifySource'
 import { markIdentityApproved, verifiedPagePath } from '@/features/add-money/verified/verifiedRows'
@@ -86,7 +80,6 @@ import {
     PAYMENT_METHODS_HREF,
     phoneJoinsAddress,
     questionPages,
-    RESIDENCE_CHANGE_HREF,
     resumeStep,
     screenOfStep,
     stepProgress,
@@ -625,7 +618,6 @@ function PaperworkVerificationSteps({
     const router = useRouter()
     const { user, fetchUser } = useAuth()
     const completeCandidate = useCandidateReturn(returnTo)
-    const modals = useModalsContextOptional()
     // The picked document's name for Sumsub's ID step; a retry without a pick keeps the last one.
     const [identityStepTitle, setIdentityStepTitle] = useState<string>()
     const exit = useSafeBack('/home')
@@ -667,9 +659,6 @@ function PaperworkVerificationSteps({
     // A replacement hands off before its submission webhook necessarily arrives.
     const [submitted, setSubmitted] = useState(candidate ? initial.status === 'PENDING' : stepParam === 'review')
     const [idError, setIdError] = useState<string | null>(null)
-    // Sumsub recognised the uploaded ID as another country's: which country the profile belongs to.
-    const [documentMismatch, setDocumentMismatch] = useState<{ declared: string; document: string } | null>(null)
-    const [mismatchBusy, setMismatchBusy] = useState(false)
     const [documentRequired, setDocumentRequired] = useState(false)
     const identity = usePaperworkVerificationIdentity({
         onExistingVerification: () => (candidate ? void reload() : router.replace('/home')),
@@ -1146,70 +1135,6 @@ function PaperworkVerificationSteps({
         void goToStep('id')
     }, [identity.documentRequired, goToStep, setStatus])
 
-    // A check that answers after the selfie was sent finds the review: it must not reopen the choice.
-    const sumsubOpenRef = useRef(false)
-    sumsubOpenRef.current = !!identity.session && !submitted
-    const checkIdentityDocument = async () => {
-        const sdk = identity.session
-        const session = captureSession()
-        const attemptId = candidate?.attemptId ?? identity.attemptIdRef.current
-        const declared = questions.residence
-        if (!attemptId || !declared) return
-        const mismatch = await getIdentityDocumentMismatch(attemptId)
-        if (candidate) {
-            if (
-                !sdk ||
-                activeSdk.current !== sdk ||
-                !session.current() ||
-                !mismatch ||
-                latestStatus.current === 'APPROVED' ||
-                latestStatus.current === 'REJECTED'
-            )
-                return
-            activeSdk.current = null
-            identity.close()
-            backToDocuments(t('reverify.documentMismatch'))
-            return
-        }
-        if (!mismatch || mismatch.recognised === declared || !sumsubOpenRef.current) return
-        track(ANALYTICS_EVENTS.KYC_PV_DOCUMENT_COUNTRY_MISMATCH, {
-            picked: mismatch.picked,
-            recognised: mismatch.recognised,
-        })
-        identity.close()
-        setDocumentMismatch({ declared, document: mismatch.recognised })
-    }
-
-    /** Keeping the declared country picks its ID again; the document's country becomes the residence. */
-    const chooseDocumentCountry = async (country: string) => {
-        if (!documentMismatch || mismatchBusy) return
-        const keptDeclared = country === documentMismatch.declared
-        track(ANALYTICS_EVENTS.KYC_PV_DOCUMENT_COUNTRY_CHOSEN, { kept_declared: keptDeclared })
-        if (keptDeclared) {
-            setDocumentMismatch(null)
-            void stepper.goTo('id')
-            return
-        }
-        setMismatchBusy(true)
-        try {
-            const userId = user?.user.userId
-            const result = await updateUserById({ userId, residenceCountry: country })
-            if (result.error) {
-                setIdError(result.error)
-                setDocumentMismatch(null)
-                void stepper.goTo('id')
-                return
-            }
-            storeDeclaredResidence(userId, country)
-            // The questions follow the residence: the server rebuilds them for the new country.
-            await Promise.resolve(fetchUser()).catch(() => {})
-            await reload()
-            setDocumentMismatch(null)
-        } finally {
-            setMismatchBusy(false)
-        }
-    }
-
     const continueWithoutLocal = async () => {
         const currentPlan = await findKycDocumentPlan()
         if (!currentPlan) throw new Error('KYC plan unavailable')
@@ -1371,22 +1296,7 @@ function PaperworkVerificationSteps({
 
     const current = questions.steps.find((s) => s.id === step)
     let screen: React.ReactNode = null
-    if (documentMismatch) {
-        screen = (
-            // Leaving here is what keeping the declared country does: the next visit opens the ID choice again.
-            <VerifyQuestionLayout close={<ExitButton screenId="document-mismatch" onExit={leave} />} footer={null}>
-                <ResidenceCompare
-                    residence={documentMismatch.declared}
-                    nationality={documentMismatch.document}
-                    labelOf={(country) => localizedCountryName(locale, country, country)}
-                    restrictionSets={null}
-                    busy={mismatchBusy}
-                    onChoose={(country) => void chooseDocumentCountry(country)}
-                    description={t('documentMismatch.description')}
-                />
-            </VerifyQuestionLayout>
-        )
-    } else if (showIntro) {
+    if (showIntro) {
         screen = (
             <VerifyStartIntro
                 controlScreen="steps-overview"
@@ -1549,17 +1459,15 @@ function PaperworkVerificationSteps({
                     userId={user?.user.userId}
                     declared={user?.residence?.declared?.country ?? questions.residence}
                     declaredSecond={user?.residence?.secondaryDeclaredCountry}
-                    verified={user?.residence?.verified?.country ?? null}
-                    pending={pendingResidenceCountry(user?.residence)}
-                    pendingStatus={user?.residence?.declared?.status}
-                    onContactSupport={modals ? () => modals.setIsSupportModalOpen(true) : undefined}
+                    approved={approvedResidenceCountry(user?.residence)}
+                    supportOnly={residenceSupportOnly(user?.residence)}
+                    move={residenceMoveOf(user?.residence)}
                     onSaved={async () => {
                         // The questions follow the residence: the server rebuilds them for the new country.
                         queueGeneration.current += 1
                         await Promise.resolve(fetchUser()).catch(() => {})
                         await reload()
                     }}
-                    onReverify={() => router.push(RESIDENCE_CHANGE_HREF)}
                 />
             )}
             <SumsubKycWrapper
@@ -1613,7 +1521,6 @@ function PaperworkVerificationSteps({
                         .catch(() => {})
                 }}
                 onRefreshToken={identity.refreshToken}
-                onIdentityStepCompleted={() => void checkIdentityDocument()}
             />
         </PaperworkVerificationTrackingProvider>
     )

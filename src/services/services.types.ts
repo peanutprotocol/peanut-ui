@@ -542,8 +542,8 @@ export interface TierInfo {
     transitivePoints: number
     totalPoints: number
     currentTier: number
-    nextTierThreshold: number
-    pointsToNextTier: number
+    nextTierThreshold: number | null
+    pointsToNextTier: number | null
 }
 
 /**

@@ -75,16 +75,20 @@ export function kycFeatures(user: IUserProfile | null): { features: FeatureRepor
 
 export function kycPlan(user: IUserProfile | null): Required<Omit<KycDocumentPlan, 'entry' | 'unavailableReason'>> {
     const report = user?.capabilities?.features
+    const features = {
+        qr: opened(report?.qr),
+        local: opened(report?.local),
+        card: opened(report?.card),
+        bank: opened(report?.bank),
+    }
     return {
         available: false,
         activeAttemptId: null,
         policyVersion: POLICY_VERSION,
-        features: {
-            qr: opened(report?.qr),
-            local: opened(report?.local),
-            card: opened(report?.card),
-            bank: opened(report?.bank),
-        },
+        features,
+        // the demo plan has no closed pick
+        openFeatures: features,
+        residence: residenceOf(user),
         routes: [],
         flow: null,
         needs: [],

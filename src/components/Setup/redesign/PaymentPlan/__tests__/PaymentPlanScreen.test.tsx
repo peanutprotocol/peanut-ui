@@ -191,7 +191,7 @@ describe('08 Payment plan', () => {
         expect(view.continueButton()).toBeDisabled()
     })
 
-    it('P3-39 settled for US: funding [bank, crypto, peanut], spending [card, qr], both on Choose, Continue off until both are picked', async () => {
+    it('P3-39 settled for US: funding [bank, crypto, peanut], spending [card, qr], both on Choose; Continue opens the missing picker instead of blocking silently', async () => {
         mockIntentsOverride = {
             US: {
                 qr: { available: true },
@@ -204,9 +204,12 @@ describe('08 Payment plan', () => {
         expect(setupState(view.container)).toBe('default')
         expect(view.pill('funding')).toHaveAccessibleName(`${view.title('funding')}: ${label('choose')}`)
         expect(view.pill('payment')).toHaveAccessibleName(`${view.title('payment')}: ${label('choose')}`)
-        expect(view.continueButton()).toBeDisabled()
+        expect(view.continueButton()).toBeEnabled()
 
-        expect(view.open('funding')).toEqual([
+        // Tapping Continue before picking funding opens the funding drawer without advancing
+        fireEvent.click(view.continueButton())
+        expect(mockHandleNext).not.toHaveBeenCalled()
+        expect(view.rows()).toEqual([
             label('fundBankCurrencies', { currencies: 'USD, EUR' }),
             label('fundCrypto'),
             label('fundPeanut'),
@@ -219,8 +222,12 @@ describe('08 Payment plan', () => {
         await waitFor(() => expect(openDialog()).toBeNull())
 
         await view.choose('funding', label('fundBankCurrencies', { currencies: 'USD, EUR' }))
-        expect(view.continueButton()).toBeDisabled()
-        await view.choose('payment', label('payQrAbroad'))
+        // Tapping Continue with spending still unset opens the spending drawer without advancing
+        fireEvent.click(view.continueButton())
+        expect(mockHandleNext).not.toHaveBeenCalled()
+        expect(view.rows()).toEqual([label('payCard'), label('payQrAbroad')])
+        fireEvent.click(within(openDialog()!).getByRole('button', { name: textRx(label('payQrAbroad')), hidden: true }))
+        await waitFor(() => expect(openDialog()).toBeNull())
         expect(view.flow().fundingChannel).toBe('bank')
         expect(view.flow().paymentChannel).toBe('qr')
         expect(setupState(view.container)).toBe('filled')
@@ -336,7 +343,7 @@ describe('08 Payment plan', () => {
         expect(view.flow().fundingChannel).toBe('peanut')
     })
 
-    it('P3-45 Brazil’s local bank pill reads "Pix" with the Pix mark and saves brlBank', async () => {
+    it('P3-45 Brazil’s local bank pill reads "Pix" with the Pix mark and Continue guides to Spend with when unset', async () => {
         const view = render({ residenceCountry: 'BR' })
         expect(view.open('funding')[0]).toBe(label('fundBrlBank'))
         fireEvent.keyDown(openDialog()!, { key: 'Escape' })
@@ -345,6 +352,22 @@ describe('08 Payment plan', () => {
         expect(shownText(view.pill('funding'))).toBe(label('fundBrlBankPill'))
         expect(view.pill('funding').querySelector('img')).not.toBeNull()
         expect(view.flow().fundingChannel).toBe('brlBank')
+
+        // Picking Pix without a spending channel never blocks Continue silently: tapping Continue opens Spend with
+        fireEvent.click(view.continueButton())
+        expect(mockHandleNext).not.toHaveBeenCalled()
+        expect(mockUpdateUserById).not.toHaveBeenCalled()
+        const dialog = openDialog()!
+        expect(within(dialog).getByText(view.title('payment'))).toBeInTheDocument()
+        fireEvent.click(within(dialog).getByRole('button', { name: textRx(label('payCard')), hidden: true }))
+        await waitFor(() => expect(openDialog()).toBeNull())
+
+        fireEvent.click(view.continueButton())
+        expect(mockHandleNext).toHaveBeenCalledTimes(1)
+        expect(mockUpdateUserById).toHaveBeenCalledWith({
+            userId: 'user-1',
+            signupPreferences: { fundingChannel: 'brlBank', paymentChannel: 'card' },
+        })
     })
 
     it('P3-45 / TASK-25015 Argentina’s local pill reads "Mercado Pago" with its mark in es-AR', async () => {
@@ -395,12 +418,14 @@ describe('08 Payment plan', () => {
         }
     )
 
-    it('P3-47 a stored choice the residence no longer offers shows Choose and is cleared once settled', async () => {
+    it('P3-47 a stored choice the residence no longer offers shows Choose, is cleared once settled, and Continue opens funding', async () => {
         const view = render({ residenceCountry: 'US', fundingChannel: 'brlBank', paymentChannel: 'card' })
         expect(view.pill('funding')).toHaveAccessibleName(`${view.title('funding')}: ${label('choose')}`)
         await waitFor(() => expect(view.flow().fundingChannel).toBeNull())
         expect(view.flow().paymentChannel).toBe('card')
-        expect(view.continueButton()).toBeDisabled()
+        fireEvent.click(view.continueButton())
+        expect(mockHandleNext).not.toHaveBeenCalled()
+        expect(within(openDialog()!).getByText(view.title('funding'))).toBeInTheDocument()
     })
 
     it('P3-47 a choice the new residence drops is cleared when the residence changes', async () => {

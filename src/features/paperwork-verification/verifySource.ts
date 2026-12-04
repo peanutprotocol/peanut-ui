@@ -10,6 +10,7 @@ export type VerifySource =
     | 'guest_claim'
     | 'payment_methods'
     | 'card'
+    | 'card_decline'
     | 'send'
     | 'send_link'
     | 'withdraw_bank'

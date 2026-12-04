@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
@@ -7,7 +8,7 @@ import { useKycDegraded } from '@/hooks/useKycDegraded'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import posthog from 'posthog-js'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
-import { IDENTITY_DOCUMENT_MISSING_CODE } from '@/constants/kyc.consts'
+import { ADDITIONAL_VERIFICATION_ROUTE, IDENTITY_DOCUMENT_MISSING_CODE } from '@/constants/kyc.consts'
 import { type IconName } from '@/components/Global/Icons/Icon'
 import { PeanutDoesntStoreAnyPersonalInformation } from '@/components/Kyc/PeanutDoesntStoreAnyPersonalInformation'
 import NavHeader from '@/components/Global/NavHeader'
@@ -21,7 +22,9 @@ import { KycRegionRestrictedModal } from '@/components/Kyc/modals/KycRegionRestr
 import { useRegionRestrictedCta } from '@/components/Kyc/KycRegionRestrictedContent'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import type { NextAction } from '@/types/capabilities'
-import { kycActionCtaKey } from '@/utils/kyc-action-copy.utils'
+import { kycActionCtaKey, kycActionTitleKey } from '@/utils/kyc-action-copy.utils'
+import { offersBridgeSelfie } from '@/utils/bridge-tasks.utils'
+import { BridgeSelfieChoiceDrawer } from '@/components/Kyc/BridgeSelfieChoiceDrawer'
 import { isBridgeProcessingSlow } from '@/utils/kyc-processing.utils'
 import type { ProviderId } from '@/types/provider.types'
 import Loading from '@/components/Global/Loading'
@@ -57,6 +60,8 @@ interface InitiateKycModalProps {
      *  render localized identity.reasons.* copy; unknown fall back to prose. */
     reasonCode?: string
     nextAction?: NextAction
+    /** The user's next actions: a proof of address Bridge also takes as a selfie on its own page offers that under the upload. */
+    nextActions?: readonly NextAction[]
     pendingSince?: string
     /** extended for the Manteca (BR/AR) flows, whose check asks questions of its own; standard elsewhere */
     prepPath?: 'standard' | 'extended'
@@ -112,6 +117,7 @@ export const InitiateKycModal = ({
     providerMessage,
     reasonCode,
     nextAction,
+    nextActions = [],
     pendingSince,
     prepPath = 'standard',
     taxIdCountry,
@@ -128,6 +134,7 @@ export const InitiateKycModal = ({
     const tIdentity = useTranslations('identity')
     // the hosted check keeps the words of the Home task that also offers it
     const tHome = useTranslations('home')
+    const tVerification = useTranslations('verification')
     // Enforced HERE rather than at each call site on purpose. Six gates open this
     // modal (add-money, withdraw, the two bank pages, and both Manteca flow
     // managers), and each one computes its variant from a rail gate that cannot
@@ -177,6 +184,27 @@ export const InitiateKycModal = ({
     const isCrossRegion = resolvedVariant === 'cross_region'
     const isCountryPayments = resolvedVariant === 'country_payments'
     const router = useRouter()
+    // Bridge takes a selfie on its own page or a proof of address: the step reads as one more step, and its
+    // Continue opens the two ways. A proof of address with no selfie choice keeps the upload below.
+    const isSelfieChoice = isProviderRejection && !error && offersBridgeSelfie(nextAction, nextActions)
+    const [choiceOpen, setChoiceOpen] = useState(false)
+    const selfieChoice = isSelfieChoice ? (
+        <BridgeSelfieChoiceDrawer
+            open={choiceOpen}
+            onOpenChange={setChoiceOpen}
+            nested={presentation === 'modal'}
+            uploading={!!isLoading}
+            onTakeSelfie={() => {
+                setChoiceOpen(false)
+                if (presentation === 'modal') onClose()
+                router.push(ADDITIONAL_VERIFICATION_ROUTE)
+            }}
+            onUpload={() => {
+                setChoiceOpen(false)
+                onVerify()
+            }}
+        />
+    ) : null
     const regionRestrictedCta = useRegionRestrictedCta(onClose)
     const control = useKycControl(
         isKycDegraded ? 'outage' : isProviderRejection ? 'provider-request' : 'initiate-kyc',
@@ -201,13 +229,7 @@ export const InitiateKycModal = ({
         if (isDocumentMissing) return t('initiate.titleIdentityDocumentMissing')
         if (isRestartIdentity) return t('initiate.titleRestartIdentity')
         if (isHostedCheck) return tHome('pendingTasks.verifyTitle')
-        if (isProviderRejection) {
-            if (reasonCode === 'manteca_action_incomplete' || reasonCode === 'manteca_action_expired') {
-                return t('initiate.titleBankSetup')
-            }
-            if (reasonCode === 'manteca_action_correction_required') return t('correction.title')
-            return t('documentRequest.title')
-        }
+        if (isProviderRejection) return t(kycActionTitleKey(reasonCode))
         return t('processingTitle')
     }
 
@@ -217,6 +239,7 @@ export const InitiateKycModal = ({
         if (isBankUnavailable) return t('initiate.descriptionBankUnavailable')
         if (isSupplementInReview || slow) return resolvedProviderMessage
         if (isHostedCheck) return tHome('pendingTasks.verifyDescription')
+        if (isSelfieChoice) return tVerification('drawers.stepBody')
         if (isBlocked) return resolvedProviderMessage || t('initiate.descriptionBlocked')
         if (isRestartIdentity) return resolvedProviderMessage || t('initiate.descriptionRestartIdentity')
         if (isProviderRejection) return resolvedProviderMessage || t('initiate.descriptionProviderRejection')
@@ -260,6 +283,9 @@ export const InitiateKycModal = ({
         }
         if (isHostedCheck) {
             return { text: t('continueVerification'), onClick: onVerify, control: 'continue', icon: 'check-circle' }
+        }
+        if (isSelfieChoice) {
+            return { text: tVerification('drawers.stepCta'), onClick: () => setChoiceOpen(true), control: 'continue' }
         }
         if (isProviderRejection) {
             const ctaKey = kycActionCtaKey(nextAction, reasonCode)
@@ -419,6 +445,7 @@ export const InitiateKycModal = ({
                             onContactSupport={slow ? undefined : onContactSupport}
                         />
                     </PageStack.Center>
+                    {selfieChoice}
                 </PageStack>
             )
         return (
@@ -495,6 +522,7 @@ export const InitiateKycModal = ({
                         {footer}
                     </div>
                 </div>
+                {selfieChoice}
             </DrawerContent>
         </Drawer>
     )

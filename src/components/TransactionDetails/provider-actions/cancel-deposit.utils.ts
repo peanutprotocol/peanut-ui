@@ -28,3 +28,13 @@ export function getCancelDepositKind(
     }
     return null
 }
+
+/**
+ * A peso deposit through Manteca. Our cancel never reaches Manteca, so pesos
+ * that land after it stay with Manteca, and the API converts them to dollars
+ * for the Peanut balance (api#2058). The confirm must not promise a return to
+ * the bank, as it does for Bridge.
+ */
+export function isMantecaPesoDeposit(kind: CancelDepositKind | null, transaction: TransactionDetails): boolean {
+    return kind === 'manteca-onramp' && transaction.currency?.code?.toUpperCase() === 'ARS'
+}

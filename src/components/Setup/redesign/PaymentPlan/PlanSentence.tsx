@@ -25,6 +25,8 @@ export function PlanSentence({
     bankCurrencies,
     loading,
     qrAbroad,
+    openPill,
+    onOpenPillChange,
     onFunding,
     onPayment,
 }: {
@@ -37,6 +39,8 @@ export function PlanSentence({
     loading: boolean
     /** QR payments work only in Argentina and Brazil: a US resident sees that in the spending row (v7). */
     qrAbroad: boolean
+    openPill?: 'funding' | 'payment' | null
+    onOpenPillChange?: (pill: 'funding' | 'payment' | null) => void
     onFunding: (channel: SetupFundingChannel) => void
     onPayment: (channel: SetupPaymentChannel) => void
 }) {
@@ -72,6 +76,10 @@ export function PlanSentence({
                             pillLabel={(channel) => t(FUNDING_PILL_KEY[channel])}
                             placeholder={t('choose')}
                             loading={loading}
+                            open={onOpenPillChange ? openPill === 'funding' : undefined}
+                            onOpenChange={
+                                onOpenPillChange ? (next) => onOpenPillChange(next ? 'funding' : null) : undefined
+                            }
                             onChange={onFunding}
                         />
                     ),
@@ -87,6 +95,10 @@ export function PlanSentence({
                             pillLabel={(channel) => t(PAYMENT_PILL_KEY[channel])}
                             placeholder={t('choose')}
                             loading={loading}
+                            open={onOpenPillChange ? openPill === 'payment' : undefined}
+                            onOpenChange={
+                                onOpenPillChange ? (next) => onOpenPillChange(next ? 'payment' : null) : undefined
+                            }
                             onChange={onPayment}
                         />
                     ),

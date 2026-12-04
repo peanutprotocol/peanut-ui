@@ -3,6 +3,21 @@
 import { useEffect, useState } from 'react'
 import { JOURNEY_API_BASE } from './journeyData'
 import type { JourneySpec } from './journeyTypes'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
+import { isRecord } from '@/utils/is-record'
+
+const journeySpecDecoder = customDecoder<JourneySpec>('JourneySpec', (body) => {
+    if (!isRecord(body)) return null
+    if (
+        !Array.isArray(body.stages) ||
+        !Array.isArray(body.pushReminders) ||
+        !isRecord(body.rules) ||
+        !isRecord(body.welcome)
+    ) {
+        return null
+    }
+    return body as unknown as JourneySpec
+})
 
 /**
  * Fetches the live email-machine spec from the sandbox API. Degrades
@@ -20,12 +35,16 @@ export function useJourneySpec(): { spec: JourneySpec | null; error: string | nu
         fetch(`${JOURNEY_API_BASE}/__dev/journey-spec`)
             .then(async (res) => {
                 if (!res.ok) throw new Error(`HTTP ${res.status}`)
-                return (await res.json()) as JourneySpec
+                const decoded = await decodeApiResponse(res, journeySpecDecoder, {
+                    route: '/__dev/journey-spec',
+                    method: 'GET',
+                    fallbackMessage: 'unexpected spec shape',
+                })
+                if (!decoded.ok) throw new Error(decoded.error)
+                return decoded.data
             })
             .then((data) => {
                 if (cancelled) return
-                if (!Array.isArray(data.stages) || !Array.isArray(data.pushReminders) || !data.rules || !data.welcome)
-                    throw new Error('unexpected spec shape')
                 setSpec(data)
             })
             .catch(() => {

@@ -43,7 +43,7 @@ jest.mock('@/features/deposit-accounts/useResidenceIso2s', () => ({ useResidence
 jest.mock('@/features/deposit-accounts/useDepositGateRemediation', () => ({
     useDepositGateRemediation: () => ({ resolveGate: jest.fn(), verifyCorridor: jest.fn(), modals: null }),
 }))
-const mockDeposit = { isLoading: false, accounts: {}, gates: {} }
+let mockDeposit = { isLoading: false, accounts: {}, gates: {} }
 jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({ useDepositAccounts: () => mockDeposit }))
 let mockAccountsModel: AccountsDrawerModel | null = null
 jest.mock('../useAccountsDrawerModel', () => ({
@@ -64,6 +64,7 @@ beforeEach(() => {
     mockDrawer = 'crypto'
     mockIdCheck = null
     mockAccountsModel = null
+    mockDeposit = { isLoading: false, accounts: {}, gates: {} }
 })
 
 describe('a link out of a verification drawer', () => {
@@ -135,5 +136,13 @@ describe('the Accounts drawer', () => {
 
         await act(async () => resolveClose())
         expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=details&corridor=ACH_US')
+    })
+
+    it('renders a loading drawer immediately while deposit accounts are still loading', () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = null
+        mockDeposit = { isLoading: true, accounts: {}, gates: {} }
+        renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.getByTestId('verification-drawer-loading')).toBeInTheDocument()
     })
 })

@@ -1,6 +1,8 @@
 import posthog from 'posthog-js'
 import type { SumsubKycStatus } from './types/sumsub.types'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { kycClientHeaders } from '@/utils/kyc-client-headers'
 import { restartIdentityVerification, type SumsubActionErrorCode } from './sumsub'
@@ -25,6 +27,8 @@ import {
 type GuardedRequest = RequestInit & { beforeDispatch?: () => boolean }
 const ATTEMPT_NOT_ACTIVE: FeatureReverificationRefreshNotActive['code'] = 'attempt_not_active'
 
+const kycWorkflowBodyDecoder = customDecoder<{ body: unknown }>('KycWorkflowBody', (body) => ({ body }))
+
 async function readResponse<T>(path: string, options?: GuardedRequest): Promise<T> {
     const response = await serverFetch(path, {
         ...options,
@@ -35,8 +39,13 @@ async function readResponse<T>(path: string, options?: GuardedRequest): Promise<
         cache: 'no-store',
         redactTelemetry: true,
     })
-    const body: unknown = await response.json().catch(() => null)
-    const object = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null
+    const decoded = await decodeApiResponse(response, kycWorkflowBodyDecoder, {
+        route: path.split('?')[0],
+        method: options?.method ?? 'GET',
+        fallbackMessage: 'KYC request failed',
+    })
+    const body: unknown = decoded.ok ? decoded.data.body : decoded.kind === 'http' ? (decoded.body ?? null) : null
+    const object = isRecord(body) ? body : null
     // The API before addendum 1 returned an empty body for an archived candidate.
     if (
         response.status === 404 &&
@@ -203,8 +212,7 @@ export function validSession(value: KycAttemptSession, documentRequired = true):
         !value?.attemptId ||
         !value.token ||
         !value.applicantId ||
-        (documentRequired &&
-            (!identity?.country || !identity.idDocType || value.sdkConfig.autoSelectDocumentDefinitions !== true))
+        (documentRequired && (!identity?.country || !identity.idDocType))
     )
         throw new Error('Invalid KYC verification session')
     return value
@@ -246,6 +254,7 @@ export async function resumeKycDocumentAttempt(
     try {
         const response = await serverFetch(`/users/kyc/attempts/${encodeURIComponent(attemptId)}/token`, {
             method: 'POST',
+            offeredStep: { step: 'document_attempt', family: 'workflow', follows: ['replacement_reset_required'] },
             ...(signal
                 ? { signal, beforeDispatch: () => !signal.aborted && (beforeDispatch?.() ?? true) }
                 : beforeDispatch && { beforeDispatch }),
@@ -255,10 +264,20 @@ export async function resumeKycDocumentAttempt(
             redactTelemetry: true,
         })
         status = response.status
-        const body = await response.json().catch(() => null)
+        const decoded = await decodeApiResponse(response, kycWorkflowBodyDecoder, {
+            route: '/users/kyc/attempts/{attemptId}/token',
+            method: 'POST',
+            fallbackMessage: 'KYC request failed',
+        })
+        const rawBody: unknown = decoded.ok
+            ? decoded.data.body
+            : decoded.kind === 'http'
+              ? (decoded.body ?? null)
+              : null
+        const body = isRecord(rawBody) ? rawBody : null
         if (response.ok) {
             try {
-                return validSession(body, false)
+                return validSession(rawBody as KycAttemptSession, false)
             } catch (error) {
                 reportApiContractError(
                     '/users/kyc/attempts/{attemptId}/token',

@@ -31,7 +31,13 @@ const BY_CODE: Record<string, ClaimErrorKey> = {
  * person. `generic` is left out on purpose: a timeout or a 5xx is worth one
  * more tap before a support ticket.
  */
-const OFFERS_SUPPORT: ReadonlySet<ClaimErrorKey> = new Set(['accountLimit', 'providerRefused', 'refused'])
+const OFFERS_SUPPORT: ReadonlySet<ClaimErrorKey> = new Set([
+    'accountLimit',
+    'providerRefused',
+    'refused',
+    // after the first approval only support changes the residence (TASK-25678)
+    'residenceRestricted',
+])
 
 export function claimErrorKey(code: string | undefined, status: number | undefined): ClaimErrorKey {
     const known = code ? BY_CODE[code] : undefined

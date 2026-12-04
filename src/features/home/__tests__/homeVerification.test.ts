@@ -233,6 +233,31 @@ describe('the Activity rows after onboarding (spec 6.2 rule 1)', () => {
         })
         expect(rows).toEqual([])
     })
+    test("an open request for more information is a row, at the request's time (TASK-25645)", () => {
+        const opened = '2026-12-01T09:00:00.000Z'
+        const request = {
+            id: 'req-1',
+            provider: 'bridge' as const,
+            state: 'open' as const,
+            deadline: '2027-01-04T00:00:00.000Z',
+            onExpiry: 'close_request' as const,
+            itemCount: 2,
+            since: opened,
+        }
+        const waiting = { ...IN_REVIEW, since: '2026-10-01T00:00:00.000Z', informationRequest: request }
+        const rows = activityStatusRows({ report: report({ bank: { USD: waiting } }), identityVerified: true })
+        expect(rows).toEqual([
+            { kind: 'account', account: { currency: 'USD', transfer: false }, word: 'action_needed', since: opened },
+        ])
+        // an API before the request's time: the wait's own time places the row
+        const { since: _since, ...untimed } = request
+        expect(
+            activityStatusRows({
+                report: report({ bank: { USD: { ...waiting, informationRequest: untimed } } }),
+                identityVerified: true,
+            })[0]
+        ).toHaveProperty('since', '2026-10-01T00:00:00.000Z')
+    })
     test('the Bridge postal code has no row: its card offers the correction', () => {
         expect(
             activityStatusRows({ report: report({ bank: { USD: POSTAL, EUR: POSTAL } }), identityVerified: true })
