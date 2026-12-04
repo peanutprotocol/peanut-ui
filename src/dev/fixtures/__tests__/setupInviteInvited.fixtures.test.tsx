@@ -19,9 +19,12 @@ import { EInviteType } from '@/services/services.types'
 import { stashInvite } from '@/utils/invite-stash'
 
 jest.mock('@/constants/dev-tools.consts', () => ({ DEV_TOOLS_ENABLED: true }))
+const mockRequests: { path: string; body?: unknown }[] = []
 jest.mock('@/utils/api-fetch', () => {
-    const respond = (path: string, options?: RequestInit) =>
-        jest.requireActual('@/dev/fixtures/respond').fixtureRespond(path, options)
+    const respond = (path: string, options?: RequestInit) => {
+        mockRequests.push({ path, body: typeof options?.body === 'string' ? JSON.parse(options.body) : undefined })
+        return jest.requireActual('@/dev/fixtures/respond').fixtureRespond(path, options)
+    }
     return { apiFetch: respond, serverFetch: respond }
 })
 jest.mock('@/hooks/useSetupFlow', () => ({
@@ -143,5 +146,9 @@ describe(NAME, () => {
         expect(
             screen.getByText((_text, element) => element?.tagName === 'P' && loose(element.textContent ?? '') === offer)
         ).toBeInTheDocument()
+        // the residence answer goes to the api, which decides the offer
+        expect(mockRequests.filter((request) => request.path === '/invites/validate').map((r) => r.body)).toEqual([
+            { inviteCode: 'fulano', country: 'AR' },
+        ])
     })
 })

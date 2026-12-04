@@ -2,19 +2,18 @@ import {
     REFERRAL_V3_FRIEND_REWARD_USD,
     REFERRAL_V3_FRIEND_SPEND_USD,
     REFERRAL_V3_INVITER_FIRST_STEP_USD,
-    REFERRAL_V3_OFFER_COUNTRIES,
     REFERRAL_V3_OFFER_END,
     REFERRAL_V3_OFFER_STOPPED,
     REFERRAL_V3_SEASON_START,
+    REFERRAL_V3_SHARER_OFFER_COUNTRIES,
 } from '@/constants/referral-v3.consts'
 import type { ResidenceProfile } from '@/interfaces/interfaces'
 
-// the offer is paid only in the listed markets, so an unknown country hides it (guess, konrad q5)
-export function showsReferralOffer(country: string | null | undefined, now: Date = new Date()): boolean {
-    if (REFERRAL_V3_OFFER_STOPPED || !country) return false
+// the season window and the stop switch; a friend's market comes from the api (referralOfferEligible)
+export function referralOfferOpen(now: Date = new Date()): boolean {
+    if (REFERRAL_V3_OFFER_STOPPED) return false
     const today = now.toISOString().slice(0, 10)
-    if (today < REFERRAL_V3_SEASON_START || today > REFERRAL_V3_OFFER_END) return false
-    return REFERRAL_V3_OFFER_COUNTRIES.includes(country.trim().toUpperCase())
+    return today >= REFERRAL_V3_SEASON_START && today <= REFERRAL_V3_OFFER_END
 }
 
 // share text reaches a friend whose country is unknown, so the sharer's own residence decides;
@@ -23,7 +22,10 @@ export function sharerSeesReferralOffer(
     residence: ResidenceProfile | null | undefined,
     now: Date = new Date()
 ): boolean {
-    return showsReferralOffer(residence?.verified?.country || residence?.declared?.country || null, now)
+    const country = residence?.verified?.country || residence?.declared?.country
+    return (
+        referralOfferOpen(now) && !!country && REFERRAL_V3_SHARER_OFFER_COUNTRIES.includes(country.trim().toUpperCase())
+    )
 }
 
 // pt-BR's short month ends in a period that would double the sentence's own, so a date that

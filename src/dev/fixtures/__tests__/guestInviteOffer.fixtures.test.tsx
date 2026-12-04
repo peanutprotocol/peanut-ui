@@ -3,7 +3,7 @@
  *
  * guest-invite-offer-badge and guest-invite-no-offer (TASK-25478, TASK-25435) reach the invite page states they
  * name: the page reads the fixture's route query, its invite lookup and inviter profile through the real fixture
- * responder, the visitor country the capture serves for /api/geo-country, and the clock at the fixture's `now`.
+ * responder (its lookup carries the api's referralOfferEligible answer) and the clock at the fixture's `now`.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, screen, waitFor } from '@testing-library/react'
@@ -13,8 +13,6 @@ import { SCREENS } from '@/dev/screens/catalogue'
 import { renderWithIntl } from '@/test-utils/intl'
 
 let mockSearch = ''
-let mockVisitorCountry: string | null = null
-let mockCountryReads = 0
 
 jest.mock('@/constants/dev-tools.consts', () => ({ DEV_TOOLS_ENABLED: true }))
 jest.mock('@/utils/api-fetch', () => {
@@ -22,14 +20,6 @@ jest.mock('@/utils/api-fetch', () => {
         jest.requireActual('@/dev/fixtures/respond').fixtureRespond(path, options)
     return { apiFetch: respond, serverFetch: respond }
 })
-// the capture answers /api/geo-country with the fixture's country; this stands in for that answer
-jest.mock('@/features/setup/country-signals', () => ({
-    ...jest.requireActual('@/features/setup/country-signals'),
-    fetchEdgeCountry: async () => {
-        mockCountryReads++
-        return mockVisitorCountry
-    },
-}))
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
     useSearchParams: () => new URLSearchParams(mockSearch),
@@ -99,8 +89,6 @@ function openFixture(name: string) {
     const fixture = FIXTURES[name]
     const route = new URL(fixture.route, 'http://fixture.local')
     mockSearch = route.search
-    mockVisitorCountry = fixture.geoCountry ?? null
-    mockCountryReads = 0
     window.history.replaceState({}, '', `${fixture.route}&__fixture=${name}`)
     // only Date is faked, so the offer window is the fixture's while waits keep real timers
     jest.useFakeTimers({
@@ -131,11 +119,9 @@ describe('guest invite fixtures', () => {
         expect(screen.queryByText(PLAIN)).not.toBeInTheDocument()
     })
 
-    it('guest-invite-no-offer: a visitor outside Latin America sees the usual line and no offer', async () => {
+    it('guest-invite-no-offer: a visitor outside the offer markets sees the usual line and no offer', async () => {
         openFixture('guest-invite-no-offer')
         expect(await screen.findByRole('heading', { name: 'alice invited you to Peanut' })).toBeInTheDocument()
-        // the page asked where the visitor is and got Germany, not a missing answer
-        await waitFor(() => expect(mockCountryReads).toBe(1))
         await act(async () => {})
         expect(screen.getByText(PLAIN)).toBeInTheDocument()
         expect(screen.queryByText(OFFER)).not.toBeInTheDocument()

@@ -6899,6 +6899,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         inviteCode: string;
+                        /** @description ISO 3166-1 alpha-2 residence country the friend answered in sign-up. Decides referralOfferEligible; without it the request's IP country decides. */
+                        country?: string;
                     };
                 };
             };
@@ -6923,7 +6925,7 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
-                            /** @description True when the season takes sign-ups and the inviter's residence is in a market where the friend gets their own Reward, not stopped by hand. */
+                            /** @description True when the season takes sign-ups, the offer is not stopped, and the friend's country (the request's country, else the request's IP country) is in a market where the friend gets their own Reward. False when neither country is known. */
                             referralOfferEligible: boolean;
                             username: string;
                         };
