@@ -1,4 +1,5 @@
 import { apiFetch } from '@/utils/api-fetch'
+import { unstable_cache } from '@/utils/no-cache'
 import type { paths } from '@/types/api.generated'
 
 // This module is imported by the /api/exchange-rate route (a React Server
@@ -170,6 +171,12 @@ export async function fetchDisplayRate(fromCurrency: string, toCurrency: string)
     }
     return rate
 }
+
+/**
+ * fetchDisplayRate held for a minute and shared by concurrent callers, for a
+ * reader outside react-query that asks once per row (history).
+ */
+export const getCachedDisplayRate = unstable_cache(fetchDisplayRate, ['fetchDisplayRate'], { revalidate: 60 })
 
 export interface CardMarkup {
     /** Markup as a fraction: card price = peanut price × (1 + rate). */

@@ -6,6 +6,7 @@ import { type Hash } from 'viem'
 import { getTokenDetails } from '@/utils/token.utils'
 import { loadChainRegistry, needsChainRegistry } from '@/utils/chain-registry'
 import { getCachedCurrencyPrice } from '@/app/actions/currency'
+import { getCachedDisplayRate } from '@/utils/fx.utils'
 import { isQuotableCurrency } from '@/constants/quotable-currencies.consts'
 import { type ChargeEntry } from '@/services/services.types'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
@@ -653,12 +654,14 @@ export async function completeHistoryEntry(entry: HistoryEntry): Promise<History
 
                 if (!hasCurrencyAmount || !isFinite(currNum) || approximatelyEqual) {
                     if (isFinalState(entry)) {
+                        // The API's withdrawal rate, the one every withdrawal screen shows: it
+                        // carries Peanut's FX margin whenever the margin is on (TASK-25700).
                         try {
-                            const price = await getCachedCurrencyPrice(entry.currency.code)
-                            const converted = Number.isFinite(usdNum) && price?.sell ? usdNum * price.sell : usdNum
+                            const rate = await getCachedDisplayRate('USD', entry.currency.code)
+                            const converted = Number.isFinite(usdNum) ? usdNum * rate : usdNum
                             entry.currency.amount = converted.toString()
                         } catch {
-                            // Reported once per provider request by the FX layer, not once per row.
+                            // The row keeps its amount; one failed rate is not worth a report per row.
                         }
                     } else {
                         // Unlike ONRAMP, OFFRAMP's `currency.amount` genuinely
