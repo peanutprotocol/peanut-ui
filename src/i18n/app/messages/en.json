@@ -2236,6 +2236,9 @@
             "pix": "Pix",
             "pixDescription": "Instant transfers in reais"
         },
+        "workingRoute": {
+            "primary": "{kind, select, ars {Add money with ARS} pix {Add money with Pix} other {Add money with crypto}}"
+        },
         "networkDrawer": {
             "title": "Choose network",
             "description": "Select the network you want to add from:",
@@ -5628,6 +5631,26 @@
             "bankTitle": "Bank transfer",
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up."
+        },
+        "actionSummary": {
+            "answerQuestions": "Answer questions",
+            "correctPostalCode": "Correct postal code",
+            "acceptTerms": "Review provider terms",
+            "addEmail": "Add an email address",
+            "addHomeAddress": "Add home address",
+            "addProofOfAddress": "Add a proof of address",
+            "addTaxId": "Add tax ID",
+            "addSourceOfFunds": "Add source of funds",
+            "addDeclaration": "Add required declaration",
+            "addBirthDetails": "Add birth details",
+            "addDetails": "Add missing details",
+            "idExpired": "Add a valid ID",
+            "retakeIdPhoto": "Retake ID photo",
+            "takeSelfie": "Take a selfie",
+            "verifyDifferentId": "Verify with another ID",
+            "verifyAgain": "Verify identity",
+            "providerCheck": "Continue with our provider",
+            "finishVerification": "Continue account setup"
         },
         "late": {
             "idCheck": "ID check in review",

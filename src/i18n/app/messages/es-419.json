@@ -2236,6 +2236,9 @@
             "pix": "Pix",
             "pixDescription": "Transferencias instantáneas en reales"
         },
+        "workingRoute": {
+            "primary": "{kind, select, ars {Agregar dinero con ARS} pix {Agregar dinero con Pix} other {Agregar dinero con cripto}}"
+        },
         "networkDrawer": {
             "title": "Elegir red",
             "description": "Elige la red desde la que quieres agregar:",
@@ -5628,6 +5631,26 @@
             "bankTitle": "Transferencia bancaria",
             "afterIdCheck": "Se habilita después de la verificación de identidad.",
             "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar."
+        },
+        "actionSummary": {
+            "answerQuestions": "Responder preguntas",
+            "correctPostalCode": "Corregir código postal",
+            "acceptTerms": "Revisar términos del proveedor",
+            "addEmail": "Agregar correo electrónico",
+            "addHomeAddress": "Agregar domicilio",
+            "addProofOfAddress": "Agregar comprobante de domicilio",
+            "addTaxId": "Agregar identificación fiscal",
+            "addSourceOfFunds": "Agregar origen de fondos",
+            "addDeclaration": "Agregar declaración requerida",
+            "addBirthDetails": "Agregar datos de nacimiento",
+            "addDetails": "Agregar datos faltantes",
+            "idExpired": "Agregar documento vigente",
+            "retakeIdPhoto": "Tomar nueva foto del documento",
+            "takeSelfie": "Tomar una selfie",
+            "verifyDifferentId": "Verificar con otro documento",
+            "verifyAgain": "Verificar identidad",
+            "providerCheck": "Continuar con nuestro proveedor",
+            "finishVerification": "Continuar configuración de cuenta"
         },
         "late": {
             "idCheck": "Verificación en revisión",

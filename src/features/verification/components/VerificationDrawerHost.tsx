@@ -4,8 +4,10 @@ import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
+import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
+import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
-import type { ClosedRow } from '@/features/deposit-accounts/hubRows'
+import { closedRowCurrency, type ClosedRow } from '@/features/deposit-accounts/hubRows'
 import { isPausedCorridor, pauseReasonOf } from '@/features/deposit-accounts/pausedCorridor'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
@@ -13,6 +15,7 @@ import { useCapNudge } from '@/features/limits/useCapNudge'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
+import { actionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
     accountEntry,
     accountWord,
@@ -86,7 +89,8 @@ function VerificationDrawers() {
     const tRoot = useTranslations()
     const router = useRouter()
     const { openSupportWithMessage } = useModalsContext()
-    const { capabilities } = useCapabilities()
+    const { capabilities, isLoading: capabilitiesLoading } = useCapabilities()
+    const { disabledMantecaCurrencies } = useKillSwitches()
     const { identity, isTerminalFailure } = useIdentityVerification()
     const refusal = useIdentityRefusal()
     const { identityVerified: isVerified } = useVerification()
@@ -222,7 +226,14 @@ function VerificationDrawers() {
                 const entry = accountEntry(report, feature, subject)
                 const corridor = corridorOf(subject)
                 // a paused rail's accounts are not listed: a holder's account reads the pause, not "Not set up"
-                if (isPausedCorridor(deposit.unavailable?.[corridor]))
+                if (isPausedCorridor(deposit.unavailable?.[corridor])) {
+                    const route = workingAddMoneyRoute({
+                        report,
+                        routes: capabilities.routes,
+                        residenceIso2s,
+                        excludeCurrency: subject,
+                        disabledMantecaCurrencies,
+                    })
                     return (
                         <ClosedRowDrawer
                             closed={{
@@ -231,8 +242,10 @@ function VerificationDrawers() {
                                 pauseReason: pauseReasonOf(deposit.unavailable?.[corridor]),
                             }}
                             onClose={close}
+                            workingRoute={{ kind: route.kind, onOpen: () => go(route.href) }}
                         />
                     )
+                }
                 const account = deposit.accounts[corridor]
                 const word = accountWord(account?.status, entry)
                 if (lockedOut(word)) return afterIdCheck(subject)
@@ -251,6 +264,15 @@ function VerificationDrawers() {
                             onAnswer={() => go(informationRequestHref(request.id))}
                         />
                     )
+                const route = capabilitiesLoading
+                    ? null
+                    : workingAddMoneyRoute({
+                          report,
+                          routes: capabilities.routes,
+                          residenceIso2s,
+                          excludeCurrency: subject,
+                          disabledMantecaCurrencies,
+                      })
                 return (
                     <AccountDrawer
                         open
@@ -260,8 +282,10 @@ function VerificationDrawers() {
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         postalStep={isBankPostalCodeStep(entry)}
+                        actionSummary={actionSummaryKey(entry, capabilities.nextActions)}
                         reasonCode={entry.reason}
                         since={entry.since}
+                        workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onStep={() => step(subject)}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() =>
@@ -276,6 +300,14 @@ function VerificationDrawers() {
                 const model = accountsModel
                 if (!model) return deposit.isLoading ? loadingDrawer(tRoot('depositAccounts.list.heldTitle')) : null
                 if (lockedOut(model.word)) return afterIdCheck('accounts')
+                const route = capabilitiesLoading
+                    ? null
+                    : workingAddMoneyRoute({
+                          report,
+                          routes: capabilities.routes,
+                          residenceIso2s,
+                          disabledMantecaCurrencies,
+                      })
                 const pixRoute = capabilities.routes?.find(
                     (route) => route.operation === 'withdraw' && route.method === 'PIX_BR'
                 )
@@ -314,6 +346,7 @@ function VerificationDrawers() {
                             } else
                                 support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}
+                        workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
                         mantecaHelp={{
@@ -334,6 +367,16 @@ function VerificationDrawers() {
         }
     }
 
+    const closedRoute = closedRow
+        ? workingAddMoneyRoute({
+              report,
+              routes: capabilities.routes,
+              residenceIso2s,
+              excludeCurrency: closedRowCurrency(closedRow),
+              disabledMantecaCurrencies,
+          })
+        : undefined
+
     return (
         <>
             {content()}
@@ -341,7 +384,11 @@ function VerificationDrawers() {
             {idCheck.modals}
             {capNudge.sdk}
             <SumsubKycModals flow={kycFlow} />
-            <ClosedRowDrawer closed={closedRow} onClose={() => setClosedRow(null)} />
+            <ClosedRowDrawer
+                closed={closedRow}
+                onClose={() => setClosedRow(null)}
+                workingRoute={closedRoute ? { kind: closedRoute.kind, onOpen: () => go(closedRoute.href) } : undefined}
+            />
         </>
     )
 }

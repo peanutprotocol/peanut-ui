@@ -6,7 +6,13 @@ import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import Badge from '@/components/Global/Badges/Badge'
 import { useAddMoneyReadiness } from './useAddMoneyReadiness'
-import { addMoneyMethodHref, type AddMoneyPickerMethod, type BankRowState, type LocalRowState } from './addMoneyMethods'
+import {
+    addMoneyMethodHref,
+    isBlockedOrReviewWord,
+    type AddMoneyPickerMethod,
+    type BankRowState,
+    type LocalRowState,
+} from './addMoneyMethods'
 import { splitLastUsed } from './lastUsedAddMethod'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
@@ -26,10 +32,14 @@ const ARS_RAIL = DEPOSIT_RAILS.BANK_TRANSFER_AR
 /** A row whose account asks for a step: a local transfer by its currency, or the bank row. */
 export type StepSubject = 'ARS' | 'BRL' | 'bank'
 
-/** What a row does on a tap: opens a page, opens a verification drawer, or starts the step its account asks for. */
-type RowTap = { href: string } | { drawer: VerificationDrawer; subject?: DrawerSubject } | { step: StepSubject }
+/** What a row does on a tap: opens a page, opens a verification drawer, starts an action step, or accepts Bridge terms directly. */
+type RowTap =
+    | { href: string }
+    | { drawer: VerificationDrawer; subject?: DrawerSubject }
+    | { step: StepSubject }
+    | { acceptTerms: { currency?: string; actionKey?: string } }
 
-/** A row's state: its pill, if any, and its tap. Its title and subtitle never change (Aleks, 29 Nov). */
+/** A row's state: its pill and its tap. */
 interface Row {
     word?: StatusWord | null
     tap: RowTap
@@ -51,6 +61,7 @@ export function AddMoneyMethodList({
     onLeave,
     onNavigate,
     onStep,
+    onAcceptTerms,
 }: {
     /** where the deposit a row opens goes back to */
     returnTo: string
@@ -68,6 +79,8 @@ export function AddMoneyMethodList({
     onNavigate?: () => Promise<unknown>
     /** an "Action needed" row starts its step at once (the page after the ID check), not the drawer before it */
     onStep?: (subject: StepSubject) => void
+    /** one-tap Bridge terms flow when the bank row only needs terms acceptance */
+    onAcceptTerms?: (target: { currency?: string; actionKey?: string }) => void
 }) {
     const t = useTranslations('addMoney.methods')
     const methodRows: Record<AddMoneyPickerMethod, { title: string; body: string; icon: ReactNode }> = {
@@ -118,7 +131,10 @@ export function AddMoneyMethodList({
         if (state.beforeIdCheck) return { tap: { drawer: 'after-id-check', subject: currency } }
         switch (state.word) {
             case 'action_needed':
-                return { word: state.word, tap: onStep ? { step: currency } : { drawer: 'account', subject: currency } }
+                return {
+                    word: state.word,
+                    tap: onStep ? { step: currency } : { drawer: 'account', subject: currency },
+                }
             // a wait opens the drawer that says who is on it, and escalates once it is late (Release 171 UX audit R2)
             case 'getting_ready':
             case 'under_review':
@@ -144,7 +160,12 @@ export function AddMoneyMethodList({
             case 'status':
                 return {
                     word: state.word,
-                    tap: state.word === 'action_needed' && onStep ? { step: 'bank' } : { drawer: 'accounts' },
+                    tap:
+                        state.word === 'action_needed' && onStep
+                            ? { step: 'bank' }
+                            : state.word === 'action_needed' && state.actionSummary === 'acceptTerms' && onAcceptTerms
+                              ? { acceptTerms: { currency: state.actionCurrency, actionKey: state.actionKey } }
+                              : { drawer: 'accounts' },
                 }
         }
     }
@@ -168,7 +189,10 @@ export function AddMoneyMethodList({
     const open = (key: AddMoneyPickerMethod, tap: RowTap) => {
         onSelect?.(key)
         if ('step' in tap) onStep?.(tap.step)
-        else if ('drawer' in tap) {
+        else if ('acceptTerms' in tap) {
+            if (onLeave) void onLeave().then(() => onAcceptTerms?.(tap.acceptTerms))
+            else onAcceptTerms?.(tap.acceptTerms)
+        } else if ('drawer' in tap) {
             // one URL holds both: the verification drawer opens while the caller closes its own
             void verificationDrawer.open(tap.drawer, tap.subject)
             void onLeave?.()
@@ -184,10 +208,11 @@ export function AddMoneyMethodList({
         ? pickerMethods.flatMap((key) => (key === 'bank' ? ['bank' as const, 'pix' as const] : [key]))
         : pickerMethods
     const { lastUsed: lead, others } = splitLastUsed(methods, lastUsed?.method)
+    const ordered = lead ? [lead, ...others] : others
 
     return (
         <ListGroup>
-            {(lead ? [lead, ...others] : others).map((key) => {
+            {ordered.map((key) => {
                 const row = rowFor(key)
                 const { title, body, icon } = methodRows[key]
                 // one pill per row: a state outranks "Last used", which is neutral, a fact with no tone (design.md)
@@ -196,6 +221,9 @@ export function AddMoneyMethodList({
                 ) : key === lead && lastUsed ? (
                     <Badge status="neutral" customText={lastUsed.label} />
                 ) : undefined
+                // Rows under partner review or refused keep a tap target to open their explanation + working route,
+                // but drop the navigation chevron so they never look like they open a bank account.
+                const showChevron = !isBlockedOrReviewWord(row.word)
                 return (
                     <ListItem
                         key={key}
@@ -204,7 +232,7 @@ export function AddMoneyMethodList({
                         bodyWrap
                         leading={icon}
                         trailing={pill}
-                        chevron
+                        chevron={showChevron}
                         data-testid={`${testIdPrefix}-${key}`}
                         onClick={() => open(key, row.tap)}
                     />

@@ -11,6 +11,10 @@ import messages from '@/i18n/app/messages/en.json'
 import { gateFromEntry, getGateUserMessage, getKycModalVariant } from '@/utils/capability-gate'
 import { InitiateKycModal } from '../InitiateKycModal'
 
+let mockOptionalAuth: { user: unknown; isFetchingUser: boolean } | null = null
+jest.mock('@/context/authContext', () => ({
+    useOptionalAuth: () => mockOptionalAuth,
+}))
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => ({ banking: false, card: false }),
 }))
@@ -36,6 +40,10 @@ const renderModal = (props: Partial<React.ComponentProps<typeof InitiateKycModal
             />
         </IntlWrapper>
     )
+
+beforeEach(() => {
+    mockOptionalAuth = null
+})
 
 describe('InitiateKycModal — gate kinds', () => {
     it("names Bridge's hosted check and continues to it, never asking for an ID upload", () => {
@@ -99,7 +107,7 @@ describe('page processing actions match their purpose', () => {
         const gotIt = screen.getByRole('button', { name: /got it/i })
         expect(gotIt.querySelector('svg')).toBeNull()
     })
-    it('slow processing has one support control without an upload icon', () => {
+    it('slow processing has a working route alongside one support control without an upload icon', () => {
         const onContactSupport = jest.fn()
         renderModal({
             variant: 'provider_rejection',
@@ -107,11 +115,54 @@ describe('page processing actions match their purpose', () => {
             pendingSince: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
             onContactSupport,
         })
+        expect(screen.getByRole('button', { name: 'Add money with crypto' })).toBeInTheDocument()
         const support = screen.getAllByRole('button', { name: /contact support/i })
         expect(support).toHaveLength(1)
         expect(support[0].querySelector('svg')).toBeNull()
         fireEvent.click(support[0])
         expect(onContactSupport).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        'guest_claim',
+        'qr_pay',
+        'card',
+        'card_decline',
+        'send',
+        'request_pay',
+        'withdraw',
+        'withdraw_bank',
+    ] as const)('never offers an add-money working route for non-add-money source %s', (source) => {
+        const onContactSupport = jest.fn()
+        const { unmount } = renderModal({
+            source,
+            variant: 'blocked',
+            reasonCode: 'terminal_rejection',
+            onContactSupport,
+        })
+        expect(screen.queryByRole('button', { name: /add money with/i })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: /contact support/i }))
+        expect(onContactSupport).toHaveBeenCalledTimes(1)
+        unmount()
+
+        renderModal({
+            source,
+            variant: 'provider_rejection',
+            reasonCode: 'requirements_in_review',
+        })
+        expect(screen.queryByRole('button', { name: /add money with/i })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /got it/i })).toBeInTheDocument()
+    })
+
+    it('hides the crypto fallback label while the user profile is still loading', () => {
+        mockOptionalAuth = { user: null, isFetchingUser: true }
+        renderModal({
+            source: 'unlock_payments',
+            variant: 'blocked',
+            reasonCode: 'terminal_rejection',
+        })
+        expect(screen.queryByRole('button', { name: /add money with/i })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /contact support/i })).toBeInTheDocument()
     })
 })
 
