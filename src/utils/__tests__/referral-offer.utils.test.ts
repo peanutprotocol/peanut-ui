@@ -66,25 +66,25 @@ describe('referralOfferValues', () => {
         en: {
             offerLine: 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.',
             shareTextOffer:
-                'Join me on Peanut. Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.',
+                'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.',
         },
         'es-419': {
             offerLine:
                 'Recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
             shareTextOffer:
-                'Únete a mí en Peanut. Recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
+                'Únete a mí en Peanut. En países elegibles, recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
         },
         'es-AR': {
             offerLine:
                 'Recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
             shareTextOffer:
-                'Sumate a Peanut conmigo. Recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
+                'Sumate a Peanut conmigo. En países elegibles, recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
         },
         'pt-BR': {
             offerLine:
                 'Receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR. A oferta termina em 7 de jan.',
             shareTextOffer:
-                'Vem pro Peanut comigo. Receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR. A oferta termina em 7 de jan.',
+                'Vem pro Peanut comigo. Em países elegíveis, receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR. A oferta termina em 7 de jan.',
         },
     }
 
@@ -100,6 +100,23 @@ describe('referralOfferValues', () => {
         expect({ offerLine, shareTextOffer }).toEqual(RENDERED[locale])
         for (const sentence of [offerLine, shareTextOffer, tGlobal('inviteFriendsModal.descriptionOffer', values)]) {
             expect(sentence).not.toMatch(/\.\./)
+        }
+    })
+
+    // the sharer's country picks the offer, so a friend in an excluded country can receive it (ui#4489)
+    const ELIGIBLE: Record<AppLocale, string> = {
+        en: 'In eligible countries',
+        'es-419': 'En países elegibles',
+        'es-AR': 'En países elegibles',
+        'pt-BR': 'Em países elegíveis',
+    }
+
+    it.each(APP_LOCALES)('says the sharer-side offer applies in eligible countries only, in %s', async (locale) => {
+        const messages = await loadMessages(locale)
+        const tGlobal = createTranslator({ locale, messages, namespace: 'global' })
+        const values = referralOfferValues(locale)
+        for (const key of ['inviteFriendsModal.shareTextOffer', 'inviteFriendsModal.descriptionOffer'] as const) {
+            expect(tGlobal(key, values).toLowerCase()).toContain(ELIGIBLE[locale].toLowerCase())
         }
     })
 })

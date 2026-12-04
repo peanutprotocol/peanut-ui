@@ -4582,8 +4582,8 @@
             "shareSheetTitle": "Compartilhar link de convite",
             "shareCta": "Compartilhar link de convite",
             "descriptionNoRewards": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
-            "descriptionOffer": "Seu amigo recebe USD {reward} de volta nos primeiros USD {spend}. Você recebe USD {inviterReward}.",
-            "shareTextOffer": "Vem pro Peanut comigo. Receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR. A oferta termina em {endDate}."
+            "descriptionOffer": "Em países elegíveis, seu amigo recebe USD {reward} de volta nos primeiros USD {spend}. Você recebe USD {inviterReward}.",
+            "shareTextOffer": "Vem pro Peanut comigo. Em países elegíveis, receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR. A oferta termina em {endDate}."
         },
         "confirmInviteModal": {
             "title": "{username} convidou você para o Peanut",

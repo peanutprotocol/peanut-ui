@@ -4582,8 +4582,8 @@
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
             "descriptionNoRewards": "Share your link so friends can join you on Peanut.",
-            "descriptionOffer": "Your friend gets ${reward} back on their first ${spend}. You get ${inviterReward}.",
-            "shareTextOffer": "Join me on Peanut. Get ${reward} back on your first ${spend} spent with the Peanut Card or QR. Offer ends {endDate}."
+            "descriptionOffer": "In eligible countries, your friend gets ${reward} back on their first ${spend}. You get ${inviterReward}.",
+            "shareTextOffer": "Join me on Peanut. In eligible countries, get ${reward} back on your first ${spend} spent with the Peanut Card or QR. Offer ends {endDate}."
         },
         "confirmInviteModal": {
             "title": "{username} invited you to Peanut",
