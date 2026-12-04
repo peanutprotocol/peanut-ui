@@ -9,8 +9,6 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/G
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { deriveResidenceRestrictionsFrom } from '@/hooks/useResidenceRestrictions'
 import { useResidenceRestrictionSets } from '@/hooks/useResidenceRestrictionSets'
-import { useKycIntents, type KycIntents } from '@/hooks/useKycIntents'
-import { localizedCountryName } from '@/utils/country-name.utils'
 import { updateUserById } from '@/app/actions/users'
 import posthog from 'posthog-js'
 import { buildResidenceCountryOptions } from '@/utils/residence-options'
@@ -18,16 +16,8 @@ import { readSecondResidence, storeDeclaredResidence, storeSecondResidence } fro
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
-import { LinkButton } from '@/components/0_Bruddle/LinkButton'
-
-const SERVICES = ['card', 'bank', 'local', 'qr'] as const
-type Service = (typeof SERVICES)[number]
-
-/** What the verified residence opens that the new one closes: the services a move ends once approved. */
-function servicesLost(current: KycIntents | undefined, next: KycIntents | undefined): Service[] {
-    if (!current || !next) return []
-    return SERVICES.filter((service) => current[service].available && !next[service].available)
-}
+import ResidenceSupportNote from '@/components/Profile/components/ResidenceSupportNote'
+import type { ResidenceMove } from '@/utils/residence-profile'
 
 interface ResidenceChangeDrawerProps {
     visible: boolean
@@ -37,26 +27,22 @@ interface ResidenceChangeDrawerProps {
     declared: string | null
     /** The durable second document country from /users/me. */
     declaredSecond?: string | null
-    /** KYC-verified residence, when one exists */
-    verified: string | null
-    /** Requested country waiting on the separate residence action. */
-    pending?: string | null
-    pendingStatus?: string | null
-    /** Sumsub put the pending residence review on hold for a person to check. */
-    pendingManualReview?: boolean
-    onContactSupport?: () => void
-    /** refetch the user so active and pending residence stay in sync */
+    /** The residence the verification provider approved. Set: only support changes it, so the drawer says so. */
+    approved: string | null
+    /** Only support changes the residence, also with no approved country on record (residenceSupportOnly). */
+    supportOnly?: boolean
+    /** The move support opened, while under review or after a refusal (residenceMoveOf). */
+    move?: ResidenceMove | null
+    /** refetch the user so the declared residence stays in sync */
     onSaved: () => Promise<unknown> | void
-    /** start the dedicated residence proof action for the pending country */
-    onReverify: (targetCountry: string) => void
 }
 
 /**
- * The residency-change flow, anchored on the Unlock payments residence row.
+ * The residence drawer, anchored on the Verification residence row.
  *
- * First-time declarations save immediately. For a verified user the selected
- * country is stored as pending: the active residence and completed identity
- * remain untouched until the dedicated applicant action is reviewed GREEN.
+ * A user whose residence only support changes cannot change it here: the drawer shows the approved
+ * country, a move support opened, and the way to support. Anyone else declares it, and the declaration
+ * saves at once (sign-up and first verification).
  */
 const ResidenceChangeDrawer = ({
     visible,
@@ -64,21 +50,19 @@ const ResidenceChangeDrawer = ({
     userId,
     declared,
     declaredSecond,
-    verified,
-    pending,
-    pendingStatus,
-    pendingManualReview,
-    onContactSupport,
+    approved,
+    supportOnly = false,
+    move = null,
     onSaved,
-    onReverify,
 }: ResidenceChangeDrawerProps) => {
     const t = useTranslations('profile.unlockPayments.changeModal')
+    const tResidence = useTranslations('profile.unlockPayments.residence')
     const tCommon = useTranslations('common')
     const restrictionSets = useResidenceRestrictionSets()
     const locale = useLocale()
     // Reports only inside /verify's flow; the profile page's drawer has no KYC screen around it.
     const control = useKycControl('change-residence')
-    const [selected, setSelected] = useState<string>(pending ?? declared ?? verified ?? '')
+    const [selected, setSelected] = useState<string>(declared ?? '')
     const [isSaving, setIsSaving] = useState(false)
     const saving = useRef(false)
     const [error, setError] = useState<string | null>(null)
@@ -88,28 +72,18 @@ const ResidenceChangeDrawer = ({
     // each time the modal opens (the user may have loaded late, or saved).
     useEffect(() => {
         if (!visible) return
-        setSelected(pending ?? declared ?? verified ?? '')
+        setSelected(declared ?? '')
         setError(null)
-    }, [visible, pending, declared, verified])
+    }, [visible, declared])
 
     const countryOptions = useMemo(() => buildResidenceCountryOptions(locale), [locale])
 
     const selectedRestrictions = restrictionSets
         ? deriveResidenceRestrictionsFrom(restrictionSets, selected || null)
         : null
-    const differsFromVerified = !!verified && !!selected && selected !== verified
-    const selectedUnderReview = pendingStatus === 'REVIEW_PENDING' && !!pending && selected === pending
-    // Slava, 2026-10-27: an approved move into a country that restricts a service closes it,
-    // so a verified user is told what they lose before confirming.
-    const { intents: verifiedIntents } = useKycIntents(verified)
-    const { intents: selectedIntents } = useKycIntents(differsFromVerified ? selected : null)
-    const lost = differsFromVerified ? servicesLost(verifiedIntents, selectedIntents) : []
-    const lostList = new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-        lost.map((service) => t(`lost.${service}`))
-    )
 
-    const save = async (reverifyAfter: boolean) => {
-        if (!userId || !selected || saving.current || selectedUnderReview) return false
+    const save = async () => {
+        if (!userId || !selected || saving.current) return
         saving.current = true
         setIsSaving(true)
         setError(null)
@@ -126,31 +100,22 @@ const ResidenceChangeDrawer = ({
             // before the /users/me field reaches production.
             // `null` from the server means "no second residence"; only an absent field falls back.
             const previousSecond = declaredSecond === undefined ? readSecondResidence(userId) : declaredSecond
-            // The compact /users/me omits `declared` when it equals the verified
-            // country, so the outgoing primary is the verified one then.
-            const outgoing = declared ?? verified
-            const isReorder = !!outgoing && previousSecond === selected
+            const isReorder = !!declared && previousSecond === selected
             const result = await updateUserById({
                 userId,
                 residenceCountry: selected,
-                ...(isReorder ? { secondResidenceCountry: outgoing } : {}),
+                ...(isReorder ? { secondResidenceCountry: declared } : {}),
             })
             if (result.error) {
-                setError(result.error)
-                return false
+                // A residence approved since this screen loaded: the API refuses the write and names support.
+                setError(
+                    result.code === 'RESIDENCE_CHANGE_SUPPORT_ONLY' ? tResidence('supportOnlyError') : result.error
+                )
+                return
             }
-            // For a verified move the server deliberately keeps the approved
-            // country active. Do not let the device mirror race ahead and make
-            // another surface treat an unreviewed country as authoritative.
-            if (!differsFromVerified) {
-                storeDeclaredResidence(userId, selected)
-                if (isReorder) storeSecondResidence(userId, outgoing)
-            }
-            posthog.capture(ANALYTICS_EVENTS.RESIDENCE_CHANGED, {
-                residence_country: selected,
-                differed_from_verified: differsFromVerified,
-                reverify_started: reverifyAfter,
-            })
+            storeDeclaredResidence(userId, selected)
+            if (isReorder) storeSecondResidence(userId, declared)
+            posthog.capture(ANALYTICS_EVENTS.RESIDENCE_CHANGED, { residence_country: selected })
             // The write already succeeded — a failed user refetch must not trap
             // the user in the modal or surface as an unhandled rejection.
             try {
@@ -159,11 +124,8 @@ const ResidenceChangeDrawer = ({
                 console.error('failed to refetch user after residence change:', e)
             }
             onClose()
-            if (reverifyAfter) onReverify(selected)
-            return true
         } catch {
             setError(tCommon('somethingWentWrong'))
-            return false
         } finally {
             saving.current = false
             setIsSaving(false)
@@ -186,40 +148,26 @@ const ResidenceChangeDrawer = ({
                     <div className="mb-3 flex w-full flex-col items-center gap-4">
                         <IconBubble {...CONCEPT_ICONS.otherCountries} />
                         <DrawerHeader className="w-full gap-2 p-0 text-center sm:text-center">
-                            <DrawerTitle>{t('title')}</DrawerTitle>
+                            <DrawerTitle>{approved || supportOnly ? tResidence('label') : t('title')}</DrawerTitle>
                         </DrawerHeader>
                     </div>
-                    <div className="flex w-full flex-col gap-3 text-center">
-                        <p className="text-body-s">{t('description')}</p>
-                        <CountryCombobox
-                            showFlags
-                            options={countryOptions}
-                            placeholder={t('countryPlaceholder')}
-                            value={selected || undefined}
-                            onValueChange={(country) => {
-                                if (saving.current) return
-                                control.track('residence_country', 'select', country)
-                                setSelected(country)
-                            }}
-                        />
-                        {differsFromVerified && (
-                            <p className="text-body-xs text-foreground-secondary">{t('verifiedMismatchNote')}</p>
-                        )}
-                        {selectedUnderReview && (
-                            <Callout priority="attention" title={t('reviewTitle')}>
-                                {pendingManualReview ? t('manualReviewBody') : t('reviewBody')}
-                            </Callout>
-                        )}
-                        {lost.length > 0 ? (
-                            <Callout priority="attention" title={t('lostTitle')} data-testid="residence-change-lost">
-                                {t('lostBody', {
-                                    country: localizedCountryName(locale, selected, selected),
-                                    services: lostList,
-                                })}
-                            </Callout>
-                        ) : (
-                            selectedRestrictions &&
-                            (selectedRestrictions.banking || selectedRestrictions.card) && (
+                    {approved || supportOnly ? (
+                        <ResidenceSupportNote country={approved} move={move} />
+                    ) : (
+                        <div className="flex w-full flex-col gap-3 text-center">
+                            <p className="text-body-s">{t('description')}</p>
+                            <CountryCombobox
+                                showFlags
+                                options={countryOptions}
+                                placeholder={t('countryPlaceholder')}
+                                value={selected || undefined}
+                                onValueChange={(country) => {
+                                    if (saving.current) return
+                                    control.track('residence_country', 'select', country)
+                                    setSelected(country)
+                                }}
+                            />
+                            {selectedRestrictions && (selectedRestrictions.banking || selectedRestrictions.card) && (
                                 <p className="text-body-xs text-foreground-secondary">
                                     {selectedRestrictions.banking && selectedRestrictions.card
                                         ? t('fullRestrictionNote')
@@ -227,38 +175,22 @@ const ResidenceChangeDrawer = ({
                                           ? t('cardRestrictionNote')
                                           : t('bankingRestrictionNote')}
                                 </p>
-                            )
-                        )}
-                        {error && <Callout priority="error">{error}</Callout>}
-                        <Button
-                            variant="primary"
-                            shadowSize="4"
-                            className="mt-1 w-full justify-center"
-                            disabled={isSaving || !selected || !userId || selectedUnderReview}
-                            onClick={() => {
-                                control.track('save', 'tap')
-                                void save(false)
-                            }}
-                        >
-                            {isSaving ? tCommon('loading') : lost.length > 0 ? t('saveAnyway') : t('save')}
-                        </Button>
-                        {differsFromVerified && !selectedUnderReview && (
+                            )}
+                            {error && <Callout priority="error">{error}</Callout>}
                             <Button
-                                variant="secondary"
-                                className="w-full justify-center"
-                                disabled={isSaving}
+                                variant="primary"
+                                shadowSize="4"
+                                className="mt-1 w-full justify-center"
+                                disabled={isSaving || !selected || !userId}
                                 onClick={() => {
-                                    control.track('save_and_reverify', 'tap')
-                                    void save(true)
+                                    control.track('save', 'tap')
+                                    void save()
                                 }}
                             >
-                                {t('saveAndReverify')}
+                                {isSaving ? tCommon('loading') : t('save')}
                             </Button>
-                        )}
-                        {selectedUnderReview && onContactSupport && (
-                            <LinkButton onClick={onContactSupport}>{tCommon('contactSupport')}</LinkButton>
-                        )}
-                    </div>
+                        </div>
+                    )}
                 </div>
             </DrawerContent>
         </Drawer>

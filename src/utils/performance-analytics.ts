@@ -146,7 +146,6 @@ const API_STATIC_ROUTES = new Set([
     '/users/logout',
     '/users/me',
     '/users/me/delete',
-    '/users/residence-change/start',
     '/users/saved-addresses',
     '/users/username/check',
     '/validate-bank-account-number',

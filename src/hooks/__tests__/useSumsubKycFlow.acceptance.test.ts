@@ -33,7 +33,6 @@ jest.mock('@/app/actions/sumsub', () => ({
     initiateSumsubKyc: jest.fn(),
     initiateSelfHealResubmission: jest.fn(),
     restartIdentityVerification: jest.fn(),
-    startResidenceChangeVerification: jest.fn(),
     startKycAction: jest.fn(),
     refreshVerificationSession: jest.fn(),
     getVerificationSession: jest.fn(async () => null),

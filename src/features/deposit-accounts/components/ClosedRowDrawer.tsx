@@ -12,6 +12,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { findPixRoute, pixRefusalCopy } from '@/features/pix/pixRoute.utils'
 import { usePixRouteRefusalLine } from '@/features/pix/usePixRouteRefusalLine'
+import { useResidenceDoor } from '@/hooks/useResidenceDoor'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import { useTranslations } from 'next-intl'
 import { DRAWER_CLOSE_MS } from '../drawer'
@@ -43,7 +44,7 @@ const RESIDENCE_COPY = {
 export function ClosedRowDrawer({
     closed,
     onClose,
-    onChangeResidence,
+    returnTo,
     onPayQr,
     onRetry,
     heldAccounts = [],
@@ -53,8 +54,8 @@ export function ClosedRowDrawer({
     /** the tapped row and why it is closed; null keeps the drawer shut */
     closed: ClosedRow | null
     onClose: () => void
-    /** opens the residence change, on this screen or on Accounts and payments */
-    onChangeResidence: () => void
+    /** where Back from the residence screen lands, when the residence door is offered */
+    returnTo?: string
     onPayQr?: () => void
     /** reads the accounts again, for a row the backend could not check */
     onRetry?: () => void
@@ -81,6 +82,7 @@ export function ClosedRowDrawer({
     const livesInUs =
         residences.length > 0 && residences.every((country) => ['US', 'USA'].includes(country!.toUpperCase()))
     const { identity } = useIdentityVerification()
+    const residenceDoor = useResidenceDoor()
 
     const content = closed ? drawerContent(closed) : null
 
@@ -106,7 +108,7 @@ export function ClosedRowDrawer({
                     title: t(`${base}.residenceTitle`),
                     // paying a QR code or a Pix key needs no residence, so that way stays open
                     body: `${t(`${base}.residenceRequired`)} ${t(`${base}.qrPay`)}`,
-                    cta: { label: t('details.residenceCta'), act: onChangeResidence },
+                    cta: { label: residenceDoor.label, act: () => residenceDoor.open(returnTo) },
                     link: onPayQr ? { label: t('details.qrPayCta'), act: onPayQr } : undefined,
                 }
             }
@@ -200,7 +202,7 @@ export function ClosedRowDrawer({
                     // English on purpose: it is for the support agent, not the user
                     act: () => openSupportWithMessage(`Account not offered: ${row.corridor}`),
                 }
-                const residenceLink = { label: t('details.residenceCta'), act: onChangeResidence }
+                const residenceLink = { label: residenceDoor.label, act: () => residenceDoor.open(returnTo) }
                 return {
                     title: t('gate.blockedTitle', { currency: DEPOSIT_RAILS[row.corridor].currency }),
                     body: t('list.notOfferedHereBody'),
@@ -216,7 +218,7 @@ export function ClosedRowDrawer({
                     title: t('gate.blockedTitle', { currency: DEPOSIT_RAILS[row.corridor].currency }),
                     body: t('list.residenceRestrictedBody', { currency: DEPOSIT_RAILS[row.corridor].currency }),
                     cta: routeCta ?? { label: tCommon('gotIt') },
-                    link: { label: t('details.residenceCta'), act: onChangeResidence },
+                    link: { label: residenceDoor.label, act: () => residenceDoor.open(returnTo) },
                 }
             // nothing about the user: the corridor is not open to them yet
             case 'not-open':
@@ -259,7 +261,7 @@ export function ClosedRowDrawer({
                 return {
                     title: tAccounts('residence.unknown'),
                     body: t('list.residenceMissingBody', { currency: DEPOSIT_RAILS[row.corridor].currency }),
-                    cta: { label: t('details.residenceCta'), act: onChangeResidence },
+                    cta: { label: residenceDoor.label, act: () => residenceDoor.open(returnTo) },
                 }
             // the provider preview failed: say so, blame nothing, and read again
             case 'unchecked':

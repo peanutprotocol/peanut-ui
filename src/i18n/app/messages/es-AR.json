@@ -254,7 +254,13 @@
                 "unverified": "Sin confirmar",
                 "change": "Cambiar",
                 "set": "Definir",
-                "pendingReverify": "Cambio a {country} pendiente de verificación"
+                "supportLine": "¿Te mudaste a otro país? Contactá a soporte para cambiarlo.",
+                "supportWhy": "Vas a tener que subir un documento oficial que muestre tu dirección en tu nuevo país. Soporte te envía un enlace seguro para hacerlo.",
+                "supportWhyLabel": "Qué necesitás para cambiarlo",
+                "supportOnlyError": "Para cambiar tu país de residencia, contactá a soporte.",
+                "moveWaiting": "Tu cambio a {country} espera tu documento.",
+                "moveInReview": "Tu cambio a {country} está en revisión.",
+                "moveRefused": "Tu cambio a {country} no fue aprobado."
             },
             "rows": {
                 "brl": "BRL · Pix",
@@ -269,12 +275,10 @@
                 "title": "Cambiar residencia",
                 "description": "Elegí el país donde vivís legalmente: el que muestran tus documentos.",
                 "countryPlaceholder": "Seleccioná el país",
-                "verifiedMismatchNote": "Tu residencia verificada no cambia hasta que se apruebe una nueva verificación. Mientras esté pendiente, la disponibilidad va a seguir las reglas más estrictas de ambos países.",
                 "fullRestrictionNote": "Atención: las transferencias bancarias y la emisión de tarjetas no están disponibles para residentes de este país.",
                 "cardRestrictionNote": "Atención: la tarjeta no está disponible para residentes de este país.",
                 "bankingRestrictionNote": "Atención: las transferencias bancarias no están disponibles para residentes de este país.",
-                "save": "Guardar",
-                "saveAndReverify": "Enviar documentos"
+                "save": "Guardar"
             },
             "degraded": {
                 "title": "La verificación está temporalmente caída",
@@ -1119,10 +1123,7 @@
             "requiresInfoWaitBody": "No tenés que hacer nada más por ahora. Tu solicitud va a avanzar cuando nuestro socio de tarjetas revise tu documento.",
             "requiresSupportBody": "Tuvimos un problema al procesar tu solicitud de tarjeta. Nuestro equipo necesita revisarlo. Escribile a soporte y lo resolvemos.",
             "rejectedBody": "Podés seguir usando Peanut sin problema para depositar, retirar y pagar con cripto.",
-            "geoBlockedBody": "La disponibilidad de la tarjeta depende de dónde vivís. Podés seguir usando las otras funciones de Peanut disponibles para vos.",
-            "pendingResidenceBlockedTitle": "Cambio de residencia pendiente",
-            "pendingResidenceBlockedBody": "Tu residencia aprobada sigue activa, pero las solicitudes de tarjeta están pausadas mientras haya un cambio de residencia pendiente. Revisá o cancelá ese cambio para continuar.",
-            "pendingResidenceBlockedCta": "Revisar cambio de residencia"
+            "geoBlockedBody": "La disponibilidad de la tarjeta depende de dónde vivís. Podés seguir usando las otras funciones de Peanut disponibles para vos."
         },
         "cancel": {
             "body": "No vas a poder volver a usarla.",
@@ -1556,7 +1557,6 @@
         "errorVerificationFailed": "La verificación falló. Intentalo de nuevo.",
         "errorInitiateFailed": "No pudimos iniciar la verificación. Intentalo de nuevo.",
         "errorRestartFailed": "No pudimos reiniciar la verificación de identidad. Intentalo de nuevo.",
-        "errorResidenceChangeFailed": "No pudimos iniciar la verificación de residencia. Intentalo de nuevo.",
         "errorResubmitFailed": "No pudimos iniciar el reenvío de documentos. Intentalo de nuevo.",
         "errorNoResponse": "No hubo respuesta del servidor. Intentalo de nuevo.",
         "errorStartDocVerification": "No pudimos iniciar la verificación de documentos. Intentalo de nuevo.",
@@ -1878,7 +1878,7 @@
                 }
             },
             "labels": {
-                "countryLocked": "Tu país de residencia. Podés cambiarlo en Perfil."
+                "countryLocked": "Tu país de residencia. Para cambiarlo, contactá a soporte."
             },
             "addressMinimum": "La calle y el número juntos deben tener al menos {count} caracteres.",
             "errors": {
@@ -2445,7 +2445,7 @@
         },
         "errors": {
             "generic": "No pudimos abrir la cuenta. Probá de nuevo en un momento.",
-            "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Actualizá tu residencia si te mudaste.",
+            "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Si te mudaste, contactá a soporte.",
             "refused": "No pudimos abrir esta cuenta por ahora. Probá de nuevo en unos minutos. Si sigue fallando, contactá a soporte.",
             "providerRefused": "No pudimos abrir esta cuenta, y volver a intentarlo no lo va a cambiar. Contactá a soporte y lo revisamos.",
             "tooManyAttempts": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."

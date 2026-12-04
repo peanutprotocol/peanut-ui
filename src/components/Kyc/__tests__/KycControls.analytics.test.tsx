@@ -711,15 +711,7 @@ it('records Rain information continue/support/back, policy and residence control
     capture.mockClear()
     view.rerender(<ApplicationStatusScreen variant="geo-blocked" />)
     fireEvent.click(screen.getByRole('link'))
-    view.rerender(<ApplicationStatusScreen variant="pending-residence-blocked" />)
-    fireEvent.click(screen.getByRole('link'))
-    expectControls(
-        [
-            ['policy', 'tap'],
-            ['change_residence', 'tap'],
-        ],
-        'kyc_status'
-    )
+    expectControls([['policy', 'tap']], 'kyc_status')
     expect(controls().every((props) => props.screen_id === 'card-status')).toBe(true)
     cleanup()
 })

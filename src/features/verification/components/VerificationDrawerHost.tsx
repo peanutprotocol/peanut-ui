@@ -33,7 +33,6 @@ import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import type { ProviderId } from '@/types/provider.types'
 import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { providerIdFor } from '@/utils/provider.utils'
-import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -239,7 +238,6 @@ function VerificationDrawers() {
                                 pauseReason: pauseReasonOf(deposit.unavailable?.[corridor]),
                             }}
                             onClose={close}
-                            onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
                             workingRoute={{ kind: route.kind, onOpen: () => go(route.href) }}
                         />
                     )
@@ -378,7 +376,6 @@ function VerificationDrawers() {
             <ClosedRowDrawer
                 closed={closedRow}
                 onClose={() => setClosedRow(null)}
-                onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
                 workingRoute={closedRoute ? { kind: closedRoute.kind, onOpen: () => go(closedRoute.href) } : undefined}
             />
         </>

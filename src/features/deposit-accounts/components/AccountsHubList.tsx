@@ -74,7 +74,7 @@ export function AccountsHubList({
     bankRows,
     onBankRowClick,
     onVerifyPix,
-    onChangeResidence,
+    returnTo,
     isKycDegraded = false,
     searchTerm = '',
     extraRows = [],
@@ -92,7 +92,8 @@ export function AccountsHubList({
     onBankRowClick: (row: UnlockRow) => void
     /** The Bank account list can open a verification drawer for the Pix top-up. */
     onVerifyPix?: () => void
-    onChangeResidence: () => void
+    /** where Back from the residence screen lands */
+    returnTo?: string
     /** verification is down, so a bank row that needs it explains that instead */
     isKycDegraded?: boolean
     /** filters every row; the caller owns the field */
@@ -421,7 +422,7 @@ export function AccountsHubList({
             <ClosedRowDrawer
                 closed={closed}
                 onClose={() => setClosed(null)}
-                onChangeResidence={onChangeResidence}
+                returnTo={returnTo}
                 onRetry={accounts?.onRetry}
                 // only an active account has details that take money now; one provisioning or revoked does not
                 heldAccounts={held.filter((corridor) => accounts?.accounts[corridor]?.status === 'active')}

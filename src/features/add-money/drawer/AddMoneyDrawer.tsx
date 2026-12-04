@@ -74,6 +74,7 @@ function bankView(plan: DrawerBankPlan): AddMoneyDrawerView {
  */
 export function AddMoneyDrawer({
     open,
+    nested = false,
     method: openedWith,
     targetUsd,
     funded,
@@ -87,6 +88,8 @@ export function AddMoneyDrawer({
     onBankSent,
 }: {
     open: boolean
+    /** true when rendered inside another Drawer (vaul NestedRoot contract) */
+    nested?: boolean
     /** the method the place picked; without one the drawer opens on the choice of methods */
     method?: DrawerMethod
     /** the place's funded state, for the add-funds event a rail picked here sends */
@@ -268,7 +271,7 @@ export function AddMoneyDrawer({
     }
     return (
         <>
-            <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onDismiss()}>
+            <Drawer nested={nested} open={open} onOpenChange={(isOpen) => !isOpen && onDismiss()}>
                 <DrawerContent
                     className="pb-4"
                     accessibleTitle={subView ? title : undefined}

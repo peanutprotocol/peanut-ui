@@ -9,7 +9,6 @@ import {
     restartIdentityVerification,
     startHostedVerification,
     startKycAction,
-    startResidenceChangeVerification,
 } from '@/app/actions/sumsub'
 import { activateKycFeature } from '@/app/actions/kyc-feature-activation'
 import { startFeatureReverification } from '@/app/actions/kyc-reverification'
@@ -115,13 +114,6 @@ const CALL_SITES: Array<[string, () => Promise<unknown>, string, OfferedStep, st
         'POST /users/identity',
         'identity_start',
         'LATAM',
-    ],
-    [
-        'startResidenceChangeVerification',
-        () => startResidenceChangeVerification('AR'),
-        'POST /users/residence-change/start',
-        'residence_change',
-        'AR',
     ],
     [
         'activateKycFeature',

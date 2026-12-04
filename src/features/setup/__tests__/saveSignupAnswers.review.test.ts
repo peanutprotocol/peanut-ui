@@ -234,7 +234,7 @@ describe('a refusal drops only the group it refused', () => {
             'residenceCountry' in input
                 ? {
                       error: 'Finish verification first',
-                      code: 'RESIDENCE_CHANGE_UNAVAILABLE',
+                      code: 'RESIDENCE_CHANGE_SUPPORT_ONLY',
                       failureKind: 'http',
                       status: 409,
                   }

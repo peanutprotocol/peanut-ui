@@ -32,7 +32,8 @@ jest.mock('@tanstack/react-query', () => ({
 }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
 jest.mock('@/components/TransactionDetails/transaction-predicates', () => ({
-    isMantecaOnrampEntry: () => false,
+    isMantecaOnrampEntry: (transaction: { extraDataForDrawer?: { provider?: string } }) =>
+        transaction.extraDataForDrawer?.provider === 'MANTECA',
     isRequestEntry: () => false,
 }))
 jest.mock('@/hooks/useTransactionHistory', () => ({
@@ -216,6 +217,55 @@ describe('CancelDepositActions confirmation gate', () => {
         expect(setIsModalOpen).toHaveBeenLastCalledWith(true)
         fireEvent.click(screen.getByText('Dismiss'))
         await waitFor(() => expect(setIsModalOpen).toHaveBeenLastCalledWith(false))
+    })
+})
+
+describe('CancelDepositActions confirm text', () => {
+    const pendingMantecaOnramp = (code: string) =>
+        ({
+            id: 'tx-2',
+            direction: 'bank_deposit',
+            status: 'pending',
+            currency: { amount: '10000', code },
+            extraDataForDrawer: { provider: 'MANTECA' },
+        }) as unknown as Transaction
+
+    const confirmText = (transaction: Transaction) => {
+        render(<Harness transaction={transaction} />)
+        fireEvent.click(screen.getByText('Open cancel'))
+        return screen.getByTestId('confirm-drawer').textContent
+    }
+
+    // our cancel never reaches Manteca: pesos that land later stay there and
+    // the API converts them for the Peanut balance (TASK-25550, api#2058)
+    it('a Manteca peso deposit says late pesos become dollars, not that the bank gets them back', () => {
+        const text = confirmText(pendingMantecaOnramp('ARS'))
+
+        expect(text).toContain(
+            'If your pesos arrive after you cancel, we convert them to dollars and add them to your Peanut balance, usually within a few hours.'
+        )
+        expect(text).not.toContain('returned to your bank')
+    })
+
+    it('a Bridge deposit keeps the return-to-bank text', () => {
+        const text = confirmText(pendingBridgeOnramp)
+
+        expect(text).toContain('the money will be returned to your bank instead.')
+        expect(text).not.toContain('pesos')
+    })
+
+    it('a Manteca BRL deposit keeps the return-to-bank text', () => {
+        expect(confirmText(pendingMantecaOnramp('BRL'))).toContain('the money will be returned to your bank instead.')
+    })
+
+    it('confirming a Manteca peso deposit cancels it through Manteca', async () => {
+        mockMantecaCancel.mockResolvedValue({})
+        confirmText(pendingMantecaOnramp('ARS'))
+
+        fireEvent.click(screen.getByText('Yes, cancel deposit'))
+
+        await waitFor(() => expect(mockMantecaCancel).toHaveBeenCalledWith('tx-2'))
+        expect(mockCancelOnramp).not.toHaveBeenCalled()
     })
 })
 

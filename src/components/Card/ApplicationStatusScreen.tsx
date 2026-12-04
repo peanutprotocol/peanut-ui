@@ -10,7 +10,6 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { DocumentRequestState } from '@/components/Kyc/DocumentRequestState'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
-import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 
 type Variant =
     | 'pending'
@@ -21,7 +20,6 @@ type Variant =
     | 'requires-support'
     | 'rejected'
     | 'geo-blocked'
-    | 'pending-residence-blocked'
 
 interface Props {
     variant: Variant
@@ -63,10 +61,6 @@ const COPY_KEYS = {
     'requires-support': { title: 'status.requiresSupportTitle', body: 'status.requiresSupportBody' },
     rejected: { title: 'status.rejectedTitle', body: 'status.rejectedBody' },
     'geo-blocked': { title: 'status.geoBlockedTitle', body: 'status.geoBlockedBody' },
-    'pending-residence-blocked': {
-        title: 'status.pendingResidenceBlockedTitle',
-        body: 'status.pendingResidenceBlockedBody',
-    },
 } as const satisfies Record<Variant, { title: string; body: string }>
 
 /** A collected proof of address on its way to, or with, the card partner: nothing for the user to do. */
@@ -209,9 +203,7 @@ const ApplicationStatusScreen: FC<Props> = ({
                                 <p>{t(bodyKey)}</p>
                             </>
                         }
-                        tone={
-                            variant === 'requires-info' || variant === 'pending-residence-blocked' ? 'warning' : 'error'
-                        }
+                        tone={variant === 'requires-info' ? 'warning' : 'error'}
                         pose={variant === 'geo-blocked' ? 'worried' : undefined}
                     >
                         {variant === 'geo-blocked' && (
@@ -221,11 +213,6 @@ const ApplicationStatusScreen: FC<Props> = ({
                                 onClick={() => track('policy', 'tap')}
                             >
                                 {t('status.geoBlockedPolicyLink')}
-                            </LinkButton>
-                        )}
-                        {variant === 'pending-residence-blocked' && (
-                            <LinkButton href={RESIDENCE_CHANGE_HREF} onClick={() => track('change_residence', 'tap')}>
-                                {t('status.pendingResidenceBlockedCta')}
                             </LinkButton>
                         )}
                         {selfServeAction && (

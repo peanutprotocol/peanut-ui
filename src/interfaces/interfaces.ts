@@ -319,6 +319,8 @@ export interface ResidenceProfile {
         heldAt?: string | null
     } | null
     secondaryDeclaredCountry?: string | null
+    /** After the first approval only support changes the residence, also while no country is verified (TASK-25678). */
+    supportOnly?: boolean
 }
 
 export interface SignupGeo {

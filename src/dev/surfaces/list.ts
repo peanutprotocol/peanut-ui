@@ -54,6 +54,13 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         captureState: ['closed=card-restricted', 'reason=geo-blocked', 'residence=US', 'state=NY'],
         expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
     },
+    'deposit-residence-door': {
+        name: 'Closed Pix row drawer — the residence door for a user with an approved residence',
+        path: 'features/deposit-accounts/components/ClosedRowDrawer.tsx',
+        shotFixture: 'profile-accounts-residence-door',
+        captureState: ['closed=residence', 'corridor=PIX_BR', 'residence=PT (approved)'],
+        expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
+    },
     'deposit-account-limit-held': {
         name: 'Account limit drawer — the held accounts lead, each opening its details',
         path: 'features/deposit-accounts/components/ClosedRowDrawer.tsx',
@@ -382,16 +389,13 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         expectSelector: OPEN_DIALOG,
         name: 'ResidenceChangeDrawer',
         path: 'Profile/views/ResidenceChangeDrawer.tsx',
+        captureState: ['approved=none'],
     },
-    '45-d-residence-review': {
-        name: 'Residence change under review',
+    '45-d-residence-support-note': {
+        expectSelector: OPEN_DIALOG,
+        name: 'Residence approved: change through support',
         path: 'Profile/views/ResidenceChangeDrawer.tsx',
-        captureState: ['pendingStatus=REVIEW_PENDING'],
-    },
-    '45-e-residence-manual-review': {
-        name: 'Residence change held for manual review',
-        path: 'Profile/views/ResidenceChangeDrawer.tsx',
-        captureState: ['pendingStatus=REVIEW_PENDING', 'pendingManualReview=true'],
+        captureState: ['approved=ES'],
     },
     '48-c-balancewarningmodal': {
         expectSelector: OPEN_DIALOG,

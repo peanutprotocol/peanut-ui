@@ -503,12 +503,6 @@ export type ApplyForCardResponse =
           message: string
       }
     | {
-          // Approved residence is eligible, but a restricted residence change
-          // is still pending. Recoverable by reviewing/cancelling that request.
-          status: 'pending-residence-blocked'
-          message: string
-      }
-    | {
           // Smart Paperwork Verification: the card answers (purpose, job, income, spend,
           // phone) are not all in Sumsub yet, or Rain refused the job title
           // (step 'work'). Ask them, then apply again.
@@ -1019,11 +1013,8 @@ export const rainApi = {
                 (reverification) => ({ status: 'feature-reverification-required', reverification })
             )
         } catch (e) {
-            // Residence denials are HTTP 403s, so normalize both stable codes
-            // into the success union. Keep a prohibited ACTIVE residence
-            // terminal while routing a prohibited PENDING change to its
-            // recoverable residence-management screen.
-            if (e instanceof ApiError && (e.code === 'geo-blocked' || e.code === 'pending-residence-blocked')) {
+            // A residence denial is an HTTP 403, so normalize its stable code into the success union.
+            if (e instanceof ApiError && e.code === 'geo-blocked') {
                 return { status: e.code, message: e.message }
             }
             if (e instanceof ApiError && e.code === 'verified-name-missing') {

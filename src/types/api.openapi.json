@@ -23223,12 +23223,6 @@
 												},
 												{
 													"enum": [
-														"pending-residence-blocked"
-													],
-													"type": "string"
-												},
-												{
-													"enum": [
 														"provider-not-in-plan"
 													],
 													"type": "string"
@@ -31740,7 +31734,7 @@
 													"anyOf": [
 														{
 															"enum": [
-																"RESIDENCE_CHANGE_UNAVAILABLE"
+																"RESIDENCE_CHANGE_SUPPORT_ONLY"
 															],
 															"type": "string"
 														},
@@ -36521,7 +36515,7 @@
 		},
 		"/users/identity/restart": {
 			"post": {
-				"description": "Open a non-destructive residence Applicant Action for legacy clients with a pending residence; otherwise reset IDENTITY only for an authorised document-replacement flow.",
+				"description": "Reset IDENTITY only for an authorised document-replacement flow, re-checking the approved residence. It never moves a residence: only support does (TASK-25678).",
 				"requestBody": {
 					"content": {
 						"application/json": {
@@ -43230,6 +43224,10 @@
 															"type": "null"
 														}
 													]
+												},
+												"supportOnly": {
+													"description": "After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note.",
+													"type": "boolean"
 												}
 											},
 											"required": [
@@ -46535,6 +46533,10 @@
 																}
 															]
 														},
+														"supportOnly": {
+															"description": "After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note.",
+															"type": "boolean"
+														},
 														"verified": {
 															"anyOf": [
 																{
@@ -48213,6 +48215,10 @@
 															"type": "null"
 														}
 													]
+												},
+												"supportOnly": {
+													"description": "After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note.",
+													"type": "boolean"
 												}
 											},
 											"required": [
@@ -48781,187 +48787,6 @@
 			"post": {
 				"responses": {
 					"200": {
-						"description": "Default Response"
-					}
-				}
-			}
-		},
-		"/users/residence-change/start": {
-			"post": {
-				"parameters": [
-					{
-						"in": "header",
-						"name": "Authorization",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					},
-					{
-						"in": "header",
-						"name": "api-key",
-						"required": false,
-						"schema": {
-							"type": "string"
-						}
-					}
-				],
-				"requestBody": {
-					"content": {
-						"application/json": {
-							"schema": {
-								"properties": {
-									"targetCountry": {
-										"pattern": "^[A-Za-z]{2}$",
-										"type": "string"
-									}
-								},
-								"required": [
-									"targetCountry"
-								],
-								"type": "object"
-							}
-						}
-					},
-					"required": true
-				},
-				"responses": {
-					"200": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"applicantId": {
-											"type": "string"
-										},
-										"levelName": {
-											"type": "string"
-										},
-										"targetCountry": {
-											"type": "string"
-										},
-										"token": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"token",
-										"levelName",
-										"applicantId",
-										"targetCountry"
-									],
-									"type": "object"
-								}
-							}
-						},
-						"description": "Default Response"
-					},
-					"409": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
-										},
-										"error": {
-											"type": "string"
-										},
-										"retryAfterSeconds": {
-											"type": "number"
-										},
-										"userMessage": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"error"
-									],
-									"type": "object"
-								}
-							}
-						},
-						"description": "Default Response"
-					},
-					"500": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
-										},
-										"error": {
-											"type": "string"
-										},
-										"retryAfterSeconds": {
-											"type": "number"
-										},
-										"userMessage": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"error"
-									],
-									"type": "object"
-								}
-							}
-						},
-						"description": "Default Response"
-					},
-					"502": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
-										},
-										"error": {
-											"type": "string"
-										},
-										"retryAfterSeconds": {
-											"type": "number"
-										},
-										"userMessage": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"error"
-									],
-									"type": "object"
-								}
-							}
-						},
-						"description": "Default Response"
-					},
-					"503": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
-										},
-										"error": {
-											"type": "string"
-										},
-										"retryAfterSeconds": {
-											"type": "number"
-										},
-										"userMessage": {
-											"type": "string"
-										}
-									},
-									"required": [
-										"error"
-									],
-									"type": "object"
-								}
-							}
-						},
 						"description": "Default Response"
 					}
 				}

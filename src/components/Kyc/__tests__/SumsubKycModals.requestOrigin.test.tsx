@@ -6,12 +6,7 @@ import posthog from 'posthog-js'
 import { renderWithIntl } from '@/test-utils/intl'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
-import {
-    initiateSelfHealResubmission,
-    initiateSumsubKyc,
-    startKycAction,
-    startResidenceChangeVerification,
-} from '@/app/actions/sumsub'
+import { initiateSelfHealResubmission, initiateSumsubKyc, startKycAction } from '@/app/actions/sumsub'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { useDocumentRequestFlow } from '@/hooks/useDocumentRequestFlow'
 import type { NextAction } from '@/types/capabilities'
@@ -32,7 +27,6 @@ jest.mock('@/app/actions/sumsub', () => ({
     refreshVerificationSession: jest.fn(),
     initiateSelfHealResubmission: jest.fn(),
     restartIdentityVerification: jest.fn(),
-    startResidenceChangeVerification: jest.fn(),
     startKycAction: jest.fn(),
 }))
 jest.mock('@/hooks/useWebSocket', () => ({ useWebSocket: () => undefined }))
@@ -151,23 +145,6 @@ afterEach(() => {
     const payload = JSON.stringify(capture.mock.calls)
     for (const secret of ['private-token', 'private-action', 'private-requirement'])
         expect(payload).not.toContain(secret)
-})
-
-it('opens support from an existing residence review hold and dismisses the review modal', async () => {
-    jest.mocked(startResidenceChangeVerification).mockResolvedValue({
-        error: 'Under review',
-        code: 'RESIDENCE_ACTION_REVIEW_PENDING',
-    })
-    renderWithIntl(<FlowHarness />)
-
-    await act(async () => {
-        await flow.handleResidenceChange('PT')
-    })
-
-    expect(screen.getByRole('heading', { name: 'Under review' })).toBeInTheDocument()
-    tap('Contact support')
-    expect(mockSetIsSupportModalOpen).toHaveBeenCalledWith(true)
-    expect(screen.queryByRole('heading', { name: 'Under review' })).not.toBeInTheDocument()
 })
 
 it('keeps a provider action the provider request through its SDK and the modal after it, until a legacy start', async () => {

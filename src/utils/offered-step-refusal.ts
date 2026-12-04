@@ -22,7 +22,6 @@ export type OfferedStep =
     | 'identity_correction'
     | 'identity_restart'
     | 'qr_unlock'
-    | 'residence_change'
     | 'feature_activation'
     | 'feature_reverification'
     | 'feature_intent'
