@@ -95,6 +95,9 @@ export function rewardReasonLabel(
         BUG_BOUNTY: { key: 'reasonBugBounty' },
         APOLOGY: { key: 'reasonApology' },
         WIN_BACK: { key: 'reasonWinBack' },
+        // the v2 cutover moves old invite balances and airdrops here; existing labels fit, so no new copy
+        LEGACY_REFERRAL: { key: 'reasonInviteNoFriend' },
+        LEGACY_AIRDROP: { key: 'reasonApology' },
     }
     return byReason[reward.reason]
 }
