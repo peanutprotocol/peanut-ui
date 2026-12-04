@@ -9,6 +9,7 @@ export function InviteCardOG({
     iconSrc,
     logoSrc,
     arrowSrcs,
+    badge,
 }: {
     username: string
     scribbleSrc: string
@@ -18,6 +19,7 @@ export function InviteCardOG({
         topLeft: string
         topRight2: string
     }
+    badge?: { name: string; artSrc: string }
 }) {
     /* ----- palette ----- */
     const pink = '#fe91e6'
@@ -88,9 +90,10 @@ export function InviteCardOG({
                     marginTop: 10,
                     marginBottom: 16,
                     letterSpacing: '-0.03em',
+                    textAlign: 'center',
                 }}
             >
-                is inviting you to join
+                {badge ? `earned ${badge.name} on` : 'is inviting you to join'}
             </p>
 
             <div
@@ -134,7 +137,11 @@ export function InviteCardOG({
                         }}
                     />
                 )}
-                <img src={iconSrc} width={180} height={230} alt="Peanut icon" />
+                {badge ? (
+                    <img src={badge.artSrc} width={230} height={230} alt={badge.name} />
+                ) : (
+                    <img src={iconSrc} width={180} height={230} alt="Peanut icon" />
+                )}
                 <img src={logoSrc} width={500} height={124} style={{ marginLeft: 20 }} alt="Peanut logo" />
             </div>
         </div>

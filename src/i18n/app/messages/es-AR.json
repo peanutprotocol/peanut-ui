@@ -1584,7 +1584,8 @@
         "inviterDescription": "Creá tu billetera desde este enlace y empezá a enviar y recibir dinero en todo el mundo.",
         "inviterCta": "Creá tu billetera",
         "alreadyHaveAccount": "¿Ya tenés una cuenta? ¡Iniciá sesión!",
-        "logIn": "Iniciá sesión"
+        "logIn": "Iniciá sesión",
+        "offerLine": "Recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}."
     },
     "badges": {
         "whatYouGet": "Qué desbloquea",
@@ -2161,7 +2162,9 @@
             "title": "¡Invitá a amigos!",
             "description": "Compartí tu enlace. Cada vez que un amigo que trajiste haga un pago, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
-            "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+            "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+            "descriptionOffer": "Tu amigo recibe USD {reward} de vuelta en sus primeros USD {spend}. Vos recibís USD {inviterReward}.",
+            "shareTextOffer": "Sumate a Peanut conmigo. Recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}."
         },
         "confirmInviteModal": {
             "description": "Registrate para recibir el dinero en Peanut o seguí con el método que elegiste.",
@@ -2250,7 +2253,9 @@
         },
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+                "description": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+                "shareTextOffer": "Sumate a Peanut conmigo.",
+                "descriptionOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
             }
         },
         "countryCombobox": {

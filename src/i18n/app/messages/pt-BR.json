@@ -3201,7 +3201,9 @@
         "inviterDescription": "Crie sua carteira por este link e comece a enviar e receber dinheiro no mundo todo.",
         "inviterCta": "Crie sua carteira",
         "alreadyHaveAccount": "Já tem uma conta? Faça login!",
-        "logIn": "Faça login"
+        "logIn": "Faça login",
+        "offerLine": "Receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR. A oferta termina em {endDate}.",
+        "badgeRowTitle": "{username} conquistou {badge}"
     },
     "badges": {
         "title": "Selos",
@@ -4724,7 +4726,9 @@
             "description": "Compartilhe seu link. Toda vez que um amigo que você trouxe fizer um pagamento, você ganha recompensas.",
             "shareSheetTitle": "Compartilhar link de convite",
             "shareCta": "Compartilhar link de convite",
-            "descriptionNoRewards": "Compartilhe seu link para que seus amigos entrem no Peanut com você."
+            "descriptionNoRewards": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+            "descriptionOffer": "Seu amigo recebe USD {reward} de volta nos primeiros USD {spend}. Você recebe USD {inviterReward}.",
+            "shareTextOffer": "Vem pro Peanut comigo. Receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR. A oferta termina em {endDate}."
         },
         "confirmInviteModal": {
             "title": "{username} convidou você para o Peanut",
@@ -5027,7 +5031,9 @@
         "maintenanceBody": "Esta função está temporariamente indisponível enquanto trabalhamos nela. Seu dinheiro está seguro e todo o resto funciona normalmente.",
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Compartilhe seu link para que seus amigos entrem no Peanut com você."
+                "description": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+                "descriptionOffer": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+                "shareTextOffer": "Vem pro Peanut comigo."
             }
         },
         "countryCombobox": {

@@ -1,0 +1,39 @@
+// referral v3 values that wait on konrad's answers live only here.
+// questions: mono projects/referral-v3, notion page "Referral v3: questions for Konrad".
+
+// guess, konrad q6: season 1 starts 30 nov 2026; the friend's offer ends 7 jan 2027
+export const REFERRAL_V3_SEASON_START = '2026-11-30'
+export const REFERRAL_V3_OFFER_END = '2027-01-07'
+
+// decided 20 nov: friend gets $10 back after $100 card or qr spend; inviter gets $20 at that step
+export const REFERRAL_V3_FRIEND_REWARD_USD = 10
+export const REFERRAL_V3_FRIEND_SPEND_USD = 100
+export const REFERRAL_V3_INVITER_FIRST_STEP_USD = 20
+
+// guess, konrad q5: the friend's offer line shows only in latin america
+export const REFERRAL_V3_OFFER_COUNTRIES: readonly string[] = [
+    'AR',
+    'BO',
+    'BR',
+    'CL',
+    'CO',
+    'CR',
+    'DO',
+    'EC',
+    'GT',
+    'HN',
+    'MX',
+    'NI',
+    'PA',
+    'PE',
+    'PY',
+    'SV',
+    'UY',
+    'VE',
+]
+
+// stand-in for the backend stop switch until the rewards api exposes it; true hides every offer line
+export const REFERRAL_V3_OFFER_STOPPED = false
+
+// guess, konrad q4: ios copy shows points, not dollars
+export const REFERRAL_V3_IOS_SHOWS_MONEY = false
