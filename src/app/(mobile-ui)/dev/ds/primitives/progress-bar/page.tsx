@@ -91,15 +91,6 @@ export default function ProgressBarPage() {
                         ]}
                     />
                 </ProductUsage.Example>
-
-                <ProductUsage.Example
-                    title="Limits — remaining allowance"
-                    path="src/features/limits/views/MantecaLimitsView.tsx"
-                    description="The fill color is derived from the remaining percent, so the bar turns red as the limit runs out."
-                    code={`<ProgressBar value={remainingPercent} fillClassName={getLimitColorClass(remainingPercent, 'bg')} />`}
-                >
-                    <ProgressBar value={18} fillClassName="bg-red-200" />
-                </ProductUsage.Example>
             </ProductUsage>
         </DocPage>
     )

@@ -13,6 +13,9 @@ jest.mock('@/components/Global/AmountInput', () => ({ __esModule: true, default:
 jest.mock('@/components/User/UserCard', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/SupportCTA', () => ({ __esModule: true, default: () => null }))
 jest.mock('../../components/RequestPotActionList', () => ({ RequestPotActionList: () => null }))
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: () => ({ gapUsd: undefined, openAddMoney: jest.fn(), drawer: null }),
+}))
 
 let mockRequest: Record<string, unknown>
 jest.mock('../../useContributePotFlow', () => ({

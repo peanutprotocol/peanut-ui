@@ -24,6 +24,21 @@ const mockRouterBack = jest.fn()
 const mockRouterReplace = jest.fn()
 const mockSearchParams = new Map<string, string>()
 
+// the add-money drawer has its own tests; these check what the step hands it and shows (TASK-25467)
+const mockAddMoney = {
+    gapUsd: undefined as number | undefined,
+    openAddMoney: jest.fn(),
+    bankSent: undefined as { usd: number | null } | undefined,
+    drawer: null,
+}
+let mockAddMoneyArgs: { place: string; targetUsd: number; urlState: Record<string, string | undefined> } | undefined
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: (args: typeof mockAddMoneyArgs) => {
+        mockAddMoneyArgs = args
+        return mockAddMoney
+    },
+}))
+
 jest.mock('next/navigation', () => ({
     useSearchParams: () => ({
         get: (key: string) => mockSearchParams.get(key) ?? null,
@@ -95,6 +110,8 @@ jest.mock('@/utils/general.utils', () => ({
     // real implementation, for the real AmountInput
     formatTokenAmount: (...args: unknown[]) => jest.requireActual('@/utils/general.utils').formatTokenAmount(...args),
     isAmbiguousAmountText: (text: string) => jest.requireActual('@/utils/general.utils').isAmbiguousAmountText(text),
+    otherCurrencyInAmountText: (...args: unknown[]) =>
+        jest.requireActual('@/utils/general.utils').otherCurrencyInAmountText(...args),
     // real implementation: same-origin paths pass, everything else is rejected
     sanitizeRedirectURL: jest.fn((url: string) =>
         url.startsWith('/') && !url.startsWith('//') && !url.includes('://') ? url : null
@@ -502,7 +519,7 @@ describe('GROUP 2: Amount Input', () => {
 describe('GROUP 2b: bank amount typed in its currency', () => {
     beforeEach(() => {
         mockWithdrawFlow.selectedMethod = { type: 'bridge', countryPath: 'germany' }
-        mockWithdrawFlow.selectedBankAccount = { type: 'iban', details: { countryName: 'germany' } }
+        mockWithdrawFlow.selectedBankAccount = { id: 'acc-de', type: 'iban', details: { countryName: 'germany' } }
         mockGetOfframpConfigFromAccount.mockReturnValue({ currency: 'eur', paymentRail: 'sepa' })
         mockGetCountryFromAccount.mockReturnValue({ iso2: 'DE', path: 'germany' })
     })
@@ -553,7 +570,7 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
 
         fireEvent.click(screen.getByText('Continue'))
 
-        expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?destinationAmount=5')
+        expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&destinationAmount=5')
     })
 
     // Screen capture, 2026-11-03: Continue tapped while the typed amount was still
@@ -570,7 +587,9 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
         fireEvent.click(screen.getByText('Continue'))
 
         expect(mockRouterPush).not.toHaveBeenCalled()
-        await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?destinationAmount=5'))
+        await waitFor(() =>
+            expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&destinationAmount=5')
+        )
         const writes = mockOnUrlUpdate.mock.invocationCallOrder.filter((_, call) =>
             mockOnUrlUpdate.mock.calls[call][0].queryString.includes('destinationAmount=5')
         )
@@ -630,7 +649,7 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
 
         expect(screen.getByRole('textbox')).toHaveValue('90')
         fireEvent.click(screen.getByText('Continue'))
-        expect(mockRouterPush.mock.calls.at(-1)?.[0]).toBe('/withdraw/germany/bank?destinationAmount=90')
+        expect(mockRouterPush.mock.calls.at(-1)?.[0]).toBe('/withdraw/germany/bank?account=acc-de&destinationAmount=90')
     })
 
     test('back from the review restores the field in USD with the USD typed', async () => {
@@ -643,7 +662,7 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
 
         expect(screen.getByRole('textbox')).toHaveValue('50')
         fireEvent.click(screen.getByText('Continue'))
-        expect(mockRouterPush.mock.calls.at(-1)?.[0]).toBe('/withdraw/germany/bank?amount=50')
+        expect(mockRouterPush.mock.calls.at(-1)?.[0]).toBe('/withdraw/germany/bank?account=acc-de&amount=50')
     })
 
     test('the checks run on the USD it converts to: 90 EUR at 0.9 is 100 USD, the whole balance', () => {
@@ -651,7 +670,9 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
 
         fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '91' } })
 
-        expect(screen.getByText('Continue')).toBeDisabled()
+        // short: "Add $X" takes Continue's place (TASK-25467)
+        expect(screen.queryByText('Continue')).not.toBeInTheDocument()
+        expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
     })
 
     test('a failed rate refresh keeps the field open with the last rate', () => {
@@ -725,7 +746,9 @@ describe('GROUP 2b: bank amount typed in its currency', () => {
         fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '90.' } })
         fireEvent.click(screen.getByText('Continue'))
 
-        await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?destinationAmount=90'))
+        await waitFor(() =>
+            expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/germany/bank?account=acc-de&destinationAmount=90')
+        )
     })
 
     test('waits for the rate before opening the field', () => {
@@ -1305,6 +1328,17 @@ describe('GROUP 6: Continue never dead-buttons', () => {
         })
     })
 
+    // Release 171 review: a reload of the bank page lost the account, and with it the double-send guard
+    test('Continue to a saved bank account names it by id, so a reload of the bank page keeps it', () => {
+        mockWithdrawFlow.selectedMethod = { type: 'bridge', countryPath: 'us' }
+        mockWithdrawFlow.selectedBankAccount = { id: 'acc-1', type: 'us', details: { countryName: 'us' } }
+
+        renderWithdraw({ step: 'amount', amount: '50' })
+
+        fireEvent.click(screen.getByText('Continue'))
+        expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/us/bank?account=acc-1&amount=50')
+    })
+
     test('Manteca account routes to the Manteca flow, not the bank branch', () => {
         // Manteca (AR/BR) accounts set selectedBankAccount too; the manteca
         // method check must win over the generic bank branch so they reach
@@ -1383,5 +1417,155 @@ describe('GROUP 7: Native sub-view mounting', () => {
         // synchronously after the re-render — no awaiting a second import
         expect(isHidden(screen.getByTestId('native-bank-view'))).toBe(false)
         expect(mockBankViewMounts).toHaveBeenCalledTimes(1)
+    })
+})
+
+// ============================================================
+// GROUP 8: a short balance adds money in place (TASK-25467)
+// ============================================================
+describe('GROUP 8: add money on the amount step', () => {
+    beforeEach(() => {
+        mockWithdrawFlow.selectedMethod = { type: 'bridge', countryPath: 'us', title: 'Bank' }
+        mockWithdrawFlow.selectedBankAccount = { id: 'acc-1', type: 'us', details: { countryName: 'us' } }
+        Object.assign(mockAddMoney, { gapUsd: 20, bankSent: undefined })
+        mockAddMoneyArgs = undefined
+        sessionStorage.clear()
+    })
+
+    test('short: "Add $X" is the primary and "Withdraw $<balance>" the secondary, in place of Continue', () => {
+        renderWithdraw({ step: 'amount' })
+        fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '120' } })
+
+        expect(screen.queryByText('Continue')).not.toBeInTheDocument()
+        expect(screen.getByTestId('withdraw-add-money')).toHaveTextContent('Add $20')
+        expect(screen.getByTestId('withdraw-balance')).toHaveTextContent('Withdraw $100')
+        // the drawer asks for the gap to this amount and comes back to this step, amount in the URL
+        expect(mockAddMoneyArgs).toMatchObject({
+            place: 'withdraw',
+            targetUsd: 120,
+            urlState: { step: 'amount', amount: '120', addMoneyReturn: '1' },
+        })
+    })
+
+    test('"Add $X" keeps the method and account for the way back, never in the URL, and opens the drawer', () => {
+        renderWithdraw({ step: 'amount' })
+        fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '120' } })
+        fireEvent.click(screen.getByTestId('withdraw-add-money'))
+
+        expect(mockAddMoney.openAddMoney).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(sessionStorage.getItem('withdraw-add-money-return')!)).toEqual({
+            method: mockWithdrawFlow.selectedMethod,
+            account: mockWithdrawFlow.selectedBankAccount,
+        })
+        expect(JSON.stringify(mockAddMoneyArgs!.urlState)).not.toContain('acc-1')
+    })
+
+    test('"Withdraw $<balance>" fills the balance and continues to the review in one tap, with that amount', async () => {
+        mockUseRealAmountInput = true
+        try {
+            renderWithdraw({ step: 'amount', amount: '120' })
+            fireEvent.click(await screen.findByTestId('withdraw-balance'))
+
+            // Continue's own route, with the balance and never the $120 asked
+            await waitFor(() => expect(mockRouterPush).toHaveBeenCalledTimes(1))
+            expect(mockRouterPush.mock.calls[0][0]).toContain('amount=100')
+            expect(mockRouterPush.mock.calls[0][0]).not.toContain('120')
+            expect(mockSetIsMaxWithdrawal).toHaveBeenLastCalledWith(true)
+        } finally {
+            mockUseRealAmountInput = false
+        }
+    })
+
+    test('a bank transfer on its way: the note, Continue off, and another way to add', () => {
+        mockAddMoney.bankSent = { usd: 20 }
+        renderWithdraw({ step: 'amount' })
+        fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '120' } })
+
+        expect(screen.getByTestId('withdraw-add-money-bank-sent')).toHaveTextContent('$20 transfer')
+        expect(screen.getByText('Continue')).toBeDisabled()
+        fireEvent.click(screen.getByTestId('withdraw-add-money-another-way'))
+        expect(mockAddMoney.openAddMoney).toHaveBeenCalledTimes(1)
+    })
+
+    test('funded: once the balance covers the amount, Continue is back and on', () => {
+        const view = renderWithdraw({ step: 'amount' })
+        fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '120' } })
+        expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
+
+        mockUseWallet.mockReturnValue({
+            spendableBalance: parseUnits('150', 6),
+            formattedSpendableBalance: '150.00',
+            hasSufficientSpendableBalance: () => true,
+        })
+        view.rerender(withdrawTree({ step: 'amount' }, createQueryClient()))
+        expect(screen.queryByTestId('withdraw-add-money')).not.toBeInTheDocument()
+        expect(screen.getByText('Continue')).not.toBeDisabled()
+    })
+
+    // Chip on ui#4340: a balance under a payout minimum cannot be withdrawn, so it is not offered
+    test('no "Withdraw $<balance>" under the $1 bank minimum', () => {
+        mockUseWallet.mockReturnValue({
+            spendableBalance: parseUnits('0.5', 6),
+            formattedSpendableBalance: '0.50',
+            hasSufficientSpendableBalance: () => false,
+        })
+        renderWithdraw({ step: 'amount' })
+        fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '20' } })
+
+        expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
+        expect(screen.queryByTestId('withdraw-balance')).not.toBeInTheDocument()
+    })
+
+    test('no "Withdraw $<balance>" under the payout minimum in the bank currency: $3.50 is £2.77, under £3', () => {
+        const bridgeUtils = jest.requireMock('@/utils/bridge.utils')
+        bridgeUtils.getMinimumAmount.mockImplementation((iso2: string) => (iso2 === 'GB' ? 3 : 1))
+        try {
+            mockGetOfframpConfigFromAccount.mockReturnValue({ currency: 'gbp', paymentRail: 'faster_payments' })
+            mockGetCountryFromAccount.mockReturnValue({ iso2: 'GB', path: 'united-kingdom' })
+            mockBankRate = '0.79'
+            mockUseWallet.mockReturnValue({
+                spendableBalance: parseUnits('3.5', 6),
+                formattedSpendableBalance: '3.50',
+                hasSufficientSpendableBalance: () => false,
+            })
+            renderWithdraw({ step: 'amount' })
+            fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '20' } })
+
+            expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
+            expect(screen.queryByTestId('withdraw-balance')).not.toBeInTheDocument()
+        } finally {
+            bridgeUtils.getMinimumAmount.mockImplementation(() => 1)
+            mockBankRate = '0.9'
+        }
+    })
+
+    // Release 171 review: $100 balance, $5,000 typed, a limit that blocks it: no "Add $4,900"
+    test('an amount over the limit offers no money to add: the limit message shows instead', () => {
+        mockUseLimitsValidation.mockReturnValue({
+            isBlocking: true,
+            isWarning: false,
+            isLoading: false,
+            currency: 'USD',
+        })
+        const { getLimitsWarningCardProps } = require('@/features/limits/utils')
+        getLimitsWarningCardProps.mockReturnValue({ variant: 'error', message: 'Monthly limit exceeded' })
+        renderWithdraw({ step: 'amount' })
+        fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '5000' } })
+
+        expect(screen.queryByTestId('withdraw-add-money')).not.toBeInTheDocument()
+        expect(screen.getByTestId('limits-warning-card')).toBeInTheDocument()
+        expect(screen.getByText('Continue')).toBeDisabled()
+    })
+
+    test('a bank amount in EUR asks 1% more than the USD it converts to (Kush, 2026-11-27)', () => {
+        mockGetOfframpConfigFromAccount.mockReturnValue({ currency: 'eur', paymentRail: 'sepa' })
+        mockGetCountryFromAccount.mockReturnValue({ iso2: 'DE', path: 'germany' })
+        renderWithdraw({ step: 'amount' })
+        // 108 EUR at 0.9 is $120
+        fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '108' } })
+
+        expect(screen.getByTestId('withdraw-add-money')).toBeInTheDocument()
+        expect(mockAddMoneyArgs!.targetUsd).toBeCloseTo(121.2, 6)
+        expect(mockAddMoneyArgs!.urlState.destinationAmount).toBe('108')
     })
 })

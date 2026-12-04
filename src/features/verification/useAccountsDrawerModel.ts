@@ -1,0 +1,43 @@
+'use client'
+
+import { virtualAccountRows } from '@/features/deposit-accounts/hubRows'
+import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccounts'
+import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
+import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
+import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
+import { useCapabilities } from '@/hooks/useCapabilities'
+import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useVerification } from '@/hooks/useVerification'
+import { accountsDrawerModel, type AccountsDrawerModel } from './accountsDrawerModel'
+
+/**
+ * The Accounts drawer's model from the two layers of spec 7.1, read the same way by the drawer and
+ * by the Accounts row on the Verification screen, so the row's pill is the drawer's. Null while the
+ * standing accounts load. `deposit` goes along for the gates a step needs.
+ */
+export function useAccountsDrawerModel(enabled: boolean): {
+    model: AccountsDrawerModel | null
+    deposit: ReturnType<typeof useDepositAccounts>
+} {
+    const { capabilities } = useCapabilities()
+    const { isTerminalFailure } = useIdentityVerification()
+    const { identityVerified: isVerified } = useVerification()
+    const residenceIso2s = useResidenceIso2s()
+    const claimsEnabled = useDepositAccountsEnabled()
+    const deposit = useDepositAccounts({ enabled })
+    const model = deposit.isLoading
+        ? null
+        : accountsDrawerModel({
+              report: capabilities.features ?? UNKNOWN_REPORT,
+              accounts: deposit.accounts,
+              held: virtualAccountRows(deposit, claimsEnabled, isTerminalFailure).held,
+              unavailable: deposit.unavailable,
+              claimsEnabled,
+              slotsHeld: deposit.slotsHeld,
+              accountLimit: deposit.accountLimit,
+              residenceIso2s,
+              routes: capabilities.routes,
+              locked: !isVerified,
+          })
+    return { model, deposit }
+}

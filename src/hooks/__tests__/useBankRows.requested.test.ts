@@ -62,19 +62,17 @@ describe('bank rows render the report account entries', () => {
         expect(result.current.rows.find((row) => row.labelKey === 'ars')?.chip).toBe('processing')
     })
 
-    it('keeps on, attention, ready and unknown entries distinct and returns the aggregate report chip', () => {
+    it('keeps on, attention, ready and unknown entries distinct', () => {
         mockCapabilities.nextActions = [{ key: 'restart', kind: 'restart-identity', purpose: 'country_not_supported' }]
         mockCapabilities.features!.bank = {
             state: 'on',
             accounts: { EUR: { state: 'action_required', action: 'restart' }, USD: { state: 'ready' } },
         }
         const { result, rerender } = renderHook(() => useBankRows())
-        expect(result.current.accountChip).toBe('active')
         expect(result.current.rows.find((row) => row.labelKey === 'sepa')?.chip).toBe('attention')
         expect(result.current.rows.find((row) => row.labelKey === 'usd')?.chip).toBe('unlock')
         mockCapabilities = { rails: [], nextActions: [], restrictions: [] }
         rerender()
-        expect(result.current.accountChip).toBe('processing')
         expect(result.current.rows.every((row) => row.chip === 'processing')).toBe(true)
     })
 })
@@ -122,14 +120,13 @@ describe('the BRL row reads the Pix route', () => {
     )
 
     // Aleks, 2026-11-12: a route on Avenia puts Pix first in Home's Add money drawer, so the bank lists
-    // must not repeat it; the route's entry still feeds the account chip and the BRL entry
+    // must not repeat it; the route's entry still feeds the BRL entry
     it('drops the row for a route on Avenia, where the refused local account alone reads closed', () => {
         brazilResident()
         expect(brl()).toMatchObject({ chip: 'notAvailable', unavailableBecause: 'residence' })
 
         mockCapabilities.routes = [pixRoute({ state: 'ready' })]
         expect(brl()).toBeUndefined()
-        expect(renderHook(() => useBankRows()).result.current.accountChip).toBe('active')
     })
 
     // the API's answer for a resident of Brazil: another entry, the Pix route, serves the residence
@@ -197,5 +194,32 @@ describe('the BRL row reads the Pix route', () => {
         const { result } = renderHook(() => useBankRows())
         expect(result.current.rows.find((row) => row.labelKey === 'brl')?.chip).toBe('active')
         expect(result.current.rows.find((row) => row.labelKey === 'ars')?.chip).toBe('notAvailable')
+    })
+
+    // a provider's outage pauses the route for everyone; the Brazil pause takes the row away instead
+    it('reads a paused Manteca route as Paused, and keeps the row waiting', () => {
+        mockCapabilities.routes = [
+            pixRoute({ provider: 'manteca', state: 'paused', reason: { code: 'outage', userMessage: '' } }),
+        ]
+        expect(brl()).toMatchObject({ chip: 'processing', word: 'paused' })
+    })
+})
+
+describe('the word on each bank row', () => {
+    it('is the status word of the same entry the chip reads', () => {
+        mockCapabilities.features!.bank.accounts = {
+            EUR: { state: 'setting_up', inReview: true },
+            USD: { state: 'on' },
+            MXN: { state: 'ready', offered: false },
+        }
+        mockCapabilities.features!.local.accounts = { ARS: { state: 'pending' }, BRL: { state: 'refused' } }
+        const { result } = renderHook(() => useBankRows())
+        expect(Object.fromEntries(result.current.rows.map((row) => [row.labelKey, row.word]))).toEqual({
+            sepa: 'under_review',
+            usd: 'available',
+            mxn: 'not_available',
+            ars: null,
+            brl: 'not_approved',
+        })
     })
 })

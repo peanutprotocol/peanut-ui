@@ -70,6 +70,7 @@ export function QuestionFields({
     sentenceSize = 'm',
     sentencesAsHeading = true,
     phonePartner = 'card',
+    taxIdInTitle = false,
     sections,
     onFieldBlur,
     onChangeResidence,
@@ -89,6 +90,8 @@ export function QuestionFields({
     sentenceSize?: 'm' | 's'
     sentencesAsHeading?: boolean
     phonePartner?: 'card' | 'local'
+    /** The screen title names the tax number ("What's your CPF?"): its label stays only as the input's accessible name. */
+    taxIdInTitle?: boolean
 }) {
     const t = useTranslations('kyc.paperworkVerification')
     const locale = useLocale()
@@ -199,6 +202,7 @@ export function QuestionFields({
                     onFieldBlur={onFieldBlur}
                     onChangeResidence={onChangeResidence}
                     phonePartner={phonePartner}
+                    taxIdInTitle={taxIdInTitle}
                 />
             )}
         </>
@@ -216,6 +220,7 @@ function TypedFields({
     onFieldBlur,
     onChangeResidence,
     phonePartner,
+    taxIdInTitle,
 }: {
     fields: PaperworkVerificationField[]
     values: PaperworkVerificationAnswers
@@ -227,6 +232,7 @@ function TypedFields({
     onFieldBlur?: (key: string) => void
     onChangeResidence?: () => void
     phonePartner: 'card' | 'local'
+    taxIdInTitle: boolean
 }) {
     const t = useTranslations('kyc.paperworkVerification')
     const optionLabel = useOptionLabel()
@@ -265,6 +271,7 @@ function TypedFields({
             </select>
         )
     }
+    const labelInTitle = (field: PaperworkVerificationField) => taxIdInTitle && field.kind === 'taxId'
     const input = (field: PaperworkVerificationField, extra?: Partial<React.ComponentProps<typeof BaseInput>>) => {
         const inputId = `${idPrefix}-${field.key}`
         const error = errorText(field.key)
@@ -272,6 +279,7 @@ function TypedFields({
             <BaseInput
                 id={inputId}
                 name={field.key}
+                aria-label={labelInTitle(field) ? labelFor(field) : undefined}
                 value={values[field.key] ?? ''}
                 onChange={(e) => typedChange(field.key, e.target.value)}
                 onBlur={() => onFieldBlur?.(field.key)}
@@ -305,7 +313,7 @@ function TypedFields({
         return (
             <Field
                 key={field.key}
-                label={labelFor(field)}
+                label={labelInTitle(field) ? undefined : labelFor(field)}
                 htmlFor={inputId}
                 error={errorText(field.key)}
                 errorId={`${inputId}-error`}

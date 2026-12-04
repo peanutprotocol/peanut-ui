@@ -284,19 +284,31 @@ export function DrawerCryptoDepositView({
     // A deposit on its way has no cap: the drawer can be closed, and its address never shows meanwhile.
     useEffect(() => {
         if (!hold) return
+        // a read that comes back after "Send more", a close or the next read is stale: it decides nothing
+        let cancelled = false
         const timer = setTimeout(async () => {
             let value: number
             try {
                 value = await readLive()
             } catch {
                 // the next read tries again
-                setHold((current) => current && { ...current, reads: current.reads + 1 })
+                if (!cancelled) setHold((current) => current && { ...current, reads: current.reads + 1 })
                 return
             }
+            if (cancelled) return
             const gap = addMoneyGapUsd(targetUsd, value) ?? 0
             if (roseAbove(hold.from, value) || gap <= 0) {
                 // a short landing is forgotten (or kept as an early one) with its notice, below
-                if (gap <= 0 && depositAddressRef.current) forgetDepositLanding(userId, depositAddressRef.current)
+                const address = depositAddressRef.current
+                if (gap <= 0 && address) {
+                    // Rhino still says loading: what rose is that deposit, kept as an early landing so its
+                    // completion is cleared when it arrives, here or on a reopen, never held or replayed
+                    if (statusRef.current === 'loading' && roseAbove(hold.from, value)) {
+                        const rose = cents(value - hold.from)
+                        landedBeforeCompleted.current = rose
+                        rememberEarlyLanding(userId, address, { from: hold.from, rose })
+                    } else forgetDepositLanding(userId, address)
+                }
                 landedRef.current = value
                 setHold(undefined)
                 if (gap <= 0) {
@@ -320,7 +332,10 @@ export function DrawerCryptoDepositView({
                     }
             )
         }, holdReadDelay(hold.reads))
-        return () => clearTimeout(timer)
+        return () => {
+            cancelled = true
+            clearTimeout(timer)
+        }
     }, [hold, readLive, userId, targetUsd])
 
     // Rhino reports one deposit per address until the status is cleared: after a short deposit the
@@ -534,9 +549,10 @@ export function DrawerCryptoDepositView({
         )
     }
 
-    // the ask comes from the fresh read: the live gap, or the network minimum when that is higher
+    // the ask comes from the fresh read: the live gap, raised to the network minimum or capped at its
+    // maximum (the rest is asked for once that deposit lands, as after any short deposit)
     const gapUsd = live === undefined ? undefined : addMoneyGapUsd(targetUsd, live)
-    const ask = gapUsd ? cryptoAskUsd(gapUsd, data.minDepositLimitUsd) : undefined
+    const ask = gapUsd ? cryptoAskUsd(gapUsd, data.minDepositLimitUsd, data.maxDepositLimitUsd) : undefined
     return (
         <div className="flex flex-col items-center gap-4" data-testid="card-add-money-address">
             {/* what is missing, never what to send: the ask below names that, raised to the minimum */}

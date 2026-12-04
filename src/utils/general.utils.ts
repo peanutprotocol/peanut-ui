@@ -332,6 +332,55 @@ export function isAmbiguousAmountText(text: string) {
     return /^(?:[A-Za-z]{0,2}\p{Sc}\s*)?[1-9]\d{0,2}[.,]\d{3}(?:\s*\p{Sc})?$/u.test(text.trim())
 }
 
+// the currency a sign names. "$" alone is not here: it is the dollar and the peso, so it names no one currency.
+const CURRENCY_BY_SIGN: Record<string, string> = {
+    '€': 'EUR',
+    '£': 'GBP',
+    R$: 'BRL',
+    US$: 'USD',
+    MX$: 'MXN',
+    CA$: 'CAD',
+    '¥': 'JPY',
+    '₱': 'PHP',
+    '₡': 'CRC',
+    '₹': 'INR',
+    '₺': 'TRY',
+    '₩': 'KRW',
+    '₦': 'NGN',
+    '₽': 'RUB',
+}
+
+/** The currency an amount field holds, from its symbol ("$", "€", "R$", "ARS", "USD"); null when unknown. */
+function amountFieldCurrency(fieldSymbol: string): string | null {
+    const symbol = fieldSymbol.trim().toUpperCase()
+    if (symbol === '$' || symbol === 'USDC') return 'USD'
+    return CURRENCY_BY_SIGN[symbol] ?? (/^[A-Z]{3}$/.test(symbol) ? symbol : null)
+}
+
+/**
+ * A currency sign on typed or pasted amount text that names another currency than the field's: "€25" in a
+ * dollar field. The parser drops one sign, so "€25" silently became $25 (blind QA, Release 171); the field
+ * refuses it instead and says which currency it holds. Unknown signs pass, as before.
+ */
+export function otherCurrencyInAmountText(
+    text: string,
+    fieldSymbol: string
+): { sign: string; currency: string } | null {
+    const trimmed = text.trim()
+    const match = trimmed.match(/^([A-Za-z]{0,3}\p{Sc})/u) ?? trimmed.match(/(\p{Sc})$/u)
+    if (!match) return null
+    const currency = amountFieldCurrency(fieldSymbol)
+    if (!currency) return null
+    const sign = match[1]
+    if (sign === '$') {
+        // a dollar sign is wrong only in a field whose own sign is another one (€, £, ¥)
+        const fieldSign = fieldSymbol.match(/\p{Sc}/u)?.[0]
+        return fieldSign && fieldSign !== '$' ? { sign, currency } : null
+    }
+    const signCurrency = CURRENCY_BY_SIGN[sign.toUpperCase()]
+    return signCurrency && signCurrency !== currency ? { sign, currency } : null
+}
+
 export function formatTokenAmount(amount?: number | string, maxFractionDigits?: number, forInput: boolean = false) {
     if (amount === undefined) return undefined
     maxFractionDigits = maxFractionDigits ?? 6
@@ -416,10 +465,6 @@ export const areEvmAddressesEqual = (address1: string, address2: string): boolea
     // By using getAddress we are safe from different cases
     // and other address formatting
     return getAddress(address1) === getAddress(address2)
-}
-
-export const isAddressZero = (address: string): boolean => {
-    return areEvmAddressesEqual(address, NATIVE_TOKEN_ADDRESS)
 }
 
 export const isNativeCurrency = (address: string) => {
@@ -531,15 +576,6 @@ export const getUserPreferences = (userId: string | undefined): UserPreferences 
     }
 }
 
-export const estimateIfIsStableCoinFromPrice = (tokenPrice: number) => {
-    // if the tokenprice is between .995 and 1.005, return 1
-    if (tokenPrice >= 0.995 && tokenPrice <= 1.005) {
-        return true
-    } else {
-        return false
-    }
-}
-
 export function formatDate(date: Date | null | undefined): string {
     // Receipts and timeline rows pass dates that may be missing for paths
     // that haven't reached that lifecycle event yet (e.g. cancelledDate on a
@@ -562,11 +598,14 @@ export function formatDate(date: Date | null | undefined): string {
 export const formatIban = (iban: string) => {
     // if the first two chars of the iban are not letters, return the iban as is (it's not an iban, us account number probably)
     if (!/[a-zA-Z]{2}/.test(iban.substring(0, 2))) return iban
-    return iban
-        .toUpperCase()
+    // Bridge may send the IBAN already grouped: regrouping it with its spaces gave "LU89 408 0 00 00 4" (blind QA, Release 171)
+    return compactIban(iban)
         .replace(/(.{4})/g, '$1 ')
         .trim()
 }
+
+/** The IBAN as a bank form takes it: uppercase, no spaces. */
+export const compactIban = (iban: string) => iban.replace(/\s+/g, '').toUpperCase()
 
 /**
  * Sync: names the wallet chain at once and any other chain once viem's

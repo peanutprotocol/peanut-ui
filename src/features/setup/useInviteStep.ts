@@ -12,7 +12,7 @@ import { useSetupFlow } from '@/hooks/useSetupFlow'
 import { invitesApi } from '@/services/invites'
 import { toInviteCode } from '@/utils/invite-code.utils'
 import { EInviteType } from '@/services/services.types'
-import { clearInvite, readInviteIntent, stashInvite } from '@/utils/invite-stash'
+import { clearInvite, readInviteCode, readInviteIntent, stashInvite } from '@/utils/invite-stash'
 
 /** The lookup waits this long after the last edit (dev's ValidatedInput default). */
 export const INVITE_CHECK_DEBOUNCE_MS = 750
@@ -40,17 +40,20 @@ export function useInviteStep() {
     const { user } = useAuth()
     const { handleNext, isLoading } = useSetupFlow()
     const { track, trackOnce, trackError } = useSignupControl()
-    const [draft, setDraft] = useState(inviteSelection)
-    const [status, setStatus] = useState<InviteStatus>(inviteSelection ? 'typing' : 'default')
+    // An invite link the person opened but did not choose (a passive stash) fills the field, checked at once, so
+    // the step does not ask for an inviter the app already knows (blind QA, release 171). Skip still keeps the stash.
+    const [initial] = useState(() => inviteSelection || (readInviteIntent() === 'acquisition' ? readInviteCode() : ''))
+    const [draft, setDraft] = useState(initial)
+    const [status, setStatus] = useState<InviteStatus>(initial ? 'typing' : 'default')
     // true only when the API said "no such user" for the value on show; the suggestion chips wait for it
     const [missConfirmed, setMissConfirmed] = useState(false)
-    const valueRef = useRef(inviteSelection)
+    const valueRef = useRef(initial)
     // every edit and every lookup takes a new id, so an answer for an older value changes nothing
     const requestRef = useRef(0)
 
     const ownUsername = toInviteCode(user?.user.username ?? username)
     const stashedCode = useStashedInviteCode()
-    // only an explicit invite link names the inviter; a tracked creator link keeps the empty, optional step
+    // only an explicit invite link locks the inviter; a passive (acquisition) stash keeps the optional step
     const invitedCode = stashedCode && readInviteIntent() === 'explicit' ? toInviteCode(stashedCode) : ''
     // set once a link inviter's lookup misses; the person then owns the field until a new link arrives
     const [unlocked, setUnlocked] = useState(false)

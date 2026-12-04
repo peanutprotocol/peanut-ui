@@ -54,6 +54,12 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         captureState: ['closed=card-restricted', 'reason=geo-blocked', 'residence=US', 'state=NY'],
         expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
     },
+    'deposit-account-limit-held': {
+        name: 'Account limit drawer — the held accounts lead, each opening its details',
+        path: 'features/deposit-accounts/components/ClosedRowDrawer.tsx',
+        captureState: ['closed=account-limit', 'limit=2', 'held=SEPA_EU, ACH_US'],
+        expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
+    },
     'deposit-address-launch-loading': {
         expectsLoading: true,
         name: 'Bank address check — opening',

@@ -57,7 +57,7 @@ export const NITA_G2_COPY: Record<Locale, NitaG2Copy> = {
         headline: 'Nita usa o Peanut.',
         headlineAccent: 'Baixe agora.',
         benefit: 'Receba dos EUA e da Europa.',
-        cta: { ios: 'Abrir na App Store', android: 'Abrir no Google Play', other: 'Baixar Peanut' },
+        cta: { ios: 'Abrir na App Store', android: 'Abrir no Google Play', other: 'Baixar o Peanut' },
         invite: 'Com o convite da Nita',
         legal: 'O Peanut não é um\u00a0banco.',
     },

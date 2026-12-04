@@ -1,6 +1,5 @@
 'use client'
 
-import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { NumberedList } from '@/components/0_Bruddle/NumberedList'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
@@ -15,7 +14,6 @@ const STEP_KEYS = ['step1', 'step2', 'step3', 'step4'] as const
 
 const HowToDepositDrawer = ({ visible, onClose }: HowToDepositDrawerProps) => {
     const t = useTranslations('addMoney.howToDeposit')
-    const tCommon = useTranslations('common')
     // the marker carries the number now, so the "Step N" label goes
     const steps = STEP_KEYS.map((key) => t(`default.${key}`))
     return (
@@ -34,9 +32,6 @@ const HowToDepositDrawer = ({ visible, onClose }: HowToDepositDrawerProps) => {
                         <NumberedList items={steps} />
                         {/* the one genuine risk on this screen keeps the single Callout slot */}
                         <Callout priority="attention">{t('warning')}</Callout>
-                        <Button shadowSize="4" className="w-full justify-center" onClick={onClose}>
-                            {tCommon('close')}
-                        </Button>
                     </div>
                 </div>
             </DrawerContent>

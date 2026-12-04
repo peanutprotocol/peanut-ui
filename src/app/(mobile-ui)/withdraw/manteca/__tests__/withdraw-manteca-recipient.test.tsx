@@ -18,6 +18,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 // ---------- module-level mocks ----------
 
 const mockSearchParams = new Map<string, string>()
+// the amount step's add-money action (TASK-25467) reads the add-money readiness; its own tests cover it
+jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
+    useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
+}))
 jest.mock('next/navigation', () => ({
     useSearchParams: () => ({ get: (key: string) => mockSearchParams.get(key) ?? null }),
     useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }),

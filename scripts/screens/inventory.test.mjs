@@ -20,6 +20,9 @@ test('the current catalogue accounts for every app route', () => {
         '/profile',
         '/profile/details',
         '/profile/edit',
+        '/settings/details',
+        '/profile/payments',
+        '/profile/accounts',
         '/profile/identity-verification',
         '/profile/identity-verification/additional',
         '/profile/accounts-and-payments',
@@ -31,7 +34,7 @@ test('the current catalogue accounts for every app route', () => {
     assert.equal(aliases.length, routingAliases.size)
     assert.ok(aliases.every((entry) => entry.status === 'excluded' && entry.reason.includes('Routing alias')))
 
-    for (const route of ['/settings', '/settings/details']) {
+    for (const route of ['/settings', '/settings/verification']) {
         const destination = result.find((entry) => entry.route === route)
         assert.equal(destination?.status, 'catalogued')
         assert.ok(destination.screens.length > 0)

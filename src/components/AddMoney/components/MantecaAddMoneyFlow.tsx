@@ -3,7 +3,7 @@
 // deposit-accounts hub flow (?corridor=&step=) so Bridge corridors and Manteca
 // share ONE residence gate and one back model. This interim patch adds the
 // residence gate and return-to-hub only. Deliberate, tracked.
-import { type FC, useEffect, useMemo, useState, useCallback } from 'react'
+import { type FC, useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import MantecaDepositShareDetails from '@/components/AddMoney/components/MantecaDepositShareDetails'
 import { useMantecaDepositPolling } from '@/components/AddMoney/hooks/useMantecaDepositPolling'
 import { useOpenMantecaDeposit } from '@/components/AddMoney/hooks/useOpenMantecaDeposit'
@@ -17,6 +17,7 @@ import { countryData } from '@/components/AddMoney/consts'
 import { type MantecaDepositResponseData } from '@/types/manteca.types'
 import { useCurrency } from '@/hooks/useCurrency'
 import { mantecaApi } from '@/services/manteca'
+import { MantecaDepositOutcomeUnknownError, isDepositOutcomeUnknown } from '@/services/manteca-deposit'
 import { parseUnits } from 'viem'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCapabilities } from '@/hooks/useCapabilities'
@@ -46,7 +47,9 @@ import { KycFailedModal } from '@/components/Kyc/modals/KycFailedModal'
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import NavHeader from '@/components/Global/NavHeader'
+import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
+import { useFriendlyError } from '@/hooks/useFriendlyError'
 
 // Step type for URL state
 type MantecaStep = 'inputAmount' | 'depositDetails'
@@ -60,6 +63,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     const t = useTranslations('addMoney')
     const locale = useLocale()
     const tErrors = useTranslations('errors')
+    const toFriendlyError = useFriendlyError()
     const tKyc = useTranslations('kyc')
     const tIdentity = useTranslations('identity')
     const { openSupportWithMessage, setIsSupportModalOpen } = useModalsContext()
@@ -89,6 +93,11 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
 
     // Other local UI state (not URL-appropriate - transient or API responses)
     const [isCreatingDeposit, setIsCreatingDeposit] = useState(false)
+    // Each POST makes a Manteca order. State updates only on the next render, so a burst of taps
+    // read it as false and each sent one; the ref holds from the first tap (Release 171 chaos test).
+    const depositInFlightRef = useRef(false)
+    // a create whose outcome is unknown, and whose open-order lookup failed: ask again before the next create
+    const recheckOpenOrderRef = useRef(false)
     // flow-level failures (API/provider) — rendered in the Callout
     const [error, setError] = useState<string | null>(null)
     // client-side minimum-amount validation — rendered as the field's own error
@@ -161,8 +170,15 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     // Dismissing the gate must not re-open it on the next render — same
     // one-shot prompt contract as QrPayKycGateView's kycPromptDismissed.
     const [kycGateDismissed, setKycGateDismissed] = useState(false)
+    const mountedRef = useRef(true)
+    useEffect(() => {
+        mountedRef.current = true
+        return () => {
+            mountedRef.current = false
+        }
+    }, [])
     const isUserMantecaKycApprovedForCountry = selectedCountry ? canUse('deposit', selectedCountry.id) : false
-    const openDeposit = useOpenMantecaDeposit(
+    const { order: openDeposit, unsettled: openDepositUnsettled } = useOpenMantecaDeposit(
         selectedCountry?.currency,
         !!residenceGatedCountry && step === 'inputAmount' && isUserMantecaKycApprovedForCountry
     )
@@ -278,7 +294,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
 
     const handleAmountSubmit = useCallback(async () => {
         if (!selectedCountry?.currency) return
-        if (isCreatingDeposit) return
+        if (depositInFlightRef.current) return
         if (accountRejected) return
 
         if (!isUserMantecaKycApprovedForCountry) {
@@ -291,6 +307,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             return
         }
 
+        depositInFlightRef.current = true
         try {
             setError(null)
             setIsCreatingDeposit(true)
@@ -302,6 +319,30 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                 denomination: currentDenomination,
             })
 
+            // A new order makes Manteca cancel the open one, which may already be paid. While the lookup
+            // has no answer (pending, failed, or after a create whose outcome is unknown), ask again first:
+            // show an open order, and create one only on an explicit "none".
+            if (openDepositUnsettled || recheckOpenOrderRef.current) {
+                const open = await mantecaApi.getOpenDeposit(selectedCountry.currency)
+                if (!mountedRef.current) return
+                if (open.data) {
+                    recheckOpenOrderRef.current = false
+                    setDepositDetails(open.data)
+                    setUrlState({ step: 'depositDetails', amount: null })
+                    return
+                }
+                if (open.error) {
+                    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
+                        method_type: 'manteca',
+                        country: selectedCountryPath,
+                        error_message: 'open_order_unknown',
+                    })
+                    setError(toFriendlyError(new Error(open.error)))
+                    return
+                }
+                recheckOpenOrderRef.current = false
+            }
+
             const isUsdDenominated = currentDenomination === 'USD'
             // Use the displayed amount for the API call
             const amount = displayedAmount
@@ -310,48 +351,64 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                 isUsdDenominated,
                 currency: selectedCountry.currency,
             })
-            if (depositData.error) {
-                if (depositData.code === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
-                    captureAccountRejected()
-                    setShowKycModal(false)
-                    // The API's report now carries the closure; re-read it so this and every later visit say so.
-                    await fetchUser()
-                    return
-                }
-                posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
-                    method_type: 'manteca',
-                    country: selectedCountryPath,
-                    error_message: depositData.error,
-                })
-                setError(
-                    depositData.code === API_ERROR_CODES.PROVIDER_REJECTED
-                        ? tErrors('providerRejected')
-                        : depositData.error
-                )
-                return
-            }
+            if (!mountedRef.current) return
             posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
                 amount_usd: usdAmount,
                 method_type: 'manteca',
                 country: selectedCountryPath,
             })
-            setDepositDetails(depositData.data)
+            setDepositDetails(depositData)
             setUrlState({ step: 'depositDetails' })
         } catch (error) {
-            if (wireErrorCode(error) === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
+            if (!mountedRef.current) return
+            // The create may have opened the order (an unreadable 200, a timeout, a transport failure, a 5xx).
+            // Show the open order if there is one; never create a second one blind (Manteca would cancel the
+            // first). Until a lookup answers, the next tap asks again before it creates anything.
+            if (isDepositOutcomeUnknown(error)) {
+                const open = await mantecaApi.getOpenDeposit(selectedCountry.currency)
+                if (!mountedRef.current) return
+                if (open.data) {
+                    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
+                        amount_usd: usdAmount,
+                        method_type: 'manteca',
+                        country: selectedCountryPath,
+                    })
+                    setDepositDetails(open.data)
+                    setUrlState({ step: 'depositDetails' })
+                    return
+                }
+                recheckOpenOrderRef.current = !!open.error
+                console.error('Manteca deposit outcome unknown:', error)
+                posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
+                    method_type: 'manteca',
+                    country: selectedCountryPath,
+                    error_message: error instanceof Error ? error.message : String(error),
+                })
+                setError(
+                    error instanceof MantecaDepositOutcomeUnknownError
+                        ? t('manteca.orderFailedDescription')
+                        : toFriendlyError(error)
+                )
+                return
+            }
+            const code = wireErrorCode(error)
+            if (code === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
                 captureAccountRejected()
                 setShowKycModal(false)
+                // The API's report now carries the closure; re-read it so this and every later visit say so.
                 await fetchUser()
                 return
             }
-            console.log(error)
-            const errorMessage = error instanceof Error ? error.message : String(error)
+            // the raw text goes to the console (and Sentry) and analytics; the user reads friendly copy
+            console.error('Manteca deposit failed:', error)
             posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
                 method_type: 'manteca',
-                error_message: errorMessage,
+                country: selectedCountryPath,
+                error_message: error instanceof Error ? error.message : String(error),
             })
-            setError(errorMessage)
+            setError(code === API_ERROR_CODES.PROVIDER_REJECTED ? tErrors('providerRejected') : toFriendlyError(error))
         } finally {
+            depositInFlightRef.current = false
             setIsCreatingDeposit(false)
         }
     }, [
@@ -359,14 +416,16 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         selectedCountry,
         displayedAmount,
         isUserMantecaKycApprovedForCountry,
-        isCreatingDeposit,
         accountRejected,
         setUrlState,
         usdAmount,
         selectedCountryPath,
         tErrors,
+        toFriendlyError,
         fetchUser,
         captureAccountRejected,
+        openDepositUnsettled,
+        t,
     ])
 
     // Redirect to inputAmount if depositDetails is accessed without required data (deep link / back navigation)
@@ -398,7 +457,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             <ResidenceRequiredScreen
                 residenceIso2={residenceGatedCountry}
                 qrPayHref="/qr-pay"
-                residenceChangeHref={withReturnTo('/settings/details?open=residence', '/add-money?method=bank')}
+                residenceChangeHref={withReturnTo(RESIDENCE_CHANGE_HREF, '/add-money?method=bank')}
                 onBack={onBack}
             />
         )
@@ -570,9 +629,14 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             <MantecaDepositShareDetails
                 depositDetails={depositDetails}
                 arsStatus={arsDeposit ? arsDepositStatus : undefined}
+                // the new order starts from the old one's amount, in its currency, so one tap makes it again
                 onStartOver={() => {
                     setDepositDetails(undefined)
-                    void setUrlState({ step: 'inputAmount' })
+                    void setUrlState({
+                        step: 'inputAmount',
+                        amount: depositDetails.stages['1'].thresholdAmount,
+                        currency: depositDetails.stages['1'].asset as CurrencyDenomination,
+                    })
                 }}
                 // Settled screen: the deposit is already created. Leave the flow the
                 // way the input step does, not back to `inputAmount` (which would let

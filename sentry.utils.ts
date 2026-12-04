@@ -454,6 +454,7 @@ const SENSITIVE_HEADERS = [
     'x-app-token',
     'x-app-access-sig',
     'x-app-access-ts',
+    'x-step-up-token',
 ]
 
 /**
@@ -591,6 +592,8 @@ const SENSITIVE_KEYS = new Set([
     'totpsecret',
     'twofactor',
     'twofactorsecret',
+    // Step-up proof header, when a header map lands in extra or contexts
+    'xstepuptoken',
 ])
 
 function isSensitiveKey(key: string): boolean {
@@ -620,6 +623,24 @@ function scrubObject(value: unknown, depth = 0): unknown {
     return out
 }
 
+// The Sumsub WebSDK logs its init config to the console ("InSumSub {accessToken, email, …}"),
+// and captureConsole turns that line into a breadcrumb. Sentry keeps the raw console
+// arguments in `data.arguments` next to the joined message, so masking the message is
+// not enough: any crumb that carries an applicant access token (a live KYC credential)
+// is dropped whole.
+const SUMSUB_ACCESS_TOKEN = /_act-[\w.-]+/
+
+function carriesSumsubToken(value: unknown, depth = 0): boolean {
+    if (typeof value === 'string') return SUMSUB_ACCESS_TOKEN.test(value)
+    if (depth > 5 || value === null || typeof value !== 'object') return false
+    return Object.values(value).some((child) => carriesSumsubToken(child, depth + 1))
+}
+
+function isSumsubCrumb(crumb: { category?: string; message?: string; data?: unknown }): boolean {
+    if (crumb.category === 'console' && crumb.message?.startsWith('InSumSub')) return true
+    return carriesSumsubToken(crumb.message) || carriesSumsubToken(crumb.data)
+}
+
 /**
  * Clean sensitive headers, extras, request data, and breadcrumbs from events
  * before they leave the browser.
@@ -645,14 +666,19 @@ export function cleanSensitiveHeaders(event: ErrorEvent): void {
         }
     }
     if (event.breadcrumbs) {
-        event.breadcrumbs = event.breadcrumbs.map((crumb) => ({
-            ...crumb,
-            data: crumb.data
-                ? (Object.fromEntries(
-                      Object.entries(crumb.data).map(([k, v]) => [k, isSensitiveKey(k) ? '[REDACTED]' : scrubObject(v)])
-                  ) as Record<string, unknown>)
-                : crumb.data,
-        }))
+        event.breadcrumbs = event.breadcrumbs
+            .filter((crumb) => !isSumsubCrumb(crumb))
+            .map((crumb) => ({
+                ...crumb,
+                data: crumb.data
+                    ? (Object.fromEntries(
+                          Object.entries(crumb.data).map(([k, v]) => [
+                              k,
+                              isSensitiveKey(k) ? '[REDACTED]' : scrubObject(v),
+                          ])
+                      ) as Record<string, unknown>)
+                    : crumb.data,
+            }))
     }
 }
 

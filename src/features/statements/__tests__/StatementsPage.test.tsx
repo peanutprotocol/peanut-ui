@@ -3,7 +3,12 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import { StatementsPage } from '../StatementsPage'
-import { StatementDownloadError, downloadStatement, prepareStatement, saveStatement } from '../statementDownload.utils'
+import {
+    StatementDownloadError,
+    downloadStatement,
+    prepareStatementWithBusyRetry,
+    saveStatement,
+} from '../statementDownload.utils'
 import { presetDates, toLocalDateString } from '../statementPeriod.utils'
 import { scrollClearOfBottomNav } from '@/utils/bottom-nav-clearance.utils'
 import { isCapacitor } from '@/utils/capacitor'
@@ -36,12 +41,12 @@ jest.mock('@/utils/api-fetch', () => ({ serverFetch: jest.fn() }))
 jest.mock('@/components/Card/share-asset/captureShareAsset', () => ({ downloadBlob: jest.fn() }))
 jest.mock('../statementDownload.utils', () => ({
     ...jest.requireActual('../statementDownload.utils'),
-    prepareStatement: jest.fn(),
+    prepareStatementWithBusyRetry: jest.fn(),
     saveStatement: jest.fn(),
     downloadStatement: jest.fn(),
 }))
 
-const prepare = prepareStatement as jest.Mock
+const prepare = prepareStatementWithBusyRetry as jest.Mock
 const save = saveStatement as jest.Mock
 const saveToDevice = downloadStatement as jest.Mock
 const native = isCapacitor as jest.Mock
@@ -117,12 +122,15 @@ describe('StatementsPage', () => {
 
         fireEvent.click(downloadButton())
         await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledWith('downloaded'))
-        expect(prepare).toHaveBeenCalledWith({
-            format: 'csv',
-            locale: 'en',
-            fromIso: new Date(2026, 7, 3).toISOString(),
-            toIso: new Date(2026, 7, 14, 23, 59, 59, 999).toISOString(),
-        })
+        expect(prepare).toHaveBeenCalledWith(
+            {
+                format: 'csv',
+                locale: 'en',
+                fromIso: new Date(2026, 7, 3).toISOString(),
+                toIso: new Date(2026, 7, 14, 23, 59, 59, 999).toISOString(),
+            },
+            expect.any(AbortSignal)
+        )
     })
 
     it('shows the calendar on the page for "Custom period", waits for a first day, and writes the tapped days', async () => {
@@ -167,7 +175,24 @@ describe('StatementsPage', () => {
         renderPage('?format=csv')
         fireEvent.click(downloadButton())
         await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledWith('downloaded'))
-        expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ format: 'csv', locale: 'en' }))
+        expect(prepare).toHaveBeenCalledWith(
+            expect.objectContaining({ format: 'csv', locale: 'en' }),
+            expect.any(AbortSignal)
+        )
+    })
+
+    it('says the statement is being prepared while the file is fetched, retries included', async () => {
+        let finish: (file: unknown) => void = () => {}
+        prepare.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+        renderPage()
+        fireEvent.click(downloadButton())
+
+        // the spinner's own "loading" text comes first in the name
+        expect(await screen.findByRole('button', { name: /preparing/ })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'download' })).not.toBeInTheDocument()
+        finish({ blob: new Blob(['%PDF']), fileName: 'peanut-activity.pdf', byYear: false })
+        await waitFor(() => expect(mockToastSuccess).toHaveBeenCalledWith('downloaded'))
+        expect(downloadButton()).toBeInTheDocument()
     })
 
     it('downloads on the web in one tap, with no Generate and no Share', async () => {
@@ -189,7 +214,7 @@ describe('StatementsPage', () => {
 
             fireEvent.click(generateButton())
             await waitFor(() => expect(shareButton()).toBeInTheDocument())
-            expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ format: 'csv' }))
+            expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ format: 'csv' }), expect.any(AbortSignal))
             expect(save).not.toHaveBeenCalled()
             expect(screen.queryByRole('button', { name: 'generate' })).not.toBeInTheDocument()
             // Share is the primary and comes first; Download is the secondary under it

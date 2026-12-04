@@ -28,6 +28,8 @@ const documents: SetupDocuments = {
 }
 
 beforeEach(() => jest.clearAllMocks())
+// the drawer has no Close link: tests close it the way a keyboard user does
+const closeDrawer = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
 
 describe('setup document drawers', () => {
     it('reports the document link when rendered without its route provider', () => {
@@ -74,7 +76,7 @@ describe('setup document drawers', () => {
             )
             fireEvent.click(screen.getByRole('button', { name: 'Guide' }))
             fireEvent.click(screen.getByRole('link', { name: 'Contact support' }))
-            fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+            closeDrawer()
             expect(signupControls(posthog.capture as jest.Mock)).toEqual([
                 `${kind}_doc:open`,
                 `${kind}_doc_link:tap`,
@@ -97,7 +99,7 @@ describe('setup document drawers', () => {
             )
         )
         fireEvent.click(screen.getByRole('button', { name: 'T&C' }))
-        fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+        closeDrawer()
         expect(signupControls(posthog.capture as jest.Mock)).toEqual(['terms_doc:open', 'terms_doc:dismiss'])
         expect((posthog.capture as jest.Mock).mock.calls[0][1]).toEqual(
             expect.objectContaining({ screen_id: 'signup' })
@@ -121,7 +123,7 @@ describe('setup document drawers', () => {
         fireEvent.click(screen.getByRole('button', { name: 'T&C' }))
         expect(screen.getByRole('dialog')).toHaveTextContent('The complete terms live here.')
         expect(window.location.pathname).toBe(pathname)
-        fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+        closeDrawer()
         // Vaul leaves the closing portal mounted until its CSS exit animation.
         expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'closed')
         expect(screen.getByRole('textbox', { name: 'Username', hidden: true })).toHaveValue('peanutfan')

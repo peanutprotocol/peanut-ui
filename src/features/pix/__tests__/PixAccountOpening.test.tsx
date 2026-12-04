@@ -54,6 +54,10 @@ const mockOpenSupport = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: mockOpenSupport }) }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
+// its states by where the ID check stands: PixVerifyScreen.test.tsx
+jest.mock('@/features/pix/components/PixVerifyScreen', () => ({
+    PixVerifyScreen: () => <div>pix verify screen</div>,
+}))
 
 import { PixAccountOpening } from '../components/PixAccountOpening'
 
@@ -137,12 +141,11 @@ describe('PixAccountOpening', () => {
     })
 
     // review finding 3: a redirect would send Back from /verify straight into /verify again
-    it("shows Pix's verify screen for an identity not approved, and opens /verify only on a tap", () => {
+    it("shows Pix's verify screen for an identity not approved, and never redirects to /verify", () => {
         mockActivation = { result: { kind: 'conflict', code: 'identity_not_approved' } }
         renderOpening()
+        expect(screen.getByText('pix verify screen')).toBeInTheDocument()
         expect(mockPush).not.toHaveBeenCalled()
-        fireEvent.click(screen.getByRole('button', { name: en.pix.setup.verifyCta }))
-        expect(mockPush).toHaveBeenCalledWith('/verify')
     })
 
     it.each([

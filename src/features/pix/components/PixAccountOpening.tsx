@@ -1,13 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
-import { PageStack } from '@/components/0_Bruddle/PageStack'
-import NavHeader from '@/components/Global/NavHeader'
-import ProcessingScreen from '@/components/Global/ProcessingScreen'
 import { AddFeatureQuestions } from '@/features/paperwork-verification/AddFeatureFlow'
 import { KycFeatureActivationStatus } from '@/features/paperwork-verification/KycFeatureActivationStatus'
 import { VerificationOutage } from '@/features/paperwork-verification/components/LoadScreens'
+import { PixCheckingScreen } from '@/features/pix/components/PixCheckingScreen'
 import { PixVerifyScreen } from '@/features/pix/components/PixVerifyScreen'
 import { PixUnavailableScreen } from '@/features/pix/components/PixUnavailableScreen'
 import type { CapabilityRoute } from '@/types/capabilities'
@@ -43,8 +40,6 @@ export function PixAccountOpening({
     route?: CapabilityRoute
     onBack: () => void
 }) {
-    const t = useTranslations('pix.setup')
-    const tLoading = useTranslations('loadingStates')
     const degraded = useKycDegraded()
     const activation = useKycFeatureActivation('pix', { enabled: !degraded, automatic: true })
     const result = activation.result
@@ -91,14 +86,7 @@ export function PixAccountOpening({
             />
         )
     if (!result || activation.isLoading || activation.allowed || waiting)
-        return (
-            <PageStack>
-                <NavHeader title={title} onPrev={onBack} />
-                <PageStack.Center>
-                    <ProcessingScreen title={tLoading('gettingKycStatus')} description={t('reviewing')} />
-                </PageStack.Center>
-            </PageStack>
-        )
+        return <PixCheckingScreen title={title} onBack={onBack} onRetry={() => void activation.activate()} />
     return (
         <KycFeatureActivationStatus
             feature="local"

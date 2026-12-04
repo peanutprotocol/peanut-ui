@@ -1,6 +1,7 @@
 import { reportEntry } from '@/features/kyc-features/report'
 import type { FeatureReport, RailCapability } from '@/types/capabilities'
 import { DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, railIdFor } from './rails'
+import { isPausedCorridor } from './pausedCorridor'
 import { isHeld } from './resolveScreen'
 import type { ClaimableCorridor, DepositAccountView, DepositCorridor, UnavailableCorridor } from './types'
 
@@ -42,7 +43,8 @@ export function closeRefusedCorridors(
         if (entry.state !== 'refused' || entry.action || isHeld(accounts[corridor])) continue
         const rail = DEPOSIT_RAILS[corridor]
         nextClaimable[corridor] = undefined
-        if (hasSupportPath(unavailable[corridor])) continue
+        // a pause is the API's own answer, and no residence rule: it keeps its paused drawer
+        if (hasSupportPath(unavailable[corridor]) || isPausedCorridor(unavailable[corridor])) continue
         nextUnavailable[corridor] = {
             railId: railIdFor(corridor),
             method: corridor,

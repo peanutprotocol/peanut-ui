@@ -1,4 +1,6 @@
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
 import type { NotificationPermissionState } from '@/services/onesignal/types'
 
 /** The OS answer last reported to the API. */
@@ -26,11 +28,51 @@ export type PreferenceChanges = Partial<Omit<NotificationPreferences, 'email' | 
 export const toPushPermission = (state: NotificationPermissionState): PushPermission =>
     state === 'default' ? 'dismissed' : state
 
+const PUSH_PERMISSIONS: readonly unknown[] = ['granted', 'denied', 'dismissed', null]
+
+/**
+ * The API always answers with every choice. A body missing one is a broken answer, never "all off":
+ * a screen that showed it would claim choices the user never made (Release 171 chaos test).
+ */
+const preferencesDecoder = customDecoder<NotificationPreferences>('NotificationPreferences', (body) => {
+    if (
+        !isRecord(body) ||
+        typeof body.push !== 'boolean' ||
+        typeof body.email !== 'boolean' ||
+        typeof body.marketingPush !== 'boolean' ||
+        typeof body.emailUpdates !== 'boolean' ||
+        !PUSH_PERMISSIONS.includes(body.pushPermission)
+    ) {
+        return null
+    }
+    return {
+        push: body.push,
+        email: body.email,
+        marketingPush: body.marketingPush,
+        emailUpdates: body.emailUpdates,
+        pushPermission: body.pushPermission as PushPermission | null,
+    }
+})
+
+const unreadCountDecoder = customDecoder<{ count: number }>('NotificationUnreadCount', (body) =>
+    isRecord(body) && typeof body.count === 'number' && Number.isFinite(body.count) ? { count: body.count } : null
+)
+
+const markReadDecoder = customDecoder<Record<string, unknown>>('NotificationMarkRead', (body) =>
+    isRecord(body) ? body : null
+)
+
 export const notificationsApi = {
     async getPreferences(): Promise<NotificationPreferences> {
         const response = await serverFetch('/notifications/preferences', { method: 'GET' })
         if (!response.ok) throw new Error('Could not load notification preferences')
-        return await response.json()
+        const decoded = await decodeApiResponse(response, preferencesDecoder, {
+            route: '/notifications/preferences',
+            method: 'GET',
+            fallbackMessage: 'Could not load notification preferences: incomplete answer',
+        })
+        if (!decoded.ok) throw new Error('Could not load notification preferences: incomplete answer')
+        return decoded.data
     },
     /** Saves only the choices passed and answers with all of them. */
     async savePreferences(changes: PreferenceChanges, expectedUserId?: string): Promise<NotificationPreferences> {
@@ -39,7 +81,13 @@ export const notificationsApi = {
             body: JSON.stringify({ ...changes, ...(expectedUserId && { expectedUserId }) }),
         })
         if (!response.ok) throw new Error('Could not save notification preferences')
-        return await response.json()
+        const decoded = await decodeApiResponse(response, preferencesDecoder, {
+            route: '/notifications/preferences',
+            method: 'PUT',
+            fallbackMessage: 'Could not save notification preferences: incomplete answer',
+        })
+        if (!decoded.ok) throw new Error('Could not save notification preferences: incomplete answer')
+        return decoded.data
     },
     /** Pass a category (e.g. 'support') to count only that category's unread rows. */
     async unreadCount(category?: string, signal?: AbortSignal): Promise<{ count: number }> {
@@ -52,7 +100,13 @@ export const notificationsApi = {
             silentTimeout: true,
         })
         if (!response.ok) throw new Error('failed to fetch unread count')
-        return await response.json()
+        const decoded = await decodeApiResponse(response, unreadCountDecoder, {
+            route: '/notifications/unread-count',
+            method: 'GET',
+            fallbackMessage: 'failed to fetch unread count',
+        })
+        if (!decoded.ok) throw new Error('failed to fetch unread count')
+        return decoded.data
     },
 
     async markRead(ids: string[]) {
@@ -61,7 +115,13 @@ export const notificationsApi = {
             body: JSON.stringify({ ids }),
         })
         if (!response.ok) throw new Error('failed to mark read')
-        return await response.json()
+        const decoded = await decodeApiResponse(response, markReadDecoder, {
+            route: '/notifications/mark-read',
+            method: 'POST',
+            fallbackMessage: 'failed to mark read',
+        })
+        if (!decoded.ok) throw new Error('failed to mark read')
+        return decoded.data
     },
 
     /**
@@ -74,6 +134,12 @@ export const notificationsApi = {
             body: JSON.stringify({ category }),
         })
         if (!response.ok) throw new Error('failed to mark read')
-        return await response.json()
+        const decoded = await decodeApiResponse(response, markReadDecoder, {
+            route: '/notifications/mark-read',
+            method: 'POST',
+            fallbackMessage: 'failed to mark read',
+        })
+        if (!decoded.ok) throw new Error('failed to mark read')
+        return decoded.data
     },
 }

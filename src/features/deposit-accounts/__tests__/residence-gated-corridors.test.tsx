@@ -15,7 +15,8 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { DepositAccountsFlow } from '../components/DepositAccountsFlow'
 import { corridorRecord, emptyCorridorRecord } from '../rails'
 import { residenceAllows } from '../residenceGate'
-import type { DepositAccountView, DepositCorridor } from '../types'
+import { applyDepositPreviewGate } from '../depositGate'
+import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '../types'
 import type { GateState } from '@/utils/capability-gate'
 import { tapGateButton } from '../__fixtures__/gateDrawer'
 
@@ -147,6 +148,48 @@ describe('tapping a corridor the gate has not cleared', () => {
         expect(screen.getByText(messages.depositAccounts.gate.verifyTitle)).toBeInTheDocument()
         tapGateButton(screen.getByRole('button', { name: messages.depositAccounts.gate.verifyCta }))
         expect(onResolveGate).toHaveBeenCalledWith({ kind: 'needs-identity' }, 'SEPA_EU')
+    })
+
+    // 30 Nov (ACH_US): an account still being set up after verification is a wait that updates by itself
+    it('waits on an account still being set up, with no support button', () => {
+        const unavailable = {
+            ...emptyCorridorRecord<UnavailableCorridor>(),
+            SEPA_EU: {
+                railId: 'bridge.sepa_eu',
+                method: 'SEPA_EU',
+                country: 'DE',
+                currency: 'EUR',
+                reason: 'not-offered' as const,
+                cause: 'setup-pending' as const,
+            },
+        }
+        render(
+            <NextIntlClientProvider locale="en" messages={messages}>
+                <NuqsTestingAdapter searchParams="?step=claim&corridor=SEPA_EU">
+                    <DepositAccountsFlow
+                        corridors={['SEPA_EU']}
+                        accounts={NONE}
+                        unavailable={unavailable}
+                        gates={corridorRecord(() =>
+                            applyDepositPreviewGate({ kind: 'needs-enrollment' }, 'setup-pending')
+                        )}
+                        isLoading={false}
+                        userName="Demo User"
+                        onExit={() => {}}
+                        onClaim={() => {}}
+                        onResolveGate={onResolveGate}
+                        onRetry={() => {}}
+                        onContactSupport={() => {}}
+                    />
+                </NuqsTestingAdapter>
+            </NextIntlClientProvider>
+        )
+
+        expect(
+            screen.getByText(messages.depositAccounts.gate.waitTitle.replace('{currency}', 'EUR'))
+        ).toBeInTheDocument()
+        expect(screen.getByText(messages.depositAccounts.gate.waitBody)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: messages.common.contactSupport })).not.toBeInTheDocument()
     })
 
     it('offers no button where the user can only wait', () => {

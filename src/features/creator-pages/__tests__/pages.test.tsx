@@ -50,7 +50,7 @@ const EXPECTED: Record<Locale, { notABank: string; ios: string; android: string;
         notABank: 'O Peanut não é um banco.',
         ios: 'Abrir na App Store',
         android: 'Abrir no Google Play',
-        other: 'Baixar Peanut',
+        other: 'Baixar o Peanut',
     },
 }
 jest.mock('posthog-js', () => ({

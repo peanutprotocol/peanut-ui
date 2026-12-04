@@ -1,4 +1,5 @@
 import { apiFetch } from '@/utils/api-fetch'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import {
     getResidenceRestrictionSets,
     parseResidenceRestrictionSets,
@@ -10,6 +11,11 @@ import { useEffect, useState } from 'react'
 
 export { getResidenceRestrictionSets, type ResidenceRestrictionSets } from '@/utils/residence-restriction-sets'
 
+const residenceRestrictionSetsDecoder = customDecoder<ResidenceRestrictionSets>(
+    'GET /config/residence-restrictions',
+    parseResidenceRestrictionSets
+)
+
 let inflight: Promise<ResidenceRestrictionSets | null> | null = null
 let freshAnswer = false
 
@@ -19,7 +25,12 @@ async function loadServerSets(): Promise<ResidenceRestrictionSets | null> {
     inflight ??= apiFetch('/config/residence-restrictions', { includeAuth: false })
         .then(async (res) => {
             if (!res.ok) return null
-            const parsed = parseResidenceRestrictionSets(await res.json())
+            const decoded = await decodeApiResponse(res, residenceRestrictionSetsDecoder, {
+                route: '/config/residence-restrictions',
+                method: 'GET',
+                fallbackMessage: 'Residence restrictions unavailable',
+            })
+            const parsed = decoded.ok ? decoded.data : null
             // Demo mode answers from its synthetic backend, which must not outlive the demo session.
             if (parsed && !isDemoMode()) {
                 setServerResidenceRestrictionSets(parsed)

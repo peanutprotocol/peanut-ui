@@ -16,8 +16,14 @@ export const REPEAT_UNFUNDED_DWELL_MS = 15_000
 /** Active visible dwell on Passkey step *after* a real cancel/failure. */
 export const PASSKEY_STALL_AFTER_CANCEL_MS = 25_000
 
+/** Active visible dwell on Verify after the user closed the ID photo capture without submitting. */
+export const ID_CAPTURE_STALL_AFTER_CLOSE_MS = 25_000
+
 /** Quiet active visible idle duration on `/home` before Peanut pops in for a brief silent wave cameo. */
 export const HOME_IDLE_WAVE_MS = 60_000
+
+/** How long after a copy the helper stays away, so it never pops up between two copied rows. */
+export const COPY_QUIET_MS = 20_000
 
 export const SURFACE_POSE: Record<StuckSurface, StuckBuddyPose> = {
     add_money: 'waving-hello',
@@ -40,7 +46,13 @@ function matchHomeWhimsy(input: StuckDecisionInput): RuleMatch | null {
         : null
 }
 
-function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
+/**
+ * The rule that matches this state, before guards and caps; the checkpoint logs it as `rule_match`.
+ *
+ * These are rules, not a model (decision of 1 Dec 2026). A model may only replace one surface's rule after
+ * it passes the bar in mono engineering/analytics/scripts/stuck-model/README.md.
+ */
+export function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
     const { surface } = input
     if (!surface) return null
 
@@ -67,6 +79,14 @@ function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
         case 'verify_loop': {
             if (input.localVerifyAttempts >= 3) {
                 return { surface, mode: 'stuck', reason: 'verify_field_loop' }
+            }
+            // One close alone is common: 66% open the capture again in the same session and 21% finish it there.
+            // Two closes, or one close and a stall, are the signal.
+            if (input.idCaptureClosedCount >= 2) {
+                return { surface, mode: 'stuck', reason: 'verify_id_repeat_close' }
+            }
+            if (input.idCaptureClosedCount >= 1 && input.activeDwellSinceIdCloseMs >= ID_CAPTURE_STALL_AFTER_CLOSE_MS) {
+                return { surface, mode: 'stuck', reason: 'verify_id_stall_after_close' }
             }
             return null
         }
@@ -119,7 +139,8 @@ function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
  * Pure deterministic eligibility gate for the walking Peanut buddy.
  *
  * Enforces all safety invariants in one place:
- *   - Safety guards (overlay, keyboard, flow-busy) run before BOTH real and demo triggers.
+ *   - Safety guards (overlay, keyboard, copying, flow-busy) run before BOTH real and demo triggers.
+ *   - The helper never covers a control or an input (`coversContent`), in demo mode too.
  *   - Demo parameter is strictly ignored on the production domain (`isProdDomain === true`).
  *   - `home_wave` whimsy uses its own session cap (`sessionWhimsyShown`) and never spends the
  *     session's real stuck-help nudge (`sessionNudgeShown`) or global 24h quiet period.
@@ -129,11 +150,13 @@ function matchSurfaceRule(input: StuckDecisionInput): RuleMatch | null {
 export function decideStuckIntervention(input: StuckDecisionInput): StuckInterventionDecision {
     if (input.hasOverlayOpen) return { show: false, suppressedBy: 'overlay_open' }
     if (input.isKeyboardOpen) return { show: false, suppressedBy: 'keyboard_open' }
+    if (input.isCopying) return { show: false, suppressedBy: 'copying' }
     if (input.isFlowBusy) return { show: false, suppressedBy: 'flow_busy' }
 
     const activeDemo = !input.isProdDomain ? input.demoSurface : null
     if (activeDemo) {
         if (input.dismissedThisVisit) return { show: false, suppressedBy: 'dismissed_this_visit' }
+        if (input.coversContent) return { show: false, suppressedBy: 'covers_content' }
         return {
             show: true,
             eligible: false,
@@ -167,6 +190,8 @@ export function decideStuckIntervention(input: StuckDecisionInput): StuckInterve
         if (input.memory.lifetimeDismissCount >= LIFETIME_DISMISS_CAP) {
             return { show: false, suppressedBy: 'lifetime_cap_reached' }
         }
+        // A wave never follows real help the user just dismissed or acted on; the wave itself never sets this quiet period.
+        if (input.memory.globalQuietUntil > input.nowMs) return { show: false, suppressedBy: 'cooldown_active' }
         const waveCooldown = input.memory.dismissedUntil.home_wave ?? 0
         if (waveCooldown > input.nowMs) return { show: false, suppressedBy: 'cooldown_active' }
     } else {
@@ -181,12 +206,22 @@ export function decideStuckIntervention(input: StuckDecisionInput): StuckInterve
         if (cooldownUntil > input.nowMs) return { show: false, suppressedBy: 'cooldown_active' }
     }
 
+    // Checked after the rule and the caps, so `covers_content` means "would show here": the host then reserves
+    // room at the end of the page where the helper can stand without covering anything. Before the arm split,
+    // so control logs eligibility at the same moment treatment shows.
+    if (input.coversContent) return { show: false, suppressedBy: 'covers_content' }
+
     if (!input.uiEnabled) {
         return {
             show: false,
             eligibleInControl: match,
             suppressedBy: 'flag_off',
         }
+    }
+
+    // The per-surface off switch: this surface behaves as flag off, and the match is still logged.
+    if (input.disabledSurfaces?.includes(match.surface)) {
+        return { show: false, eligibleInControl: match, suppressedBy: 'surface_off' }
     }
 
     return {

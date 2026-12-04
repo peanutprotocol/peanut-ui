@@ -261,6 +261,8 @@ export function AddFeatureQuestions({
                 title={feature === 'local' ? t('addLater.title.local') : undefined}
                 startFromEnd={state.fromBack}
                 onBack={() => (state.at ? setState({ ...state, at: state.at - 1, fromBack: true }) : onBack())}
+                // each screen saves on Continue, so the close leaves from any of them, as on /verify
+                onExit={onBack}
                 onSaved={(_next, values) => {
                     if (state.at < state.screens.length - 1) {
                         const screens = state.screens.map((screen, i) =>

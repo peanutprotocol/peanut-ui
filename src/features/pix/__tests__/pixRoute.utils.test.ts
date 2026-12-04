@@ -1,5 +1,6 @@
 import {
     findPixRoute,
+    pixCorridorGate,
     pixDepositOffered,
     pixKeySend,
     pixPayBlock,
@@ -12,9 +13,12 @@ import {
     withPixRoute,
 } from '../pixRoute.utils'
 import { pixDepositCodeUrl } from '../pix.routes'
-import type { CapabilityRoute } from '@/types/capabilities'
+import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
 import { LOCAL_SERVED_ELSEWHERE_REASON } from '@/features/kyc-features/report'
 import { DEMO_USER } from '@/constants/demo-data'
+import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
+import { isAddressStepGate } from '@/features/deposit-accounts/addressStep'
+import { gateFromEntry, type GateState } from '@/utils/capability-gate'
 
 const route = (overrides: Partial<CapabilityRoute> = {}): CapabilityRoute => ({
     operation: 'deposit',
@@ -256,6 +260,64 @@ describe('the BRL account from the Pix route', () => {
         })
         expect(pixRouteGate(route({ state: 'pending' })).kind).toBe('waiting-on-provider')
         expect(pixRouteGate(route({ state: 'refused' })).kind).toBe('blocked-rejection')
+    })
+})
+
+// Release 171: a Brazil user with an approved ID and no approved residence taps "Verify address" on BRL
+describe('pixCorridorGate', () => {
+    const addressAction = {
+        key: RESIDENCE_ADDRESS_ACTION_KEY,
+        kind: 'sumsub' as const,
+        purpose: 'residence_address_required',
+        levelKey: 'address_of_residence',
+    }
+    const addressEntry = {
+        state: 'action_required' as const,
+        reason: 'residence_unresolved',
+        action: RESIDENCE_ADDRESS_ACTION_KEY,
+    }
+    const report = (BRL: FeatureReportEntry): FeatureReport => {
+        const features = DEMO_USER.capabilities!.features!
+        return { ...features, local: { ...features.local, accounts: { ...features.local.accounts, BRL } } }
+    }
+    // the corridor's own gate, as gateFor reads it from the BRL entry
+    const addressGate = gateFromEntry(addressEntry, { rails: [], nextActions: [addressAction] })
+    const enrol = route({ state: 'action_required', action: 'activate' })
+    const refused = route({ state: 'refused', reason: { code: 'provider_rejected', userMessage: '' } })
+
+    it.each([
+        ['an enrolment', enrol],
+        ['a refusal', refused],
+        ['a ready route', route()],
+    ])('keeps the address step over %s on the Pix route', (_, pixRoute) => {
+        const gate = pixCorridorGate(addressGate, report(addressEntry), [pixRoute])
+        expect(gate).toBe(addressGate)
+        expect(isAddressStepGate(gate)).toBe(true)
+    })
+
+    it.each(['residence_unresolved', 'residence_address_in_review'])(
+        'keeps the corridor gate while the address is %s',
+        (reason) => {
+            const waiting: GateState = { kind: 'pending' }
+            expect(pixCorridorGate(waiting, report({ state: 'setting_up', reason }), [enrol])).toBe(waiting)
+        }
+    )
+
+    it('gates every other Pix account by the route', () => {
+        const local: GateState = { kind: 'needs-enrollment' }
+        const other = report({ state: 'refused', reason: LOCAL_SERVED_ELSEWHERE_REASON })
+        expect(pixCorridorGate(local, other, [enrol])).toEqual({ kind: 'needs-enrollment' })
+        expect(pixCorridorGate(local, other, [refused]).kind).toBe('blocked-rejection')
+        expect(pixCorridorGate(local, other, [route()])).toEqual({ kind: 'ready' })
+        expect(pixCorridorGate(local, other, [route({ state: 'action_required', action: 'verify' })])).toEqual({
+            kind: 'needs-identity',
+        })
+        expect(pixCorridorGate(local, undefined, [route()])).toEqual({ kind: 'ready' })
+    })
+
+    it('keeps the corridor gate when the API sends no Pix deposit route', () => {
+        expect(pixCorridorGate(addressGate, report(addressEntry), undefined)).toBe(addressGate)
+        expect(pixCorridorGate(addressGate, report(addressEntry), [route({ operation: 'withdraw' })])).toBe(addressGate)
     })
 })
 

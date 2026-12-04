@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { useCallback, useMemo } from 'react'
 import { formatBankAmount } from '@/utils/currency'
 import { claimErrorKey } from './claimErrors'
-import { railLabel, type RailLabels } from './instructionRows'
+import { namedRails, type RailLabels } from './instructionRows'
 import { depositRuleLines, senderLimitKey, type DepositRuleKey } from './ruleLines'
 import type {
     DepositCorridor,
@@ -63,6 +63,7 @@ const ARRIVAL_SHORT_KEYS = {
 const RAIL_LABEL_KEYS = [
     'ach_push',
     'fednow',
+    'rtp',
     'wire',
     'sepa',
     'faster_payments',
@@ -179,7 +180,7 @@ export function useDepositAccountCopy() {
      * the same list. Before the details exist, the corridor's name stands in.
      */
     const accountRailName = (corridor: DepositCorridor, instructions: DepositInstructions | undefined) => {
-        const rails = [...new Set((instructions?.paymentRails ?? []).map((rail) => railLabel(rail, railLabels)))]
+        const rails = namedRails(instructions?.paymentRails ?? [], railLabels)
         if (rails.length === 0) return railName(corridor)
         return format.list(rails, { type: 'disjunction' })
     }

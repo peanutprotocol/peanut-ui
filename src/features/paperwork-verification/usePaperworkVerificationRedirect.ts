@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useOptionalAuth } from '@/context/authContext'
 import { paperworkVerificationEntryRoute, type PaperworkVerificationEntry } from './paperworkVerificationEntry'
 import { markVerifySource, type VerifySource } from './verifySource'
+import { withReturnTo } from '@/utils/return-to.utils'
 
 /**
  * Sends a Smart Paperwork Verification user to /verify (or the add-later screen
@@ -17,7 +18,9 @@ export function usePaperworkVerificationRedirect(
     entry: PaperworkVerificationEntry | undefined,
     source: VerifySource = 'unlock_payments',
     // a page that is only this gate must not stay in history, or back re-mounts it and redirects again
-    replace = false
+    replace = false,
+    // where a first-time check ends, read at the redirect: a page that holds a task (a scanned QR) gets it back
+    returnTo?: () => string | null
 ) {
     const router = useRouter()
     const userId = useOptionalAuth()?.user?.user.userId
@@ -32,7 +35,11 @@ export function usePaperworkVerificationRedirect(
         setLegacyEntry(null)
         if (!enabled || !entry) return
         const controller = new AbortController()
-        const go = (route: string) => (replace ? routerRef.current.replace(route) : routerRef.current.push(route))
+        const go = (route: string) => {
+            const back = route === '/verify' ? returnTo?.() : null
+            const target = back ? withReturnTo(route, back) : route
+            return replace ? routerRef.current.replace(target) : routerRef.current.push(target)
+        }
         void paperworkVerificationEntryRoute(entry, controller.signal)
             .then((route) => {
                 if (controller.signal.aborted || currentEntry.current !== entryKey) return

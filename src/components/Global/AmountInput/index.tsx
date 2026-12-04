@@ -1,14 +1,16 @@
 'use client'
 
-import { formatTokenAmount, isAmbiguousAmountText } from '@/utils/general.utils'
+import { formatTokenAmount, isAmbiguousAmountText, otherCurrencyInAmountText } from '@/utils/general.utils'
+import { FieldError } from '@/components/0_Bruddle/FieldError'
 import { formatAmountNumber, formatFiniteDisplay } from '@/utils/currency'
 import { convertDecimalAmount } from '@/lib/money'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon as IconComponent } from '@/components/Global/Icons/Icon'
 import { Slider } from '../Slider'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { useTranslations } from 'next-intl'
 import { finiteAmountText } from '@/utils/amount-param'
+import { decimalCommaLocale, readDecimalCommaEdit, toDecimalCommaText, type DecimalMark } from '@/utils/amount-notation'
 
 // State is raw decimal text (finiteAmountText). Localized labels never enter arithmetic.
 
@@ -40,6 +42,8 @@ interface AmountInputProps {
     balanceFillAmount?: number
     /** Called with the amount actually filled when the balance row is tapped. */
     onBalanceFilled?: (value: string) => void
+    /** A new value fills the balance as a tap on the balance row does (withdraw's "Withdraw $X", TASK-25467). */
+    fillBalanceRequest?: number
     /** Called with the denomination symbol the user types in; a balance fill,
      *  a currency toggle or an `initialAmount` sync does not call it. */
     onAmountTyped?: (denomination: string) => void
@@ -71,6 +75,7 @@ const AmountInput = ({
     walletBalance,
     balanceFillAmount,
     onBalanceFilled,
+    fillBalanceRequest,
     onAmountTyped,
     hideCurrencyToggle,
     hideBalance,
@@ -84,6 +89,9 @@ const AmountInput = ({
 }: AmountInputProps) => {
     const t = useTranslations('global')
     const [isFocused, setIsFocused] = useState(false)
+    // an amount typed or pasted in another currency is refused, and this says which currency the field holds
+    const [otherCurrency, setOtherCurrency] = useState<{ sign: string; currency: string } | null>(null)
+    const otherCurrencyErrorId = useId()
     const { deviceType } = useDeviceType()
     // Only autofocus on desktop (WEB), not on mobile devices (IOS/ANDROID)
     const shouldAutoFocus = deviceType === DeviceType.WEB
@@ -96,6 +104,8 @@ const AmountInput = ({
 
     // Store display value for input field (what user sees when typing)
     const [displayValue, setDisplayValue] = useState<string>(finiteAmountText(initialAmount))
+    // the decimal mark a decimal-comma field shows: a dot the user typed stays a dot (readDecimalCommaEdit)
+    const [decimalMark, setDecimalMark] = useState<DecimalMark>(',')
     const [exactAmount, setExactAmount] = useState(finiteAmountText(initialAmount))
     // Anchor intent in the denomination last edited by the payer. A toggle is
     // presentation, not a new source amount: repeating rates cannot be stored
@@ -132,6 +142,7 @@ const AmountInput = ({
         if (initialAmount && initialAmount !== displayValue && !isEditingRef.current) {
             const rawAmount = finiteAmountText(initialAmount)
             setDisplayValue(rawAmount)
+            setDecimalMark(',')
             setExactAmount(rawAmount)
             setExactSymbol(displaySymbol)
         }
@@ -205,9 +216,15 @@ const AmountInput = ({
                   roundSecondaryUp && displaySymbol === secondaryDenomination?.symbol
               ) ?? '')
 
+    // Local fiat shows and reads the local way ("ARS 15.000,50"); state stays raw decimal text
+    const commaLocale = decimalCommaLocale(displaySymbol)
+    const fieldText = commaLocale
+        ? toDecimalCommaText(shownValue, displaySymbol === exactSymbol ? decimalMark : ',')
+        : shownValue
+
     const alternativeDisplayValue = useMemo(() => {
         if (rawAlternativeAmount === null) return '—'
-        return formatFiniteDisplay(rawAlternativeAmount, 'en-US', {
+        return formatFiniteDisplay(rawAlternativeAmount, decimalCommaLocale(alternativeDisplaySymbol) ?? 'en-US', {
             maximumFractionDigits: denominations[alternativeDisplaySymbol]?.decimals ?? 6,
         })
     }, [rawAlternativeAmount, denominations, alternativeDisplaySymbol])
@@ -218,7 +235,7 @@ const AmountInput = ({
         denominations[alternativeDisplaySymbol]?.decimals === 2
             ? rawAlternativeAmount === null
                 ? '—'
-                : formatAmountNumber(rawAlternativeAmount)
+                : formatAmountNumber(rawAlternativeAmount, 2, 2, decimalCommaLocale(alternativeDisplaySymbol))
             : alternativeDisplayValue
 
     // primaryDenomination.symbol is included: it decides which consumer gets the
@@ -292,6 +309,7 @@ const AmountInput = ({
                 if (formattedAmount && finiteAmountText(formattedAmount)) {
                     suggestionArmedRef.current = false
                     setDisplayValue(formattedAmount)
+                    setDecimalMark(',')
                     setExactAmount(formattedAmount)
                     setExactSymbol(displaySymbol)
                 }
@@ -325,6 +343,7 @@ const AmountInput = ({
             suggestionArmedRef.current = false
             lastSuggestionRef.current = formattedAmount
             setDisplayValue(formattedAmount)
+            setDecimalMark(',')
             setExactAmount(formattedAmount)
             setExactSymbol(displaySymbol)
         }
@@ -359,6 +378,7 @@ const AmountInput = ({
         isEditingRef.current = true
         suggestionArmedRef.current = false
         setDisplayValue(fillValue)
+        setDecimalMark(',')
         setExactAmount(fillValue)
         setExactSymbol(displaySymbol)
         // Reported separately from setPrimaryAmount, which cannot tell a filled
@@ -366,18 +386,27 @@ const AmountInput = ({
         // to know the user asked for "everything".
         onBalanceFilled?.(fillValue)
     }, [fillValue, onBalanceFilled, displaySymbol])
+    // keyed on the request alone: a fill runs once per tap, never again when the balance moves, and a
+    // field mounted after a tap (back from the review) keeps the amount it is given
+    const handledFillRequest = useRef(fillBalanceRequest)
+    useEffect(() => {
+        if (fillBalanceRequest === handledFillRequest.current) return
+        handledFillRequest.current = fillBalanceRequest
+        fillBalance()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [fillBalanceRequest])
 
     const inputRef = useRef<HTMLInputElement>(null)
     // set input width based on display value length
     // add extra space for decimal numbers to prevent cutoff
     useEffect(() => {
         if (inputRef.current) {
-            const length = shownValue?.length || 0
+            const length = fieldText.length
             // add 0.6ch extra width to prevent cutoff, minimum 4ch
             const width = length ? `${length + 0.6}ch` : '4ch'
             inputRef.current.style.width = width
         }
-    }, [shownValue])
+    }, [fieldText])
 
     // Autofocus the amount field on mount (desktop only). Done explicitly via the
     // ref instead of React's `autoFocus` prop, which only fires at the exact moment
@@ -396,7 +425,7 @@ const AmountInput = ({
             // DS input state pattern (design.md names AmountInput as a ring
             // carrier): 3px blue ring replaces the border on focus; base
             // outline-color stops the black->blue flash
-            className={`relative cursor-text border border-border-default bg-background-default p-4 outline-action-focus focus-within:border-transparent focus-within:outline-[3px] focus-within:outline-action-focus focus-within:outline-solid ${className}`}
+            className={`relative cursor-text border ${otherCurrency ? 'border-border-error' : 'border-border-default'} bg-background-default p-4 outline-action-focus focus-within:border-transparent focus-within:outline-[3px] focus-within:outline-action-focus focus-within:outline-solid ${className}`}
             action=""
             onClick={() => inputRef.current?.focus()}
         >
@@ -414,16 +443,32 @@ const AmountInput = ({
                             // h-16, not h-12: text-heading-big-input is 52px on a 64px line box, so a
                             // 48px input clipped the digits at the baseline
                             className={`h-16 max-w-80 bg-transparent text-heading-big-input text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
-                            placeholder={'0.00'}
+                            placeholder={commaLocale ? '0,00' : '0.00'}
                             onChange={(e) => {
-                                let value = e.target.value
+                                const other = otherCurrencyInAmountText(e.target.value, displaySymbol)
+                                setOtherCurrency(other)
+                                if (other) {
+                                    // the amount before it was meant to be replaced: keeping it would let Send
+                                    // or Enter go on with it while the field says the paste was refused
+                                    isEditingRef.current = true
+                                    setDisplayValue('')
+                                    setDecimalMark(',')
+                                    setExactAmount('')
+                                    setExactSymbol(displaySymbol)
+                                    return
+                                }
+                                const local = commaLocale
+                                    ? readDecimalCommaEdit(fieldText, e.target.value, decimalMark)
+                                    : null
+                                let value = local ? local.text : e.target.value
                                 // a digit typed after a point the field already shows is not
                                 // ambiguous: "1.23" then "4" is 1.234 to someone who sees the point
                                 const typedAfterPoint =
                                     shownValue.includes('.') &&
                                     value.length === shownValue.length + 1 &&
                                     value.startsWith(shownValue)
-                                if (!typedAfterPoint && isAmbiguousAmountText(value)) return
+                                // a decimal-comma field has one reading of "15.000": fifteen thousand
+                                if (!commaLocale && !typedAfterPoint && isAmbiguousAmountText(value)) return
                                 const maxDecimals = denominations[displaySymbol].decimals
                                 const formattedAmount = formatTokenAmount(value, maxDecimals, true)
                                 if (formattedAmount !== undefined) {
@@ -438,14 +483,17 @@ const AmountInput = ({
                                 // a payer who emptied the field takes the next suggestion
                                 suggestionArmedRef.current = value === ''
                                 setDisplayValue(value)
+                                setDecimalMark(local?.mark ?? ',')
                                 setExactAmount(value === '.' ? '' : value)
                                 setExactSymbol(displaySymbol)
                             }}
                             ref={inputRef}
                             data-testid="amount-input"
+                            aria-invalid={otherCurrency ? true : undefined}
+                            aria-describedby={otherCurrency ? otherCurrencyErrorId : undefined}
                             inputMode="decimal"
                             type="text"
-                            value={shownValue}
+                            value={fieldText}
                             autoComplete="off"
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
@@ -513,6 +561,11 @@ const AmountInput = ({
                             </div>
                         )
                     })()}
+                {otherCurrency && (
+                    <FieldError id={otherCurrencyErrorId} data-testid="amount-input-other-currency">
+                        {t('amountInput.otherCurrency', otherCurrency)}
+                    </FieldError>
+                )}
             </div>
             {/* Conversion toggle */}
             {showConversion && (
@@ -529,6 +582,7 @@ const AmountInput = ({
                         // If no meaningful value entered, just switch symbol and keep empty
                         if (!hasValue) {
                             setDisplayValue('')
+                            setDecimalMark(',')
                             setExactAmount('')
                             setExactSymbol(alternativeDisplaySymbol)
                             setDisplaySymbol(alternativeDisplaySymbol)
@@ -536,6 +590,7 @@ const AmountInput = ({
                         }
                         if (rawAlternativeAmount === null) return
                         setDisplayValue(rawAlternativeAmount ?? '')
+                        setDecimalMark(',')
                         setDisplaySymbol(alternativeDisplaySymbol)
                     }}
                 >

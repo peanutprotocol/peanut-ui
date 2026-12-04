@@ -20,8 +20,10 @@ export const getTierProgressPercent = (
 ): number =>
     currentTier >= 2
         ? 100
-        : Math.pow(Math.min(1, nextTierThreshold && nextTierThreshold > 0 ? totalPoints / nextTierThreshold : 0), 0.6) *
-          100
+        : Math.pow(
+              Math.min(1, nextTierThreshold !== null && nextTierThreshold > 0 ? totalPoints / nextTierThreshold : 0),
+              0.6
+          ) * 100
 
 /**
  * The name to show for an invitee. The API already applies their showFullName

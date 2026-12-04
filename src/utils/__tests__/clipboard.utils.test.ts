@@ -191,3 +191,19 @@ describe('copyTextToClipboard', () => {
         expect(Sentry.captureException).toHaveBeenCalledTimes(1)
     })
 })
+
+describe('copy count for the Peanut helper', () => {
+    it('counts each successful copy once on the current step, and a failed copy not at all', async () => {
+        const { getStuckRuntimeSnapshot, resetStuckRuntimeForTests } = jest.requireActual<
+            typeof import('@/features/stuck-detector/signalStore')
+        >('@/features/stuck-detector/signalStore')
+        resetStuckRuntimeForTests()
+        await copyTextToClipboard('CVU 0000003100000000000001')
+        expect(getStuckRuntimeSnapshot().detailsCopyCount).toBe(1)
+
+        writeText.mockRejectedValue(new Error('denied'))
+        document.execCommand = jest.fn(() => false)
+        await copyTextToClipboard('CVU 0000003100000000000001')
+        expect(getStuckRuntimeSnapshot().detailsCopyCount).toBe(1)
+    })
+})

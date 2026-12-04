@@ -37,6 +37,18 @@ jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
     usePathname: () => '/qr-pay',
 }))
+// the add-money drawer has its own suites; these cover the payment
+// the gap the drawer reads: the add-money suite below sets it
+let mockAddMoneyGap: number | undefined
+jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
+    useAddMoneyAction: () => ({
+        gapUsd: mockAddMoneyGap,
+        openAddMoney: jest.fn(),
+        isOpen: false,
+        bankSent: undefined,
+        drawer: null,
+    }),
+}))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn(), captureMessage: jest.fn() }))
 jest.mock('@/assets/payment-apps', () => ({ MERCADO_PAGO: '/mp.png', PIX: '/pix.png' }))
@@ -227,6 +239,7 @@ let mockEntry: Record<string, unknown> | undefined
 jest.mock('@/hooks/useHistoryEntry', () => ({ useHistoryEntry: () => ({ data: mockEntry }) }))
 
 import { resolveSpendStrategy, runCollateralSpendPreflight } from '@/hooks/wallet/spendPreflight'
+import { getStuckRuntimeSnapshot } from '@/features/stuck-detector/signalStore'
 import { LoadingStateContextProvider } from '@/context/loadingStates.context'
 import { QrPayPage } from '../QrPayPage'
 
@@ -330,6 +343,8 @@ beforeEach(() => {
     mockEntry = undefined
     mockPixBlock = null
     mockMantecaApi.initiateQrPayment.mockResolvedValue(mantecaPixLock())
+    mockAddMoneyGap = undefined
+    sessionStorage.clear()
 })
 
 async function payOnManteca(status: string) {
@@ -512,6 +527,8 @@ describe('an Avenia payment waits on its review while the passkey is open', () =
         expect(surface().isLoading).toBe(true)
         expect(surface().loadingState).toBe('Approve transaction')
         expect(mockPixApi.readPayment).not.toHaveBeenCalled()
+        // the Peanut helper stays away while the passkey is open
+        expect(getStuckRuntimeSnapshot().isFlowBusy).toBe(true)
 
         await act(async () => {
             resolveSignature({ receipt: { status: 'success', transactionHash: `0x${'ab'.repeat(32)}`, logs: [] } })
@@ -612,5 +629,64 @@ describe("an Avenia QR review shows the review's rate and fee rows", () => {
         await waitFor(() => expect(mockPixApi.previewPayment).toHaveBeenCalled())
         await waitFor(() => expect(rows().hideRate).toBe(true))
         expect(rows().providerFee).toBeNull()
+    })
+})
+
+// Chip on ui#4339: a funded Pix payment reads its review again before Pay, even when a bank page or
+// /verify remounted the flow in between and the cached review would still answer
+describe('an Avenia QR funded through "Add $X"', () => {
+    beforeEach(() => {
+        mockRoutes = [payRoute('avenia')]
+    })
+
+    it('reads the review again after a remount, and Pay waits for that read', async () => {
+        const flow = () => mockSurface as unknown as { isQuoteRecovering: boolean; addMoney: { open: () => void } }
+        // one client for both mounts, with the app's cache time: the old review would still answer
+        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        const tree = () => (
+            <IntlWrapper>
+                <NuqsTestingAdapter>
+                    <QueryClientProvider client={queryClient}>
+                        <LoadingStateContextProvider>
+                            <QrPayPage qrCode={PIX_CODE} timestamp="1" qrType="PIX" />
+                        </LoadingStateContextProvider>
+                    </QueryClientProvider>
+                </NuqsTestingAdapter>
+            </IntlWrapper>
+        )
+        mockPixApi.previewPayment.mockResolvedValue(review)
+        mockAddMoneyGap = 2
+        const first = render(tree())
+        await screen.findByText('Payment form')
+        await waitFor(() => expect(mockPixApi.previewPayment).toHaveBeenCalledTimes(1))
+        act(() => flow().addMoney.open())
+        // the bank page: the flow unmounts
+        first.unmount()
+
+        // back, funded: the review is read again, and Pay waits for it
+        let answer!: (value: unknown) => void
+        mockPixApi.previewPayment.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+        mockAddMoneyGap = 0
+        mockUseWallet.mockReturnValue({
+            address: ACCOUNT,
+            balance: 100_000_000n,
+            spendableBalance: 100_000_000n,
+            isSpendableBalanceSettled: true,
+            sendTransactions: jest.fn(),
+        })
+        render(tree())
+        await screen.findByText('Payment form')
+        await waitFor(() => expect(mockPixApi.previewPayment).toHaveBeenCalledTimes(2))
+        expect(flow().isQuoteRecovering).toBe(true)
+        await act(async () => {
+            await mockSurface!.payQR()
+        })
+        expect(mockPixApi.openPayment).not.toHaveBeenCalled()
+
+        await act(async () => answer({ ...review, withdrawUsd: '8.10' }))
+        await waitFor(() => expect(flow().isQuoteRecovering).toBe(false))
+        // read once: a later render does not read again
+        expect(mockPixApi.previewPayment).toHaveBeenCalledTimes(2)
+        expect(mockPixApi.openPayment).not.toHaveBeenCalled()
     })
 })

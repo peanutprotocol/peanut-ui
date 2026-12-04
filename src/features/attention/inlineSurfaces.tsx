@@ -8,5 +8,4 @@ export const INLINE_SURFACES: Partial<Record<AskId, LazyExoticComponent<Componen
     'verification-deadline': lazy(() =>
         importWithChunkRetry(() => import('@/components/Kyc/VerificationDeadlineNotice'))
     ),
-    'cap-nudge': lazy(() => importWithChunkRetry(() => import('./surfaces/CapNudgeSurface'))),
 }

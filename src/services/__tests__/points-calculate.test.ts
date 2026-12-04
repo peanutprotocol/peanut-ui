@@ -51,3 +51,26 @@ describe('pointsApi.calculatePoints', () => {
         expect(consoleError).toHaveBeenCalledTimes(1)
     })
 })
+
+describe('pointsApi.getTierInfo', () => {
+    it('accepts null nextTierThreshold and pointsToNextTier for max-tier users', async () => {
+        const tier3 = {
+            userId: 'user-1',
+            directPoints: 12000,
+            transitivePoints: 500,
+            totalPoints: 12500,
+            currentTier: 3,
+            nextTierThreshold: null,
+            pointsToNextTier: null,
+        }
+        mockServerFetch.mockResolvedValue(response({ ok: true, body: tier3 }))
+
+        await expect(pointsApi.getTierInfo()).resolves.toEqual({ success: true, data: tier3 })
+    })
+
+    it('fails closed on a malformed 200 payload', async () => {
+        mockServerFetch.mockResolvedValue(response({ ok: true, body: { userId: 'user-1' } }))
+
+        await expect(pointsApi.getTierInfo()).resolves.toEqual({ success: false, data: null })
+    })
+})

@@ -43,6 +43,8 @@ const MIN_FIAT_CLAIM_AMOUNT = Math.min(...Object.values(CLAIM_RAIL_MINIMUMS))
 
 // The link flow has one screen before its success: a recovery stays on it.
 const noView = () => {}
+// the error slot holds the notice of a deposit that moved and is not resolved yet
+const CONFIRMING_DEPOSIT = 'confirmingDeposit'
 
 const LinkSendInitialView = () => {
     const t = useTranslations('send')
@@ -146,16 +148,25 @@ const LinkSendInitialView = () => {
     // The double-send guard (usePendingChargeSend): a deposit whose answer was
     // lost is read back from the chain and its link shown, never deposited again.
     const readLinkDeposit = useCallback(async () => ({ state: 'unbooked' as const }), [])
+    // Resolves with the show step, which the recovery runs only while this
+    // screen is open: a screen left meanwhile registers nothing, and the next
+    // visit shows and registers the link once.
     const showFoundLink = useCallback(
-        async ({ chargeId: pubKey }: PendingChargeSend, txHash: Hash) =>
-            showCreatedLink(await sendLinkFromFoundDeposit({ pubKey, txHash, sender: walletAddress as Address })),
+        async ({ chargeId: pubKey }: PendingChargeSend, txHash: Hash) => {
+            const created = await sendLinkFromFoundDeposit({ pubKey, txHash, sender: walletAddress as Address })
+            return () => showCreatedLink(created)
+        },
         [showCreatedLink, walletAddress]
     )
     const showUnknownOutcome = useCallback(
         (unknown: boolean) =>
             setErrorState(
                 unknown
-                    ? { showError: true, errorMessage: tPayment('confirmingPayment.description') }
+                    ? {
+                          showError: true,
+                          errorMessage: tPayment('confirmingPayment.description'),
+                          errorCode: CONFIRMING_DEPOSIT,
+                      }
                     : { showError: false, errorMessage: '' }
             ),
         [setErrorState, tPayment]
@@ -166,6 +177,8 @@ const LinkSendInitialView = () => {
         readOrder: readLinkDeposit,
         recordPayment: showFoundLink,
         canResume: true,
+        // a new link is a new deposit, never a repeat of a stuck one
+        newOrderPerSend: true,
         setIsPaymentStatusUnknown: showUnknownOutcome,
         setCurrentView: noView,
         setError: setErrorState,
@@ -283,13 +296,19 @@ const LinkSendInitialView = () => {
         if (hasPendingTransactions || isLoading) {
             return
         }
+        // a deposit that may still land owns the error slot: its confirming
+        // message stays, also when a reload left no amount to check
+        if (pendingSend.isPending || pendingSend.isRecovering) return
 
         if (liveBalance === undefined || !tokenValue) {
             // An emptied amount is user input — clear everything (a Retry with no
             // amount would be a dead button). A momentarily-unavailable balance is
             // NOT a user action: release only the gate's own error, never a
             // submit-time failure the user hasn't acted on yet.
-            if (!tokenValue || errorState?.errorCode === 'notEnoughBalanceAddFunds') {
+            // A deposit that moved and is not resolved keeps its notice until the
+            // user acts: an empty amount after a reload is not that.
+            const emptied = !tokenValue && errorState?.errorCode !== CONFIRMING_DEPOSIT
+            if (emptied || errorState?.errorCode === 'notEnoughBalanceAddFunds') {
                 setErrorState({ showError: false, errorMessage: '' })
             }
             return
@@ -321,6 +340,8 @@ const LinkSendInitialView = () => {
         setErrorState,
         hasPendingTransactions,
         isLoading,
+        pendingSend.isPending,
+        pendingSend.isRecovering,
         errorState?.showError,
         errorState?.errorCode,
         tErrors,

@@ -75,8 +75,15 @@ const Harness = ({
             onRetryQuote={onRetryQuote}
             onAddBankAccountAgain={onAddBankAccountAgain}
             providerId="bridge-eea"
+            {...noAddMoney}
         />
     )
+}
+
+// TASK-25467: the short-balance actions have their own test (BridgeBankWithdrawView.add-money)
+const noAddMoney = {
+    addMoney: { gapUsd: undefined, openAddMoney: jest.fn(), isOpen: false, bankSent: undefined, drawer: null },
+    onSpendBalance: jest.fn(),
 }
 
 const referenceInput = () => screen.queryByLabelText('Reference (optional)') as HTMLInputElement | null
@@ -493,6 +500,7 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
                 onReferenceChange={jest.fn()}
                 onSubmit={jest.fn()}
                 providerId="bridge-us"
+                {...noAddMoney}
                 usdSpeed={{
                     options: [
                         { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', block: null },

@@ -18,6 +18,7 @@ import { useMemo } from 'react'
 import { ROUTE_NOT_FOUND_ERROR } from '@/constants/general.consts'
 import { useTranslations } from 'next-intl'
 import { savedAddressLabel } from '@/utils/saved-address.utils'
+import { WithdrawShortfallActions, type WithdrawShortfall } from '../components/WithdrawShortfallActions'
 
 interface WithdrawConfirmViewProps {
     amount: string
@@ -75,6 +76,8 @@ interface WithdrawConfirmViewProps {
     saveAddressPrompt?: React.ReactNode
     /** Extra gate for the CTA — e.g. "Save to favorites" ticked with no nickname yet. */
     confirmDisabled?: boolean
+    /** Offered while `insufficientBalance` blocks: "Add $X" and "Withdraw $<balance>" (TASK-25467). */
+    shortfall?: WithdrawShortfall
 }
 
 export default function ConfirmWithdrawView({
@@ -99,6 +102,7 @@ export default function ConfirmWithdrawView({
     toNickname = null,
     saveAddressPrompt = null,
     confirmDisabled = false,
+    shortfall: offeredShortfall,
 }: WithdrawConfirmViewProps) {
     const t = useTranslations('withdraw')
     const tNav = useTranslations('navigation')
@@ -110,6 +114,9 @@ export default function ConfirmWithdrawView({
         tokenAddress: token.address,
         tokenSymbol: token.symbol,
     })
+
+    // only while the balance is what blocks, the same moment the not-enough-balance note shows
+    const shortfall = insufficientBalance && !isProcessing && !error ? offeredShortfall : undefined
 
     const displayReceived = useMemo<string | null>(() => {
         if (!isCrossChain || !receiveAmount || !resolvedTokenSymbol) return null
@@ -269,28 +276,30 @@ export default function ConfirmWithdrawView({
                         {tCommon('retry')}
                     </Button>
                 ) : (
-                    <Button
-                        variant="primary"
-                        shadowSize="4"
-                        onClick={onConfirm}
-                        disabled={
-                            isProcessing ||
-                            isCalculating ||
-                            insufficientBalance ||
-                            !!belowMinimumMessage ||
-                            confirmDisabled
-                        }
-                        loading={isProcessing}
-                        className="w-full"
-                    >
-                        {isProcessing
-                            ? tLoading(isFromSendFlow ? 'sending' : 'withdrawing')
-                            : tNav(isFromSendFlow ? 'send' : 'withdraw')}
-                    </Button>
+                    <WithdrawShortfallActions shortfall={shortfall}>
+                        <Button
+                            variant="primary"
+                            shadowSize="4"
+                            onClick={onConfirm}
+                            disabled={
+                                isProcessing ||
+                                isCalculating ||
+                                insufficientBalance ||
+                                !!belowMinimumMessage ||
+                                confirmDisabled
+                            }
+                            loading={isProcessing}
+                            className="w-full"
+                        >
+                            {isProcessing
+                                ? tLoading(isFromSendFlow ? 'sending' : 'withdrawing')
+                                : tNav(isFromSendFlow ? 'send' : 'withdraw')}
+                        </Button>
+                    </WithdrawShortfallActions>
                 )}
 
                 {/* a send in progress lowers the balance it is checked against */}
-                {insufficientBalance && !isProcessing && !error && (
+                {insufficientBalance && !isProcessing && !error && !shortfall?.bankSent && (
                     <Callout priority="error" data-testid="withdraw-insufficient-balance">
                         {tErrors('notEnoughBalanceAddFunds')}
                     </Callout>

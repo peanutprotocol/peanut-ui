@@ -59,13 +59,24 @@ describe('manteca withdraw transport failures', () => {
         await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).rejects.toBeInstanceOf(SyntaxError)
     })
 
-    it.each(['ServiceUnavailableError', 'ConnectionTimeoutError'])(
+    it.each(['ServiceUnavailableError', 'ConnectionTimeoutError', 'MutationResponseTimeoutError', 'AbortError'])(
         'rethrows %s from the lock-rate call so the page can triage it',
         async (name) => {
             mockServerFetch.mockRejectedValue(transportError(name))
             await expect(mantecaApi.initiateWithdraw(initBody)).rejects.toMatchObject({ name })
         }
     )
+
+    it('rethrows SyntaxError on a non-JSON gateway page from the lock-rate call, never its raw text', async () => {
+        mockServerFetch.mockResolvedValue({
+            ok: false,
+            status: 504,
+            json: async () => {
+                throw new SyntaxError('Unexpected token < in JSON')
+            },
+        } as unknown as Response)
+        await expect(mantecaApi.initiateWithdraw(initBody)).rejects.toBeInstanceOf(SyntaxError)
+    })
 
     it('rethrows a native WebView fetch rejection, the Android failure shape', async () => {
         mockServerFetch.mockRejectedValue(new TypeError('Load failed'))
@@ -77,15 +88,59 @@ describe('manteca withdraw transport failures', () => {
         await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).resolves.toEqual({ error: 'CUIT_MISMATCH' })
     })
 
-    it('still returns the server error body on a non-ok response', async () => {
+    it('still returns the server error body on a non-ok response, with its status', async () => {
         mockServerFetch.mockResolvedValue({
             ok: false,
+            status: 500,
             json: async () => ({ error: 'TAX_ID_MISMATCH', message: 'nope' }),
         } as Response)
         await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).resolves.toEqual({
             error: 'TAX_ID_MISMATCH',
             message: 'nope',
+            status: 500,
         })
+    })
+
+    it.each([
+        ['null', null],
+        ['empty object', {}],
+        ['object with non-string error and no code', { error: 502, message: 'Bad Gateway' }],
+    ])(
+        'throws SyntaxError when a 5xx response body is %s so double-send recovery runs instead of clearing the hold',
+        async (_label, body) => {
+            mockServerFetch.mockResolvedValue({
+                ok: false,
+                status: 502,
+                json: async () => body,
+            } as Response)
+            await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).rejects.toBeInstanceOf(SyntaxError)
+        }
+    )
+
+    it('preserves HTTP status when a 4xx response body is JSON null instead of losing status to TypeError', async () => {
+        mockServerFetch.mockResolvedValue({
+            ok: false,
+            status: 400,
+            json: async () => null,
+        } as Response)
+        await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).resolves.toEqual({
+            error: 'Failed to complete withdraw.',
+            message: undefined,
+            status: 400,
+        })
+    })
+
+    it.each([
+        ['null', null],
+        ['empty object', {}],
+        ['object missing status', { id: 'ramp-1' }],
+    ])('rejects a 200 %s response as SyntaxError so recovery runs instead of false success', async (_label, body) => {
+        mockServerFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => body,
+        } as Response)
+        await expect(mantecaApi.withdrawWithSignedTx(withdrawBody)).rejects.toBeInstanceOf(SyntaxError)
     })
 })
 

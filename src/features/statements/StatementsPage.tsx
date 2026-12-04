@@ -152,7 +152,7 @@ export function StatementsPage() {
                         disabled={!period.isComplete}
                         onClick={generate}
                     >
-                        {t(isNative ? 'generate' : 'download')}
+                        {busy === 'generate' ? t('preparing') : t(isNative ? 'generate' : 'download')}
                     </Button>
                 )}
                 {error && (

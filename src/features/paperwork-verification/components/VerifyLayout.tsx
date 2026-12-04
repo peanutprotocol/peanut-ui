@@ -49,11 +49,14 @@ function BackButton({ onBack, screenId }: { onBack: () => void; screenId?: strin
 export function VerifyQuestionLayout({
     progress,
     onBack,
+    close,
     children,
     footer,
 }: {
     progress?: { current: number; total: number }
     onBack?: () => void
+    /** the top bar's right corner: the page's close (ExitButton), when the flow gives one */
+    close?: ReactNode
     children: ReactNode
     footer: ReactNode
 }) {
@@ -67,15 +70,18 @@ export function VerifyQuestionLayout({
                 className="sticky top-0 z-20 grid w-full shrink-0 grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-6 bg-background-page px-6 pt-4 pb-6"
             >
                 <div className="size-10">{onBack && <BackButton onBack={onBack} />}</div>
-                {progress && (
+                {/* the middle column stays without dots, so the close keeps the right corner */}
+                {progress ? (
                     <CarouselDots
                         count={progress.total}
                         activeIndex={Math.max(0, Math.min(progress.current - 1, progress.total - 1))}
                         aria-label={t('progress', progress)}
                         className="justify-center"
                     />
+                ) : (
+                    <span />
                 )}
-                <span />
+                {close ?? <span />}
             </div>
             <div className={PANEL}>
                 <div className="flex flex-col gap-6 compact:gap-4">{children}</div>

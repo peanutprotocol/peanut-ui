@@ -1,5 +1,7 @@
-import MoneySettings from '@/components/Profile/views/MoneySettings.view'
+import RouteAlias from '@/components/Global/RouteAlias'
+import { VERIFICATION_ACCOUNTS_HREF } from '@/features/verification/verificationRoutes'
 
-export default function AccountsPage() {
-    return <MoneySettings view="bank" />
+/** Retired with TASK-25133: the accounts list is the Accounts drawer on Verification. */
+export default function AccountsAlias() {
+    return <RouteAlias to={VERIFICATION_ACCOUNTS_HREF} />
 }

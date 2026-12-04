@@ -14,9 +14,11 @@ import {
     addMoneyGapUsd,
     cryptoAskUsd,
     drawerBankPlan,
+    estimatedTargetUsd,
     type DrawerBankPlan,
 } from '@/features/add-money/drawer/addMoneyDrawerPlan'
 import { CARD_MIN_BALANCE_USD } from '@/features/card/cardAddMoney'
+import { addMoneyTargetUsd } from '@/features/payments/flows/qr-pay/quote-gap'
 import { DEMO_ADDRESS } from '@/constants/demo-data'
 import { getDemoBalanceUnits } from '@/utils/demo-balance'
 
@@ -91,7 +93,7 @@ describe('card add-money drawer fixtures', () => {
     const names = Object.keys(FIXTURES).filter((name) => name.startsWith('card-add-money-'))
 
     it('all open the funding step with no card collateral in the balance', () => {
-        expect(names.length).toBe(16)
+        expect(names.length).toBe(17)
         for (const name of names) {
             expect(FIXTURES[name].route).toBe('/card?card_step=funding')
             expect((FIXTURES[name].responses?.['GET /rain/cards'] as { balance: unknown }).balance).toBeNull()
@@ -101,6 +103,7 @@ describe('card add-money drawer fixtures', () => {
     it.each([
         ['card-add-money-crypto', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
         ['card-add-money-bank-one', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
+        ['card-add-money-bank-opened', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
         [
             'card-add-money-bank-two',
             {
@@ -241,5 +244,158 @@ describe('send-link add-money drawer fixtures', () => {
         activate('send-link-add-money-funded')
         for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
         expect(addMoneyGapUsd(10, spendableUsd())).toBe(0)
+    })
+})
+
+// TASK-25467: the same drawer on QR pay, a $10 Pix code (R$55) with the card fixtures' $3.20
+describe('qr-pay add-money drawer fixtures', () => {
+    it.each([
+        ['qr-pay-add-money', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+        ['qr-pay-add-money-bank-sent', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
+        ['qr-pay-add-money-funded', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+    ])('%s: short by $6.90 (the $10 plus 1%), and the bank choice is %j', async (name, expected) => {
+        expect(FIXTURES[name].route).toMatch(/^\/qr-pay\?qrCode=/)
+        expect(await bankPlanOf(name)).toEqual(expected)
+        expect(addMoneyGapUsd(addMoneyTargetUsd('10'), spendableUsd())).toBe(6.9)
+        activate(name)
+        expect(await read('/manteca/qr-payment/init', 'POST')).toMatchObject({ paymentAgainstAmount: '10' })
+    })
+
+    it('funded: a $10 deposit lands and the balance then covers the $10.10 target', async () => {
+        activate('qr-pay-add-money-funded')
+        for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
+        expect(addMoneyGapUsd(addMoneyTargetUsd('10'), spendableUsd())).toBe(0)
+    })
+})
+
+// TASK-25467: the same drawer on Pay a request, $10 typed on an open-amount request with $3.20
+describe('request-pay add-money drawer fixtures', () => {
+    it.each([
+        ['request-pay-add-money', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+        ['request-pay-add-money-bank-details', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
+        ['request-pay-add-money-bank-sent', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
+        ['request-pay-add-money-funded', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+    ])('%s: the request short by $6.80, and the bank choice is %j', async (name, expected) => {
+        expect(FIXTURES[name].route).toBe('/pay-request?chargeId=fixture-request-add-money&amount=10')
+        expect(await bankPlanOf(name)).toEqual(expected)
+        expect(await read('/request-charges/fixture-request-add-money')).toMatchObject({ openAmount: true })
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(6.8)
+    })
+
+    it('funded: a $10 deposit lands and the balance then covers the $10 payment', async () => {
+        activate('request-pay-add-money-funded')
+        for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(0)
+    })
+})
+
+// TASK-25467: the same drawer on Contribute to a pot, $10 into a $30 pot with the card fixtures' $3.20
+describe('pot add-money drawer fixtures', () => {
+    it.each([
+        ['pot-add-money', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+        ['pot-add-money-bank-sent', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
+        ['pot-add-money-funded', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+    ])('%s: the contribution short by $6.80, and the bank choice is %j', async (name, expected) => {
+        expect(FIXTURES[name].route).toBe('/pay-request?id=demo-request&amount=10')
+        expect(await bankPlanOf(name)).toEqual(expected)
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(6.8)
+    })
+
+    it('funded: a $10 deposit lands and the balance then covers the $10 contribution', async () => {
+        activate('pot-add-money-funded')
+        for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(0)
+    })
+})
+
+// TASK-25467: the same drawer on withdraw, a $10 withdrawal with the card fixtures' $3.20
+describe('withdraw add-money drawer fixtures', () => {
+    it.each([
+        ['withdraw-add-money', '/withdraw?', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+        [
+            'withdraw-add-money-bank-sent',
+            '/withdraw?',
+            { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] },
+        ],
+        ['withdraw-add-money-funded', '/withdraw?', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+        [
+            'withdraw-crypto-add-money',
+            '/withdraw/crypto?',
+            { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] },
+        ],
+        [
+            'withdraw-crypto-add-money-funded',
+            '/withdraw/crypto?',
+            { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] },
+        ],
+    ])('%s: the step short by $6.80, its memory in session storage only', async (name, path, expected) => {
+        const fixture = FIXTURES[name]
+        expect(fixture.route.startsWith(path)).toBe(true)
+        expect(fixture.route).toContain('amount=10')
+        expect(fixture.route).toContain('addMoneyReturn=1')
+        // the account or the destination address never rides in the URL
+        expect(fixture.route).not.toMatch(/0x1111|938636999398030/)
+        expect(JSON.parse(fixture.sessionStorage!['withdraw-add-money-return'])).toBeTruthy()
+        expect(await bankPlanOf(name)).toEqual(expected)
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(6.8)
+    })
+
+    it('funded: a $10 deposit lands and the balance then covers the $10 withdrawal', async () => {
+        activate('withdraw-crypto-add-money-funded')
+        for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(0)
+    })
+})
+
+// TASK-25467: the same drawer on a bank withdrawal's review, $10 with the card fixtures' $3.20
+describe('withdraw-bank add-money drawer fixtures', () => {
+    it.each([
+        ['withdraw-bank-add-money', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+        ['withdraw-bank-add-money-bank-sent', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
+        ['withdraw-bank-add-money-funded', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
+    ])('%s: the withdrawal short by $6.80, and the bank choice is %j', async (name, expected) => {
+        expect(FIXTURES[name].route).toBe('/withdraw/us/bank?step=review&amount=10&account=fixture-us-1')
+        expect(await bankPlanOf(name)).toEqual(expected)
+        // the review finds the account the URL names among the saved ones
+        expect((mockAuthUser as { accounts?: Array<{ id: string }> }).accounts?.map((a) => a.id)).toEqual([
+            'fixture-us-1',
+        ])
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(6.8)
+    })
+
+    it('funded: a $10 deposit lands and the balance then covers the $10 withdrawal', async () => {
+        activate('withdraw-bank-add-money-funded')
+        for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
+        expect(addMoneyGapUsd(10, spendableUsd())).toBe(0)
+    })
+})
+
+// TASK-25467: Argentina's amount step and the Pix form, short and then funded
+describe('withdraw-ars and withdraw-pix add-money fixtures', () => {
+    it.each([
+        ['withdraw-ars-add-money', 10, 6.8],
+        // R$503 debits $92.504310; plus 1% is $93.43
+        ['pix-withdraw-add-money', estimatedTargetUsd(92.50431), 52.93],
+    ])('%s: short by the gap the button names', async (name, targetUsd, gap) => {
+        activate(name)
+        // any answer the fixture serves applies its balance
+        await read('/users/me')
+        expect(addMoneyGapUsd(targetUsd, spendableUsd())).toBe(gap)
+    })
+
+    it('the Pix fixture offers Pix in the drawer', async () => {
+        expect(await bankPlanOf('pix-withdraw-add-money')).toEqual({
+            kind: 'rows',
+            rows: [{ kind: 'page', corridor: 'PIX_BR' }],
+        })
+    })
+
+    it.each([
+        ['withdraw-ars-add-money-funded', 10],
+        ['pix-withdraw-add-money-funded', estimatedTargetUsd(92.50431)],
+    ])('%s: the deposit lands and the balance then covers it', async (name, targetUsd) => {
+        activate(name)
+        for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
+        expect(addMoneyGapUsd(targetUsd, spendableUsd())).toBe(0)
     })
 })

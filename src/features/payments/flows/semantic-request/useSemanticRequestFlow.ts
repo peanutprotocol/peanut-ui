@@ -14,7 +14,7 @@
  */
 
 import { useCallback, useMemo, useEffect, useContext, useRef } from 'react'
-import { parseUnits, type Address, type Hash } from 'viem'
+import { formatUnits, parseUnits, type Address, type Hash } from 'viem'
 import { useSemanticRequestFlowContext } from './SemanticRequestFlowContext'
 import { useChargeManager } from '@/features/payments/shared/hooks/useChargeManager'
 import { readChargeUntilFinal } from '@/features/payments/shared/utils/charge-receipt.utils'
@@ -101,7 +101,20 @@ export function useSemanticRequestFlow() {
         spendableBalanceDecimal,
         hasSufficientSpendableBalance: hasSufficientBalance,
         isFetchingSpendableBalance,
+        availableSpendableBalance,
+        isSpendableBalanceReady,
+        isSpendableBalanceSettled,
     } = useWallet()
+
+    // the live spendable total in dollars, as Send reads it; undefined until both terms read, so a
+    // cached display balance never reads as funded (TASK-25467)
+    const liveSpendableUsd = useMemo(
+        () =>
+            isSpendableBalanceReady && availableSpendableBalance !== undefined
+                ? Number(formatUnits(availableSpendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
+                : undefined,
+        [isSpendableBalanceReady, availableSpendableBalance]
+    )
 
     // Not a price reader (useReadsSelectedTokenPrice): a request is paid in
     // USDC or USDT at $1, so it never needs the context's price query.
@@ -109,27 +122,35 @@ export function useSemanticRequestFlow() {
     const { selectedChainID, selectedTokenAddress, selectedTokenData, setSelectedChainID, setSelectedTokenAddress } =
         useContext(tokenSelectorContext)
 
+    // The charge the recovery read last. A recovered payment is booked with the
+    // charge's own chain, token and symbol, which the live path books from the
+    // selector set to them: a reload resets the selector.
+    const recoveredChargeRef = useRef<Awaited<ReturnType<typeof fetchCharge>> | null>(null)
     const readCharge = useCallback(
         async ({ chargeId }: PendingChargeSend) => {
             const found = await fetchCharge(chargeId)
+            recoveredChargeRef.current = found
             return { state: chargeOrderState(found.status), show: () => setCharge(found) }
         },
         [fetchCharge, setCharge]
     )
     const recordFoundPayment = useCallback(
         async ({ chargeId }: PendingChargeSend, txHash: string) => {
+            // the recovery books only after a round that read this charge
+            const found = recoveredChargeRef.current?.uuid === chargeId ? recoveredChargeRef.current : null
             const payment = await recordPayment({
                 chargeId,
                 chainId: PEANUT_WALLET_CHAIN.id.toString(),
                 txHash,
                 tokenAddress: PEANUT_WALLET_TOKEN as Address,
                 payerAddress: walletAddress as Address,
-                sourceChainId: selectedChainID || undefined,
-                sourceTokenAddress: selectedTokenAddress || undefined,
+                sourceChainId: found?.chainId,
+                sourceTokenAddress: found?.tokenAddress,
+                sourceTokenSymbol: found?.tokenSymbol,
             })
             return () => setPayment(payment)
         },
-        [recordPayment, walletAddress, selectedChainID, selectedTokenAddress, setPayment]
+        [recordPayment, walletAddress, setPayment]
     )
     const pendingSend = usePendingChargeSend({
         intent: recipient ? `request:${recipient.resolvedAddress.toLowerCase()}` : null,
@@ -200,21 +221,27 @@ export function useSemanticRequestFlow() {
     // (smart < amount < smart+collateral) sees a flash of "insufficient" while
     // collateral is still loading, which redirects them to /add-money even
     // though useSpendBundle would route through collateral.
+    // Short only once the live total is read (TASK-25467): the gate and the "Add $X" gap both run on
+    // `liveSpendableUsd`, so a half-read balance is neither short nor funded.
     const isInsufficientBalance = useMemo(() => {
         return (
             isLoggedIn &&
             !!amount &&
+            liveSpendableUsd !== undefined &&
             !hasEnoughBalance &&
             !isFetchingSpendableBalance &&
             !isLoading &&
             !isCreatingCharge &&
             !isFetchingCharge &&
             !isRecording &&
-            !isCalculatingRoute
+            !isCalculatingRoute &&
+            // a payment that may still land is not a shortfall
+            !pendingSend.isPending
         )
     }, [
         isLoggedIn,
         amount,
+        liveSpendableUsd,
         hasEnoughBalance,
         isFetchingSpendableBalance,
         isLoading,
@@ -222,6 +249,7 @@ export function useSemanticRequestFlow() {
         isFetchingCharge,
         isRecording,
         isCalculatingRoute,
+        pendingSend.isPending,
     ])
 
     // validate username recipient can only receive on arbitrum
@@ -511,8 +539,9 @@ export function useSemanticRequestFlow() {
                         setCurrentView('INITIAL')
                     }
 
-                    // set amount from charge if not already set
-                    if (!amount && fetchedCharge.tokenAmount) {
+                    // set amount from charge if not already set. A fixed charge always sets it: an
+                    // ?amount= in the URL is only for an amount the requestee chooses (TASK-25467)
+                    if ((!amount || !fetchedCharge.openAmount) && fetchedCharge.tokenAmount) {
                         setAmount(fetchedCharge.tokenAmount)
                         setUsdAmount(fetchedCharge.currencyAmount || '')
                     }
@@ -814,6 +843,8 @@ export function useSemanticRequestFlow() {
         walletAddress,
         formattedBalance: formattedSpendableBalance,
         balanceFillAmount: spendableBalanceDecimal,
+        liveSpendableUsd,
+        isSpendableBalanceSettled,
         isXChain,
         isDiffToken,
         needsRoute,

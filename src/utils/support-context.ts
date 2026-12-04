@@ -272,7 +272,6 @@ const STATIC_ROOT_SEGMENTS = new Set([
     'points',
     'rewards',
     'notifications',
-    'limits',
     'kyc',
     'setup',
     'dev',

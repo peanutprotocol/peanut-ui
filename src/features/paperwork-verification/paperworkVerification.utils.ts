@@ -11,6 +11,8 @@ import type {
     PaperworkVerificationTaxFormat,
 } from '@/app/actions/types/kyc-paperwork-verification.types'
 import { callingCodeFor, isE164 } from './callingCodes'
+import { draftKeeps } from './answerDraft'
+import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 
 /** Accounts with its residence drawer open: where a verified user's move and its new check happen. */
 /** ID document types → their names under `kyc.documents`. */
@@ -22,8 +24,8 @@ export const DOCUMENT_KEYS = {
     TEMPORARY_PROTECTION: 'temporaryProtection',
 } as const
 
-export const RESIDENCE_CHANGE_HREF = '/settings/details?open=residence'
-export const PAYMENT_METHODS_HREF = '/profile/payments'
+export const RESIDENCE_CHANGE_HREF = `${VERIFICATION_HREF}?open=residence`
+export const PAYMENT_METHODS_HREF = VERIFICATION_HREF
 
 /** The server's next step when it names one, else the first one still open. */
 export function resumeStep(questions: PaperworkVerificationQuestions): PaperworkVerificationStepId | null {
@@ -235,6 +237,24 @@ export const stepUnchanged = (step: PaperworkVerificationStep, values: Paperwork
     step.fields.every(
         (f) => (stepPayload([f], values)[f.key] ?? '') === (stepPayload([f], { [f.key]: f.value ?? '' })[f.key] ?? '')
     )
+
+/**
+ * Whether leaving a question screen loses none of its answers, so "Exit for now?" may say the progress is saved:
+ * no save of it was refused or failed and not sent again, and it holds no typed answer the session draft never
+ * keeps (the tax number). Typed means it differs from the saved value; the saved number, shown masked, and an
+ * emptied field are not typed.
+ */
+export const leavingKeepsAnswers = (
+    fields: PaperworkVerificationField[],
+    values: PaperworkVerificationAnswers,
+    refused: boolean
+) =>
+    !refused &&
+    fields.every((field) => {
+        if (draftKeeps(field.key)) return true
+        const typed = stepPayload([field], values)[field.key]
+        return !typed || typed === stepPayload([field], { [field.key]: field.value ?? '' })[field.key]
+    })
 
 /** The bank address minimum applies to the composed line, not either input alone. */
 export function addressLineTooShort(

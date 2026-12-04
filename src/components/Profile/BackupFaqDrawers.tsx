@@ -1,7 +1,6 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { Button } from '@/components/0_Bruddle/Button'
 import { BulletList } from '@/components/0_Bruddle/BulletList'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { MiniHeader } from '@/components/0_Bruddle/MiniHeader'
@@ -19,18 +18,16 @@ interface BackupFaqDrawersProps {
 }
 
 /** The shared shell for the three FAQ sheets: pink info bubble, centered head,
- *  left-aligned help body, Close CTA. */
+ *  left-aligned help body. No Close button: a tap outside, a swipe or back closes it. */
 const FaqDrawer = ({
     open,
     onClose,
     title,
-    closeLabel,
     children,
 }: {
     open: boolean
     onClose: () => void
     title: string
-    closeLabel: string
     children: React.ReactNode
 }) => (
     <Drawer
@@ -49,12 +46,7 @@ const FaqDrawer = ({
                         <DrawerTitle>{title}</DrawerTitle>
                     </DrawerHeader>
                 </div>
-                <div className="flex w-full flex-col gap-4 text-left">
-                    {children}
-                    <Button shadowSize="4" className="w-full justify-center" onClick={onClose}>
-                        {closeLabel}
-                    </Button>
-                </div>
+                <div className="flex w-full flex-col gap-4 text-left">{children}</div>
             </div>
         </DrawerContent>
     </Drawer>
@@ -67,17 +59,10 @@ const FaqDrawer = ({
  */
 export const BackupFaqDrawers = ({ active, onClose, platform }: BackupFaqDrawersProps) => {
     const t = useTranslations('profile.backup')
-    const tCommon = useTranslations('common')
-    const closeLabel = tCommon('close')
 
     return (
         <>
-            <FaqDrawer
-                open={active === 'lose-phone'}
-                onClose={onClose}
-                title={t('faq.losePhone')}
-                closeLabel={closeLabel}
-            >
+            <FaqDrawer open={active === 'lose-phone'} onClose={onClose} title={t('faq.losePhone')}>
                 <div className="space-y-3 w-full">
                     {/* The heading rides in `children`, not the `title` prop: the
                         prop's semibold body step is the wrong weight for a
@@ -93,12 +78,7 @@ export const BackupFaqDrawers = ({ active, onClose, platform }: BackupFaqDrawers
                 </div>
             </FaqDrawer>
 
-            <FaqDrawer
-                open={active === 'change-phone'}
-                onClose={onClose}
-                title={t('faq.changePhone')}
-                closeLabel={closeLabel}
-            >
+            <FaqDrawer open={active === 'change-phone'} onClose={onClose} title={t('faq.changePhone')}>
                 <div className="space-y-4 w-full text-left">
                     <NumberedList
                         items={[
@@ -127,12 +107,7 @@ export const BackupFaqDrawers = ({ active, onClose, platform }: BackupFaqDrawers
                 </div>
             </FaqDrawer>
 
-            <FaqDrawer
-                open={active === 'export-keys'}
-                onClose={onClose}
-                title={t('faq.exportKeys')}
-                closeLabel={closeLabel}
-            >
+            <FaqDrawer open={active === 'export-keys'} onClose={onClose} title={t('faq.exportKeys')}>
                 <div className="space-y-4 w-full text-left">
                     <div>
                         <MiniHeader>{t('exportKeysModal.saferTitle')}</MiniHeader>

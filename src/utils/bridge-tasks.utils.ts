@@ -1,5 +1,5 @@
 import type { FeatureReport, FeatureReportEntry, NextAction } from '@/types/capabilities'
-import type { ProviderIdRequestReason } from '@/constants/kyc.consts'
+import { BRIDGE_HOSTED_SELFIE_PURPOSE, type ProviderIdRequestReason } from '@/constants/kyc.consts'
 
 /**
  * How many days before its due date a future-dated document request shows up.
@@ -94,8 +94,7 @@ export function reportTasks(
 export function selectHomeTasks(
     nextActions: NextAction[],
     report: FeatureReport | undefined,
-    now: Date = new Date(),
-    prioritizeIdentityRestart = false
+    now: Date = new Date()
 ): { largeTasks: NextAction[]; documentSlide: NextAction | undefined } {
     const tasks = selectBridgeTasks(nextActions, report, now)
     const cardTask = selectCardDocumentTask(nextActions, report)
@@ -107,7 +106,7 @@ export function selectHomeTasks(
                 (task) =>
                     !blockingKeys.has(task.key) && (!isDocumentRequest(task) || isInFinalWeek(task.effectiveDate, now))
             ),
-            ...(prioritizeIdentityRestart ? [] : bridgeTasks),
+            ...bridgeTasks,
             ...(cardTask ? [cardTask] : []),
         ],
         documentSlide: tasks.find(
@@ -131,6 +130,24 @@ const BRIDGE_DOCUMENT_TASK_PREFIX = 'bridge-document:'
 export const isBridgeDocumentTask = (task: NextAction): boolean => task.key.startsWith(BRIDGE_DOCUMENT_TASK_PREFIX)
 export const bridgeDocumentActionKey = (task: NextAction): string => task.key.slice(BRIDGE_DOCUMENT_TASK_PREFIX.length)
 
+/** The selfie Bridge takes in its hosted flow in place of the proof of address it asks for now. */
+export function selectBridgeSelfie(nextActions: readonly NextAction[]): NextAction | undefined {
+    return nextActions.find(
+        (action) =>
+            action.kind === 'bridge-hosted' && action.purpose === BRIDGE_HOSTED_SELFIE_PURPOSE && !action.effectiveDate
+    )
+}
+
+/** A proof-of-address step that Bridge also takes as a selfie in its hosted flow. */
+export function offersBridgeSelfie(action: NextAction | undefined, nextActions: readonly NextAction[]): boolean {
+    return (
+        action?.kind === 'sumsub' &&
+        action.levelKey === 'proof_of_address' &&
+        !action.effectiveDate &&
+        !!selectBridgeSelfie(nextActions)
+    )
+}
+
 /** The bank features' document requests the report names as the user's step: Bridge's, and Manteca's PEP or UIF ask. */
 export function selectBridgeDocumentTasks(nextActions: NextAction[], report: FeatureReport | undefined): NextAction[] {
     return reportTasks(report, nextActions)
@@ -144,14 +161,31 @@ export function selectBridgeDocumentTasks(nextActions: NextAction[], report: Fea
         .map(({ action }) => ({ ...action, key: `${BRIDGE_DOCUMENT_TASK_PREFIX}${action.key}` }))
 }
 
+function namedDocumentTask(task: NextAction, nextActions: NextAction[], report: FeatureReport | undefined) {
+    const key = bridgeDocumentActionKey(task)
+    return reportTasks(report, nextActions).find(({ action }) => action.key === key)
+}
+
 /** The report entry that names a bank document task, for the reason the task explains. */
 export function bridgeDocumentTaskEntry(
     task: NextAction,
     nextActions: NextAction[],
     report: FeatureReport | undefined
 ): FeatureReportEntry | undefined {
-    const key = bridgeDocumentActionKey(task)
-    return reportTasks(report, nextActions).find(({ action }) => action.key === key)?.entry
+    return namedDocumentTask(task, nextActions, report)?.entry
+}
+
+/**
+ * Whose step a bank document task is. The local account's step (Manteca's bank step, PEP or UIF ask) starts
+ * its own action; only a bank account's goes through Bridge's resubmit, which has nothing open for the
+ * other and answers 404 ("no documents to upload", TASK-25673).
+ */
+export function bridgeDocumentTaskProvider(
+    task: NextAction,
+    nextActions: NextAction[],
+    report: FeatureReport | undefined
+): 'BRIDGE' | 'MANTECA' {
+    return namedDocumentTask(task, nextActions, report)?.feature === 'local' ? 'MANTECA' : 'BRIDGE'
 }
 
 const CARD_DOCUMENT_TASK_PREFIX = 'card-document:'

@@ -16,7 +16,35 @@ const response = (status: number, body: unknown): Response =>
 beforeEach(() => jest.clearAllMocks())
 
 it('PATCHes the account route with the label', async () => {
-    mockApiFetch.mockResolvedValue(response(200, { account: { id: 'account-1', label: 'Payroll' } }))
+    mockApiFetch.mockResolvedValue(
+        response(200, {
+            account: {
+                id: 'account-1',
+                userId: 'user-1',
+                bridgeAccountId: 'ext-1',
+                type: 'iban',
+                identifier: 'DE89370400440532013000',
+                details: {
+                    bankName: 'N26',
+                    accountOwnerName: 'Alice',
+                    countryCode: 'DE',
+                    countryName: 'Germany',
+                },
+                label: 'Payroll',
+                lastUsedAt: null,
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                chainId: null,
+                connector: null,
+                bic: null,
+                routingNumber: null,
+                sortCode: null,
+                isActive: true,
+                deactivationReason: null,
+                isPixRecipient: false,
+            },
+        })
+    )
 
     const account = await accountsApi.rename('account-1', 'Payroll')
 

@@ -1,5 +1,6 @@
 import { unstable_cache } from 'next/cache'
 import { serverFetch } from '@/utils/api-fetch'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { parseFxRateQuote } from '@/utils/fx.utils'
 import { STAR_LP_FX_BACKOFF_MS, starLpFxBackoff } from './starLpFxBackoff'
 import { starLpFxReading } from './starLpFx.utils'
@@ -45,14 +46,25 @@ async function readStarLpFxQuote(from: string, to: string, timeoutMs: number): P
         cache: 'no-store',
     })
     if (!response.ok) throw new Error(`/fx/rate ${from}→${to} returned ${response.status}`)
-    const body: unknown = await response.json()
-    const quote = parseFxRateQuote(body, from, to)
-    if (!quote) throw new Error(`/fx/rate ${from}→${to} is off-contract or stale`)
-    const source = quote.fromSource === 'identity' ? quote.toSource : quote.fromSource
-    if (source === 'identity') throw new Error(`/fx/rate ${from}→${to} has no provider leg`)
-    // parseFxRateQuote has checked effectiveAt: an ISO instant, never null on a non-identity pair
-    const { effectiveAt } = body as { effectiveAt: string }
-    return { from, to, rate: quote.rate, source, fetchedAt: quote.generatedAt, effectiveAt }
+    const decoded = await decodeApiResponse(
+        response,
+        customDecoder<StarLpFxRate>('GET /fx/rate', (body) => {
+            const quote = parseFxRateQuote(body, from, to)
+            if (!quote) return null
+            const source = quote.fromSource === 'identity' ? quote.toSource : quote.fromSource
+            if (source === 'identity') return null
+            // parseFxRateQuote has checked effectiveAt: an ISO instant, never null on a non-identity pair
+            const { effectiveAt } = body as { effectiveAt: string }
+            return { from, to, rate: quote.rate, source, fetchedAt: quote.generatedAt, effectiveAt }
+        }),
+        {
+            route: '/fx/rate',
+            method: 'GET',
+            fallbackMessage: `/fx/rate ${from}→${to} is off-contract or stale`,
+        }
+    )
+    if (!decoded.ok) throw new Error(decoded.error)
+    return decoded.data
 }
 
 const readSnapshot = unstable_cache(

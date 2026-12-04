@@ -60,6 +60,8 @@ import { captureNetworkTriagedFailure, isNetworkLayerFailure } from '@/utils/net
 import { criticalFlowTags } from '@/utils/sentry-critical-flow'
 import { rhinoDepositWithIdCalls } from '@/utils/rhino-deposit.utils'
 import { setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
+import { isSubmitStillConfirming } from '@/features/withdraw/manteca-withdraw-recovery'
+import { spendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
 
 const flowTags = (step: string) => ({ ...criticalFlowTags('withdraw-pix'), withdraw_step: step })
 
@@ -69,10 +71,18 @@ type TransferSign = Extract<PixWithdrawSign, { kind: 'transfer-then-submit' }>
 /**
  * A submit the API answered before it broadcast moved nothing: a refusal (4xx), the route's pause
  * (503), a broadcast that provably reverted, or a card controller that changed before the order.
- * A 502 or a lost answer can come after the broadcast.
+ * A 502, a lost answer, or a 409 that says the funding is still confirming can come after the
+ * broadcast.
  */
 function submitSentNothing(caught: unknown): boolean {
     const status = apiErrorStatus(caught)
+    if (
+        isSubmitStillConfirming({
+            code: wireErrorCode(caught),
+            error: caught instanceof Error ? caught.message : undefined,
+        })
+    )
+        return false
     return (
         isStructuredBroadcastFailure(caught) ||
         isRainControllerChanged(caught) ||
@@ -219,8 +229,9 @@ export function usePixWithdrawSubmit({
             } catch (caught) {
                 reportSignFailure(caught, intentId)
                 // A dismissed passkey or a reverted transaction moved nothing, so the withdrawal can be
-                // signed once more. Any other failure may have sent the deposit: never again.
-                const nothingSent = reverted || isUserCancellation(caught)
+                // signed once more, unless an earlier attempt of this send crossed (a card spend's
+                // session-key try). Any other failure may have sent the deposit: never again.
+                const nothingSent = reverted || (isUserCancellation(caught) && !spendMayHaveBroadcast(caught))
                 if (nothingSent) clearDepositMaybeSent(intentId)
                 dispatch({ type: nothingSent ? 'SENT_NOTHING' : 'MAYBE_SENT', error: toFriendlyError(caught) })
                 return

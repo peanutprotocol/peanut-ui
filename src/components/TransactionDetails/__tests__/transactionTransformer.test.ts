@@ -701,6 +701,42 @@ describe('mapTransactionDataForDrawer', () => {
     })
 
     /**
+     * Release 171 journey (transfer-request-not-received): a bank top-up the person started reads
+     * "Pending" for days while the provider has received nothing. Only Bridge's `awaiting_funds`
+     * means that; a transfer the provider holds is in flight and keeps its status.
+     */
+    describe('a bank top-up the provider has not received', () => {
+        const topUp = (status: EHistoryStatus, provider = 'BRIDGE') =>
+            mapTransactionDataForDrawer(
+                baseEntry({
+                    userRole: EHistoryUserRole.RECIPIENT,
+                    recipientAccount: aliceUser,
+                    status,
+                    extraData: { kind: 'ONRAMP', provider },
+                })
+            ).transactionDetails
+
+        it('marks awaiting_funds as not received', () => {
+            const result = topUp(EHistoryStatus.AWAITING_FUNDS)
+            expect(result.status).toBe('pending')
+            expect(result.extraDataForDrawer?.awaitingTransfer).toBe(true)
+        })
+
+        it.each([EHistoryStatus.IN_REVIEW, EHistoryStatus.FUNDS_RECEIVED, EHistoryStatus.PAYMENT_SUBMITTED])(
+            'never marks %s, which the provider already holds',
+            (status) => {
+                const result = topUp(status)
+                expect(result.status).toBe('processing')
+                expect(result.extraDataForDrawer?.awaitingTransfer).toBe(false)
+            }
+        )
+
+        it('never marks another provider, whose pending says nothing about receipt', () => {
+            expect(topUp(EHistoryStatus.PENDING, 'MANTECA').extraDataForDrawer?.awaitingTransfer).toBe(false)
+        })
+    })
+
+    /**
      * A deposit on a standing account whose refund is on its way back to the
      * payer. The intent stays non-terminal, so its status alone reads as an
      * ordinary deposit still in progress — `extraData.refundInFlight` is the
@@ -1455,7 +1491,13 @@ describe('OFFRAMP to a Pix key, by whose key it is', () => {
 
     it("reads another person's key as a send to the holder, the key punctuated beside the name", () => {
         const result = mapTransactionDataForDrawer(
-            payoutEntry({ pixKey: '+5511987654321', holderName: 'BRUNO LIMA', bankName: 'Nubank', ownAccount: false })
+            payoutEntry({
+                pixKey: '+5511987654321',
+                holderName: 'BRUNO LIMA',
+                bankName: 'Nubank',
+                ownAccount: false,
+                endToEndId: null,
+            })
         )
         expect(result.transactionCardType).toBe('send')
         expect(result.transactionDetails.userName).toBe('Bruno Lima')
@@ -1463,18 +1505,46 @@ describe('OFFRAMP to a Pix key, by whose key it is', () => {
         expect(result.transactionDetails.bankAccountDetails).toEqual({ identifier: '+5511987654321', type: 'pix' })
     })
 
-    it('names the key alone where the lookup named no holder', () => {
+    it('names the key alone where the lookup named no holder, a CPF key masked', () => {
         const result = mapTransactionDataForDrawer(
-            payoutEntry({ pixKey: '11144477735', holderName: null, bankName: null, ownAccount: false })
+            payoutEntry({
+                pixKey: '11144477735',
+                holderName: null,
+                bankName: null,
+                ownAccount: false,
+                endToEndId: null,
+            })
         )
-        expect(result.transactionDetails.userName).toBe('111.444.777-35')
+        expect(result.transactionDetails.userName).toBe('***.444.777-**')
         expect(result.transactionDetails.nameDetail).toBeUndefined()
     })
 
+    // TASK-25651: the shared receipt carries the viewer-safe payout and reads as the owner's does
+    it("reads a shared send to another person's CPF key as the owner's, with the masked key", () => {
+        const result = mapTransactionDataForDrawer(
+            payoutEntry({
+                pixKey: '***.444.777-**',
+                holderName: 'BRUNO LIMA',
+                bankName: 'Nubank',
+                ownAccount: false,
+                endToEndId: null,
+            })
+        )
+        expect(result.transactionCardType).toBe('send')
+        expect(result.transactionDetails.userName).toBe('Bruno Lima')
+        expect(result.transactionDetails.nameDetail).toBe('***.444.777-**')
+    })
+
     it.each([
-        ['the own key', { pixKey: '11144477735', holderName: 'Ana Souza', bankName: null, ownAccount: true }],
-        ['a payout opened before M3', { pixKey: '11144477735', holderName: null, bankName: null, ownAccount: null }],
-        ['a shared receipt, which carries no payout', undefined],
+        [
+            'the own key',
+            { pixKey: '11144477735', holderName: 'Ana Souza', bankName: null, ownAccount: true, endToEndId: null },
+        ],
+        [
+            'a payout opened before M3',
+            { pixKey: '11144477735', holderName: null, bankName: null, ownAccount: null, endToEndId: null },
+        ],
+        ['a Manteca or Bridge payout, which carries none', undefined],
     ])('keeps %s a withdrawal', (_case, pixPayout) => {
         expect(mapTransactionDataForDrawer(payoutEntry(pixPayout)).transactionCardType).toBe('bank_withdraw')
     })

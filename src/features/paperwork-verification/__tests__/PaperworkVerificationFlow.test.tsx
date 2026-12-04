@@ -24,7 +24,6 @@ import { updateUserById } from '@/app/actions/users'
 import { findKycDocumentPlan, getKycDocumentStatus, refreshKycIdentityStatus } from '@/app/actions/kyc-workflow'
 import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { PaperworkVerificationFlow } from '../PaperworkVerificationFlow'
-import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 import {
     PAPERWORK_VERIFICATION_PLAN_QUERY_KEY,
     PAPERWORK_VERIFICATION_QUESTIONS_QUERY_KEY,
@@ -34,9 +33,6 @@ const mockPush = jest.fn()
 const mockReplace = jest.fn()
 const mockExit = jest.fn()
 let mockAuthUserId = 'user-a'
-let mockCapabilities: unknown = undefined
-// null: the real follow-ups from the capabilities; a list: what the verified screen gets instead
-let mockFollowUps: unknown[] | null = null
 const mockFetchUser = jest.fn()
 jest.mock('@/utils/confetti', () => ({ confettiPresets: { success: jest.fn() } }))
 jest.mock('@/components/Setup/components/SetupLanguageSwitcher', () => ({ SetupLanguageSwitcher: () => null }))
@@ -63,18 +59,11 @@ jest.mock('@/app/actions/kyc-workflow', () => ({
 jest.mock('@/context/authContext', () => ({
     useOptionalAuth: () => ({ user: { user: { userId: mockAuthUserId } } }),
     useAuth: () => ({
-        user: { user: { userId: mockAuthUserId, username: 'tester' }, capabilities: mockCapabilities },
+        user: { user: { userId: mockAuthUserId, username: 'tester' } },
+        userId: mockAuthUserId,
         fetchUser: (...args: unknown[]) => mockFetchUser(...args),
     }),
 }))
-jest.mock('@/features/paperwork-verification/followUps', () => {
-    const actual = jest.requireActual('@/features/paperwork-verification/followUps')
-    return {
-        ...actual,
-        verifiedFollowUps: (...args: Parameters<typeof actual.verifiedFollowUps>) =>
-            mockFollowUps ?? actual.verifiedFollowUps(...args),
-    }
-})
 jest.mock('@/hooks/useWebSocket', () => ({ useWebSocket: jest.fn() }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => mockExit }))
 jest.mock('@/hooks/useSumsubKycFlow', () => ({ useSumsubKycFlow: jest.fn() }))
@@ -252,7 +241,7 @@ function renderFlow(
     )
 }
 
-/** A visit with questions or the ID ahead opens on Verify start; Verify now goes on to the open step. */
+/** A visit with questions or the ID ahead opens on Verify start; Verify identity goes on to the open step. */
 // The steps overview opens at once as a skeleton; Continue works once the server's read fills it.
 async function startFlow(search = '', client?: QueryClient, returnTo?: string | null) {
     const view = renderFlow(search, client, undefined, returnTo)
@@ -269,7 +258,6 @@ const mockStartAction = jest.fn()
 
 beforeEach(() => {
     mockFetchUser.mockReset()
-    mockFollowUps = null
     window.sessionStorage.clear()
     mockAuthUserId = 'user-a'
     jest.clearAllMocks()
@@ -377,7 +365,7 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
         renderFlow()
         expect(screen.getByTestId('verify-steps-loading')).toBeInTheDocument()
         expect(screen.getByTestId('verify-steps-continue')).toBeInTheDocument()
-        expect(screen.getByRole('heading', { name: 'Your ID check' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'ID check' })).toBeInTheDocument()
         expect(screen.getByTestId('verify-steps-continue')).toBeDisabled()
         expect(screen.queryByText('loading')).not.toBeInTheDocument()
 
@@ -418,7 +406,7 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
                 .map((row) => row.textContent)
         ).toEqual(['1ID photo and selfie'])
         // only the ID photo and selfie left: two minutes
-        expect(screen.getByTestId('verify-steps-continue')).toHaveTextContent('Verify now · 2 min')
+        expect(screen.getByTestId('verify-steps-continue')).toHaveTextContent('Verify identity · 2 min')
         fireEvent.click(screen.getByTestId('verify-steps-continue'))
         expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
     })
@@ -669,6 +657,271 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
         fireEvent.click(continueButton())
         expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
         expect(mockSave).not.toHaveBeenCalled()
+    })
+
+    // Smoke test 30 Nov: Back from the ID choice led to questions with no close, so the only way out was forward.
+    it('leaves from a question reached by Back from the ID choice, after "Exit for now?", without saving', async () => {
+        const saved = build({ money: true, tax: true }, null)
+        saved.steps[2].fields[0].value = '•••• 0198'
+        mockQuestions.mockResolvedValue(saved)
+        renderFlow('?step=id')
+        expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('verify-back'))
+        expect(await screen.findByTestId('verify-input-taxId')).toHaveValue('•••• 0198')
+        await settleStepUrl()
+
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
+        expect(mockSave).not.toHaveBeenCalled()
+    })
+
+    // PR review (TASK-25133): Exit right after Continue unmounted the flow and dropped the queued save.
+    it('Exit right after Continue waits for the queued save, so the progress is saved', async () => {
+        let finishMoney!: (outcome: Awaited<ReturnType<typeof saveKycAnswers>>) => void
+        mockSave.mockReturnValueOnce(
+            new Promise((resolve) => {
+                finishMoney = resolve
+            })
+        )
+        await startFlow()
+        await screen.findByTestId('verify-pick-annualSalary')
+        fireEvent.click(continueButton())
+        await screen.findByTestId('verify-input-taxId')
+        await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1))
+
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+        expect(mockExit).not.toHaveBeenCalled()
+
+        await act(async () => finishMoney({ kind: 'saved', next: 'tax' }))
+        await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
+        expect(mockSave.mock.calls[0][0]).toBe('money')
+    })
+
+    // PR review (TASK-25133): the waiting Exit ran once per tap, and still ran after the user had left.
+    describe('Exit while the save settles', () => {
+        type SaveAnswer = Awaited<ReturnType<typeof saveKycAnswers>>
+        const continueWithSlowSave = async () => {
+            let finish!: (outcome: SaveAnswer) => void
+            mockSave.mockReturnValueOnce(
+                new Promise((resolve) => {
+                    finish = resolve
+                })
+            )
+            const view = await startFlow()
+            await screen.findByTestId('verify-pick-annualSalary')
+            fireEvent.click(continueButton())
+            await screen.findByTestId('verify-input-taxId')
+            await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1))
+            return {
+                view,
+                finish: (outcome: SaveAnswer = { kind: 'saved', next: 'tax' }) => act(async () => finish(outcome)),
+            }
+        }
+        const tapExit = () => {
+            fireEvent.click(screen.getByTestId('verify-id-exit'))
+            fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        }
+        const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+        const drawer = () => within(screen.getByTestId('verify-id-exit-drawer'))
+        const savedLine = 'You can pick up where you left off later. Your progress is saved.'
+        const unsavedLine = "Your answers here aren't saved yet."
+        const passTheBound = () =>
+            act(async () => {
+                await jest.advanceTimersByTimeAsync(5_000)
+            })
+
+        it('a second tap does nothing: Exit shows it is waiting, and a save that lands leaves at once, once', async () => {
+            const { finish } = await continueWithSlowSave()
+            tapExit()
+            expect(screen.getByTestId('verify-id-exit-confirm')).toBeDisabled()
+            // the user can still change their mind while Exit waits
+            expect(screen.getByTestId('verify-id-exit-stay')).toBeEnabled()
+            tapExit()
+            await finish()
+            // well inside the bound: waitFor gives up after 1 s
+            await waitFor(() => expect(mockExit).toHaveBeenCalled())
+            await settle()
+            expect(mockExit).toHaveBeenCalledTimes(1)
+        })
+
+        // PR review (TASK-25133): on a dead network the retries held the user up to a minute per queued save; then
+        // Exit left after the bound and lost the answer, a tax ID above all, which the session draft never keeps.
+        it('a save still on its way at the bound keeps the user, says so, and a second Exit leaves at once', async () => {
+            await continueWithSlowSave()
+            jest.useFakeTimers()
+            try {
+                tapExit()
+                expect(drawer().getByText(savedLine)).toBeVisible()
+                await passTheBound()
+                expect(mockExit).not.toHaveBeenCalled()
+                expect(drawer().getByText(unsavedLine)).toBeVisible()
+                expect(drawer().queryByText(savedLine)).not.toBeInTheDocument()
+                expect(drawer().getByTestId('verify-id-exit-confirm')).toBeEnabled()
+
+                fireEvent.click(drawer().getByTestId('verify-id-exit-confirm'))
+                expect(mockExit).toHaveBeenCalledTimes(1)
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('a save that lands while the drawer says not saved brings the saved line back', async () => {
+            const { finish } = await continueWithSlowSave()
+            jest.useFakeTimers()
+            try {
+                tapExit()
+                await passTheBound()
+                expect(drawer().getByText(unsavedLine)).toBeVisible()
+
+                await finish()
+                expect(drawer().getByText(savedLine)).toBeVisible()
+                expect(mockExit).not.toHaveBeenCalled()
+                fireEvent.click(drawer().getByTestId('verify-id-exit-confirm'))
+                expect(mockExit).toHaveBeenCalledTimes(1)
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('a save that fails after its retries keeps the user: back on its question with the retry message only', async () => {
+            mockSave.mockResolvedValue({ kind: 'retry' })
+            await startFlow()
+            await screen.findByTestId('verify-pick-annualSalary')
+            jest.useFakeTimers()
+            try {
+                fireEvent.click(continueButton())
+                await screen.findByTestId('verify-input-taxId')
+                tapExit()
+                await passTheBound()
+                expect(mockSave).toHaveBeenCalledTimes(3)
+                expect(mockExit).not.toHaveBeenCalled()
+                expect(screen.getByTestId('verify-pick-annualSalary')).toBeInTheDocument()
+                expect(screen.getByTestId('verify-form-error')).toHaveTextContent('We couldn’t save that.')
+                // the drawer left with the screen it opened on: the question's message is the one shown
+                expect(screen.queryByTestId('verify-id-exit-drawer')).not.toBeInTheDocument()
+
+                // PR review (TASK-25133): the close on that question said the progress was saved, and left
+                fireEvent.click(screen.getByTestId('verify-id-exit'))
+                expect(drawer().getByText(unsavedLine)).toBeVisible()
+                fireEvent.click(drawer().getByTestId('verify-id-exit-confirm'))
+                expect(mockExit).toHaveBeenCalledTimes(1)
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('a save refused after the user went Back keeps the drawer open on the unsaved line', async () => {
+            const { finish } = await continueWithSlowSave()
+            await settleStepUrl()
+            fireEvent.click(screen.getByTestId('verify-back'))
+            await screen.findByTestId('verify-pick-annualSalary')
+            await settleStepUrl()
+
+            tapExit()
+            await finish({ kind: 'invalid', errors: { annualSalary: 'invalid_option' } })
+            await waitFor(() => expect(drawer().getByText(unsavedLine)).toBeVisible())
+            expect(drawer().getByTestId('verify-id-exit-confirm')).toBeEnabled()
+            await settle()
+            expect(mockExit).not.toHaveBeenCalled()
+
+            fireEvent.click(drawer().getByTestId('verify-id-exit-confirm'))
+            expect(mockExit).toHaveBeenCalledTimes(1)
+        })
+
+        it('closing the drawer while Exit waits calls the exit off, and the user stays', async () => {
+            const { finish } = await continueWithSlowSave()
+            tapExit()
+            const dialog = screen.getByRole('dialog')
+            fireEvent.keyDown(dialog, { key: 'Escape' })
+            await waitFor(() => expect(dialog).toHaveAttribute('data-state', 'closed'))
+            await finish()
+            await settle()
+            expect(mockExit).not.toHaveBeenCalled()
+            expect(screen.getByTestId('verify-input-taxId')).toBeInTheDocument()
+            // a later Exit still leaves
+            tapExit()
+            await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
+        })
+
+        it('a flow already left (browser Back) before the save settles does not move the user again', async () => {
+            const { view, finish } = await continueWithSlowSave()
+            tapExit()
+            view.unmount()
+            await finish()
+            await settle()
+            expect(mockExit).not.toHaveBeenCalled()
+        })
+    })
+
+    // PR review (TASK-25133): a tax number typed and not yet sent was lost on Exit, which said the progress was saved.
+    // The session draft keeps every other answer, never the tax number.
+    describe('"Exit for now?" says saved only when leaving loses no answer', () => {
+        const savedLine = 'You can pick up where you left off later. Your progress is saved.'
+        const unsavedLine = "Your answers here aren't saved yet."
+        const openExit = () => {
+            fireEvent.click(screen.getByTestId('verify-id-exit'))
+            return within(screen.getByTestId('verify-id-exit-drawer'))
+        }
+
+        it('a typed tax number not sent yet: not saved, and Exit leaves on the first tap', async () => {
+            mockQuestions.mockResolvedValue(build({ money: true }, 'tax'))
+            await startFlow()
+            fireEvent.change(await screen.findByTestId('verify-input-taxId'), { target: { value: '412550198' } })
+            const drawer = openExit()
+            expect(drawer.getByText(unsavedLine)).toBeVisible()
+            expect(drawer.queryByText(savedLine)).not.toBeInTheDocument()
+            fireEvent.click(drawer.getByTestId('verify-id-exit-confirm'))
+            expect(mockExit).toHaveBeenCalledTimes(1)
+            expect(mockSave).not.toHaveBeenCalled()
+        })
+
+        it('an empty or emptied tax field is saved progress', async () => {
+            mockQuestions.mockResolvedValue(build({ money: true }, 'tax'))
+            await startFlow()
+            const input = await screen.findByTestId('verify-input-taxId')
+            expect(openExit().getByText(savedLine)).toBeVisible()
+            fireEvent.click(screen.getByTestId('verify-id-exit-stay'))
+
+            fireEvent.change(input, { target: { value: '412550198' } })
+            fireEvent.change(input, { target: { value: '' } })
+            expect(openExit().getByText(savedLine)).toBeVisible()
+        })
+
+        it('the saved tax number, shown masked and untouched, is saved progress', async () => {
+            const saved = build({ money: true, tax: true }, null)
+            saved.steps[2].fields[0].value = '•••• 0198'
+            mockQuestions.mockResolvedValue(saved)
+            renderFlow('?step=id')
+            expect(await screen.findByTestId('verify-id')).toBeInTheDocument()
+            fireEvent.click(screen.getByTestId('verify-back'))
+            expect(await screen.findByTestId('verify-input-taxId')).toHaveValue('•••• 0198')
+            expect(openExit().getByText(savedLine)).toBeVisible()
+        })
+
+        it('another answer edited is saved progress: the session draft keeps it', async () => {
+            mockQuestions.mockResolvedValue(withAddressAndPhone(false))
+            await startFlow()
+            fireEvent.change(await screen.findByTestId('verify-input-street'), { target: { value: 'Main St 1' } })
+            fireEvent.change(screen.getByTestId('verify-input-phone'), { target: { value: '+1 415 555 0132' } })
+            expect(openExit().getByText(savedLine)).toBeVisible()
+        })
+    })
+
+    it('leaves from the first question too, and Continue in "Exit for now?" stays on it', async () => {
+        await startFlow()
+        await screen.findByTestId('verify-pick-annualSalary')
+
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-stay'))
+        expect(mockExit).not.toHaveBeenCalled()
+        expect(screen.getByTestId('verify-pick-annualSalary')).toBeInTheDocument()
+
+        fireEvent.click(screen.getByTestId('verify-id-exit'))
+        fireEvent.click(within(screen.getByTestId('verify-id-exit-drawer')).getByTestId('verify-id-exit-confirm'))
+        await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
     })
 
     it('does not move a user reviewing an earlier question when an old checkpoint read resolves', async () => {
@@ -977,7 +1230,7 @@ describe('PaperworkVerificationFlow', () => {
                 },
             } as never,
         })
-        // the Celebration's Verify now left its source for /verify (TASK-25063)
+        // the Celebration's Verify identity left its source for /verify (TASK-25063)
         markVerifySource('signup')
         await startFlow()
         expect(posthog.capture).toHaveBeenCalledWith('signup_verify_start_shown', { entry: 'signup', steps_left: 1 })
@@ -998,15 +1251,30 @@ describe('PaperworkVerificationFlow', () => {
             'kyc_paperwork_identity_submitted',
             expect.objectContaining({ entry: 'signup' })
         )
-        expect(screen.getByRole('heading', { name: 'Your ID check' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'ID check' })).toBeInTheDocument()
         expect(screen.getByTestId('verify-steps')).toHaveAttribute('data-phase', 'review')
-        expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Get a secure review')
+        // the four steps the user acts on, all done, then the review in progress (Release 171 UX audit R4)
+        expect(
+            within(screen.getByTestId('verify-steps'))
+                .getAllByRole('listitem')
+                .map((row) => row.textContent)
+        ).toEqual([
+            'Set your country of residence Done',
+            'Answer a few questions Done',
+            'Take a photo of your ID Done',
+            'Take a quick selfie Done',
+            'Get a secure review',
+        ])
+        expect(screen.getByTestId('verify-steps-note')).toHaveTextContent(
+            'If a reviewer needs to look, it takes 1 to 3 business days.'
+        )
         await waitFor(() => expect(mockRefresh).toHaveBeenCalled())
         fireEvent.click(screen.getByTestId('verify-review-home'))
         expect(mockReplace).toHaveBeenCalledWith('/home')
     })
 
-    // add-money proposal rule 1: a self-started check ends on the verified page, a task-started one returns to its task
+    // TASK-25133: every first-time approval ends on the page after the ID check; one opened from a task with a
+    // returnTo (the card's funding step) carries it, so the page goes back there
     describe('where an approval lands', () => {
         const approveAfterPassport = async () => {
             mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
@@ -1038,11 +1306,11 @@ describe('PaperworkVerificationFlow', () => {
             await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
         })
 
-        it('task-started (the card): keeps the verified step that returns to the task', async () => {
+        it('task-started (the card): the same page', async () => {
             markVerifySource('card')
             await approveAfterPassport()
-            expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
-            expect(mockReplace).not.toHaveBeenCalledWith('/verified')
+            await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
+            expect(posthog.capture).toHaveBeenCalledWith('kyc_paperwork_verified_viewed', expect.anything())
         })
     })
 
@@ -1077,11 +1345,11 @@ describe('PaperworkVerificationFlow', () => {
                 const { useWebSocket } = jest.requireMock('@/hooks/useWebSocket') as { useWebSocket: jest.Mock }
                 const { onSumsubKycStatusUpdate } = useWebSocket.mock.calls.at(-1)[0]
                 act(() => onSumsubKycStatusUpdate('APPROVED'))
-                const destination = () =>
-                    proof
-                        ? screen.findByText('Add a proof of address')
-                        : screen.findByTestId('verify-verified-payments')
-                expect(await destination()).toBeInTheDocument()
+                const destination = async () => {
+                    if (proof) expect(await screen.findByText('Add a proof of address')).toBeInTheDocument()
+                    else await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
+                }
+                await destination()
 
                 mockRefresh.mockResolvedValue('PENDING')
                 const sdkComplete = await screen.findByText('sumsub-submit')
@@ -1089,7 +1357,7 @@ describe('PaperworkVerificationFlow', () => {
                     fireEvent.click(sdkComplete)
                 })
 
-                expect(await destination()).toBeInTheDocument()
+                await destination()
                 expect(screen.queryByTestId('verify-review-home')).not.toBeInTheDocument()
             }
         )
@@ -1102,6 +1370,19 @@ describe('PaperworkVerificationFlow', () => {
             expect(screen.queryByText('sumsub-submit')).not.toBeInTheDocument()
             expect(screen.getByTestId('setup-residence-select-US')).toBeInTheDocument()
             expect(screen.getByTestId('setup-residence-select-UA')).toBeInTheDocument()
+        })
+
+        // Smoke test 30 Nov (TASK-25133): the mismatch screen had no Back and no close.
+        it('the country question has the close; Exit leaves without changing the residence', async () => {
+            mockMismatch.mockResolvedValue({ picked: 'US', recognised: 'UA' })
+            await openSumsubOnPassport()
+            await screen.findByText(mismatchCopy)
+            fireEvent.click(screen.getByTestId('verify-id-exit'))
+            const drawer = within(screen.getByTestId('verify-id-exit-drawer'))
+            expect(drawer.getByText('You can pick up where you left off later. Your progress is saved.')).toBeVisible()
+            fireEvent.click(drawer.getByTestId('verify-id-exit-confirm'))
+            await waitFor(() => expect(mockExit).toHaveBeenCalledTimes(1))
+            expect(mockUpdateUser).not.toHaveBeenCalled()
         })
 
         it('keeping the declared country goes back to the document choice', async () => {
@@ -1209,7 +1490,7 @@ describe('PaperworkVerificationFlow', () => {
             fireEvent.click(await screen.findByTestId('verify-review-home'))
         }
 
-        it('says Continue, not "Back to Home", when it returns to where it was opened from', async () => {
+        it('says Continue, not "Go to Home", when it returns to where it was opened from', async () => {
             mockSave.mockResolvedValue({ kind: 'conflict', code: 'identity_submitted' })
             await startFlow('', undefined, '/card?card_step=funding')
             await screen.findByTestId('verify-pick-annualSalary')
@@ -1217,16 +1498,16 @@ describe('PaperworkVerificationFlow', () => {
             fireEvent.click(continueButton())
             const cta = await screen.findByTestId('verify-review-home')
             expect(cta).toHaveTextContent('Continue')
-            expect(cta).not.toHaveTextContent('Back to Home')
+            expect(cta).not.toHaveTextContent('Go to Home')
         })
 
-        it('keeps "Back to Home" without returnTo', async () => {
+        it('keeps "Go to Home" without returnTo', async () => {
             mockSave.mockResolvedValue({ kind: 'conflict', code: 'identity_submitted' })
             await startFlow()
             await screen.findByTestId('verify-pick-annualSalary')
             mockStatus.mockResolvedValue('IN_REVIEW')
             fireEvent.click(continueButton())
-            expect(await screen.findByTestId('verify-review-home')).toHaveTextContent('Back to Home')
+            expect(await screen.findByTestId('verify-review-home')).toHaveTextContent('Go to Home')
         })
 
         it('ends on the card step it was opened from', async () => {
@@ -1433,7 +1714,7 @@ describe('PaperworkVerificationFlow', () => {
         mockQuestions.mockResolvedValue(questions)
         renderFlow()
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verify?feature=bank'))
-        expect(screen.queryByTestId('verify-verified-payments')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('verify-verified')).not.toBeInTheDocument()
     })
 
     it('a review that turns approved with a question open goes to the add-later screen', async () => {
@@ -1461,18 +1742,17 @@ describe('PaperworkVerificationFlow', () => {
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'))
     })
 
-    it('an approved user lands on the finished timeline, or on the proof-of-address suggestion', async () => {
+    it('an approved user lands on the page after the ID check, or on the proof-of-address suggestion', async () => {
         mockStatus.mockResolvedValue('APPROVED')
         // approved, so every question was answered before the ID check
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         const { unmount } = renderFlow()
-        expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
-        // One title on every state of the screen: before, during and after the check.
-        expect(screen.getByRole('heading', { name: 'Your ID check' })).toBeInTheDocument()
-        expect(screen.getByTestId('verify-steps')).toHaveAttribute('data-phase', 'verified')
-        expect(screen.queryByRole('listitem', { current: 'step' })).toBeNull()
-        fireEvent.click(screen.getByTestId('verify-verified-payments'))
-        expect(mockPush).toHaveBeenCalledWith('/profile/payments')
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
+        // the steps are behind the user: no timeline
+        expect(screen.queryByTestId('verify-steps')).not.toBeInTheDocument()
+        expect(mockPush).not.toHaveBeenCalled()
+        // the funnels read this event
+        expect(posthog.capture).toHaveBeenCalledWith('kyc_paperwork_verified_viewed', expect.anything())
         unmount()
 
         mockPlan.mockResolvedValue({ ...plan, proofOfAddress: 'suggested', proofOfAddressReason: 'id_abroad' })
@@ -1481,107 +1761,53 @@ describe('PaperworkVerificationFlow', () => {
         expect(screen.getByText(/^Your ID isn’t from/)).toBeInTheDocument()
     })
 
-    describe('a verified user with a step left (a card proof of address)', () => {
-        const cardAddress = { label: 'cardAddress', note: 'home.pendingTasks.cardAddressDescription', href: '/card' }
-        beforeEach(() => {
-            mockFollowUps = [cardAddress]
-            mockStatus.mockResolvedValue('APPROVED')
-            mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
-        })
-        afterEach(() => {
-            mockFollowUps = null
-        })
+    it('a check started again from a feature ends on the verified step, which goes back to that feature', async () => {
+        mockStatus.mockResolvedValue('APPROVED')
+        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
+        renderFlow('?returnToFeature=1')
+        fireEvent.click(await screen.findByTestId('verify-verified-payments'))
+        await waitFor(() => expect(mockExit).toHaveBeenCalled())
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
+        expect(posthog.capture).toHaveBeenCalledWith('kyc_paperwork_verified_viewed', expect.anything())
+    })
 
-        it('lists the step and goes to it without returnTo', async () => {
-            renderFlow('')
-            const cta = await screen.findByTestId('verify-verified-payments')
-            expect(within(screen.getByTestId('verify-steps')).getByText('Add a proof of address')).toBeInTheDocument()
-            fireEvent.click(cta)
-            expect(mockPush).toHaveBeenCalledWith('/card')
-        })
+    it('a replaced identity ends on the verified step, which goes on to Verification, never on the page for a first approval', async () => {
+        // already verified, sending documents again: the restart parks the row in REVERIFYING
+        mockStatus.mockResolvedValue('REVERIFYING')
+        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
+        // the new documents are sent and wait for their review
+        renderFlow('?step=review')
+        expect(await screen.findByTestId('verify-review-home')).toBeInTheDocument()
+        const { useWebSocket } = jest.requireMock('@/hooks/useWebSocket') as { useWebSocket: jest.Mock }
+        const { onSumsubKycStatusUpdate } = useWebSocket.mock.calls.at(-1)[0]
+        act(() => onSumsubKycStatusUpdate('APPROVED'))
+        fireEvent.click(await screen.findByTestId('verify-verified-payments'))
+        expect(mockPush).toHaveBeenCalledWith('/settings/verification')
+        expect(mockReplace).not.toHaveBeenCalledWith('/verified')
+        expect(posthog.capture).toHaveBeenCalledWith('kyc_paperwork_verified_viewed', expect.anything())
+    })
 
-        it('with returnTo, lists no step it will not lead to and goes back to the opener', async () => {
-            renderFlow('', undefined, undefined, '/card?card_step=funding')
-            const cta = await screen.findByTestId('verify-verified-payments')
-            expect(
-                within(screen.getByTestId('verify-steps')).queryByText('Add a proof of address')
-            ).not.toBeInTheDocument()
-            fireEvent.click(cta)
-            await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/card?card_step=funding'))
-            expect(mockPush).not.toHaveBeenCalled()
-        })
+    it('an approval opened from the card step hands the page its way back', async () => {
+        mockStatus.mockResolvedValue('APPROVED')
+        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
+        renderFlow('', undefined, undefined, '/card?card_step=funding')
+        await waitFor(() =>
+            expect(mockReplace).toHaveBeenCalledWith('/verified?returnTo=%2Fcard%3Fcard_step%3Dfunding')
+        )
     })
 
     it('a session that changes while the user is read again does not leave for returnTo', async () => {
         let finishRead: () => void = () => undefined
         mockFetchUser.mockImplementationOnce(() => new Promise<void>((resolve) => (finishRead = resolve)))
-        mockStatus.mockResolvedValue('APPROVED')
+        mockStatus.mockResolvedValue('IN_REVIEW')
         mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
         renderFlow('', undefined, undefined, '/card?card_step=funding')
-        fireEvent.click(await screen.findByTestId('verify-verified-payments'))
+        fireEvent.click(await screen.findByTestId('verify-review-home'))
         // another account signs in during the read
         mockAuthUserId = 'user-b'
         setAuthToken(`x.${btoa(JSON.stringify({ userId: 'user-b' }))}.y`)
         await act(async () => finishRead())
         expect(mockReplace).not.toHaveBeenCalledWith('/card?card_step=funding')
-    })
-
-    it('an approved user with no returnTo keeps "Set up payments"', async () => {
-        mockStatus.mockResolvedValue('APPROVED')
-        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
-        renderFlow('')
-        expect(await screen.findByTestId('verify-verified-payments')).toHaveTextContent('Set up payments')
-    })
-
-    it('an approved user opened from the card step goes back there on Continue, not to payments', async () => {
-        mockStatus.mockResolvedValue('APPROVED')
-        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
-        renderFlow('', undefined, undefined, '/card?card_step=funding')
-        const cta = await screen.findByTestId('verify-verified-payments')
-        // the target is not payments: a neutral label
-        expect(cta).toHaveTextContent('Continue')
-        expect(cta).not.toHaveTextContent('Set up payments')
-        fireEvent.click(cta)
-        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/card?card_step=funding'))
-        expect(mockPush).not.toHaveBeenCalledWith('/profile/payments')
-    })
-
-    // TASK-24968: Bridge refused the bank accounts for good; the timeline must not read as all unlocked.
-    it('a verified user whose bank accounts Bridge refused sees why above the button', async () => {
-        const support = {
-            key: 'contact-support:bridge-duplicate',
-            kind: 'contact-support',
-            purpose: 'bridge-duplicate-review',
-        } as const
-        const reason = { code: 'duplicate_customer_detected', userMessage: 'Linked to another account' }
-        mockCapabilities = withFeatureReport({
-            rails: [
-                {
-                    id: 'bridge.ach_us',
-                    provider: 'bridge',
-                    method: 'ACH_US',
-                    channel: 'bank',
-                    country: 'US',
-                    currency: 'USD',
-                    status: 'blocked',
-                    reason,
-                    blockingActions: [support.key],
-                    resolved: { status: 'blocked', blocking: { ...reason, selfHealable: false }, nextAction: support },
-                },
-            ],
-            nextActions: [support],
-        })
-        mockStatus.mockResolvedValue('APPROVED')
-        mockQuestions.mockResolvedValue(build({ money: true, tax: true }, null))
-        try {
-            renderFlow()
-            const notice = await screen.findByTestId('verify-bank-refused')
-            expect(notice).toHaveTextContent('Already have an account?')
-            expect(notice).toHaveTextContent(/already linked to another Peanut account/)
-            expect(screen.getByTestId('verify-verified-payments')).toBeInTheDocument()
-        } finally {
-            mockCapabilities = undefined
-        }
     })
 
     // A temporary protection sheet is the residence's own, so "your ID isn't from here" would be wrong.
@@ -1609,7 +1835,7 @@ describe('PaperworkVerificationFlow', () => {
         expect(mockStartAction).toHaveBeenCalledWith('supplement:bridge')
         fireEvent.click(screen.getByTestId('verify-poa-skip'))
         expect(skipProofOfAddress).toHaveBeenCalledTimes(1)
-        expect(await screen.findByTestId('verify-verified-payments')).toBeInTheDocument()
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verified'))
         expect(mockPush).not.toHaveBeenCalled()
     })
 })

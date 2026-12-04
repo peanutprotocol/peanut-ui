@@ -168,11 +168,6 @@ export const ANALYTICS_EVENTS = {
     LOCAL_ACCOUNT_WAIT_STARTED: 'local_account_wait_started',
     LOCAL_ACCOUNT_WAIT_ENDED: 'local_account_wait_ended',
 
-    // ── Limits ──
-    // The warning-card route check is intentionally separate from the payment
-    // funnel: a native WebView can swallow a same-origin push without throwing.
-    LIMITS_CHECK_LINK_NAVIGATION: 'limits_check_link_navigation',
-
     // ── Standing deposit accounts (/get-paid) ──
     // Bank details the user holds and hands to a payer. `corridor` is the rail
     // method code (ACH_US, SEPA_EU…) and is the ONLY thing these carry: the
@@ -410,6 +405,61 @@ export const ANALYTICS_EVENTS = {
     SEND_LINK_ADD_MONEY_VERIFY_TAPPED: 'send_link_add_money_verify_tapped',
     SEND_LINK_ADD_MONEY_CAME_BACK_FUNDED: 'send_link_add_money_came_back_funded',
     SEND_LINK_ADD_MONEY_METHOD_PICKED: 'send_link_add_money_method_picked',
+    // the same on a bank withdrawal's short balance (TASK-25467): the Bridge review and the Manteca amount step
+    WITHDRAW_BANK_ADD_MONEY_DRAWER_OPENED: 'withdraw_bank_add_money_drawer_opened',
+    WITHDRAW_BANK_ADD_MONEY_DRAWER_CLOSED: 'withdraw_bank_add_money_drawer_closed',
+    WITHDRAW_BANK_ADD_MONEY_NETWORK_PICKED: 'withdraw_bank_add_money_network_picked',
+    WITHDRAW_BANK_ADD_MONEY_RAIL_PICKED: 'withdraw_bank_add_money_rail_picked',
+    WITHDRAW_BANK_ADD_MONEY_VERIFY_TAPPED: 'withdraw_bank_add_money_verify_tapped',
+    WITHDRAW_BANK_ADD_MONEY_CAME_BACK_FUNDED: 'withdraw_bank_add_money_came_back_funded',
+    WITHDRAW_BANK_ADD_MONEY_METHOD_PICKED: 'withdraw_bank_add_money_method_picked',
+    // the same on a Pix withdrawal's short balance (TASK-25467)
+    WITHDRAW_PIX_ADD_MONEY_DRAWER_OPENED: 'withdraw_pix_add_money_drawer_opened',
+    WITHDRAW_PIX_ADD_MONEY_DRAWER_CLOSED: 'withdraw_pix_add_money_drawer_closed',
+    WITHDRAW_PIX_ADD_MONEY_NETWORK_PICKED: 'withdraw_pix_add_money_network_picked',
+    WITHDRAW_PIX_ADD_MONEY_RAIL_PICKED: 'withdraw_pix_add_money_rail_picked',
+    WITHDRAW_PIX_ADD_MONEY_VERIFY_TAPPED: 'withdraw_pix_add_money_verify_tapped',
+    WITHDRAW_PIX_ADD_MONEY_CAME_BACK_FUNDED: 'withdraw_pix_add_money_came_back_funded',
+    WITHDRAW_PIX_ADD_MONEY_METHOD_PICKED: 'withdraw_pix_add_money_method_picked',
+    // the same on the withdraw amount step and on crypto withdraw (amount, scanned pay, review), TASK-25467
+    WITHDRAW_ADD_MONEY_DRAWER_OPENED: 'withdraw_add_money_drawer_opened',
+    WITHDRAW_ADD_MONEY_DRAWER_CLOSED: 'withdraw_add_money_drawer_closed',
+    WITHDRAW_ADD_MONEY_NETWORK_PICKED: 'withdraw_add_money_network_picked',
+    WITHDRAW_ADD_MONEY_RAIL_PICKED: 'withdraw_add_money_rail_picked',
+    WITHDRAW_ADD_MONEY_VERIFY_TAPPED: 'withdraw_add_money_verify_tapped',
+    WITHDRAW_ADD_MONEY_CAME_BACK_FUNDED: 'withdraw_add_money_came_back_funded',
+    WITHDRAW_ADD_MONEY_METHOD_PICKED: 'withdraw_add_money_method_picked',
+    WITHDRAW_CRYPTO_ADD_MONEY_DRAWER_OPENED: 'withdraw_crypto_add_money_drawer_opened',
+    WITHDRAW_CRYPTO_ADD_MONEY_DRAWER_CLOSED: 'withdraw_crypto_add_money_drawer_closed',
+    WITHDRAW_CRYPTO_ADD_MONEY_NETWORK_PICKED: 'withdraw_crypto_add_money_network_picked',
+    WITHDRAW_CRYPTO_ADD_MONEY_RAIL_PICKED: 'withdraw_crypto_add_money_rail_picked',
+    WITHDRAW_CRYPTO_ADD_MONEY_VERIFY_TAPPED: 'withdraw_crypto_add_money_verify_tapped',
+    WITHDRAW_CRYPTO_ADD_MONEY_CAME_BACK_FUNDED: 'withdraw_crypto_add_money_came_back_funded',
+    WITHDRAW_CRYPTO_ADD_MONEY_METHOD_PICKED: 'withdraw_crypto_add_money_method_picked',
+    // the same on QR pay's short balance (TASK-25467): the gap is the local amount in USD plus 1%
+    QR_PAY_ADD_MONEY_DRAWER_OPENED: 'qr_pay_add_money_drawer_opened',
+    QR_PAY_ADD_MONEY_DRAWER_CLOSED: 'qr_pay_add_money_drawer_closed',
+    QR_PAY_ADD_MONEY_NETWORK_PICKED: 'qr_pay_add_money_network_picked',
+    QR_PAY_ADD_MONEY_RAIL_PICKED: 'qr_pay_add_money_rail_picked',
+    QR_PAY_ADD_MONEY_VERIFY_TAPPED: 'qr_pay_add_money_verify_tapped',
+    QR_PAY_ADD_MONEY_CAME_BACK_FUNDED: 'qr_pay_add_money_came_back_funded',
+    QR_PAY_ADD_MONEY_METHOD_PICKED: 'qr_pay_add_money_method_picked',
+    // the same on Pay a request's short balance (TASK-25467): the amount is the request's, in USD
+    REQUEST_PAY_ADD_MONEY_DRAWER_OPENED: 'request_pay_add_money_drawer_opened',
+    REQUEST_PAY_ADD_MONEY_DRAWER_CLOSED: 'request_pay_add_money_drawer_closed',
+    REQUEST_PAY_ADD_MONEY_NETWORK_PICKED: 'request_pay_add_money_network_picked',
+    REQUEST_PAY_ADD_MONEY_RAIL_PICKED: 'request_pay_add_money_rail_picked',
+    REQUEST_PAY_ADD_MONEY_VERIFY_TAPPED: 'request_pay_add_money_verify_tapped',
+    REQUEST_PAY_ADD_MONEY_CAME_BACK_FUNDED: 'request_pay_add_money_came_back_funded',
+    REQUEST_PAY_ADD_MONEY_METHOD_PICKED: 'request_pay_add_money_method_picked',
+    // the same on Contribute to a pot's short balance (TASK-25467): the amount is the contribution
+    POT_ADD_MONEY_DRAWER_OPENED: 'pot_add_money_drawer_opened',
+    POT_ADD_MONEY_DRAWER_CLOSED: 'pot_add_money_drawer_closed',
+    POT_ADD_MONEY_NETWORK_PICKED: 'pot_add_money_network_picked',
+    POT_ADD_MONEY_RAIL_PICKED: 'pot_add_money_rail_picked',
+    POT_ADD_MONEY_VERIFY_TAPPED: 'pot_add_money_verify_tapped',
+    POT_ADD_MONEY_CAME_BACK_FUNDED: 'pot_add_money_came_back_funded',
+    POT_ADD_MONEY_METHOD_PICKED: 'pot_add_money_method_picked',
     // POST /rain/cards lifecycle. `outcome` ∈
     // pending|terms-required|incomplete|main-kyc-required|enabled|error|already-applied.
     CARD_APPLY_ATTEMPTED: 'card_apply_attempted',
@@ -596,6 +646,7 @@ export const ANALYTICS_EVENTS = {
     STUCK_BUDDY_SHOWN: 'stuck_buddy_shown',
     STUCK_BUDDY_ACTION: 'stuck_buddy_action',
     STUCK_BUDDY_DISMISSED: 'stuck_buddy_dismissed',
+    STUCK_BUDDY_IGNORED: 'stuck_buddy_ignored',
     STUCK_BUG_REPORT_SUBMITTED: 'stuck_bug_report_submitted',
 } as const
 

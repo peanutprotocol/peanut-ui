@@ -51,6 +51,8 @@ export default function WithdrawRoot() {
                 error={flow.error}
                 isCryptoWithdraw={flow.isCryptoWithdraw}
                 limitsValidation={flow.limitsValidation}
+                shortfall={flow.shortfall}
+                fillBalanceRequest={flow.fillBalanceRequest}
                 bankAmount={
                     bankAmount?.rate
                         ? {

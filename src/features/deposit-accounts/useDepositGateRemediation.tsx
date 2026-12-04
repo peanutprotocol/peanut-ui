@@ -65,7 +65,7 @@ export function useDepositGateRemediation(): {
             void queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
         },
     })
-    const { gateFor } = useCapabilities()
+    const { gateFor, nextActions } = useCapabilities()
     const { openTos, showBridgeTos, hideTos } = useTosGuard()
     const gateActions = useGateActions(sumsubFlow)
     const bridgeProviderId = useBridgeProviderId()
@@ -253,6 +253,7 @@ export function useDepositGateRemediation(): {
                 providerMessage={(kycModalGate && getGateUserMessage(kycModalGate)) || undefined}
                 reasonCode={(kycModalGate && getGateReasonCode(kycModalGate)) || undefined}
                 nextAction={kycModalGate?.kind === 'fixable-rejection' ? kycModalGate.nextAction : undefined}
+                nextActions={nextActions}
                 providerId={
                     kycCorridor && DEPOSIT_RAILS[kycCorridor].provider === 'bridge' ? bridgeProviderId : undefined
                 }

@@ -108,3 +108,60 @@ describe('BridgeDepositInstructions bank details', () => {
         expect(screen.getByText('Frankfurt, Germany')).toBeInTheDocument()
     })
 })
+
+// Release 171 journey: a top-up not received yet opens on the details to send to
+describe('BridgeDepositInstructions for a transfer not received yet', () => {
+    it('starts with the bank details open', () => {
+        render(
+            <BridgeDepositInstructions
+                transaction={
+                    {
+                        ...transaction,
+                        extraDataForDrawer: { ...transaction.extraDataForDrawer, awaitingTransfer: true },
+                    } as typeof transaction
+                }
+            />
+        )
+        expect(screen.getByText('Hide bank details')).toBeInTheDocument()
+        expect(screen.getByText('Deutsche Bank')).toBeInTheDocument()
+    })
+
+    it('keeps them folded otherwise', () => {
+        render(<BridgeDepositInstructions transaction={transaction} />)
+        expect(screen.getByText('See bank details')).toBeInTheDocument()
+        expect(screen.queryByText('Deutsche Bank')).not.toBeInTheDocument()
+    })
+})
+
+// blind QA, Release 171: "LU89 408 0 00 00 4 140 3511", double spaces on copy, the holder name cut off
+describe('BridgeDepositInstructions IBAN and holder name', () => {
+    const grouped = {
+        extraDataForDrawer: {
+            ...transaction.extraDataForDrawer,
+            awaitingTransfer: true,
+            depositInstructions: {
+                ...transaction.extraDataForDrawer!.depositInstructions!,
+                account_holder_name: 'Peanut Protocol Technology Services S.A.',
+                iban: 'LU89 4080 0000 4140 3511',
+            },
+        },
+    } as typeof transaction
+
+    it('shows an IBAN Bridge sent already grouped in groups of 4, and copies it without spaces', () => {
+        render(<BridgeDepositInstructions transaction={grouped} />)
+        expect(screen.getByText('LU89 4080 0000 4140 3511')).toBeInTheDocument()
+        const copyTexts = screen.getAllByTestId('copy').map((el) => el.getAttribute('data-text'))
+        expect(copyTexts).toContain('LU894080000041403511')
+        expect(copyTexts.some((text) => text?.includes('  '))).toBe(false)
+    })
+
+    it('shows the whole holder name, wrapping, with a copy', () => {
+        render(<BridgeDepositInstructions transaction={grouped} />)
+        const name = screen.getByText('Peanut Protocol Technology Services S.A.')
+        // the receipt card truncates `ds-data-row-copyable-value`; the name must not carry it
+        expect(name.closest('.ds-data-row-copyable-value')).toBeNull()
+        expect(name).toHaveClass('break-words')
+        const copyTexts = screen.getAllByTestId('copy').map((el) => el.getAttribute('data-text'))
+        expect(copyTexts).toContain('Peanut Protocol Technology Services S.A.')
+    })
+})

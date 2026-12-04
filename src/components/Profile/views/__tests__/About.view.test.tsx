@@ -188,8 +188,13 @@ describe('AboutView', () => {
                 </NextIntlClientProvider>
             )
             const links = screen.getAllByRole('link')
-            expect(links.map((link) => link.textContent)).toEqual(Object.values(messages.profile.about.policies))
+            // the partners screen leads, above the policies
+            expect(links.map((link) => link.textContent)).toEqual([
+                messages.profile.menu.partners,
+                ...Object.values(messages.profile.about.policies),
+            ])
             expect(links.map((link) => link.getAttribute('href'))).toEqual([
+                '/profile/partners',
                 '/terms',
                 '/privacy',
                 '/card-terms-us',

@@ -111,7 +111,7 @@ export const TransactionDetailsReceipt = ({
         depositAmountDisplay ??
         (headline.isCollectedTotal
             ? t('amountCollected', { amount: formattedTotalAmountCollected })
-            : formatBankAmount(Math.abs(headline.amount), 'USD'))
+            : formatBankAmount(Math.abs(headline.amount), headline.currency))
 
     // '-' out, '+' in. Pots show a collected total, never a sign.
     const headSign = depositKind ? '' : headline.sign
@@ -228,6 +228,7 @@ export const TransactionDetailsReceipt = ({
                 fullName={transaction.fullName}
                 countryCode={getBankAccountCountryCode(transaction.bankAccountDetails, transaction.currency?.code)}
                 statusNote={statusNote}
+                awaitingTransfer={transaction.extraDataForDrawer?.awaitingTransfer}
                 isVerificationDeposit={depositKind === 'verification'}
             />
 

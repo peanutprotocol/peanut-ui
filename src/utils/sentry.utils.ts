@@ -7,6 +7,8 @@ import { isMutatingMethod } from '../../sentry.utils'
 import { getConnectivityGeneration, hasRecentFailure, reportNetworkError } from './connectivity'
 import { canUseNativeHttp, nativeHttpRequest } from './native-http'
 import { ConnectionTimeoutError, MutationResponseTimeoutError } from './connection-timeout-error'
+import { isOfferedStepRefusalStatus, reportOfferedStepRefused, type OfferedStepContext } from './offered-step-refusal'
+import { apiRouteTemplate } from './performance-analytics'
 
 export { ConnectionTimeoutError, MutationResponseTimeoutError } from './connection-timeout-error'
 
@@ -119,6 +121,8 @@ const BODY_SENSITIVE_URLS: RegExp[] = [
     /\/users\/me\/verified-address(?:[/?]|$)/,
     // Profile and identity saves — name, address, tax number, citizenship, residence
     /\/update-user(?:[/?]|$)/,
+    // The new email address
+    /\/users\/email-change(?:[/?]|$)/,
     /\/users\/identity(?:[/?]|$)/,
     /\/users\/residence-change\/start(?:[/?]|$)/,
     // KYC — Bridge, Sumsub, Manteca
@@ -489,6 +493,7 @@ const sanitizeHeaders = (headers: RequestInit['headers']): Record<string, unknow
         'x-app-token', // Sumsub
         'x-app-access-sig',
         'x-app-access-ts',
+        'x-step-up-token', // step-up proof (src/services/step-up.ts), replayable for 5 minutes
     ]
 
     for (const key of Object.keys(sanitized)) {
@@ -599,9 +604,35 @@ const reportNonOkResponse = async (
     response: Response,
     redactTelemetry = false,
     callerReportsFailures = false,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    offeredStep?: OfferedStepContext
 ): Promise<void> => {
     if (response.ok) return
+    // A step the API offered: its 4xx is the one offered-step warning, not also a generic
+    // report, and no skip rule hides it. 401, 429 and 5xx take the paths below.
+    if (offeredStep && isOfferedStepRefusalStatus(response.status)) {
+        // Only the code and the fields that name a next step are read; nothing renders this body.
+        const body: unknown = await response
+            .clone()
+            .text()
+            .then((text) => JSON.parse(text) as unknown)
+            .catch(() => null)
+        if (signal?.aborted) return
+        const method = (options.method || 'GET').toUpperCase()
+        // A read repeats on every poll and remount: one report per URL per window, as below.
+        if (!isMutatingMethod(method) && !claimNonOkReport(`${method} ${url} ${response.status}`, Date.now()).report)
+            return
+        // The API's route template, so ids never split a group; a path it does not list keeps its sanitized form.
+        const template = apiRouteTemplate(url.replace(/^https?:\/\/[^/]+/, ''))
+        const path = template === '/unmatched' ? routeTag(url).split('?')[0] : template
+        reportOfferedStepRefused({
+            ...offeredStep,
+            route: `${method} ${path}`,
+            status: response.status,
+            body,
+        })
+        return
+    }
     if (callerReportsFailures) {
         Sentry.addBreadcrumb({
             category: 'fetch',
@@ -731,6 +762,12 @@ export type FetchWithSentryOptions = RequestInit & {
      * and ignore this flag. Do not set it on a request that creates a record.
      */
     idempotent?: boolean
+    /*
+     * The request starts a step the API offered (an action key, a resubmit, a
+     * card or account step). A 4xx then sends one offered-step warning instead
+     * of the generic report (offered-step-refusal.ts, TASK-25675).
+     */
+    offeredStep?: OfferedStepContext
 }
 
 /**
@@ -761,6 +798,7 @@ export const fetchWithSentry = async (
         idempotent,
         beforeDispatch,
         drainResponseBody = true,
+        offeredStep,
         ...options
     } = optionsWithTransport
     const telemetryUrl = redactTelemetry ? '[redacted]' : url
@@ -796,7 +834,7 @@ export const fetchWithSentry = async (
         // Drain a clone under the transport budget, leaving the original body and metadata intact for callers.
         if (drainResponseBody && response.body) await response.clone().arrayBuffer()
         if (signal.aborted) throw Object.assign(new Error('transport budget exhausted'), { name: 'AbortError' })
-        await reportNonOkResponse(url, options, response, redactTelemetry, callerReportsFailures, signal)
+        await reportNonOkResponse(url, options, response, redactTelemetry, callerReportsFailures, signal, offeredStep)
         return response
     }
     const nativeLeg = async (legMs: number): Promise<Response> => {

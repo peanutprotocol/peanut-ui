@@ -16,6 +16,8 @@ import { openStoreReviewPage } from '@/utils/app-review'
 import { isNativeBridge } from '@/utils/capacitor'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useTranslations } from 'next-intl'
+import Link from 'next/link'
+import { PARTNERS_HREF } from '@/features/partners/partners.routes'
 import { useEffect, useRef, useState } from 'react'
 
 const TAPS_TO_REVEAL_BETA = 5
@@ -24,6 +26,7 @@ const TAP_WINDOW_MS = 2_000
 export const AboutView = ({ appVersion }: { appVersion: string }) => {
     useAboutHelpPreload()
     const t = useTranslations('profile.about')
+    const tMenu = useTranslations('profile.menu')
     const onBack = useSafeBack('/settings', { replace: true })
     // the bundled version is only the web value and the pre-bridge fallback
     const version = useAppVersion(appVersion)
@@ -83,6 +86,11 @@ export const AboutView = ({ appVersion }: { appVersion: string }) => {
             <NavHeader title={t('title')} onPrev={onBack} />
 
             <p className="text-body-s">{t('intro')}</p>
+
+            {/* who Peanut is and which partners process the money: its own screen, also in the Profile menu */}
+            <Link href={PARTNERS_HREF} className="block">
+                <ListItem title={tMenu('partners')} chevron position="solo" />
+            </Link>
 
             {/* Native only: the web has no store listing to review against.
                 A row the user taps themselves, never a prompt — see

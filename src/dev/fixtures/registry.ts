@@ -9,6 +9,7 @@
 // responses were checked against production on 2026-04-16. That file is gone;
 // this registry replaced it.
 
+import { FALLBACK_FEE_SCHEDULE } from '@/features/rates-fees/rates-fees.utils'
 import { OPEN_DIALOG, HOME_ADD_DRAWER_CHECKPOINT, type Fixture } from './types'
 import ATTENTION_POLICY from '@/features/attention/catalogue.generated.json'
 import { DOWNLOAD_PROMPT_FIXTURE } from './active'
@@ -24,6 +25,13 @@ import {
 import type { DepositAccount } from '@/features/deposit-accounts/types'
 import { AVATAR_PICKER_PATH } from '@/components/Avatar/avatar.consts'
 import { PAPERWORK_VERIFICATION_FIXTURES } from './paperwork-verification'
+import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_HUB_FIXTURES, VERIFICATION_SCREEN_FIXTURES } from './verification'
+import { ADD_MONEY_VERIFICATION_FIXTURES } from './add-money-verification'
+import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
+import { HOME_VERIFICATION_FIXTURES } from './home-verification'
+import { INFORMATION_REQUEST_FIXTURES } from './information-requests'
+import { PARTNERS_FIXTURES } from './partners'
+import { ADDITIONAL_VERIFICATION_ROUTE, BRIDGE_HOSTED_SELFIE_PURPOSE } from '@/constants/kyc.consts'
 import { DEMO_ADDRESS, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
 import {
     EMPTY_PIX_WITHDRAW_DRAFT,
@@ -432,11 +440,31 @@ const MANTECA_PIX_DEPOSIT_ID = 'fixture-pix-manteca-deposit'
 
 const AVENIA_OWN_KEY = '11144477735'
 const AVENIA_OTHER_KEY = '+5511987654321'
+/** A made-up Pix end-to-end id in the Central Bank's shape: E, the payer bank's ISPB, the minute, 11 characters. */
+const AVENIA_E2E_ID = 'E18236120202611061000Fx0Peanut01'
 const AVENIA_WITHDRAW_ROUTE = '/withdraw/pix'
 /** The Pix withdraw form, which lives in the account's session draft and never in the URL. */
 const pixWithdrawForm = (fields: Partial<PixWithdrawDraft>, flow: PixDraftFlow = 'withdraw') => ({
     [pixWithdrawDraftKey(DEMO_USER.user.userId, flow)]: JSON.stringify({ ...EMPTY_PIX_WITHDRAW_DRAFT, ...fields }),
 })
+/** Avenia's quote for R$503 to the user's own key: $92.50 leaves the wallet. */
+const AVENIA_WITHDRAW_PREVIEW = {
+    amountBrl: '503.00',
+    pixKey: AVENIA_OWN_KEY,
+    ownAccount: true,
+    holderName: 'Ana Souza',
+    bankName: 'Banco Inter',
+    withdrawUsd: '92.504310',
+    rate: '5.445692',
+    fixedFeeBrl: '0.75',
+    // the variable fees in the rate, the flat fee as the row: 92.504310 × 5.445692 − 0.75 = 503.00
+    exchangeRate: '5.445692',
+    providerFeeBrl: '0.75',
+    arrivalEstimateSeconds: 60,
+    provider: 'Avenia',
+}
+const PIX_WITHDRAW_REVIEW_ROUTE = `${AVENIA_WITHDRAW_ROUTE}?step=review`
+const PIX_WITHDRAW_REVIEW_FORM = pixWithdrawForm({ destination: AVENIA_OWN_KEY, amountBrl: '503' })
 const AVENIA_OWN_KEY_INFO = {
     provider: 'avenia',
     holderName: 'Ana Souza',
@@ -642,9 +670,84 @@ const aveniaSend = (status: string) => ({
         usdAmount: '18.87',
         pixRecovery: null,
         paymentMethod: 'PIX',
-        pixPayout: { pixKey: AVENIA_OTHER_KEY, holderName: 'Bruno Lima', bankName: 'Nubank', ownAccount: false },
+        pixPayout: {
+            pixKey: AVENIA_OTHER_KEY,
+            holderName: 'Bruno Lima',
+            bankName: 'Nubank',
+            ownAccount: false,
+            endToEndId: status === 'COMPLETED' ? AVENIA_E2E_ID : null,
+        },
     },
 })
+/**
+ * Pix payout receipts (TASK-25651): one key of each kind, as the owner reads it (raw) and as anyone
+ * else reads it (the API masks a CPF key and withholds the holder of an own-account payout).
+ * Made-up values only: peanut-ui is public.
+ */
+const PIX_RECEIPT_KEYS = {
+    cpf: { owner: '11144477735', public: '***.444.777-**' },
+    phone: { owner: AVENIA_OTHER_KEY, public: AVENIA_OTHER_KEY },
+    random: { owner: '123e4567-e89b-12d3-a456-426614174000', public: '123e4567-e89b-12d3-a456-426614174000' },
+} as const
+type PixReceiptViewer = 'owner' | 'public'
+/** Created, and settled three minutes later once paid: the receipt prints one of them. */
+const PIX_RECEIPT_DATES = (status: string) => ({
+    createdAt: '2026-11-06T10:00:00.000Z',
+    completedAt: status === 'COMPLETED' ? '2026-11-06T10:03:00.000Z' : undefined,
+})
+/** The sender block: raw to the owner, through Show full name (off for the demo user) to anyone else. */
+const pixReceiptSender = (viewer: PixReceiptViewer, showFullName = false) => ({
+    identifier: 'demo',
+    type: 'PEANUT_WALLET',
+    isUser: true,
+    username: 'demo',
+    userId: DEMO_USER.user.userId,
+    fullName: viewer === 'owner' || showFullName ? 'Demo User' : 'demo',
+})
+/** A completed Avenia send of R$100 to another person's key, as `viewer` reads it. */
+const pixReceiptSend = (key: keyof typeof PIX_RECEIPT_KEYS, viewer: PixReceiptViewer, status = 'COMPLETED') => {
+    const pixKey = PIX_RECEIPT_KEYS[key][viewer]
+    return {
+        ...aveniaSend(status),
+        ...PIX_RECEIPT_DATES(status),
+        senderAccount: pixReceiptSender(viewer),
+        recipientAccount: { identifier: pixKey, type: 'BANK_PIX', isUser: false },
+        extraData: {
+            ...aveniaSend(status).extraData,
+            publicReceipt: true,
+            pixPayout: {
+                pixKey,
+                holderName: 'Bruno Lima',
+                bankName: 'Nubank',
+                ownAccount: false,
+                endToEndId: status === 'COMPLETED' ? AVENIA_E2E_ID : null,
+            },
+        },
+    }
+}
+/** A completed withdrawal of R$503 to the user's own CPF key: the public copy carries no holder name. */
+const pixReceiptOwnWithdrawal = (viewer: PixReceiptViewer, showFullName = false) => {
+    const pixKey = PIX_RECEIPT_KEYS.cpf[viewer]
+    return {
+        ...aveniaWithdrawal('COMPLETED'),
+        ...PIX_RECEIPT_DATES('COMPLETED'),
+        senderAccount: pixReceiptSender(viewer, showFullName),
+        recipientAccount: { identifier: pixKey, type: 'BANK_PIX', isUser: false },
+        extraData: {
+            ...aveniaWithdrawal('COMPLETED').extraData,
+            publicReceipt: true,
+            pixPayout: {
+                pixKey,
+                holderName: viewer === 'owner' ? 'DEMO USER' : null,
+                bankName: 'Banco Inter',
+                ownAccount: true,
+                endToEndId: AVENIA_E2E_ID,
+            },
+        },
+    }
+}
+/** The public receipt page of an entry, signed in (`fails` left empty) or not. */
+const pixReceiptPage = (entryId: string) => `/receipt/${entryId}?kind=OFFRAMP`
 /** Another person's key as Avenia's lookup names it; a foreign holder's payouts are always third-party. */
 const AVENIA_OTHER_KEY_INFO = {
     provider: 'avenia',
@@ -902,12 +1005,6 @@ const AVENIA_QR_PERK = {
     usageId: 'fixture-perk-usage',
     payoutStatus: 'pending',
 }
-/** Avenia's monthly room on the user's sub-account (GET /users/limits, API-CONTRACT-M5 §5). */
-const AVENIA_LIMITS = {
-    currency: 'BRL',
-    deposit: { brlLeft: '98500.00', usdLeft: '18100.00', blocked: false },
-    payout: { brlLeft: '104200.00', usdLeft: '19150.00', blocked: false },
-}
 /** The payment's history entry (API-CONTRACT-M4 §5): a QR payment to the merchant, provider Avenia. */
 const aveniaQrEntry = (status: string) => ({
     uuid: AVENIA_QR_PAYMENT_ID,
@@ -922,7 +1019,21 @@ const aveniaQrEntry = (status: string) => ({
     senderAccount: { identifier: 'demo', type: 'PEANUT_WALLET', isUser: true, username: 'demo' },
     recipientAccount: { identifier: 'PADARIA PAO DOURADO LTDA', type: 'BANK_CBU', isUser: false },
     currency: { amount: '42.50', code: 'BRL' },
-    extraData: { kind: 'QR_PAY', provider: 'AVENIA', usdAmount: '8.062211', pixRecovery: null, paymentMethod: 'PIX' },
+    extraData: {
+        kind: 'QR_PAY',
+        provider: 'AVENIA',
+        usdAmount: '8.062211',
+        pixRecovery: null,
+        paymentMethod: 'PIX',
+        // a QR payment names the merchant and its bank, never a key
+        pixPayout: {
+            pixKey: null,
+            holderName: 'PADARIA PAO DOURADO LTDA',
+            bankName: 'Banco do Brasil',
+            ownAccount: null,
+            endToEndId: status === 'COMPLETED' ? AVENIA_E2E_ID : null,
+        },
+    },
 })
 
 const PIX_FAVORITE = {
@@ -1096,6 +1207,24 @@ const PENDING_EUR_DEPOSIT_ENTRY = {
     senderAccount: { identifier: 'bank', type: 'BANK_IBAN', isUser: true },
     currency: { amount: '21.33', code: 'EUR' },
     extraData: { kind: 'ONRAMP', provider: 'BRIDGE', usdAmount: '24.32' },
+}
+
+// Release 171 journey: a EUR top-up the person started and never sent. Bridge's awaiting_funds is the
+// wire status; the receipt reads "Not received yet" with the bank details open.
+const NOT_RECEIVED_EUR_DEPOSIT_ENTRY = {
+    ...PENDING_EUR_DEPOSIT_ENTRY,
+    uuid: 'fixture-not-received-eur-deposit',
+    status: 'AWAITING_FUNDS',
+    extraData: {
+        ...PENDING_EUR_DEPOSIT_ENTRY.extraData,
+        depositInstructions: {
+            deposit_message: 'BRGFIXTURE1234567890',
+            bank_name: 'Banking Circle',
+            account_holder_name: 'Peanut Protocol S.A.',
+            iban: 'LU89 4080 0000 4140 3511',
+            bic: 'BCIRLULL',
+        },
+    },
 }
 
 // A PIX-key payment the payer looked up first (TASK-23198): the API sends the
@@ -1522,7 +1651,8 @@ const DEPOSIT_ACCOUNT_USD = {
         routingNumber: '101019644',
         beneficiaryName: HOLDER,
         beneficiaryAddress: '1000 Brannan St, San Francisco, CA 94103',
-        paymentRails: ['ach_push', 'wire', 'fednow'],
+        // the order Bridge returns them
+        paymentRails: ['ach_push', 'fednow', 'wire'],
     },
 } satisfies DepositAccount
 
@@ -1813,9 +1943,11 @@ const ARS_TOP_UP_RESIDENT = {
  * "ID verified" (/verified, add-money proposal): the report right after approval, by account. `wait` is a
  * provider review, `tos` Bridge's terms; the bank feature's USD and EUR accounts share one entry.
  */
+// the demo user holds an EUR account, which reads Available over every other bank state on the shared rows
+const NO_HELD_ACCOUNTS = { 'GET /users/deposit-accounts': { depositAccounts: [] } }
 const VERIFIED_WAIT = { key: 'provider-wait', kind: 'wait' }
 const VERIFIED_TOS = { key: 'bridge-tos', kind: 'accept-tos' }
-type VerifiedEntry = { state: string; action?: string }
+type VerifiedEntry = { state: string; action?: string; reason?: string }
 const verifiedUser = (
     country: 'AR' | 'BR',
     local: Record<string, VerifiedEntry>,
@@ -1836,7 +1968,8 @@ const verifiedUser = (
         features: {
             qr: { state: 'on' },
             card: { state: 'ready' },
-            local: { ...Object.values(local)[0], accounts: local },
+            // the demo's working BRL account would otherwise stay in the report and turn the name's check on
+            local: { ...Object.values(local)[0], accounts: { BRL: { state: 'ready', action: 'enroll' }, ...local } },
             bank: { ...bank, accounts: { USD: bank, EUR: bank } },
         },
     },
@@ -1874,6 +2007,31 @@ const mantecaArStepCapabilities = (code: 'manteca_action_incomplete' | 'manteca_
         },
     }
 }
+
+/**
+ * The expired ARS step with no account that works, as for the users Home's card reached (TASK-25673). The
+ * demo baseline's USD and BRL accounts would merge in as working, and Home drops the card then (spec 6.2).
+ */
+const MANTECA_AR_STEP_EXPIRED_NO_ACCOUNT = (() => {
+    const capabilities = mantecaArStepCapabilities('manteca_action_expired')
+    const local = capabilities.features.local
+    // the reason the card explains, as the API's report names it, so the capture reads as users saw it
+    const reason = { reason: 'manteca_action_expired', message: capabilities.rails[0].reason.userMessage }
+    return {
+        ...capabilities,
+        features: {
+            local: {
+                ...local,
+                ...reason,
+                accounts: {
+                    ARS: { ...local.accounts.ARS, ...reason },
+                    BRL: { state: 'ready', action: 'enroll', offered: false },
+                },
+            },
+            bank: { state: 'ready', action: 'enroll', accounts: { USD: { state: 'ready', action: 'enroll' } } },
+        },
+    }
+})()
 
 /**
  * TASK-25345: Manteca parked the ARS bank rail for a missing email (`REQUIRES_SUPPORT` / `NO_EMAIL`),
@@ -1921,6 +2079,50 @@ const BRIDGE_CO_CAPABILITIES = {
         },
     ],
     nextActions: [],
+    restrictions: [],
+}
+
+/** Bridge asks a EUR account for a proof of address and also takes a selfie on its own page (TASK-25642). */
+const PROOF_OF_ADDRESS_UPLOAD = {
+    key: 'sumsub:proof_of_address',
+    kind: 'sumsub',
+    purpose: 'unlock-bridge',
+    levelKey: 'proof_of_address',
+} as const
+const PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES = {
+    rails: [
+        {
+            id: 'bridge.sepa_eu',
+            provider: 'bridge',
+            method: 'SEPA_EU',
+            channel: 'bank',
+            country: 'EU',
+            currency: 'EUR',
+            status: 'requires-info',
+            blockingActions: [PROOF_OF_ADDRESS_UPLOAD.key],
+            reason: { code: 'proof_of_address', userMessage: 'We need a proof of address to finish the check.' },
+            resolved: {
+                status: 'fixable',
+                blocking: {
+                    code: 'proof_of_address',
+                    userMessage: 'We need a proof of address to finish the check.',
+                    selfHealable: true,
+                    selfHealKind: 'document-resubmit',
+                },
+                nextAction: PROOF_OF_ADDRESS_UPLOAD,
+            },
+        },
+    ],
+    nextActions: [
+        PROOF_OF_ADDRESS_UPLOAD,
+        {
+            key: 'bridge-hosted',
+            kind: 'bridge-hosted',
+            purpose: BRIDGE_HOSTED_SELFIE_PURPOSE,
+            requirementKey: 'selfie_verification',
+            currency: 'EUR',
+        },
+    ],
     restrictions: [],
 }
 
@@ -2051,36 +2253,6 @@ const addressStepResponse = (step: 'required' | 'rejected' | 'in_review') => {
 }
 
 /**
- * A verified user whose payment partner asks for one more thing for EUR: the
- * rail's gate reads `fixable-rejection` while the backend still offers the
- * corridor. USD is the same review once the user has answered (the backend
- * says `endorsement-pending`), and COP still waits on the identity.
- */
-const PROVIDER_ASK_RESPONSE = {
-    'GET /users/me': {
-        capabilities: {
-            ...REVIEW_CAUSE_CAPABILITIES,
-            rails: REVIEW_CAUSE_CAPABILITIES.rails.slice(0, 2),
-        },
-        depositAccounts: { enabled: true },
-        residence: { declared: 'PT', verified: 'PT', pending: null, declaredSecond: null },
-    },
-    'GET /users/deposit-accounts': {
-        depositAccounts: [],
-        claimable: [CLAIMABLE_EUR, { ...CLAIMABLE_USD_PREVIEW, blockedBy: 'endorsement-pending' }],
-        unavailable: [
-            {
-                railId: 'bridge.bank_transfer_co',
-                method: 'BANK_TRANSFER_CO',
-                country: 'COL',
-                currency: 'COP',
-                reason: 'identity-required',
-            },
-        ],
-    },
-}
-
-/**
  * TASK-24909: Bridge reviews the customer. Every Bridge rail waits on the
  * provider, and the backend lists no corridor as offered or withheld. Those
  * rows read "Under review"; they used to read "We cannot open {currency}".
@@ -2104,30 +2276,6 @@ const BRIDGE_REVIEW_RESPONSE = {
     },
     'GET /users/deposit-accounts': { depositAccounts: [], claimable: [], unavailable: [] },
 }
-
-/**
- * TASK-24909: Bridge's terms, as the API asks for them. The terms page is a
- * same-origin file, so a capture can post the signature from inside it.
- */
-const BRIDGE_TERMS = { key: 'bridge-tos', kind: 'accept-tos', purpose: 'unlock-bridge' }
-const bridgeTermsResponse = (confirm: { accepted: boolean }) => ({
-    'GET /users/me': {
-        capabilities: {
-            rails: BRIDGE_BANK_RAILS.map((rail) => ({
-                ...rail,
-                status: 'requires-info',
-                blockingActions: [BRIDGE_TERMS.key],
-                resolved: { status: 'fixable', nextAction: BRIDGE_TERMS },
-            })),
-            nextActions: [BRIDGE_TERMS],
-            restrictions: [],
-        },
-        identityVerification: { status: 'verified' },
-        residence: { declared: 'US', verified: 'US', pending: null, declaredSecond: null },
-    },
-    'GET /users/bridge-tos-link': { tosLink: '/llms.txt' },
-    'POST /users/bridge-tos-confirm': confirm,
-})
 
 /** Every verified-user deposit-account fixture answers the gate the same way, rollout included. */
 const VA_READY_RESPONSE = {
@@ -2424,7 +2572,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
         '01 Landing on the web without keep-web: the store buttons.'
     ),
 
-    'setup-redesign-username-default': setupRedesign('username', '02 Username: a checked suggestion, button off.', {
+    'setup-redesign-username-default': setupRedesign('username', '02 Username: a checked suggestion, button on.', {
         rejects: FREE_SUGGESTIONS,
     }),
     'setup-redesign-username-rolling': setupRedesign('username', '02 Username: the die is rolling.', {
@@ -2788,6 +2936,16 @@ const CARD_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
         CARD_US_USER,
         { depositAccounts: [DEPOSIT_ACCOUNT_USD] }
     ),
+    // Release 171 journey: "Add money" on the step before lands on the deposit details, not on the choice
+    'card-add-money-bank-opened': cardAddMoney(
+        'Card $10 step reached from "Add money": the one held USD account details open at once.',
+        CARD_US_USER,
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            sessionStorage: { 'card_gate_open_bank_v1:demo-user': '1' },
+            capture: { expectSelector: '[data-testid="card-add-money-bank-details"]' },
+        }
+    ),
     'card-add-money-bank-two': cardAddMoney(
         'Card $10 step, bank: held EUR and USD accounts, a list of two before the details.',
         {
@@ -3040,10 +3198,449 @@ const SEND_LINK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
     ),
 }
 
+/**
+ * TASK-25467: the same drawer on QR pay. A Pix code fixing R$55 ($10 at 5.5) with $3.20 spendable: the
+ * gap aims at the USD plus 1% ($10.10), so the button reads "Add $6.90". Funding never pays: the
+ * price is read again and Pay waits for a tap.
+ */
+const QR_ADD_MONEY_USER = {
+    ...CARD_US_USER,
+    capabilities: { ...CARD_US_USER.capabilities, routes: [PIX_PAY_READY_ROUTE] },
+}
+const QR_ADD_MONEY_LOCK = {
+    'POST /manteca/qr-payment/init': {
+        code: 'FIXTURE_QR_LOCK',
+        type: 'PIX',
+        paymentRecipientName: 'PADARIA CENTRAL',
+        paymentAsset: 'BRL',
+        paymentAssetAmount: '55',
+        paymentAgainst: 'USDC',
+        paymentAgainstAmount: '10',
+        paymentPrice: '5.5',
+    },
+}
+const qrAddMoney = (
+    about: string,
+    depositAccounts: Record<string, unknown>,
+    extra: Partial<Fixture> = {}
+): Fixture => ({
+    ...cardAddMoney(about, QR_ADD_MONEY_USER, depositAccounts, {
+        ...extra,
+        responses: { ...QR_ADD_MONEY_LOCK, ...extra.responses },
+    }),
+    route: PIX_QR_ROUTE,
+})
+const qrView = (id: string, name: string, clickTestIds: string[], expectSelector: string) => ({
+    id,
+    name,
+    flow: 'QR pay',
+    route: PIX_QR_ROUTE,
+    clickTestIds,
+    expectSelector,
+})
+
+const QR_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'qr-pay-add-money': qrAddMoney(
+        'Pay a R$55 ($10) Pix code with $3.20 spendable: the error stays and the button reads "Add $6.90" (the $10 plus 1%); it opens the add-money drawer on this payment.',
+        {},
+        {
+            capture: { expectSelector: '[data-testid="qr-pay-add-money"]' },
+            views: [
+                qrView(
+                    'qr-pay-add-money-methods',
+                    'QR pay: the drawer lists the ready bank way and crypto',
+                    ['qr-pay-add-money'],
+                    '[data-testid="add-money-method-crypto"]'
+                ),
+            ],
+        }
+    ),
+    'qr-pay-add-money-bank-sent': qrAddMoney(
+        'Pay a R$55 Pix code with $3.20 spendable: after "I\'ve sent the transfer" from the held USD account, the error and Add $6.90 give way to the transfer on its way, Add money another way, and Pay waiting off.',
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                qrView(
+                    'qr-pay-add-money-bank-sent-view',
+                    'QR pay: the bank transfer on its way, back on the payment',
+                    ['qr-pay-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    '[data-testid="qr-pay-add-money-bank-sent"]'
+                ),
+            ],
+        }
+    ),
+    'qr-pay-add-money-funded': qrAddMoney(
+        'Pay a R$55 Pix code with $3.20 spendable: tap Add $6.90, Crypto, EVM; a $10 deposit lands, the drawer closes and Pay turns on, not paid (wait ~15 s).',
+        {},
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
+/**
+ * TASK-25467: the same drawer on Pay a request. An open-amount request from alice, $10 typed (it rides
+ * in ?amount=, so the drawer's way back keeps it) with $3.20 spendable: "Add $6.80".
+ */
+const REQUEST_PAY_CHARGE = 'fixture-request-add-money'
+const REQUEST_PAY_ADD_MONEY_ROUTE = `/pay-request?chargeId=${REQUEST_PAY_CHARGE}&amount=10`
+const requestPayAddMoney = (
+    ...[about, user, depositAccounts, extra = {}]: Parameters<typeof sendAddMoney>
+): Fixture => ({
+    ...sendAddMoney(about, user, depositAccounts, {
+        ...extra,
+        responses: {
+            [`GET /request-charges/${REQUEST_PAY_CHARGE}`]: {
+                uuid: REQUEST_PAY_CHARGE,
+                transactionType: 'REQUEST',
+                tokenAmount: null,
+                currencyAmount: null,
+                openAmount: true,
+                requestLink: {
+                    recipientAddress: '0x00000000000000000000000000000000000a11ce',
+                    recipientAccount: {
+                        userId: 'demo-alice',
+                        identifier: '0x00000000000000000000000000000000000a11ce',
+                        user: { username: 'alice' },
+                    },
+                },
+            },
+            ...extra.responses,
+        },
+    }),
+    route: REQUEST_PAY_ADD_MONEY_ROUTE,
+})
+const requestPayView = (id: string, name: string, clickTestIds: string[], expectTestId: string) => ({
+    ...sendView(id, name, clickTestIds, expectTestId, REQUEST_PAY_ADD_MONEY_ROUTE),
+    flow: 'Pay a request',
+})
+
+const REQUEST_PAY_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'request-pay-add-money': requestPayAddMoney(
+        'Pay $10 to a request from alice with $3.20 spendable: the error stays and the button reads "Add $6.80"; it opens the add-money drawer on this request.',
+        CARD_US_USER,
+        {},
+        {
+            capture: { expectSelector: '[data-testid="request-pay-add-money"]' },
+            views: [
+                requestPayView(
+                    'request-pay-add-money-methods',
+                    'Pay a request: the drawer lists the ready bank way and crypto',
+                    ['request-pay-add-money'],
+                    'add-money-method-crypto'
+                ),
+            ],
+        }
+    ),
+    'request-pay-add-money-bank-details': requestPayAddMoney(
+        'Pay $10 to a request with $3.20 spendable: a held USD account (ACH) next to crypto; tap it for its details in the drawer.',
+        CARD_US_USER,
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                requestPayView(
+                    'request-pay-add-money-bank-details-view',
+                    "Pay a request: the held account's details in the drawer",
+                    ['request-pay-add-money', 'card-add-money-rail-ach_us'],
+                    'card-add-money-bank-details'
+                ),
+            ],
+        }
+    ),
+    'request-pay-add-money-bank-sent': requestPayAddMoney(
+        'Pay $10 to a request with $3.20 spendable: after "I\'ve sent the transfer", the error and Add $6.80 give way to the $6.80 transfer on its way, Add money another way, and Pay waiting off.',
+        CARD_US_USER,
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                {
+                    id: 'request-pay-add-money-bank-sent-view',
+                    name: 'Pay a request: the bank transfer on its way, back on the request',
+                    flow: 'Pay a request',
+                    route: REQUEST_PAY_ADD_MONEY_ROUTE,
+                    clickTestIds: ['request-pay-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    expectSelector: '[data-testid="request-pay-add-money-bank-sent"]',
+                },
+            ],
+        }
+    ),
+    'request-pay-add-money-funded': requestPayAddMoney(
+        'Pay $10 to a request with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Pay turns on, unpaid (wait ~15 s).',
+        CARD_US_USER,
+        {},
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
+/**
+ * TASK-25467: the same drawer on Contribute to a pot. $10 into ana's $30 dollar pot with $3.20 spendable,
+ * so the button reads "Add $6.80"; it and the pot's Bank row open the drawer on the choice of methods.
+ */
+const POT_ADD_MONEY_ROUTE = '/pay-request?id=demo-request&amount=10'
+const POT_ADD_MONEY_RESPONSES = {
+    'GET /requests/demo-request': {
+        ...PAYER_POT_REQUEST,
+        tokenAmount: '30',
+        currency: 'USD',
+        requestedAmount: '30',
+        charges: [],
+        totalCollectedAmount: 0,
+    },
+    'GET /requests/demo-request/pay-amounts': {
+        requestCurrency: 'USD',
+        requestAmount: '30.00',
+        remainingAmount: '30.00',
+        rails: [{ kind: 'peanut_balance', payerAmount: { ...REQUEST_PAY_USD, amount: '30.00' } }],
+    },
+}
+const potAddMoney = (
+    about: string,
+    depositAccounts: Record<string, unknown>,
+    extra: Partial<Fixture> = {}
+): Fixture => ({
+    ...cardAddMoney(about, CARD_US_USER, depositAccounts, {
+        ...extra,
+        responses: { ...POT_ADD_MONEY_RESPONSES, ...extra.responses },
+    }),
+    route: POT_ADD_MONEY_ROUTE,
+})
+const potView = (id: string, name: string, clickTestIds: string[], expectSelector: string) => ({
+    id,
+    name,
+    flow: 'Contribute to a pot',
+    route: POT_ADD_MONEY_ROUTE,
+    clickTestIds,
+    expectSelector,
+})
+
+const POT_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'pot-add-money': potAddMoney(
+        'Contribute $10 to a pot with $3.20 spendable: the error stays and the button reads "Add $6.80"; it opens the add-money drawer on this pot.',
+        {},
+        {
+            capture: { expectSelector: '[data-testid="pot-add-money"]' },
+            views: [
+                potView(
+                    'pot-add-money-methods',
+                    'Pot: the drawer lists the ready bank way and crypto',
+                    ['pot-add-money'],
+                    `${OPEN_DRAWER} [data-testid="add-money-method-crypto"]`
+                ),
+                potView(
+                    'pot-add-money-bank-row',
+                    "Pot: the pot's Bank row opens the same drawer",
+                    ['pot-method-bank'],
+                    `${OPEN_DRAWER} [data-testid="add-money-method-crypto"]`
+                ),
+            ],
+        }
+    ),
+    'pot-add-money-bank-sent': potAddMoney(
+        'Contribute $10 to a pot with $3.20 spendable: after "I\'ve sent the transfer" from the held USD account, the drawer closes; the error and Add $6.80 give way to the $6.80 transfer on its way, Add money another way, and Send waiting off.',
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                potView(
+                    'pot-add-money-bank-sent-view',
+                    'Pot: the bank transfer on its way, back on the pot',
+                    ['pot-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    '[data-testid="pot-add-money-bank-sent"]'
+                ),
+            ],
+        }
+    ),
+    'pot-add-money-funded': potAddMoney(
+        'Contribute $10 to a pot with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Send turns on, unsent (wait ~15 s).',
+        {},
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
+/*
+ * Withdraw short by $6.80 (TASK-25467): the amount step after a bank method, and crypto withdraw.
+ * The step's flow memory (method and account, or the destination) rides the session draft that
+ * "Add $X" keeps for the way back from a bank page or /verify, read on a URL that carries
+ * `addMoneyReturn`: the same path a returning user takes.
+ */
+const WITHDRAW_ADD_MONEY_ROUTE = '/withdraw?step=amount&amount=10&addMoneyReturn=1'
+const WITHDRAW_CRYPTO_ADD_MONEY_ROUTE = '/withdraw/crypto?step=amount&amount=10&addMoneyReturn=1'
+const WITHDRAW_ADD_MONEY_DRAFT = {
+    'withdraw-add-money-return': JSON.stringify({
+        method: { type: 'bridge', countryPath: 'united-states', title: 'Bank' },
+        account: BANK_ACCOUNTS[1],
+    }),
+}
+const WITHDRAW_CRYPTO_ADD_MONEY_DRAFT = {
+    'withdraw-add-money-return': JSON.stringify({
+        destination: {
+            address: '0x1111111111111111111111111111111111111111',
+            token: {
+                chainId: '42161',
+                address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+                name: 'USD Coin',
+                symbol: 'USDC',
+                decimals: 6,
+                logoURI: '',
+            },
+            chain: { chainId: '42161', networkName: 'Arbitrum', chainIconURI: '', tokens: [] },
+        },
+        recipient: { name: '', address: '0x1111111111111111111111111111111111111111' },
+    }),
+}
+const withdrawAddMoney = (
+    about: string,
+    route: string,
+    draft: Record<string, string>,
+    extra: Partial<Fixture> = {},
+    depositAccounts: Record<string, unknown> = {}
+): Fixture => ({
+    ...cardAddMoney(about, CARD_US_USER, depositAccounts, extra),
+    route,
+    sessionStorage: draft,
+})
+const withdrawView = (id: string, name: string, route: string, clickTestIds: string[], expectTestId: string) => ({
+    id,
+    name,
+    flow: 'Withdraw',
+    route,
+    clickTestIds,
+    expectSelector: `${OPEN_DRAWER} [data-testid="${expectTestId}"]`,
+})
+
+const WITHDRAW_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'withdraw-add-money': withdrawAddMoney(
+        'Withdraw $10 to a US bank with $3.20 spendable: the error stays, "Add $6.80" is the primary and "Withdraw $3.20" the secondary; Add opens the drawer on this step.',
+        WITHDRAW_ADD_MONEY_ROUTE,
+        WITHDRAW_ADD_MONEY_DRAFT,
+        {
+            capture: { expectSelector: '[data-testid="withdraw-add-money"]' },
+            views: [
+                withdrawView(
+                    'withdraw-add-money-methods',
+                    'Withdraw: the drawer lists the ready bank way and crypto',
+                    WITHDRAW_ADD_MONEY_ROUTE,
+                    ['withdraw-add-money'],
+                    'add-money-method-crypto'
+                ),
+            ],
+        }
+    ),
+    'withdraw-add-money-bank-sent': withdrawAddMoney(
+        'Withdraw $10 to a US bank with $3.20 spendable: after "I\'ve sent the transfer" from the held USD account, the $6.80 transfer is on its way, Add money another way, and Continue waits off.',
+        WITHDRAW_ADD_MONEY_ROUTE,
+        WITHDRAW_ADD_MONEY_DRAFT,
+        {
+            views: [
+                {
+                    id: 'withdraw-add-money-bank-sent-view',
+                    name: 'Withdraw: the bank transfer on its way, back on the step',
+                    flow: 'Withdraw',
+                    route: WITHDRAW_ADD_MONEY_ROUTE,
+                    clickTestIds: ['withdraw-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    expectSelector: '[data-testid="withdraw-add-money-bank-sent"]',
+                },
+            ],
+        },
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] }
+    ),
+    'withdraw-add-money-funded': withdrawAddMoney(
+        'Withdraw $10 to a US bank with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Continue turns on, nothing sent (wait ~15 s).',
+        WITHDRAW_ADD_MONEY_ROUTE,
+        WITHDRAW_ADD_MONEY_DRAFT,
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+    'withdraw-crypto-add-money': withdrawAddMoney(
+        'Withdraw $10 in crypto to an Arbitrum address with $3.20 spendable: "Add $6.80" first, "Withdraw $3.20" second; Add opens the drawer on this step.',
+        WITHDRAW_CRYPTO_ADD_MONEY_ROUTE,
+        WITHDRAW_CRYPTO_ADD_MONEY_DRAFT,
+        {
+            capture: { expectSelector: '[data-testid="withdraw-add-money"]' },
+            views: [
+                withdrawView(
+                    'withdraw-crypto-add-money-methods',
+                    'Crypto withdraw: the drawer lists the ready bank way and crypto',
+                    WITHDRAW_CRYPTO_ADD_MONEY_ROUTE,
+                    ['withdraw-add-money'],
+                    'add-money-method-crypto'
+                ),
+            ],
+        }
+    ),
+    'withdraw-crypto-add-money-funded': withdrawAddMoney(
+        'Withdraw $10 in crypto with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Review turns on, nothing sent (wait ~15 s).',
+        WITHDRAW_CRYPTO_ADD_MONEY_ROUTE,
+        WITHDRAW_CRYPTO_ADD_MONEY_DRAFT,
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
+/**
+ * TASK-25467: the same drawer on a bank withdrawal's review. $10 to the saved US account with $3.20
+ * spendable: "Add $6.80" leads and "Withdraw $3.20" follows. The account rides by id (`?account=`), as on
+ * the way back from a bank page.
+ */
+const WITHDRAW_BANK_ADD_MONEY_ROUTE = '/withdraw/us/bank?step=review&amount=10&account=fixture-us-1'
+const WITHDRAW_BANK_USER = { ...CARD_US_USER, accounts: [BANK_ACCOUNTS[1]] }
+const withdrawBankAddMoney = (
+    about: string,
+    depositAccounts: Record<string, unknown>,
+    extra: Partial<Fixture> = {}
+) => ({
+    ...cardAddMoney(about, WITHDRAW_BANK_USER, depositAccounts, extra),
+    route: WITHDRAW_BANK_ADD_MONEY_ROUTE,
+})
+const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
+    'withdraw-bank-add-money': withdrawBankAddMoney(
+        'Withdraw $10 to a US bank with $3.20 spendable: the error stays, "Add $6.80" leads and "Withdraw $3.20" follows; Add opens the add-money drawer on this step.',
+        {},
+        {
+            // the buttons sit under the review's rows: scroll them in, so the shot shows both
+            capture: {
+                actions: [{ reveal: '[data-testid="withdraw-bank-add-money-spend-balance"]' }],
+                expectSelector: '[data-testid="withdraw-bank-add-money-spend-balance"]',
+            },
+            views: [
+                {
+                    id: 'withdraw-bank-add-money-methods',
+                    name: 'Bank withdraw: the drawer lists the ready bank way and crypto',
+                    flow: 'Withdraw',
+                    route: WITHDRAW_BANK_ADD_MONEY_ROUTE,
+                    clickTestIds: ['withdraw-bank-add-money'],
+                    expectSelector: `${OPEN_DRAWER} [data-testid="add-money-method-crypto"]`,
+                },
+            ],
+        }
+    ),
+    'withdraw-bank-add-money-bank-sent': withdrawBankAddMoney(
+        'Withdraw $10 to a US bank with $3.20 spendable: after "I\'ve sent the transfer" from the held USD account, the note replaces the error and Add $6.80; Withdraw waits off.',
+        { depositAccounts: [DEPOSIT_ACCOUNT_USD] },
+        {
+            views: [
+                {
+                    id: 'withdraw-bank-add-money-bank-sent-view',
+                    name: 'Bank withdraw: the bank transfer on its way, back on the review',
+                    flow: 'Withdraw',
+                    route: WITHDRAW_BANK_ADD_MONEY_ROUTE,
+                    clickTestIds: ['withdraw-bank-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
+                    expectSelector: '[data-testid="withdraw-bank-add-money-bank-sent"]',
+                },
+            ],
+        }
+    ),
+    'withdraw-bank-add-money-funded': withdrawBankAddMoney(
+        'Withdraw $10 to a US bank with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Withdraw turns on, not withdrawn (wait ~15 s).',
+        {},
+        { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
+    ),
+}
+
 export const FIXTURES: Record<string, Fixture> = {
-    ...SETUP_REDESIGN_FIXTURES,
+    ...WITHDRAW_ADD_MONEY_FIXTURES,
+    ...QR_ADD_MONEY_FIXTURES,
     ...SEND_ADD_MONEY_FIXTURES,
     ...SEND_LINK_ADD_MONEY_FIXTURES,
+    ...REQUEST_PAY_ADD_MONEY_FIXTURES,
+    ...POT_ADD_MONEY_FIXTURES,
+    ...WITHDRAW_BANK_ADD_MONEY_FIXTURES,
+    ...SETUP_REDESIGN_FIXTURES,
     'setup-signup-reserved': {
         capture: {
             actions: [
@@ -3166,6 +3763,53 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    // TASK-25642: Bridge takes a selfie on its own page in place of the proof of address it asks for.
+    'home-proof-of-address-or-selfie': {
+        route: '/home',
+        balance: '120',
+        about: 'Home after onboarding: Bridge takes a selfie on its page or a proof of address for EUR; the card has one Continue, which opens Take a selfie and Upload proof of address.',
+        responses: {
+            'GET /users/me': {
+                capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES,
+                user: {
+                    activationMilestone: 'activated',
+                    isActivated: true,
+                    activatedAt: '2026-11-01T00:00:00Z',
+                    firstPaymentAt: '2026-11-01T00:00:00Z',
+                    activationCelebratedAt: '2026-11-01T00:00:00Z',
+                },
+            },
+        },
+    },
+    // TASK-25673: the card's Continue verification starts the Manteca step; it went to Bridge's resubmit (404).
+    'home-manteca-bank-step-expired': {
+        route: '/home',
+        geoCountry: 'AR',
+        about: 'Home after onboarding when the Argentine bank step expired: Continue verification restarts the short Manteca verification.',
+        responses: {
+            'GET /users/me': {
+                residence: ARS_TOP_UP_RESIDENT.residence,
+                capabilities: MANTECA_AR_STEP_EXPIRED_NO_ACCOUNT,
+                user: {
+                    activationMilestone: 'activated',
+                    isActivated: true,
+                    activatedAt: '2026-11-01T00:00:00Z',
+                    firstPaymentAt: '2026-11-01T00:00:00Z',
+                    activationCelebratedAt: '2026-11-01T00:00:00Z',
+                },
+            },
+        },
+    },
+    'add-money-bank-proof-of-address-or-selfie': {
+        route: '/add-money/germany/bank?step=verify',
+        about: 'Add money by EUR bank transfer when Bridge takes a selfie or a proof of address: one Continue, which opens Take a selfie and Upload proof of address.',
+        responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
+    },
+    'hosted-selfie-prep': {
+        route: ADDITIONAL_VERIFICATION_ROUTE,
+        about: 'The hosted check screen opened from "Take a selfie": the selfie on the partner page, in place of the proof of address.',
+        responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
+    },
     profile: { route: '/settings', about: 'Profile menu, verified user, card row present.' },
     'profile-edit': {
         views: [
@@ -3178,21 +3822,17 @@ export const FIXTURES: Record<string, Fixture> = {
                 expectSelector: '[data-testid="camera-permission-title"]',
             },
         ],
-        route: '/settings/details',
-        about: 'Account details with email settings.',
+        route: VERIFICATION_HREF,
+        about: 'Verification with the email settings: the demo user, everything set up.',
         responses: { 'GET /users/me': { profileNameLocked: true }, 'POST /users/email-change': { success: true } },
     },
     'profile-edit-unverified': {
-        route: '/settings/details',
-        about: 'Account details before identity verification.',
+        route: VERIFICATION_HREF,
+        about: 'Verification before the ID check: the ID check card, and the personal details.',
         responses: {
             'GET /users/me': { identityVerification: { status: 'not_started' }, profileNameLocked: false },
             'POST /users/email-change': { success: true },
         },
-    },
-    'identity-verification': {
-        route: '/profile/accounts',
-        about: 'Accounts page for a user whose ID check passed.',
     },
     'settings-language': { route: '/settings/language', about: 'Language picker, English selected.' },
     'settings-notifications': {
@@ -3309,14 +3949,18 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/verified',
         geoCountry: 'AR',
         isLoadingState: true,
-        about: 'Verified page right after approval: the ARS and bank rows load in place, crypto works.',
-        responses: { 'GET /users/me': verifiedUser('AR', { ARS: { state: 'pending' } }, { state: 'pending' }) },
+        about: 'Verified page right after approval, before the providers answer: the rows have no word yet, crypto works.',
+        responses: {
+            ...NO_HELD_ACCOUNTS,
+            'GET /users/me': verifiedUser('AR', { ARS: { state: 'pending' } }, { state: 'pending' }),
+        },
     },
     'verified-not-ready': {
         route: '/verified',
         geoCountry: 'AR',
-        about: "Verified page: ARS under review by Manteca, the bank row needs Bridge's terms, crypto works now.",
+        about: 'Verified page: ARS waits on its provider, the bank row reads Action needed and opens the terms (no second terms row), crypto works.',
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'AR',
                 { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
@@ -3327,8 +3971,9 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-after-terms': {
         route: '/verified',
         geoCountry: 'AR',
-        about: 'Verified page after the terms: both bank rows under review, crypto works now.',
+        about: 'Verified page after the terms: ARS and the bank row wait on their provider, crypto works.',
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'AR',
                 { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
@@ -3336,11 +3981,29 @@ export const FIXTURES: Record<string, Fixture> = {
             ),
         },
     },
+    'verified-wait-drawer': {
+        route: '/verified',
+        geoCountry: 'AR',
+        about: 'Verified page: a tap on ARS, which reads Getting ready, opens its account drawer ("Our provider is setting this up").',
+        responses: {
+            ...NO_HELD_ACCOUNTS,
+            'GET /users/me': verifiedUser(
+                'AR',
+                { ARS: { state: 'setting_up', action: VERIFIED_WAIT.key } },
+                { state: 'setting_up', action: VERIFIED_WAIT.key }
+            ),
+        },
+        capture: {
+            actions: [{ clickSelector: '[data-testid="verified-method-ars"]' }],
+            expectSelector: '[data-testid="verification-account-drawer"]',
+        },
+    },
     'verified-not-opened': {
         route: '/verified',
         geoCountry: 'AR',
-        about: 'Verified page when the API opened no account on approval (`ready`, `activate`): the rows open at once.',
+        about: 'Verified page when the API opened no account on approval (`ready`, `activate`): the rows show no pill and set up at once.',
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'AR',
                 { ARS: { state: 'ready', action: 'activate' } },
@@ -3360,7 +4023,7 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/verified?variant=bank-ready',
         geoCountry: 'AR',
         balance: '0',
-        about: 'Your bank is ready: the accounts that just opened by name, every row opens, the name chip has its check.',
+        about: 'Re-shown once an account opens: "Accounts available" and the accounts by name, every row opens, the name chip has its check.',
         responses: {
             'GET /users/me': {
                 ...verifiedUser('AR', { ARS: { state: 'on' } }, { state: 'on' }),
@@ -3371,8 +4034,9 @@ export const FIXTURES: Record<string, Fixture> = {
     'verified-brazil': {
         route: '/verified',
         geoCountry: 'BR',
-        about: "Verified page in Brazil: Pix leads on Avenia's route, the bank row under review by Bridge.",
+        about: "Verified page in Brazil: Pix leads on Avenia's route, the bank row reads Getting ready.",
         responses: {
+            ...NO_HELD_ACCOUNTS,
             'GET /users/me': verifiedUser(
                 'BR',
                 { BRL: { state: 'on' } },
@@ -3383,6 +4047,40 @@ export const FIXTURES: Record<string, Fixture> = {
                 }
             ),
         },
+    },
+    // Release 171: the Pix route asks for its first use, but BRL holds the address step; the tap opens that step
+    'verified-brazil-address-required': {
+        route: '/verified',
+        geoCountry: 'BR',
+        about: 'Verified page in Brazil with the ID approved and no approved residence: BRL reads Verify address and its step opens the address check, never the identity check.',
+        responses: {
+            ...NO_HELD_ACCOUNTS,
+            'GET /users/me': verifiedUser(
+                'BR',
+                {
+                    BRL: {
+                        state: 'action_required',
+                        reason: 'residence_unresolved',
+                        action: 'sumsub:address_of_residence',
+                    },
+                },
+                { state: 'setting_up', action: VERIFIED_WAIT.key },
+                {
+                    nextActions: [
+                        VERIFIED_WAIT,
+                        VERIFIED_TOS,
+                        {
+                            key: 'sumsub:address_of_residence',
+                            kind: 'sumsub',
+                            purpose: 'residence_address_required',
+                            levelKey: 'address_of_residence',
+                        },
+                    ],
+                    routes: aveniaRoutes('first-use'),
+                }
+            ),
+        },
+        capture: { actions: [{ clickSelector: '[data-testid="verified-method-pix"]' }] },
     },
     'add-money-crypto': { route: '/add-money/crypto', about: 'Crypto deposit: the network picker.' },
     // TASK-21375: Argentina's bank transfer and Mercado Pago open the same
@@ -3762,6 +4460,79 @@ export const FIXTURES: Record<string, Fixture> = {
             [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: aveniaWithdrawal('PENDING'),
         },
     },
+    // TASK-25651: one key of each kind, in the owner's drawer and on the receipt page a stranger opens
+    ...Object.fromEntries(
+        (Object.keys(PIX_RECEIPT_KEYS) as Array<keyof typeof PIX_RECEIPT_KEYS>).flatMap((key) => [
+            [
+                `pix-receipt-send-${key}-key`,
+                {
+                    route: `/history?tx=${AVENIA_SEND_ID}`,
+                    about: `The owner's receipt of a Pix send to a ${key} key: R$ headline, From, To, the key (a CPF masked), Bank, Pix transaction ID, one date.`,
+                    responses: {
+                        'GET /users/history': { entries: [pixReceiptSend(key, 'owner')], hasMore: false },
+                        [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend(key, 'owner'),
+                    },
+                    completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
+                },
+            ],
+            [
+                `pix-receipt-public-${key}-key`,
+                {
+                    route: pixReceiptPage(AVENIA_SEND_ID),
+                    about: `The shared receipt page of a Pix send to a ${key} key, opened signed out: the viewer-safe key and the same rows.`,
+                    fails: ['GET /users/me'],
+                    responses: { [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend(key, 'public') },
+                    completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
+                },
+            ],
+        ])
+    ),
+    'pix-receipt-page-signed-in': {
+        route: pixReceiptPage(AVENIA_SEND_ID),
+        about: 'The receipt page of a Pix send, opened by its signed-in owner: the shared copy under the app header.',
+        responses: { [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend('phone', 'public') },
+        completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
+    },
+    'pix-receipt-send-pending': {
+        route: `/history?tx=${AVENIA_SEND_ID}`,
+        about: 'The receipt of a Pix send on its way: R$ headline, Created as its one date, no Pix transaction ID yet.',
+        responses: {
+            'GET /users/history': { entries: [pixReceiptSend('phone', 'owner', 'PENDING')], hasMore: false },
+            [`GET /history/${AVENIA_SEND_ID}`]: pixReceiptSend('phone', 'owner', 'PENDING'),
+        },
+        completeResponses: [`GET /history/${AVENIA_SEND_ID}`],
+    },
+    'pix-receipt-own-withdrawal-name-hidden': {
+        route: `/history?tx=${AVENIA_WITHDRAWAL_ID}`,
+        about: "The receipt of a Pix withdrawal to the user's own key with Show full name off: From and To read the username.",
+        responses: {
+            'GET /users/history': { entries: [pixReceiptOwnWithdrawal('owner')], hasMore: false },
+            [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('owner'),
+        },
+        completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],
+    },
+    'pix-receipt-public-own-withdrawal': {
+        route: pixReceiptPage(AVENIA_WITHDRAWAL_ID),
+        about: "The shared receipt page of a withdrawal to the user's own key: no legal name, From and To read the username.",
+        fails: ['GET /users/me'],
+        responses: { [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('public') },
+        completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],
+    },
+    'pix-receipt-public-qr-pay': {
+        route: `/receipt/${AVENIA_QR_PAYMENT_ID}?kind=QR_PAY`,
+        about: 'The shared receipt page of an Avenia QR payment, opened signed out: R$ headline, To the merchant, its bank.',
+        fails: ['GET /users/me'],
+        responses: {
+            [`GET /history/${AVENIA_QR_PAYMENT_ID}`]: {
+                ...aveniaQrEntry('COMPLETED'),
+                createdAt: '2026-11-15T12:00:00.000Z',
+                completedAt: '2026-11-15T12:01:00.000Z',
+                senderAccount: pixReceiptSender('public'),
+                extraData: { ...aveniaQrEntry('COMPLETED').extraData, publicReceipt: true },
+            },
+        },
+        completeResponses: [`GET /history/${AVENIA_QR_PAYMENT_ID}`],
+    },
     'pix-activity-payouts': {
         route: '/history',
         about: 'Activity rows of Pix transactions, as the list sends them (the key paid, the merchant, no deposit sender): a send to another person, two QR payments, a withdrawal to the own key and a deposit, each with the Pix logo.',
@@ -3821,25 +4592,43 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: aveniaNonResidentResponses('enabled', { 'POST /pix/withdraw/preview': AVENIA_SEND_PREVIEW }),
     },
     'pix-withdraw-review': {
-        route: `${AVENIA_WITHDRAW_ROUTE}?step=review`,
-        sessionStorage: pixWithdrawForm({ destination: AVENIA_OWN_KEY, amountBrl: '503' }),
+        route: PIX_WITHDRAW_REVIEW_ROUTE,
+        sessionStorage: PIX_WITHDRAW_REVIEW_FORM,
         about: "Avenia Pix withdrawal: the one form, the key's holder and bank, the reais over the USD, the rate with Avenia's variable fees inside and its flat fee as the Provider fee row.",
-        responses: aveniaResponses('enabled', {
-            'POST /pix/withdraw/preview': {
-                amountBrl: '503.00',
-                pixKey: AVENIA_OWN_KEY,
-                ownAccount: true,
-                holderName: 'Ana Souza',
-                bankName: 'Banco Inter',
-                withdrawUsd: '92.504310',
-                rate: '5.445692',
-                fixedFeeBrl: '0.75',
-                // the variable fees in the rate, the flat fee as the row: 92.504310 × 5.445692 − 0.75 = 503.00
-                exchangeRate: '5.445692',
-                providerFeeBrl: '0.75',
-                arrivalEstimateSeconds: 60,
-                provider: 'Avenia',
+        responses: aveniaResponses('enabled', { 'POST /pix/withdraw/preview': AVENIA_WITHDRAW_PREVIEW }),
+    },
+    // TASK-25467: the same R$503 ($92.50) with $40.50 spendable: "Add $52.93" (the debit plus 1%, less the
+    // balance) leads and "Withdraw $40.50" follows; Add opens the add-money drawer on this step
+    'pix-withdraw-add-money': {
+        route: PIX_WITHDRAW_REVIEW_ROUTE,
+        sessionStorage: PIX_WITHDRAW_REVIEW_FORM,
+        balance: '40.50',
+        about: 'Pix withdrawal of R$503 ($92.50) with $40.50 spendable: the error stays, "Add $52.93" leads and "Withdraw $40.50" follows.',
+        capture: { expectSelector: '[data-testid="withdraw-pix-add-money"]' },
+        views: [
+            {
+                id: 'pix-withdraw-add-money-methods',
+                name: 'Pix withdraw: the drawer lists Pix and crypto',
+                flow: 'Withdraw',
+                route: PIX_WITHDRAW_REVIEW_ROUTE,
+                clickTestIds: ['withdraw-pix-add-money'],
+                expectSelector: '[role="dialog"][data-state="open"] [data-testid="add-money-method-crypto"]',
             },
+        ],
+        responses: aveniaResponses('enabled', {
+            'POST /pix/withdraw/preview': AVENIA_WITHDRAW_PREVIEW,
+            [RHINO_STATUS]: { status: 'not_started' },
+        }),
+    },
+    'pix-withdraw-add-money-funded': {
+        route: PIX_WITHDRAW_REVIEW_ROUTE,
+        sessionStorage: PIX_WITHDRAW_REVIEW_FORM,
+        balance: '40.50',
+        balanceAfterDeposit: '100.50',
+        about: 'Pix withdrawal of R$503 with $40.50 spendable: tap Add $52.93, Crypto, EVM; a $60 deposit lands, the drawer closes and Confirm turns on, nothing withdrawn (wait ~15 s).',
+        responses: aveniaResponses('enabled', {
+            'POST /pix/withdraw/preview': AVENIA_WITHDRAW_PREVIEW,
+            [RHINO_STATUS]: { status: 'completed', amount: 60 },
         }),
     },
     // ---- the Avenia states the Screen Library must show (every changed copy line) ----
@@ -4039,74 +4828,6 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/add-money/pix',
         about: 'A user Avenia rejected (M5): the activation answers refused at once, and Pix shows its refusal with Contact support, no wait and no fall-back.',
         responses: aveniaResponses('first-use', { [ACTIVATE_PIX]: { state: 'refused', reason: 'provider_rejected' } }),
-    },
-    'limits-avenia': {
-        route: '/limits/manteca',
-        about: "A user whose Pix routes name Avenia (M5): Avenia's monthly room for BRL, Pix in and Pix out, in place of Manteca's old BRL limit.",
-        responses: aveniaResponses('enabled', {
-            // inside the QR gate too: every Pix route, the pay route included, names Avenia
-            'GET /users/me': {
-                ...aveniaResponses('enabled')['GET /users/me'],
-                capabilities: {
-                    ...aveniaResponses('enabled')['GET /users/me'].capabilities,
-                    routes: [...aveniaRoutes('enabled'), aveniaPayRoute({ state: 'ready' })],
-                },
-            },
-            'GET /users/limits': {
-                manteca: [
-                    {
-                        exchangeCountry: 'BRA',
-                        type: 'EXCHANGE',
-                        asset: 'BRL',
-                        yearlyLimit: '12000',
-                        availableYearlyLimit: '12000',
-                        monthlyLimit: '1000',
-                        availableMonthlyLimit: '1000',
-                    },
-                ],
-                bridge: null,
-                avenia: AVENIA_LIMITS,
-                unavailable: [],
-            },
-        }),
-    },
-    'limits-avenia-qr-on-manteca': {
-        route: '/limits/manteca',
-        about: "Inside Avenia's Pix gate, outside its QR gate (review 2, finding 5): Avenia's room names add money and withdraw only, and QR payments keep Manteca's BRL limit.",
-        responses: aveniaResponses('enabled', {
-            'GET /users/me': {
-                ...aveniaResponses('enabled')['GET /users/me'],
-                capabilities: {
-                    ...aveniaResponses('enabled')['GET /users/me'].capabilities,
-                    routes: [
-                        ...aveniaRoutes('enabled'),
-                        {
-                            operation: 'pay',
-                            method: 'PIX_BR',
-                            provider: 'manteca',
-                            state: 'ready',
-                            candidates: [{ provider: 'manteca', state: 'ready' }],
-                        },
-                    ],
-                },
-            },
-            'GET /users/limits': {
-                manteca: [
-                    {
-                        exchangeCountry: 'BRA',
-                        type: 'EXCHANGE',
-                        asset: 'BRL',
-                        yearlyLimit: '12000',
-                        availableYearlyLimit: '12000',
-                        monthlyLimit: '1000',
-                        availableMonthlyLimit: '1000',
-                    },
-                ],
-                bridge: null,
-                avenia: AVENIA_LIMITS,
-                unavailable: [],
-            },
-        }),
     },
     'pix-setup-open-failed': {
         route: '/add-money/pix',
@@ -4408,6 +5129,38 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Withdraw amount step with its inline error — the amount is below the minimum.',
         waitFor: 'p[role="alert"]',
         responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...NAMED_BANK_ACCOUNTS, AR_SAVED_ACCOUNT] } },
+    },
+    // TASK-25467: $10 to the saved Argentine account with $3.20 spendable: "Add $6.80" leads and
+    // "Withdraw $3.20" follows on the amount step; Add opens the add-money drawer here
+    'withdraw-ars-add-money': {
+        route: '/withdraw/manteca?method=bank-transfer&country=argentina&account=fixture-ar-1&amount=10',
+        about: 'Withdraw $10 to an Argentine bank with $3.20 spendable: the error stays, "Add $6.80" leads and "Withdraw $3.20" follows.',
+        balance: '3.20',
+        capture: { expectSelector: '[data-testid="withdraw-manteca-add-money"]' },
+        views: [
+            {
+                id: 'withdraw-ars-add-money-methods',
+                name: 'Argentina withdraw: the drawer lists the ready ways and crypto',
+                flow: 'Withdraw',
+                route: '/withdraw/manteca?method=bank-transfer&country=argentina&account=fixture-ar-1&amount=10',
+                clickTestIds: ['withdraw-manteca-add-money'],
+                expectSelector: '[role="dialog"][data-state="open"] [data-testid="add-money-method-crypto"]',
+            },
+        ],
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, ...NAMED_BANK_ACCOUNTS, AR_SAVED_ACCOUNT] },
+            [`GET /rhino/status/${DEMO_ADDRESS}`]: { status: 'not_started' },
+        },
+    },
+    'withdraw-ars-add-money-funded': {
+        route: '/withdraw/manteca?method=bank-transfer&country=argentina&account=fixture-ar-1&amount=10',
+        about: 'Withdraw $10 to an Argentine bank with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Continue turns on, nothing locked (wait ~15 s).',
+        balance: '3.20',
+        balanceAfterDeposit: '13.20',
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, ...NAMED_BANK_ACCOUNTS, AR_SAVED_ACCOUNT] },
+            [`GET /rhino/status/${DEMO_ADDRESS}`]: { status: 'completed', amount: 10 },
+        },
     },
     // ---- merchant Pix QR on Avenia, through the neutral pay routes (TASK-24947 M4) ----
     'qr-pay-avenia-form': {
@@ -4800,7 +5553,6 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
-    limits: { route: '/limits', about: 'Payment limits: the unlocked regions and the crypto note.' },
     // Masked state only ('****' — same span as the digits). Revealing needs a
     // passkey step-up, which no fixture can answer.
     'card-address-required': {
@@ -5427,28 +6179,6 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
-    // /limits is a region list; the numbers live one screen deeper, on the
-    // per-provider page. Aim at that page or the big values never reach the shot.
-    'huge-limits': {
-        route: '/limits/manteca',
-        about: 'Eleven-digit ARS monthly caps: checks the number abbreviation and the progress bar.',
-        responses: {
-            'GET /users/limits': {
-                manteca: [
-                    {
-                        exchangeCountry: 'ARG',
-                        type: 'EXCHANGE',
-                        asset: 'ARS',
-                        yearlyLimit: '999999999999',
-                        availableYearlyLimit: '987654321098',
-                        monthlyLimit: '99999999999',
-                        availableMonthlyLimit: '98765432109',
-                    },
-                ],
-                unavailable: [],
-            },
-        },
-    },
     'huge-rewards-cash': {
         route: '/rewards',
         about: 'Points and cashback both at implausible totals.',
@@ -5495,6 +6225,14 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             'GET /users/history': { entries: [PENDING_EUR_DEPOSIT_ENTRY], hasMore: false },
             'GET /history/fixture-pending-eur-deposit': PENDING_EUR_DEPOSIT_ENTRY,
+        },
+    },
+    'history-bank-deposit-not-received': {
+        route: '/history?tx=fixture-not-received-eur-deposit',
+        about: 'A EUR top-up the provider has not received: the receipt reads "Not received yet", bank details open.',
+        responses: {
+            'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
         },
     },
     'history-expired-ars-deposit': {
@@ -5662,48 +6400,6 @@ export const FIXTURES: Record<string, Fixture> = {
     // `identityVerification.status`. Override the rails or the screen shows a
     // fully unlocked user whatever the status says.
     // ---------------------------------------------------------------------
-    unverified: {
-        route: '/profile/accounts',
-        about: 'ID check never started: no region unlocked, all four locked.',
-        responses: {
-            'GET /users/me': {
-                identityVerification: { status: 'not_started' },
-                capabilities: { rails: [], nextActions: [], restrictions: [] },
-            },
-        },
-    },
-    'identity-awaiting-upload': {
-        route: '/profile/accounts',
-        about: 'ID upload still required: no in-review notice or support escalation.',
-        responses: {
-            'GET /users/me': {
-                // The demo baseline is verified; clear its prior decision and
-                // submission so this state really represents an unsubmitted upload.
-                identityVerification: {
-                    status: 'action_required',
-                    reviewPending: false,
-                    submittedAt: null,
-                    reviewedAt: null,
-                },
-                capabilities: { rails: [], nextActions: [], restrictions: [] },
-            },
-        },
-    },
-    'identity-review-overdue': {
-        route: '/profile/accounts',
-        about: 'ID submitted for review over seven days ago: overdue notice with support text link.',
-        responses: {
-            'GET /users/me': {
-                identityVerification: {
-                    status: 'processing',
-                    reviewPending: true,
-                    submittedAt: '2026-08-20T12:00:00.000Z',
-                    reviewedAt: null,
-                },
-                capabilities: { rails: [], nextActions: [], restrictions: [] },
-            },
-        },
-    },
     'identity-document-missing': {
         route: '/add-money/argentina/manteca',
         about: 'Approved with no identity document on file: the ARS top-up asks for an ID and a selfie and restarts the identity check, while the pool rail still pays.',
@@ -5794,40 +6490,9 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
-    'kyc-action-required': {
-        route: '/profile/accounts',
-        about: 'Bridge asks for more verification: the task card and its Complete verification button.',
-        responses: {
-            'GET /users/me': {
-                capabilities: {
-                    rails: [
-                        {
-                            id: 'bridge.ach_us',
-                            provider: 'bridge',
-                            method: 'ACH_US',
-                            channel: 'bank',
-                            country: 'US',
-                            currency: 'USD',
-                            status: 'requires-info',
-                            blockingActions: ['bridge-hosted:proof-of-address'],
-                        },
-                    ],
-                    nextActions: [
-                        {
-                            key: 'bridge-hosted:proof-of-address',
-                            kind: 'bridge-hosted',
-                            purpose: 'unlock-bridge-ach',
-                            requirementKey: 'proof_of_address',
-                        },
-                    ],
-                    restrictions: [],
-                },
-            },
-        },
-    },
 
     'bank-proof-of-address-supplement': {
-        route: '/profile/accounts',
+        route: VERIFICATION_HREF,
         about: 'Identity approved with bank accounts ticked: Bridge waits for a proof of address, collected on its supplement action after the identity.',
         responses: {
             'GET /users/me': {
@@ -6022,8 +6687,8 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: { ...VA_READY_RESPONSE, 'GET /users/deposit-accounts': { depositAccounts: [DEPOSIT_ACCOUNT_EUR] } },
     },
     'profile-details': {
-        route: '/settings/details',
-        about: 'Profile details for a verified Portuguese resident: the name and answers read live from Sumsub, the address and tax number kept only there.',
+        route: VERIFICATION_HREF,
+        about: 'Verification for a verified Portuguese resident: the personal details read live from Sumsub, the address and tax number kept only there.',
         responses: {
             'GET /users/me': PROFILE_ACCOUNTS_MIX['GET /users/me'],
             'GET /users/kyc/details': {
@@ -6055,104 +6720,11 @@ export const FIXTURES: Record<string, Fixture> = {
         },
     },
     'profile-accounts': {
-        route: '/profile/accounts',
-        about: 'Accounts page, a Portuguese resident: EUR held; in the fold USD opens, GBP is not offered where they live, MXN could not be checked (no verdict), COP needs verification.',
+        route: VERIFICATION_ACCOUNTS_HREF,
+        about: 'The Accounts drawer on Verification, a Portuguese resident: EUR held; USD to open, GBP not offered where they live, MXN unchecked, COP needs verification.',
         responses: PROFILE_ACCOUNTS_MIX,
     },
-    'profile-accounts-no-residence': {
-        route: '/profile/accounts',
-        about: 'The same mix with no residence set: GBP asks for a residence instead.',
-        responses: {
-            ...PROFILE_ACCOUNTS_MIX,
-            'GET /users/me': {
-                ...PROFILE_ACCOUNTS_MIX['GET /users/me'],
-                residence: { declared: null, verified: null, pending: null, declaredSecond: null },
-            },
-        },
-    },
-    'profile-accounts-two-held': {
-        route: '/profile/accounts',
-        about: 'Accounts page: euro and peso accounts held under a raised limit of three, the fold closing the card.',
-        responses: {
-            ...VA_READY_RESPONSE,
-            'GET /users/deposit-accounts': {
-                depositAccounts: [DEPOSIT_ACCOUNT_EUR, DEPOSIT_ACCOUNT_MXN],
-                accountLimit: 3,
-            },
-        },
-    },
-    'profile-accounts-at-limit': {
-        route: '/profile/accounts',
-        about: 'Accounts page at the limit: two of two held; the fold stays, and every row in it says the limit is reached.',
-        responses: {
-            'GET /users/me': PROFILE_ACCOUNTS_MIX['GET /users/me'],
-            'GET /users/deposit-accounts': {
-                depositAccounts: [DEPOSIT_ACCOUNT_EUR, DEPOSIT_ACCOUNT_MXN],
-                claimable: [{ ...CLAIMABLE_USD_PREVIEW, blockedBy: 'account-limit' }],
-                accountLimit: 2,
-            },
-        },
-    },
-    'profile-accounts-none-held': {
-        route: '/profile/accounts',
-        about: 'Accounts page with no account held: every account to open listed, nothing folded.',
-        responses: { ...VA_READY_RESPONSE, 'GET /users/deposit-accounts': { depositAccounts: [] } },
-    },
-    'profile-accounts-review-causes': {
-        route: '/profile/accounts',
-        about: 'A verified user whose own review holds EUR (action), USD (under review) and MXN (support); GBP is not open yet. No residence on file, and nothing asks for one.',
-        responses: REVIEW_CAUSE_RESPONSE,
-    },
-    'profile-accounts-provider-reviewing': {
-        route: '/profile/accounts',
-        about: 'Bridge reviews the customer: every Bridge account reads "Under review", and a tap opens the wait drawer (TASK-24909).',
-        responses: BRIDGE_REVIEW_RESPONSE,
-    },
     // Tap "Review terms", Continue, then post `{ signedAgreementId }` from the frame.
-    'profile-accounts-terms-unconfirmed': {
-        route: '/profile/accounts',
-        about: 'Bridge has the signature, the account still asks for terms: the step says "Terms sent" and offers no new page (TASK-24909).',
-        responses: bridgeTermsResponse({ accepted: true }),
-    },
-    'profile-accounts-terms-confirm-failed': {
-        route: '/profile/accounts',
-        about: 'The terms confirm request fails: the step says so and offers a retry (TASK-24909).',
-        responses: bridgeTermsResponse({ accepted: false }),
-        fails: ['POST /users/bridge-tos-confirm'],
-    },
-    'profile-accounts-provider-asks': {
-        route: '/profile/accounts',
-        about: 'A verified user whose payment partner asks for one more thing for EUR ("Action needed"), has answered for USD ("Under review"), and still has COP waiting on the ID ("Verify").',
-        responses: PROVIDER_ASK_RESPONSE,
-    },
-    'profile-accounts-residence-restricted': {
-        route: '/profile/accounts',
-        about: 'A resident of a country barred from banking: every account says so, with no support and no "or not yet".',
-        responses: {
-            'GET /users/me': {
-                capabilities: VA_READY_CAPABILITIES,
-                depositAccounts: { enabled: true },
-                residence: { declared: 'CN', verified: 'CN', pending: null, declaredSecond: null },
-                residenceRestrictions: { banking: true, card: true },
-            },
-            'GET /users/deposit-accounts': {
-                depositAccounts: [],
-                claimable: [],
-                unavailable: [
-                    withheldCorridor('ACH_US', 'US', 'USD', 'not-offered', 'residence-restricted'),
-                    withheldCorridor('SEPA_EU', 'EU', 'EUR', 'not-offered', 'residence-restricted'),
-                    withheldCorridor('FASTER_PAYMENTS_GB', 'GB', 'GBP', 'not-offered', 'residence-restricted'),
-                    withheldCorridor('SPEI_MX', 'MX', 'MXN', 'not-offered', 'residence-restricted'),
-                    withheldCorridor('BANK_TRANSFER_CO', 'CO', 'COP', 'not-offered', 'residence-restricted'),
-                ],
-            },
-        },
-    },
-    'profile-accounts-address-required': {
-        route: '/profile/accounts',
-        about: 'A verified user with no approved residence: USD, EUR, GBP and MXN say "Action needed" and ask for the home address; COP opens as usual.',
-        responses: addressStepResponse('required'),
-    },
     'add-money-ars-address-required': {
         route: '/add-money/argentina/manteca',
         about: 'An ARS user needs the home address before making a local deposit.',
@@ -6182,11 +6754,6 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
         about: 'The EUR row of a user whose own review waits on them: the extra check, never "Verify identity first".',
         responses: REVIEW_CAUSE_RESPONSE,
-    },
-    'profile-payments': {
-        route: '/profile/payments',
-        about: 'Payments page: residence, the card and QR payments, then the Peanut rows.',
-        responses: VA_READY_RESPONSE,
     },
     'profile-exchange-rate': {
         route: '/profile/exchange-rate',
@@ -6284,63 +6851,6 @@ export const FIXTURES: Record<string, Fixture> = {
     'profile-exchange-rate-fees': {
         route: '/profile/exchange-rate?tab=fees',
         about: 'Rates & fees page — bank rails, Peanut Card, and crypto fee schedule.',
-    },
-    'profile-accounts-br-resident': {
-        views: [
-            {
-                id: 'profile-brazil-qr-details',
-                name: 'Brazilian resident — Argentina QR payments remain available',
-                flow: 'Payments',
-                route: '/profile/payments',
-                clickTestIds: ['method-row-qr-pay'],
-                expectSelector: '[role="dialog"][data-state="open"] [data-testid="payment-method-details-title"]',
-            },
-        ],
-        route: '/profile/accounts',
-        about: "Accounts page, a Brazilian resident whose Pix deposit route is Avenia's: no BRL row, Pix leads Home's Add money drawer instead (Aleks, 2026-11-12 and 2026-11-14).",
-        responses: {
-            'GET /users/me': {
-                residence: {
-                    verified: { country: 'BR', status: 'VERIFIED', updatedAt: null },
-                    declared: null,
-                    secondaryDeclaredCountry: null,
-                },
-                capabilities: { routes: [...aveniaRoutes('enabled'), pixPayRoute('refused')] },
-            },
-        },
-    },
-    'profile-accounts-br-pix-refused': {
-        views: [
-            {
-                id: 'profile-brazil-bank-details',
-                name: "Brazilian resident — BRL row closed by its refused Pix route, the drawer says the route's reason",
-                flow: 'Payments',
-                route: '/profile/accounts',
-                clickTestIds: ['bank-row-brl'],
-                // the open drawer's own title; a bare [role="dialog"] can match a hidden one first
-                expectSelector: '[role="dialog"][data-state="open"] [data-testid="closed-row-title"]',
-            },
-        ],
-        route: '/profile/accounts',
-        about: "Accounts page, a Brazilian resident whose Pix deposit route is refused: the BRL row stays, closed, and its drawer says the route's reason.",
-        responses: (() => {
-            const refused = aveniaRouteResponses({
-                provider: null,
-                state: 'refused',
-                reason: { code: 'provider_unavailable', userMessage: 'This is not available right now.' },
-            })
-            // A resident of Brazil outside Avenia's QR gate: the pay route refuses the residence
-            // (API-CONTRACT-M4 §1), so the closed BRL row is not turned into the Pix key send.
-            return {
-                'GET /users/me': {
-                    ...refused['GET /users/me'],
-                    capabilities: {
-                        ...refused['GET /users/me'].capabilities,
-                        routes: [...refused['GET /users/me'].capabilities.routes, pixPayRoute('refused')],
-                    },
-                },
-            }
-        })(),
     },
     'get-paid-empty': {
         route: '/add-money?method=bank',
@@ -7394,13 +7904,15 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Activity fails to load while the rest of the app works.',
         fails: ['GET /users/history'],
     },
-    'error-limits': {
-        route: '/limits/manteca',
-        about: 'The caps screen when GET /users/limits fails.',
-        fails: ['GET /users/limits'],
-    },
 
     ...PAPERWORK_VERIFICATION_FIXTURES,
+    ...VERIFICATION_DRAWER_FIXTURES,
+    ...VERIFICATION_SCREEN_FIXTURES,
+    ...VERIFICATION_HUB_FIXTURES,
+    ...ADD_MONEY_VERIFICATION_FIXTURES,
+    ...HOME_VERIFICATION_FIXTURES,
+    ...INFORMATION_REQUEST_FIXTURES,
+    ...PARTNERS_FIXTURES,
     ...KYC_FEATURE_ACTIVATION_FIXTURES,
     // The local account refused because the residence's Pix comes from its route (M5): under the ARS title the
     // line names the residence, not Pix (a Brazil resident on the Argentina page).
@@ -7421,10 +7933,130 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'paperwork-verification-verified-bank-refused': {
         route: '/verify',
-        about: 'Approved, but Bridge refused the bank accounts as a duplicate customer: the verified screen says so.',
+        landsOn: '/verified',
+        about: 'Approved, but Bridge refused the bank accounts as a duplicate customer: the bank row reads Not approved.',
         responses: {
             ...PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-verified'].responses,
             'GET /users/me': BRIDGE_DUPLICATE_USER,
+            // the demo user's EUR account would read Available over the refusal
+            'GET /users/deposit-accounts': { depositAccounts: [] },
         },
     },
 }
+
+// The EUR deposit fee (0.3% on euros coming in) as the API states it once it is on. Each one is the
+// fixture without "-fee" plus the fee, so the two read side by side: account terms, the one-off top-up,
+// the receipt and Rates & fees.
+const EUR_FEE_QUOTE = {
+    from: 'eur',
+    to: 'usd',
+    grossRate: '1.16000000',
+    netRate: '1.15652000',
+    peanutFee: '0.0030',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+}
+const EUR_FEE_SCHEDULE = {
+    ...FALLBACK_FEE_SCHEDULE,
+    bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+        row.id === 'eur-sepa' ? { ...row, depositPctFee: '0.003' } : row
+    ),
+}
+// €1,000 in, €3 fee, €997 converted at 0.8621 EUR per USD
+const EUR_FEE_DEPOSIT_ENTRY = {
+    ...RECEIVED_DEPOSIT_ENTRY,
+    uuid: 'fixture-eur-deposit-fee',
+    status: 'COMPLETED',
+    amount: '1156.48',
+    senderAccount: { identifier: 'bank', type: 'BANK_IBAN', isUser: true },
+    currency: { amount: '1000', code: 'EUR' },
+    extraData: {
+        kind: 'ONRAMP',
+        provider: 'BRIDGE',
+        usdAmount: '1156.48',
+        receipt: { exchange_rate: '0.8621', developer_fee: '3.0' },
+        depositFeeEur: '3.00',
+    },
+}
+const EUR_NO_FEE_DEPOSIT_ENTRY = {
+    ...EUR_FEE_DEPOSIT_ENTRY,
+    uuid: 'fixture-eur-deposit',
+    amount: '1159.95',
+    extraData: {
+        kind: 'ONRAMP',
+        provider: 'BRIDGE',
+        usdAmount: '1159.95',
+        receipt: { exchange_rate: '0.8621', developer_fee: '0.0' },
+    },
+}
+Object.assign(FIXTURES, {
+    'get-paid-details-eur-fee': {
+        ...FIXTURES['get-paid-details-eur'],
+        about: 'Euro details with the EUR deposit fee on: the 0.3% line sits beside the card.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'GET /users/deposit-accounts': {
+                depositAccounts: [
+                    { ...DEPOSIT_ACCOUNT_EUR, rules: { ...DEPOSIT_ACCOUNT_EUR.rules, feePercent: '0.3' } },
+                ],
+            },
+        },
+    },
+    'add-money-bank-eur': {
+        route: '/add-money/germany/bank?step=inputAmount&amount=1000',
+        about: 'One-off euro top-up of €1,000 with the fee off: no fee line, then the bank details.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'POST /bridge/onramp/create': {
+                ...EUR_ONRAMP,
+                depositInstructions: { ...EUR_ONRAMP.depositInstructions, amount: '1000.00' },
+            },
+            'GET /bridge/onramp/quote': { ...EUR_FEE_QUOTE, netRate: EUR_FEE_QUOTE.grossRate, peanutFee: '0.0000' },
+        },
+    },
+    'add-money-bank-eur-fee': {
+        route: '/add-money/germany/bank?step=inputAmount&amount=1000',
+        about: 'One-off euro top-up of €1,000 with the fee on: "Peanut fee: 0.3% (€3)" before Continue and on the details.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'POST /bridge/onramp/create': {
+                ...EUR_ONRAMP,
+                depositInstructions: { ...EUR_ONRAMP.depositInstructions, amount: '1000.00' },
+            },
+            'GET /bridge/onramp/quote': EUR_FEE_QUOTE,
+        },
+    },
+    'history-bank-deposit-eur': {
+        route: '/history?tx=fixture-eur-deposit',
+        about: 'The same €1,000 EUR deposit with the fee off: no Peanut fee row.',
+        responses: {
+            'GET /users/history': { entries: [EUR_NO_FEE_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-eur-deposit': EUR_NO_FEE_DEPOSIT_ENTRY,
+        },
+    },
+    'history-bank-deposit-eur-fee': {
+        route: '/history?tx=fixture-eur-deposit-fee',
+        about: 'A settled €1,000 EUR deposit that paid the 0.3% fee: the receipt has a Peanut fee row of €3.',
+        responses: {
+            'GET /users/history': { entries: [EUR_FEE_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-eur-deposit-fee': EUR_FEE_DEPOSIT_ENTRY,
+        },
+    },
+    'profile-exchange-rate-fees-eur-fee': {
+        ...FIXTURES['profile-exchange-rate-fees'],
+        about: 'Rates & fees, fees tab, with the EUR deposit fee on: EUR · SEPA splits into in (0.3%) and out (€0).',
+        responses: { 'GET /fx/fees': EUR_FEE_SCHEDULE },
+        completeResponses: ['GET /fx/fees'],
+    },
+    'profile-exchange-rate-eur-add': {
+        ...FIXTURES['profile-exchange-rate'],
+        route: '/profile/exchange-rate?cur=EUR&dir=add',
+        about: 'Rates & fees converter, adding euros, with the fee off.',
+    },
+    'profile-exchange-rate-eur-add-fee': {
+        ...FIXTURES['profile-exchange-rate'],
+        route: '/profile/exchange-rate?cur=EUR&dir=add',
+        about: 'Rates & fees converter, adding euros, with the fee on: a Peanut fee row, and the estimate net of it.',
+        responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': EUR_FEE_SCHEDULE },
+        completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
+    },
+} satisfies Record<string, Fixture>)

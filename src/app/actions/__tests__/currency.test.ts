@@ -127,6 +127,19 @@ describe('getCurrencyPrice (uncached, commit-path)', () => {
         await expect(getCurrencyPrice('ARS')).rejects.toMatchObject({ failure: 'invalid_rate' })
     })
 
+    // PEANUT-UI-V2X: a body that is not an object threw a TypeError past the FX report.
+    it.each([
+        ['null', null],
+        ['a string', 'rate'],
+        ['an empty object', {}],
+        ['an effectivePrice that is a string', { effectivePrice: '1180' }],
+    ])('reports %s from Manteca as an invalid rate', async (_, body) => {
+        mantecaGetPrices.mockResolvedValue(body)
+        const { getCurrencyPrice } = loadModule()
+        await expect(getCurrencyPrice('ARS')).rejects.toMatchObject({ provider: 'manteca', failure: 'invalid_rate' })
+        expect(captureException).toHaveBeenCalledTimes(1)
+    })
+
     it('throws when Manteca returns a zero rate', async () => {
         mantecaGetPrices.mockResolvedValue({ effectiveBuy: '0', effectiveSell: '1180' })
         const { getCurrencyPrice } = loadModule()

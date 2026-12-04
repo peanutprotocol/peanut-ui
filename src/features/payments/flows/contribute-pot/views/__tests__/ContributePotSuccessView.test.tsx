@@ -57,7 +57,7 @@ test.each(['PENDING', 'PROCESSING'])('a charge still %s after the read-back show
     renderWithIntl(<ContributePotSuccessView />)
 
     expect(screen.getByText('Confirming payment')).toBeInTheDocument()
-    expect(screen.getByText(/It can take a few minutes, and it will show in Activity\./)).toBeInTheDocument()
+    expect(screen.getByText(/Check Activity for it\./)).toBeInTheDocument()
     expect(screen.getByText(/If it does not arrive, contact support\./)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
     expect(screen.queryByText(/Sent/)).toBeNull()

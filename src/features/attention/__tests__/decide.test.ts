@@ -211,9 +211,24 @@ describe('other pairs that collide today', () => {
     })
 })
 
+/**
+ * The engine's tier 1 over the anchor, on a tier 1 card that is live while the list is:
+ * verification-due itself waits for the end of the list (TASK-25133), so here it shows on a due task alone.
+ */
+const DUE_OVER_LIST: readonly AttentionAsk[] = ASKS.map((ask) =>
+    ask.id === 'verification-due'
+        ? { ...ask, eligible: (s: JourneyState) => (s.dueTasks > 0 ? ('show' as const) : ('ineligible' as const)) }
+        : ask
+)
+
 describe('the zone', () => {
-    test('a due verification task outranks the checklist', () => {
-        expect(run({ dueTasks: 1 }).zone).toEqual({ id: 'verification-due', mode: 'ask', underlay: 'checklist' })
+    test('a due verification task waits for the end of the checklist, then takes the zone', () => {
+        expect(run({ dueTasks: 1 }).zone).toEqual({ id: 'checklist', mode: 'ask' })
+        expect(decide({ ...baseState, dueTasks: 1 }, DUE_OVER_LIST, {}, baseSession).zone).toEqual({
+            id: 'verification-due',
+            mode: 'ask',
+            underlay: 'checklist',
+        })
     })
 
     test('a blocked card replaces the checklist until hidden, and a new reason re-shows it', () => {
@@ -246,7 +261,7 @@ describe('the zone', () => {
             policy: { routes: 'any' },
             analyticsKey: 'both',
         }
-        const asks = [both, ...ASKS.filter((ask) => ask.id !== 'legal-reconsent')]
+        const asks = [both, ...DUE_OVER_LIST.filter((ask) => ask.id !== 'legal-reconsent')]
         const d = decide({ ...baseState, dueTasks: 1 }, asks, {}, baseSession)
         expect(d.interrupt).toBe('legal-reconsent')
         expect(d.zone).toEqual({ id: 'verification-due', mode: 'ask', underlay: 'checklist' })

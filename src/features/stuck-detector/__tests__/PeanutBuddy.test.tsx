@@ -8,6 +8,8 @@ let latestMascotCallbacks: {
     onLoadFailed?: () => void
 } = {}
 
+let mockIsPresent = true
+
 jest.mock('framer-motion', () => {
     const ReactLib = require('react')
     const stripMotionProps = (props: Record<string, unknown>) => {
@@ -20,6 +22,7 @@ jest.mock('framer-motion', () => {
         return rest
     }
     return {
+        useIsPresent: () => mockIsPresent,
         useReducedMotion: () => false,
         motion: {
             aside: ReactLib.forwardRef(({ children, ...props }: Record<string, unknown>, ref: unknown) =>
@@ -214,5 +217,23 @@ describe('PeanutBuddy load fallback vs walk-in timing', () => {
         })
         expect(onImpression).toHaveBeenCalledTimes(1)
         expect(screen.getByText('Need help?')).toBeTruthy()
+    })
+})
+
+// Chip on ui#4439: a helper leaving because a guard fired must not take a tap during its exit animation
+describe('PeanutBuddy exit', () => {
+    afterEach(() => {
+        mockIsPresent = true
+    })
+
+    it('turns off hit testing on every part of the helper while it leaves', () => {
+        mockIsPresent = false
+        render(<PeanutBuddy {...BASE_PROPS} onAction={jest.fn()} onDismiss={jest.fn()} />)
+        expect(screen.getByTestId('peanut-buddy').className).toContain('[&_*]:pointer-events-none!')
+    })
+
+    it('keeps the helper tappable while it stays', () => {
+        render(<PeanutBuddy {...BASE_PROPS} onAction={jest.fn()} onDismiss={jest.fn()} />)
+        expect(screen.getByTestId('peanut-buddy').className).not.toContain('pointer-events-none!')
     })
 })

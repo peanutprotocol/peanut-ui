@@ -13,7 +13,11 @@ on:
     # Remove it from all three allowlists once the DS branch merges to dev.
     push:
         branches: [main, dev, feat/design-system, tech-debt]
+    # A draft PR runs no jobs (backdoor-scan's `if:`): the dev -> main release PR
+    # stays a draft while fixes merge, so each dev merge does not re-run the
+    # whole suite. ready_for_review starts the full run on the head.
     pull_request:
+        types: [opened, synchronize, reopened, ready_for_review]
         branches: [main, dev, develop, feat/design-system, tech-debt]
     workflow_dispatch:
 
@@ -32,8 +36,10 @@ permissions:
     contents: read
 
 jobs:
-    # Runs first; every job below waits for it (backdoor-scan.yml).
+    # Runs first; every job below waits for it (backdoor-scan.yml), so skipping
+    # it on a draft PR skips them all.
     backdoor-scan:
+        if: github.event_name != 'pull_request' || !github.event.pull_request.draft
         uses: ./.github/workflows/backdoor-scan.yml
         secrets:
             TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
@@ -78,6 +84,11 @@ jobs:
             #     returned [] and silently 404-ed ~625 SEO pages).
             - name: Validate sitemap, footer, and blog links
               run: pnpm validate-links
+
+            # Blocking ESLint pass (DS 10, TASK-21450). Errors reached zero on
+            # feat/design-system, so this gates the PR via ci-success.needs.
+            - name: Run ESLint
+              run: pnpm lint
 
     # The screen-library suite covers capture validation, publication provenance,
     # storage credentials, shared pointer ordering, and the Worker's public
@@ -130,13 +141,15 @@ jobs:
     # that does not PARSE, not a missing parser — it reports a higher number
     # than the AST baseline, so leaning on it here would fail the ratchet on
     # every PR with a misleading message.
-    ds-lint:
+    # Lightweight static ratchets that need no submodules and no install scripts:
+    # - DS lint-count ratchet (scripts/ds-lint-counts.mjs --check)
+    # - OpenAPI generated types/enums snapshot drift (pnpm check:api)
+    # - Hand-copied API enum ratchet (scripts/check-api-enum-copies.mjs)
+    static-checks:
         needs: backdoor-scan
         runs-on: ubuntu-latest
         steps:
-            # no submodules/token: the count script only reads src/**/*.ts(x)
-            # and the only submodule (src/content) holds none. no git ops after
-            # checkout either, so don't persist credentials.
+            # no submodules/token: all checks read src/types and src/**/*.ts(x) only
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
@@ -152,27 +165,6 @@ jobs:
 
             - name: DS lint-count ratchet
               run: node scripts/ds-lint-counts.mjs --check
-
-    # API contract (state-machines wave 5). check:api regenerates the types and the status enums
-    # from the committed OpenAPI snapshot and fails when the committed files differ. The second step
-    # is a ratchet: hand-copied API enums in src/ may only go down (scripts/check-api-enum-copies.mjs).
-    api-contract:
-        needs: backdoor-scan
-        runs-on: ubuntu-latest
-        steps:
-            # no submodules: both checks read src/types and src/**/*.ts(x) only
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
-
-            - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-            - uses: actions/setup-node@v4
-              with:
-                  node-version: '20'
-                  cache: 'pnpm'
-
-            - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
 
             - name: Generated API types and enums match the snapshot
               run: pnpm check:api
@@ -217,32 +209,6 @@ jobs:
 
             - name: Screen wordiness budget
               run: node scripts/screen-wordiness.mjs --check
-
-    # Blocking ESLint pass (DS 10, TASK-21450). Errors reached zero on
-    # feat/design-system, so this gates the PR via ci-success.needs. Warnings
-    # do not fail the job; add a warn floor only if the team decides one.
-    eslint:
-        needs: backdoor-scan
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@v4
-              with:
-                  submodules: true
-                  token: ${{ secrets.SUBMODULE_TOKEN }}
-                  # Clone-only token — see the format job.
-                  persist-credentials: false
-
-            - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-
-            - uses: actions/setup-node@v4
-              with:
-                  node-version: '20'
-                  cache: 'pnpm'
-
-            - run: pnpm install --frozen-lockfile
-
-            - name: Run ESLint
-              run: pnpm lint
 
     # TLA+ spec of the payment flow's double-send guard (verification/tla). A *_Buggy*.cfg must
     # still break (the model still reproduces the bug it documents); every other config must hold.
@@ -741,6 +707,9 @@ jobs:
                   # /dev page the regression specs drive. Locally .env sets
                   # it; CI has no .env, so set it here.
                   NEXT_PUBLIC_BASE_URL: http://127.0.0.1:3080
+                  # No fixture render may reach a real API: an unset URL falls back to production
+                  # (general.consts.ts), where CI once sent synthetic /history/fixture-* reads.
+                  NEXT_PUBLIC_PEANUT_API_URL: https://api.ci-placeholder.invalid
                   # Match the screen-library build: restored Webpack hashes crash WasmHash.
                   SCREEN_CAPTURE_BUILD: '1'
                   # Fonts from the repo, not Google Fonts: see scripts/next-font-google/mock.cjs.
@@ -1016,6 +985,9 @@ jobs:
                   NODE_OPTIONS: --max-old-space-size=6144
                   NEXT_PUBLIC_VERCEL_ENV: preview
                   NEXT_PUBLIC_BASE_URL: http://127.0.0.1:3080
+                  # No fixture render may reach a real API: an unset URL falls back to production
+                  # (general.consts.ts), where CI once sent synthetic /history/fixture-* reads.
+                  NEXT_PUBLIC_PEANUT_API_URL: https://api.ci-placeholder.invalid
                   # Fonts from the repo, not Google Fonts: see scripts/next-font-google/mock.cjs.
                   NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/scripts/next-font-google/mock.cjs
                   # The typecheck job already runs this check; see next.config.js.
@@ -1144,9 +1116,10 @@ jobs:
               uses: actions/cache@v4
               with:
                   path: .next/cache
+                  # Exact key only: a .next/cache restored from another commit crashed webpack's
+                  # WasmHash ("reading 'length'") on four PRs on 30 Nov 2026, and every dev build
+                  # saved the next bad cache. A cold build per commit is slower but cannot inherit one.
                   key: next-press-contract-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-                  restore-keys: |
-                      next-press-contract-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
             # The regression config starts `next start`, so the build has to
             # run first. NEXT_PUBLIC_VERCEL_ENV and NEXT_PUBLIC_BASE_URL are
@@ -1158,6 +1131,9 @@ jobs:
                   NODE_OPTIONS: --max-old-space-size=6144
                   NEXT_PUBLIC_VERCEL_ENV: preview
                   NEXT_PUBLIC_BASE_URL: http://127.0.0.1:3081
+                  # No fixture render may reach a real API: an unset URL falls back to production
+                  # (general.consts.ts), where CI once sent synthetic /history/fixture-* reads.
+                  NEXT_PUBLIC_PEANUT_API_URL: https://api.ci-placeholder.invalid
                   # Fonts from the repo, not Google Fonts: see scripts/next-font-google/mock.cjs.
                   NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/scripts/next-font-google/mock.cjs
                   # The typecheck job already runs this check; see next.config.js.
@@ -1621,9 +1597,7 @@ jobs:
                 backdoor-scan,
                 format,
                 screen-tests,
-                ds-lint,
-                api-contract,
-                eslint,
+                static-checks,
                 tla,
                 typecheck,
                 native-export,
@@ -1637,6 +1611,11 @@ jobs:
         steps:
             - name: Verify all required jobs passed
               run: |
+                  # Red, never skipped: a skipped required check passes the ruleset.
+                  if [[ "${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}" == "true" ]]; then
+                      echo "::error::Draft PR: CI did not run. Mark the PR ready for review to run it."
+                      exit 1
+                  fi
                   human_authors_skip="${{ github.event_name != 'pull_request' && needs['human-authors'].result == 'skipped' }}"
                   not_ok=0
                   for result in ${{ join(needs.*.result, ' ') }}; do
@@ -1650,9 +1629,7 @@ jobs:
                       echo "  backdoor-scan: ${{ needs.backdoor-scan.result }}"
                       echo "  format:    ${{ needs.format.result }}"
                       echo "  screen-tests: ${{ needs['screen-tests'].result }}"
-                      echo "  ds-lint:   ${{ needs['ds-lint'].result }}"
-                      echo "  api-contract: ${{ needs['api-contract'].result }}"
-                      echo "  eslint:    ${{ needs.eslint.result }}"
+                      echo "  static-checks: ${{ needs['static-checks'].result }}"
                       echo "  tla:       ${{ needs.tla.result }}"
                       echo "  typecheck: ${{ needs.typecheck.result }}"
                       echo "  native-export: ${{ needs['native-export'].result }}"

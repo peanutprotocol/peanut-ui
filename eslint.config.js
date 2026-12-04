@@ -11,6 +11,7 @@ const importPlugin = require('eslint-plugin-import-x')
 const globals = require('globals')
 const copyPropsFromCatalog = require('./eslint-rules/copy-props-from-catalog')
 const finiteNumbers = require('./eslint-rules/finite-numbers.cjs')
+const noUncheckedResponseJson = require('./eslint-rules/no-unchecked-response-json.cjs')
 
 // Barrel paths banned by CLAUDE.md ("no barrel imports — never `import * as X from
 // '@/constants'` or create `index.ts` barrels. Import from specific files"). The bare
@@ -680,5 +681,51 @@ module.exports = [
             'src/features/withdraw/views/WithdrawBankReviewView.tsx',
         ],
         rules: { 'numeric/finite': ['error', { banDirectFormatting: true }] },
+    },
+    // API I/O decode boundary ratchet (TASK: Make API shape errors structurally impossible in peanut-ui).
+    // Every NEW file in src/ must decode HTTP responses through '@/utils/api-decode'
+    // (`decodeApiResponse`, `decodeApiResponseOrThrow`, or `apiFetchJson` with `openApiDecoder` or
+    // `customDecoder`), never bare `.json()` casts. Existing files below are downgraded to `warn`
+    // and removed from this list as each migrates (never add new entries).
+    {
+        files: ['src/**/*.{ts,tsx}'],
+        ignores: [
+            'src/**/*.test.{ts,tsx}',
+            'src/**/*.spec.{ts,tsx}',
+            'src/**/__tests__/**',
+            'src/dev/**',
+            'src/app/api/**',
+            'src/utils/api-decode.ts',
+        ],
+        plugins: { 'api-boundary': { rules: { 'no-unchecked-response-json': noUncheckedResponseJson } } },
+        rules: {
+            'api-boundary/no-unchecked-response-json': 'error',
+        },
+    },
+    {
+        files: [
+            'src/app/actions/offramp.ts',
+            'src/app/actions/onramp-quote.ts',
+            'src/app/actions/onramp.ts',
+            'src/components/Claim/Link/useInitialClaimFlow.ts',
+            'src/components/Claim/useClaimLink.tsx',
+            'src/features/qr-code/useQrClaimFlow.ts',
+            'src/features/withdraw/useBridgeOfframpFlow.ts',
+            'src/features/withdraw/views/MantecaBankWithdrawFlow.tsx',
+            'src/hooks/useCreateOnramp.ts',
+            'src/services/charges.ts',
+            'src/services/manteca.ts',
+            'src/services/pix.ts',
+            'src/services/rain.ts',
+            'src/services/requests.ts',
+            'src/services/rhino-bridge.ts',
+            'src/services/rhino-sda.ts',
+            'src/services/rhino.ts',
+            'src/utils/api-contracts.ts',
+            'src/utils/sentry.utils.ts',
+        ],
+        rules: {
+            'api-boundary/no-unchecked-response-json': 'warn',
+        },
     },
 ]

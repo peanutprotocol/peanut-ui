@@ -1,6 +1,6 @@
-import RouteAlias from '@/components/Global/RouteAlias'
+import { IdentityVerificationAlias } from '@/features/verification/components/IdentityVerificationAlias'
 
-// Delivered verification links land on the Home task with their query intact.
-export default function IdentityVerificationAlias() {
-    return <RouteAlias to="/home" />
+// Delivered verification links (pushes, emails) land on the request they were sent for.
+export default function IdentityVerificationPage() {
+    return <IdentityVerificationAlias />
 }

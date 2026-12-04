@@ -319,7 +319,10 @@ const CAP_NUDGE_RAISE_LEVEL = 'source_of_funds'
  *                      Manteca raised the cap (that is still a manual support
  *                      step). Non-actionable by construction: no key to start.
  */
-export type MantecaCapNudge = { state: 'raise'; actionKey: string } | { state: 'under-review' }
+/** `currency` is the currency of the Manteca rail that hit its monthly limit: ARS or BRL, one Manteca entity each. */
+export type MantecaCapNudge =
+    | { state: 'raise'; actionKey: string; currency: string }
+    | { state: 'under-review'; currency: string }
 
 /**
  * Select the Manteca cap-nudge from the capability block.
@@ -340,7 +343,7 @@ export type MantecaCapNudge = { state: 'raise'; actionKey: string } | { state: '
  */
 export function selectMantecaCapNudge(rails: RailCapability[], nextActions: NextAction[]): MantecaCapNudge | undefined {
     const byKey = new Map(nextActions.map((action) => [action.key, action]))
-    let underReview = false
+    let underReview: string | null = null
 
     for (const rail of rails) {
         if (rail.provider !== 'manteca') continue
@@ -359,13 +362,13 @@ export function selectMantecaCapNudge(rails: RailCapability[], nextActions: Next
                 action.key === CAP_NUDGE_RAISE_KEY ||
                 action.levelKey === CAP_NUDGE_RAISE_LEVEL
             if (action.kind === 'sumsub' && isSourceOfFunds) {
-                return { state: 'raise', actionKey: action.key }
+                return { state: 'raise', actionKey: action.key, currency: rail.currency }
             }
-            if (action.kind === 'wait' && action.purpose === CAP_NUDGE_REVIEW_PURPOSE) underReview = true
+            if (action.kind === 'wait' && action.purpose === CAP_NUDGE_REVIEW_PURPOSE) underReview ??= rail.currency
         }
     }
 
-    return underReview ? { state: 'under-review' } : undefined
+    return underReview ? { state: 'under-review', currency: underReview } : undefined
 }
 
 /**

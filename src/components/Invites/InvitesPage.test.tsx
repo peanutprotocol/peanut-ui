@@ -56,8 +56,10 @@ jest.mock('@tanstack/react-query', () => ({
 }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth }))
 const mockStashInvite = jest.fn()
+const mockStashAcquisitionInvite = jest.fn()
 jest.mock('@/utils/invite-stash', () => ({
     stashInvite: (...args: unknown[]) => mockStashInvite(...args),
+    stashAcquisitionInvite: (...args: unknown[]) => mockStashAcquisitionInvite(...args),
     readInviteCode: () => '',
     readInviteType: () => 'DIRECT',
     clearInvite: jest.fn(),
@@ -512,6 +514,40 @@ describe('invite and badge campaign routing boundaries', () => {
         expect(mockStashInvite).toHaveBeenCalledWith('alice', 'PAYMENT_LINK')
         expect(mockQueuePendingBadgeCampaigns).toHaveBeenCalledWith(['Creator/Summer', 'second'])
         expect(mockPush).toHaveBeenCalledWith('/setup?step=signup')
+    })
+
+    // blind QA, release 171 (rafael 13): leaving for /setup without the store button lost the inviter
+    it('carries a valid invite for a signed-out visitor before any tap, as a passive invite', async () => {
+        mockAuth.user = null
+        mockSearch = 'code=hugo'
+        mockQueryResult.data = {
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'hugo',
+        }
+
+        render(<InvitesPage />)
+
+        await waitFor(() => expect(mockStashAcquisitionInvite).toHaveBeenCalledWith('hugo'))
+        // only the tap makes it a chosen invite
+        expect(mockStashInvite).not.toHaveBeenCalled()
+    })
+
+    it('carries nothing for a signed-in visitor before a tap', async () => {
+        mockSearch = 'code=hugo'
+        mockQueryResult.data = {
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'hugo',
+        }
+
+        render(<InvitesPage />)
+
+        await waitFor(() => expect(mockPush).toHaveBeenCalled())
+        expect(mockStashInvite).not.toHaveBeenCalled()
+        expect(mockStashAcquisitionInvite).not.toHaveBeenCalled()
     })
 
     it('leaves code-only compatibility acquisition to signed-out invite acceptance', async () => {

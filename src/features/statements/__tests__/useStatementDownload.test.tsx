@@ -2,7 +2,12 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
 
 import { act, renderHook } from '@testing-library/react'
 import { useStatementDownload } from '../useStatementDownload'
-import { StatementDownloadError, downloadStatement, prepareStatement, saveStatement } from '../statementDownload.utils'
+import {
+    StatementDownloadError,
+    downloadStatement,
+    prepareStatementWithBusyRetry,
+    saveStatement,
+} from '../statementDownload.utils'
 import { isCapacitor } from '@/utils/capacitor'
 
 const mockCapture = jest.fn()
@@ -19,12 +24,12 @@ jest.mock('@/components/Card/share-asset/captureShareAsset', () => ({ downloadBl
 // hook's own decisions: what it asks for, when it saves, what a failure shows
 jest.mock('../statementDownload.utils', () => ({
     ...jest.requireActual('../statementDownload.utils'),
-    prepareStatement: jest.fn(),
+    prepareStatementWithBusyRetry: jest.fn(),
     saveStatement: jest.fn(),
     downloadStatement: jest.fn(),
 }))
 
-const prepare = prepareStatement as jest.Mock
+const prepare = prepareStatementWithBusyRetry as jest.Mock
 const save = saveStatement as jest.Mock
 const saveToDevice = downloadStatement as jest.Mock
 const native = isCapacitor as jest.Mock
@@ -59,12 +64,10 @@ describe('useStatementDownload', () => {
         expect(result.current.isNative).toBe(false)
         await act(() => result.current.generate())
 
-        expect(prepare).toHaveBeenCalledWith({
-            format: 'csv',
-            locale: 'es-AR',
-            fromIso: AUGUST.fromIso,
-            toIso: AUGUST.toIso,
-        })
+        expect(prepare).toHaveBeenCalledWith(
+            { format: 'csv', locale: 'es-AR', fromIso: AUGUST.fromIso, toIso: AUGUST.toIso },
+            expect.any(AbortSignal)
+        )
         expect(save).toHaveBeenCalledWith(FILE)
         expect(onSaved).toHaveBeenCalledTimes(1)
         expect(onSaved).toHaveBeenCalledWith(FILE, false)
@@ -83,7 +86,10 @@ describe('useStatementDownload', () => {
             preset: 'allTime',
         })
         await act(() => result.current.generate())
-        expect(prepare).toHaveBeenCalledWith({ format: 'csv', locale: 'es-AR', fromIso: undefined, toIso: undefined })
+        expect(prepare).toHaveBeenCalledWith(
+            { format: 'csv', locale: 'es-AR', fromIso: undefined, toIso: undefined },
+            expect.any(AbortSignal)
+        )
         expect(mockCapture).toHaveBeenCalledWith('activity_export_started', {
             format: 'csv',
             range_preset: 'allTime',
@@ -267,6 +273,54 @@ describe('useStatementDownload', () => {
             await first
         })
         expect(result.current.busy).toBeNull()
+        expect(save).toHaveBeenCalledTimes(1)
+    })
+    it('stops a busy export from trying again when the page goes, and reports no failure', async () => {
+        let signal: AbortSignal | undefined
+        prepare.mockImplementation(
+            (_request: unknown, given: AbortSignal) =>
+                new Promise((_resolve, reject) => {
+                    signal = given
+                    given.addEventListener('abort', () => reject(given.reason))
+                })
+        )
+        const { result, unmount } = renderDownload()
+        let pending: Promise<void> = Promise.resolve()
+        act(() => {
+            pending = result.current.generate()
+        })
+        expect(signal?.aborted).toBe(false)
+
+        unmount()
+        await act(() => pending)
+        expect(signal?.aborted).toBe(true)
+        expect(mockCapture).not.toHaveBeenCalledWith('activity_export_failed', expect.anything())
+        expect(save).not.toHaveBeenCalled()
+    })
+
+    it('stops a busy export from trying again when the period or format changes', async () => {
+        let signal: AbortSignal | undefined
+        prepare.mockImplementationOnce(
+            (_request: unknown, given: AbortSignal) =>
+                new Promise((_resolve, reject) => {
+                    signal = given
+                    given.addEventListener('abort', () => reject(given.reason))
+                })
+        )
+        const { result, rerender, onSaved } = renderDownload()
+        let pending: Promise<void> = Promise.resolve()
+        act(() => {
+            pending = result.current.generate()
+        })
+        rerender({ format: 'xlsx', ...AUGUST, preset: undefined, onSaved })
+        await act(() => pending)
+
+        expect(signal?.aborted).toBe(true)
+        expect(result.current.busy).toBeNull()
+        expect(result.current.error).toBeNull()
+        // the button works again for the new request
+        await act(() => result.current.generate())
+        expect(prepare).toHaveBeenLastCalledWith(expect.objectContaining({ format: 'xlsx' }), expect.any(AbortSignal))
         expect(save).toHaveBeenCalledTimes(1)
     })
 })

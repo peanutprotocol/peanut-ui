@@ -7,7 +7,10 @@ import { DirectSendFlowProvider, type DirectSendRecipient } from '../DirectSendF
 import { useDirectSendFlow } from '../useDirectSendFlow'
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
-jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
+jest.mock('@/context/authContext', () => {
+    const auth = { user: { user: { userId: 'u1' } } }
+    return { useAuth: () => auth, useOptionalAuth: () => auth }
+})
 jest.mock('@/features/payments/shared/hooks/useChargeManager', () => ({
     useChargeManager: () => ({ createCharge: async () => ({ uuid: 'charge-1' }), isCreating: false }),
 }))
