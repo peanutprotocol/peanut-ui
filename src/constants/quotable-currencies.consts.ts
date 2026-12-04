@@ -1,9 +1,10 @@
 // The currencies an FX provider will quote, split by the provider that quotes
 // them. `src/app/actions/currency.ts` asks each provider; this module is the
 // list itself, so a caller can ask whether a code is worth asking about
-// without pulling a provider client into its bundle.
-export const BRIDGE_CURRENCIES = ['EUR', 'MXN', 'GBP']
-export const MANTECA_CURRENCIES = ['ARS', 'BRL', 'COP', 'CRC', 'PUSD', 'GTQ', 'PHP', 'BOB']
+// without pulling a provider client into its bundle. COP is Bridge's: every
+// Peanut COP rail is a Bridge one, and the API prices it there (TASK-23730).
+export const BRIDGE_CURRENCIES = ['EUR', 'MXN', 'GBP', 'COP']
+export const MANTECA_CURRENCIES = ['ARS', 'BRL', 'CRC', 'PUSD', 'GTQ', 'PHP', 'BOB']
 
 const QUOTABLE_CURRENCIES: ReadonlySet<string> = new Set(['USD', ...BRIDGE_CURRENCIES, ...MANTECA_CURRENCIES])
 

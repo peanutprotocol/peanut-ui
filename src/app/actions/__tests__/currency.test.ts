@@ -76,6 +76,16 @@ describe('getCurrencyPrice (uncached, commit-path)', () => {
         expect(captureException).not.toHaveBeenCalled()
     })
 
+    // A COP deposit or limit is paid by Bridge, so it is priced by Bridge, never
+    // by Manteca's COP price (TASK-23730, TASK-25700).
+    it('routes COP through Bridge with the Colombian bank account type', async () => {
+        getExchangeRateMock.mockResolvedValue({ data: { buy_rate: '4105.5', sell_rate: '4013.2' }, error: null })
+        const { getCurrencyPrice } = loadModule()
+        await expect(getCurrencyPrice('COP')).resolves.toEqual({ buy: 4105.5, sell: 4013.2 })
+        expect(getExchangeRateMock).toHaveBeenCalledWith(AccountType.CO_BANK_TRANSFER, { callerReportsFailures: true })
+        expect(mantecaGetPrices).not.toHaveBeenCalled()
+    })
+
     it('routes Manteca currencies through mantecaApi.getPrices', async () => {
         mantecaGetPrices.mockResolvedValue({ effectiveBuy: '1200', effectiveSell: '1180' })
         const { getCurrencyPrice } = loadModule()
