@@ -155,7 +155,6 @@ export function RewardsV3Screen() {
                                             leading={
                                                 <UserAvatar
                                                     person={personFrom({
-                                                        userId: invited.id,
                                                         username: invited.handle,
                                                         avatarKey: invited.avatarKey,
                                                     })}

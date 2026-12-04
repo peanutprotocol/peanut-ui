@@ -53,11 +53,13 @@ export const friendStatusKey = (status: InvitedFriendStatus) => FRIEND_STATUS_KE
 export const friendTrailing = (friend: Pick<InvitedFriend, 'inReview'>): 'underReview' | 'earned' =>
     friend.inReview ? 'underReview' : 'earned'
 
-/** what is held for review from this friend, for the "Under review" sheet */
+/** what is held for review from this friend, for the "Under review" sheet; floored like the balance line's "under review" */
 export const friendInReviewUsd = (friendId: string, rewards: Reward[]): number =>
-    rewards
-        .filter((reward) => reward.friendId === friendId && reward.state === 'IN_REVIEW')
-        .reduce((sum, reward) => sum + reward.amountUsd, 0)
+    spendableUsd(
+        rewards
+            .filter((reward) => reward.friendId === friendId && reward.state === 'IN_REVIEW')
+            .reduce((sum, reward) => sum + reward.amountUsd, 0)
+    )
 
 export type RewardStateLabel =
     | { key: 'stateLocked' | 'stateAvailable' | 'underReview' | 'stateSpent' | 'stateExpired' | 'stateForfeited' }

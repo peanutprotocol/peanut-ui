@@ -165,7 +165,7 @@ describe('rewards-v3-example', () => {
         expect(screen.getByText('Invite until Jan 7.')).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-mia')).getByText('Under review')).toBeInTheDocument()
-        expect(document.body.textContent).not.toMatch(/\$|earned|Next/)
+        expect(document.body.textContent).not.toMatch(/\$|earned|Next|reward/i)
         expect(screen.queryByTestId('rewards-history')).not.toBeInTheDocument()
 
         fireEvent.click(screen.getByTestId('rewards-friend-mia'))
@@ -173,6 +173,21 @@ describe('rewards-v3-example', () => {
         expect(within(sheet).getByText('Active')).toBeInTheDocument()
         expect(sheet.textContent).not.toMatch(/\$|Spent|Next step|Earned/)
         expect(within(sheet).getByText('Under review')).toBeInTheDocument()
+        // app store 3.1.5: ios never ties a reward to an invited friend
+        expect(within(sheet).getByText('Peanut is checking this. Nothing to do for now.')).toBeInTheDocument()
+        expect(sheet.textContent).not.toMatch(/reward|recompensa/i)
+    })
+
+    it('on iOS the load failure names no reward', async () => {
+        mockIOS = true
+        mockGetRewards.mockRejectedValue(new Error('down'))
+        renderWithIntl(
+            <QueryClientProvider client={client()}>
+                <RewardsRoute />
+            </QueryClientProvider>
+        )
+        expect(await screen.findByText('This page did not load.')).toBeInTheDocument()
+        expect(document.body.textContent).not.toMatch(/reward|recompensa/i)
     })
 })
 
@@ -286,15 +301,15 @@ describe('rewards-v3-in-review', () => {
 })
 
 describe('load failure', () => {
-    it('shows the error state, not a crash, when GET /rewards answers 501', async () => {
+    it('shows the error state, not a crash, when GET /rewards answers an error', async () => {
         const { getRewards } = jest.requireActual('@/services/rewards') as typeof import('@/services/rewards')
         mockGetRewards.mockImplementation(getRewards)
         mockApiFetch.mockResolvedValue({
             ok: false,
-            status: 501,
+            status: 500,
             headers: { get: () => null },
-            text: async () => JSON.stringify({ error: 'Not Implemented' }),
-            json: async () => ({ error: 'Not Implemented' }),
+            text: async () => JSON.stringify({ error: 'Internal Server Error' }),
+            json: async () => ({ error: 'Internal Server Error' }),
         })
         renderWithIntl(
             <QueryClientProvider client={client()}>

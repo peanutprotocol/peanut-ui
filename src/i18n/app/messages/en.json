@@ -5809,7 +5809,9 @@
         "reasonWinBack": "Welcome back",
         "loadFailed": "Rewards did not load.",
         "iosCopy": {
-            "title": "Network"
+            "title": "Network",
+            "underReviewBody": "Peanut is checking this. Nothing to do for now.",
+            "loadFailed": "This page did not load."
         }
     }
 }

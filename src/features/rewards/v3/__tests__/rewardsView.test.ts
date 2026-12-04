@@ -155,6 +155,12 @@ describe('friendInReviewUsd', () => {
         expect(friendInReviewUsd(mia.id, REWARDS_EXAMPLE.rewards)).toBe(20)
         expect(friendInReviewUsd(REWARDS_EXAMPLE.friends[0].id, REWARDS_EXAMPLE.rewards)).toBe(0)
     })
+
+    it('floors like the balance line, so the sheet and the balance agree on the same amount', () => {
+        const held = { ...REWARDS_EXAMPLE.rewards[0], amountUsd: 1.0095 }
+        expect(friendInReviewUsd(held.friendId!, [held])).toBe(spendableUsd(1.0095))
+        expect(friendInReviewUsd(held.friendId!, [held])).toBe(1)
+    })
 })
 
 describe('rewardStateLabel', () => {

@@ -2544,7 +2544,11 @@
     },
     "referralRewards": {
         "youHave": "Tenés",
+        "inviteFriends": "Invitá amigos",
         "seasonBody": "Invitá hasta el {day}.",
-        "underReviewBody": "Peanut está revisando esta recompensa para que el programa sea justo. No tenés que hacer nada por ahora."
+        "underReviewBody": "Peanut está revisando esta recompensa para que el programa sea justo. No tenés que hacer nada por ahora.",
+        "iosCopy": {
+            "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora."
+        }
     }
 }

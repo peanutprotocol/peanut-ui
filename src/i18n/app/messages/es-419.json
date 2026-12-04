@@ -5770,7 +5770,7 @@
         "onTheWay": "{amount} más en camino.",
         "inReview": "{amount} en revisión.",
         "expires": "{amount} vence el {day}.",
-        "inviteFriends": "Invitar amigos",
+        "inviteFriends": "Invita amigos",
         "seasonTitle": "Temporada {name}",
         "seasonBody": "Invita hasta el {day}.",
         "afterReview": "Las recompensas llegan después de una revisión.",
@@ -5809,7 +5809,9 @@
         "reasonWinBack": "De vuelta en Peanut",
         "loadFailed": "No se pudieron cargar las recompensas.",
         "iosCopy": {
-            "title": "Red"
+            "title": "Red",
+            "underReviewBody": "Peanut está revisando esto. No tienes que hacer nada por ahora.",
+            "loadFailed": "No se pudo cargar esta página."
         }
     }
 }

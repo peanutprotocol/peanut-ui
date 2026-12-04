@@ -39,6 +39,10 @@ const DOLLARS = /\$|\b(usd|dollars?|d[oó]lar(es)?)\b/i
 const ALLOWED = new Map<string, string>([
     ['badges.emptyDescription', 'earning badges, not points or money'],
     ['rewards.friendsEarnedYou', 'People invited summary label, owned by TASK-25297 (Rewards screen)'],
+    [
+        'referralRewards.legacyEarned',
+        'dollar line the rewards screen shows only off ios (rewardsShowMoney, TASK-25297)',
+    ],
 ])
 
 const tiesEarningToInvites = (text: string) => EARNING.test(text) && INVITES.test(text)

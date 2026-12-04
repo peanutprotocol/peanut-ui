@@ -34,7 +34,6 @@ export function FriendSheet({ friend, inReviewUsd, showMoney, offerStopped, onCl
                     <div className="flex flex-col items-center gap-4" data-testid="rewards-friend-sheet">
                         <UserAvatar
                             person={personFrom({
-                                userId: friend.id,
                                 username: friend.handle,
                                 avatarKey: friend.avatarKey,
                             })}
