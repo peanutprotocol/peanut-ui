@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import Loading from '@/components/Global/Loading'
+import { useResidenceDoor } from '@/hooks/useResidenceDoor'
 import {
     getKycQuestions,
     savePaperworkVerificationFeatures,
@@ -25,7 +26,7 @@ import {
     type PaperworkVerificationTrackingContext,
 } from './analytics'
 import { QuestionStepScreen } from './components/QuestionStepScreen'
-import { composeScreens, phoneJoinsAddress, RESIDENCE_CHANGE_HREF } from './paperworkVerification.utils'
+import { composeScreens, phoneJoinsAddress } from './paperworkVerification.utils'
 import { FeatureAction } from './FeatureAction'
 import { ReplacementDocumentAction } from './ReplacementDocumentAction'
 import { FeatureReadyScreen } from './components/StatusScreens'
@@ -87,6 +88,7 @@ export function AddFeatureQuestions({
     const t = useTranslations('kyc.paperworkVerification')
     const tKyc = useTranslations('kyc')
     const router = useRouter()
+    const residenceDoor = useResidenceDoor()
     // the plan feature the answers add; none for `pix`
     const feature = askedFeature === 'pix' ? null : askedFeature
     const [state, setState] = useState<State>({ kind: 'loading' })
@@ -277,8 +279,7 @@ export function AddFeatureQuestions({
                 onConflict={(error) =>
                     error === 'unavailable' || error === 'existing_verification' ? onBack() : void load()
                 }
-                // A verified user's move needs a new residence check, which Accounts runs.
-                onChangeResidence={() => router.push(RESIDENCE_CHANGE_HREF)}
+                onChangeResidence={() => residenceDoor.open()}
             />
         </PaperworkVerificationTrackingProvider>
     )

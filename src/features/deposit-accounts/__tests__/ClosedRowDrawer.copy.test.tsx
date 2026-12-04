@@ -13,6 +13,8 @@ let mockResidence: IUserProfile['residence']
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { residence: mockResidence } }) }))
 const mockOpenSupport = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: mockOpenSupport }) }))
+const mockPush = jest.fn()
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 let mockIdentity: IdentityVerification | undefined
 jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({ identity: mockIdentity }) }))
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
@@ -27,6 +29,7 @@ beforeEach(() => {
     mockResidence = fixtureProfile.residence
     mockIdentity = undefined
     mockOpenSupport.mockClear()
+    mockPush.mockClear()
 })
 
 it.each<AppLocale>(['en', 'es-419', 'es-AR', 'pt-BR'])(
@@ -35,11 +38,7 @@ it.each<AppLocale>(['en', 'es-419', 'es-AR', 'pt-BR'])(
         const messages = await loadMessages(locale)
         const { container } = render(
             <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
-                <ClosedRowDrawer
-                    closed={{ kind: 'card-restricted', reason: 'geo-blocked' }}
-                    onClose={() => {}}
-                    onChangeResidence={() => {}}
-                />
+                <ClosedRowDrawer closed={{ kind: 'card-restricted', reason: 'geo-blocked' }} onClose={() => {}} />
             </NextIntlClientProvider>
         )
         expect(await screen.findByRole('dialog')).toHaveTextContent(
@@ -60,11 +59,7 @@ it('uses country copy for a pending move outside the US instead of the state-onl
     const messages = await loadMessages('en')
     render(
         <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-            <ClosedRowDrawer
-                closed={{ kind: 'card-restricted', reason: 'geo-blocked' }}
-                onClose={() => {}}
-                onChangeResidence={() => {}}
-            />
+            <ClosedRowDrawer closed={{ kind: 'card-restricted', reason: 'geo-blocked' }} onClose={() => {}} />
         </NextIntlClientProvider>
     )
     expect(await screen.findByRole('dialog')).toHaveTextContent(messages.profile.unlockPayments.cardNotAvailableNote)
@@ -77,11 +72,7 @@ it('words a provider refusal by its reason, never as the residence rule', async 
     const messages = await loadMessages('en')
     render(
         <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-            <ClosedRowDrawer
-                closed={{ kind: 'refused', reason: 'some_code_without_app_copy' }}
-                onClose={() => {}}
-                onChangeResidence={() => {}}
-            />
+            <ClosedRowDrawer closed={{ kind: 'refused', reason: 'some_code_without_app_copy' }} onClose={() => {}} />
         </NextIntlClientProvider>
     )
     const dialog = await screen.findByRole('dialog')
@@ -109,7 +100,7 @@ it('names only the refused account when Bridge does not offer it in the region',
     const messages = await loadMessages('en')
     render(
         <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-            <ClosedRowDrawer closed={closedBankRow(eur, false)} onClose={() => {}} onChangeResidence={() => {}} />
+            <ClosedRowDrawer closed={closedBankRow(eur, false)} onClose={() => {}} />
         </NextIntlClientProvider>
     )
     const dialog = await screen.findByRole('dialog')
@@ -124,11 +115,7 @@ describe('a row closed by a final ID rejection', () => {
         const messages = await loadMessages('en')
         render(
             <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-                <ClosedRowDrawer
-                    closed={{ kind: 'identity-rejected' }}
-                    onClose={() => {}}
-                    onChangeResidence={() => {}}
-                />
+                <ClosedRowDrawer closed={{ kind: 'identity-rejected' }} onClose={() => {}} />
             </NextIntlClientProvider>
         )
         return screen.findByRole('dialog')
@@ -157,5 +144,51 @@ describe('a row closed by a final ID rejection', () => {
         const dialog = await open({ status: 'failed', canRetry: false, rejectLabels: ['REGULATIONS_VIOLATIONS'] })
         expect(dialog).toHaveTextContent('We can’t verify you for Peanut right now')
         expect(screen.getByTestId('closed-row-title')).toHaveTextContent('Verification issue')
+    })
+})
+
+// TASK-25678: an approved residence moves through support, so the door says "Change residence" and
+// still leads to the residence drawer, which shows the support note.
+describe('the residence door', () => {
+    const renderResidenceRow = async () => {
+        const messages = await loadMessages('en')
+        render(
+            <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+                <ClosedRowDrawer
+                    closed={{ kind: 'residence', corridor: 'PIX_BR' }}
+                    onClose={() => {}}
+                    returnTo="/add-money/options"
+                />
+            </NextIntlClientProvider>
+        )
+    }
+
+    it('names a residence change for a user with an approved residence, and opens the residence drawer', async () => {
+        mockResidence = {
+            verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+            declared: null,
+            secondaryDeclaredCountry: null,
+        }
+        await renderResidenceRow()
+        expect(screen.queryByRole('button', { name: 'Update residence' })).not.toBeInTheDocument()
+        fireEvent.click(await screen.findByRole('button', { name: 'Change residence' }))
+        await waitFor(
+            () =>
+                expect(mockPush).toHaveBeenCalledWith(
+                    '/settings/verification?open=residence&returnTo=%2Fadd-money%2Foptions'
+                ),
+            { timeout: 2000 }
+        )
+    })
+
+    it('keeps "Update residence" for a user who only declared one', async () => {
+        mockResidence = {
+            verified: null,
+            declared: { country: 'PT', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+            secondaryDeclaredCountry: null,
+        }
+        await renderResidenceRow()
+        expect(await screen.findByRole('button', { name: 'Update residence' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Change residence' })).not.toBeInTheDocument()
     })
 })

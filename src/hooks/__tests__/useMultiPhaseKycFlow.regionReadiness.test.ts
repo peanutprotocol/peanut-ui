@@ -27,7 +27,6 @@ jest.mock('@/app/actions/sumsub', () => ({
     refreshVerificationSession: jest.fn(),
     initiateSelfHealResubmission: jest.fn(),
     restartIdentityVerification: jest.fn(),
-    startResidenceChangeVerification: jest.fn(),
     startKycAction: jest.fn(),
 }))
 jest.mock('@/hooks/useSumsubKycFlow', () => ({
@@ -44,7 +43,6 @@ jest.mock('@/hooks/useSumsubKycFlow', () => ({
             liveKycStatus: undefined,
             handleInitiateKyc: mockLegacyInitiate,
             handleRestartIdentity: jest.fn(),
-            handleResidenceChange: jest.fn(),
             handleSelfHealResubmit: jest.fn(),
             handleStartAction: jest.fn(),
             getActionKey: jest.fn(),
@@ -57,7 +55,6 @@ jest.mock('@/hooks/useSumsubKycFlow', () => ({
             isVerificationProgressModalOpen: !!mockSession,
             closeVerificationProgressModal: mockCloseVerificationProgressModal,
             isActionFlow: false,
-            isResidenceChangeFlow: false,
             isMultiLevel: false,
             documentConfig: undefined,
             documentAttemptId: undefined,

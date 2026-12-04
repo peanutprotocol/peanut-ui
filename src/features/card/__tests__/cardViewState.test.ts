@@ -29,7 +29,6 @@ function baseInput(overrides: Partial<CardViewInput> = {}): CardViewInput {
         isIssuing: false,
         pendingApplication: null,
         geoBlocked: false,
-        pendingResidenceBlocked: false,
         terminalKycError: null,
         hasPendingQuestions: false,
         planRefusal: null,
@@ -59,7 +58,6 @@ const cardViewInputArb: fc.Arbitrary<CardViewInput> = fc.record({
         nil: null,
     }),
     geoBlocked: fc.boolean(),
-    pendingResidenceBlocked: fc.boolean(),
     terminalKycError: fc.option(fc.constant('Support needed'), { nil: null }),
     hasPendingQuestions: fc.boolean(),
     planRefusal: fc.option(

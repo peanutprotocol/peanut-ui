@@ -455,7 +455,13 @@
                 "unverified": "Não confirmada",
                 "change": "Alterar",
                 "set": "Definir",
-                "pendingReverify": "Mudança para {country} pendente de verificação"
+                "supportLine": "Mudou de país? Fale com o suporte para alterar.",
+                "supportWhy": "Você vai precisar enviar um documento oficial que mostre seu endereço no novo país. O suporte envia um link seguro para isso.",
+                "supportWhyLabel": "O que você precisa para alterar",
+                "supportOnlyError": "Para alterar seu país de residência, fale com o suporte.",
+                "moveWaiting": "Sua mudança para {country} aguarda seu documento.",
+                "moveInReview": "Sua mudança para {country} está em análise.",
+                "moveRefused": "Sua mudança para {country} não foi aprovada."
             },
             "rows": {
                 "brl": "BRL · Pix",
@@ -469,27 +475,13 @@
             "cardNotAvailableNote": "O Peanut Card não está disponível para residentes do seu país.",
             "cardNotAvailableStateNote": "O Peanut Card não está disponível no seu estado.",
             "changeModal": {
-                "reviewTitle": "Em análise",
-                "reviewBody": "Estamos analisando seus documentos de residência.",
-                "manualReviewBody": "Uma pessoa está analisando seus documentos. Isso pode levar de 1 a 3 dias úteis.",
                 "title": "Alterar residência",
                 "description": "Escolha o país onde você mora legalmente: o que aparece nos seus documentos.",
                 "countryPlaceholder": "Selecione o país",
-                "verifiedMismatchNote": "Sua residência verificada não muda até que uma nova verificação seja aprovada. Enquanto estiver pendente, a disponibilidade seguirá as regras mais restritivas dos dois países.",
                 "fullRestrictionNote": "Atenção: transferências bancárias e emissão de cartão não estão disponíveis para residentes deste país.",
                 "cardRestrictionNote": "Atenção: o cartão não está disponível para residentes deste país.",
                 "bankingRestrictionNote": "Atenção: transferências bancárias não estão disponíveis para residentes deste país.",
-                "save": "Salvar",
-                "saveAndReverify": "Enviar documentos",
-                "lostTitle": "Você vai perder alguns serviços",
-                "lostBody": "{country} não permite {services}. Eles ficam pausados quando você envia sua mudança.",
-                "saveAnyway": "Mudar mesmo assim",
-                "lost": {
-                    "card": "o Peanut Card",
-                    "bank": "contas bancárias",
-                    "local": "transferências bancárias locais",
-                    "qr": "Pagamentos QR"
-                }
+                "save": "Salvar"
             },
             "degraded": {
                 "title": "A verificação está temporariamente fora do ar",
@@ -1941,9 +1933,6 @@
             "geoBlockedTitle": "Os cartões ainda não estão disponíveis nesta região",
             "geoBlockedBody": "A disponibilidade do cartão depende de onde você mora. Você pode continuar usando os outros recursos do Peanut disponíveis para você.",
             "geoBlockedPolicyLink": "Veja quais regiões estão restritas",
-            "pendingResidenceBlockedTitle": "Mudança de residência pendente",
-            "pendingResidenceBlockedBody": "Sua residência aprovada continua ativa, mas as solicitações de cartão ficam pausadas enquanto houver uma mudança de residência pendente. Revise ou cancele essa mudança para continuar.",
-            "pendingResidenceBlockedCta": "Revisar mudança de residência",
             "pendingIdentityBody": "Vamos configurar seu cartão quando a verificação de identidade terminar."
         },
         "cancel": {
@@ -3374,7 +3363,6 @@
         "errorVerificationFailed": "A verificação falhou. Tente novamente.",
         "errorInitiateFailed": "Não conseguimos iniciar a verificação. Tente novamente.",
         "errorRestartFailed": "Não conseguimos reiniciar a verificação de identidade. Tente novamente.",
-        "errorResidenceChangeFailed": "Não conseguimos iniciar a verificação de residência. Tente novamente.",
         "errorResubmitFailed": "Não conseguimos iniciar o reenvio de documentos. Tente novamente.",
         "errorResubmitUnavailable": "Não há nenhum documento para enviar agora.",
         "errorNoResponse": "Sem resposta do servidor. Tente novamente.",
@@ -4095,7 +4083,7 @@
                 "state": "Estado ou região",
                 "postCode": "CEP ou código postal",
                 "country": "País",
-                "countryLocked": "Seu país de residência. Você pode alterar em Perfil.",
+                "countryLocked": "Seu país de residência. Para alterar, fale com o suporte.",
                 "changeResidence": "Alterar seu país de residência",
                 "phone": "Número de telefone",
                 "isPep": "Ocupo um cargo público",
@@ -5216,7 +5204,8 @@
             "referenceRequired": "Toda transferência precisa desta referência.",
             "termsToggle": "Limites e tarifas",
             "residenceCta": "Atualizar residência",
-            "qrPayCta": "Pagar um código QR"
+            "qrPayCta": "Pagar um código QR",
+            "residenceChangeCta": "Alterar residência"
         },
         "share": {
             "copyCta": "Copiar todos os dados",
@@ -5446,7 +5435,7 @@
         "errors": {
             "generic": "Não conseguimos abrir a conta. Tente de novo em instantes.",
             "notAvailable": "Os dados bancários ainda não estão disponíveis para a sua conta.",
-            "residenceRestricted": "Os dados bancários não estão disponíveis onde você mora. Atualize sua residência se você mudou.",
+            "residenceRestricted": "Os dados bancários não estão disponíveis onde você mora. Se você mudou, fale com o suporte.",
             "accountLimit": "Você chegou ao seu limite de contas. O suporte pode abrir outra para você.",
             "refused": "Não conseguimos abrir esta conta agora. Tente de novo em alguns minutos. Se continuar falhando, fale com o suporte.",
             "providerRefused": "Não conseguimos abrir esta conta, e tentar de novo não vai mudar isso. Fale com o suporte e a gente verifica.",

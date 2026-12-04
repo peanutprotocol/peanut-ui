@@ -41,7 +41,7 @@ import {
     type KycPlanNeed,
 } from '@/app/actions/types/kyc-workflow.types'
 import { localizedCountryName } from '@/utils/country-name.utils'
-import { pendingResidenceCountry } from '@/utils/residence-profile'
+import { approvedResidenceCountry, residenceMoveOf, residenceSupportOnly } from '@/utils/residence-profile'
 import { identityDocuments } from '@/utils/kyc-document-plan.utils'
 import { IdentityDocumentScreen } from './components/IdentityDocumentScreen'
 import { QuestionStepScreen, trackSaveOutcome } from './components/QuestionStepScreen'
@@ -80,7 +80,6 @@ import {
     PAYMENT_METHODS_HREF,
     phoneJoinsAddress,
     questionPages,
-    RESIDENCE_CHANGE_HREF,
     resumeStep,
     screenOfStep,
     stepProgress,
@@ -619,7 +618,6 @@ function PaperworkVerificationSteps({
     const router = useRouter()
     const { user, fetchUser } = useAuth()
     const completeCandidate = useCandidateReturn(returnTo)
-    const modals = useModalsContextOptional()
     // The picked document's name for Sumsub's ID step; a retry without a pick keeps the last one.
     const [identityStepTitle, setIdentityStepTitle] = useState<string>()
     const exit = useSafeBack('/home')
@@ -1461,17 +1459,15 @@ function PaperworkVerificationSteps({
                     userId={user?.user.userId}
                     declared={user?.residence?.declared?.country ?? questions.residence}
                     declaredSecond={user?.residence?.secondaryDeclaredCountry}
-                    verified={user?.residence?.verified?.country ?? null}
-                    pending={pendingResidenceCountry(user?.residence)}
-                    pendingStatus={user?.residence?.declared?.status}
-                    onContactSupport={modals ? () => modals.setIsSupportModalOpen(true) : undefined}
+                    approved={approvedResidenceCountry(user?.residence)}
+                    supportOnly={residenceSupportOnly(user?.residence)}
+                    move={residenceMoveOf(user?.residence)}
                     onSaved={async () => {
                         // The questions follow the residence: the server rebuilds them for the new country.
                         queueGeneration.current += 1
                         await Promise.resolve(fetchUser()).catch(() => {})
                         await reload()
                     }}
-                    onReverify={() => router.push(RESIDENCE_CHANGE_HREF)}
                 />
             )}
             <SumsubKycWrapper
