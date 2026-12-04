@@ -1,0 +1,23 @@
+'use client'
+
+import { useFormatter, useLocale } from 'next-intl'
+import { useCallback } from 'react'
+import { formatAmountNumber } from '@/utils/currency'
+
+/** dollar amounts and short dates ("5 Mar") as the rewards screens print them */
+export function useRewardsFormat() {
+    const locale = useLocale()
+    const format = useFormatter()
+    const money = useCallback((usd: number) => `$${formatAmountNumber(usd, 2, 2, locale)}`, [locale])
+    // an instant (expiry, unlock) shows in the viewer's own time zone, which the intl provider carries
+    const instant = useCallback(
+        (iso: string) => format.dateTime(new Date(iso), { day: 'numeric', month: 'short' }),
+        [format]
+    )
+    // a calendar date (season end, season start) is the same day everywhere, so it is read in utc
+    const calendarDay = useCallback(
+        (date: string) => format.dateTime(new Date(date), { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+        [format]
+    )
+    return { money, instant, calendarDay }
+}
