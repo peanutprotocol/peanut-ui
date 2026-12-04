@@ -52,9 +52,11 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
     const openPage = useRef(false)
     const confirming = useRef(false)
     const lifetime = useRef(0)
-    // Snapshot the exact accept-tos action key this prompt started for, so confirming it never suppresses a different variant.
+    // Capture the exact accept-tos action key before an attempt starts and freeze it while the page is open or
+    // confirming, so a live `/users/me` refresh advancing to another terms variant (e.g. SEPA v2) neither cancels
+    // the in-flight confirmation nor marks the new key as accepted.
     const activeActionKey = useRef<string | undefined>(actionKey)
-    if (actionKey) activeActionKey.current = actionKey
+    if (!openPage.current && !confirming.current) activeActionKey.current = actionKey
 
     // reset state when step is hidden
     useEffect(() => {
@@ -72,26 +74,29 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
         return () => {
             lifetime.current += 1
         }
-    }, [visible, country, actionKey, user?.user?.userId])
+        // Only reset when the step hides or switches country/user — never on a live actionKey refresh mid-attempt.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [visible, country, user?.user?.userId])
 
     const confirm = useCallback(
         async (source: Exclude<IframeCloseSource, 'manual'>) => {
             if (confirming.current) return
             const generation = lifetime.current
+            const attemptActionKey = activeActionKey.current
             confirming.current = true
             setIsConfirming(true)
             try {
                 const outcome = await resolveBridgeTosClose(fetchUser, source, country)
                 if (generation !== lifetime.current) return
                 if (outcome === 'accepted') {
-                    markBridgeTosAccepted(user?.user?.userId, activeActionKey.current)
+                    markBridgeTosAccepted(user?.user?.userId, attemptActionKey)
                     onAccepted?.()
                     onComplete()
                     return
                 }
                 // another terms page cannot change it, so nothing here offers one
                 if (outcome === 'unconfirmed') {
-                    markBridgeTosAccepted(user?.user?.userId, activeActionKey.current)
+                    markBridgeTosAccepted(user?.user?.userId, attemptActionKey)
                     onAccepted?.()
                     setUnconfirmed(true)
                     return

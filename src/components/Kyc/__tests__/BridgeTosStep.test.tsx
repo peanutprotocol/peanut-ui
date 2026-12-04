@@ -79,7 +79,7 @@ describe('BridgeTosStep', () => {
         onAccepted = jest.fn(),
         actionKey = 'accept-tos'
     ) => {
-        render(
+        const view = render(
             <IntlWrapper>
                 <BridgeTosStep
                     visible
@@ -90,7 +90,7 @@ describe('BridgeTosStep', () => {
                 />
             </IntlWrapper>
         )
-        return { onComplete, onSkip, onAccepted }
+        return { ...view, onComplete, onSkip, onAccepted }
     }
 
     it('names the account provider and links the terms of the verified residence before any consent action', () => {
@@ -307,6 +307,49 @@ describe('BridgeTosStep', () => {
         await act(async () => closeIframe?.('tos_accepted'))
         expect(onAccepted).toHaveBeenCalledTimes(1)
         expect(onComplete).not.toHaveBeenCalled()
+
+        const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
+        expect(result.current.has('accept-tos')).toBe(true)
+        expect(result.current.has('accept-tos:sepa')).toBe(false)
+    })
+
+    it('keeps confirming and marks the original actionKey even if actionKey refreshes to SEPA v2 mid-confirmation', async () => {
+        let resolveConfirm!: (value: CloseOutcome) => void
+        mockResolveClose.mockImplementationOnce(
+            () =>
+                new Promise<CloseOutcome>((resolve) => {
+                    resolveConfirm = resolve
+                })
+        )
+        const { rerender, onAccepted, onComplete, onSkip } = renderStep(jest.fn(), jest.fn(), jest.fn(), 'accept-tos')
+        await openTos()
+
+        let pendingClose!: Promise<void>
+        await act(async () => {
+            pendingClose = Promise.resolve(closeIframe?.('tos_accepted'))
+            await Promise.resolve()
+        })
+
+        // Simulate /users/me advancing to SEPA v2 while base terms confirmation is still polling
+        rerender(
+            <IntlWrapper>
+                <BridgeTosStep
+                    visible
+                    actionKey="accept-tos:sepa"
+                    onAccepted={onAccepted}
+                    onComplete={onComplete}
+                    onSkip={onSkip}
+                />
+            </IntlWrapper>
+        )
+        expect(screen.getByRole('button', { name: /Continue/i })).toBeDisabled()
+
+        await act(async () => {
+            resolveConfirm('unconfirmed')
+            await pendingClose
+        })
+        expect(onAccepted).toHaveBeenCalledTimes(1)
+        expect(screen.getByText(TOS.unconfirmedTitle)).toBeInTheDocument()
 
         const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
         expect(result.current.has('accept-tos')).toBe(true)
