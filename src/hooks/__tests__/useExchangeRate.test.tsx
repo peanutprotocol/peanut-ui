@@ -64,3 +64,53 @@ describe('useExchangeRate retries', () => {
         client.clear()
     })
 })
+
+describe('useExchangeRate side', () => {
+    beforeEach(() => mockFetchDisplayRate.mockReset())
+
+    // A deposit screen and a withdrawal screen on one pair must never share a
+    // cached rate: the sell side carries Peanut's withdrawal margin (TASK-25700).
+    it('reads the buy side for a deposit and the sell side by default, each cached apart', async () => {
+        mockFetchDisplayRate.mockImplementation(async (_from: string, _to: string, side: string) =>
+            side === 'buy' ? 0.87 : 0.85
+        )
+        const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retryDelay: 0 } } })
+        const wrapper = ({ children }: { children: React.ReactNode }) =>
+            React.createElement(QueryClientProvider, { client }, children)
+
+        const { result } = renderHook(
+            () => ({
+                deposit: useExchangeRate({ sourceCurrency: 'USD', destinationCurrency: 'EUR', side: 'buy' }),
+                withdrawal: useExchangeRate({ sourceCurrency: 'USD', destinationCurrency: 'EUR' }),
+            }),
+            { wrapper }
+        )
+
+        await waitFor(() => {
+            expect(result.current.deposit.exchangeRate).toBe(0.87)
+            expect(result.current.withdrawal.exchangeRate).toBe(0.85)
+        })
+        expect(mockFetchDisplayRate).toHaveBeenCalledWith('USD', 'EUR', 'buy')
+        expect(mockFetchDisplayRate).toHaveBeenCalledWith('USD', 'EUR', 'sell')
+        client.clear()
+    })
+
+    it('a failed buy-side read is an error, never the sell-side rate', async () => {
+        mockFetchDisplayRate.mockImplementation(async (_from: string, _to: string, side: string) => {
+            if (side === 'buy') throw new FxApiError(400, 'USD', 'EUR')
+            return 0.85
+        })
+        const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0, retryDelay: 0 } } })
+        const wrapper = ({ children }: { children: React.ReactNode }) =>
+            React.createElement(QueryClientProvider, { client }, children)
+
+        const { result } = renderHook(
+            () => useExchangeRate({ sourceCurrency: 'USD', destinationCurrency: 'EUR', side: 'buy' }),
+            { wrapper }
+        )
+
+        await waitFor(() => expect(result.current.isError).toBe(true))
+        expect(result.current.exchangeRate).toBe(0)
+        client.clear()
+    })
+})

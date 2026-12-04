@@ -73,14 +73,31 @@ function isSelectionSource(currency: string, source: FxSource, selection: Exclud
 
 export interface FxRateQuote {
     rate: number
+    /** `to` units it costs to buy one `from`; null when the body has no usable one. */
+    buyRate: number | null
     fromSource: FxSource
     toSource: FxSource
     /** Backend `generatedAt`, ISO. */
     generatedAt: string
 }
 
-function parseFxRateResponse(value: unknown, from: string, to: string): number | null {
-    return parseFxRateQuote(value, from, to)?.rate ?? null
+/**
+ * The side of a pair a flow pays. `sell` is `rate`, the `to` units one `from`
+ * sells for: USD → EUR is a withdrawal. `buy` is `buyRate`, the `to` units it
+ * costs to buy one `from`: USD → EUR read this way is a EUR deposit.
+ */
+export type FxRateSide = 'sell' | 'buy'
+
+/** A buyRate inside the same envelope as `rate`, or null. */
+function parseBuyRate(value: unknown): number | null {
+    if (typeof value !== 'string' || !PLAIN_DECIMAL.test(value)) return null
+    const rate = Number(value)
+    return Number.isFinite(rate) && rate >= MIN_DISPLAY_RATE && rate <= MAX_DISPLAY_RATE ? rate : null
+}
+
+function parseFxRateResponse(value: unknown, from: string, to: string, side: FxRateSide): number | null {
+    const quote = parseFxRateQuote(value, from, to)
+    return (side === 'buy' ? quote?.buyRate : quote?.rate) ?? null
 }
 
 /**
@@ -130,7 +147,13 @@ export function parseFxRateQuote(value: unknown, from: string, to: string): FxRa
 
     const rate = Number(data.rate)
     if (!Number.isFinite(rate) || rate < MIN_DISPLAY_RATE || rate > MAX_DISPLAY_RATE) return null
-    return { rate, fromSource: data.fromSource, toSource: data.toSource, generatedAt: data.generatedAt as string }
+    return {
+        rate,
+        buyRate: parseBuyRate(data.buyRate),
+        fromSource: data.fromSource,
+        toSource: data.toSource,
+        generatedAt: data.generatedAt as string,
+    }
 }
 
 /**
@@ -139,7 +162,11 @@ export function parseFxRateQuote(value: unknown, from: string, to: string): FxRa
  * compatibility route. Commit paths still use getCurrencyPrice to fetch an
  * execution-side quote.
  */
-export async function fetchDisplayRate(fromCurrency: string, toCurrency: string): Promise<number> {
+export async function fetchDisplayRate(
+    fromCurrency: string,
+    toCurrency: string,
+    side: FxRateSide = 'sell'
+): Promise<number> {
     const from = fromCurrency.toUpperCase()
     const to = toCurrency.toUpperCase()
     // Exact mathematical identity does not depend on network availability and
@@ -165,7 +192,7 @@ export async function fetchDisplayRate(fromCurrency: string, toCurrency: string)
         throw new Error(`FX API returned invalid JSON for ${from}→${to}`)
     }
 
-    const rate = parseFxRateResponse(data, from, to)
+    const rate = parseFxRateResponse(data, from, to, side)
     if (rate === null) {
         throw new Error(`FX API returned an invalid rate contract for ${from}→${to}`)
     }

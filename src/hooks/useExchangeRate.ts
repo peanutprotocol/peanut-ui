@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useDebounce } from './useDebounce'
 import { useQuery } from '@tanstack/react-query'
-import { fetchDisplayRate, FxApiError } from '@/utils/fx.utils'
+import { fetchDisplayRate, FxApiError, type FxRateSide } from '@/utils/fx.utils'
 import { checkedConversion, parsePositiveRate } from '@/lib/money'
 
 type InputValue = number | ''
@@ -11,6 +11,8 @@ interface UseExchangeRateProps {
     destinationCurrency: string
     initialSourceAmount?: number
     enabled?: boolean
+    /** The side the flow behind the screen pays; `buy` for a deposit into `destinationCurrency`. */
+    side?: FxRateSide
 }
 
 interface UseExchangeRateReturn {
@@ -30,6 +32,7 @@ export function useExchangeRate({
     destinationCurrency,
     initialSourceAmount = 10,
     enabled = true,
+    side = 'sell',
 }: UseExchangeRateProps): UseExchangeRateReturn {
     // State
     const [sourceAmount, setSourceAmount] = useState<InputValue>(
@@ -94,12 +97,12 @@ export function useExchangeRate({
         isLoading,
         isError,
     } = useQuery<{ rate: number }>({
-        queryKey: ['exchangeRate', sourceCurrency, destinationCurrency],
+        queryKey: ['exchangeRate', sourceCurrency, destinationCurrency, side],
         // First-party browsers and native clients both call api.peanut.me
         // directly. This preserves the real client IP at the API rate limiter;
         // proxying normal web traffic through Vercel collapses every user onto
         // one egress address and lets one noisy client throttle everyone.
-        queryFn: async () => ({ rate: await fetchDisplayRate(sourceCurrency, destinationCurrency) }),
+        queryFn: async () => ({ rate: await fetchDisplayRate(sourceCurrency, destinationCurrency, side) }),
         staleTime: 5 * 60 * 1000, // 5 minutes
         gcTime: 10 * 60 * 1000, // garbage collect after 10 minutes
         refetchOnWindowFocus: true, // Refresh rates when user returns to tab
