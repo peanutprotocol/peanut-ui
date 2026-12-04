@@ -4425,7 +4425,8 @@
             "under_minimum_age": "Solo a partir de los 18 años",
             "bridge_processing_slow": "Está tardando más de lo normal. Nuestro socio de pagos todavía está revisando tus datos. Contacta a soporte y lo revisamos.",
             "questions_missing": "Responde una pregunta más para terminar de configurarlo.",
-            "bridge_region_unavailable": "Nuestro socio de pagos no ofrece esta cuenta donde vives. Tus otras cuentas y tus fondos en Peanut no se ven afectados."
+            "bridge_region_unavailable": "Nuestro socio de pagos no ofrece esta cuenta donde vives. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
+            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Toma una foto nueva de tu documento físico."
         }
     },
     "recoverFunds": {

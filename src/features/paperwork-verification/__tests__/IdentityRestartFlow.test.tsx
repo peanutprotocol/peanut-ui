@@ -205,6 +205,10 @@ describe('IdentityRestartFlow', () => {
     it.each([
         ['id_expired', 'Your ID has expired. Add a valid one to keep your accounts working.'],
         ['id_verification_failed', "We couldn't verify your ID. Add a valid one to keep your accounts working."],
+        [
+            'bridge_id_photo_replica',
+            'Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID.',
+        ],
         ['identity_verification_required', 'Our card partner needs a new photo of your ID and a selfie.'],
         [
             'card_id_not_accepted',

@@ -693,6 +693,81 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'paperwork-verification-restart-id-photo-replica': {
+        capture: { expectSelector: '[data-testid="verify-restart-reason"]' },
+        route: '/verify?step=id&restart=1',
+        about: 'Bridge took the ID photo for a picture of a screen or a copy: the restart asks for a new photo of the physical ID and says why.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'action_required' },
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'bridge.sepa_eu',
+                            provider: 'bridge',
+                            method: 'SEPA_EU',
+                            channel: 'bank',
+                            country: 'EU',
+                            currency: 'EUR',
+                            status: 'blocked',
+                            blockingActions: ['restart-identity'],
+                            reason: {
+                                code: 'bridge_id_photo_replica',
+                                userMessage:
+                                    'Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        { key: 'restart-identity', kind: 'restart-identity', purpose: 'bridge_id_photo_replica' },
+                    ],
+                    restrictions: [],
+                },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(null, { qr: false, bank: true, local: false, card: false }),
+                residence: 'PT',
+                openFeatures: { qr: false, bank: true, local: false, card: false },
+                routes: [
+                    {
+                        id: 'base',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                types: ['PASSPORT', 'ID_CARD', 'RESIDENCE_PERMIT'],
+                                countries: ['PT'],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'GET /users/kyc/profile': {
+                ...profile('ACTION_REQUIRED'),
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'ACTION_REQUIRED',
+                    },
+                ],
+            },
+        },
+    },
     'paperwork-verification-needs-signup': {
         views: [
             {

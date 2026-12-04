@@ -4425,7 +4425,8 @@
             "under_minimum_age": "Only from age 18",
             "bridge_processing_slow": "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it.",
             "questions_missing": "Answer one more question to finish setting this up.",
-            "bridge_region_unavailable": "Our payment partner doesn't offer this account where you live. Your other accounts and your funds on Peanut are not affected."
+            "bridge_region_unavailable": "Our payment partner doesn't offer this account where you live. Your other accounts and your funds on Peanut are not affected.",
+            "bridge_id_photo_replica": "Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID."
         }
     },
     "recoverFunds": {
