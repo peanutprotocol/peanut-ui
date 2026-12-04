@@ -456,7 +456,7 @@
                 "unverified": "Não confirmada",
                 "change": "Alterar",
                 "set": "Definir",
-                "supportLine": "Mudou de país? Fale com o suporte para alterar.",
+                "supportLine": "Mudou de país?",
                 "supportWhy": "Você vai precisar de um documento de identidade oficial emitido pelo seu novo país, como uma autorização de residência ou um passaporte.",
                 "supportWhyLabel": "O que você precisa para alterar",
                 "supportOnlyError": "Para alterar seu país de residência, fale com o suporte.",

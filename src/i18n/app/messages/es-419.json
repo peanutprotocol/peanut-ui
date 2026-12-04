@@ -456,7 +456,7 @@
                 "unverified": "Sin confirmar",
                 "change": "Cambiar",
                 "set": "Definir",
-                "supportLine": "¿Te mudaste a otro país? Contacta a soporte para cambiarlo.",
+                "supportLine": "¿Te mudaste de país?",
                 "supportWhy": "Necesitarás un documento de identidad oficial emitido por tu nuevo país, como un permiso de residencia o un pasaporte.",
                 "supportWhyLabel": "Qué necesitas para cambiarlo",
                 "supportOnlyError": "Para cambiar tu país de residencia, contacta a soporte.",
