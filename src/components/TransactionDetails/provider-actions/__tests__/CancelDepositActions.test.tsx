@@ -242,7 +242,7 @@ describe('CancelDepositActions confirm text', () => {
         const text = confirmText(pendingMantecaOnramp('ARS'))
 
         expect(text).toContain(
-            'If your pesos arrive after you cancel, we convert them to dollars and add them to your Peanut balance within a few hours.'
+            'If your pesos arrive after you cancel, we convert them to dollars and add them to your Peanut balance, usually within a few hours.'
         )
         expect(text).not.toContain('returned to your bank')
     })
