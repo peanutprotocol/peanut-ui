@@ -3458,7 +3458,6 @@
             "agreementsNeeded": "Faltan los acuerdos",
             "notAvailable": "No disponible",
             "verifyAgain": "Verificar de nuevo con documento de {country}",
-            "verifyAgainPlain": "Verificar de nuevo",
             "verifyAgainNote": "Inicia una nueva verificación de identidad.",
             "uploadNow": "Subir ahora",
             "later": "Más tarde",
@@ -3855,9 +3854,10 @@
         "paperworkVerification": {
             "reverify": {
                 "inviteTitle": "Vuelve a verificar tu identidad",
-                "inviteCard": "Es necesario para configurar tu tarjeta.",
-                "inviteBank": "Es necesario para abrir tu cuenta bancaria.",
-                "inviteLocal": "Es necesario para abrir tu cuenta local.",
+                "inviteCard": "Verificaste tu identidad antes de que cambiáramos el proceso. Para pedir la tarjeta, el emisor de la tarjeta necesita una foto nueva de tu documento y una selfie. Tus cuentas actuales siguen disponibles.",
+                "inviteBank": "Verificaste tu identidad antes de que cambiáramos el proceso. Para abrir una cuenta bancaria, nuestro proveedor necesita una foto nueva de tu documento y una selfie. Tus cuentas actuales siguen disponibles.",
+                "inviteLocal": "Verificaste tu identidad antes de que cambiáramos el proceso. Para abrir una cuenta local, nuestro proveedor necesita una foto nueva de tu documento y una selfie. Tus cuentas actuales siguen disponibles.",
+                "start": "Verificar identidad",
                 "pendingTitle": "Estamos revisando tu identidad",
                 "pendingDescription": "Puedes seguir usando tus cuentas actuales.",
                 "refusalTitle": "No pudimos volver a verificar tu identidad",
