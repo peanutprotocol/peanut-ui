@@ -333,7 +333,7 @@ describe('rewards-v3-legacy', () => {
         renderRoute(REWARDS_LEGACY)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$32.40')).toBeInTheDocument()
-        expect(within(balance).getByText('$12.40 expires on Mar 1.')).toBeInTheDocument()
+        expect(within(balance).getByText('$12.40 expires on Dec 31.')).toBeInTheDocument()
     })
 
     it('lists the migrated lots in the history like any other available Reward, with their expiry', async () => {
@@ -344,7 +344,7 @@ describe('rewards-v3-legacy', () => {
         expect(within(sheet).getByText('Available until Mar 9')).toBeInTheDocument()
         expect(within(sheet).getByText('Invite')).toBeInTheDocument()
         expect(within(sheet).getByText('From Peanut')).toBeInTheDocument()
-        expect(within(sheet).getAllByText('Available until Mar 1')).toHaveLength(2)
+        expect(within(sheet).getAllByText('Available until Dec 31')).toHaveLength(2)
         expect(within(sheet).getByText('$8.40')).toBeInTheDocument()
         expect(within(sheet).getByText('$4')).toBeInTheDocument()
     })
