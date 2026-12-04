@@ -9,8 +9,8 @@ import * as Sentry from '@/utils/sentry-lazy'
  * tag and files one Issue Inbox task per group.
  *
  * Not reported: 401 (the session expired, handled by auth), 429 (a cooldown the app shows),
- * 5xx (each caller already reports those), and an answer that names the step to take instead,
- * because the app follows it and the user is not stuck.
+ * 5xx (the generic report and the callers keep those), and an answer that names a next step the
+ * caller follows (`follows`), because the user is not stuck.
  */
 
 /** The offered step the app started. Sentry tag `offered_step`. */
@@ -40,42 +40,23 @@ export interface OfferedStepContext {
     step: OfferedStep
     /** The action key family or provider, such as `sumsub`, `bridge-hosted` or `BRIDGE`. Tag `offered_step_family`. */
     family: string
+    /**
+     * The answers this caller turns into another step: a field the API sets (`fallback`, `entry`,
+     * `nextAction`) or a code in `code`, `error`, `reason` or `requiredAction`. Such an answer sends
+     * nothing, because the user is not stuck. A next step this caller does not follow is a refusal:
+     * start-action's `supplement_not_required` without a `fallback` leaves the user on an error.
+     */
+    follows?: readonly string[]
 }
-
-/** Fields with which the API names the step to take instead (start-action, resubmit, restart, deposit accounts). */
-const NEXT_STEP_FIELDS = ['fallback', 'requiredAction', 'nextAction', 'entry'] as const
-
-/** Codes with which the API sends the app to another step, or tells it to wait. */
-const NEXT_STEP_CODES = new Set([
-    'RESTART_IDENTITY',
-    'feature_reverification_required',
-    'feature_selection_required',
-    'paperwork_verification_required',
-    'questions_missing',
-    'identity_not_approved',
-    'existing_verification',
-    'PIX_PROVIDER_MOVED',
-    'supplement_not_required',
-    'supplement_changed',
-    'nothing_owed',
-    'RESIDENCE_ACTION_REVIEW_PENDING',
-    'replacement_choice_frozen',
-    'replacement_reset_required',
-    'pending-residence-blocked',
-    'collateral_not_deployed',
-])
 
 const asRecord = (body: unknown): Record<string, unknown> =>
     body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
 
-const textFields = (body: Record<string, unknown>) =>
-    [body.code, body.error, body.reason].filter((value): value is string => typeof value === 'string')
-
-/** True when the answer names the step to take instead of the refused one. */
-export function namesNextStep(body: unknown): boolean {
+/** True when the answer is one of the next steps this caller follows. */
+export function namesNextStep(body: unknown, follows: readonly string[] = []): boolean {
     const record = asRecord(body)
-    if (NEXT_STEP_FIELDS.some((field) => record[field] != null)) return true
-    return textFields(record).some((value) => NEXT_STEP_CODES.has(value))
+    const codes = [record.code, record.error, record.reason, record.requiredAction]
+    return follows.some((name) => record[name] != null || codes.includes(name))
 }
 
 /** 401 is an expired session (auth handles it), 429 a cooldown the app shows; 5xx have their own reports. */
@@ -116,8 +97,8 @@ export interface OfferedStepRefusal extends OfferedStepContext {
 }
 
 /** One Sentry warning when the API answers 4xx to a step it offered. */
-export function reportOfferedStepRefused({ step, family, route, status, body }: OfferedStepRefusal): void {
-    if (!isOfferedStepRefusalStatus(status) || namesNextStep(body)) return
+export function reportOfferedStepRefused({ step, family, follows, route, status, body }: OfferedStepRefusal): void {
+    if (!isOfferedStepRefusalStatus(status) || namesNextStep(body, follows)) return
     const code = refusalCodeOf(body)
     Sentry.withScope((scope) => {
         scope.setLevel('warning')

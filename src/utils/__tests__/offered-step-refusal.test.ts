@@ -49,18 +49,46 @@ describe('reportOfferedStepRefused', () => {
         expect(mockCaptureMessage).not.toHaveBeenCalled()
     })
 
+    const startAction = { ...resubmit404, step: 'start_action' as const, family: 'supplement' }
+    const START_ACTION_FOLLOWS = ['fallback', 'entry', 'RESTART_IDENTITY']
+
     it.each([
-        ['a fallback', { error: 'supplement_not_required', fallback: 'contact-support' }],
-        ['a restart redirect', { code: 'RESTART_IDENTITY', requiredAction: 'RESTART_IDENTITY' }],
-        ['a terms step', { error: 'Bridge terms of service must be accepted first', requiredAction: 'BRIDGE_TOS' }],
-        ['a re-verification entry', { code: 'feature_reverification_required', entry: { feature: 'card' } }],
-        ['an activation action', { error: 'activation_required', nextAction: { key: 'sumsub:poa' } }],
-        ['nothing owed', { error: 'Nothing left to verify', reason: 'nothing_owed' }],
-        ['a moved Pix', { error: 'provider_moved', code: 'PIX_PROVIDER_MOVED' }],
-        ['a frozen document', { code: 'replacement_choice_frozen', document: { type: 'PASSPORT' } }],
-    ])('reports nothing for an answer that names the next step: %s', (_label, body) => {
-        reportOfferedStepRefused({ ...resubmit404, status: 409, body })
+        ['a supplement fallback', ['fallback'], { error: 'supplement_not_required', fallback: 'contact-support' }],
+        ['a restart redirect', ['RESTART_IDENTITY'], { code: 'RESTART_IDENTITY', requiredAction: 'RESTART_IDENTITY' }],
+        ['a re-verification entry', ['entry'], { code: 'feature_reverification_required', entry: { feature: 'card' } }],
+        ['nothing owed', ['fallback'], { error: 'Nothing left to verify', reason: 'nothing_owed', fallback: 'wait' }],
+        ['a moved Pix', ['PIX_PROVIDER_MOVED'], { error: 'provider_moved', code: 'PIX_PROVIDER_MOVED' }],
+        ['a frozen document', ['replacement_choice_frozen'], { code: 'replacement_choice_frozen', document: {} }],
+        [
+            'identity first, for activation',
+            ['questions_missing', 'identity_not_approved'],
+            { error: 'identity_not_approved' },
+        ],
+    ])('reports nothing for a next step the caller follows: %s', (_label, follows, body) => {
+        reportOfferedStepRefused({ ...startAction, status: 409, follows, body })
         expect(mockCaptureMessage).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['supplement_not_required with no fallback', { error: 'supplement_not_required' }, 'supplement_not_required'],
+        ['supplement_changed', { error: 'supplement_changed' }, 'supplement_changed'],
+        ['identity_not_approved', { error: 'identity_not_approved' }, 'identity_not_approved'],
+    ])('reports a code-only answer start-action cannot follow: %s', (_label, body, code) => {
+        reportOfferedStepRefused({ ...startAction, status: 409, follows: START_ACTION_FOLLOWS, body })
+        expect(mockCaptureMessage).toHaveBeenCalledWith(
+            `Offered step refused: POST /users/identity/resubmit 409 ${code}`,
+            'warning'
+        )
+    })
+
+    it('reports a terms step the resubmit caller does not follow', () => {
+        reportOfferedStepRefused({
+            ...resubmit404,
+            status: 409,
+            follows: ['RESTART_IDENTITY'],
+            body: { error: 'Bridge terms of service must be accepted first', requiredAction: 'BRIDGE_TOS' },
+        })
+        expect(mockCaptureMessage).toHaveBeenCalledTimes(1)
     })
 })
 
@@ -78,8 +106,9 @@ describe('refusalCodeOf', () => {
 })
 
 describe('namesNextStep', () => {
-    it('is false for a plain refusal', () => {
-        expect(namesNextStep({ error: 'No provider rejection found' })).toBe(false)
-        expect(namesNextStep(null)).toBe(false)
+    it('is false for a plain refusal or with nothing followed', () => {
+        expect(namesNextStep({ error: 'No provider rejection found' }, ['fallback'])).toBe(false)
+        expect(namesNextStep({ error: 'supplement_not_required', fallback: 'wait' })).toBe(false)
+        expect(namesNextStep(null, ['fallback'])).toBe(false)
     })
 })

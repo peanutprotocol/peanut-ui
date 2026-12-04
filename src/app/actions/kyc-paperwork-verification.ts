@@ -255,7 +255,11 @@ export async function startPaperworkVerificationIdentity(
     try {
         response = await call(`/users/kyc/attempts/${encodeURIComponent(attemptId)}/token`, 'identity_session', {
             method: 'POST',
-            offeredStep: { step: 'document_attempt', family: 'paperwork' },
+            offeredStep: {
+                step: 'document_attempt',
+                family: 'paperwork',
+                follows: ['existing_verification', 'questions_missing'],
+            },
             body: JSON.stringify({ document }),
             ...(beforeDispatch && { beforeDispatch }),
         })
@@ -306,7 +310,7 @@ export async function savePaperworkVerificationFeatures(
     try {
         response = await call('/users/kyc-intents', 'feature_selection', {
             method: 'PUT',
-            offeredStep: { step: 'feature_intent', family: 'paperwork' },
+            offeredStep: { step: 'feature_intent', family: 'paperwork', follows: ['questions_missing'] },
             body: JSON.stringify(features),
         })
     } catch {

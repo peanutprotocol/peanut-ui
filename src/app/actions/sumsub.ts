@@ -59,6 +59,14 @@ export type SumsubActionErrorCode =
 
 const PIX_PROVIDER_MOVED = API_ERROR_CODES.PIX_PROVIDER_MOVED
 
+/** The identity-start answers useSumsubKycFlow turns into another step (offered-step-refusal.ts). */
+const IDENTITY_START_FOLLOWS = [
+    'feature_selection_required',
+    'paperwork_verification_required',
+    PIX_PROVIDER_MOVED,
+    'entry',
+]
+
 interface SumsubActionError {
     error: string
     code?: SumsubActionErrorCode
@@ -291,11 +299,16 @@ export const initiateSumsubKyc = async (
         const response = await serverFetch('/users/identity', {
             method: 'POST',
             ...(signal && { signal, beforeDispatch: () => !signal.aborted }),
-            offeredStep: params?.correctSession
-                ? { step: 'identity_correction', family: params.targetCountry ?? 'none' }
-                : qrPool
-                  ? { step: 'qr_unlock', family: 'qr' }
-                  : { step: 'identity_start', family: params?.corridor ?? params?.regionIntent ?? 'none' },
+            offeredStep: qrPool
+                ? { step: 'qr_unlock', family: 'qr' }
+                : {
+                      step: params?.correctSession ? 'identity_correction' : 'identity_start',
+                      family:
+                          (params?.correctSession
+                              ? params.targetCountry
+                              : (params?.corridor ?? params?.regionIntent)) ?? 'none',
+                      follows: IDENTITY_START_FOLLOWS,
+                  },
             // lets the API refuse today's start to a user it put on Smart Paperwork Verification
             headers: {
                 'x-residence-format': 'compact',
@@ -420,7 +433,7 @@ export const restartIdentityVerification = async (
         const response = await serverFetch('/users/identity/restart', {
             method: 'POST',
             ...(beforeDispatch && { beforeDispatch }),
-            offeredStep: { step: 'identity_restart', family: intent ?? 'none' },
+            offeredStep: { step: 'identity_restart', family: intent ?? 'none', follows: ['replacement_choice_frozen'] },
             headers: { 'Content-Type': 'application/json', 'x-residence-format': 'compact', ...kycClientHeaders() },
             body: JSON.stringify({ ...(intent && { regionIntent: intent }), ...(replacement && { replacement }) }),
         })
@@ -508,7 +521,11 @@ export const startResidenceChangeVerification = async (
         }
         const response = await serverFetch('/users/residence-change/start', {
             method: 'POST',
-            offeredStep: { step: 'residence_change', family: expectedTargetCountry },
+            offeredStep: {
+                step: 'residence_change',
+                family: expectedTargetCountry,
+                follows: ['RESIDENCE_ACTION_REVIEW_PENDING'],
+            },
             headers: { 'Content-Type': 'application/json', ...kycClientHeaders() },
             body: JSON.stringify({ targetCountry: expectedTargetCountry }),
         })
@@ -576,7 +593,7 @@ export const initiateSelfHealResubmission = async (
     try {
         const response = await serverFetch('/users/identity/resubmit', {
             method: 'POST',
-            offeredStep: { step: 'resubmit', family: provider },
+            offeredStep: { step: 'resubmit', family: provider, follows: ['RESTART_IDENTITY'] },
             headers: kycClientHeaders(),
             body: JSON.stringify({ provider, ...(requirementKey ? { requirementKey } : {}) }),
         })
@@ -635,7 +652,7 @@ export const startHostedVerification = async (
             method: 'POST',
             headers: kycClientHeaders(),
             body: JSON.stringify({ key }),
-            offeredStep: { step: 'hosted_verification', family: key },
+            offeredStep: { step: 'hosted_verification', family: key, follows: ['fallback'] },
         })
         status = response.status
         const decoded = await decodeApiResponse(response, startKycActionDecoder, {
@@ -742,7 +759,11 @@ export const startKycAction = async (
             method: 'POST',
             headers: kycClientHeaders(),
             body: JSON.stringify({ key }),
-            offeredStep: { step: 'start_action', family: key.split(':')[0] },
+            offeredStep: {
+                step: 'start_action',
+                family: key.split(':')[0],
+                follows: ['fallback', 'entry', 'RESTART_IDENTITY'],
+            },
         })
         status = response.status
         const decoded = await decodeApiResponse(response, startKycActionDecoder, {

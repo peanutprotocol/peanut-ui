@@ -223,7 +223,7 @@ async function replay(run: () => Promise<unknown>, status: number, body: unknown
 describe.each(CALL_SITES)('%s', (_name, run, route, step, family) => {
     it('declares the offered step and sends nothing on success', async () => {
         const options = await replay(run, 200, {})
-        expect(options.offeredStep).toEqual({ step, family })
+        expect(options.offeredStep).toMatchObject({ step, family })
         expect(Sentry.captureMessage).not.toHaveBeenCalled()
     })
 

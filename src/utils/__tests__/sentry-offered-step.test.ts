@@ -73,17 +73,22 @@ describe('fetchWithSentry with offeredStep', () => {
         ])
     })
 
-    it('sends nothing for an answer that names the next step', async () => {
-        await send(
-            'https://api.test/users/kyc/start-action',
-            { method: 'POST', offeredStep: { step: 'start_action', family: 'supplement' } },
-            409,
-            {
-                error: 'supplement_not_required',
-                fallback: 'contact-support',
-            }
-        )
+    const startAction: FetchWithSentryOptions = {
+        method: 'POST',
+        offeredStep: { step: 'start_action', family: 'supplement', follows: ['fallback', 'entry', 'RESTART_IDENTITY'] },
+    }
+
+    it('sends nothing for a next step the caller follows', async () => {
+        await send('https://api.test/users/kyc/start-action', startAction, 409, {
+            error: 'supplement_not_required',
+            fallback: 'contact-support',
+        })
         expect(Sentry.captureMessage).not.toHaveBeenCalled()
+    })
+
+    it('sends one warning for a code-only 409 the caller cannot follow', async () => {
+        await send('https://api.test/users/kyc/start-action', startAction, 409, { error: 'supplement_not_required' })
+        expect(messages()).toEqual(['Offered step refused: POST /users/kyc/start-action 409 supplement_not_required'])
     })
 
     it('keeps the generic report for a 5xx', async () => {

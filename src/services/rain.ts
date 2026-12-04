@@ -721,7 +721,7 @@ export const rainApi = {
             timeoutMs: 10_000,
             callerReportsFailures: true,
             redactTelemetry: true,
-            offeredStep: { step: 'card_verification', family: 'rain' },
+            offeredStep: { step: 'card_verification', family: 'rain', follows: ['entry'] },
         })
         const body: unknown = await response.json().catch(() => null)
         if (!response.ok) {
@@ -1003,7 +1003,11 @@ export const rainApi = {
                     path: '/rain/cards',
                     body,
                     headers: kycClientHeaders(),
-                    offeredStep: { step: 'card_apply', family: 'rain' },
+                    offeredStep: {
+                        step: 'card_apply',
+                        family: 'rain',
+                        follows: ['entry', 'pending-residence-blocked'],
+                    },
                     // The first-time-application path runs 7 sequential Sumsub calls, a
                     // deliberate 2.5s readiness sleep, the Rain createApplication call,
                     // and an optional inline issueCard — routinely 7-13s. The default
