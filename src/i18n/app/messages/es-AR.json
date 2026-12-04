@@ -407,6 +407,9 @@
         }
     },
     "settings": {
+        "adMeasurement": {
+            "saveFailed": "No pudimos guardar tu elección. Probá de nuevo."
+        },
         "deleteAccount": {
             "blockedTitle": "Primero mové la plata",
             "blockedDescription": "Todavía tenés ${amount} en tu cuenta. Eliminarla es permanente: después no vas a poder volver a entrar y esa plata quedaría fuera de tu alcance. Mandásela a alguien o retirala primero.",

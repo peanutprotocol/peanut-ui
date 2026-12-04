@@ -678,6 +678,11 @@
         }
     },
     "settings": {
+        "adMeasurement": {
+            "title": "Share app activity with X",
+            "body": "Use app activity, email and device information to measure and improve our X ads.",
+            "saveFailed": "We couldn’t save your choice. Please try again."
+        },
         "language": {
             "title": "Language"
         },

@@ -382,6 +382,101 @@
 				}
 			}
 		},
+		"/app-events/config": {
+			"get": {
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"enabled": true,
+									"startedAt": "2026-01-01T00:00:00.000Z"
+								},
+								"schema": {
+									"properties": {
+										"enabled": {
+											"type": "boolean"
+										},
+										"startedAt": {
+											"anyOf": [
+												{
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										}
+									},
+									"required": [
+										"enabled",
+										"startedAt"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/app-events/install": {
+			"post": {
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"installationId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"installedAt": {
+										"format": "date-time",
+										"type": "string"
+									},
+									"platform": {
+										"maxLength": 16,
+										"type": "string"
+									}
+								},
+								"required": [
+									"installationId",
+									"installedAt",
+									"platform"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"202": {
+						"content": {
+							"application/json": {
+								"example": {
+									"accepted": true
+								},
+								"schema": {
+									"properties": {
+										"accepted": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"accepted"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
 		"/apple-app-site-association": {
 			"get": {
 				"responses": {
@@ -11547,6 +11642,7 @@
 							"schema": {
 								"properties": {
 									"accountIdentifier": {
+										"pattern": "^[^\\u0000]*$",
 										"type": "string"
 									}
 								},
@@ -14306,6 +14402,27 @@
 		},
 		"/notifications": {
 			"get": {
+				"parameters": [
+					{
+						"in": "query",
+						"name": "limit",
+						"required": false,
+						"schema": {
+							"default": 20,
+							"maximum": 100,
+							"minimum": 1,
+							"type": "integer"
+						}
+					},
+					{
+						"in": "query",
+						"name": "cursor",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
 				"responses": {
 					"200": {
 						"description": "Default Response"
@@ -14315,6 +14432,27 @@
 		},
 		"/notifications/mark-read": {
 			"post": {
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"category": {
+										"type": "string"
+									},
+									"ids": {
+										"items": {
+											"format": "uuid",
+											"type": "string"
+										},
+										"type": "array"
+									}
+								},
+								"type": "object"
+							}
+						}
+					}
+				},
 				"responses": {
 					"200": {
 						"description": "Default Response"
@@ -22233,8 +22371,9 @@
 						"name": "offset",
 						"required": false,
 						"schema": {
+							"maximum": 1000000,
 							"minimum": 0,
-							"type": "number"
+							"type": "integer"
 						}
 					},
 					{
@@ -32415,8 +32554,35 @@
 																			"action": {
 																				"type": "string"
 																			},
+																			"inReview": {
+																				"const": true,
+																				"type": "boolean"
+																			},
 																			"message": {
 																				"type": "string"
+																			},
+																			"offered": {
+																				"type": "boolean"
+																			},
+																			"provider": {
+																				"anyOf": [
+																					{
+																						"const": "bridge",
+																						"type": "string"
+																					},
+																					{
+																						"const": "manteca",
+																						"type": "string"
+																					},
+																					{
+																						"const": "rain",
+																						"type": "string"
+																					},
+																					{
+																						"const": "avenia",
+																						"type": "string"
+																					}
+																				]
 																			},
 																			"reason": {
 																				"type": "string"
@@ -32463,8 +32629,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -32525,8 +32728,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -32590,8 +32830,35 @@
 																			"action": {
 																				"type": "string"
 																			},
+																			"inReview": {
+																				"const": true,
+																				"type": "boolean"
+																			},
 																			"message": {
 																				"type": "string"
+																			},
+																			"offered": {
+																				"type": "boolean"
+																			},
+																			"provider": {
+																				"anyOf": [
+																					{
+																						"const": "bridge",
+																						"type": "string"
+																					},
+																					{
+																						"const": "manteca",
+																						"type": "string"
+																					},
+																					{
+																						"const": "rain",
+																						"type": "string"
+																					},
+																					{
+																						"const": "avenia",
+																						"type": "string"
+																					}
+																				]
 																			},
 																			"reason": {
 																				"type": "string"
@@ -32638,8 +32905,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -32700,8 +33004,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -32924,6 +33265,10 @@
 												"rails": {
 													"items": {
 														"properties": {
+															"blockedSince": {
+																"description": "ISO timestamp the rail became blocked for its current reason: the time its writer stored, Rain's first denial, or Manteca's closure. Absent when no stored time records it.",
+																"type": "string"
+															},
 															"blockingActions": {
 																"items": {
 																	"type": "string"
@@ -37149,8 +37494,10 @@
 								"properties": {
 									"userIds": {
 										"items": {
+											"pattern": "^[A-Za-z0-9_-]{1,64}$",
 											"type": "string"
 										},
+										"maxItems": 500,
 										"type": "array"
 									}
 								},
@@ -39459,44 +39806,64 @@
 										"bank": {
 											"accounts": {
 												"EUR": {
+													"offered": true,
+													"provider": "bridge",
 													"since": "2026-01-01T00:00:00.000Z",
 													"state": "setting_up"
 												},
 												"GBP": {
+													"offered": true,
+													"provider": "bridge",
 													"since": "2026-01-01T00:00:00.000Z",
 													"state": "setting_up"
 												},
 												"MXN": {
+													"offered": true,
+													"provider": "bridge",
 													"since": "2026-01-01T00:00:00.000Z",
 													"state": "setting_up"
 												},
 												"USD": {
+													"offered": true,
+													"provider": "bridge",
 													"since": "2026-01-01T00:00:00.000Z",
 													"state": "setting_up"
 												}
 											},
+											"offered": true,
+											"provider": "bridge",
 											"since": "2026-01-01T00:00:00.000Z",
 											"state": "setting_up"
 										},
 										"card": {
 											"action": "activate",
+											"offered": true,
+											"provider": "rain",
 											"state": "ready"
 										},
 										"local": {
 											"accounts": {
 												"ARS": {
+													"offered": false,
+													"provider": "manteca",
 													"reason": "local_residence_unsupported",
 													"state": "refused"
 												},
 												"BRL": {
+													"offered": false,
+													"provider": "manteca",
 													"reason": "local_residence_unsupported",
 													"state": "refused"
 												}
 											},
+											"offered": false,
+											"provider": "manteca",
 											"reason": "local_residence_unsupported",
 											"state": "refused"
 										},
 										"qr": {
+											"offered": true,
+											"provider": "manteca",
 											"state": "on"
 										}
 									}
@@ -39516,8 +39883,35 @@
 																	"action": {
 																		"type": "string"
 																	},
+																	"inReview": {
+																		"const": true,
+																		"type": "boolean"
+																	},
 																	"message": {
 																		"type": "string"
+																	},
+																	"offered": {
+																		"type": "boolean"
+																	},
+																	"provider": {
+																		"anyOf": [
+																			{
+																				"const": "bridge",
+																				"type": "string"
+																			},
+																			{
+																				"const": "manteca",
+																				"type": "string"
+																			},
+																			{
+																				"const": "rain",
+																				"type": "string"
+																			},
+																			{
+																				"const": "avenia",
+																				"type": "string"
+																			}
+																		]
 																	},
 																	"reason": {
 																		"type": "string"
@@ -39564,8 +39958,45 @@
 														"action": {
 															"type": "string"
 														},
+														"inReview": {
+															"enum": [
+																true
+															],
+															"type": "boolean"
+														},
 														"message": {
 															"type": "string"
+														},
+														"offered": {
+															"type": "boolean"
+														},
+														"provider": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"bridge"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"manteca"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"rain"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"avenia"
+																	],
+																	"type": "string"
+																}
+															]
 														},
 														"reason": {
 															"type": "string"
@@ -39626,8 +40057,45 @@
 														"action": {
 															"type": "string"
 														},
+														"inReview": {
+															"enum": [
+																true
+															],
+															"type": "boolean"
+														},
 														"message": {
 															"type": "string"
+														},
+														"offered": {
+															"type": "boolean"
+														},
+														"provider": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"bridge"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"manteca"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"rain"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"avenia"
+																	],
+																	"type": "string"
+																}
+															]
 														},
 														"reason": {
 															"type": "string"
@@ -39691,8 +40159,35 @@
 																	"action": {
 																		"type": "string"
 																	},
+																	"inReview": {
+																		"const": true,
+																		"type": "boolean"
+																	},
 																	"message": {
 																		"type": "string"
+																	},
+																	"offered": {
+																		"type": "boolean"
+																	},
+																	"provider": {
+																		"anyOf": [
+																			{
+																				"const": "bridge",
+																				"type": "string"
+																			},
+																			{
+																				"const": "manteca",
+																				"type": "string"
+																			},
+																			{
+																				"const": "rain",
+																				"type": "string"
+																			},
+																			{
+																				"const": "avenia",
+																				"type": "string"
+																			}
+																		]
 																	},
 																	"reason": {
 																		"type": "string"
@@ -39739,8 +40234,45 @@
 														"action": {
 															"type": "string"
 														},
+														"inReview": {
+															"enum": [
+																true
+															],
+															"type": "boolean"
+														},
 														"message": {
 															"type": "string"
+														},
+														"offered": {
+															"type": "boolean"
+														},
+														"provider": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"bridge"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"manteca"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"rain"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"avenia"
+																	],
+																	"type": "string"
+																}
+															]
 														},
 														"reason": {
 															"type": "string"
@@ -39801,8 +40333,45 @@
 														"action": {
 															"type": "string"
 														},
+														"inReview": {
+															"enum": [
+																true
+															],
+															"type": "boolean"
+														},
 														"message": {
 															"type": "string"
+														},
+														"offered": {
+															"type": "boolean"
+														},
+														"provider": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"bridge"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"manteca"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"rain"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"avenia"
+																	],
+																	"type": "string"
+																}
+															]
 														},
 														"reason": {
 															"type": "string"
@@ -42902,6 +43471,9 @@
 																}
 															]
 														},
+														"notSubmitted": {
+															"type": "boolean"
+														},
 														"oneShot": {
 															"type": "boolean"
 														},
@@ -44801,8 +45373,35 @@
 																			"action": {
 																				"type": "string"
 																			},
+																			"inReview": {
+																				"const": true,
+																				"type": "boolean"
+																			},
 																			"message": {
 																				"type": "string"
+																			},
+																			"offered": {
+																				"type": "boolean"
+																			},
+																			"provider": {
+																				"anyOf": [
+																					{
+																						"const": "bridge",
+																						"type": "string"
+																					},
+																					{
+																						"const": "manteca",
+																						"type": "string"
+																					},
+																					{
+																						"const": "rain",
+																						"type": "string"
+																					},
+																					{
+																						"const": "avenia",
+																						"type": "string"
+																					}
+																				]
 																			},
 																			"reason": {
 																				"type": "string"
@@ -44849,8 +45448,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -44911,8 +45547,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -44976,8 +45649,35 @@
 																			"action": {
 																				"type": "string"
 																			},
+																			"inReview": {
+																				"const": true,
+																				"type": "boolean"
+																			},
 																			"message": {
 																				"type": "string"
+																			},
+																			"offered": {
+																				"type": "boolean"
+																			},
+																			"provider": {
+																				"anyOf": [
+																					{
+																						"const": "bridge",
+																						"type": "string"
+																					},
+																					{
+																						"const": "manteca",
+																						"type": "string"
+																					},
+																					{
+																						"const": "rain",
+																						"type": "string"
+																					},
+																					{
+																						"const": "avenia",
+																						"type": "string"
+																					}
+																				]
 																			},
 																			"reason": {
 																				"type": "string"
@@ -45024,8 +45724,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -45086,8 +45823,45 @@
 																"action": {
 																	"type": "string"
 																},
+																"inReview": {
+																	"enum": [
+																		true
+																	],
+																	"type": "boolean"
+																},
 																"message": {
 																	"type": "string"
+																},
+																"offered": {
+																	"type": "boolean"
+																},
+																"provider": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"bridge"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"manteca"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"rain"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"avenia"
+																			],
+																			"type": "string"
+																		}
+																	]
 																},
 																"reason": {
 																	"type": "string"
@@ -45310,6 +46084,10 @@
 												"rails": {
 													"items": {
 														"properties": {
+															"blockedSince": {
+																"description": "ISO timestamp the rail became blocked for its current reason: the time its writer stored, Rain's first denial, or Manteca's closure. Absent when no stored time records it.",
+																"type": "string"
+															},
 															"blockingActions": {
 																"items": {
 																	"type": "string"
@@ -46310,6 +47088,9 @@
 														}
 													]
 												},
+												"notSubmitted": {
+													"type": "boolean"
+												},
 												"oneShot": {
 													"type": "boolean"
 												},
@@ -46717,6 +47498,29 @@
 											],
 											"type": "object"
 										},
+										"signupIntents": {
+											"properties": {
+												"bank": {
+													"type": "boolean"
+												},
+												"card": {
+													"type": "boolean"
+												},
+												"local": {
+													"type": "boolean"
+												},
+												"qr": {
+													"type": "boolean"
+												}
+											},
+											"required": [
+												"qr",
+												"local",
+												"card",
+												"bank"
+											],
+											"type": "object"
+										},
 										"signupPreferences": {
 											"anyOf": [
 												{
@@ -46839,6 +47643,170 @@
 										"residence",
 										"depositAccounts",
 										"supportLinkedAccounts"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/me/ad-measurement": {
+			"get": {
+				"parameters": [
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"enabled": true
+								},
+								"schema": {
+									"properties": {
+										"enabled": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"enabled"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			},
+			"put": {
+				"parameters": [
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"enabled": {
+										"type": "boolean"
+									},
+									"installationId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"source": {
+										"anyOf": [
+											{
+												"enum": [
+													"signup"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"settings"
+												],
+												"type": "string"
+											}
+										]
+									}
+								},
+								"required": [
+									"enabled"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"enabled": true
+								},
+								"schema": {
+									"properties": {
+										"enabled": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"enabled"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
 									],
 									"type": "object"
 								}
