@@ -3862,7 +3862,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'verification-residence-approved': {
         route: `${VERIFICATION_HREF}?open=residence`,
-        about: 'The residence row opened for a user with an approved residence: the country, the support line and Contact support. No editor.',
+        about: 'The residence row opened for a user with an approved residence: the flag and the country as the title, the support line and Contact support. No editor.',
         responses: {
             'GET /users/me': {
                 residence: {
@@ -3883,6 +3883,21 @@ export const FIXTURES: Record<string, Fixture> = {
                 expectSelector: '[data-testid="residence-support-note"]',
             },
         ],
+    },
+    'verification-residence-support-only': {
+        route: `${VERIFICATION_HREF}?open=residence`,
+        about: 'The residence row opened when only support changes the residence but no approved country is on record: the globe, "Residence", the support line and Contact support.',
+        responses: {
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'PT', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                    secondaryDeclaredCountry: null,
+                    supportOnly: true,
+                },
+            },
+        },
+        capture: { expectSelector: '[data-testid="residence-support-note"]' },
     },
     'verification-residence-declared': {
         route: `${VERIFICATION_HREF}?open=residence`,

@@ -249,13 +249,14 @@
         "unlockPayments": {
             "residence": {
                 "label": "Residencia",
+                "approvedCountryCaption": "Tu país de residencia",
                 "unknown": "Residencia sin definir",
                 "verified": "Verificada",
                 "unverified": "Sin confirmar",
                 "change": "Cambiar",
                 "set": "Definir",
                 "supportLine": "¿Te mudaste a otro país? Contactá a soporte para cambiarlo.",
-                "supportWhy": "Vas a tener que subir un documento oficial que muestre tu dirección en tu nuevo país. Soporte te envía un enlace seguro para hacerlo.",
+                "supportWhy": "Vas a necesitar un documento de identidad oficial emitido por tu nuevo país, como un permiso de residencia o un pasaporte.",
                 "supportWhyLabel": "Qué necesitás para cambiarlo",
                 "supportOnlyError": "Para cambiar tu país de residencia, contactá a soporte.",
                 "moveWaiting": "Tu cambio a {country} espera tu documento.",

@@ -5,18 +5,21 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { CountryCombobox } from '@/components/Common/CountryCombobox'
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { getFlagUrl } from '@/constants/countryCurrencyMapping'
 import { deriveResidenceRestrictionsFrom } from '@/hooks/useResidenceRestrictions'
 import { useResidenceRestrictionSets } from '@/hooks/useResidenceRestrictionSets'
 import { updateUserById } from '@/app/actions/users'
 import posthog from 'posthog-js'
+import Image from 'next/image'
 import { buildResidenceCountryOptions } from '@/utils/residence-options'
 import { readSecondResidence, storeDeclaredResidence, storeSecondResidence } from '@/utils/declared-residence.storage'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 import ResidenceSupportNote from '@/components/Profile/components/ResidenceSupportNote'
+import { localizedCountryName } from '@/utils/country-name.utils'
 import type { ResidenceMove } from '@/utils/residence-profile'
 
 interface ResidenceChangeDrawerProps {
@@ -41,8 +44,8 @@ interface ResidenceChangeDrawerProps {
  * The residence drawer, anchored on the Verification residence row.
  *
  * A user whose residence only support changes cannot change it here: the drawer shows the approved
- * country, a move support opened, and the way to support. Anyone else declares it, and the declaration
- * saves at once (sign-up and first verification).
+ * country (its flag and name head the drawer), a move support opened, and the way to support. Anyone
+ * else declares it, and the declaration saves at once (sign-up and first verification).
  */
 const ResidenceChangeDrawer = ({
     visible,
@@ -146,13 +149,31 @@ const ResidenceChangeDrawer = ({
                     {/* the head owns the M/12 beneath it; everything after it
                         keeps the drawer's L/16 rhythm */}
                     <div className="mb-3 flex w-full flex-col items-center gap-4">
-                        <IconBubble {...CONCEPT_ICONS.otherCountries} />
+                        {approved ? (
+                            // the flag takes the m bubble's 48px; circle-flags are already round
+                            <Image
+                                src={getFlagUrl(approved)}
+                                alt=""
+                                width={96}
+                                height={96}
+                                className="size-12 rounded-full object-cover"
+                            />
+                        ) : (
+                            <IconBubble {...CONCEPT_ICONS.otherCountries} />
+                        )}
                         <DrawerHeader className="w-full gap-2 p-0 text-center sm:text-center">
-                            <DrawerTitle>{approved || supportOnly ? tResidence('label') : t('title')}</DrawerTitle>
+                            <DrawerTitle>
+                                {approved
+                                    ? localizedCountryName(locale, approved, approved)
+                                    : supportOnly
+                                      ? tResidence('label')
+                                      : t('title')}
+                            </DrawerTitle>
+                            {approved && <DrawerDescription>{tResidence('approvedCountryCaption')}</DrawerDescription>}
                         </DrawerHeader>
                     </div>
                     {approved || supportOnly ? (
-                        <ResidenceSupportNote country={approved} move={move} />
+                        <ResidenceSupportNote move={move} />
                     ) : (
                         <div className="flex w-full flex-col gap-3 text-center">
                             <p className="text-body-s">{t('description')}</p>
