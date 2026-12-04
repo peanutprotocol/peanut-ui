@@ -550,21 +550,39 @@ describe('IdentityDocumentScreen: an ID from another country', () => {
         expect(screen.queryByTestId('verify-id-other-country')).toBeNull()
     })
 
-    it('lists the countries of the route and no other: a restricted country is not on the route', () => {
-        render({ documentPlan: plan(['ES', 'FR', 'DE']), residence: 'ES' })
+    it('lists the countries of the route, minus the residence and the nationality the lists above show', () => {
+        render({ documentPlan: plan(['ES', 'FR', 'DE', 'PT']), residence: 'ES', nationality: 'DE' })
         const drawer = openCountries()
         fireEvent.focus(drawer.getByRole('combobox'))
-        expect(drawer.getAllByRole('option').map((o) => o.textContent)).toEqual(['France', 'Germany', 'Spain'])
+        expect(drawer.getAllByRole('option').map((o) => o.textContent)).toEqual(['France', 'Portugal'])
+        // a restricted country is not on the route, so it is never offered
         expect(drawer.queryByRole('option', { name: 'North Korea' })).toBeNull()
+    })
+
+    it('filters the long list as the user types', () => {
+        const everyCountry = ['ES', 'FR', 'DE', 'PT', 'IT', 'NL', 'BE', 'AT', 'IE', 'GB', 'MX', 'AR', 'BR', 'US']
+        render({ documentPlan: plan(everyCountry), residence: 'ES' })
+        const drawer = openCountries()
+        const input = drawer.getByRole('combobox')
+        fireEvent.focus(input)
+        fireEvent.change(input, { target: { value: 'ger' } })
+        expect(drawer.getAllByRole('option').map((o) => o.textContent)).toEqual(['Germany'])
+    })
+
+    it('lists the passport, ID card and driver’s licence a country issues, never a residence permit', () => {
+        render({ documentPlan: plan(['ES', 'FR']), residence: 'ES' })
+        const drawer = pickCountry('France')
+        expect(drawer.getByTestId('verify-id-option-PASSPORT-FR')).toHaveTextContent('Issued by France')
+        expect(drawer.getByTestId('verify-id-option-ID_CARD-FR')).toBeInTheDocument()
+        expect(drawer.getByTestId('verify-id-option-DRIVERS-FR')).toBeInTheDocument()
+        expect(drawer.queryByTestId('verify-id-option-RESIDENCE_PERMIT-FR')).toBeNull()
     })
 
     it('lists only the document types the route allows for the country', () => {
         render({ documentPlan: plan(['ES', 'FR'], { types: ['PASSPORT', 'ID_CARD'] }), residence: 'ES' })
         const drawer = pickCountry('France')
-        expect(drawer.getByTestId('verify-id-option-PASSPORT-FR')).toHaveTextContent('Issued by France')
-        expect(drawer.getByTestId('verify-id-option-ID_CARD-FR')).toBeInTheDocument()
+        expect(drawer.getByTestId('verify-id-option-PASSPORT-FR')).toBeInTheDocument()
         expect(drawer.queryByTestId('verify-id-option-DRIVERS-FR')).toBeNull()
-        expect(drawer.queryByTestId('verify-id-option-RESIDENCE_PERMIT-FR')).toBeNull()
     })
 
     it('freezes the pick before Sumsub opens: the choice is the country and type picked', () => {

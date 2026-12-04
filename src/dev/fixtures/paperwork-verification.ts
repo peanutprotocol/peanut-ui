@@ -5,7 +5,14 @@
 
 import type { Fixture } from './types'
 import type { FeatureReportEntry } from '@/types/capabilities'
+import { SUPPLEMENTAL_RESIDENCE_OPTIONS } from '@/constants/residence.consts'
+import { buildResidenceCountryOptions } from '@/utils/residence-options'
 import { DUPLICATE_IDENTITY } from './verification'
+
+/** What the real route accepts: every country but the restricted ones (the API's `withoutRestrictedCountries`). */
+const EVERY_ACCEPTED_COUNTRY = buildResidenceCountryOptions('en')
+    .map((option) => option.value)
+    .filter((country) => !SUPPLEMENTAL_RESIDENCE_OPTIONS.some((restricted) => restricted.iso2 === country))
 
 // A slice of the 858 Peanut job codes (one list for Rain and Bridge): enough to search and to show the popular list.
 const OCCUPATIONS = [
@@ -729,7 +736,7 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                                 code: 'IDENTITY',
                                 requiredBy: ['SUMSUB'],
                                 types: ['PASSPORT', 'ID_CARD', 'DRIVERS', 'RESIDENCE_PERMIT'],
-                                countries: ['ES', 'FR', 'DE', 'GB', 'MX', 'PT'],
+                                countries: EVERY_ACCEPTED_COUNTRY,
                             },
                         ],
                     },

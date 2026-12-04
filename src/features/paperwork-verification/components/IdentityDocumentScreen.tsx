@@ -32,8 +32,10 @@ const SCREEN_HEIGHT = 'min-h-[calc(100dvh_-_var(--safe-top)_-_var(--safe-bottom)
 
 /** The list's order: what a resident most likely holds first. */
 const MAIN_TYPES = ['RESIDENCE_PERMIT', 'PASSPORT', 'ID_CARD'] as const
-/** A country of the user's pick: the documents the route allows, passport first. */
-const OTHER_COUNTRY_TYPES = ['PASSPORT', 'ID_CARD', 'DRIVERS', 'RESIDENCE_PERMIT'] as const
+/** Issued only where the user lives, so another country's list never offers them. */
+const RESIDENCE_ONLY_TYPES: readonly string[] = ['RESIDENCE_PERMIT']
+/** What another country issues, passport first: every type but the residence-only ones. */
+const ANY_COUNTRY_TYPES = ['PASSPORT', 'ID_CARD', 'DRIVERS'] as const satisfies readonly string[]
 const FEATURES = ['qr', 'local', 'card', 'bank'] as const
 type Feature = (typeof FEATURES)[number]
 
@@ -115,7 +117,7 @@ export function IdentityDocumentScreen({
         !!country && types.includes(type as never) && countries.includes(country)
     const away = nationality && nationality !== residence ? nationality : null
     const issuerOf = (type: string) =>
-        type === 'RESIDENCE_PERMIT' || type === 'DRIVERS' ? residence : (away ?? residence)
+        RESIDENCE_ONLY_TYPES.includes(type) || type === 'DRIVERS' ? residence : (away ?? residence)
     const keep = (candidates: { type: string; issuingCountry: string | null }[]) =>
         candidates.filter((c): c is Choice => allowed(c.type, c.issuingCountry))
     // The nationality may only have defaulted to the residence, so the residence permit always shows.
@@ -172,15 +174,16 @@ export function IdentityDocumentScreen({
     const otherCountryControls = useKycControl('other-country')
     const [otherCountryOpen, setOtherCountryOpen] = useState(false)
     const [otherCountry, setOtherCountry] = useState<string | null>(null)
-    // Every country the route accepts: the API leaves restricted ones out of the route.
+    // Every country the route accepts (the API leaves restricted ones out of it), minus those the lists above show.
     const otherCountryOptions = useMemo(
         () =>
             otherCountryOpen
                 ? countries
+                      .filter((code) => code !== residence && code !== away)
                       .map((value) => ({ value, label: localizedCountryName(locale, value, value) }))
                       .sort((a, b) => a.label.localeCompare(b.label, locale))
                 : [],
-        [otherCountryOpen, countries, locale]
+        [otherCountryOpen, countries, residence, away, locale]
     )
     useEffect(() => {
         track(ANALYTICS_EVENTS.KYC_PV_ID_VIEWED, {
@@ -447,7 +450,7 @@ export function IdentityDocumentScreen({
                         />
                         {otherCountry && (
                             <ListGroup>
-                                {OTHER_COUNTRY_TYPES.filter((type) => allowed(type, otherCountry)).map((type) =>
+                                {ANY_COUNTRY_TYPES.filter((type) => allowed(type, otherCountry)).map((type) =>
                                     row({ type, issuingCountry: otherCountry }, 'other_country')
                                 )}
                             </ListGroup>
