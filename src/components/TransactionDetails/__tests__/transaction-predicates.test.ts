@@ -181,6 +181,7 @@ describe('hasReferralNudge', () => {
         CHARGEBACK: { direction: 'send', expected: false },
         REWARD_GRANT: { direction: 'receive', expected: false },
         REWARD_REVERSAL: { direction: 'send', expected: false },
+        REWARD_REDEMPTION: { direction: 'receive', expected: false },
     }
 
     test.each(Object.entries(NUDGE_BY_KIND).map(([kind, row]) => ({ kind, ...row })))(

@@ -11760,6 +11760,7 @@
 								"CHARGEBACK",
 								"REWARD_GRANT",
 								"REWARD_REVERSAL",
+								"REWARD_REDEMPTION",
 								"PERK_REWARD"
 							],
 							"type": "string"
