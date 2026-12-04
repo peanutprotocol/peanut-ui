@@ -118,7 +118,7 @@ export function seenOnceModals(geoCountry = 'DE'): void {
 export async function openFixture(page: Page, name: string, locale: string | undefined): Promise<void> {
     const fixture = FIXTURES[name]
     await blockExternal(page, name)
-    await page.addInitScript(freezeDate, FROZEN_NOW.getTime())
+    await page.addInitScript(freezeDate, fixture.now ? Date.parse(fixture.now) : FROZEN_NOW.getTime())
     if (fixture.geoCountry) {
         await page.route('**/api/geo-country', (route) =>
             route.fulfill({

@@ -2565,6 +2565,19 @@ const FREE_SUGGESTIONS = freeUsernames(...suggestionIdeas('en'), ...suggestionId
 /** HEAD /users/username/:name answering 200: the name has an account. */
 const USERNAME_TAKEN_ANSWER = {}
 
+/** A day inside the referral v3 friend offer window (REFERRAL_V3_SEASON_START to REFERRAL_V3_OFFER_END). */
+const INVITE_OFFER_WINDOW_NOW = '2026-12-15T12:00:00.000Z'
+/** The invite page's lookup of a link from alice, a demo contact whose public profile the demo api serves. */
+const INVITED_BY_ALICE = { success: true, username: 'alice', attributionResolved: true, onboardingResolved: true }
+/** A badge alice holds, as GET /users/username/:username lists it, with the api's public copy. */
+const ALICE_BETA_TESTER_BADGE = {
+    code: 'BETA_TESTER',
+    name: 'Beta Tester',
+    description: null,
+    publicDescription: "They're in the lab with us. Early enough to be part of the experiment.",
+    iconUrl: '/badges/beta_tester.svg',
+    isActive: true,
+}
 const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
     'setup-redesign-landing-default': setupRedesign('landing', '01 Landing: Sign up and Log in under the coin bridge.'),
     'setup-redesign-landing-login-failed': setupRedesign(
@@ -2691,6 +2704,23 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
         fails: ['POST /invites/validate'],
     }),
     'setup-redesign-invite-continuing': setupRedesign('invite', '04 Invite: Continue tapped, the step advances.'),
+    'setup-redesign-invite-invited': setupRedesign(
+        'invite-invited',
+        '04 Invite from an invite link: Invited by @fulano, field locked, no Skip, the friend offer line (Argentina).',
+        {
+            responses: {
+                'POST /invites/validate': {
+                    success: true,
+                    username: 'fulano',
+                    attributionResolved: true,
+                    onboardingResolved: true,
+                },
+            },
+            // inside the referral v3 offer window; the capture's own day is before the season
+            now: INVITE_OFFER_WINDOW_NOW,
+            capture: { expectSelector: '[data-setup-stage][data-setup-state="found"]' },
+        }
+    ),
 
     'setup-redesign-accounts-default': setupRedesign('accounts', '05 Accounts: USD and EUR bank details.'),
     'setup-redesign-accounts-advancing': setupRedesign('accounts', '05 Accounts: Continue tapped.'),
@@ -3723,6 +3753,25 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/invite?code=synthetic-invite',
         about: 'Invite before creating an account',
         responses: { 'GET /users/me': null },
+    },
+    'guest-invite-offer-badge': {
+        route: '/invite?code=alice&badge=beta_tester',
+        about: 'Invite from a shared badge, signed out in Argentina: the badge row and the friend offer line.',
+        responses: {
+            'GET /users/me': null,
+            'POST /invites/validate': INVITED_BY_ALICE,
+            'GET /users/username/alice': { badges: [ALICE_BETA_TESTER_BADGE] },
+        },
+        geoCountry: 'AR',
+        now: INVITE_OFFER_WINDOW_NOW,
+        capture: { expectSelector: '[data-testid="shared-badge-row"]' },
+    },
+    'guest-invite-no-offer': {
+        route: '/invite?code=alice',
+        about: 'Invite opened outside Latin America (Germany): no friend offer line, the usual invite text.',
+        responses: { 'GET /users/me': null, 'POST /invites/validate': INVITED_BY_ALICE },
+        geoCountry: 'DE',
+        now: INVITE_OFFER_WINDOW_NOW,
     },
     home: { route: '/home', about: 'Home: balance, activity and CTAs for a verified user.' },
     // TASK-25076: a verified balance under $10 moves Add to the centre as the pink button.
