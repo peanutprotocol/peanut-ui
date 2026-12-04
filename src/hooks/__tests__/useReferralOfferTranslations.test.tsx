@@ -54,7 +54,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
     </NextIntlClientProvider>
 )
 const offer = referralOfferValues('en')
-const MONEY = 'Your friend gets $10 back on their first $100. You get $20.'
+const MONEY = 'In eligible countries, your friend gets $10 back on their first $100. You get $20.'
 
 describe('useReferralOfferTranslations (TASK-25478, guess konrad q4)', () => {
     beforeEach(() => {
@@ -109,7 +109,7 @@ describe('share sheet on ios native', () => {
 
         expect(screen.getByTestId('invite-description')).toHaveTextContent(MONEY)
         expect(mockShareProps.text).toBe(
-            'Join me on Peanut. Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.'
+            'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.'
         )
     })
 })
