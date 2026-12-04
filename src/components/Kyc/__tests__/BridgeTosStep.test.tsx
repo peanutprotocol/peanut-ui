@@ -13,6 +13,7 @@ import React from 'react'
 import { render, screen, act } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { BridgeTosStep } from '../BridgeTosStep'
+import { __resetBridgeTosAcceptedForTests } from '@/hooks/useBridgeTosAccepted'
 // type-only imports — the modules themselves are mocked below
 import { type IframeCloseSource } from '@/components/Global/IframeWrapper'
 import type { resolveBridgeTosClose } from '@/hooks/useMultiPhaseKycFlow'
@@ -28,10 +29,14 @@ jest.mock('@/app/actions/users', () => ({
 
 const mockFetchUser = jest.fn().mockResolvedValue(null)
 let mockVerifiedResidence: string | null = null
+let mockUserId: string | undefined = 'user-1'
 jest.mock('@/context/authContext', () => {
     const auth = () => ({
         fetchUser: mockFetchUser,
-        user: { residence: normalizeResidence({ verified: mockVerifiedResidence }) },
+        user: {
+            user: mockUserId ? { userId: mockUserId } : undefined,
+            residence: normalizeResidence({ verified: mockVerifiedResidence }),
+        },
     })
     return { useAuth: auth, useOptionalAuth: auth }
 })
@@ -59,20 +64,22 @@ const openTos = async () => {
 
 describe('BridgeTosStep', () => {
     beforeEach(() => {
+        __resetBridgeTosAcceptedForTests()
         closeIframe = undefined
         mockVerifiedResidence = null
+        mockUserId = 'user-1'
         mockResolveClose.mockReset()
         mockGetBridgeTosLink.mockReset()
         mockGetBridgeTosLink.mockResolvedValue({ data: { tosLink: 'https://compliance.test/tos' } })
     })
 
-    const renderStep = (onComplete = jest.fn(), onSkip = jest.fn()) => {
+    const renderStep = (onComplete = jest.fn(), onSkip = jest.fn(), onAccepted = jest.fn()) => {
         render(
             <IntlWrapper>
-                <BridgeTosStep visible onComplete={onComplete} onSkip={onSkip} />
+                <BridgeTosStep visible onAccepted={onAccepted} onComplete={onComplete} onSkip={onSkip} />
             </IntlWrapper>
         )
-        return { onComplete, onSkip }
+        return { onComplete, onSkip, onAccepted }
     }
 
     it('names the account provider and links the terms of the verified residence before any consent action', () => {
@@ -247,5 +254,47 @@ describe('BridgeTosStep', () => {
         expect(onSkip).toHaveBeenCalled()
         expect(onComplete).not.toHaveBeenCalled()
         expect(mockResolveClose).not.toHaveBeenCalled()
+    })
+
+    it('keeps the modal visible with a loading button and disabled Not now while confirming terms', async () => {
+        let resolveConfirm!: (value: CloseOutcome) => void
+        mockResolveClose.mockImplementationOnce(
+            () =>
+                new Promise<CloseOutcome>((resolve) => {
+                    resolveConfirm = resolve
+                })
+        )
+        const { onComplete, onSkip, onAccepted } = renderStep()
+        await openTos()
+
+        let pendingClose!: Promise<void>
+        await act(async () => {
+            pendingClose = Promise.resolve(closeIframe?.('tos_accepted'))
+            await Promise.resolve()
+        })
+        // Modal stays visibly on screen while Bridge confirms, so underlying rows are never left exposed to dead taps
+        expect(screen.getByText(TOS.title)).toBeInTheDocument()
+        const primaryBtn = screen.getByRole('button', { name: /Continue/i })
+        expect(primaryBtn).toBeDisabled()
+        expect(screen.getByRole('button', { name: TOS.notNow })).toBeDisabled()
+        expect(onAccepted).not.toHaveBeenCalled()
+
+        await act(async () => {
+            resolveConfirm('accepted')
+            await pendingClose
+        })
+        expect(onAccepted).toHaveBeenCalledTimes(1)
+        expect(onComplete).toHaveBeenCalledTimes(1)
+        expect(onSkip).not.toHaveBeenCalled()
+    })
+
+    it('calls onAccepted on unconfirmed so callers invalidate caches and do not re-prompt for terms', async () => {
+        mockResolveClose.mockResolvedValue('unconfirmed')
+        const { onAccepted, onComplete } = renderStep()
+        await openTos()
+
+        await act(async () => closeIframe?.('tos_accepted'))
+        expect(onAccepted).toHaveBeenCalledTimes(1)
+        expect(onComplete).not.toHaveBeenCalled()
     })
 })

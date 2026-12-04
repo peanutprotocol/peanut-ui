@@ -262,6 +262,10 @@ export function useDepositGateRemediation(): {
             <BridgeTosStep
                 visible={showBridgeTos}
                 country={kycCorridor ? DEPOSIT_RAILS[kycCorridor].flagIso2.toUpperCase() : undefined}
+                onAccepted={() => {
+                    void queryClient.invalidateQueries({ queryKey: [USER] })
+                    void queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
+                }}
                 onComplete={hideTos}
                 onSkip={hideTos}
             />

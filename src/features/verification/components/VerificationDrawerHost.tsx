@@ -1,5 +1,6 @@
 'use client'
 
+import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
@@ -77,7 +78,7 @@ export function VerificationDrawerHost() {
     useEffect(() => {
         if (drawer) setMounted(true)
     }, [drawer])
-    return mounted ? <VerificationDrawers /> : null
+    return mounted || drawer ? <VerificationDrawers /> : null
 }
 
 function VerificationDrawers() {
@@ -167,6 +168,19 @@ function VerificationDrawers() {
     /** before the ID check, what has no state of its own yet opens the "after the ID check" drawer */
     const lockedOut = (word: StatusWord | null) => locked && (word === null || word === 'not_set_up')
 
+    /** Show a loading sheet immediately while standing accounts are still fetching, so a tap never feels dead. */
+    const loadingDrawer = (accessibleTitle: string) => (
+        <Drawer open onOpenChange={(isOpen) => !isOpen && close()}>
+            <DrawerContent className="py-4" accessibleTitle={accessibleTitle}>
+                <div className="flex flex-col gap-4" aria-busy data-testid="verification-drawer-loading">
+                    <div className="h-5 w-40 animate-pulse rounded bg-background-skeleton" />
+                    <div className="h-14 w-full animate-pulse rounded bg-background-skeleton" />
+                    <div className="h-14 w-full animate-pulse rounded bg-background-skeleton" />
+                </div>
+            </DrawerContent>
+        </Drawer>
+    )
+
     const content = () => {
         switch (drawer) {
             case 'after-id-check':
@@ -203,7 +217,8 @@ function VerificationDrawers() {
                 )
             }
             case 'account': {
-                if (!isAccountCurrency(subject) || deposit.isLoading) return null
+                if (!isAccountCurrency(subject)) return null
+                if (deposit.isLoading) return loadingDrawer(lockedTitle(subject))
                 const feature = isTransfer(subject) ? 'local' : 'bank'
                 const entry = accountEntry(report, feature, subject)
                 const corridor = corridorOf(subject)
@@ -261,7 +276,7 @@ function VerificationDrawers() {
             }
             case 'accounts': {
                 const model = accountsModel
-                if (!model) return null
+                if (!model) return deposit.isLoading ? loadingDrawer(tRoot('depositAccounts.list.heldTitle')) : null
                 if (lockedOut(model.word)) return afterIdCheck('accounts')
                 const pixRoute = capabilities.routes?.find(
                     (route) => route.operation === 'withdraw' && route.method === 'PIX_BR'

@@ -198,3 +198,20 @@ it('opens the bank hub with no returnTo when the caller has no origin (Home)', (
     fireEvent.click(row('bank'))
     expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank')
 })
+
+it('runs onNavigate only before route navigation, never when opening a verification drawer', async () => {
+    const onNavigate = jest.fn(() => Promise.resolve())
+    mockRows = { ...mockRows, bank: { kind: 'status', word: 'getting_ready' } }
+    renderWithIntl(
+        <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+            <AddMoneyMethodList returnTo="/verified" onNavigate={onNavigate} />
+        </NuqsTestingAdapter>
+    )
+    fireEvent.click(row('bank'))
+    await waitFor(() => expect(lastDrawer()).toEqual(['accounts', null]))
+    expect(onNavigate).not.toHaveBeenCalled()
+
+    fireEvent.click(row('crypto'))
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money/crypto?returnTo=%2Fverified'))
+})
