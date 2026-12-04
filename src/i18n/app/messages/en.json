@@ -5435,7 +5435,7 @@
         "errors": {
             "generic": "We could not open the account. Try again in a moment.",
             "notAvailable": "Bank details are not available for your account yet.",
-            "residenceRestricted": "Bank details are not available where you live. Update your residence if you have moved.",
+            "residenceRestricted": "Bank details are not available where you live. If you have moved, contact support.",
             "accountLimit": "You have reached your account limit. Support can open another one for you.",
             "refused": "We could not open this account right now. Try again in a few minutes. If it still fails, contact support.",
             "providerRefused": "We could not open this account, and trying again will not change that. Contact support and we will look into it.",

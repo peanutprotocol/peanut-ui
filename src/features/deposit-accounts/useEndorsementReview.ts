@@ -140,7 +140,7 @@ export function useEndorsementReview(): EndorsementReview {
                 // trying again will not help. Those go to a person instead; a
                 // restricted residence is terminal the same way.
                 const key = claimErrorKey(wireErrorCode(error), apiErrorStatus(error))
-                if (claimErrorOffersSupport(key) || key === 'residenceRestricted') {
+                if (claimErrorOffersSupport(key)) {
                     setNeedsSupport((current) => new Set(current).add(corridor))
                 } else {
                     setFailedCorridor(corridor)
