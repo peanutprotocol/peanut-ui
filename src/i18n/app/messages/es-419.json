@@ -2868,6 +2868,7 @@
             "cancelConfirm": {
                 "title": "{kind, select, deposit {¿Cancelar este depósito?} request {¿Cancelar esta solicitud?} other {¿Cancelar?}}",
                 "description": "Esto no se puede deshacer. Si ya enviaste la transferencia bancaria, <strong>no canceles</strong>. Un depósito cancelado ya no puede asociarse a tu cuenta y el dinero volverá a tu banco.",
+                "descriptionArs": "Esto no se puede deshacer. Si ya enviaste la transferencia, <strong>no canceles</strong>. Si tus pesos llegan después de cancelar, los convertimos a dólares y los acreditamos en tu saldo de Peanut, normalmente en unas horas.",
                 "confirm": "{kind, select, deposit {Sí, cancelar el depósito} request {Sí, cancelar la solicitud} other {Sí, cancelar}}"
             },
             "nativeReceiptShareUnavailable": "No se pueden compartir comprobantes en esta versión de Peanut. Actualiza la app e inténtalo de nuevo.",

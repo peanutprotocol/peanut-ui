@@ -1197,6 +1197,22 @@ const NOT_RECEIVED_EUR_DEPOSIT_ENTRY = {
     },
 }
 
+// An ARS deposit order still open, so More actions offers to cancel it (TASK-25550).
+const PENDING_ARS_DEPOSIT_ENTRY = {
+    ...EXPIRED_ARS_DEPOSIT_ENTRY,
+    uuid: 'fixture-pending-ars-deposit',
+    status: 'PENDING',
+    extraData: { kind: 'ONRAMP', provider: 'MANTECA', usdAmount: '10' },
+}
+
+const OPEN_CANCEL_DEPOSIT_CONFIRM = {
+    actions: [
+        { clickSelector: '[data-testid="more-actions-trigger"]' },
+        { clickSelector: '[data-testid="more-action-cancel"]' },
+    ],
+    expectSelector: '[data-testid="cancel-deposit-confirm"]',
+}
+
 // A PIX-key payment the payer looked up first (TASK-23198): the API sends the
 // owner as fullName beside the key, to the payer only.
 const PIX_KEY_PAYMENT_ENTRY = {
@@ -6188,6 +6204,24 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
             'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
         },
+    },
+    'history-bank-deposit-cancel': {
+        route: '/history?tx=fixture-not-received-eur-deposit',
+        about: 'Cancelling a EUR deposit not received yet: the confirm says money sent anyway goes back to the bank.',
+        responses: {
+            'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
+        },
+        capture: OPEN_CANCEL_DEPOSIT_CONFIRM,
+    },
+    'history-ars-deposit-cancel': {
+        route: '/history?tx=fixture-pending-ars-deposit',
+        about: 'Cancelling a pending ARS deposit: the confirm says pesos that arrive later become dollars in the Peanut balance.',
+        responses: {
+            'GET /users/history': { entries: [PENDING_ARS_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-pending-ars-deposit': PENDING_ARS_DEPOSIT_ENTRY,
+        },
+        capture: OPEN_CANCEL_DEPOSIT_CONFIRM,
     },
     'history-expired-ars-deposit': {
         route: '/history?tx=fixture-expired-ars-deposit',
