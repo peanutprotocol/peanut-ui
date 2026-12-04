@@ -3,6 +3,7 @@
 import { useFormatter, useLocale } from 'next-intl'
 import { useCallback } from 'react'
 import { formatAmountNumber } from '@/utils/currency'
+import { withoutTrailingPeriod } from '@/utils/referral-offer.utils'
 
 /** dollar amounts and short dates ("5 Mar") as the rewards screens print them */
 export function useRewardsFormat() {
@@ -16,7 +17,8 @@ export function useRewardsFormat() {
     )
     // a calendar date (season end, season start) is the same day everywhere, so it is read in utc
     const calendarDay = useCallback(
-        (date: string) => format.dateTime(new Date(date), { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+        (date: string) =>
+            withoutTrailingPeriod(format.dateTime(new Date(date), { day: 'numeric', month: 'short', timeZone: 'UTC' })),
         [format]
     )
     return { money, instant, calendarDay }
