@@ -81,4 +81,52 @@ describe('CardPaymentRows — decline reason', () => {
         )
         expect(screen.getByText("This merchant isn't supported")).toBeInTheDocument()
     })
+
+    test('account credit limit exceeded shows "Not enough balance"', () => {
+        render(
+            <CardPaymentRows
+                group="trace"
+                transaction={makeTransaction({
+                    declineReason: 'account credit limit exceeded',
+                    declineCategory: 'insufficient_balance',
+                })}
+            />
+        )
+        expect(screen.getByText('Decline reason')).toBeInTheDocument()
+        expect(screen.getByText('Not enough balance')).toBeInTheDocument()
+        expect(screen.queryByText(/account credit limit exceeded/i)).not.toBeInTheDocument()
+    })
+
+    test('wallet allowance insufficient is never relabelled as low balance, even with legacy category', () => {
+        render(
+            <CardPaymentRows
+                group="trace"
+                transaction={makeTransaction({
+                    declineReason: 'wallet allowance insufficient',
+                    declineCategory: 'insufficient_balance',
+                })}
+            />
+        )
+        expect(screen.getByText('Transaction declined')).toBeInTheDocument()
+        expect(screen.queryByText('Not enough balance')).not.toBeInTheDocument()
+    })
+
+    test.each([
+        ['card spending limit exceeded', 'limit_too_low', 'Card limit reached. Increase the limit'],
+        ['card locked', 'other', 'Card locked'],
+        ['cvv2 match fail', 'other', 'Transaction declined'],
+        ['card canceled', 'other', 'Transaction declined'],
+    ] as const)('non-balance decline %s keeps its own copy', (declineReason, declineCategory, expectedCopy) => {
+        render(
+            <CardPaymentRows
+                group="trace"
+                transaction={makeTransaction({
+                    declineReason,
+                    declineCategory,
+                })}
+            />
+        )
+        expect(screen.getByText(expectedCopy)).toBeInTheDocument()
+        expect(screen.queryByText('Not enough balance')).not.toBeInTheDocument()
+    })
 })

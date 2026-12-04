@@ -458,6 +458,14 @@ export const ANALYTICS_EVENTS = {
     POT_ADD_MONEY_VERIFY_TAPPED: 'pot_add_money_verify_tapped',
     POT_ADD_MONEY_CAME_BACK_FUNDED: 'pot_add_money_came_back_funded',
     POT_ADD_MONEY_METHOD_PICKED: 'pot_add_money_method_picked',
+    // the same on a declined card payment's low-balance receipt (TASK-25687)
+    CARD_DECLINE_ADD_MONEY_DRAWER_OPENED: 'card_decline_add_money_drawer_opened',
+    CARD_DECLINE_ADD_MONEY_DRAWER_CLOSED: 'card_decline_add_money_drawer_closed',
+    CARD_DECLINE_ADD_MONEY_NETWORK_PICKED: 'card_decline_add_money_network_picked',
+    CARD_DECLINE_ADD_MONEY_RAIL_PICKED: 'card_decline_add_money_rail_picked',
+    CARD_DECLINE_ADD_MONEY_VERIFY_TAPPED: 'card_decline_add_money_verify_tapped',
+    CARD_DECLINE_ADD_MONEY_CAME_BACK_FUNDED: 'card_decline_add_money_came_back_funded',
+    CARD_DECLINE_ADD_MONEY_METHOD_PICKED: 'card_decline_add_money_method_picked',
     // POST /rain/cards lifecycle. `outcome` ∈
     // pending|terms-required|incomplete|main-kyc-required|enabled|error|already-applied.
     CARD_APPLY_ATTEMPTED: 'card_apply_attempted',

@@ -8,20 +8,30 @@ jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
 }))
 let onBankSent: ((inDollars: boolean) => void) | undefined
 let returnTo: (() => string) | undefined
+let lastDrawerProps: { open: boolean; nested?: boolean } | undefined
 jest.mock('../AddMoneyDrawer', () => ({
-    AddMoneyDrawer: (props: { onBankSent: (inDollars: boolean) => void; returnTo: () => string }) => {
+    AddMoneyDrawer: (props: {
+        open: boolean
+        nested?: boolean
+        onBankSent: (inDollars: boolean) => void
+        returnTo: () => string
+    }) => {
         onBankSent = props.onBankSent
         returnTo = props.returnTo
+        lastDrawerProps = { open: props.open, nested: props.nested }
         return null
     },
 }))
 
+import posthog from 'posthog-js'
+
 type Props = {
     targetUsd: number
-    spendableUsd: number
+    spendableUsd: number | undefined
     balanceSettled: boolean
     step: string
     urlState: Record<string, string | undefined>
+    nested?: boolean
 }
 let result: ReturnType<typeof useAddMoneyAction>
 function Place(props: Props) {
@@ -31,8 +41,10 @@ function Place(props: Props) {
 const short = { targetUsd: 50, spendableUsd: 10, balanceSettled: true, step: 'ana:50', urlState: { amount: '50' } }
 
 beforeEach(() => {
+    jest.clearAllMocks()
     sessionStorage.clear()
     onBankSent = undefined
+    lastDrawerProps = undefined
 })
 
 function sendTransfer() {
@@ -99,4 +111,39 @@ it('the way back carries the form amount when the URL write is still queued', ()
     act(() => result.openAddMoney())
     view.rerender(<Place {...short} targetUsd={30} step="ana:30" urlState={{ amount: '30' }} />)
     expect(returnTo!()).toBe('/send/ana?amount=30')
+})
+
+it('forwards nested=true to AddMoneyDrawer when rendered inside another drawer', () => {
+    render(<Place {...short} nested />)
+    act(() => result.openAddMoney())
+    expect(lastDrawerProps).toEqual({ open: true, nested: true })
+})
+
+it('stays open and records no came-back-funded event when opened with balance already covering target', () => {
+    render(<Place {...short} spendableUsd={80} />)
+    act(() => result.openAddMoney())
+    expect(result.isOpen).toBe(true)
+    expect(lastDrawerProps?.open).toBe(true)
+    expect(posthog.capture).not.toHaveBeenCalled()
+})
+
+it('still closes and records came-back-funded when transitioning from short to covered while open', () => {
+    const view = render(<Place {...short} />)
+    act(() => result.openAddMoney())
+    expect(result.isOpen).toBe(true)
+    view.rerender(<Place {...short} spendableUsd={60} />)
+    expect(result.isOpen).toBe(false)
+    expect(posthog.capture).toHaveBeenCalledWith(
+        'send_add_money_came_back_funded',
+        expect.objectContaining({ in_drawer: true })
+    )
+})
+
+it('stays open without false funded event when opened while balance is loading and settles already covered', () => {
+    const view = render(<Place {...short} spendableUsd={undefined} balanceSettled={false} />)
+    act(() => result.openAddMoney())
+    expect(result.isOpen).toBe(true)
+    view.rerender(<Place {...short} spendableUsd={80} balanceSettled={true} />)
+    expect(result.isOpen).toBe(true)
+    expect(posthog.capture).not.toHaveBeenCalled()
 })
