@@ -22060,6 +22060,11 @@ export interface paths {
                          *           "tier": 4
                          *         },
                          *         {
+                         *           "id": "referral-invite",
+                         *           "rank": 5,
+                         *           "tier": 4
+                         *         },
+                         *         {
                          *           "id": "user-interview",
                          *           "rank": 0,
                          *           "tier": 5
