@@ -4752,6 +4752,10 @@
             "shareCta": "Compartilhar link de convite",
             "learnMore": "Saiba mais"
         },
+        "referralInvitePrompt": {
+            "title": "Primeira recompensa ganha",
+            "notNow": "Agora não"
+        },
         "noMoreJailModal": {
             "title": "Acabou a prisão do Peanut!",
             "line1": "Agora você faz parte do Peanut!",
@@ -5047,6 +5051,9 @@
             "earlyUserModal": {
                 "title": "Convide amigos para o Peanut",
                 "description": "A partir de agora, o Peanut está aberto a qualquer pessoa. Você ainda pode convidar seus amigos."
+            },
+            "referralInvitePrompt": {
+                "title": "O Peanut é melhor com amigos"
             }
         },
         "countryCombobox": {

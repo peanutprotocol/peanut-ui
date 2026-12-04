@@ -37,6 +37,9 @@ import { closeRefusedCorridors } from '@/features/deposit-accounts/reportClosure
 import type { FeatureReport, RailCapability } from '@/types/capabilities'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { pointsApi } from '@/services/points'
+import { getRewards } from '@/services/rewards'
+import { hasFirstFriendReward } from '@/features/rewards/v3/firstFriendReward'
+import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
 import type { HistoryEntry } from '@/utils/history.utils'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { downloadPromptAllowedByFixture } from '@/dev/fixtures/active'
@@ -232,6 +235,7 @@ export interface JourneyInputs {
     hasEmail: boolean
     hasFullName: boolean
     rewardsPendingUsd: number | undefined
+    firstFriendReward?: boolean | null
     serverLedger: unknown
     arrival: JourneyState['arrival']
 }
@@ -310,6 +314,7 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         hasEmail: input.hasEmail,
         hasFullName: input.hasFullName,
         rewardsPendingUsd: input.rewardsPendingUsd,
+        firstFriendReward: input.firstFriendReward,
         serverLedger: input.serverLedger,
         arrival: input.arrival,
     }
@@ -394,6 +399,21 @@ export function useJourneyState(): JourneyState {
         staleTime: 60_000,
         retry: 1,
     })
+    // same key as the referral v3 rewards screen, so the two read one answer; read once per visit, never polled
+    const rewardsV3On = useRewardsV3Screen()
+    const rewardsV3 = useQuery({
+        queryKey: ['rewards', userId],
+        queryFn: getRewards,
+        enabled: !!userId && rewardsV3On && onHome,
+        staleTime: 60_000,
+        retry: 1,
+    })
+    const firstFriendReward =
+        !rewardsV3On || !onHome || rewardsV3.isError
+            ? false
+            : rewardsV3.data
+              ? fact('firstFriendReward', () => hasFirstFriendReward(rewardsV3.data.rewards), false)
+              : null
     const depositAccounts = useMemo<JourneyState['depositAccounts']>(
         () => ({
             enabled: depositAccountsEnabled,
@@ -596,6 +616,7 @@ export function useJourneyState(): JourneyState {
                     hasFullName: !!user?.user?.fullName,
                     // a failed request is no card, not a card held forever
                     rewardsPendingUsd: cashStatus.isError ? 0 : cashStatus.data?.data?.rewards?.pendingUsd,
+                    firstFriendReward,
                     serverLedger: user?.attention,
                     arrival: !arrivalChecked ? 'unknown' : arrival ? 'raised' : 'none',
                 }),
@@ -644,6 +665,7 @@ export function useJourneyState(): JourneyState {
             latestHistory,
             cashStatus.isError,
             cashStatus.data,
+            firstFriendReward,
             arrival,
             arrivalChecked,
             epoch,

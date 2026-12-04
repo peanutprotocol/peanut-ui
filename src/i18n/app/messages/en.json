@@ -4752,6 +4752,10 @@
             "shareCta": "Share invite link",
             "learnMore": "Learn more"
         },
+        "referralInvitePrompt": {
+            "title": "First reward earned",
+            "notNow": "Not now"
+        },
         "noMoreJailModal": {
             "title": "No more Peanut jail!",
             "line1": "You're now part of Peanut!",
@@ -5047,6 +5051,9 @@
             "earlyUserModal": {
                 "title": "Invite friends to Peanut",
                 "description": "From now on, Peanut is open to anyone. You can still invite your friends."
+            },
+            "referralInvitePrompt": {
+                "title": "Peanut is better with friends"
             }
         },
         "countryCombobox": {
