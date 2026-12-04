@@ -79,10 +79,12 @@ export function DrawerBankDetailsView({
     const rail = DEPOSIT_RAILS[corridor]
     const account = accounts[corridor]
     const nonUsd = rail.currency !== 'USD'
+    // a deposit pays the buy side: the local units it costs to buy one dollar (TASK-25700)
     const { exchangeRate, isLoading: isRateLoading } = useExchangeRate({
         sourceCurrency: 'USD',
         destinationCurrency: rail.currency,
         enabled: nonUsd && !!gapUsd,
+        side: 'buy',
     })
 
     const moreWays = (

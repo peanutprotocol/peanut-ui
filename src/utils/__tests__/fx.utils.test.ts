@@ -225,6 +225,34 @@ describe('fetchDisplayRate — shared backend contract', () => {
 
         await expect(fetchDisplayRate('PLN', 'EUR')).rejects.toThrow('backend unavailable')
     })
+
+    // A deposit pays the buy side: USD → EUR read as the euros it costs to buy
+    // one dollar. The sell side carries Peanut's withdrawal margin (TASK-25700).
+    const usdEur = {
+        ...validResponse,
+        from: 'USD',
+        to: 'EUR',
+        rate: '0.85',
+        buyRate: '0.87',
+        selection: 'provider_pair',
+        fromSource: 'identity',
+        toSource: 'bridge',
+        effectiveAt: '2026-08-05T07:59:00.000Z',
+    }
+
+    it('reads the buy side for a deposit and the sell side by default', async () => {
+        mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => usdEur })
+
+        await expect(fetchDisplayRate('USD', 'EUR', 'buy')).resolves.toBe(0.87)
+        await expect(fetchDisplayRate('USD', 'EUR')).resolves.toBe(0.85)
+    })
+
+    it('rejects a buy-side read when the body has no usable buyRate, never falling back to the sell side', async () => {
+        mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...usdEur, buyRate: '1e3' }) })
+
+        await expect(fetchDisplayRate('USD', 'EUR', 'buy')).rejects.toThrow('invalid rate contract')
+        await expect(fetchDisplayRate('USD', 'EUR')).resolves.toBe(0.85)
+    })
 })
 
 const liveMarkup = {

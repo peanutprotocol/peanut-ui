@@ -44,6 +44,25 @@ export function parseUsdAmount(amount: string): string | null {
     return normalized
 }
 
+/**
+ * The USD a withdrawal to an account paid in EUR, GBP, MXN or COP sends: the
+ * amount rounded down to the cent, as "25.12", or null when nothing is left.
+ * The payout quote and Peanut's FX margin take cents, and the API refuses a
+ * longer amount, so the quote and create both send this one string. The
+ * sub-cent dust stays in the balance (TASK-25700).
+ *
+ * @example
+ * usdAmountInCents('25.123') // '25.12'
+ * usdAmountInCents('50.100') // '50.10'
+ */
+export function usdAmountInCents(amount: string): string | null {
+    const parsed = parseUsdAmount(amount)
+    if (parsed === null) return null
+    const [whole, fraction = ''] = parsed.split('.')
+    const cents = `${whole}.${fraction.padEnd(2, '0').slice(0, 2)}`
+    return Number(cents) > 0 ? cents : null
+}
+
 function checkWithdrawUsdAmount(amount: string, balance: bigint | undefined, minUsd: number): WithdrawAmountCheck {
     const normalized = parseUsdAmount(amount)
     if (normalized === null) return { ok: false, reason: 'invalid' }

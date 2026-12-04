@@ -653,6 +653,12 @@ export async function completeHistoryEntry(entry: HistoryEntry): Promise<History
 
                 if (!hasCurrencyAmount || !isFinite(currNum) || approximatelyEqual) {
                     if (isFinalState(entry)) {
+                        // A payout Peanut's FX margin priced is fixed, and the API
+                        // sends it in `currency.amount` on every status, so that
+                        // row never gets here. A final row with no payout converted
+                        // at the provider's own rate with no margin (a send-link
+                        // claim, USDT, the margin off), so it reads the raw sell
+                        // price, never the margined withdrawal rate (TASK-25700).
                         try {
                             const price = await getCachedCurrencyPrice(entry.currency.code)
                             const converted = Number.isFinite(usdNum) && price?.sell ? usdNum * price.sell : usdNum
