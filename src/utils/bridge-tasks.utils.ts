@@ -161,14 +161,31 @@ export function selectBridgeDocumentTasks(nextActions: NextAction[], report: Fea
         .map(({ action }) => ({ ...action, key: `${BRIDGE_DOCUMENT_TASK_PREFIX}${action.key}` }))
 }
 
+function namedDocumentTask(task: NextAction, nextActions: NextAction[], report: FeatureReport | undefined) {
+    const key = bridgeDocumentActionKey(task)
+    return reportTasks(report, nextActions).find(({ action }) => action.key === key)
+}
+
 /** The report entry that names a bank document task, for the reason the task explains. */
 export function bridgeDocumentTaskEntry(
     task: NextAction,
     nextActions: NextAction[],
     report: FeatureReport | undefined
 ): FeatureReportEntry | undefined {
-    const key = bridgeDocumentActionKey(task)
-    return reportTasks(report, nextActions).find(({ action }) => action.key === key)?.entry
+    return namedDocumentTask(task, nextActions, report)?.entry
+}
+
+/**
+ * Whose step a bank document task is. The local account's step (Manteca's bank step, PEP or UIF ask) starts
+ * its own action; only a bank account's goes through Bridge's resubmit, which has nothing open for the
+ * other and answers 404 ("no documents to upload", TASK-25673).
+ */
+export function bridgeDocumentTaskProvider(
+    task: NextAction,
+    nextActions: NextAction[],
+    report: FeatureReport | undefined
+): 'BRIDGE' | 'MANTECA' {
+    return namedDocumentTask(task, nextActions, report)?.feature === 'local' ? 'MANTECA' : 'BRIDGE'
 }
 
 const CARD_DOCUMENT_TASK_PREFIX = 'card-document:'

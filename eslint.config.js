@@ -722,7 +722,6 @@ module.exports = [
             'src/services/rhino-sda.ts',
             'src/services/rhino.ts',
             'src/utils/api-contracts.ts',
-            'src/utils/passkey-auth-capture.ts',
             'src/utils/sentry.utils.ts',
         ],
         rules: {

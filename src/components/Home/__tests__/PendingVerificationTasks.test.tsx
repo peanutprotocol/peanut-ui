@@ -652,3 +652,47 @@ describe('PendingVerificationTasks — the selfie Bridge takes in place of the p
         expect(screen.queryByText(en.verification.drawers.stepBody)).not.toBeInTheDocument()
     })
 })
+
+// TASK-25673: the tap went to the Bridge resubmit route, which has nothing open for a Manteca step,
+// answered 404 and showed "No documents to upload right now" under a card asking for one.
+describe('PendingVerificationTasks — the Manteca bank step (TASK-25673)', () => {
+    const mantecaStep: NextAction = { key: 'manteca-kyc-action:AR', kind: 'sumsub', purpose: 'unlock-manteca-bank' }
+    const arsRail = (code: string): RailCapability => ({
+        id: 'manteca.bank_transfer_ar',
+        provider: 'manteca',
+        method: 'BANK_TRANSFER_AR',
+        channel: 'bank',
+        country: 'AR',
+        currency: 'ARS',
+        status: 'requires-info',
+        blockingActions: [mantecaStep.key],
+        reason: { code, userMessage: 'Finish the short verification to unlock local deposits and withdrawals.' },
+    })
+    beforeEach(() => {
+        mockNextActions = [mantecaStep]
+        mockStoredDismissal = []
+        mockRouterPush.mockReset()
+        mockHandleSelfHealResubmit.mockReset()
+        mockHandleFixableRejection.mockClear()
+        mockKycFlow = {
+            isLoading: false,
+            error: null,
+            handleSelfHealResubmit: mockHandleSelfHealResubmit,
+            handleFixableRejection: mockHandleFixableRejection,
+        }
+    })
+
+    it.each([
+        ['manteca_action_expired', en.kyc.continueVerification],
+        ['manteca_action_correction_required', en.kyc.correction.correct],
+    ])('Home starts the Manteca step itself (%s), never the Bridge resubmit', (code, cta) => {
+        mockRails = [arsRail(code)]
+        render(<PendingVerificationTasks placement="home" />)
+
+        fireEvent.click(screen.getByRole('button', { name: cta }))
+        expect(mockHandleFixableRejection).toHaveBeenCalledWith(
+            expect.objectContaining({ provider: 'MANTECA', actionKey: mantecaStep.key })
+        )
+        expect(mockHandleSelfHealResubmit).not.toHaveBeenCalled()
+    })
+})
