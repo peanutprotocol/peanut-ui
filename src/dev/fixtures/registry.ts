@@ -3963,6 +3963,8 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-invite-prompt': {
         capture: { expectSelector: '[role="dialog"] [data-testid="referral-invite-prompt"]' },
         route: '/home',
+        // inside the offer window, so the prompt shows the friend's offer as a real user would see it
+        now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home: an invited friend just earned their first reward.',
         responses: {
             'GET /rewards': REWARDS_FIRST_FRIEND_REWARD,
@@ -6708,6 +6710,8 @@ export const FIXTURES: Record<string, Fixture> = {
     'early-user': {
         capture: { expectSelector: '[data-testid="early-user-content"]' },
         route: '/home',
+        // inside the offer window, so the share text carries the friend's offer
+        now: INVITE_OFFER_WINDOW_NOW,
         about: 'Early-user reward drawer over home, opened by the user flag.',
         responses: {
             'GET /users/me': { showEarlyUserModal: true },
