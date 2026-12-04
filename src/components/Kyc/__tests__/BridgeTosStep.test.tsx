@@ -355,4 +355,30 @@ describe('BridgeTosStep', () => {
         expect(result.current.has('accept-tos')).toBe(true)
         expect(result.current.has('accept-tos:sepa')).toBe(false)
     })
+
+    it('keeps the original actionKey when retrying a failed confirmation after actionKey refreshes', async () => {
+        mockResolveClose.mockResolvedValueOnce('failed').mockResolvedValueOnce('unconfirmed')
+        const { rerender, onAccepted, onComplete, onSkip } = renderStep(jest.fn(), jest.fn(), jest.fn(), 'accept-tos')
+        await openTos()
+        await act(async () => closeIframe?.('tos_accepted'))
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+
+        // A live refresh changes actionKey before the user taps Try again
+        rerender(
+            <IntlWrapper>
+                <BridgeTosStep
+                    visible
+                    actionKey="accept-tos:sepa"
+                    onAccepted={onAccepted}
+                    onComplete={onComplete}
+                    onSkip={onSkip}
+                />
+            </IntlWrapper>
+        )
+        await act(async () => screen.getByRole('button', { name: 'Try again' }).click())
+
+        const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
+        expect(result.current.has('accept-tos')).toBe(true)
+        expect(result.current.has('accept-tos:sepa')).toBe(false)
+    })
 })

@@ -103,11 +103,12 @@ test('accepting Bridge terms on /verified stays visibly confirming, prevents dou
     baseURL,
 }) => {
     const origin = baseURL!
-    const CORS = {
-        'access-control-allow-origin': '*',
-        'access-control-allow-headers': '*',
+    const corsHeaders = (reqHeaders: Record<string, string>) => ({
+        'access-control-allow-origin': origin,
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-headers': reqHeaders['access-control-request-headers'] || '*',
         'access-control-allow-methods': 'GET, HEAD, POST, PATCH, PUT, DELETE, OPTIONS',
-    }
+    })
     const TOS_ACTION = { key: 'bridge-tos', kind: 'accept-tos', purpose: 'unlock-bridge' }
     const WAIT_ACTION = { key: 'provider-wait', kind: 'wait', purpose: 'unlock-bridge' }
     let phase: 'tos' | 'ready' = 'tos'
@@ -157,11 +158,18 @@ test('accepting Bridge terms on /verified stays visibly confirming, prevents dou
         capabilities: {
             rails: [
                 {
-                    railId: 'bridge.ach_us',
+                    id: 'bridge.ach_us',
                     provider: 'bridge',
+                    method: 'ach_us',
+                    channel: 'bank',
+                    country: 'US',
+                    currency: 'USD',
                     status: phase === 'ready' ? 'enabled' : 'requires-info',
-                    operations: ['deposit', 'withdraw'],
-                    ...(phase === 'tos' ? { action: TOS_ACTION.key } : {}),
+                    operations: {
+                        deposit: { allowed: phase === 'ready' },
+                        withdraw: { allowed: phase === 'ready' },
+                    },
+                    blockingActions: phase === 'tos' ? [TOS_ACTION.key] : [],
                 },
             ],
             nextActions: phase === 'tos' ? [TOS_ACTION, WAIT_ACTION] : [WAIT_ACTION],
@@ -224,10 +232,26 @@ test('accepting Bridge terms on /verified stays visibly confirming, prevents dou
         { name: 'jwt-token', value: 'e2e-jwt', url: origin },
         { name: 'app-locale', value: 'en', url: origin },
     ])
+    // Provide a stub stored WebAuthn key so KernelClientContext does not force-bounce to /setup outside a fixture
+    await page.addInitScript(() => {
+        window.localStorage.setItem(
+            'e2e-verified-u1:user-preferences',
+            JSON.stringify({
+                webAuthnKey: {
+                    pubX: '1',
+                    pubY: '1',
+                    authenticatorId: 'e2e-auth',
+                    authenticatorIdHash: `0x${'0'.repeat(63)}1`,
+                    rpID: window.location.hostname,
+                },
+            })
+        )
+    })
 
     await page.route('**/*', async (route: Route) => {
         const req = route.request()
         const url = new URL(req.url())
+        const headers = corsHeaders(req.headers())
         if (url.pathname === '/e2e-bridge-tos') {
             return route.fulfill({
                 status: 200,
@@ -236,28 +260,32 @@ test('accepting Bridge terms on /verified stays visibly confirming, prevents dou
             })
         }
         if (url.host === new URL(origin).host) {
-            if (url.pathname === '/api/geo-country') return route.fulfill({ json: { country: 'US' }, headers: CORS })
+            if (url.pathname === '/api/geo-country') return route.fulfill({ json: { country: 'US' }, headers })
             return route.continue()
         }
-        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
         const path = url.pathname.replace(/\/+$/, '') || '/'
         if (path === '/users/me' || path === '/get-user') {
-            return route.fulfill({ status: 200, headers: CORS, json: userMePayload() })
+            return route.fulfill({ status: 200, headers, json: userMePayload() })
         }
         if (path === '/users/deposit-accounts') {
-            return route.fulfill({ status: 200, headers: CORS, json: depositAccountsPayload() })
+            return route.fulfill({ status: 200, headers, json: depositAccountsPayload() })
         }
         if (path === '/users/bridge-tos-link') {
             tosLinkRequests += 1
-            return route.fulfill({ status: 200, headers: CORS, json: { tosLink: `${origin}/e2e-bridge-tos` } })
+            return route.fulfill({ status: 200, headers, json: { tosLink: `${origin}/e2e-bridge-tos` } })
         }
         if (path === '/users/bridge-tos-confirm') {
             await confirmGate
-            return route.fulfill({ status: 200, headers: CORS, json: { accepted: true } })
+            return route.fulfill({ status: 200, headers, json: { accepted: true } })
         }
-        if (path === '/config/kill-switches') return route.fulfill({ status: 200, headers: CORS, json: {} })
-        if (path.startsWith('/notifications') || path.startsWith('/users/') || path.startsWith('/config/')) {
-            return route.fulfill({ status: 200, headers: CORS, json: {} })
+        if (path === '/config/kill-switches') return route.fulfill({ status: 200, headers, json: {} })
+        if (
+            /^\/(users|invites|passkeys|config|update-user|get-user|notifications|history|version|badges|points|rewards|kyc|attention|onboarding|referrals|campaigns|add-account|rain|user|avatars)(\/|$)/.test(
+                path
+            )
+        ) {
+            return route.fulfill({ status: 200, headers, json: {} })
         }
         return route.abort()
     })

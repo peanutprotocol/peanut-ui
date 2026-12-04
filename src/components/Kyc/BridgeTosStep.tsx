@@ -56,7 +56,7 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
     // confirming, so a live `/users/me` refresh advancing to another terms variant (e.g. SEPA v2) neither cancels
     // the in-flight confirmation nor marks the new key as accepted.
     const activeActionKey = useRef<string | undefined>(actionKey)
-    if (!openPage.current && !confirming.current) activeActionKey.current = actionKey
+    if (!openPage.current && !confirming.current && !signed && !failedConfirm) activeActionKey.current = actionKey
 
     // reset state when step is hidden
     useEffect(() => {
