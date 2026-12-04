@@ -958,6 +958,35 @@ const RICH_POINTS = {
     pointsToNextTier: 799_755_808,
 }
 
+// GET /points for the badges & points screen, one per tier (thresholds 0, 1,000 and 10,000)
+const POINTS_TIER_0 = {
+    userId: 'demo-user',
+    directPoints: 100,
+    transitivePoints: 0,
+    totalPoints: 100,
+    currentTier: 0,
+    nextTierThreshold: 1_000,
+    pointsToNextTier: 900,
+}
+const POINTS_TIER_1 = {
+    userId: 'demo-user',
+    directPoints: 7_400,
+    transitivePoints: 1_800,
+    totalPoints: 9_200,
+    currentTier: 1,
+    nextTierThreshold: 10_000,
+    pointsToNextTier: 800,
+}
+const POINTS_TIER_2 = {
+    userId: 'demo-user',
+    directPoints: 10_100,
+    transitivePoints: 2_300,
+    totalPoints: 12_400,
+    currentTier: 2,
+    nextTierThreshold: null,
+    pointsToNextTier: null,
+}
+
 const CASH_STATUS_EARNED = {
     hasCashbackLeft: true,
     lifetimeEarned: 25.5,
@@ -3248,7 +3277,27 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     badges: {
         route: '/badges',
-        about: 'Two-column badge collection, art scaled to the tile, earned badges first and locked goals.',
+        about: 'Badges & Points: tier 1 sticker, 9.2K points, the bar to tier 2 and 800 points to go, then the two-column badge collection.',
+        responses: { 'GET /points': POINTS_TIER_1 },
+    },
+    'badges-new-user': {
+        route: '/badges',
+        about: 'Badges & Points for a new user: tier 0 sticker, 100 points, 900 points to tier 1.',
+        responses: { 'GET /points': POINTS_TIER_0 },
+    },
+    'badges-top-tier': {
+        route: '/badges',
+        about: 'Badges & Points at the top tier: tier 2 sticker and 12K points, no bar and no next tier.',
+        responses: { 'GET /points': POINTS_TIER_2 },
+    },
+    'badges-points-explainer': {
+        route: '/badges',
+        about: '"How points work" drawer: what points are, where they come from (7.4K own, 1.8K friends) and the three tiers.',
+        responses: { 'GET /points': POINTS_TIER_1 },
+        capture: {
+            actions: [{ clickSelector: '[data-testid="points-how-it-works"]' }],
+            expectSelector: '[data-testid="points-explainer"]',
+        },
     },
     history: { route: '/history', about: 'Activity list, four entries, both directions.' },
     'add-money': {
