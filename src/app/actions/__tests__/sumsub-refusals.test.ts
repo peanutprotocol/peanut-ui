@@ -307,6 +307,7 @@ describe('startResidenceChangeVerification — wire shape', () => {
 
         expect(mockFetch).toHaveBeenCalledWith('/users/residence-change/start', {
             method: 'POST',
+            offeredStep: { step: 'residence_change', family: 'PT', follows: ['RESIDENCE_ACTION_REVIEW_PENDING'] },
             headers: { 'Content-Type': 'application/json', 'x-kyc-client': '3' },
             body: JSON.stringify({ targetCountry: 'PT' }),
         })
