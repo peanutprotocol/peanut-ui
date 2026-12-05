@@ -50,6 +50,10 @@ const STRATEGIES: Record<IntentKind, TransactionStrategy> = {
     INTERNAL_TRANSFER: internalTransfer,
     CHARGEBACK: chargeback,
     PERK_REWARD: perkReward,
+    // the api keeps referral v3 rewards out of history, so a row that arrives anyway falls back and alerts
+    REWARD_GRANT: intentFallback,
+    REWARD_REVERSAL: intentFallback,
+    REWARD_REDEMPTION: intentFallback,
 }
 
 /** Runtime guard that the kind is one the FE renders. Own-property check on

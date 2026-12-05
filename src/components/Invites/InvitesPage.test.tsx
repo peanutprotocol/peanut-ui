@@ -35,6 +35,7 @@ let mockQueryResult: {
             fallback?: 'normal_app'
             destination?: 'offramp_migration' | 'normal_app'
         }
+        referralOfferEligible?: boolean
     }
     isLoading: boolean
     isError: boolean
@@ -45,7 +46,15 @@ jest.mock('next/navigation', () => ({
     useSearchParams: () => new URLSearchParams(mockSearch),
 }))
 
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => mockQueryResult }))
+// the invite lookup keeps its own fixture; every other query (inviter profile)
+// reads its data by the first part of its key
+let mockOtherQueryData: Record<string, unknown> = {}
+jest.mock('@tanstack/react-query', () => ({
+    // personQuery's module builds the app query client on import
+    QueryClient: class {},
+    useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+        queryKey[0] === 'validateInviteCode' ? mockQueryResult : { data: mockOtherQueryData[String(queryKey[0])] },
+}))
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth }))
 const mockStashInvite = jest.fn()
 const mockStashAcquisitionInvite = jest.fn()
@@ -150,6 +159,26 @@ jest.mock('@/components/Setup/Setup.utils', () => ({
     isLikelyWebview: () => mockIsWebview,
 }))
 
+// only Date is faked, so the offer window is fixed while react and the
+// testing-library waits keep real timers
+type ModernFakeTimersConfig = Extract<NonNullable<Parameters<typeof jest.useFakeTimers>[0]>, { doNotFake?: unknown }>
+const TIMERS_EXCEPT_DATE: ModernFakeTimersConfig['doNotFake'] = [
+    'hrtime',
+    'nextTick',
+    'performance',
+    'queueMicrotask',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
+    'requestIdleCallback',
+    'cancelIdleCallback',
+    'setImmediate',
+    'clearImmediate',
+    'setInterval',
+    'clearInterval',
+    'setTimeout',
+    'clearTimeout',
+]
+
 const awardedBatch = {
     transport: 'canonical',
     pending: [],
@@ -166,6 +195,7 @@ describe('invite and badge campaign routing boundaries', () => {
             fetchUser: mockFetchUser,
         }
         mockQueryResult = { isLoading: false, isError: false }
+        mockOtherQueryData = {}
         mockInterceptGuestCta.mockReturnValue(false)
         mockClaimBadgeCampaigns.mockResolvedValue(awardedBatch)
         mockQueuePendingBadgeCampaigns.mockImplementation((badgeCampaigns: readonly string[]) => [...badgeCampaigns])
@@ -806,6 +836,124 @@ describe('invite and badge campaign routing boundaries', () => {
         expect(mockSaveToCookie).not.toHaveBeenCalled()
         expect(mockQueuePendingBadgeCampaigns).toHaveBeenCalledWith(['nita'])
         expect(mockPush).toHaveBeenCalledWith('/setup?step=signup')
+    })
+
+    describe('friend offer line (TASK-25478)', () => {
+        const OFFER = 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.'
+        const DEFAULT = 'Create your wallet through this link and start sending and receiving money globally.'
+        const renderGuestInvite = (referralOfferEligible: boolean | undefined) => {
+            mockAuth.user = null
+            mockSearch = 'code=mike'
+            mockQueryResult.data = {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'mike',
+                referralOfferEligible,
+            }
+            render(<InvitesPage />)
+        }
+
+        beforeEach(() => {
+            jest.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), doNotFake: TIMERS_EXCEPT_DATE })
+        })
+        afterEach(() => jest.useRealTimers())
+
+        it('shows the offer and its end date when the api finds the visitor in a paid market', async () => {
+            renderGuestInvite(true)
+            expect(await screen.findByText(OFFER)).toBeInTheDocument()
+            expect(screen.queryByText(DEFAULT)).not.toBeInTheDocument()
+        })
+
+        it.each([[false], [undefined]])('keeps the plain invite when the api answers %s', async (eligible) => {
+            renderGuestInvite(eligible)
+            expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
+            expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+        })
+
+        it('keeps the plain invite after the offer ends, whatever the api answers', async () => {
+            jest.setSystemTime(new Date('2027-01-08T12:00:00Z'))
+            renderGuestInvite(true)
+            expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
+            expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+        })
+    })
+
+    describe('shared badge (TASK-25435)', () => {
+        const renderBadgeInvite = (search: string, badges?: unknown[]) => {
+            mockAuth.user = null
+            mockSearch = search
+            mockQueryResult.data = {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'konrad',
+            }
+            mockOtherQueryData.person = badges ? { username: 'konrad', badges } : undefined
+            render(<InvitesPage />)
+        }
+        const betaTester = {
+            code: 'BETA_TESTER',
+            name: 'Beta Tester',
+            publicDescription: "They're in the lab with us.",
+            iconUrl: '/badges/beta_tester.svg',
+        }
+
+        it('shows the badge row above the title for a badge the inviter holds', async () => {
+            renderBadgeInvite('code=konrad&badge=beta_tester', [betaTester])
+
+            const row = await screen.findByTestId('shared-badge-row')
+            expect(row).toHaveTextContent('konrad earned Beta Tester')
+            expect(row).toHaveTextContent("They're in the lab with us.")
+            expect(screen.getByRole('heading', { name: 'konrad invited you to Peanut' })).toBeInTheDocument()
+            expect(row.compareDocumentPosition(screen.getByRole('heading'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        })
+
+        it.each([
+            ['an unknown code', 'code=konrad&badge=not_a_badge', [betaTester]],
+            ['a code the inviter does not show', 'code=konrad&badge=shhhhh', [betaTester]],
+            ['a malformed code', 'code=konrad&badge=../x', [betaTester]],
+            ['a missing profile', 'code=konrad&badge=beta_tester', undefined],
+            ['an ended badge', 'code=konrad&badge=beta_tester', [{ ...betaTester, isActive: false }]],
+        ])("keeps today's page for %s", async (_case, search, badges) => {
+            renderBadgeInvite(search, badges)
+            expect(await screen.findByRole('heading', { name: 'konrad invited you to Peanut' })).toBeInTheDocument()
+            expect(screen.queryByTestId('shared-badge-row')).not.toBeInTheDocument()
+        })
+
+        it('the page view and the sign-up tap carry the badge code, and the badge is never claimed', async () => {
+            const posthog = jest.requireMock('posthog-js') as { capture: jest.Mock }
+            renderBadgeInvite('code=konrad&badge=beta_tester', [betaTester])
+
+            fireEvent.click(await screen.findByRole('button', { name: 'Create your wallet' }))
+
+            expect(posthog.capture).toHaveBeenCalledWith('invite_page_viewed', {
+                invite_code: 'konrad',
+                inviter_username: 'konrad',
+                badge_code: 'BETA_TESTER',
+            })
+            expect(posthog.capture).toHaveBeenCalledWith('invite_claim_clicked', {
+                invite_code: 'konrad',
+                campaign_tags: [],
+                badge_code: 'BETA_TESTER',
+            })
+            expect(mockQueuePendingBadgeCampaigns).not.toHaveBeenCalled()
+            expect(mockClaimBadgeCampaigns).not.toHaveBeenCalled()
+            expect(mockStashInvite).toHaveBeenCalledWith('konrad', 'PAYMENT_LINK')
+        })
+
+        it('routes a logged-in visitor to the inviter profile as before, without claiming', async () => {
+            mockSearch = 'code=konrad&badge=beta_tester'
+            mockQueryResult.data = {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'konrad',
+            }
+            render(<InvitesPage />)
+            await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/profile/konrad'))
+            expect(mockClaimBadgeCampaigns).not.toHaveBeenCalled()
+        })
     })
 
     describe('existing-user login failures', () => {

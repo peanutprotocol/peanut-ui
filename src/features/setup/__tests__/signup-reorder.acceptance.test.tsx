@@ -65,8 +65,8 @@ const restrictions = {
     bankingNewCustomersOnly: new Set<string>(),
 }
 
-const runtimeList = (country: string | null, hasInvite: boolean) =>
-    filterSetupStepsForInvite(filterSetupStepsForCountry(setupSteps, restrictions, country), hasInvite)
+const runtimeList = (country: string | null, inviterOnAccount: boolean) =>
+    filterSetupStepsForInvite(filterSetupStepsForCountry(setupSteps, restrictions, country), inviterOnAccount)
 const ids = (steps: ISetupStep[]) => steps.map((step) => step.screenId as string)
 
 const renderFlow = (screen: string) =>
@@ -134,12 +134,12 @@ describe('step order', () => {
         expect(list).toEqual(['landing', ...sell, ...NEW_ORDER.slice(NEW_ORDER.indexOf('residence'))])
     })
 
-    it('hides only the Invite screen when the signup carries an invite', () => {
-        const withInvite = ids(runtimeList('PT', true))
-        expect(withInvite).not.toContain('invite')
-        expect(withInvite).toEqual(NEW_ORDER.filter((id) => id !== 'invite'))
-        expect(withInvite).toContain('passkey')
-        expect(withInvite).toContain('signup')
+    it('hides only the Invite screen when the account already has its inviter', () => {
+        const withInviter = ids(runtimeList('PT', true))
+        expect(withInviter).not.toContain('invite')
+        expect(withInviter).toEqual(NEW_ORDER.filter((id) => id !== 'invite'))
+        expect(withInviter).toContain('passkey')
+        expect(withInviter).toContain('signup')
     })
 })
 
@@ -166,11 +166,14 @@ describe('post-registration boundary', () => {
         ['RU', false],
         ['RU', true],
         [null, false],
-    ])('is the email step whatever the filters keep (country %p, invite %p)', (country, hasInvite) => {
-        expect(postRegistrationScreen(runtimeList(country, hasInvite).map((step) => step.screenId))).toBe(
-            'notification-email'
-        )
-    })
+    ])(
+        'is the email step whatever the filters keep (country %p, inviter on account %p)',
+        (country, inviterOnAccount) => {
+            expect(postRegistrationScreen(runtimeList(country, inviterOnAccount).map((step) => step.screenId))).toBe(
+                'notification-email'
+            )
+        }
+    )
 })
 
 describe('Back before and after the passkey succeeds (failure 7)', () => {
@@ -178,10 +181,10 @@ describe('Back before and after the passkey succeeds (failure 7)', () => {
         [false, ['invite', 'signup', 'payment-plan', 'residence', 'advantage-card', 'advantage-fees', 'landing']],
         [true, ['signup', 'payment-plan', 'residence', 'advantage-card', 'advantage-fees', 'landing']],
     ])(
-        'walks back from the passkey screen through every earlier screen (invite stashed: %p)',
-        async (hasInvite, expected) => {
+        'walks back from the passkey screen through every earlier screen (inviter on account: %p)',
+        async (inviterOnAccount, expected) => {
             const { result } = renderFlow('passkey')
-            await seed(result, runtimeList('PT', hasInvite))
+            await seed(result, runtimeList('PT', inviterOnAccount))
             expect(result.current.flow.step?.screenId).toBe(PASSKEY)
             expect(await walkBack(result)).toEqual(expected)
         }
@@ -263,15 +266,15 @@ describe('analytics (failure 15)', () => {
         ['RU', false],
         ['IN', true],
     ])(
-        'views the passkey screen as screen_id passkey at its place in the runtime list (country %p, invite %p)',
-        (country, hasInvite) => {
-            const steps = runtimeList(country, hasInvite)
+        'views the passkey screen as screen_id passkey at its place in the runtime list (country %p, inviter on account %p)',
+        (country, inviterOnAccount) => {
+            const steps = runtimeList(country, inviterOnAccount)
             const passkey = steps.find((step) => step.screenId === PASSKEY)
             expect(passkey).toBeDefined()
             renderHook(() => useSetupStepAnalytics({ enabled: true, step: passkey, steps, signupEntryFlow: 'default' }))
             const expectedList = NEW_ORDER.filter(
                 (id) =>
-                    (hasInvite ? id !== 'invite' : true) &&
+                    (inviterOnAccount ? id !== 'invite' : true) &&
                     ids(filterSetupStepsForCountry(setupSteps, restrictions, country)).includes(id)
             )
             expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.SIGNUP_STEP_VIEWED, {

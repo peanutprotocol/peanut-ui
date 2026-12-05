@@ -11,7 +11,7 @@ import { PEANUTMAN_MOBILE, PEANUT_SITTING } from '@/assets/mascot'
 import { EASTER_EGG_COUNTRIES } from '@/components/Global/EasterEggDrawer/easter-egg-countries.consts'
 import { RESIDENCE_STICKERS, residenceStickerSrc } from '@/components/Setup/components/residence-stickers.consts'
 import { LETTERS, avatarSrc } from '@/components/Avatar/avatar.utils'
-import { getTierBadge } from '@/features/rewards/utils'
+import { getTierSticker } from '@/components/Points/tier.utils'
 import badgeAssets from '@/types/badge-assets.json'
 
 import peanutCardHand from '@/assets/cards/peanut-card-hand.svg'
@@ -465,9 +465,9 @@ export const NATIVE_ART_EXCEPTION_ENTRIES = [
 export const NATIVE_ART_EXCEPTION_RULE =
     'Approved exception: keep the iPhone Wallet card picture exactly as it is today. Do not change it and do not copy it to another surface. Approved by Konrad, 2026-11-20.'
 
-export const TIER_BADGE_ENTRIES: ArtEntry[] = [0, 1, 2, 3].map((tier) => ({
-    label: `tier${tier}`,
-    asset: getTierBadge(tier),
-    path: `assets/badges/tier${tier}.svg`,
-    usedIn: 'Rewards points tier',
+export const TIER_BADGE_ENTRIES: ArtEntry[] = [0, 1, 2].map((tier) => ({
+    label: `tier-${tier}`,
+    asset: getTierSticker(tier),
+    path: `assets/badges/tier-${tier}.webp`,
+    usedIn: 'Badges & points: tier sticker, bar and "How points work" (Konrad, 2026-11-25)',
 }))

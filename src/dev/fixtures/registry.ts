@@ -39,6 +39,13 @@ import {
     type PixDraftFlow,
     type PixWithdrawDraft,
 } from '@/features/pix/pixWithdrawDraft'
+import {
+    REWARDS_EXAMPLE,
+    REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_LEGACY,
+    REWARDS_NEW_INVITER,
+    REWARDS_ONE_IN_REVIEW,
+} from '@/features/rewards/v3/__fixtures__/rewards'
 
 const ROUTES = {
     bank: '/add-money/germany/bank',
@@ -1066,6 +1073,35 @@ const RICH_POINTS = {
     currentTier: 3,
     nextTierThreshold: 2_000_000_000,
     pointsToNextTier: 799_755_808,
+}
+
+// GET /points for the badges & points screen, one per tier (thresholds 0, 1,000 and 10,000)
+const POINTS_TIER_0 = {
+    userId: 'demo-user',
+    directPoints: 100,
+    transitivePoints: 0,
+    totalPoints: 100,
+    currentTier: 0,
+    nextTierThreshold: 1_000,
+    pointsToNextTier: 900,
+}
+const POINTS_TIER_1 = {
+    userId: 'demo-user',
+    directPoints: 7_400,
+    transitivePoints: 1_800,
+    totalPoints: 9_200,
+    currentTier: 1,
+    nextTierThreshold: 10_000,
+    pointsToNextTier: 800,
+}
+const POINTS_TIER_2 = {
+    userId: 'demo-user',
+    directPoints: 10_100,
+    transitivePoints: 2_300,
+    totalPoints: 12_400,
+    currentTier: 2,
+    nextTierThreshold: null,
+    pointsToNextTier: null,
 }
 
 const CASH_STATUS_EARNED = {
@@ -2570,6 +2606,28 @@ const FREE_SUGGESTIONS = freeUsernames(...suggestionIdeas('en'), ...suggestionId
 /** HEAD /users/username/:name answering 200: the name has an account. */
 const USERNAME_TAKEN_ANSWER = {}
 
+/** A day inside the referral v3 friend offer window (REFERRAL_V3_SEASON_START to REFERRAL_V3_OFFER_END). */
+const INVITE_OFFER_WINDOW_NOW = '2026-12-15T12:00:00.000Z'
+/**
+ * The invite page's lookup of a link from alice, a demo contact whose public profile the demo api serves. The api
+ * decides the friend's offer by the visitor's country (here: residence answer or ip), so each fixture names it.
+ */
+const invitedByAlice = (referralOfferEligible: boolean) => ({
+    success: true,
+    username: 'alice',
+    attributionResolved: true,
+    onboardingResolved: true,
+    referralOfferEligible,
+})
+/** A badge alice holds, as GET /users/username/:username lists it, with the api's public copy. */
+const ALICE_BETA_TESTER_BADGE = {
+    code: 'BETA_TESTER',
+    name: 'Beta Tester',
+    description: null,
+    publicDescription: "They're in the lab with us. Early enough to be part of the experiment.",
+    iconUrl: '/badges/beta_tester.svg',
+    isActive: true,
+}
 const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
     'setup-redesign-landing-default': setupRedesign('landing', '01 Landing: Sign up and Log in under the coin bridge.'),
     'setup-redesign-landing-login-failed': setupRedesign(
@@ -2696,6 +2754,42 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
         fails: ['POST /invites/validate'],
     }),
     'setup-redesign-invite-continuing': setupRedesign('invite', '04 Invite: Continue tapped, the step advances.'),
+    'setup-redesign-invite-invited': setupRedesign(
+        'invite-invited',
+        '04 Invite from an invite link: Invited by @fulano, field locked, no Skip, the friend offer line (Argentina).',
+        {
+            responses: {
+                // the api's answer for the residence answer argentina
+                'POST /invites/validate': {
+                    success: true,
+                    username: 'fulano',
+                    attributionResolved: true,
+                    onboardingResolved: true,
+                    referralOfferEligible: true,
+                },
+            },
+            // inside the referral v3 offer window; the capture's own day is before the season
+            now: INVITE_OFFER_WINDOW_NOW,
+            capture: { expectSelector: '[data-setup-stage][data-setup-state="found"]' },
+        }
+    ),
+    'setup-redesign-invite-acquisition': setupRedesign(
+        'invite-acquisition',
+        '04 Invite after an /invite page view (no store tap): @fulano filled in and found, field editable, Skip on, the friend offer line (Argentina).',
+        {
+            responses: {
+                'POST /invites/validate': {
+                    success: true,
+                    username: 'fulano',
+                    attributionResolved: true,
+                    onboardingResolved: true,
+                    referralOfferEligible: true,
+                },
+            },
+            now: INVITE_OFFER_WINDOW_NOW,
+            capture: { expectSelector: '[data-setup-stage][data-setup-state="found"]' },
+        }
+    ),
 
     'setup-redesign-accounts-default': setupRedesign('accounts', '05 Accounts: USD and EUR bank details.'),
     'setup-redesign-accounts-advancing': setupRedesign('accounts', '05 Accounts: Continue tapped.'),
@@ -3745,6 +3839,25 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Invite before creating an account',
         responses: { 'GET /users/me': null },
     },
+    'guest-invite-offer-badge': {
+        route: '/invite?code=alice&badge=beta_tester',
+        about: 'Invite from a shared badge, signed out in Argentina: the badge row and the friend offer line.',
+        responses: {
+            'GET /users/me': null,
+            // a visitor in Argentina: the api finds the friend's market
+            'POST /invites/validate': invitedByAlice(true),
+            'GET /users/username/alice': { badges: [ALICE_BETA_TESTER_BADGE] },
+        },
+        now: INVITE_OFFER_WINDOW_NOW,
+        capture: { expectSelector: '[data-testid="shared-badge-row"]' },
+    },
+    'guest-invite-no-offer': {
+        route: '/invite?code=alice',
+        about: 'Invite opened outside Latin America (Germany): no friend offer line, the usual invite text.',
+        // a visitor in Germany: outside the friend's markets, so the api says no offer
+        responses: { 'GET /users/me': null, 'POST /invites/validate': invitedByAlice(false) },
+        now: INVITE_OFFER_WINDOW_NOW,
+    },
     home: { route: '/home', about: 'Home: balance, activity and CTAs for a verified user.' },
     // TASK-25076: a verified balance under $10 moves Add to the centre as the pink button.
     'home-low-balance-top-up': {
@@ -3934,6 +4047,95 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Points total, tier badge and invite list.',
         responses: { 'GET /points/cash-status': CASH_STATUS_EARNED, 'GET /points/invites': INVITES_ONE },
     },
+    // referral v3: names starting rewards-v3- open the new Rewards screen whatever REFERRAL_V3_REWARDS_SCREEN says
+    'rewards-v3-example': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards with the api contract example: balance with money on the way, four friends, one under review, old earnings.',
+        responses: { 'GET /rewards': REWARDS_EXAMPLE },
+        completeResponses: ['GET /rewards'],
+        fullPage: true,
+        views: [
+            {
+                id: 'rewards-v3-friend-sheet',
+                name: 'Rewards: the sheet of one friend',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-sam'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-friend-under-review',
+                name: 'Rewards: the sheet of a friend whose reward is under review',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-mia'],
+                expectSelector: '[data-testid="rewards-friend-under-review"]',
+            },
+            {
+                id: 'rewards-v3-history-sheet',
+                name: 'Rewards: every Reward with its state',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-history'],
+                expectSelector: '[data-testid="rewards-history-sheet"]',
+            },
+        ],
+    },
+    'rewards-v3-new-inviter': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards for a new inviter: $0, nobody invited yet.',
+        responses: { 'GET /rewards': REWARDS_NEW_INVITER },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-offer-stopped': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards after Peanut stopped the offer: no season block and no next steps.',
+        responses: { 'GET /rewards': { ...REWARDS_EXAMPLE, offerStopped: true } },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-in-review': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards with one friend whose first $20 is under review and nothing spendable yet.',
+        responses: { 'GET /rewards': REWARDS_ONE_IN_REVIEW },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-legacy': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 Rewards after the v2 cutover: the old invite balance and the airdrop sit inside Available with their expiry, next to one v3 invite Reward.',
+        responses: { 'GET /rewards': REWARDS_LEGACY },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-legacy-history-sheet',
+                name: 'Rewards: migrated v2 Rewards in the history',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-history'],
+                expectSelector: '[data-testid="rewards-history-sheet"]',
+            },
+        ],
+    },
+    // the rewards-v3- prefix turns REFERRAL_V3_REWARDS_SCREEN on for this capture only
+    'rewards-v3-invite-prompt': {
+        capture: { expectSelector: '[role="dialog"] [data-testid="referral-invite-prompt"]' },
+        route: '/home',
+        // inside the offer window, so the prompt shows the friend's offer as a real user would see it
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invite prompt over home: an invited friend just earned their first reward.',
+        responses: {
+            'GET /rewards': REWARDS_FIRST_FRIEND_REWARD,
+            // the prompt waits for a session with no other interrupt and no open to-do list; the server's policy lets a capture's first one open it
+            'GET /users/me/attention': {
+                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+                settings: ATTENTION_POLICY.settings,
+                catalogue: ATTENTION_POLICY.catalogue.map((row) =>
+                    row.id === 'referral-invite' ? { ...row, tier: 1, rank: 0, policy: { interrupt: 'always' } } : row
+                ),
+            },
+        },
+        completeResponses: ['GET /rewards'],
+    },
     'rewards-invites': {
         route: '/rewards/invites',
         about: 'Invite list with one verified friend.',
@@ -3946,7 +4148,27 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     badges: {
         route: '/badges',
-        about: 'Two-column badge collection, art scaled to the tile, earned badges first and locked goals.',
+        about: 'Badges & points: tier 1 sticker, 9.2K points, the bar to tier 2 and 800 points to go, then the two-column badge collection.',
+        responses: { 'GET /points': POINTS_TIER_1 },
+    },
+    'badges-new-user': {
+        route: '/badges',
+        about: 'Badges & points for a new user: tier 0 sticker, 100 points, 900 points to tier 1.',
+        responses: { 'GET /points': POINTS_TIER_0 },
+    },
+    'badges-top-tier': {
+        route: '/badges',
+        about: 'Badges & points at the top tier: tier 2 sticker and 12K points, no bar and no next tier.',
+        responses: { 'GET /points': POINTS_TIER_2 },
+    },
+    'badges-points-explainer': {
+        route: '/badges',
+        about: '"How points work" drawer: what points are, where they come from (7.4K own, 1.8K friends) and the three tiers.',
+        responses: { 'GET /points': POINTS_TIER_1 },
+        capture: {
+            actions: [{ clickSelector: '[data-testid="points-how-it-works"]' }],
+            expectSelector: '[data-testid="points-explainer"]',
+        },
     },
     history: { route: '/history', about: 'Activity list, four entries, both directions.' },
     'add-money': {
@@ -6663,6 +6885,8 @@ export const FIXTURES: Record<string, Fixture> = {
     'early-user': {
         capture: { expectSelector: '[data-testid="early-user-content"]' },
         route: '/home',
+        // inside the offer window, so the share text carries the friend's offer
+        now: INVITE_OFFER_WINDOW_NOW,
         about: 'Early-user reward drawer over home, opened by the user flag.',
         responses: {
             'GET /users/me': { showEarlyUserModal: true },

@@ -220,12 +220,12 @@
             "closeNotificationPrompt": "Close notification prompt",
             "iosCopy": {
                 "invite": {
-                    "title": "Invite friends. Earn points",
-                    "description": "Earn points every time your friends pay with Peanut."
+                    "title": "Invite friends to Peanut",
+                    "description": "Pay each other on Peanut with just a username."
                 },
                 "latamInvite": {
-                    "title": "Earn <b>points</b> on QR payments",
-                    "description": "Invite friends to <b>earn more points</b>. The more they pay, the more you earn!"
+                    "title": "Invite friends to Peanut",
+                    "description": "Pay each other on Peanut with just a username."
                 },
                 "qrPay": {
                     "description": "Get the best exchange rate, pay like a <b>local</b> and earn <b>points</b>."
@@ -379,7 +379,8 @@
             "inviteFriends": "Invite friends to Peanut",
             "yourCard": "Card",
             "newBadge": "New!",
-            "yourBadges": "Badges",
+            "badgesAndPoints": "Badges & points",
+            "rewards": "Rewards",
             "points": "Points",
             "personalDetails": "Edit profile",
             "accounts": "Accounts",
@@ -674,6 +675,11 @@
                 "isFatca": "US citizen or tax resident",
                 "isFep": "UIF reporting duty",
                 "idNationality": "Nationality on your ID"
+            }
+        },
+        "iosCopy": {
+            "menu": {
+                "rewards": "Network"
             }
         }
     },
@@ -1162,7 +1168,9 @@
         },
         "invite": {
             "title": "Invited by a friend?",
+            "titleInvited": "Invited by @{name}",
             "desc": "Enter their username so both of you get rewards.",
+            "offer": "Spend your first ${spend} with the card or QR and get ${reward} back. Offer ends {endDate}.",
             "placeholder": "Username",
             "fieldLabel": "Username of the person who invited you",
             "found": "Found @{name}.",
@@ -1290,6 +1298,12 @@
             "remindLater": "Remind me later",
             "remindSet": "We'll remind you tomorrow at {at, time, short}.",
             "remindFailed": "We couldn’t set the reminder. You can verify from Home any time."
+        },
+        "iosCopy": {
+            "invite": {
+                "offer": "Pay with the card or QR and earn points on your payments.",
+                "desc": "Enter their username."
+            }
         }
     },
     "loadingStates": {
@@ -1851,8 +1865,10 @@
                 "earnedRewardTitle": "You got a surprise!",
                 "earnedHoldToClaim": "You earned ${amount}! Hold to unwrap.",
                 "holdToClaim": "You got a surprise! Hold to unwrap.",
-                "inviteFriends": "Invite friends to earn even more.",
-                "claimReward": "Unwrap"
+                "inviteFriends": "Peanut is better with friends.",
+                "claimReward": "Unwrap",
+                "earnedInviteFriends": "Peanut sent you a surprise!",
+                "inviteFriendsCta": "Invite friends"
             },
             "claim": {
                 "inviteQrDescription": "Share anywhere. Anyone who scans can join you on Peanut."
@@ -2955,10 +2971,10 @@
             },
             "perk": {
                 "title": "Received from Peanut",
-                "subtitle": "Earn points every time your friends pay with Peanut."
+                "subtitle": "You get points for doing cool things on Peanut."
             },
             "actions": {
-                "inviteFriends": "Invite friends to earn more points"
+                "inviteFriends": "Invite friends to Peanut"
             }
         }
     },
@@ -3027,26 +3043,12 @@
         "friendsEarnedYou": "Friends earned",
         "starAlt": "star",
         "invitesTitle": "Rewards",
-        "lifetimeCaption": "in rewards so far",
-        "howItWorks": {
-            "title": "How rewards work",
-            "step1": "Invite friends to Peanut.",
-            "step2": "They pay with Peanut like normal.",
-            "step3": "Rewards build up in your balance.",
-            "step4": "Make any payment to claim it."
-        },
         "iosCopy": {
             "invitesTitle": "Network",
-            "noPendingRewards": "Nothing waiting right now.",
             "lifetimeRewards": "Earned so far: {amount}",
-            "earnWhenFriendsUse": "You earn points whenever your friends pay with Peanut!",
-            "shareInviteLinkPrompt": "Send your invite link to start earning more points",
-            "howItWorks": {
-                "title": "How it works",
-                "step3": "Earnings build up in your balance.",
-                "step4": "Make any payment to claim them."
-            },
-            "lifetimeCaption": "so far"
+            "earnWhenFriendsUse": "You get points for doing cool things on Peanut.",
+            "shareInviteLinkPrompt": "Send your invite link so friends can join.",
+            "friendsEarnedYou": "Your network"
         }
     },
     "invites": {
@@ -3060,7 +3062,9 @@
         "inviterDescription": "Create your wallet through this link and start sending and receiving money globally.",
         "inviterCta": "Create your wallet",
         "alreadyHaveAccount": "Already have an account? Log in!",
-        "logIn": "Log in"
+        "logIn": "Log in",
+        "offerLine": "Get ${reward} back on your first ${spend} spent with the Peanut Card or QR. Offer ends {endDate}.",
+        "badgeRowTitle": "{username} earned {badge}"
     },
     "badges": {
         "title": "Badges",
@@ -3301,6 +3305,31 @@
         "mystery": {
             "title": "Mystery badges",
             "description": "More appear for special moments."
+        },
+        "pageTitle": "Badges & points",
+        "points": {
+            "total": "{value} {count, plural, one {point} other {points}}",
+            "count": "{count, plural, one {# point} other {# points}}",
+            "toNextTier": "{count, plural, one {# point} other {# points}} to next tier",
+            "tierAlt": "Tier {tier}",
+            "howItWorks": {
+                "title": "How points work",
+                "intro": "Points are a score. They have no money value.",
+                "sourcesTitle": "Where points come from",
+                "sourcePayments": "Paying and moving money with Peanut.",
+                "sourceVerification": "Verifying your identity.",
+                "sourceFriends": "A share of the points friends you invite earn.",
+                "ownActivity": "Own activity",
+                "friends": "Friends",
+                "tiersTitle": "Tiers"
+            }
+        },
+        "iosCopy": {
+            "points": {
+                "howItWorks": {
+                    "sourceFriends": "Doing other cool things on Peanut."
+                }
+            }
         }
     },
     "notifications": {
@@ -4547,7 +4576,9 @@
             "description": "Share your link. Every time a friend you brought makes a payment, you earn rewards.",
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
-            "descriptionNoRewards": "Share your link so friends can join you on Peanut."
+            "descriptionNoRewards": "Share your link so friends can join you on Peanut.",
+            "descriptionOffer": "In eligible countries, your friend gets ${reward} back on their first ${spend}. You get ${inviterReward}.",
+            "shareTextOffer": "Join me on Peanut. In eligible countries, get ${reward} back on your first ${spend} spent with the Peanut Card or QR. Offer ends {endDate}."
         },
         "confirmInviteModal": {
             "title": "{username} invited you to Peanut",
@@ -4561,6 +4592,10 @@
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
             "learnMore": "Learn more"
+        },
+        "referralInvitePrompt": {
+            "title": "First reward earned",
+            "notNow": "Not now"
         },
         "noMoreJailModal": {
             "title": "No more Peanut jail!",
@@ -4850,7 +4885,16 @@
         "maintenanceBody": "This feature is temporarily unavailable while we work on it. Your funds are safe and everything else works as usual.",
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Share your link. Every time a friend you brought makes a payment, you earn points."
+                "description": "Share your link so friends can join you on Peanut.",
+                "descriptionOffer": "Share your link so friends can join you on Peanut.",
+                "shareTextOffer": "Join me on Peanut."
+            },
+            "earlyUserModal": {
+                "title": "Invite friends to Peanut",
+                "description": "From now on, Peanut is open to anyone. You can still invite your friends."
+            },
+            "referralInvitePrompt": {
+                "title": "Peanut is better with friends"
             }
         },
         "countryCombobox": {
@@ -5576,6 +5620,57 @@
                 "submitCta": "Send to support",
                 "submitCtaNative": "Open support chat"
             }
+        }
+    },
+    "referralRewards": {
+        "title": "Rewards",
+        "youHave": "You have",
+        "toSpend": "to spend on card or QR.",
+        "onTheWay": "{amount} more on the way.",
+        "inReview": "{amount} under review.",
+        "expires": "{amount} expires on {day}.",
+        "inviteFriends": "Invite friends",
+        "seasonTitle": "{name} season",
+        "seasonBody": "Invite until {day}.",
+        "afterReview": "Rewards arrive after review.",
+        "peopleInvited": "People invited",
+        "noInvitesTitle": "No invites yet",
+        "statusSignedUp": "Signed up",
+        "statusActive": "Active",
+        "statusDormant": "Dormant",
+        "nextStep": "Next: {spend} spent → +{reward}",
+        "earned": "earned",
+        "underReview": "Under review",
+        "legacyEarned": "Earned from invites before {day}: {amount}.",
+        "history": "History",
+        "spendUnder100": "Under $100",
+        "spend100To10k": "$100–$10k",
+        "spend10kPlus": "$10k+",
+        "activityLabel": "Activity",
+        "spentLabel": "Spent",
+        "nextStepLabel": "Next step",
+        "earnedLabel": "Earned",
+        "nextStepValue": "{spend} spent → +{reward}",
+        "underReviewTitle": "{amount} under review",
+        "underReviewBody": "Peanut is reviewing this reward to keep the program fair. Nothing to do for now.",
+        "stateLocked": "On the way",
+        "stateAvailable": "Available",
+        "stateAvailableUntil": "Available until {day}",
+        "stateExpiring": "Expires on {day}",
+        "stateSpent": "Spent",
+        "stateExpired": "Expired",
+        "stateForfeited": "Not approved",
+        "reasonInvite": "Invite: {handle}",
+        "reasonInviteNoFriend": "Invite",
+        "reasonFriend": "First spend",
+        "reasonBugBounty": "Bug report",
+        "reasonApology": "From Peanut",
+        "reasonWinBack": "Welcome back",
+        "loadFailed": "Rewards did not load.",
+        "iosCopy": {
+            "title": "Network",
+            "underReviewBody": "Peanut is checking this. Nothing to do for now.",
+            "loadFailed": "This page did not load."
         }
     },
     "verification": {

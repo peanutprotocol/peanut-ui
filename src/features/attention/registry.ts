@@ -352,6 +352,17 @@ export const rewards = defineAsk('rewards', {
     version: (s) => (s.rewardsPendingUsd === undefined ? undefined : String(s.rewardsPendingUsd)),
 }) // N20
 
+// the invite prompt after the user's first referral v3 reward (TASK-25382); behind REFERRAL_V3_REWARDS_SCREEN
+export const referralInvite = defineAsk('referral-invite', {
+    presentation: 'modal',
+    eligible: (s) => {
+        const gate = loggedIn(s)
+        if (gate !== 'ready') return gate
+        if (s.firstFriendReward === null) return 'unknown'
+        return s.firstFriendReward ? 'show' : 'ineligible'
+    },
+})
+
 export const completeProfile = defineAsk('complete-profile', {
     eligible: (s) => {
         const gate = loggedIn(s)
@@ -416,6 +427,7 @@ export const ASKS: readonly AttentionAsk[] = [
     sendMoney,
     backupPasskey,
     addEmail,
+    referralInvite,
     rewards,
     completeProfile,
 ]

@@ -46,8 +46,8 @@ it('keeps the invite step for a passive tracked-link inviter', () => {
     expect(invitePresent()).toBe(true)
 })
 
-it('hides the invite step for an invite the visitor chose', () => {
+it('keeps the invite step for an invite link, to confirm the inviter (TASK-25479)', () => {
     stashInvite('friend', EInviteType.DIRECT)
     render(<SetupLayout />)
-    expect(invitePresent()).toBe(false)
+    expect(invitePresent()).toBe(true)
 })

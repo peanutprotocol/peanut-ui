@@ -1,6 +1,6 @@
 {
     "source": "peanut-api-ts/src/attention/catalogue.ts",
-    "sourceDigest": "ec7c388710e17be2ee88664739f09848961d6f01f88dab07396110822fad6ea8",
+    "sourceDigest": "9bd5a3792cada5e45d218fef41b9359eeae3975ecdb433489c91eac32d91b137",
     "catalogueVersion": 1,
     "settings": {
         "settleMs": 4000,
@@ -266,6 +266,15 @@
             "surfaces": ["zone"],
             "policy": { "interrupt": "session", "snoozeDays": 7 },
             "analyticsKey": "app_update_regular",
+            "emailMappings": []
+        },
+        {
+            "id": "referral-invite",
+            "tier": 4,
+            "rank": 5,
+            "surfaces": ["interrupt"],
+            "policy": { "interrupt": "session" },
+            "analyticsKey": "referral_invite",
             "emailMappings": []
         },
         {

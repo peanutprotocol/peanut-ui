@@ -32,6 +32,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { DEMO_PIX_BR_CODE } from '@/constants/demo-data'
 import { useTranslations } from 'next-intl'
 import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
+import { EInviteType } from '@/services/services.types'
+import { clearInvite, stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
 import { SetupNotificationsPrompt } from '@/components/Notifications/SetupNotificationsModal'
 import { setupScreenIds, setupSteps } from '@/components/Setup/Setup.consts'
 import { SetupShell } from '@/components/Setup/redesign/shell/SetupShell'
@@ -229,6 +231,10 @@ type RedesignSeed = {
     fundingChannel?: SetupFundingChannel
     paymentChannel?: SetupPaymentChannel
     inviteSelection?: string
+    /** An invite link the person opened before sign-up: the inviter it names. */
+    inviteLink?: string
+    /** An invite page the person only viewed (a passive stash): the inviter it names. */
+    acquisitionLink?: string
     notificationEmail?: string
     signupCompleted?: boolean
     signupEntryFlow?: SignupEntryFlow
@@ -266,6 +272,13 @@ function RedesignStepBody({
 }) {
     const flow = useSetupFlowContext()
     const [seeded, setSeeded] = useState(false)
+    // the stash lives in localStorage, so it leaves with the surface and the next surface starts clean
+    React.useLayoutEffect(() => {
+        if (seed.inviteLink) stashInvite(seed.inviteLink, EInviteType.PAYMENT_LINK)
+        else if (seed.acquisitionLink) stashAcquisitionInvite(seed.acquisitionLink)
+        else return
+        return clearInvite
+    }, [seed.inviteLink, seed.acquisitionLink])
     // Seed once, before the first paint of the step: a step that reads an empty flow on mount (02's check, 07's
     // prefill) would otherwise start from the wrong state.
     React.useLayoutEffect(() => {
@@ -1767,6 +1780,24 @@ export const SURFACES: Record<string, Surface> = {
         ...SETUP_REDESIGN_SURFACES['setup-redesign-invite-found'],
         render: () => (
             <RedesignStepSurface screenId="invite" seed={{ username: 'luckyotter', inviteSelection: 'fulano' }} />
+        ),
+    },
+    'setup-redesign-invite-invited': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-invite-invited'],
+        render: () => (
+            <RedesignStepSurface
+                screenId="invite"
+                seed={{ username: 'luckyotter', residenceCountry: 'AR', inviteLink: 'fulano' }}
+            />
+        ),
+    },
+    'setup-redesign-invite-acquisition': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-invite-acquisition'],
+        render: () => (
+            <RedesignStepSurface
+                screenId="invite"
+                seed={{ username: 'luckyotter', residenceCountry: 'AR', acquisitionLink: 'fulano' }}
+            />
         ),
     },
     'setup-redesign-accounts': {
