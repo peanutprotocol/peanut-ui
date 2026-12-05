@@ -30450,8 +30450,8 @@
 											"id": "00000000-0000-4000-8000-000000000202",
 											"inReview": true,
 											"nextStep": {
-												"inviterRewardUsd": 1000,
-												"spendUsd": 100000
+												"inviterRewardUsd": 10,
+												"spendUsd": 250
 											},
 											"spendBand": "FROM_100_TO_10K",
 											"status": "ACTIVE"
