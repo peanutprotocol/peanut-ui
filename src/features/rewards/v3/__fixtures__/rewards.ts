@@ -104,7 +104,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             status: 'ACTIVE',
             spendBand: 'FROM_100_TO_10K',
             earnedUsd: 50,
-            nextStep: { spendUsd: 100000, inviterRewardUsd: 1000 },
+            nextStep: { spendUsd: 250, inviterRewardUsd: 10 },
             inReview: true,
         },
         {
