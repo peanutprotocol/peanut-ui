@@ -3040,24 +3040,11 @@
         "friendsEarnedYou": "Friends earned",
         "starAlt": "star",
         "invitesTitle": "Rewards",
-        "howItWorks": {
-            "title": "How rewards work",
-            "step1": "Invite friends to Peanut.",
-            "step2": "They pay with Peanut like normal.",
-            "step3": "Rewards build up in your balance.",
-            "step4": "Make any payment to claim it."
-        },
         "iosCopy": {
             "invitesTitle": "Network",
-            "noPendingRewards": "Nothing waiting right now.",
             "lifetimeRewards": "Earned so far: {amount}",
             "earnWhenFriendsUse": "You get points for doing cool things on Peanut.",
             "shareInviteLinkPrompt": "Send your invite link so friends can join.",
-            "howItWorks": {
-                "title": "How it works",
-                "step3": "Earnings build up in your balance.",
-                "step4": "Make any payment to claim them."
-            },
             "friendsEarnedYou": "Your network"
         }
     },

@@ -68,7 +68,11 @@ jest.mock('@/components/Global/NavHeader', () => () => null)
 jest.mock('@/components/Global/NavigationArrow', () => () => null)
 jest.mock('@/components/Global/InvitesGraph', () => () => null)
 jest.mock('@/components/Global/InviteFriendsModal', () => () => null)
-jest.mock('@/components/Points/InviteePointsBadge', () => () => null)
+jest.mock('@/components/Points/InviteePointsBadge', () => {
+    return function MockInviteePointsBadge() {
+        return <span data-testid="invitee-points" />
+    }
+})
 jest.mock('@/components/TransactionDetails/TransactionAvatarBadge', () => {
     return function MockAvatar(p: { initials: string }) {
         return <span data-testid="initials">{p.initials}</span>
@@ -158,5 +162,71 @@ describe('rewards invites screen summary', () => {
         expect(screen.queryByText('friendsEarnedYou')).not.toBeInTheDocument()
         expect(screen.queryByText(/12\.00/)).not.toBeInTheDocument()
         expect(screen.getAllByTestId('invitee-name')).toHaveLength(2)
+    })
+})
+
+// ios ties no money or points to an invited friend (app store guideline 3.1.5, review A10)
+describe.each([
+    ['rewards', RewardsRoute],
+    ['rewards invites', InvitesRoute],
+])('%s screen points beside each invitee', (_name, Screen) => {
+    beforeEach(() => {
+        for (const key of Object.keys(mockQueryResults)) delete mockQueryResults[key]
+        mockQueryResults.invites = { data: INVITES, ...SETTLED }
+        mockQueryResults.tierInfo = {
+            data: { success: true, data: { totalPoints: 150, currentTier: 1, nextTierThreshold: 500 } },
+            ...SETTLED,
+        }
+    })
+    afterEach(() => {
+        mockIOS = false
+    })
+
+    it('shows them off ios', () => {
+        render(<Screen />)
+        expect(screen.getAllByTestId('invitee-points')).toHaveLength(2)
+    })
+
+    it('hides them on ios and keeps the list', () => {
+        mockIOS = true
+        render(<Screen />)
+        expect(screen.queryByTestId('invitee-points')).not.toBeInTheDocument()
+        expect(screen.getAllByTestId('invitee-name')).toHaveLength(2)
+    })
+})
+
+describe('rewards screen hero', () => {
+    beforeEach(() => {
+        for (const key of Object.keys(mockQueryResults)) delete mockQueryResults[key]
+        mockQueryResults.invites = { data: INVITES, ...SETTLED }
+        mockQueryResults.tierInfo = {
+            data: { success: true, data: { totalPoints: 150, currentTier: 1, nextTierThreshold: 500 } },
+            ...SETTLED,
+        }
+        mockQueryResults.cashStatus = {
+            data: { success: true, data: { lifetimeEarned: 10, rewards: { pendingUsd: 7, lifetimeEarnedUsd: 10 } } },
+            ...SETTLED,
+        }
+    })
+    afterEach(() => {
+        mockIOS = false
+    })
+
+    it('shows the pending dollars off ios', () => {
+        render(<RewardsRoute />)
+        expect(screen.getByText('pendingCallout')).toBeInTheDocument()
+        expect(screen.getByText(/7\.00/)).toBeInTheDocument()
+        expect(screen.getByText('inviteNow')).toBeInTheDocument()
+    })
+
+    it('hides the pending dollars and the earnings explainer on ios, keeps the invite action', () => {
+        mockIOS = true
+        render(<RewardsRoute />)
+        expect(screen.queryByText('youHave')).not.toBeInTheDocument()
+        expect(screen.queryByText('pendingCallout')).not.toBeInTheDocument()
+        expect(screen.queryByText(/7\.00/)).not.toBeInTheDocument()
+        expect(screen.queryByText('noPendingRewards')).not.toBeInTheDocument()
+        expect(screen.queryByText(/howItWorks/)).not.toBeInTheDocument()
+        expect(screen.getByText('inviteNow')).toBeInTheDocument()
     })
 })

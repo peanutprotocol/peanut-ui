@@ -99,7 +99,9 @@ export function RewardsPage() {
             <section className="mx-auto space-y-4 mt-10 mb-auto w-full">
                 {/* rewards hero — pending claimable as primary, lifetime as secondary */}
                 <Card className="flex flex-col gap-4 p-6">
-                    {cashStatus?.success &&
+                    {/* ios shows no money earned from invites (app store guideline 3.1.5, review A10) */}
+                    {!nativePlatform.isIOSNative &&
+                        cashStatus?.success &&
                         cashStatus.data &&
                         (() => {
                             const rewards = cashStatus.data.rewards
@@ -133,14 +135,11 @@ export function RewardsPage() {
                                             {t('noPendingRewards')}
                                         </p>
                                     )}
-                                    {/* ios shows no money earned from invites (app store guideline 3.1.5, review A10) */}
-                                    {!nativePlatform.isIOSNative && (
-                                        <p className="mt-2 text-center text-body-s text-foreground-secondary">
-                                            {t('lifetimeRewards', {
-                                                amount: `$${formatFiniteDisplay(lifetimeUsd, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}`,
-                                            })}
-                                        </p>
-                                    )}
+                                    <p className="mt-2 text-center text-body-s text-foreground-secondary">
+                                        {t('lifetimeRewards', {
+                                            amount: `$${formatFiniteDisplay(lifetimeUsd, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}`,
+                                        })}
+                                    </p>
                                 </div>
                             )
                         })()}
@@ -202,24 +201,6 @@ export function RewardsPage() {
                         )}
                     </div>
                 </Card>
-
-                {/* iOS presents the programme in points (see useAppTranslations);
-                    the explainer is part of that framing, so web and Android skip it */}
-                {nativePlatform.isIOSNative && (
-                    <Card className="flex flex-col gap-3 p-6">
-                        <h2 className="text-body-m-semibold">{t('howItWorks.title')}</h2>
-                        <ol className="flex flex-col gap-2">
-                            {(['step1', 'step2', 'step3', 'step4'] as const).map((step, i) => (
-                                <li key={step} className="flex items-start gap-3 text-body-s">
-                                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-black bg-background-accent-yellow text-label-m">
-                                        {i + 1}
-                                    </span>
-                                    <span>{t(`howItWorks.${step}`)}</span>
-                                </li>
-                            ))}
-                        </ol>
-                    </Card>
-                )}
 
                 {/* invite graph with consolidated explanation */}
                 {myGraphResult?.data && (
@@ -326,11 +307,13 @@ export function RewardsPage() {
                                                     isVerified={isVerified}
                                                 />
                                             </div>
-                                            <InviteePointsBadge
-                                                points={pointsEarned}
-                                                inView={inviteesInView}
-                                                lifetimeEarnedUsd={invite.lifetimeEarnedUsd}
-                                            />
+                                            {!nativePlatform.isIOSNative && (
+                                                <InviteePointsBadge
+                                                    points={pointsEarned}
+                                                    inView={inviteesInView}
+                                                    lifetimeEarnedUsd={invite.lifetimeEarnedUsd}
+                                                />
+                                            )}
                                         </div>
                                     </Card>
                                 )

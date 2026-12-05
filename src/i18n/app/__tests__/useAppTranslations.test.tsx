@@ -104,11 +104,12 @@ describe('useAppTranslations', () => {
         it('resolves overrides in every locale, es-AR through the es-419 layer', () => {
             expect(t('rewards', 'es-419')('title')).toBe('Puntos')
             expect(t('rewards', 'pt-BR')('title')).toBe('Pontos')
-            expect(t('rewards', 'es-419')('howItWorks.title')).toBe('Cómo funciona')
-            expect(t('rewards', 'pt-BR')('howItWorks.title')).toBe('Como funciona')
-            // es-AR overrides only what voseo changes; `howItWorks.title` comes from es-419
-            expect(t('rewards', 'es-AR')('howItWorks.title')).toBe('Cómo funciona')
+            expect(t('rewards', 'es-419')('invitesTitle')).toBe('Red')
+            expect(t('rewards', 'pt-BR')('invitesTitle')).toBe('Rede')
+            // es-AR overrides only what voseo changes; `invitesTitle` comes from es-419
+            expect(t('rewards', 'es-AR')('invitesTitle')).toBe('Red')
             expect(t('rewards', 'es-AR')('earnWhenFriendsUse')).toBe('Sumás puntos por hacer cosas copadas en Peanut.')
+            expect(t('setupRedesign', 'es-AR')('invite.desc')).toBe('Ingresá su nombre de usuario.')
         })
 
         it('never says cashback in any locale', () => {
@@ -118,7 +119,7 @@ describe('useAppTranslations', () => {
         })
 
         it('reports has() against both layers', () => {
-            expect(t('rewards').has('howItWorks.title' as never)).toBe(true)
+            expect(t('rewards').has('invitesTitle' as never)).toBe(true)
             expect(t('rewards').has('inviteNow' as never)).toBe(true)
             expect(t('rewards').has('nopeNotAKey' as never)).toBe(false)
         })
