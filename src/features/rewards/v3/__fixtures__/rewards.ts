@@ -154,20 +154,25 @@ export const REWARDS_ONE_IN_REVIEW: RewardsResponse = {
     offerStopped: false,
 }
 
-/** an invited friend whose own first-spend reward just landed: what opens the invite prompt (TASK-25382) */
+/** an invited friend whose own first-spend reward just unlocked: what opens the invite prompt (TASK-25382) */
 export const REWARDS_FIRST_FRIEND_REWARD: RewardsResponse = {
-    balance: { availableUsd: 0, lockedUsd: 10, inReviewUsd: 0, nextExpiry: null },
+    balance: {
+        availableUsd: 10,
+        lockedUsd: 0,
+        inReviewUsd: 0,
+        nextExpiry: { amountUsd: 10, expiresAt: '2027-03-14T10:00:00.000Z' },
+    },
     rewards: [
         {
             id: '00000000-0000-4000-8000-000000000110',
-            state: 'LOCKED',
+            state: 'AVAILABLE',
             amountUsd: 10,
             reason: 'REFERRAL_FRIEND',
             friendId: null,
             seasonId: 'navidad-2026',
-            earnedAt: '2026-12-14T10:00:00.000Z',
-            unlocksAt: '2026-12-17T10:00:00.000Z',
-            expiresAt: null,
+            earnedAt: '2026-12-11T10:00:00.000Z',
+            unlocksAt: '2026-12-14T10:00:00.000Z',
+            expiresAt: '2027-03-14T10:00:00.000Z',
             closedAt: null,
         },
     ],

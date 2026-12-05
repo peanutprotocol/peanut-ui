@@ -49,12 +49,14 @@ export const REFERRAL_V3_REWARDS_SCREEN = false
 // the one in-app invite prompt (TASK-25382) opens after the user's first reward of this reason:
 // the invited friend's own $10, not an inviter reward (guess, not in konrad's questions)
 export const REFERRAL_V3_INVITE_PROMPT_REASON: RewardReason = RewardReason.REFERRAL_FRIEND
-// a reward in these states does not open it; every other state does (guess, not in konrad's questions).
-// IN_REVIEW is frozen by the fake-account review, and messaging never promises a reward (decisions.md
-// "Fake accounts"), so a suspected farm is not thanked for it; once released the reward opens the prompt
-export const REFERRAL_V3_INVITE_PROMPT_SKIP_STATES: readonly RewardDisplayState[] = [
-    RewardDisplayState.FORFEITED,
-    RewardDisplayState.IN_REVIEW,
+// only a reward in these states opens it (guess, not in konrad's questions). each is reachable only
+// after the fake-account screen passed, so a suspected farm is never thanked (decisions.md "Fake
+// accounts"). LOCKED stays out: GET /rewards carries no screened_at, so a LOCKED reward may be unscreened
+export const REFERRAL_V3_INVITE_PROMPT_STATES: readonly RewardDisplayState[] = [
+    RewardDisplayState.AVAILABLE,
+    RewardDisplayState.EXPIRING,
+    RewardDisplayState.SPENT,
+    RewardDisplayState.EXPIRED,
 ]
 // shown once: sharing or closing it is final and "not now" closes it too; that rule is the attention
 // catalogue row "referral-invite" (no snoozeDays, no expiryDays), so it is not a value here
