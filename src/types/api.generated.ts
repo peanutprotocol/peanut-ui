@@ -15487,7 +15487,7 @@ export interface paths {
                          *         },
                          *         {
                          *           "avatarKey": null,
-                         *           "earnedUsd": 50,
+                         *           "earnedUsd": 20,
                          *           "handle": "mia",
                          *           "id": "00000000-0000-4000-8000-000000000202",
                          *           "inReview": true,
@@ -15513,7 +15513,7 @@ export interface paths {
                          *         },
                          *         {
                          *           "avatarKey": null,
-                         *           "earnedUsd": 1050,
+                         *           "earnedUsd": 30,
                          *           "handle": "ben",
                          *           "id": "00000000-0000-4000-8000-000000000204",
                          *           "inReview": false,

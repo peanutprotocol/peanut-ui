@@ -151,7 +151,7 @@ describe('rewards-v3-example', () => {
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(within(sheet).getByText('Active')).toBeInTheDocument()
         expect(within(sheet).getByText('$100–$10k')).toBeInTheDocument()
-        expect(within(sheet).getByText('$50')).toBeInTheDocument()
+        expect(within(sheet).getByText('$20')).toBeInTheDocument()
         const review = within(sheet).getByTestId('rewards-friend-under-review')
         expect(within(review).getByText('$20 under review')).toBeInTheDocument()
         expect(review.textContent).toContain('Peanut is reviewing this reward')
