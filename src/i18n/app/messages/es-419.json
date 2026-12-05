@@ -456,8 +456,8 @@
                 "unverified": "Sin confirmar",
                 "change": "Cambiar",
                 "set": "Definir",
-                "supportLine": "¿Te mudaste a otro país? Contacta a soporte para cambiarlo.",
-                "supportWhy": "Tendrás que subir un documento oficial que muestre tu dirección en tu nuevo país. Soporte te envía un enlace seguro para hacerlo.",
+                "supportLine": "¿Te mudaste de país?",
+                "supportWhy": "Necesitarás un documento de identidad oficial emitido por tu nuevo país, como un permiso de residencia o un pasaporte.",
                 "supportWhyLabel": "Qué necesitas para cambiarlo",
                 "supportOnlyError": "Para cambiar tu país de residencia, contacta a soporte.",
                 "moveWaiting": "Tu cambio a {country} espera tu documento.",
@@ -2251,6 +2251,9 @@
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
             "pixDescription": "Transferencias instantáneas en reales"
+        },
+        "workingRoute": {
+            "primary": "{kind, select, ars {Agregar dinero con ARS} pix {Agregar dinero con Pix} other {Agregar dinero con cripto}}"
         },
         "networkDrawer": {
             "title": "Elegir red",
@@ -5723,6 +5726,26 @@
             "bankTitle": "Transferencia bancaria",
             "afterIdCheck": "Se habilita después de la verificación de identidad.",
             "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar."
+        },
+        "actionSummary": {
+            "answerQuestions": "Responder preguntas",
+            "correctPostalCode": "Corregir código postal",
+            "acceptTerms": "Revisar términos del proveedor",
+            "addEmail": "Agregar correo electrónico",
+            "addHomeAddress": "Agregar domicilio",
+            "addProofOfAddress": "Agregar comprobante de domicilio",
+            "addTaxId": "Agregar identificación fiscal",
+            "addSourceOfFunds": "Agregar origen de fondos",
+            "addDeclaration": "Agregar declaración requerida",
+            "addBirthDetails": "Agregar datos de nacimiento",
+            "addDetails": "Agregar datos faltantes",
+            "idExpired": "Agregar documento vigente",
+            "retakeIdPhoto": "Tomar nueva foto del documento",
+            "takeSelfie": "Tomar una selfie",
+            "verifyDifferentId": "Verificar con otro documento",
+            "verifyAgain": "Verificar identidad",
+            "providerCheck": "Continuar con nuestro proveedor",
+            "finishVerification": "Continuar configuración de cuenta"
         },
         "late": {
             "idCheck": "Verificación en revisión",

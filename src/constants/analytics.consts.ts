@@ -164,6 +164,14 @@ export const ANALYTICS_EVENTS = {
     DEPOSIT_FAILED: 'deposit_failed',
     // Continue on an amount that stops before the deposit call: `reason` says what the user saw instead
     DEPOSIT_SUBMIT_BLOCKED: 'deposit_submit_blocked',
+    // What the user did with a peso order's transfer details (TASK-25101): an order nobody pays looks the
+    // same as one whose transfer failed until these say whether the details left the screen. `field` is
+    // which row was copied (cvu | alias), never its value.
+    DEPOSIT_DETAILS_COPIED: 'deposit_details_copied',
+    DEPOSIT_DETAILS_SHARED: 'deposit_details_shared',
+    DEPOSIT_TRANSFER_SENT_TAPPED: 'deposit_transfer_sent_tapped',
+    DEPOSIT_ORDER_EXPIRED_SHOWN: 'deposit_order_expired_shown',
+    DEPOSIT_RESTART_TAPPED: 'deposit_restart_tapped',
     // the progress screen while a local (ARS) account opens: `wait_ms` and `outcome` on the end
     LOCAL_ACCOUNT_WAIT_STARTED: 'local_account_wait_started',
     LOCAL_ACCOUNT_WAIT_ENDED: 'local_account_wait_ended',

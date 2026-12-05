@@ -11,6 +11,8 @@ interface DataRowProps {
     loading?: boolean
     allowCopy?: boolean
     copyValue?: string
+    /** Runs after the value reached the clipboard. */
+    onCopy?: () => void
     onClick?: () => void
     trailing?: React.ReactNode
     /** A long label (the Profile details rows) wraps instead of pushing the value out. */
@@ -37,6 +39,7 @@ export const DataRow = ({
     loading,
     allowCopy,
     copyValue,
+    onCopy,
     onClick,
     trailing,
     wrapLabel = false,
@@ -99,6 +102,7 @@ export const DataRow = ({
                 {allowCopy && typeof value === 'string' && (
                     <CopyToClipboard
                         textToCopy={copyValue ?? value}
+                        onCopy={onCopy}
                         fill="black"
                         iconSize="4"
                         className="shrink-0 print:hidden"

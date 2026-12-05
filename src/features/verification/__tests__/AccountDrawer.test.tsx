@@ -120,11 +120,11 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
     }
 
     it.each([
-        ['getting_ready', messages.verification.drawers.settingUp],
-        ['under_review', messages.verification.drawers.reviewing],
-    ] as const)('%s on day 6 says there is nothing to do and offers no support', (word, line) => {
+        ['getting_ready', `${messages.verification.drawers.settingUp} ${messages.verification.drawers.nothingToDo}`],
+        ['under_review', `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`],
+    ] as const)('%s on day 6 says there is nothing to do and offers no support', (word, expected) => {
         const { drawer } = renderWait(word, 6)
-        expect(drawer).toHaveTextContent(`${line} ${messages.verification.drawers.nothingToDo}`)
+        expect(drawer).toHaveTextContent(expected)
         expect(drawer).not.toHaveTextContent(messages.verification.late.body)
         expect(screen.queryByText(messages.verification.late.messageUs)).toBeNull()
     })
@@ -156,5 +156,100 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
             />
         )
         expect(screen.queryByText(messages.verification.late.messageUs)).toBeNull()
+    })
+})
+
+describe('working route and accept-terms CTA (Release 172)', () => {
+    it('keeps Got it primary on an under_review account per design.md (action: none) with late support link', () => {
+        const onOpenWorking = jest.fn()
+        const onContactSupport = jest.fn()
+        renderWithIntl(
+            <AccountDrawer
+                open
+                onClose={jest.fn()}
+                title="USD account"
+                word="under_review"
+                providerId="bridge"
+                addressStep={false}
+                since={new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString()}
+                workingRoute={{ kind: 'crypto', onOpen: onOpenWorking }}
+                onStep={jest.fn()}
+                onOtherWays={jest.fn()}
+                onContactSupport={onContactSupport}
+            />
+        )
+        expect(screen.queryByTestId('account-drawer-working-route')).toBeNull()
+        expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
+        const support = screen.getByRole('button', { name: messages.verification.late.messageUs })
+        fireEvent.click(support)
+        expect(onContactSupport).toHaveBeenCalledTimes(1)
+        expect(onOpenWorking).not.toHaveBeenCalled()
+    })
+
+    it('keeps a closed account on Contact support alone with no add-money link', () => {
+        const onContactSupport = jest.fn()
+        renderWithIntl(
+            <AccountDrawer
+                open
+                onClose={jest.fn()}
+                title="USD account"
+                word="closed"
+                providerId="bridge"
+                addressStep={false}
+                workingRoute={{ kind: 'crypto', onOpen: jest.fn() }}
+                onStep={jest.fn()}
+                onOtherWays={jest.fn()}
+                onContactSupport={onContactSupport}
+            />
+        )
+        expect(screen.queryByText(/Add money with/i)).toBeNull()
+        expect(screen.queryByText(messages.verification.drawers.otherWays)).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: messages.common.contactSupport }))
+        expect(onContactSupport).toHaveBeenCalledTimes(1)
+    })
+
+    it('leads with a working route on a refused account and keeps Contact support tertiary', () => {
+        const onOpenWorking = jest.fn()
+        const onContactSupport = jest.fn()
+        renderWithIntl(
+            <AccountDrawer
+                open
+                onClose={jest.fn()}
+                title="EUR account"
+                word="not_approved"
+                providerId="bridge"
+                addressStep={false}
+                workingRoute={{ kind: 'pix', onOpen: onOpenWorking }}
+                onStep={jest.fn()}
+                onOtherWays={jest.fn()}
+                onContactSupport={onContactSupport}
+            />
+        )
+        fireEvent.click(screen.getByTestId('account-drawer-working-route'))
+        expect(onOpenWorking).toHaveBeenCalledTimes(1)
+        expect(screen.getByTestId('account-drawer-working-route')).toHaveTextContent('Add money with Pix')
+        fireEvent.click(screen.getByRole('button', { name: messages.common.contactSupport }))
+        expect(onContactSupport).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the review-terms summary and keeps Continue on the pre-iframe action button', () => {
+        const onStep = jest.fn()
+        renderWithIntl(
+            <AccountDrawer
+                open
+                onClose={jest.fn()}
+                title="EUR account"
+                word="action_needed"
+                providerId="bridge"
+                addressStep={false}
+                actionSummary="acceptTerms"
+                onStep={onStep}
+                onOtherWays={jest.fn()}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByTestId('verification-account-drawer')).toHaveTextContent('Review provider terms')
+        fireEvent.click(screen.getByRole('button', { name: messages.verification.drawers.stepCta }))
+        expect(onStep).toHaveBeenCalledTimes(1)
     })
 })

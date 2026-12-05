@@ -7,6 +7,7 @@ import { useKycDegraded } from '@/hooks/useKycDegraded'
 import Loading from '@/components/Global/Loading'
 import { VerificationOutage } from './components/LoadScreens'
 import type { ReportScope } from '@/features/kyc-features/report'
+import type { RailOperation } from '@/types/capabilities'
 import { CurrencyRefusalScreen } from '@/features/add-money/CurrencyRefusalScreen'
 import { KycFeatureActivationStatus } from './KycFeatureActivationStatus'
 import { useKycFeatureActivation } from './useKycFeatureActivation'
@@ -18,6 +19,7 @@ export function KycFeatureActivationGate({
     scope,
     selectedCurrency,
     startOnArrival,
+    operation,
 }: {
     /** `pix` opens with no gate in front: the Pix screens open it themselves (`PixAccountOpening`). */
     feature: Exclude<KycActivationFeature, 'pix'>
@@ -26,6 +28,8 @@ export function KycFeatureActivationGate({
     selectedCurrency?: string
     /** Open the account without the set-up screen: the user picked it on the screen before. */
     startOnArrival?: boolean
+    /** Which money movement this gate guards; only `'deposit'` offers an alternate add-money route on refusal. */
+    operation?: RailOperation
 }) {
     const degraded = useKycDegraded()
     const activation = useKycFeatureActivation(feature, {
@@ -47,6 +51,7 @@ export function KycFeatureActivationGate({
                 currency={selectedCurrency}
                 reason={report.reason}
                 message={activation.selectedStatus?.message}
+                operation={operation}
                 onBack={onBack}
             />
         )

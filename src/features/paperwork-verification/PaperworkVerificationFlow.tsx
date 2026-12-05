@@ -71,7 +71,6 @@ import {
     DOCUMENT_KEYS,
     entryStep,
     featureOpenAfterApproval,
-    FAILED_STATUSES,
     IN_REVIEW_STATUSES,
     RETRYABLE_STATUSES,
     markSaved,
@@ -81,6 +80,7 @@ import {
     phoneJoinsAddress,
     questionPages,
     resumeStep,
+    reviewFailed,
     screenOfStep,
     stepProgress,
     stepUnchanged,
@@ -689,13 +689,13 @@ function PaperworkVerificationSteps({
     )
     const allAnswered = questions.steps.every((s) => s.answered)
     const approved = !!status && APPROVED_STATUSES.has(status)
-    const failed = !!status && FAILED_STATUSES.has(status)
+    const identityVerification = candidate ? undefined : user?.identityVerification
+    const failed = reviewFailed(status, identityVerification)
     const policyHold =
         !candidate &&
         failed &&
         (user?.identityVerification?.reason?.code === 'document_policy_hold' ||
             user?.identityVerification?.rejectLabels?.includes('DOCUMENT_POLICY_HOLD') === true)
-    const identityVerification = candidate ? undefined : user?.identityVerification
     const retryable =
         !!status &&
         (candidate
@@ -719,7 +719,7 @@ function PaperworkVerificationSteps({
     const reviewing = submitted || (!!status && IN_REVIEW_STATUSES.has(status))
     const asking = !approved && !reviewing && !failed
     useVerificationOpening(asking, questions.entryScope)
-    const entry = screenOf(entryStep({ questions, plan, status }, submitted))
+    const entry = screenOf(entryStep({ questions, plan, status, identity: identityVerification }, submitted))
 
     // A visit that still has questions or the ID ahead opens on Verify start, the one verify intro, in front
     // of the open step; a deep link to a step skips it.

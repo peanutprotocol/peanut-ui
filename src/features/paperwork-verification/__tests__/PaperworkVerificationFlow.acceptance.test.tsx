@@ -488,6 +488,26 @@ describe('canonical identity recovery acceptance', () => {
         expect(mockToken.mock.calls[0][1]).toBeUndefined()
     })
 
+    // TASK-25678: support reset the ID document step of a verified user who moved. The check waits for a new
+    // upload, so it asks the new country's questions first, not "We need another look at your ID".
+    it('ACTION_REQUIRED with nothing submitted (a reset ID step) asks the open question, not the review', async () => {
+        mockIdentity = { status: 'action_required', notSubmitted: true }
+        mockStatus.mockResolvedValue('ACTION_REQUIRED')
+        await startFlow()
+        expect(await screen.findByTestId('verify-pick-annualSalary')).toBeInTheDocument()
+        expect(screen.queryByText('We need another look at your ID')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument()
+    })
+
+    it('ACTION_REQUIRED from a review (no notSubmitted) keeps the review and its retry', async () => {
+        mockIdentity = { status: 'action_required', rejectType: 'RETRY' }
+        mockStatus.mockResolvedValue('ACTION_REQUIRED')
+        renderFlow()
+        expect(await screen.findByText('We need another look at your ID')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
+        expect(screen.queryByTestId('verify-pick-annualSalary')).not.toBeInTheDocument()
+    })
+
     it('a document-policy hold explains the document replacement and never resubmits the held ID', async () => {
         mockIdentityReason = 'document_policy_hold'
         mockStatus.mockResolvedValue('ACTION_REQUIRED')

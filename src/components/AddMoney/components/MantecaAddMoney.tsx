@@ -19,6 +19,7 @@ export default function MantecaAddMoney() {
         <LocalResidenceAddressGate currency={selectedCountry?.currency === 'BRL' ? 'BRL' : 'ARS'} onBack={onBack}>
             <KycFeatureActivationGate
                 feature="local"
+                operation="deposit"
                 selectedCurrency={selectedCountry?.currency}
                 // picking pesos asks for the peso account; it usually opens in seconds (TASK-25059)
                 startOnArrival={selectedCountry?.id === 'AR'}

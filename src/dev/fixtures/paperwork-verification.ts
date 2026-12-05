@@ -785,6 +785,8 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/questions': { available: false, residence: null, needs: ['residence', 'features'] },
             'GET /users/kyc/plan': { ...plan(), activeAttemptId: null, needs: ['residence', 'features'] },
             'GET /users/kyc/profile': profile('NOT_STARTED'),
+            // no nationality given yet: the prelude asks it blank (a given one is pre-filled, TASK-25678)
+            'GET /users/kyc/details': { nationality: null },
         },
     },
     'paperwork-verification-de': {
@@ -815,6 +817,20 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         route: '/verify?step=birth',
         about: 'Smart Paperwork Verification questions for a Brazilian resident with local transfers + card: the sex on the ID and the marital status.',
         responses: asking('BR', BR_STEPS),
+    },
+    'paperwork-verification-support-reset': {
+        route: '/verify',
+        about: 'A verified user who moved to Brazil, after support reset the ID document step (TASK-25678): the check is ACTION_REQUIRED with nothing submitted, so it asks the new address and tax number, then the ID, not "We need another look at your ID".',
+        responses: {
+            'GET /users/me': { identityVerification: { oneShot: true, status: 'action_required', notSubmitted: true } },
+            'GET /users/kyc/questions': questions(
+                'BR',
+                BR_STEPS.map((step) => ({ ...step, answered: step.id !== 'address' && step.id !== 'tax' })),
+                'address'
+            ),
+            'GET /users/kyc/plan': plan(),
+            'GET /users/kyc/profile': profile('ACTION_REQUIRED'),
+        },
     },
     'paperwork-verification-add-local': {
         route: '/verify?feature=local',
