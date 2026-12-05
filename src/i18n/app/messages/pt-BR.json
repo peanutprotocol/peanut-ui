@@ -221,11 +221,11 @@
             "iosCopy": {
                 "invite": {
                     "title": "Convide amigos para o Peanut",
-                    "description": "Você ganha pontos por fazer coisas legais no Peanut."
+                    "description": "No Peanut, vocês se pagam só com o nome de usuário."
                 },
                 "latamInvite": {
-                    "title": "Ganhe <b>pontos</b> em pagamentos QR",
-                    "description": "Você ganha <b>pontos</b> por fazer coisas legais no Peanut."
+                    "title": "Convide amigos para o Peanut",
+                    "description": "No Peanut, vocês se pagam só com o nome de usuário."
                 },
                 "qrPay": {
                     "description": "Tenha a melhor taxa de câmbio, pague como um <b>local</b> e ganhe <b>pontos</b>."
@@ -675,6 +675,11 @@
                 "isFatca": "Cidadão ou residente fiscal dos EUA",
                 "isFep": "Sujeito obrigado perante a UIF",
                 "idNationality": "Nacionalidade no seu documento"
+            }
+        },
+        "iosCopy": {
+            "menu": {
+                "rewards": "Rede"
             }
         }
     },
@@ -1165,7 +1170,7 @@
             "title": "Alguém te convidou?",
             "titleInvited": "Convite de @{name}",
             "desc": "Digite o nome de usuário para vocês dois ganharem recompensas.",
-            "offer": "Gaste seus primeiros US$ {spend} com o cartão ou com QR e receba US$ {reward} de volta. Oferta válida até {end}.",
+            "offer": "Gaste seus primeiros USD {spend} com o cartão ou com QR e receba USD {reward} de volta. Oferta válida até {endDate}.",
             "placeholder": "Nome de usuário",
             "fieldLabel": "Nome de usuário de quem convidou você",
             "found": "Encontramos @{name}.",
@@ -1296,7 +1301,8 @@
         },
         "iosCopy": {
             "invite": {
-                "offer": "Pague com o cartão ou com QR e ganhe pontos nos seus pagamentos."
+                "offer": "Pague com o cartão ou com QR e ganhe pontos nos seus pagamentos.",
+                "desc": "Digite o nome de usuário."
             }
         }
     },
@@ -3034,7 +3040,6 @@
         "friendsEarnedYou": "Ganho com amigos",
         "starAlt": "estrela",
         "invitesTitle": "Recompensas",
-        "lifetimeCaption": "em recompensas até agora",
         "howItWorks": {
             "title": "Como funcionam as recompensas",
             "step1": "Convide amigos para o Peanut.",
@@ -3053,7 +3058,7 @@
                 "step3": "Seus ganhos vão se acumulando no saldo.",
                 "step4": "Faça qualquer pagamento para resgatá-los."
             },
-            "lifetimeCaption": "até agora"
+            "friendsEarnedYou": "Sua rede"
         }
     },
     "invites": {

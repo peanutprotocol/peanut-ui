@@ -78,7 +78,11 @@ describe('useAppTranslations', () => {
         it('names the entries the same as every other platform', () => {
             expect(t('home')('rewards')).toBe('Points')
             expect(t('rewards')('title')).toBe('Points')
-            expect(t('profile')('menu.rewards')).toBe('Rewards')
+        })
+
+        // the profile row opens the referral page, which ios titles "Network" (review A10)
+        it('names the profile row after the page it opens', () => {
+            expect(t('profile')('menu.rewards')).toBe('Network')
         })
 
         it('attributes earnings to the payment, not the signup', () => {

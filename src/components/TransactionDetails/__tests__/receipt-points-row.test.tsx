@@ -48,7 +48,7 @@ const depositWithPoints = {
 } as unknown as TransactionDetails
 
 describe('receipt "Points earned" row', () => {
-    it('opens Badges & Points, not Rewards', () => {
+    it('opens Badges & points, not Rewards', () => {
         renderWithIntl(<Card transaction={depositWithPoints} />)
 
         fireEvent.click(screen.getByText('Points earned'))

@@ -18,13 +18,14 @@ const settled: Partial<JourneyState> = {
 }
 
 describe('the reward that opens the invite prompt', () => {
-    it.each(['LOCKED', 'AVAILABLE', 'EXPIRING', 'SPENT', 'EXPIRED'] as const)(
-        'is the friend reward in state %s',
-        (state) => expect(hasFirstFriendReward([inState(state)])).toBe(true)
+    // every one of these states exists only after the fake-account screen passed
+    it.each(['AVAILABLE', 'EXPIRING', 'SPENT', 'EXPIRED'] as const)('is the friend reward in state %s', (state) =>
+        expect(hasFirstFriendReward([inState(state)])).toBe(true)
     )
 
-    it('is not a forfeited friend reward', () => {
-        expect(hasFirstFriendReward([inState('FORFEITED')])).toBe(false)
+    // GET /rewards carries no screened_at, so a LOCKED reward may be an unscreened farm
+    it.each(['LOCKED', 'IN_REVIEW', 'FORFEITED'] as const)('is not a friend reward in state %s', (state) => {
+        expect(hasFirstFriendReward([inState(state)])).toBe(false)
     })
 
     // reading: the prompt is for the invited friend; an inviter's own step rewards do not open it
@@ -55,6 +56,7 @@ describe('referral-invite ask', () => {
     it('waits out a fake-account review, then opens once the reward is released', () => {
         const opens = (state: Reward['state']) =>
             run({ ...settled, firstFriendReward: hasFirstFriendReward([inState(state)]) }).interrupt
+        expect(opens('LOCKED')).toBeNull()
         expect(opens('IN_REVIEW')).toBeNull()
         expect(opens('AVAILABLE')).toBe('referral-invite')
     })

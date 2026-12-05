@@ -73,7 +73,7 @@ const renderBadges = () =>
 
 const capacitor = jest.requireMock('@/utils/capacitor') as { isIOSNative: jest.Mock }
 
-describe('Badges & Points', () => {
+describe('Badges & points', () => {
     beforeEach(() => {
         mockCatalog = catalog
         mockCatalogFails = false
@@ -88,7 +88,7 @@ describe('Badges & Points', () => {
         const grid = screen.getByLabelText(en.badges.collectionLabel)
         const row = screen.getByTestId('points-how-it-works')
 
-        expect(screen.getByRole('heading', { name: 'Badges & Points' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Badges & points' })).toBeInTheDocument()
         expect(within(card).getByText('9.2K points')).toBeInTheDocument()
         expect(card.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(row.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

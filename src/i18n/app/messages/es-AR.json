@@ -107,12 +107,10 @@
             },
             "iosCopy": {
                 "invite": {
-                    "title": "Invitá amigos a Peanut",
-                    "description": "Sumás puntos por hacer cosas copadas en Peanut."
+                    "title": "Invitá amigos a Peanut"
                 },
                 "latamInvite": {
-                    "title": "Ganá <b>puntos</b> en pagos QR",
-                    "description": "Sumás <b>puntos</b> por hacer cosas copadas en Peanut."
+                    "title": "Invitá amigos a Peanut"
                 },
                 "qrPay": {
                     "description": "Obtené el mejor tipo de cambio, pagá como un <b>local</b> y ganá <b>puntos</b>."
@@ -705,7 +703,7 @@
             "title": "¿Llegaste por un amigo?",
             "titleInvited": "Te invitó @{name}",
             "desc": "Ingresá su nombre de usuario para que los dos reciban recompensas.",
-            "offer": "Gastá tus primeros US$ {spend} con la tarjeta o con QR y te devolvemos US$ {reward}. Oferta válida hasta el {end}.",
+            "offer": "Gastá tus primeros USD {spend} con la tarjeta o con QR y te devolvemos USD {reward}. Oferta válida hasta el {endDate}.",
             "placeholder": "Nombre de usuario",
             "fieldLabel": "Nombre de usuario de quien te invitó",
             "found": "Encontramos a @{name}.",
@@ -831,7 +829,8 @@
         },
         "iosCopy": {
             "invite": {
-                "offer": "Pagá con la tarjeta o con QR y ganá puntos con tus pagos."
+                "offer": "Pagá con la tarjeta o con QR y ganá puntos con tus pagos.",
+                "desc": "Ingresá su nombre de usuario."
             }
         }
     },

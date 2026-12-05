@@ -469,5 +469,5 @@ export const TIER_BADGE_ENTRIES: ArtEntry[] = [0, 1, 2].map((tier) => ({
     label: `tier-${tier}`,
     asset: getTierSticker(tier),
     path: `assets/badges/tier-${tier}.webp`,
-    usedIn: 'Badges & Points: tier sticker, bar and "How points work" (Konrad, 2026-11-25)',
+    usedIn: 'Badges & points: tier sticker, bar and "How points work" (Konrad, 2026-11-25)',
 }))

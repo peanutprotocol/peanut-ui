@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { useFormatter, useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useId, useState } from 'react'
 import { FieldError } from '@/components/0_Bruddle/FieldError'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
@@ -10,18 +10,14 @@ import type { StepComponentProps } from '@/components/Setup/Setup.types'
 import { SetupScreen } from '@/components/Setup/redesign/shell/SetupScreen'
 import { useSetupShell } from '@/components/Setup/redesign/shell/SetupShellContext'
 import { useShellDevice } from '@/components/Setup/redesign/shell/useShellDevice'
-import {
-    REFERRAL_V3_FRIEND_REWARD_USD,
-    REFERRAL_V3_FRIEND_SPEND_USD,
-    REFERRAL_V3_IOS_SHOWS_MONEY,
-    REFERRAL_V3_OFFER_END,
-} from '@/constants/referral-v3.consts'
+import { REFERRAL_V3_IOS_SHOWS_MONEY } from '@/constants/referral-v3.consts'
 import { showsReferralOfferLine } from '@/features/setup/referral-offer-line'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import { type InviteStatus, useInviteStep } from '@/features/setup/useInviteStep'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { notifyHaptic } from '@/utils/haptics'
+import { referralOfferValues } from '@/utils/referral-offer.utils'
 import { InviteArt } from './InviteArt'
 import { InviteField } from './InviteField'
 import { InviterSuggestions } from './InviterSuggestions'
@@ -43,7 +39,7 @@ export function InviteScreen(_props: StepComponentProps) {
     // ios shows points, not dollars (guess, konrad q4), unless the config allows the money line there
     const tMoney = useTranslations('setupRedesign')
     const tOffer = REFERRAL_V3_IOS_SHOWS_MONEY ? tMoney : t
-    const format = useFormatter()
+    const locale = useLocale()
     const { reducedMotion } = useSetupShell()
     const device = useShellDevice()
     const { username } = useSetupFlowContext()
@@ -126,17 +122,7 @@ export function InviteScreen(_props: StepComponentProps) {
             }}
         >
             <p className={SETUP_LEAD_CLASS}>
-                {showsOffer
-                    ? tOffer('invite.offer', {
-                          spend: REFERRAL_V3_FRIEND_SPEND_USD,
-                          reward: REFERRAL_V3_FRIEND_REWARD_USD,
-                          end: format.dateTime(new Date(`${REFERRAL_V3_OFFER_END}T00:00:00Z`), {
-                              day: 'numeric',
-                              month: 'long',
-                              timeZone: 'UTC',
-                          }),
-                      })
-                    : t('invite.desc')}
+                {showsOffer ? tOffer('invite.offer', referralOfferValues(locale)) : t('invite.desc')}
             </p>
             <InviteField
                 value={draft}

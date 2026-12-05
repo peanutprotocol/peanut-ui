@@ -28,8 +28,8 @@ beforeEach(() => {
 })
 
 // TASK-25403: points left Rewards, so the menu names both concerns
-describe('Profile menu: Rewards and Badges & Points', () => {
-    it('opens Badges & Points on /badges and Rewards on /rewards', () => {
+describe('Profile menu: Rewards and Badges & points', () => {
+    it('opens Badges & points on /badges and Rewards on /rewards', () => {
         renderWithIntl(<Profile />)
 
         const rowLink = (label: string) => screen.getByText(label, { exact: true }).closest('a')
