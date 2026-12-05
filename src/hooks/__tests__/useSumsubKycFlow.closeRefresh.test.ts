@@ -9,7 +9,7 @@ import {
 import { act, waitFor } from '@testing-library/react'
 import { renderHookWithIntl as renderHook } from '@/test-utils/intl'
 import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
-import { initiateSumsubKyc, startKycAction, startResidenceChangeVerification } from '@/app/actions/sumsub'
+import { initiateSumsubKyc, startKycAction } from '@/app/actions/sumsub'
 
 jest.mock('@/app/actions/kyc-workflow', () => {
     const getKycDocumentPlan = jest.fn(async () => ({ available: false, flow: null, routes: [] }))
@@ -29,7 +29,6 @@ jest.mock('@/app/actions/sumsub', () => ({
     initiateSumsubKyc: jest.fn(),
     initiateSelfHealResubmission: jest.fn(),
     restartIdentityVerification: jest.fn(),
-    startResidenceChangeVerification: jest.fn(),
     startKycAction: jest.fn(),
     refreshVerificationSession: jest.fn(),
     getVerificationSession: jest.fn(async () => null),
@@ -330,18 +329,14 @@ describe('K1 scoped close synchronization and K2 drawer handoff', () => {
         expect(result.current.error).toBeTruthy()
     })
 
-    it.each(['action', 'residence'] as const)('K1 skips identity close refresh for %s SDK sessions', async (mode) => {
+    it.each(['action'] as const)('K1 skips identity close refresh for %s SDK sessions', async (mode) => {
         jest.mocked(startKycAction).mockResolvedValue({
             data: { token: 'action-token', levelName: 'provider-rfi-proof-of-address' },
         })
-        jest.mocked(startResidenceChangeVerification).mockResolvedValue({
-            data: { token: 'residence-token', applicantId: 'app', levelName: 'general' },
-        } as never)
         const { result } = renderHook(() => useSumsubKycFlow({ regionIntent: 'ROW' }))
         await waitFor(() => expect(mockInitiate).toHaveBeenCalled())
         await act(async () => {
             if (mode === 'action') await result.current.handleStartAction('provider-rfi-proof-of-address')
-            else await result.current.handleResidenceChange('PT')
         })
         expect(result.current.showWrapper).toBe(true)
         mockInitiate.mockClear()
@@ -352,15 +347,12 @@ describe('K1 scoped close synchronization and K2 drawer handoff', () => {
         expect(mockInitiate).not.toHaveBeenCalled()
     })
 
-    it.each(['action', 'residence', 'document'] as const)(
+    it.each(['action', 'document'] as const)(
         'does not complete a manually closed unsubmitted %s SDK from delayed identity approval',
         async (mode) => {
             jest.mocked(startKycAction).mockResolvedValue({
                 data: { token: 'action-token', levelName: 'provider-rfi-proof-of-address' },
             })
-            jest.mocked(startResidenceChangeVerification).mockResolvedValue({
-                data: { token: 'residence-token', applicantId: 'app', levelName: 'general' },
-            } as never)
             if (mode === 'document') {
                 jest.mocked(getKycDocumentPlan).mockResolvedValue({
                     ...legacyPlan,
@@ -373,7 +365,6 @@ describe('K1 scoped close synchronization and K2 drawer handoff', () => {
             await waitFor(() => expect(mockInitiate).toHaveBeenCalled())
             await act(async () => {
                 if (mode === 'action') await result.current.handleStartAction('supplement:bridge')
-                else if (mode === 'residence') await result.current.handleResidenceChange('PT')
                 else await result.current.handleInitiateKyc('LATAM')
             })
             expect(result.current.showWrapper).toBe(true)

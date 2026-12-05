@@ -3,9 +3,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { isAddress } from 'viem'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
 import { lookupPrimaryNameOnChain } from '@/utils/ens-onchain.utils'
 import { useHydrationSnapshot } from '@/utils/native-platform'
+
+const ensReverseDecoder = customDecoder<{ name: string | null }>('GET /ens/reverse/:address', (body) => {
+    if (!isRecord(body)) return null
+    if (body.name !== undefined && body.name !== null && typeof body.name !== 'string') return null
+    return { name: body.name ?? null }
+})
 
 const PRIMARY_NAME_TTL_MS = 24 * 60 * 60 * 1000 // 1 day
 
@@ -82,8 +90,12 @@ export function usePrimaryNameServer(address?: string): { primaryName: string | 
                 // remain visible without classifying that fallback as a crash.
                 const res = await serverFetch(`/ens/reverse/${address}`, { method: 'GET', signal, silentTimeout: true })
                 if (!res.ok) throw new Error(`ens reverse lookup failed: ${res.status}`)
-                const json = (await res.json()) as { name?: string | null }
-                return json.name ?? null
+                const decoded = await decodeApiResponse(res, ensReverseDecoder, {
+                    route: 'GET /ens/reverse/:address',
+                    fallbackMessage: 'ENS reverse lookup returned invalid response',
+                })
+                if (!decoded.ok) throw new Error(decoded.error)
+                return decoded.data.name
             } catch (error) {
                 // An unused/superseded query must not start another RPC request.
                 if (signal.aborted) throw error

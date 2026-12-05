@@ -51,6 +51,7 @@ export default function MantecaWithdrawFlow() {
     return (
         <KycFeatureActivationGate
             feature="local"
+            operation="withdraw"
             scope={{ channel: 'bank', country: countryData.find((c) => c.path === searchParams.get('country'))?.id }}
         >
             <MantecaBankWithdrawFlow searchParams={searchParams} />

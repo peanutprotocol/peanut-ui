@@ -15,9 +15,11 @@ const mockReplace = jest.fn()
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }) }))
 let mockStatus: string | undefined
+let mockFetchUser: jest.Mock | undefined
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         user: { user: { userId: 'u1', username: 'lena' }, identityVerification: { status: mockStatus } },
+        fetchUser: mockFetchUser,
     }),
 }))
 let mockReport: FeatureReport
@@ -94,6 +96,7 @@ beforeEach(() => {
     resetBankReadyReminder()
     markBankReadyShown('u1', [])
     mockStatus = 'verified'
+    mockFetchUser = undefined
     mockVisitToken = null
     mockReport = report({ USD: on, EUR: on }, { ARS: on, BRL: on })
     mockReadiness = { isLoading: false, pickerMethods: ['ars', 'bank', 'crypto'], rows: ROWS }
@@ -301,5 +304,24 @@ describe('VerifiedPage, bank-ready variant', () => {
         mockStatus = 'verified'
         renderWithIntl(<VerifiedPage variant="bank-ready" returnTo={null} />)
         expect(eventsNamed(ANALYTICS_EVENTS.VERIFIED_PAGE_RESHOWN)).toHaveLength(0)
+    })
+
+    it('tags visit on navigation only (onNavigate, not onLeave) and refreshes user while an account is getting ready', async () => {
+        jest.useFakeTimers()
+        mockFetchUser = jest.fn().mockResolvedValue(null)
+        mockReadiness = {
+            isLoading: false,
+            pickerMethods: ['bank', 'crypto'],
+            rows: { ...ROWS, bank: { kind: 'status', word: 'getting_ready' } },
+        }
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+        expect(lastList().onLeave).toBeUndefined()
+        expect(typeof lastList().onNavigate).toBe('function')
+
+        await act(async () => {
+            jest.advanceTimersByTime(8_000)
+        })
+        expect(mockFetchUser).toHaveBeenCalledTimes(1)
+        jest.useRealTimers()
     })
 })

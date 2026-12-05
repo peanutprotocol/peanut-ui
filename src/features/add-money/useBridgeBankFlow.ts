@@ -132,7 +132,7 @@ export function useBridgeBankFlow() {
     // unrelated jurisdiction (e.g. a ghost BANK_TRANSFER_AR row) can't keep
     // this page in a "Setting up your account…" wait loop. Unknown country
     // → undefined → falls back to channel-only filter.
-    const { gateFor } = useCapabilities()
+    const { gateFor, nextActions } = useCapabilities()
     const bankRegionIntent = useBankRegionIntent()
     const bankCountry = useMemo(() => railJurisdictionForBank(selectedCountry?.id), [selectedCountry?.id])
     const gate = useMemo(() => gateFor('deposit', { channel: 'bank', country: bankCountry }), [gateFor, bankCountry])
@@ -375,6 +375,7 @@ export function useBridgeBankFlow() {
     return {
         // url + entry state
         urlState,
+        nextActions,
         setUrlState,
         user,
         selectedCountry,

@@ -455,7 +455,13 @@
                 "unverified": "Not confirmed",
                 "change": "Change",
                 "set": "Set",
-                "pendingReverify": "Change to {country} pending verification"
+                "supportLine": "Moved to another country?",
+                "supportWhy": "You'll need an official ID issued by your new country, such as a residence permit or passport.",
+                "supportWhyLabel": "What you need to change it",
+                "supportOnlyError": "To change your country of residence, contact support.",
+                "moveWaiting": "Your move to {country} is waiting for your document.",
+                "moveInReview": "Your move to {country} is under review.",
+                "moveRefused": "Your move to {country} was not approved."
             },
             "rows": {
                 "brl": "BRL · Pix",
@@ -470,26 +476,12 @@
             "cardNotAvailableStateNote": "The Peanut card isn't available in your state.",
             "changeModal": {
                 "title": "Change residence",
-                "reviewTitle": "Under review",
-                "reviewBody": "We’re reviewing your residence documents.",
-                "manualReviewBody": "A person is checking your documents. This can take 1 to 3 business days.",
                 "description": "Pick the country where you legally live: the one your documents show.",
                 "countryPlaceholder": "Select country",
-                "verifiedMismatchNote": "Your verified residence stays unchanged until this passes a new verification. While it is pending, availability follows the stricter rules of both countries.",
                 "fullRestrictionNote": "Heads up: bank transfers and card issuing aren't available for residents of this country.",
                 "cardRestrictionNote": "Heads up: the card isn't available for residents of this country.",
                 "bankingRestrictionNote": "Heads up: bank transfers aren't available for residents of this country.",
-                "save": "Save",
-                "saveAndReverify": "Submit documents",
-                "lostTitle": "You'll lose some services",
-                "lostBody": "{country} doesn't allow {services}. They pause when you submit your move.",
-                "saveAnyway": "Move anyway",
-                "lost": {
-                    "card": "the Peanut card",
-                    "bank": "bank accounts",
-                    "local": "local bank transfers",
-                    "qr": "QR payments"
-                }
+                "save": "Save"
             },
             "degraded": {
                 "title": "Verification is temporarily down",
@@ -1941,9 +1933,6 @@
             "geoBlockedTitle": "Cards aren't available in this region yet",
             "geoBlockedBody": "Card availability depends on where you live. You can keep using the other features available to you in Peanut.",
             "geoBlockedPolicyLink": "See which regions are restricted",
-            "pendingResidenceBlockedTitle": "Residence change pending",
-            "pendingResidenceBlockedBody": "Your approved residence is still active, but card applications are paused while a residence change is pending. Review or cancel that change to continue.",
-            "pendingResidenceBlockedCta": "Review residence change",
             "pendingIdentityBody": "We’ll set up your card once your ID check is done."
         },
         "cancel": {
@@ -2246,6 +2235,9 @@
             "mercadoPago": "Mercado Pago",
             "pix": "Pix",
             "pixDescription": "Instant transfers in reais"
+        },
+        "workingRoute": {
+            "primary": "{kind, select, ars {Add money with ARS} pix {Add money with Pix} other {Add money with crypto}}"
         },
         "networkDrawer": {
             "title": "Choose network",
@@ -2811,7 +2803,6 @@
             "fee": "Fee",
             "bankReceives": "Bank receives",
             "recipientReceives": "Recipient receives",
-            "transferId": "Transfer ID",
             "senderNote": "Sender's note",
             "paymentReference": "Reference we sent",
             "pointsEarned": "Points earned",
@@ -2822,7 +2813,9 @@
             "accountNumber": "Account number",
             "address": "Address",
             "estimateConversion": "Estimate conversion",
-            "converted": "Converted"
+            "converted": "Converted",
+            "bank": "Bank",
+            "pixTransactionId": "Pix transaction ID"
         },
         "returnedReason": "The bank sent this payment back.",
         "returnedReasonThirdParty": "It came from someone else's account, which this account does not accept.",
@@ -2878,6 +2871,7 @@
             "cancelConfirm": {
                 "title": "{kind, select, deposit {Cancel this deposit?} request {Cancel this request?} other {Cancel?}}",
                 "description": "This can't be undone. If you already sent the bank transfer, <strong>don't cancel</strong>. A cancelled deposit can no longer be matched to your account, and the money will be returned to your bank instead.",
+                "descriptionArs": "This can't be undone. If you already sent the transfer, <strong>don't cancel</strong>. If your pesos arrive after you cancel, we convert them to dollars and add them to your Peanut balance, usually within a few hours.",
                 "confirm": "{kind, select, deposit {Yes, cancel deposit} request {Yes, cancel request} other {Yes, cancel}}"
             },
             "nativeReceiptShareUnavailable": "Receipt sharing is unavailable in this version of Peanut. Update the app and try again.",
@@ -2915,7 +2909,7 @@
         },
         "decline": {
             "limitTooLow": "Card limit reached. Increase the limit",
-            "insufficientBalance": "Insufficient balance",
+            "insufficientBalance": "Not enough balance",
             "spendingLimitReached": "Spending limit reached",
             "blockedMerchant": "This merchant isn't supported",
             "cashLikeMerchant": "This card can't pay for money transfers, wallet top-ups or cash-like purchases.",
@@ -3358,6 +3352,11 @@
         "processingUnfinishedDescription": "This is taking longer than usual. If you left the verification unfinished, continue it now. If you already finished it, contact support and we'll check.",
         "processingReviewDescription": "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it.",
         "continueVerification": "Continue verification",
+        "takeSelfie": "Take a selfie",
+        "selfieChoice": {
+            "title": "Choose one",
+            "description": "A selfie or a proof of address is enough."
+        },
         "unsupportedRegionError": "Bank deposits aren't available in your region yet.",
         "railsUnavailableError": "Your ID is verified, but we can't set up payments for your region right now. Contact support and we'll sort it out.",
         "sessionBlockedSubmissionError": "We could not finish setting up these payments. That is on our side: contact support and we will finish it.",
@@ -3368,13 +3367,12 @@
         "errorVerificationFailed": "Verification failed. Please try again.",
         "errorInitiateFailed": "Could not initiate verification. Please try again.",
         "errorRestartFailed": "Could not restart identity verification. Please try again.",
-        "errorResidenceChangeFailed": "Could not start residence verification. Please try again.",
         "errorResubmitFailed": "Could not initiate document resubmission. Please try again.",
         "errorResubmitUnavailable": "There is no document to upload right now.",
         "errorNoResponse": "No response from server. Please try again.",
         "errorStartDocVerification": "Could not start document verification. Please try again.",
         "initiate": {
-            "titleBankSetup": "Finish your bank setup",
+            "titleBankSetup": "Finish bank setup",
             "titleBlocked": "We couldn't unlock this",
             "titleRestartIdentity": "Verify with a different document",
             "titleIdentityDocumentMissing": "Complete your verification",
@@ -3795,8 +3793,8 @@
                 },
                 "selfie": {
                     "label": "Selfie",
-                    "title": "In-app photo",
-                    "body": "Take a selfie in the app. Good light helps."
+                    "title": "Live photo",
+                    "body": "Take a selfie with your camera. Good light helps."
                 },
                 "proofOfAddress": {
                     "label": "Address",
@@ -3817,6 +3815,7 @@
             "title": "What to expect",
             "description": "Our payment partner needs a few more things before your bank transfers work.",
             "descriptionAdvisory": "Our payment partner needs a few more things to keep your bank transfers working.",
+            "descriptionSelfie": "Our payment partner accepts a selfie on its page in place of the proof of address.",
             "checking": "Checking with our payment partner…",
             "stillPending": "If you finished the check, there is nothing more to do. The status can take a few minutes to update, or 1 to 3 business days if a reviewer looks at it. Starting again creates a new check.",
             "done": {
@@ -3864,7 +3863,6 @@
                 "inviteCard": "Required to set up your card.",
                 "inviteBank": "Required to open your bank account.",
                 "inviteLocal": "Required to open your local account.",
-                "documentMismatch": "Your ID is from another country. Choose a document to retry.",
                 "pendingTitle": "We’re reviewing your identity",
                 "pendingDescription": "Your existing accounts stay available.",
                 "refusalTitle": "We couldn’t verify your identity again",
@@ -4089,7 +4087,7 @@
                 "state": "State or region",
                 "postCode": "Postcode",
                 "country": "Country",
-                "countryLocked": "Your country of residence. You can change it in Profile.",
+                "countryLocked": "Your country of residence. To change it, contact support.",
                 "changeResidence": "Change your country of residence",
                 "phone": "Phone number",
                 "isPep": "I hold a public office",
@@ -4310,9 +4308,6 @@
             },
             "taxWarning": "We couldn’t verify this number. Is it correct?",
             "taxConfirm": "I confirm",
-            "documentMismatch": {
-                "description": "It seems like you submitted a document from a different country than the one you declared. Here’s what each country unlocks."
-            },
             "cpfRecord": {
                 "title": {
                     "name": "CPF and name as on the Receita Federal record",
@@ -4412,13 +4407,14 @@
             "residence_bank_restricted": "Bank transfers aren't available for residents of your country. Your funds are safe. You can withdraw them as crypto anytime.",
             "identity_region_restricted": "Our verification partner doesn't accept documents issued in your country. Re-uploading won't change the result.",
             "identity_document_missing": "We need an identity document and a selfie to complete your verification.",
-            "document_country_unsupported": "This needs an ID issued by the country you live in. Verify again with that ID.",
+            "document_country_unsupported": "The document you verified with can't be used for this account. Verify again with a different ID document.",
             "card_unavailable_for_verification": "Not available with the current verification",
             "local_tax_id_missing": "Needs a tax ID: CPF in Brazil, CUIT, CUIL or DNI in Argentina",
             "under_minimum_age": "Only from age 18",
             "bridge_processing_slow": "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it.",
             "questions_missing": "Answer one more question to finish setting this up.",
-            "bridge_region_unavailable": "Our payment partner doesn't offer this account where you live. Your other accounts and your funds on Peanut are not affected."
+            "bridge_region_unavailable": "Our payment partner doesn't offer this account where you live. Your other accounts and your funds on Peanut are not affected.",
+            "bridge_id_photo_replica": "Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID."
         }
     },
     "recoverFunds": {
@@ -5159,6 +5155,7 @@
             "notOpenBody": "We're not opening {currency} accounts right now.",
             "railPausedTitle": "{currency} accounts paused",
             "railPausedBody": "Our provider paused {currency} accounts for now, including existing ones. They come back when it reopens them. Questions? Message us.",
+            "informationRequestPausedBody": "Our payment partner returns deposits to the sender until you answer its request for information. Withdrawals work as usual. Contact support to answer the request.",
             "residenceMissingBody": "{currency} accounts depend on where you live. Set a residence to check.",
             "uncheckedTitle": "We could not check the {currency} account",
             "uncheckedBody": "Try again in a moment.",
@@ -5211,7 +5208,8 @@
             "referenceRequired": "Every transfer needs this reference.",
             "termsToggle": "Limits and fees",
             "residenceCta": "Update residence",
-            "qrPayCta": "Pay a QR code"
+            "qrPayCta": "Pay a QR code",
+            "residenceChangeCta": "Change residence"
         },
         "share": {
             "copyCta": "Copy all details",
@@ -5441,7 +5439,7 @@
         "errors": {
             "generic": "We could not open the account. Try again in a moment.",
             "notAvailable": "Bank details are not available for your account yet.",
-            "residenceRestricted": "Bank details are not available where you live. Update your residence if you have moved.",
+            "residenceRestricted": "Bank details are not available where you live. If you have moved, contact support.",
             "accountLimit": "You have reached your account limit. Support can open another one for you.",
             "refused": "We could not open this account right now. Try again in a few minutes. If it still fails, contact support.",
             "providerRefused": "We could not open this account, and trying again will not change that. Contact support and we will look into it.",
@@ -5634,11 +5632,70 @@
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up."
         },
+        "actionSummary": {
+            "answerQuestions": "Answer questions",
+            "correctPostalCode": "Correct postal code",
+            "acceptTerms": "Review provider terms",
+            "addEmail": "Add an email address",
+            "addHomeAddress": "Add home address",
+            "addProofOfAddress": "Add a proof of address",
+            "addTaxId": "Add tax ID",
+            "addSourceOfFunds": "Add source of funds",
+            "addDeclaration": "Add required declaration",
+            "addBirthDetails": "Add birth details",
+            "addDetails": "Add missing details",
+            "idExpired": "Add a valid ID",
+            "retakeIdPhoto": "Retake ID photo",
+            "takeSelfie": "Take a selfie",
+            "verifyDifferentId": "Verify with another ID",
+            "verifyAgain": "Verify identity",
+            "providerCheck": "Continue with our provider",
+            "finishVerification": "Continue account setup"
+        },
         "late": {
             "idCheck": "ID check in review",
             "body": "This is taking longer than usual.",
             "messageUs": "Contact support"
         }
+    },
+    "informationRequest": {
+        "needed": "Our provider needs more information to open this account.",
+        "deadlinePause": "Answer by {deadline}. Without your answer, our provider pauses this account after that date.",
+        "deadlineClose": "Answer by {deadline}. Without your answer, our provider can't open this account.",
+        "title": "More information",
+        "templates": {
+            "source_of_funds": "Source of funds",
+            "occupation": "Work or business",
+            "account_purpose": "How you'll use the account",
+            "expected_activity": "Amounts you expect to move",
+            "proof_of_address": "Proof of address",
+            "identity_document": "ID document",
+            "payment_purpose": "Reason for the payment",
+            "sender_relationship": "How you know the sender",
+            "other": "Other details"
+        },
+        "answerPlaceholder": "Your answer",
+        "characters": "{count} / {max}",
+        "addFile": "Add a document or photo",
+        "fileRule": "PDF, JPG, PNG or HEIC, up to 10 MB",
+        "fileSize": "{size} MB",
+        "removeFile": "Remove {name}",
+        "fileTooLarge": "This file is over 10 MB.",
+        "fileWrongType": "Choose a PDF, JPG, PNG or HEIC file.",
+        "sendTitle": "Check and send",
+        "send": "Send",
+        "sendFailed": "We couldn't send your answers.",
+        "sentTitle": "Answers sent",
+        "sentBody": "Our provider is reviewing your answers. Nothing to do for now.",
+        "readFailed": "We couldn't load the questions.",
+        "imageTooSmall": "This image is too small to read. Take a new photo or choose a larger file.",
+        "filesTooLarge": "These files are too large together. Remove one.",
+        "requestTooLarge": "The files are over 40 MB together. Remove some.",
+        "noAnswer": "No answer yet",
+        "checking": "Checking…",
+        "closed": "This request has closed.",
+        "refusedTitle": "Your answers weren't delivered.",
+        "refusedBody": "Our provider's system turned them down before review. Contact support to finish this request."
     },
     "partners": {
         "title": "Who handles the money",

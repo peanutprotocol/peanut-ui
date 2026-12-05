@@ -5,8 +5,11 @@ import { getTranslations } from '@/i18n'
 import { getAlternatesFor, localizedPath } from '@/i18n/config'
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@/i18n/types'
 import { Hero } from '@/components/Marketing/mdx/Hero'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { StatusBanner, StatusBoard } from './StatusBoard'
 import { isFresh, parseStatusSummary, type StatusSummary } from './types'
+
+const statusSummaryDecoder = customDecoder<StatusSummary>('GET /status/summary', parseStatusSummary)
 
 /**
  * Rendered per request, with the feed itself cached for a minute.
@@ -71,9 +74,12 @@ async function loadSummary(): Promise<StatusSummary | null> {
             signal: AbortSignal.timeout(8000),
         })
         if (!response.ok) return null
-        const summary = parseStatusSummary(await response.json())
-        if (!summary || !isFresh(summary, Date.now())) return null
-        return summary
+        const decoded = await decodeApiResponse(response, statusSummaryDecoder, {
+            route: 'GET /status/summary',
+            fallbackMessage: 'Status summary unavailable',
+        })
+        if (!decoded.ok || !isFresh(decoded.data, Date.now())) return null
+        return decoded.data
     } catch {
         // Swallowed on purpose: this page's whole job is to render during an
         // outage, so a failed fetch is an expected state with its own copy,

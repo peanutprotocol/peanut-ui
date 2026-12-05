@@ -43,7 +43,7 @@ jest.mock('@/features/deposit-accounts/useResidenceIso2s', () => ({ useResidence
 jest.mock('@/features/deposit-accounts/useDepositGateRemediation', () => ({
     useDepositGateRemediation: () => ({ resolveGate: jest.fn(), verifyCorridor: jest.fn(), modals: null }),
 }))
-const mockDeposit = { isLoading: false, accounts: {}, gates: {} }
+let mockDeposit = { isLoading: false, accounts: {}, gates: {} }
 jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({ useDepositAccounts: () => mockDeposit }))
 let mockAccountsModel: AccountsDrawerModel | null = null
 jest.mock('../useAccountsDrawerModel', () => ({
@@ -64,6 +64,7 @@ beforeEach(() => {
     mockDrawer = 'crypto'
     mockIdCheck = null
     mockAccountsModel = null
+    mockDeposit = { isLoading: false, accounts: {}, gates: {} }
 })
 
 describe('a link out of a verification drawer', () => {
@@ -126,6 +127,7 @@ describe('the Accounts drawer', () => {
             arsPay: null,
             pixSend: null,
             otherWays: false,
+            hasWorkingBank: true,
             lateWait: false,
         }
         renderWithIntl(<VerificationDrawerHost />)
@@ -135,5 +137,53 @@ describe('the Accounts drawer', () => {
 
         await act(async () => resolveClose())
         expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=details&corridor=ACH_US')
+    })
+
+    it('renders a loading drawer immediately while deposit accounts are still loading', () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = null
+        mockDeposit = { isLoading: true, accounts: {}, gates: {} }
+        renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.getByTestId('verification-drawer-loading')).toBeInTheDocument()
+    })
+
+    it('routes from a refused Accounts drawer straight to a working add-money route (crypto)', async () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'not_approved',
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'not_approved', link: 'support' }],
+            holders: { user: ['USD'], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: true,
+            hasWorkingBank: false,
+            lateWait: false,
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        fireEvent.click(screen.getByTestId('verification-working-route-cta'))
+        expect(mockClose).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
+
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+
+    it('keeps Got it on an under_review Accounts drawer with no add-money primary', () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'under_review',
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'under_review' }],
+            holders: { user: ['USD'], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: false,
+            hasWorkingBank: false,
+            lateWait: false,
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.queryByTestId('verification-working-route-cta')).toBeNull()
+        expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
     })
 })

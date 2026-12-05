@@ -6,6 +6,7 @@ import {
     type TransactionType as TransactionCardType,
 } from '@/components/TransactionDetails/transaction-types'
 import { EHistoryUserRole, type HistoryEntry } from '@/hooks/useTransactionHistory'
+import type { PixPayoutView } from '@/utils/history.utils'
 import type { Person } from '@/lib/person/person.types'
 import { getInitialsFromName, getChainName, getTokenLogo, getChainLogo } from '@/utils/general.utils'
 import { getExplorerUrl, getTransactionExplorerUrl, getTokenDetails } from '@/utils/token.utils'
@@ -435,6 +436,14 @@ export interface TransactionDetails {
         pixCodePayable?: boolean
         /** Moved by Pix (`isPixEntry`): the Activity row and the receipt lead with the Pix logo. */
         isPix?: boolean
+        /** An Avenia Pix payout's payee: the key, the holder or merchant, the bank and the Pix
+         *  transaction ID. Its owner reads raw values; anyone else gets the viewer-safe copy the API
+         *  makes. Read it through `pixPayoutRows`. */
+        pixPayout?: PixPayoutView
+        /** The sender as the API names them to this viewer. For anyone but the owner the API already
+         *  applied Show full name; the owner's own views name the sender from the profile instead
+         *  (`receiptSenderName`). */
+        senderName?: string
         link?: string
         isLinkTransaction?: boolean
         transactionCardType?: TransactionCardType
@@ -843,6 +852,8 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             publicReceipt: entry.extraData?.publicReceipt || undefined,
             pixCodePayable: pixCodePayable(entry.extraData, Date.now()) || undefined,
             isPix: isPixEntry(entry) || undefined,
+            pixPayout: entry.extraData?.pixPayout,
+            senderName: entry.senderAccount?.fullName || entry.senderAccount?.username || undefined,
             link: entry.extraData?.link,
             isLinkTransaction: isLinkTx,
             transactionCardType,

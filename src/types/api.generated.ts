@@ -2655,7 +2655,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         customerId?: string;
-                        customerStatus?: "active" | "not_started" | "incomplete" | "under_review" | "awaiting_questionnaire" | "awaiting_ubo" | "paused" | "offboarded" | "rejected";
+                        customerStatus?: "active" | "not_started" | "incomplete" | "under_review" | "awaiting_questionnaire" | "awaiting_ubo" | "paused" | "offboarded" | "rejected" | "deposits_restricted";
                         endorsements?: {
                             additionalRequirements?: string[];
                             complete?: string[];
@@ -6567,13 +6567,17 @@ export interface paths {
                                     codePayable: boolean;
                                     expiresAt: string | null;
                                 };
-                                /** @description Who a Pix withdrawal or send paid, from the key lookup at the review (owner only; never on a public receipt). Null holder and bank on a withdrawal opened before they were kept. */
+                                /** @description Who an Avenia Pix withdrawal, send or QR payment paid, as the viewer may read it; on a shared receipt too. Null holder and bank on a withdrawal opened before they were kept. */
                                 pixPayout?: {
                                     bankName: string | null;
+                                    /** @description The Pix end-to-end id, from the settlement on; null before. */
+                                    endToEndId: string | null;
+                                    /** @description The key’s holder from the lookup at the review, or the QR payment’s merchant. Null for anyone but the owner when the payout paid the user’s own account: the app then names the sender. */
                                     holderName: string | null;
+                                    /** @description The lookup’s precheck that the key is the user’s own; null on a QR payment. */
                                     ownAccount: boolean | null;
-                                    /** @description Raw: the app formats a CPF, a phone or a CNPJ */
-                                    pixKey: string;
+                                    /** @description The key paid; null on a QR payment, which pays a code. The owner reads it raw (the app formats a CPF, a phone or a CNPJ); anyone else reads a CPF key as ***.456.789-** and every other key in full. */
+                                    pixKey: string | null;
                                 };
                                 pixRecovery?: {
                                     failureCode: string | null;
@@ -11822,7 +11826,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            code: "geo-blocked" | "pending-residence-blocked" | "provider-not-in-plan";
+                            code: "geo-blocked" | "provider-not-in-plan";
                             message: string;
                             reason?: string;
                             /** @enum {string} */
@@ -16413,7 +16417,7 @@ export interface paths {
                             code: "EMAIL_ON_ACTIVE_ACCOUNT" | "EMAIL_ON_DORMANT_ACCOUNT";
                             error: string;
                         } | {
-                            code: "RESIDENCE_CHANGE_UNAVAILABLE" | "identity_submitted";
+                            code: "RESIDENCE_CHANGE_SUPPORT_ONLY" | "identity_submitted";
                             error: string;
                             userMessage: string;
                         } | {
@@ -17326,6 +17330,8 @@ export interface paths {
                                 country: string;
                                 currency: string;
                                 method: string;
+                                /** @enum {string} */
+                                pauseReason?: "information-request";
                                 /** Format: date-time */
                                 pendingSince?: string;
                                 railId: string;
@@ -17844,7 +17850,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Open a non-destructive residence Applicant Action for legacy clients with a pending residence; otherwise reset IDENTITY only for an authorised document-replacement flow. */
+        /** @description Reset IDENTITY only for an authorised document-replacement flow, re-checking the approved residence. It never moves a residence: only support does (TASK-25678). */
         post: {
             parameters: {
                 query?: never;
@@ -19703,15 +19709,22 @@ export interface paths {
                          *       "features": {
                          *         "bank": true,
                          *         "card": false,
-                         *         "local": false,
+                         *         "local": true,
                          *         "qr": true
                          *       },
                          *       "flow": "verify-once",
                          *       "needs": [],
+                         *       "openFeatures": {
+                         *         "bank": true,
+                         *         "card": false,
+                         *         "local": false,
+                         *         "qr": true
+                         *       },
                          *       "policyVersion": "code-2026-10-30-a1",
                          *       "proofOfAddress": null,
                          *       "proofOfAddressIdCountries": [],
                          *       "proofOfAddressReason": null,
+                         *       "residence": "PT",
                          *       "routes": [
                          *         {
                          *           "documents": [
@@ -19767,10 +19780,17 @@ export interface paths {
                             };
                             flow: "verify-once" | null;
                             needs: ("residence" | "features")[];
+                            openFeatures: {
+                                bank: boolean;
+                                card: boolean;
+                                local: boolean;
+                                qr: boolean;
+                            };
                             policyVersion: string | null;
                             proofOfAddress: "suggested" | null;
                             proofOfAddressIdCountries: string[];
                             proofOfAddressReason: "id_abroad" | "temporary_protection" | null;
+                            residence: string | null;
                             routes: {
                                 documents: {
                                     /** @enum {string} */
@@ -20131,6 +20151,8 @@ export interface paths {
                                     status: "VERIFIED" | "CHANGE_REQUESTED";
                                     updatedAt: string | null;
                                 } | null;
+                                /** @description After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note. */
+                                supportOnly?: boolean;
                             };
                             user: {
                                 email: string | null;
@@ -21051,6 +21073,8 @@ export interface paths {
                                     updatedAt: string | null;
                                 } | null;
                                 secondaryDeclaredCountry: string | null;
+                                /** @description After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note. */
+                                supportOnly?: boolean;
                                 verified: {
                                     country: string;
                                     status: "VERIFIED" | "CHANGE_REQUESTED";
@@ -21651,6 +21675,8 @@ export interface paths {
                                     status: "VERIFIED" | "CHANGE_REQUESTED";
                                     updatedAt: string | null;
                                 } | null;
+                                /** @description After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note. */
+                                supportOnly?: boolean;
                             };
                         };
                     };
@@ -22015,111 +22041,6 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/residence-change/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    Authorization: string;
-                    "api-key"?: string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        targetCountry: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            applicantId: string;
-                            levelName: string;
-                            targetCountry: string;
-                            token: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
                 };
             };
         };

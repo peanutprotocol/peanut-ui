@@ -139,7 +139,9 @@ export function IdentityDocumentScreen({
     const inlineOther = otherChoices.length === 1
     const listChoices = [...(protectionInMain ? protectionChoices : []), ...main, ...(inlineOther ? otherChoices : [])]
     const sheetChoices = inlineOther ? [] : otherChoices
-    const asked = FEATURES.filter((f) => plan?.features?.[f])
+    // A restart is judged on the picks the API left open, not the saved ones.
+    const askedFeatures = (restart && plan?.openFeatures) || plan?.features
+    const asked = FEATURES.filter((f) => askedFeatures?.[f])
     // What the issuer closes, plus what this type closes on top: a German licence refuses the card, a German ID card doesn't.
     const closedBy = (c: Choice): Feature[] => [
         ...new Set([

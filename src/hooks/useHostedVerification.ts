@@ -184,8 +184,9 @@ export function useHostedVerification(
 
             setIsStarting(true)
             let url: string | undefined
+            let nothingOwed: true | undefined
             try {
-                ;({ url } = await startHostedVerification(actionKey))
+                ;({ url, nothingOwed } = await startHostedVerification(actionKey))
             } catch (error) {
                 Sentry.captureException(error, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'hosted_launch' } })
                 // The action body catches its own errors, but a server action
@@ -199,6 +200,14 @@ export function useHostedVerification(
                 return
             } finally {
                 setIsStarting(false)
+            }
+            if (nothingOwed) {
+                // Bridge asks for nothing more: no page to open. Wait for the
+                // result as after a return, so the task clears in place.
+                reservedTab?.close()
+                startedRef.current = true
+                onReturn()
+                return
             }
             if (!url) {
                 // Friendly copy regardless of the server detail (a 403 here just
@@ -242,7 +251,7 @@ export function useHostedVerification(
         } finally {
             startingRef.current = false
         }
-    }, [fetchUser, actionKey, closeWindow])
+    }, [fetchUser, actionKey, closeWindow, onReturn])
 
     // The same-tab fallback navigates THIS tab away, so the listener below is
     // never armed for it — and a Back that restores from BFCache re-runs no

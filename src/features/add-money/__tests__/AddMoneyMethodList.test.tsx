@@ -11,7 +11,7 @@ import { AddMoneyMethodList } from '../AddMoneyMethodList'
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), usePathname: () => '/add-money' }))
 jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
-// Kushagra's titles and subtitles, the same in every state
+// Kushagra's titles and subtitles, the same in every state (design.md standing strings)
 const BANK = 'Bank transferFrom your bank account'
 const ARS = 'ARSMercado Pago or your bank'
 const AVAILABLE: LocalRowState = { word: 'available', beforeIdCheck: false }
@@ -82,11 +82,50 @@ describe('the bank row', () => {
         ['under_review', 'Under review'],
         ['action_needed', 'Action needed'],
         ['not_approved', 'Not approved'],
-    ] as const)('shows %s as a pill under the same subtitle, and opens the Accounts drawer', async (word, pill) => {
-        const bank = withBank({ kind: 'status', word })
-        expect(bank.textContent).toBe(`${BANK}${pill}`)
-        fireEvent.click(bank)
-        await waitFor(() => expect(lastDrawer()).toEqual(['accounts', null]))
+    ] as const)(
+        'keeps its title and subtitle, shows %s as a pill, and opens the Accounts drawer',
+        async (word, pill) => {
+            const bank = withBank({ kind: 'status', word })
+            expect(bank.textContent).toBe(`${BANK}${pill}`)
+            fireEvent.click(bank)
+            await waitFor(() => expect(lastDrawer()).toEqual(['accounts', null]))
+            expect(mockPush).not.toHaveBeenCalled()
+        }
+    )
+
+    it('keeps row order per design.md and hides the navigation chevron on under_review and not_approved rows', () => {
+        for (const word of ['under_review', 'not_approved'] as const) {
+            mockPickerMethods = ['bank', 'crypto']
+            mockRows = { ...mockRows, bank: { kind: 'status', word } }
+            const { unmount } = render()
+            const keys = screen.getAllByTestId(/^add-money-method-/).map((node) => node.dataset.testid)
+            expect(keys).toEqual(['add-money-method-bank', 'add-money-method-crypto'])
+            expect(row('bank').querySelector('svg[data-icon="chevron-right"], .lucide-chevron-right')).toBeNull()
+            unmount()
+        }
+    })
+
+    it('routes an accept-tos action_needed bank row straight to Bridge terms in one tap', () => {
+        const onAcceptTerms = jest.fn()
+        mockRows = {
+            ...mockRows,
+            bank: {
+                kind: 'status',
+                word: 'action_needed',
+                actionSummary: 'acceptTerms',
+                actionCurrency: 'EUR',
+                actionKey: 'accept-tos:sepa',
+            },
+        }
+        renderWithIntl(
+            <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+                <AddMoneyMethodList returnTo="/add-money" onAcceptTerms={onAcceptTerms} />
+            </NuqsTestingAdapter>
+        )
+        expect(row('bank').textContent).toBe(`${BANK}Action needed`)
+        fireEvent.click(row('bank'))
+        expect(onAcceptTerms).toHaveBeenCalledWith({ currency: 'EUR', actionKey: 'accept-tos:sepa' })
+        expect(urlUpdates).toEqual([])
         expect(mockPush).not.toHaveBeenCalled()
     })
 
@@ -131,7 +170,7 @@ describe('a local transfer row', () => {
         ['under_review', 'Under review'],
         ['action_needed', 'Action needed'],
         ['not_approved', 'Not approved'],
-    ] as const)('shows %s as a pill and opens its account drawer', async (word, pill) => {
+    ] as const)('keeps its title and subtitle, shows %s as a pill and opens its account drawer', async (word, pill) => {
         const ars = withArs({ word, beforeIdCheck: false })
         expect(ars.textContent).toBe(`${ARS}${pill}`)
         fireEvent.click(ars)
@@ -197,4 +236,21 @@ it('opens the bank hub with no returnTo when the caller has no origin (Home)', (
     render('/home', null)
     fireEvent.click(row('bank'))
     expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank')
+})
+
+it('runs onNavigate only before route navigation, never when opening a verification drawer', async () => {
+    const onNavigate = jest.fn(() => Promise.resolve())
+    mockRows = { ...mockRows, bank: { kind: 'status', word: 'getting_ready' } }
+    renderWithIntl(
+        <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+            <AddMoneyMethodList returnTo="/verified" onNavigate={onNavigate} />
+        </NuqsTestingAdapter>
+    )
+    fireEvent.click(row('bank'))
+    await waitFor(() => expect(lastDrawer()).toEqual(['accounts', null]))
+    expect(onNavigate).not.toHaveBeenCalled()
+
+    fireEvent.click(row('crypto'))
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money/crypto?returnTo=%2Fverified'))
 })

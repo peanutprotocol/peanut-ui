@@ -1,17 +1,21 @@
 'use client'
 
+import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
+import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
+import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
-import type { ClosedRow } from '@/features/deposit-accounts/hubRows'
-import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
+import { closedRowCurrency, type ClosedRow } from '@/features/deposit-accounts/hubRows'
+import { isPausedCorridor, pauseReasonOf } from '@/features/deposit-accounts/pausedCorridor'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
 import { useCapNudge } from '@/features/limits/useCapNudge'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
+import { actionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
     accountEntry,
     accountWord,
@@ -30,7 +34,6 @@ import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import type { ProviderId } from '@/types/provider.types'
 import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { providerIdFor } from '@/utils/provider.utils'
-import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -44,6 +47,8 @@ import {
     type DrawerSubject,
 } from '../verificationDrawerParams'
 import { CARD_HREF } from '../verificationRoutes'
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
+import { InformationRequestDrawer } from '@/features/information-requests/components/InformationRequestDrawer'
 import { AccountDrawer, isAccountDrawerWord } from './AccountDrawer'
 import { AccountsDrawer } from './AccountsDrawer'
 import { AfterIdCheckDrawer } from './AfterIdCheckDrawer'
@@ -75,16 +80,17 @@ export function VerificationDrawerHost() {
     useEffect(() => {
         if (drawer) setMounted(true)
     }, [drawer])
-    return mounted ? <VerificationDrawers /> : null
+    return mounted || drawer ? <VerificationDrawers /> : null
 }
 
 function VerificationDrawers() {
-    const { drawer, subject, close } = useVerificationDrawer()
+    const { drawer, subject, open, close } = useVerificationDrawer()
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const router = useRouter()
     const { openSupportWithMessage } = useModalsContext()
-    const { capabilities } = useCapabilities()
+    const { capabilities, isLoading: capabilitiesLoading } = useCapabilities()
+    const { disabledMantecaCurrencies } = useKillSwitches()
     const { identity, isTerminalFailure } = useIdentityVerification()
     const refusal = useIdentityRefusal()
     const { identityVerified: isVerified } = useVerification()
@@ -112,6 +118,10 @@ function VerificationDrawers() {
         openSupportWithMessage(`Verification: ${what}`)
     }
     const step = (currency: string) => {
+        // a request for more information opens on the account's drawer, which holds its deadline
+        const feature = isTransfer(currency) ? 'local' : 'bank'
+        if (accountEntry(report, feature, currency).informationRequest?.state === 'open')
+            return void open('account', currency as AccountCurrency)
         close()
         // During a verification outage the proof-of-address step would open the provider's broken flow,
         // and no start modal stands in front of it to show the outage: say it here, as Money settings did.
@@ -161,6 +171,19 @@ function VerificationDrawers() {
     /** before the ID check, what has no state of its own yet opens the "after the ID check" drawer */
     const lockedOut = (word: StatusWord | null) => locked && (word === null || word === 'not_set_up')
 
+    /** Show a loading sheet immediately while standing accounts are still fetching, so a tap never feels dead. */
+    const loadingDrawer = (accessibleTitle: string) => (
+        <Drawer open onOpenChange={(isOpen) => !isOpen && close()}>
+            <DrawerContent className="py-4" accessibleTitle={accessibleTitle}>
+                <div className="flex flex-col gap-4" aria-busy data-testid="verification-drawer-loading">
+                    <div className="h-5 w-40 animate-pulse rounded bg-background-skeleton" />
+                    <div className="h-14 w-full animate-pulse rounded bg-background-skeleton" />
+                    <div className="h-14 w-full animate-pulse rounded bg-background-skeleton" />
+                </div>
+            </DrawerContent>
+        </Drawer>
+    )
+
     const content = () => {
         switch (drawer) {
             case 'after-id-check':
@@ -197,23 +220,59 @@ function VerificationDrawers() {
                 )
             }
             case 'account': {
-                if (!isAccountCurrency(subject) || deposit.isLoading) return null
+                if (!isAccountCurrency(subject)) return null
+                if (deposit.isLoading) return loadingDrawer(lockedTitle(subject))
                 const feature = isTransfer(subject) ? 'local' : 'bank'
                 const entry = accountEntry(report, feature, subject)
                 const corridor = corridorOf(subject)
                 // a paused rail's accounts are not listed: a holder's account reads the pause, not "Not set up"
-                if (isPausedCorridor(deposit.unavailable?.[corridor]))
+                if (isPausedCorridor(deposit.unavailable?.[corridor])) {
+                    const route = workingAddMoneyRoute({
+                        report,
+                        routes: capabilities.routes,
+                        residenceIso2s,
+                        excludeCurrency: subject,
+                        disabledMantecaCurrencies,
+                    })
                     return (
                         <ClosedRowDrawer
-                            closed={{ kind: 'paused', corridor }}
+                            closed={{
+                                kind: 'paused',
+                                corridor,
+                                pauseReason: pauseReasonOf(deposit.unavailable?.[corridor]),
+                            }}
                             onClose={close}
-                            onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
+                            workingRoute={{ kind: route.kind, onOpen: () => go(route.href) }}
                         />
                     )
+                }
                 const account = deposit.accounts[corridor]
                 const word = accountWord(account?.status, entry)
                 if (lockedOut(word)) return afterIdCheck(subject)
                 if (!isAccountDrawerWord(word)) return null
+                const request = entry.informationRequest
+                // the request gives the word while it waits for approval or for the answers; once answered, the
+                // account drawer's own review sentence says it
+                if (request && (word === 'under_review' || word === 'action_needed') && request.state !== 'in_review')
+                    return (
+                        <InformationRequestDrawer
+                            open
+                            onClose={close}
+                            title={lockedTitle(subject)}
+                            request={{ ...request, state: request.state }}
+                            providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
+                            onAnswer={() => go(informationRequestHref(request.id))}
+                        />
+                    )
+                const route = capabilitiesLoading
+                    ? null
+                    : workingAddMoneyRoute({
+                          report,
+                          routes: capabilities.routes,
+                          residenceIso2s,
+                          excludeCurrency: subject,
+                          disabledMantecaCurrencies,
+                      })
                 return (
                     <AccountDrawer
                         open
@@ -223,8 +282,10 @@ function VerificationDrawers() {
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         postalStep={isBankPostalCodeStep(entry)}
+                        actionSummary={actionSummaryKey(entry, capabilities.nextActions)}
                         reasonCode={entry.reason}
                         since={entry.since}
+                        workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onStep={() => step(subject)}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() =>
@@ -237,8 +298,16 @@ function VerificationDrawers() {
             }
             case 'accounts': {
                 const model = accountsModel
-                if (!model) return null
+                if (!model) return deposit.isLoading ? loadingDrawer(tRoot('depositAccounts.list.heldTitle')) : null
                 if (lockedOut(model.word)) return afterIdCheck('accounts')
+                const route = capabilitiesLoading
+                    ? null
+                    : workingAddMoneyRoute({
+                          report,
+                          routes: capabilities.routes,
+                          residenceIso2s,
+                          disabledMantecaCurrencies,
+                      })
                 const pixRoute = capabilities.routes?.find(
                     (route) => route.operation === 'withdraw' && route.method === 'PIX_BR'
                 )
@@ -269,10 +338,15 @@ function VerificationDrawers() {
                             else if (link === 'step') step(row.currency)
                             else if (link === 'paused') {
                                 close()
-                                setClosedRow({ kind: 'paused', corridor: row.corridor })
+                                setClosedRow({
+                                    kind: 'paused',
+                                    corridor: row.corridor,
+                                    pauseReason: pauseReasonOf(deposit.unavailable?.[row.corridor]),
+                                })
                             } else
                                 support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}
+                        workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
                         mantecaHelp={{
@@ -293,6 +367,16 @@ function VerificationDrawers() {
         }
     }
 
+    const closedRoute = closedRow
+        ? workingAddMoneyRoute({
+              report,
+              routes: capabilities.routes,
+              residenceIso2s,
+              excludeCurrency: closedRowCurrency(closedRow),
+              disabledMantecaCurrencies,
+          })
+        : undefined
+
     return (
         <>
             {content()}
@@ -303,7 +387,7 @@ function VerificationDrawers() {
             <ClosedRowDrawer
                 closed={closedRow}
                 onClose={() => setClosedRow(null)}
-                onChangeResidence={() => go(RESIDENCE_CHANGE_HREF)}
+                workingRoute={closedRoute ? { kind: closedRoute.kind, onOpen: () => go(closedRoute.href) } : undefined}
             />
         </>
     )

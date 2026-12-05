@@ -58,4 +58,14 @@ describe('buildOgImageUrl', () => {
         const p = parse(buildOgImageUrl({ type: 'request', amount: 0 }, SITE_URL)).searchParams
         expect(p.get('amount')).toBe('0')
     })
+
+    // TASK-25651: a receipt's preview prints its headline in the headline's currency
+    it('sets the currency of a fiat amount', () => {
+        const p = parse(
+            buildOgImageUrl({ type: 'send', isReceipt: true, amount: '503', currency: 'BRL' }, SITE_URL)
+        ).searchParams
+        expect(p.get('amount')).toBe('503')
+        expect(p.get('currency')).toBe('BRL')
+        expect(p.get('token')).toBeNull()
+    })
 })

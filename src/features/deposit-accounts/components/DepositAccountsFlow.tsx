@@ -16,6 +16,7 @@ import { DRAWER_CLOSE_MS } from '../drawer'
 import { depositGateView, isDepositBlock } from '../depositGate'
 import { isResidenceGated } from '../residenceGate'
 import { corridorHasTopUp } from '@/features/add-money/countryRoutes'
+import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
 import { canShare, isHeld, resolveScreen } from '../resolveScreen'
 import type {
     ClaimableCorridor,
@@ -103,6 +104,8 @@ export interface DepositAccountsFlowProps {
      * left part way and waits on one in review, instead of asking again (TASK-25514).
      */
     idCheck?: IdCheckGate | null
+    /** Working add-money route for an in-review or refused corridor gate (local rail or crypto). */
+    workingRouteFor?: (corridor: DepositCorridor) => { kind: WorkingRouteKind; onOpen: () => void }
 }
 
 /** The drawer each address-step state opens. */
@@ -145,6 +148,7 @@ export function DepositAccountsFlow({
     onTopUp,
     review,
     idCheck,
+    workingRouteFor,
 }: DepositAccountsFlowProps) {
     const [{ step: screen, corridor, screen: legacyStep }, setParams] = useQueryStates(DEPOSIT_ACCOUNT_PARAMS)
     // The typed parser answers its default for a corridor it does not know, so a
@@ -407,6 +411,7 @@ export function DepositAccountsFlow({
                 isActing={review?.startingCorridor === corridor}
                 actFailed={review?.failedCorridor === corridor}
                 onTopUp={hasTopUp && onTopUp ? () => onTopUp(corridor) : undefined}
+                workingRoute={workingRouteFor?.(corridor)}
                 onClose={closeGate}
                 // dismissed, it goes back where the user came from: Accounts
                 // and payments for a direct link, else the list underneath

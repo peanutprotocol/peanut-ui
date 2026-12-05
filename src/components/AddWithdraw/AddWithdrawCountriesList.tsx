@@ -591,6 +591,7 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
             <InitiateKycModal
                 cooldownActive={!!sumsubFlow.errorCooldown}
                 visible={isKycModalOpen}
+                source={flow === 'withdraw' ? 'withdraw_bank' : 'unlock_payments'}
                 onClose={dismissKyc}
                 onVerify={() => gateActions.verify(gate, { provider: 'BRIDGE', ...verifyEntry })}
                 verifyEntry={verifyEntry}
