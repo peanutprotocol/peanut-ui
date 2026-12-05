@@ -207,11 +207,14 @@ const InvitesPage = () => {
                                             isVerified={isVerified}
                                         />
                                     </div>
-                                    <InviteePointsBadge
-                                        points={pointsEarned}
-                                        inView={listInView}
-                                        lifetimeEarnedUsd={invite.lifetimeEarnedUsd}
-                                    />
+                                    {/* ios ties no money or points to a friend (app store guideline 3.1.5, review A10) */}
+                                    {!nativePlatform.isIOSNative && (
+                                        <InviteePointsBadge
+                                            points={pointsEarned}
+                                            inView={listInView}
+                                            lifetimeEarnedUsd={invite.lifetimeEarnedUsd}
+                                        />
+                                    )}
                                 </div>
                             </Card>
                         )

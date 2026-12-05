@@ -1515,16 +1515,9 @@
         "earnWhenFriendsUse": "¡Ganás recompensas cada vez que tus amigos usan Peanut!",
         "shareInviteLinkPrompt": "Enviá tu enlace de invitación para empezar a ganar más recompensas",
         "contactSupport": "Por favor contactá a Soporte.",
-        "howItWorks": {
-            "step1": "Invitá a tus amigos a Peanut.",
-            "step4": "Hacé cualquier pago para reclamarlo."
-        },
         "iosCopy": {
             "earnWhenFriendsUse": "Sumás puntos por hacer cosas copadas en Peanut.",
-            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para que tus amigos se unan.",
-            "howItWorks": {
-                "step4": "Hacé cualquier pago para reclamarlas."
-            }
+            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para que tus amigos se unan."
         }
     },
     "invites": {

@@ -134,7 +134,8 @@ describe('RewardsPage native hydration with actual app translations', () => {
             })
             await waitFor(() => {
                 if (platform === 'ios') {
-                    expect(container).toHaveTextContent('How it works')
+                    // ios has no explainer: its steps tied earnings to invites (review A10)
+                    expect(container).not.toHaveTextContent('How it works')
                     expect(container.querySelector('[data-testid="translated-copy"]')).toHaveTextContent(
                         'Earned so far: $10.00'
                     )

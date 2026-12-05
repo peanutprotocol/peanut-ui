@@ -3040,24 +3040,11 @@
         "friendsEarnedYou": "Ganado con amigos",
         "starAlt": "estrella",
         "invitesTitle": "Recompensas",
-        "howItWorks": {
-            "title": "Cómo funcionan las recompensas",
-            "step1": "Invita a tus amigos a Peanut.",
-            "step2": "Ellos pagan con Peanut como siempre.",
-            "step3": "Tus recompensas se acumulan en tu saldo.",
-            "step4": "Haz cualquier pago para reclamarlo."
-        },
         "iosCopy": {
             "invitesTitle": "Red",
-            "noPendingRewards": "Nada pendiente por ahora.",
             "lifetimeRewards": "Ganado hasta ahora: {amount}",
             "earnWhenFriendsUse": "Sumas puntos por hacer cosas geniales en Peanut.",
             "shareInviteLinkPrompt": "Envía tu enlace de invitación para que tus amigos se unan.",
-            "howItWorks": {
-                "title": "Cómo funciona",
-                "step3": "Tus ganancias se acumulan en tu saldo.",
-                "step4": "Haz cualquier pago para reclamarlas."
-            },
             "friendsEarnedYou": "Tu red"
         }
     },
