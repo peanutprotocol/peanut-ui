@@ -703,7 +703,7 @@
             "title": "¿Llegaste por un amigo?",
             "titleInvited": "Te invitó @{name}",
             "desc": "Ingresá su nombre de usuario para que los dos reciban recompensas.",
-            "offer": "Gastá tus primeros US$ {spend} con la tarjeta o con QR y te devolvemos US$ {reward}. Oferta válida hasta el {end}.",
+            "offer": "Gastá tus primeros USD {spend} con la tarjeta o con QR y te devolvemos USD {reward}. Oferta válida hasta el {endDate}.",
             "placeholder": "Nombre de usuario",
             "fieldLabel": "Nombre de usuario de quien te invitó",
             "found": "Encontramos a @{name}.",

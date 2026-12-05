@@ -3,7 +3,7 @@ import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { Badges } from '@/components/Badges'
 
 export const metadata = generateMetadata({
-    title: 'Badges & Points | Peanut',
+    title: 'Badges & points | Peanut',
     description: 'See your tier, points and badges.',
 })
 

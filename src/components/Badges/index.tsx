@@ -92,7 +92,8 @@ export const Badges = () => {
         }
     }
 
-    if (catalog.isPending || tierQuery.isPending) {
+    // isLoading, not isPending: a disabled query (no user yet) stays pending forever
+    if (catalog.isLoading || tierQuery.isLoading) {
         return (
             <div className="flex min-h-inherit flex-col gap-8">
                 <NavHeader title={t('pageTitle')} onPrev={onBack} />

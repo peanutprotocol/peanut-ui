@@ -12,6 +12,8 @@ export const dynamic = 'force-dynamic'
 async function getInviteCodeData(inviteCode: string) {
     if (!inviteCode) return null
 
+    // runs on the server for the link preview: the api reads the offer market from the server's
+    // region (CF-IPCountry), not the visitor's, so never read referralOfferEligible here
     const response = await validateInviteCode(inviteCode)
 
     if (response.data?.success && response.data.onboardingResolved) {

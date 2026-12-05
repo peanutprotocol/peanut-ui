@@ -32,9 +32,7 @@ const ReferralInvitePrompt = ({ presentation, onActed, onDismissed }: AskSurface
         <AskShell
             presentation={presentation}
             onClose={onDismissed}
-            icon="user-plus"
-            iconColor="brand"
-            tone="peanut"
+            concept="friends"
             title={t('referralInvitePrompt.title')}
             description={
                 offer

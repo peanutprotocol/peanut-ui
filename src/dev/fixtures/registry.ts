@@ -4133,17 +4133,17 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     badges: {
         route: '/badges',
-        about: 'Badges & Points: tier 1 sticker, 9.2K points, the bar to tier 2 and 800 points to go, then the two-column badge collection.',
+        about: 'Badges & points: tier 1 sticker, 9.2K points, the bar to tier 2 and 800 points to go, then the two-column badge collection.',
         responses: { 'GET /points': POINTS_TIER_1 },
     },
     'badges-new-user': {
         route: '/badges',
-        about: 'Badges & Points for a new user: tier 0 sticker, 100 points, 900 points to tier 1.',
+        about: 'Badges & points for a new user: tier 0 sticker, 100 points, 900 points to tier 1.',
         responses: { 'GET /points': POINTS_TIER_0 },
     },
     'badges-top-tier': {
         route: '/badges',
-        about: 'Badges & Points at the top tier: tier 2 sticker and 12K points, no bar and no next tier.',
+        about: 'Badges & points at the top tier: tier 2 sticker and 12K points, no bar and no next tier.',
         responses: { 'GET /points': POINTS_TIER_2 },
     },
     'badges-points-explainer': {

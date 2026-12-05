@@ -1170,7 +1170,7 @@
             "title": "Alguém te convidou?",
             "titleInvited": "Convite de @{name}",
             "desc": "Digite o nome de usuário para vocês dois ganharem recompensas.",
-            "offer": "Gaste seus primeiros US$ {spend} com o cartão ou com QR e receba US$ {reward} de volta. Oferta válida até {end}.",
+            "offer": "Gaste seus primeiros USD {spend} com o cartão ou com QR e receba USD {reward} de volta. Oferta válida até {endDate}.",
             "placeholder": "Nome de usuário",
             "fieldLabel": "Nome de usuário de quem convidou você",
             "found": "Encontramos @{name}.",
