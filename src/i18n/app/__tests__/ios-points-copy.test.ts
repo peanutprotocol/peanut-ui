@@ -6,6 +6,9 @@
  */
 import type { AppLocale } from '../config'
 import { loadMessages } from '../messages'
+import en from '../messages/en.json'
+import es419 from '../messages/es-419.json'
+import ptBR from '../messages/pt-BR.json'
 
 type Node = { [key: string]: Node | string }
 
@@ -38,7 +41,6 @@ const DOLLARS = /\$|\b(usd|dollars?|d[oó]lar(es)?)\b/i
 /** strings that match the patterns without tying earning to invites, each with its reason */
 const ALLOWED = new Map<string, string>([
     ['badges.emptyDescription', 'earning badges, not points or money'],
-    ['rewards.friendsEarnedYou', 'People invited summary label, owned by TASK-25297 (Rewards screen)'],
     [
         'referralRewards.legacyEarned',
         'dollar line the rewards screen shows only off ios (rewardsShowMoney, TASK-25297)',
@@ -117,5 +119,52 @@ describe('what ios renders', () => {
         const strings = new Map(await iosStrings('en'))
         expect(strings.get('rewards.earnWhenFriendsUse')).toBe('You get points for doing cool things on Peanut.')
         expect(strings.has('rewards.iosCopy.earnWhenFriendsUse')).toBe(false)
+    })
+})
+
+/**
+ * strings on an invite surface (the ask, the invite step, the entry to the invites page). the word scan
+ * above misses them because they name no invite or friend, so every one carries a neutral ios twin
+ * with no reward, money or points word at all (review A10, guideline 3.1.5)
+ */
+const INVITE_SURFACE_KEYS = [
+    'setupRedesign.invite.desc',
+    'profile.menu.rewards',
+    'rewards.friendsEarnedYou',
+    'home.carousel.invite.title',
+    'home.carousel.invite.description',
+    'home.carousel.latamInvite.title',
+    'home.carousel.latamInvite.description',
+]
+
+/** the twin key for `ns.key`: the closest namespace above it that holds an iosCopy block owns it */
+const twinOf = (catalog: Node, key: string): string | undefined => {
+    const parts = key.split('.')
+    for (let at = parts.length - 1; at > 0; at--) {
+        let node: Node | string | undefined = catalog
+        for (const part of [...parts.slice(0, at), 'iosCopy', ...parts.slice(at)]) {
+            node = typeof node === 'string' || node === undefined ? undefined : node[part]
+        }
+        if (typeof node === 'string') return node
+    }
+    return undefined
+}
+
+describe('invite surfaces on ios', () => {
+    it.each([
+        ['en', en],
+        ['es-419', es419],
+        ['pt-BR', ptBR],
+    ] as const)('%s has its own ios twin for every invite-surface key', (_, catalog) => {
+        const missing = INVITE_SURFACE_KEYS.filter((key) => twinOf(catalog as unknown as Node, key) === undefined)
+        expect(missing).toEqual([])
+    })
+
+    it.each(LOCALES)('%s renders no reward, money or points word next to an invite', async (locale) => {
+        const strings = new Map(leaves(resolveIos((await loadMessages(locale)) as unknown as Node)))
+        const offending = INVITE_SURFACE_KEYS.map((key) => [key, strings.get(key)] as const).filter(
+            ([, text]) => text === undefined || EARNING.test(text) || DOLLARS.test(text)
+        )
+        expect(offending).toEqual([])
     })
 })

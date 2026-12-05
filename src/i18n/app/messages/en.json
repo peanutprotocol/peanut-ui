@@ -221,11 +221,11 @@
             "iosCopy": {
                 "invite": {
                     "title": "Invite friends to Peanut",
-                    "description": "You get points for doing cool things on Peanut."
+                    "description": "Pay each other on Peanut with just a username."
                 },
                 "latamInvite": {
-                    "title": "Earn <b>points</b> on QR payments",
-                    "description": "You get <b>points</b> for doing cool things on Peanut."
+                    "title": "Invite friends to Peanut",
+                    "description": "Pay each other on Peanut with just a username."
                 },
                 "qrPay": {
                     "description": "Get the best exchange rate, pay like a <b>local</b> and earn <b>points</b>."
@@ -675,6 +675,11 @@
                 "isFatca": "US citizen or tax resident",
                 "isFep": "UIF reporting duty",
                 "idNationality": "Nationality on your ID"
+            }
+        },
+        "iosCopy": {
+            "menu": {
+                "rewards": "Network"
             }
         }
     },
@@ -1296,7 +1301,8 @@
         },
         "iosCopy": {
             "invite": {
-                "offer": "Pay with the card or QR and earn points on your payments."
+                "offer": "Pay with the card or QR and earn points on your payments.",
+                "desc": "Enter their username."
             }
         }
     },
@@ -3034,7 +3040,6 @@
         "friendsEarnedYou": "Friends earned",
         "starAlt": "star",
         "invitesTitle": "Rewards",
-        "lifetimeCaption": "in rewards so far",
         "howItWorks": {
             "title": "How rewards work",
             "step1": "Invite friends to Peanut.",
@@ -3053,7 +3058,7 @@
                 "step3": "Earnings build up in your balance.",
                 "step4": "Make any payment to claim them."
             },
-            "lifetimeCaption": "so far"
+            "friendsEarnedYou": "Your network"
         }
     },
     "invites": {

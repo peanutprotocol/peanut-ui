@@ -133,11 +133,14 @@ export function RewardsPage() {
                                             {t('noPendingRewards')}
                                         </p>
                                     )}
-                                    <p className="mt-2 text-center text-body-s text-foreground-secondary">
-                                        {t('lifetimeRewards', {
-                                            amount: `$${formatFiniteDisplay(lifetimeUsd, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}`,
-                                        })}
-                                    </p>
+                                    {/* ios shows no money earned from invites (app store guideline 3.1.5, review A10) */}
+                                    {!nativePlatform.isIOSNative && (
+                                        <p className="mt-2 text-center text-body-s text-foreground-secondary">
+                                            {t('lifetimeRewards', {
+                                                amount: `$${formatFiniteDisplay(lifetimeUsd, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}`,
+                                            })}
+                                        </p>
+                                    )}
                                 </div>
                             )
                         })()}

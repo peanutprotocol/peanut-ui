@@ -38,7 +38,8 @@ jest.mock('@/services/invites', () => ({ invitesApi: { getInvites: jest.fn() } }
 jest.mock('@/services/points', () => ({
     pointsApi: { getTierInfo: jest.fn(), getUserInvitesGraph: jest.fn(), getCashStatus: jest.fn() },
 }))
-jest.mock('@/utils/capacitor', () => ({ isIOSNative: () => false, isCapacitor: () => false }))
+let mockIOS = false
+jest.mock('@/utils/capacitor', () => ({ isIOSNative: () => mockIOS, isCapacitor: () => false }))
 jest.mock('@/utils/format.utils', () => ({
     shortenPoints: (n: number) => ({ number: String(n), suffix: '' }),
     formatPoints: (n: number) => String(n),
@@ -129,5 +130,33 @@ describe.each([
 
         fireEvent.click(named)
         expect(mockPush).toHaveBeenCalledWith('/bob')
+    })
+})
+
+// ios shows no money or points earned from invites (app store guideline 3.1.5, review A10)
+describe('rewards invites screen summary', () => {
+    beforeEach(() => {
+        for (const key of Object.keys(mockQueryResults)) delete mockQueryResults[key]
+        mockQueryResults.invites = {
+            data: { ...INVITES, summary: { ...INVITES.summary, totalLifetimeEarnedUsd: 12 } },
+            ...SETTLED,
+        }
+    })
+    afterEach(() => {
+        mockIOS = false
+    })
+
+    it('shows what friends earned off ios', () => {
+        render(<InvitesRoute />)
+        expect(screen.getByText('friendsEarnedYou')).toBeInTheDocument()
+        expect(screen.getByText(/12\.00/)).toBeInTheDocument()
+    })
+
+    it('hides it on ios', () => {
+        mockIOS = true
+        render(<InvitesRoute />)
+        expect(screen.queryByText('friendsEarnedYou')).not.toBeInTheDocument()
+        expect(screen.queryByText(/12\.00/)).not.toBeInTheDocument()
+        expect(screen.getAllByTestId('invitee-name')).toHaveLength(2)
     })
 })

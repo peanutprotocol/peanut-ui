@@ -221,11 +221,11 @@
             "iosCopy": {
                 "invite": {
                     "title": "Invita amigos a Peanut",
-                    "description": "Sumas puntos por hacer cosas geniales en Peanut."
+                    "description": "En Peanut se pagan entre ustedes solo con el nombre de usuario."
                 },
                 "latamInvite": {
-                    "title": "Gana <b>puntos</b> en pagos QR",
-                    "description": "Sumas <b>puntos</b> por hacer cosas geniales en Peanut."
+                    "title": "Invita amigos a Peanut",
+                    "description": "En Peanut se pagan entre ustedes solo con el nombre de usuario."
                 },
                 "qrPay": {
                     "description": "Obtén el mejor tipo de cambio, paga como un <b>local</b> y gana <b>puntos</b>."
@@ -675,6 +675,11 @@
                 "isFatca": "Ciudadano o residente fiscal de EE. UU.",
                 "isFep": "Sujeto obligado ante la UIF",
                 "idNationality": "Nacionalidad en tu documento"
+            }
+        },
+        "iosCopy": {
+            "menu": {
+                "rewards": "Red"
             }
         }
     },
@@ -1296,7 +1301,8 @@
         },
         "iosCopy": {
             "invite": {
-                "offer": "Paga con la tarjeta o con QR y gana puntos con tus pagos."
+                "offer": "Paga con la tarjeta o con QR y gana puntos con tus pagos.",
+                "desc": "Ingresa su nombre de usuario."
             }
         }
     },
@@ -3034,7 +3040,6 @@
         "friendsEarnedYou": "Ganado con amigos",
         "starAlt": "estrella",
         "invitesTitle": "Recompensas",
-        "lifetimeCaption": "en recompensas hasta ahora",
         "howItWorks": {
             "title": "Cómo funcionan las recompensas",
             "step1": "Invita a tus amigos a Peanut.",
@@ -3053,7 +3058,7 @@
                 "step3": "Tus ganancias se acumulan en tu saldo.",
                 "step4": "Haz cualquier pago para reclamarlas."
             },
-            "lifetimeCaption": "hasta ahora"
+            "friendsEarnedYou": "Tu red"
         }
     },
     "invites": {
