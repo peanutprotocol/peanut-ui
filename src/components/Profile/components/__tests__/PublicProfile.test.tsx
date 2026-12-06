@@ -191,6 +191,10 @@ describe('PublicProfile guest door', () => {
         expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'satoshi' })
         // the hand-off opens `_blank`, so this tab lives on and the cookie lands
         await waitFor(() => expect(mockStashInvite).toHaveBeenCalledWith('satoshi', 'DIRECT'))
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, {
+            source: REFERRAL_SOURCES.PUBLIC_PROFILE_GUEST,
+            link_type: 'invite_code',
+        })
         expect(mockPush).not.toHaveBeenCalled()
     })
 
