@@ -86,10 +86,12 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
     // The store opens inside the click gesture, before a click-time check could answer, so the owner check runs
     // ahead of the tap and the hand-off names the inviter only once it passed (same query as /invite).
     const inviteCode = toInviteCode(username)
-    const { data: inviteValidation } = useQuery({
+    const { data: inviteValidation, isLoading: ownerCheckPending } = useQuery({
         queryKey: ['validateInviteCode', inviteCode],
         queryFn: () => invitesApi.validateInviteCode(inviteCode),
         enabled: !isFetchingUser && !isLoggedIn,
+        // Join waits for this check, and a tap after a failure validates again, so retries only keep it disabled
+        retry: false,
     })
     const ownerVerified = !!inviteValidation?.onboardingResolved && inviteValidation.username === inviteCode
 
@@ -134,9 +136,16 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
         }
     }
 
-    // One element, two doors — the guest card and the Request-gate modal.
+    // One element, two doors — the guest card and the Request-gate modal. Disabled while the owner check runs:
+    // a hand-off without an inviter falls back to the invite stash, which may name an earlier inviter.
     const joinCtaButton = (
-        <Button variant="primary" shadowSize="4" className="w-full" disabled={isJoining} onClick={handleJoinClick}>
+        <Button
+            variant="primary"
+            shadowSize="4"
+            className="w-full"
+            disabled={isJoining || ownerCheckPending}
+            onClick={handleJoinClick}
+        >
             {t('joinCta')}
         </Button>
     )

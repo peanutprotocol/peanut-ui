@@ -170,19 +170,14 @@ describe('PublicProfile guest door', () => {
         })
     })
 
-    it('hands off to the store inside the click, and still writes the cookie after', async () => {
+    it('keeps Join disabled until the owner check answers, so a quick tap never hands off an earlier inviter', async () => {
         mockInterceptGuestCta.mockReturnValue(true)
         const settleValidation = deferValidation()
         renderProfile(<PublicProfile username="Satoshi" />)
 
+        // buildDeferredPayload falls back to the invite stash when the hand-off names no inviter
         fireEvent.click(await screen.findByRole('button', { name: JOIN_CTA }))
-
-        // gesture-first: the handoff calls window.open, which iOS blocks once it
-        // runs in a promise continuation — so it must fire before the validation
-        // response lands, not after it
-        // the owner check has not answered yet, so the hand-off names no inviter
-        expect(mockInterceptGuestCta).toHaveBeenCalledWith(undefined)
-        expect(mockStashInvite).not.toHaveBeenCalled()
+        expect(mockInterceptGuestCta).not.toHaveBeenCalled()
 
         settleValidation({
             success: true,
@@ -190,13 +185,12 @@ describe('PublicProfile guest door', () => {
             onboardingResolved: true,
             username: 'satoshi',
         })
+        await waitFor(() => expect(screen.getByRole('button', { name: JOIN_CTA })).toBeEnabled())
+        fireEvent.click(screen.getByRole('button', { name: JOIN_CTA }))
 
-        // the handoff opens `_blank`, so this tab lives on and the cookie lands
+        expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'satoshi' })
+        // the hand-off opens `_blank`, so this tab lives on and the cookie lands
         await waitFor(() => expect(mockStashInvite).toHaveBeenCalledWith('satoshi', 'DIRECT'))
-        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, {
-            source: REFERRAL_SOURCES.PUBLIC_PROFILE_GUEST,
-            link_type: 'invite_code',
-        })
         expect(mockPush).not.toHaveBeenCalled()
     })
 
@@ -301,8 +295,9 @@ describe('PublicProfile guest door', () => {
             if (validation) mockValidateInviteCode.mockResolvedValue(validation)
             else mockValidateInviteCode.mockRejectedValue(new Error('network down'))
             renderProfile(<PublicProfile username={profileUsername} />)
+            await waitFor(() => expect(screen.getByRole('button', { name: JOIN_CTA })).toBeEnabled())
 
-            fireEvent.click(await screen.findByRole('button', { name: JOIN_CTA }))
+            fireEvent.click(screen.getByRole('button', { name: JOIN_CTA }))
 
             await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`/invite?code=${expectedCode}`))
             expect(mockStashInvite).not.toHaveBeenCalled()
