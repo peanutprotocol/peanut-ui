@@ -1,4 +1,5 @@
-import type { InvitedFriendStatus, RewardDisplayState, RewardReason, SpendBand } from '@/constants/api-enums.generated'
+import { RewardDisplayState } from '@/constants/api-enums.generated'
+import type { InvitedFriendStatus, RewardReason, SpendBand } from '@/constants/api-enums.generated'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
 import type { InvitedFriend, Reward, RewardsBalance, RewardsResponse } from '@/services/rewards'
 import { printableUsdc } from '@/utils/balance.utils'
@@ -37,7 +38,12 @@ export const friendStatusKey = (status: InvitedFriendStatus) => FRIEND_STATUS_KE
 
 // the api's friends[].earnedUsd counts every state but FORFEITED, waiting ones included; the sheet splits it by
 // state so a locked reward reads "On the way" there as it does in the history (round 6 F2)
-const EARNED_STATES: ReadonlySet<RewardDisplayState> = new Set(['AVAILABLE', 'EXPIRING', 'SPENT', 'EXPIRED'])
+const EARNED_STATES: ReadonlySet<RewardDisplayState> = new Set([
+    RewardDisplayState.AVAILABLE,
+    RewardDisplayState.EXPIRING,
+    RewardDisplayState.SPENT,
+    RewardDisplayState.EXPIRED,
+])
 
 export type FriendRewardTotals = { earnedUsd: number; onTheWayUsd: number; inReviewUsd: number }
 
@@ -51,8 +57,8 @@ export function friendRewardTotals(friendId: string, rewards: Reward[]): FriendR
         )
     return {
         earnedUsd: sum((state) => EARNED_STATES.has(state)),
-        onTheWayUsd: sum((state) => state === 'LOCKED'),
-        inReviewUsd: sum((state) => state === 'IN_REVIEW'),
+        onTheWayUsd: sum((state) => state === RewardDisplayState.LOCKED),
+        inReviewUsd: sum((state) => state === RewardDisplayState.IN_REVIEW),
     }
 }
 
