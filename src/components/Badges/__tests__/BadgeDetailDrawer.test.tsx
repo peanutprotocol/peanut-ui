@@ -96,9 +96,24 @@ describe('BadgeDetailDrawer', () => {
         // attributed share link, asserted origin-agnostically: shareableUrl resolves
         // to the jsdom origin here, not NEXT_PUBLIC_BASE_URL.
         await expect(shareProps.generateText()).resolves.toContain('/invite?code=satoshi')
+        // TASK-25435: the link names the shared badge
+        await expect(shareProps.generateText()).resolves.toMatch(/[?&]badge=card_first_swipe(&|$)/)
 
         screen.getByRole('button', { name: en.badges.shareAchievement }).click()
         expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('records the shared badge on the impression and the share events (TASK-25435)', () => {
+        const posthog = jest.requireMock('posthog-js') as { default: { capture: jest.Mock } }
+        renderModal('en')
+        screen.getByRole('button', { name: en.badges.shareAchievement }).click()
+
+        for (const event of ['referral_cta_shown', 'referral_cta_clicked', 'invite_link_shared']) {
+            expect(posthog.default.capture).toHaveBeenCalledWith(
+                event,
+                expect.objectContaining({ source: 'badge_detail', badge_code: 'CARD_FIRST_SWIPE' })
+            )
+        }
     })
 
     it('lists the avatars an earned badge unlocks', () => {

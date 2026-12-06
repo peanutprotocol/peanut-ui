@@ -17,7 +17,7 @@ import { PIX_SEND_PATH } from '@/features/pix/pix.routes'
 import { EMPTY_PIX_WITHDRAW_DRAFT, keepPixWithdrawDraft } from '@/features/pix/pixWithdrawDraft'
 import { openBrazilPausedDrawer } from '@/features/brazil-pause/brazil-paused-drawer-store'
 import { useModalsContext } from '@/context/ModalsContext'
-import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { PUSH_PROMPT_TRIGGERS } from '@/constants/push-prompt.consts'
 import { offerPushPrompt } from '@/hooks/useNotifications'
 import { BASE_URL } from '@/constants/general.consts'
@@ -550,6 +550,7 @@ export default function QRScannerOverlay() {
                             text={t('qrScannerOverlay.myQrText')}
                             buttonText={t('qrScannerOverlay.myQrButtonText')}
                             className="z-[60]"
+                            source={REFERRAL_SOURCES.SCANNER_MY_QR}
                         />
                     )}
                 </>

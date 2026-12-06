@@ -412,7 +412,8 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         captureRoute: { route: '/home?drawer=add', fixture: 'home-add-drawer' },
         name: 'HomeActionDrawers',
         path: 'features/home/components/HomeActionDrawers.tsx',
-        blocked: 'Driven by the home screen’s own action state — nothing to force from outside.',
+        blocked:
+            'The home screen opens these drawers from its own action state, so nothing outside can force one open.',
     },
     '52-d-contributorsdrawer': {
         expectSelector: OPEN_DIALOG,
@@ -429,6 +430,11 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         camera: 'synthetic',
         expectSelector: '[role="dialog"][data-state="open"] [data-testid="qr-drawer-title"]',
         name: 'QRBottomDrawer',
+        path: 'Global/QRBottomDrawer/index.tsx',
+    },
+    '54-e-qrbottomdrawer-share': {
+        expectSelector: '[role="dialog"][data-state="open"] [data-testid="qr-drawer-title"]',
+        name: 'QRBottomDrawer (expanded: QR, then the share button)',
         path: 'Global/QRBottomDrawer/index.tsx',
     },
     '55-d-supportdrawer': {
@@ -734,6 +740,14 @@ export const SETUP_REDESIGN_SURFACES: Record<string, SurfaceMeta> = {
     'setup-redesign-invite': { name: 'Sign-up redesign: 04 Invite', path: 'Setup/redesign/Invite/InviteScreen.tsx' },
     'setup-redesign-invite-found': {
         name: 'Sign-up redesign: 04 Invite, back with an inviter',
+        path: 'Setup/redesign/Invite/InviteScreen.tsx',
+    },
+    'setup-redesign-invite-invited': {
+        name: 'Sign-up redesign: 04 Invite, opened from an invite link',
+        path: 'Setup/redesign/Invite/InviteScreen.tsx',
+    },
+    'setup-redesign-invite-acquisition': {
+        name: 'Sign-up redesign: 04 Invite, after an invite page view',
         path: 'Setup/redesign/Invite/InviteScreen.tsx',
     },
     'setup-redesign-accounts': {

@@ -27,6 +27,7 @@ export function InviteField({
     missBeat,
     foundBeat,
     reducedMotion,
+    readOnly = false,
     onChange,
     onClear,
     onSubmit,
@@ -41,6 +42,7 @@ export function InviteField({
     missBeat: number
     foundBeat: number
     reducedMotion: boolean
+    readOnly?: boolean
     onChange: (value: string) => void
     onClear: () => void
     /** Enter or the keyboard's Go key: the screen's primary button, which decides whether it is on. */
@@ -76,6 +78,7 @@ export function InviteField({
                     onSubmit()
                 }}
                 enterKeyHint="go"
+                readOnly={readOnly}
                 aria-label={label}
                 aria-invalid={invalid || undefined}
                 aria-describedby={invalid ? errorId : undefined}

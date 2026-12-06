@@ -8,13 +8,18 @@ const inviteValidateDecoder = customDecoder<Record<string, unknown>>('POST /invi
     return body as Record<string, unknown>
 })
 
-export async function validateInviteCode(inviteCode: string): Promise<{
+// country is the friend's own residence answer; without it the api decides the offer by the request's ip
+export async function validateInviteCode(
+    inviteCode: string,
+    country?: string
+): Promise<{
     data?: {
         success: boolean
         attributionResolved: boolean
         onboardingResolved: boolean
         username: string
         legacyAcquisition?: LegacyInviteAcquisition
+        referralOfferEligible: boolean
     }
     error?: string
     /** HTTP status of a rejected lookup; absent when the request itself failed. */
@@ -24,7 +29,7 @@ export async function validateInviteCode(inviteCode: string): Promise<{
         const response = await serverFetch('/invites/validate', {
             method: 'POST',
             includeAuth: false,
-            body: JSON.stringify({ inviteCode }),
+            body: JSON.stringify({ inviteCode, ...(country ? { country } : {}) }),
         })
 
         const decoded = await decodeApiResponse(response, inviteValidateDecoder, {
@@ -65,6 +70,7 @@ export async function validateInviteCode(inviteCode: string): Promise<{
                 ...resolution,
                 username,
                 legacyAcquisition,
+                referralOfferEligible: body.referralOfferEligible === true,
             },
         }
     } catch (error) {

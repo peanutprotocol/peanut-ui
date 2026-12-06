@@ -28,6 +28,7 @@ describe('Settings menu', () => {
         const order = [
             'Invite friends to Peanut',
             'Badges',
+            // the rewards row is named Points while the legacy rewards screen is live
             'Points',
             'Verification',
             'Statements',

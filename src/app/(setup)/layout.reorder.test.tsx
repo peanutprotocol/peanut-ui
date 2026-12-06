@@ -28,7 +28,7 @@ function Probe() {
     return null
 }
 
-it('hides Invite when a new link is stashed after the runtime sell-screen list froze', async () => {
+it('keeps Invite when a link is stashed after the runtime sell-screen list froze, until the inviter is accepted', async () => {
     localStorage.clear()
     render(
         <SetupLayout>
@@ -38,6 +38,8 @@ it('hides Invite when a new link is stashed after the runtime sell-screen list f
     await waitFor(() => expect(context.steps.some((step) => step.screenId === 'invite')).toBe(true))
     await act(async () => context.setFeatureScreenIds(['advantage-fees', 'advantage-card']))
     await act(async () => stashInvite('alice', EInviteType.DIRECT))
+    expect(context.steps.some((step) => step.screenId === 'invite')).toBe(true)
+    await act(async () => context.setInviterAccepted(true))
     await waitFor(() => expect(context.steps.some((step) => step.screenId === 'invite')).toBe(false))
     expect(context.steps.some((step) => step.screenId === 'passkey')).toBe(true)
 })

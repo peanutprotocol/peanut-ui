@@ -73,6 +73,11 @@ export type Fixture = {
     balanceAfterDeposit?: string
     /** ISO 3166-1 alpha-2 country to seed for IP geolocation in screenshots. */
     geoCountry?: string
+    /**
+     * ISO instant the screenshot freezes `Date` at, instead of the capture's own fixed day. For a
+     * state that only shows inside a dated window, such as the referral offer line.
+     */
+    now?: string
     /** `METHOD /path` keys that answer 500, for error-state screens. */
     fails?: string[]
     /**

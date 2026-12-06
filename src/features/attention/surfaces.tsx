@@ -24,4 +24,5 @@ export const INTERRUPT_SURFACES: Partial<Record<AskId, Surface>> = {
     'install-app': lazy(() => importWithChunkRetry(() => import('@/components/Migration/MigrationDownloadModal'))),
     'push-home-fallback': lazy(() => importWithChunkRetry(() => import('./surfaces/HomePushPrompt'))),
     'early-user': lazy(() => importWithChunkRetry(() => import('@/components/Global/EarlyUserDrawer'))),
+    'referral-invite': lazy(() => importWithChunkRetry(() => import('@/features/rewards/v3/ReferralInvitePrompt'))),
 }
