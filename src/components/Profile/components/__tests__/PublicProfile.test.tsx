@@ -17,7 +17,7 @@ const mockBack = jest.fn()
 const mockStashInvite = jest.fn()
 const mockGetByUsername = jest.fn()
 const mockValidateInviteCode = jest.fn()
-const mockInterceptGuestCta = jest.fn(() => false)
+const mockInterceptGuestCta = jest.fn((_handoff?: unknown) => false)
 const mockUseUserInteractions = jest.fn()
 let mockAuth: { user: null | { user: { username: string; hasAppAccess: boolean } }; isFetchingUser: boolean }
 
@@ -38,7 +38,7 @@ jest.mock('@/services/invites', () => ({
 }))
 jest.mock('@/hooks/useGuestStoreHandoff', () => ({
     useGuestStoreHandoff: () => ({
-        interceptGuestCta: () => mockInterceptGuestCta(),
+        interceptGuestCta: (handoff?: unknown) => mockInterceptGuestCta(handoff),
         storeHandoffModal: <div data-testid="store-handoff" />,
     }),
 }))
@@ -180,7 +180,8 @@ describe('PublicProfile guest door', () => {
         // gesture-first: the handoff calls window.open, which iOS blocks once it
         // runs in a promise continuation — so it must fire before the validation
         // response lands, not after it
-        expect(mockInterceptGuestCta).toHaveBeenCalled()
+        // the store hand-off carries the owner as inviter: the stash below lives only in this browser
+        expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'satoshi' })
         expect(mockStashInvite).not.toHaveBeenCalled()
 
         settleValidation({

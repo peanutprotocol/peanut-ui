@@ -96,7 +96,9 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
         // opens `_blank`, so this tab lives on and the cookie write below lands
         // (true store-hop attribution: TASK-21044).
         const validation = invitesApi.validateInviteCode(code)
-        const intercepted = interceptGuestCta()
+        // The stash below lands only in this browser, after the store opened. The installed app reads the
+        // inviter from the hand-off, and ValidatedUsernameWrapper already proved the owner exists.
+        const intercepted = interceptGuestCta({ invite: code })
         try {
             const { onboardingResolved, username: inviterUsername } = await validation.catch(() => ({
                 onboardingResolved: false,
