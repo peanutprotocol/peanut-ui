@@ -110,14 +110,14 @@ describe('the balance card', () => {
 })
 
 describe('the history', () => {
-    it('shows the three latest rewards, waiting ones first, each with one badge and its amount', async () => {
+    it('shows the three latest rows, waiting ones first: a payback on its way, then rewards with one badge each', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         const rows = within(screen.getByTestId('rewards-history-preview')).getAllByRole('button')
         expect(rows).toHaveLength(3)
         expect(rows.map((row) => row.textContent)).toEqual([
+            'QR paymentOn its way$2.50',
             'Invite: miaUnder review$20',
             'Invite: miaOn the way$10',
-            'Invite: samOn the way$20',
         ])
     })
 
@@ -197,7 +197,8 @@ describe('people invited', () => {
     })
 
     it('shows a locked reward as "$20 reward" with On the way, the word history uses, never as earned (F2)', async () => {
-        await renderScreen(REWARDS_EXAMPLE)
+        // no payback, so sam's reward stays among the three rows the history preview shows
+        await renderScreen({ ...REWARDS_EXAMPLE, paybacks: [] })
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(sheet).toHaveTextContent('ActivityActive')

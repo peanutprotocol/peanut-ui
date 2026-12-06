@@ -30,6 +30,7 @@ import { getRewards, type InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
 import { FriendSheet } from './FriendSheet'
+import { PaybackHistoryItem } from './PaybackHistoryItem'
 import { RewardHistoryItem } from './RewardHistoryItem'
 import { RewardNotApprovedSheet } from './RewardNotApprovedSheet'
 import { RewardsHistorySheet } from './RewardsHistorySheet'
@@ -102,7 +103,7 @@ export function RewardsV3Screen() {
 
     const expiry = balanceExpiry(data.balance)
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
-    const rows = rewardHistoryRows(data.rewards, data.friends)
+    const rows = rewardHistoryRows(data.rewards, data.friends, data.paybacks)
     const empty = rewardsEmpty(data)
     const offer = referralOfferValues(locale)
     // the empty card names the offer only where it runs: the sharer's own market, as the share text decides
@@ -176,14 +177,24 @@ export function RewardsV3Screen() {
                             }
                         >
                             <ListGroup data-testid="rewards-history-preview">
-                                {rows.slice(0, REWARDS_HISTORY_PREVIEW).map((row) => (
-                                    <RewardHistoryItem
-                                        key={row.id}
-                                        row={row}
-                                        onExplain={explain}
-                                        data-testid={`rewards-history-row-${row.id}`}
-                                    />
-                                ))}
+                                {rows
+                                    .slice(0, REWARDS_HISTORY_PREVIEW)
+                                    .map((row) =>
+                                        row.kind === 'reward' ? (
+                                            <RewardHistoryItem
+                                                key={row.id}
+                                                row={row}
+                                                onExplain={explain}
+                                                data-testid={`rewards-history-row-${row.id}`}
+                                            />
+                                        ) : (
+                                            <PaybackHistoryItem
+                                                key={row.id}
+                                                row={row}
+                                                data-testid={`rewards-history-row-${row.id}`}
+                                            />
+                                        )
+                                    )}
                             </ListGroup>
                         </Section>
                     )}

@@ -1,7 +1,7 @@
 import { RewardDisplayState } from '@/constants/api-enums.generated'
 import type { InvitedFriendStatus, RewardReason, SpendBand } from '@/constants/api-enums.generated'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
-import type { InvitedFriend, Reward, RewardsBalance, RewardsResponse } from '@/services/rewards'
+import type { InvitedFriend, Reward, RewardPayback, RewardsBalance, RewardsResponse } from '@/services/rewards'
 import { printableUsdc } from '@/utils/balance.utils'
 import { parseUnits } from 'viem'
 
@@ -121,32 +121,61 @@ export function rewardReasonLabel(
 
 /** one row of the rewards history: why, its one badge and the amount */
 export interface RewardHistoryRow {
+    kind: 'reward'
     id: string
     reason: RewardReasonLabel
     state: RewardDisplayState
     amountUsd: number
 }
 
+/** a card or QR payment Rewards paid back, in the same history; its id is the payment's history entry id */
+export interface PaybackHistoryRow {
+    kind: 'payback'
+    id: string
+    paymentKind: RewardPayback['paymentKind']
+    state: RewardPayback['state']
+    amountUsd: number
+}
+
+export type RewardsHistoryRow = RewardHistoryRow | PaybackHistoryRow
+
+/** the receipt of the payment a payback row stands for */
+export const paybackReceiptPath = (row: Pick<PaybackHistoryRow, 'id' | 'paymentKind'>): string =>
+    `/receipt/${encodeURIComponent(row.id)}?kind=${row.paymentKind}`
+
 /** the history screen shows this many rows; "See all" opens every row */
 export const REWARDS_HISTORY_PREVIEW = 3
 
-const isWaiting = (state: RewardDisplayState) => state === 'LOCKED' || state === 'IN_REVIEW'
+// a payback still on its way waits like a reward that has not unlocked
+const isWaiting = (row: RewardsHistoryRow) =>
+    row.kind === 'reward' ? row.state === 'LOCKED' || row.state === 'IN_REVIEW' : row.state === 'PENDING'
 const isLegacy = (reason: RewardReason) => reason === 'LEGACY_REFERRAL' || reason === 'LEGACY_AIRDROP'
 
 /**
- * the rewards history, waiting rows first, then the latest. the old v2 lots read as one "Old balance"
+ * the rewards history: each reward and each payment Rewards paid back, waiting rows first, then the latest
+ * (a reward by when it was earned, a payback by its date). the old v2 lots read as one "Old balance"
  * row per badge, because the user knew them as one balance, not as separate lots
  */
 export function rewardHistoryRows(
     rewards: Pick<Reward, 'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'earnedAt'>[],
-    friends: Pick<InvitedFriend, 'id' | 'handle'>[]
-): RewardHistoryRow[] {
-    const rows: (RewardHistoryRow & { earnedAt: string })[] = []
+    friends: Pick<InvitedFriend, 'id' | 'handle'>[],
+    paybacks: RewardPayback[]
+): RewardsHistoryRow[] {
+    const rows: (RewardsHistoryRow & { earnedAt: string })[] = paybacks.map(
+        ({ paymentId, paymentKind, state, amountUsd, at }) => ({
+            kind: 'payback',
+            id: paymentId,
+            paymentKind,
+            state,
+            amountUsd,
+            earnedAt: at,
+        })
+    )
     const legacyByBadge = new Map<string, RewardHistoryRow & { earnedAt: string }>()
     for (const reward of rewards) {
         if (!isLegacy(reward.reason)) {
             const { id, state, amountUsd, earnedAt } = reward
-            rows.push({ id, state, amountUsd, earnedAt, reason: rewardReasonLabel(reward, friends) })
+            rows.push({ kind: 'reward', id, state, amountUsd, earnedAt, reason: rewardReasonLabel(reward, friends) })
             continue
         }
         const badgeKey = rewardBadge(reward.state).key
@@ -157,7 +186,8 @@ export function rewardHistoryRows(
             if (reward.earnedAt > row.earnedAt) row.earnedAt = reward.earnedAt
             continue
         }
-        const legacyRow = {
+        const legacyRow: RewardHistoryRow & { earnedAt: string } = {
+            kind: 'reward',
             id: `legacy-${badgeKey}`,
             state: reward.state,
             amountUsd: reward.amountUsd,
@@ -170,7 +200,7 @@ export function rewardHistoryRows(
     return rows
         .sort(
             (a, b) =>
-                Number(isWaiting(b.state)) - Number(isWaiting(a.state)) ||
+                Number(isWaiting(b)) - Number(isWaiting(a)) ||
                 (a.earnedAt < b.earnedAt ? 1 : a.earnedAt > b.earnedAt ? -1 : 0)
         )
         .map(({ earnedAt: _earnedAt, ...row }) => row)

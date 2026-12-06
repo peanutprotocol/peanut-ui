@@ -13,10 +13,12 @@ import {
     REWARDS_NEW_INVITER,
     REWARDS_SCREEN_DEFAULT,
     REWARDS_ONE_IN_REVIEW,
+    REWARDS_PAYBACKS,
 } from '@/features/rewards/v3/__fixtures__/rewards'
 
 const mockGetRewards = jest.fn<Promise<RewardsResponse>, []>()
 const mockApiFetch = jest.fn()
+const mockPush = jest.fn()
 let mockFixture: string | null = null
 let mockIOS = false
 let mockConfigOfferStopped = false
@@ -43,7 +45,7 @@ jest.mock('@/constants/referral-v3.consts', () => ({
     },
 }))
 jest.mock('next/navigation', () => ({
-    useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+    useRouter: () => ({ push: mockPush, replace: jest.fn() }),
     usePathname: () => '/rewards',
 }))
 // the shared header pulls in the shell's banners; the title is all these tests read from it
@@ -76,6 +78,7 @@ beforeEach(() => {
     mockAuth = { user: { user: { userId: 'user-1', username: 'mike' } }, isFetchingUser: false }
     mockGetRewards.mockReset()
     mockApiFetch.mockReset()
+    mockPush.mockReset()
 })
 
 describe('/rewards behind REFERRAL_V3_REWARDS_SCREEN', () => {
@@ -257,6 +260,7 @@ describe('rewards-v3 fixture views', () => {
             'rewards-v3-how-it-works',
             'rewards-v3-not-approved',
             'rewards-v3-friend-on-the-way',
+            'rewards-v3-paybacks-history-sheet',
             'rewards-v3-legacy-history-sheet',
         ])
     })
@@ -376,6 +380,60 @@ describe('rewards-v3-legacy', () => {
         await screen.findByTestId('rewards-balance')
         expect(document.body.textContent).not.toMatch(/\$/)
         expect(screen.queryByTestId('rewards-history')).not.toBeInTheDocument()
+    })
+})
+
+describe('payments paid back (TASK-25308)', () => {
+    const PAID_CARD = REWARDS_PAYBACKS.paybacks[1].paymentId
+    const PENDING_QR = REWARDS_PAYBACKS.paybacks[0].paymentId
+
+    it('lists a PAID card payback as paid back and a PENDING QR payback as on its way, each with its amount', async () => {
+        renderRoute(REWARDS_PAYBACKS)
+        fireEvent.click(await screen.findByTestId('rewards-history'))
+        expect(screen.getByTestId(`rewards-history-sheet-row-${PAID_CARD}`)).toHaveTextContent(
+            /^Card paymentPaid back\$20$/
+        )
+        expect(screen.getByTestId(`rewards-history-sheet-row-${PENDING_QR}`)).toHaveTextContent(
+            /^QR paymentOn its way\$20$/
+        )
+    })
+
+    it('puts the payback still on its way among the waiting rows at the top of the history', async () => {
+        renderRoute(REWARDS_PAYBACKS)
+        const preview = await screen.findByTestId('rewards-history-preview')
+        expect(within(preview).getAllByTestId(/^rewards-history-row-/)[1]).toHaveTextContent('QR paymentOn its way')
+    })
+
+    it("opens the payment's receipt from its row", async () => {
+        renderRoute(REWARDS_PAYBACKS)
+        fireEvent.click(await screen.findByTestId('rewards-history'))
+        fireEvent.click(screen.getByTestId(`rewards-history-sheet-row-${PAID_CARD}`))
+        expect(mockPush).toHaveBeenCalledWith(`/receipt/${PAID_CARD}?kind=CARD_SPEND_AUTH`)
+    })
+
+    it('reads an older api without paybacks as none paid back, and still shows the history', async () => {
+        const { getRewards } = jest.requireActual('@/services/rewards') as typeof import('@/services/rewards')
+        mockGetRewards.mockImplementation(getRewards)
+        const { paybacks: _paybacks, ...olderApi } = REWARDS_PAYBACKS
+        mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => olderApi })
+        renderWithIntl(
+            <QueryClientProvider client={client()}>
+                <RewardsRoute />
+            </QueryClientProvider>
+        )
+        fireEvent.click(await screen.findByTestId('rewards-history'))
+        const sheet = screen.getByTestId('rewards-history-sheet')
+        expect(within(sheet).getAllByTestId(/^rewards-history-sheet-row-/)).toHaveLength(
+            REWARDS_PAYBACKS.rewards.length
+        )
+        expect(within(sheet).queryByText(/payment/)).not.toBeInTheDocument()
+    })
+
+    it('on iOS shows no payback row, like every other amount on this screen', async () => {
+        mockIOS = true
+        renderRoute(REWARDS_PAYBACKS)
+        await screen.findByTestId('rewards-balance')
+        expect(document.body.textContent).not.toMatch(/\$|payment/)
     })
 })
 

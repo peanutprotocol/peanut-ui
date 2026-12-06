@@ -5,12 +5,19 @@ import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
 import esAR from '@/i18n/app/messages/es-AR.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
-import { REWARDS_ALL_STATES, REWARDS_EXAMPLE, REWARDS_LEGACY, REWARDS_NEW_INVITER } from '../__fixtures__/rewards'
+import {
+    REWARDS_ALL_STATES,
+    REWARDS_EXAMPLE,
+    REWARDS_LEGACY,
+    REWARDS_NEW_INVITER,
+    REWARDS_PAYBACKS,
+} from '../__fixtures__/rewards'
 import {
     balanceExpiry,
     friendFacts,
     friendRewardTotals,
     friendStatusKey,
+    paybackReceiptPath,
     rewardBadge,
     rewardExplainer,
     rewardHistoryRows,
@@ -187,31 +194,73 @@ describe('rewardExplainer', () => {
 
 describe('rewardHistoryRows', () => {
     it('puts the waiting rewards first, then the latest', () => {
-        const rows = rewardHistoryRows(REWARDS_ALL_STATES.rewards, REWARDS_ALL_STATES.friends)
+        const rows = rewardHistoryRows(REWARDS_ALL_STATES.rewards, REWARDS_ALL_STATES.friends, [])
         expect(rows.map((row) => row.state)).toEqual(['IN_REVIEW', 'LOCKED', 'FORFEITED', 'AVAILABLE', 'EXPIRED'])
         expect(rows.slice(0, 3).map((row) => row.id.slice(-3))).toEqual(['101', '103', '112'])
     })
 
     it('reads the old v2 lots as one "Old balance" row with their sum', () => {
-        const rows = rewardHistoryRows(REWARDS_LEGACY.rewards, REWARDS_LEGACY.friends)
+        const rows = rewardHistoryRows(REWARDS_LEGACY.rewards, REWARDS_LEGACY.friends, [])
         expect(rows).toEqual([
             {
+                kind: 'reward',
                 id: expect.any(String),
                 reason: { key: 'reasonInvite', handle: 'sam' },
                 state: 'AVAILABLE',
                 amountUsd: 20,
             },
-            { id: 'legacy-stateAvailable', reason: { key: 'reasonLegacy' }, state: 'AVAILABLE', amountUsd: 12.4 },
+            {
+                kind: 'reward',
+                id: 'legacy-stateAvailable',
+                reason: { key: 'reasonLegacy' },
+                state: 'AVAILABLE',
+                amountUsd: 12.4,
+            },
         ])
     })
 
     it('keeps an old lot with another badge on its own row', () => {
         const [referral, airdrop] = REWARDS_LEGACY.rewards.slice(1)
-        const rows = rewardHistoryRows([referral, { ...airdrop, state: 'SPENT' }], [])
-        expect(rows.map((row) => [row.reason.key, row.state, row.amountUsd])).toEqual([
+        const rows = rewardHistoryRows([referral, { ...airdrop, state: 'SPENT' }], [], [])
+        expect(rows.map((row) => [row.kind === 'reward' && row.reason.key, row.state, row.amountUsd])).toEqual([
             ['reasonLegacy', 'AVAILABLE', 8.4],
             ['reasonLegacy', 'SPENT', 4],
         ])
+    })
+})
+
+describe('rewardHistoryRows with paybacks (TASK-25308)', () => {
+    it('puts a payback on its way with the waiting rewards and a paid one by its date among the rest', () => {
+        const rows = rewardHistoryRows(REWARDS_PAYBACKS.rewards, REWARDS_PAYBACKS.friends, REWARDS_PAYBACKS.paybacks)
+        expect(rows.map((row) => [row.kind, row.state])).toEqual([
+            ['reward', 'IN_REVIEW'],
+            ['payback', 'PENDING'],
+            ['reward', 'AVAILABLE'],
+            ['reward', 'AVAILABLE'],
+            ['payback', 'PAID'],
+            ['reward', 'SPENT'],
+            ['reward', 'SPENT'],
+        ])
+    })
+
+    it('keeps the payment id, kind and amount the receipt link needs', () => {
+        const [pending] = rewardHistoryRows([], [], REWARDS_PAYBACKS.paybacks)
+        expect(pending).toEqual({
+            kind: 'payback',
+            id: '00000000-0000-4000-8000-000000000311',
+            paymentKind: 'QR_PAY',
+            state: 'PENDING',
+            amountUsd: 20,
+        })
+    })
+})
+
+describe('paybackReceiptPath', () => {
+    it("is the payment's receipt, with the kind the receipt page reads", () => {
+        expect(paybackReceiptPath({ id: 'card-1', paymentKind: 'CARD_SPEND_AUTH' })).toBe(
+            '/receipt/card-1?kind=CARD_SPEND_AUTH'
+        )
+        expect(paybackReceiptPath({ id: 'qr-1', paymentKind: 'QR_PAY' })).toBe('/receipt/qr-1?kind=QR_PAY')
     })
 })
 
