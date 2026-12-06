@@ -38,21 +38,30 @@ describe('/api/og invite card with a shared badge (TASK-25435)', () => {
         mockGetByUsername.mockResolvedValue({ username: 'konrad', badges: [betaTester] })
     })
 
-    it('shows the badge art and "<user> earned <badge> on" for a badge the inviter holds', async () => {
+    // S-8 option A: today's card stays whole and the badge sits on it as a sticker; the link title names the badge
+    it("keeps today's invite card and adds the badge art as a sticker on the top right corner", async () => {
         await renderInviteCard('badge=BETA_TESTER')
 
         expect(screen.getByText('konrad')).toBeInTheDocument()
-        expect(screen.getByText('earned Beta Tester on')).toBeInTheDocument()
-        expect(screen.getByAltText('Beta Tester')).toHaveAttribute('src', 'https://peanut.me/badges/beta_tester.svg')
-        expect(screen.queryByAltText('Peanut icon')).not.toBeInTheDocument()
+        expect(screen.getByText('is inviting you to join')).toBeInTheDocument()
+        expect(screen.queryByText(/earned/)).not.toBeInTheDocument()
+        expect(screen.getByAltText('Peanut icon')).toBeInTheDocument()
         expect(screen.getByAltText('Peanut logo')).toBeInTheDocument()
+        const sticker = screen.getByAltText('Beta Tester')
+        expect(sticker).toHaveAttribute('src', 'https://peanut.me/badges/beta_tester.svg')
+        expect(sticker).toHaveAttribute('width', '196')
+        expect(sticker).toHaveAttribute('height', '196')
+        expect(sticker.style.position).toBe('absolute')
+        expect(sticker.style.top).not.toBe('')
+        expect(sticker.style.right).not.toBe('')
+        expect(sticker.style.transform).toBe('rotate(10deg)')
     })
 
     it('takes the name from the profile and ignores a name in the url', async () => {
         await renderInviteCard('badge=BETA_TESTER&badgeName=Free%20money')
 
-        expect(screen.getByText('earned Beta Tester on')).toBeInTheDocument()
-        expect(screen.queryByText(/Free money/)).not.toBeInTheDocument()
+        expect(screen.getByAltText('Beta Tester')).toBeInTheDocument()
+        expect(screen.queryByAltText(/Free money/)).not.toBeInTheDocument()
     })
 
     it.each([
@@ -69,7 +78,7 @@ describe('/api/og invite card with a shared badge (TASK-25435)', () => {
 
         expect(screen.getByText('is inviting you to join')).toBeInTheDocument()
         expect(screen.getByAltText('Peanut icon')).toBeInTheDocument()
-        expect(screen.queryByText(/earned/)).not.toBeInTheDocument()
+        expect(screen.queryByAltText('Beta Tester')).not.toBeInTheDocument()
     })
 })
 

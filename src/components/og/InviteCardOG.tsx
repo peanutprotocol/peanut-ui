@@ -40,6 +40,18 @@ export function InviteCardOG({
                 color: '#000',
             }}
         >
+            {/* a shared badge sits on today's card as a sticker, so the card stays the same (S-8 option A);
+                the link title names the badge */}
+            {badge && (
+                <img
+                    src={badge.artSrc}
+                    width={196}
+                    height={196}
+                    alt={badge.name}
+                    style={{ position: 'absolute', top: 24, right: 40, transform: 'rotate(10deg)' }}
+                />
+            )}
+
             {/*  username  */}
             <div
                 style={{
@@ -90,10 +102,9 @@ export function InviteCardOG({
                     marginTop: 10,
                     marginBottom: 16,
                     letterSpacing: '-0.03em',
-                    textAlign: 'center',
                 }}
             >
-                {badge ? `earned ${badge.name} on` : 'is inviting you to join'}
+                is inviting you to join
             </p>
 
             <div
@@ -137,11 +148,7 @@ export function InviteCardOG({
                         }}
                     />
                 )}
-                {badge ? (
-                    <img src={badge.artSrc} width={230} height={230} alt={badge.name} />
-                ) : (
-                    <img src={iconSrc} width={180} height={230} alt="Peanut icon" />
-                )}
+                <img src={iconSrc} width={180} height={230} alt="Peanut icon" />
                 <img src={logoSrc} width={500} height={124} style={{ marginLeft: 20 }} alt="Peanut logo" />
             </div>
         </div>
