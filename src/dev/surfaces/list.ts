@@ -672,6 +672,12 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         shotFixture: 'pix-withdraw-unconfirmed',
         expectSelector: '[data-testid="app-page-surface-content"] button',
     },
+    '94-o-qr-pay-pending': {
+        name: 'QR pay — the provider is still confirming: pending, do not pay again, a notice follows',
+        path: 'components/QRPay/QRPaymentStatusView.tsx',
+        captureState: ['status=processing', 'notifiesOnSettle=true', 'payment=PADARIA CENTRAL R$ 55 / $10'],
+        expectSelector: '[data-testid="app-page-surface-content"] button',
+    },
     '70-d-activationctas-outbound': {
         name: 'First-payment chooser',
         path: 'Home/FirstPaymentChooser.tsx',
