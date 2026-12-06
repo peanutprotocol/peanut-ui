@@ -58,6 +58,13 @@ export function isSilenced(ask: AttentionAsk, entry: LedgerEntry | undefined, st
     return false
 }
 
+/** shown less than `showCooldownDays` ago: an unanswered show (the app killed mid-prompt) still counts */
+function inShowCooldown(ask: AttentionAsk, entry: LedgerEntry | undefined, state: JourneyState): boolean {
+    if (ask.showCooldownDays === undefined) return false
+    const last = Math.max(...(entry?.shownAt ?? []).map(Date.parse).filter(Number.isFinite))
+    return state.now - last < ask.showCooldownDays * DAY_MS
+}
+
 /**
  * Every ask that outranks this one has settled, or the deadline passed. Rank counts too:
  * a fast arrival check must not open before the terms because consent status is slower.
@@ -162,7 +169,10 @@ export function decide(state: JourneyState, asks: readonly AttentionAsk[], ledge
 
     const live = sorted.filter(
         (ask) =>
-            verdicts[ask.id] === 'show' && !session.crashed?.includes(ask.id) && !isSilenced(ask, ledger[ask.id], state)
+            verdicts[ask.id] === 'show' &&
+            !session.crashed?.includes(ask.id) &&
+            !isSilenced(ask, ledger[ask.id], state) &&
+            (ask.id === session.openInterrupt || !inShowCooldown(ask, ledger[ask.id], state))
     )
     const trace: DecisionTrace = { verdicts, candidates: live.map((ask) => ask.id), reasons: {} }
 

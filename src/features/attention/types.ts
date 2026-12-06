@@ -117,6 +117,8 @@ export interface AttentionAsk {
     deviceGate?: (state: JourneyState) => 'ready' | 'unknown' | 'ineligible'
     /** a changed version re-arms a dismissed or snoozed ask (a new legal document, a new reason code) */
     version?: (state: JourneyState) => string | undefined
+    /** days after its last show (any device) that the ask stays quiet, answered or not; the open interrupt is exempt */
+    showCooldownDays?: number
     policy: AskPolicy
     /** the legacy `modal_type` value, so existing dashboards keep working */
     analyticsKey: string

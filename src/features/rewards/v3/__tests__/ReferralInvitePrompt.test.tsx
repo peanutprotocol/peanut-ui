@@ -191,22 +191,49 @@ describe('referral v3 invite prompt', () => {
         expect(prompt()).toBeNull()
     })
 
-    it('holds for a week across triggers after "Not now", then opens on a new trigger', async () => {
+    // every answer is the same snooze: none may be final, or the next trigger could never open the prompt
+    it.each(['Not now', 'close', 'share'] as const)(
+        'holds for a week across triggers after "%s", then opens on a new trigger',
+        async (answer) => {
+            mockState = withTrigger('deposit')
+            let view = await openApp()
+            await screen.findByTestId('referral-invite-prompt')
+            if (answer === 'share') {
+                Object.defineProperty(navigator, 'share', {
+                    configurable: true,
+                    value: jest.fn().mockResolvedValue(undefined),
+                })
+                await act(async () => fireEvent.click(screen.getByRole('button', { name: /share invite link/i })))
+            } else {
+                await act(async () => fireEvent.click(screen.getByText(answer)))
+            }
+            await waitFor(() => expect(prompt()).toBeNull())
+
+            // the third payment lands two days later: still inside the week
+            mockState = withTrigger('third-payment', Date.now() + 2 * DAY)
+            view = await reopenApp(view)
+            expect(prompt()).toBeNull()
+
+            mockState = withTrigger('friend-step', Date.now() + 8 * DAY)
+            await reopenApp(view)
+            expect(await screen.findByTestId('referral-invite-prompt')).toBeTruthy()
+            expect(screen.getByRole('heading').textContent).toBe('A friend is using Peanut')
+        }
+    )
+
+    it('holds for a week after a show the user never answered', async () => {
         mockState = withTrigger('deposit')
         let view = await openApp()
         await screen.findByTestId('referral-invite-prompt')
-        await act(async () => fireEvent.click(screen.getByText('Not now')))
-        expect(prompt()).toBeNull()
 
-        // the third payment lands two days later: still inside the week
-        mockState = withTrigger('third-payment', Date.now() + 2 * DAY)
+        // the app is killed with the prompt open: no answer reaches the ledger
+        mockState = withTrigger('third-payment', Date.now() + DAY)
         view = await reopenApp(view)
         expect(prompt()).toBeNull()
 
         mockState = withTrigger('friend-step', Date.now() + 8 * DAY)
         await reopenApp(view)
         expect(await screen.findByTestId('referral-invite-prompt')).toBeTruthy()
-        expect(screen.getByRole('heading').textContent).toBe('A friend is using Peanut')
     })
 
     it('does not open again after "Not now"', async () => {
@@ -269,8 +296,9 @@ describe('referral v3 invite prompt', () => {
         expect(closed.textContent).toContain('Share your link so friends can join you on Peanut.')
         expect(closed.textContent).not.toMatch(/\$/)
 
-        // unanswered, so the next load opens it again
+        // a later trigger, past the week its unanswered show holds
         mockOfferOpen = true
+        mockState = withTrigger('deposit', Date.now() + 8 * DAY)
         await reopenApp(view)
         expect((await screen.findByRole('dialog')).textContent).toMatch(/your friend gets \$10 back/i)
     })
