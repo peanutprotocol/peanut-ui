@@ -387,21 +387,21 @@ describe('payments paid back (TASK-25308)', () => {
     const PAID_CARD = REWARDS_PAYBACKS.paybacks[1].paymentId
     const PENDING_QR = REWARDS_PAYBACKS.paybacks[0].paymentId
 
-    it('lists a PAID card payback as paid back and a PENDING QR payback as on its way, each with its amount', async () => {
+    it('lists a PAID card payback as Completed and a PENDING QR payback as Pending, each with its amount', async () => {
         renderRoute(REWARDS_PAYBACKS)
         fireEvent.click(await screen.findByTestId('rewards-history'))
         expect(screen.getByTestId(`rewards-history-sheet-row-${PAID_CARD}`)).toHaveTextContent(
-            /^Card paymentPaid back\$20$/
+            /^Card paymentCompleted\$20$/
         )
         expect(screen.getByTestId(`rewards-history-sheet-row-${PENDING_QR}`)).toHaveTextContent(
-            /^QR paymentOn its way\$20$/
+            /^QR paymentPending\$20$/
         )
     })
 
-    it('puts the payback still on its way among the waiting rows at the top of the history', async () => {
+    it('puts the payback still pending among the waiting rows at the top of the history', async () => {
         renderRoute(REWARDS_PAYBACKS)
         const preview = await screen.findByTestId('rewards-history-preview')
-        expect(within(preview).getAllByTestId(/^rewards-history-row-/)[1]).toHaveTextContent('QR paymentOn its way')
+        expect(within(preview).getAllByTestId(/^rewards-history-row-/)[1]).toHaveTextContent('QR paymentPending')
     })
 
     it("opens the payment's receipt from its row", async () => {

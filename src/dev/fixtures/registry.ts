@@ -4238,7 +4238,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-paybacks': {
         route: '/rewards',
-        about: 'Referral v3 Rewards after Rewards paid back two payments: a QR payment on its way and a card payment paid back, beside the rewards.',
+        about: 'Referral v3 Rewards after Rewards paid back two payments: a QR payment Pending and a card payment Completed, beside the rewards.',
         responses: { 'GET /rewards': REWARDS_PAYBACKS },
         completeResponses: ['GET /rewards'],
         views: [
@@ -4914,9 +4914,9 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: { [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('public') },
         completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],
     },
-    'qr-receipt-rewards-on-its-way': {
+    'qr-receipt-rewards-pending': {
         route: `/history?tx=${AVENIA_QR_PAYMENT_ID}`,
-        about: "The owner's receipt of a QR payment that Rewards pay back: the $2.50 is on its way (TASK-25308).",
+        about: "The owner's receipt of a QR payment that Rewards pay back: the $2.50 is still Pending (TASK-25308).",
         responses: {
             'GET /users/history': {
                 entries: [

@@ -5677,8 +5677,6 @@
         "notApprovedTitle": "{amount} não aprovado",
         "notApprovedBody": "Esta recompensa não passou na análise do Peanut, então não está no saldo. O suporte pode explicar o motivo.",
         "paidBackFromRewards": "Devolvido das Recompensas",
-        "paybackOnItsWay": "A caminho",
-        "paybackPaid": "Devolvido",
         "paybackCard": "Pagamento com cartão",
         "paybackQr": "Pagamento QR",
         "iosCopy": {

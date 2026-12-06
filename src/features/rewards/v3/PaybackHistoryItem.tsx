@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
+import Badge from '@/components/Global/Badges/Badge'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { resolveInAppNavigation } from '@/utils/native-routes'
 import { paybackReceiptPath, type PaybackHistoryRow } from './rewardsView'
@@ -12,7 +13,7 @@ interface PaybackHistoryItemProps {
     'data-testid'?: string
 }
 
-/** a payment Rewards paid back: the payment on the first line, paid back or on its way below, a tap opens its receipt */
+/** a payment Rewards paid back: the payment on the first line, its money-movement badge below, a tap opens its receipt */
 export function PaybackHistoryItem({ row, 'data-testid': testId }: PaybackHistoryItemProps) {
     const t = useAppTranslations('referralRewards')
     const router = useRouter()
@@ -28,7 +29,8 @@ export function PaybackHistoryItem({ row, 'data-testid': testId }: PaybackHistor
         <ListItem
             data-testid={testId}
             title={t(row.paymentKind === 'QR_PAY' ? 'paybackQr' : 'paybackCard')}
-            body={t(row.state === 'PAID' ? 'paybackPaid' : 'paybackOnItsWay')}
+            // a payback is a money movement: the Badge default words (design.md status words), not the reward words
+            body={<Badge status={row.state === 'PAID' ? 'completed' : 'pending'} />}
             trailing={<span className="text-body-m-semibold">{money(row.amountUsd)}</span>}
             onClick={openReceipt}
         />

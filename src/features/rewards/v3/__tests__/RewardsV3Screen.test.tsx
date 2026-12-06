@@ -110,12 +110,12 @@ describe('the balance card', () => {
 })
 
 describe('the history', () => {
-    it('shows the three latest rows, waiting ones first: a payback on its way, then rewards with one badge each', async () => {
+    it('shows the three latest rows, waiting ones first: a pending payback, then rewards with one badge each', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         const rows = within(screen.getByTestId('rewards-history-preview')).getAllByRole('button')
         expect(rows).toHaveLength(3)
         expect(rows.map((row) => row.textContent)).toEqual([
-            'QR paymentOn its way$2.50',
+            'QR paymentPending$2.50',
             'Invite: miaUnder review$20',
             'Invite: miaOn the way$10',
         ])

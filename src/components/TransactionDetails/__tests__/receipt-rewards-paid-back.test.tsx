@@ -3,7 +3,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
 /**
  * Model A (TASK-25308): Rewards never lower a card or QR charge; after the payment Peanut pays part of it
  * back in USDC, and the owner's receipt says how much and whether it has landed. The api sends
- * `extraData.rewardsPaidBack` to the owner only, so an older api and the shared receipt show no row.
+ * `extraData.rewardsPaidBack` to the owner only, so the shared receipt shows no row.
  * Entries are shaped as `GET /history/:entryId` sends them to the owner; made-up data only.
  */
 import React from 'react'
@@ -95,28 +95,28 @@ beforeEach(() => {
 })
 
 describe('receipt "Paid back from Rewards" row', () => {
-    it('shows what Rewards paid back on a card payment, with no "On its way" once it is PAID', () => {
+    it('shows what Rewards paid back on a card payment, with no badge once it is PAID (completed is the base state)', () => {
         renderReceipt(cardPayment({ amountUsd: 20, state: 'PAID' }))
 
         expect(paidBackValue('Paid back from Rewards')).toContain('$20')
-        expect(screen.queryByText('On its way')).not.toBeInTheDocument()
+        expect(screen.queryByText('Pending')).not.toBeInTheDocument()
     })
 
-    it('says the payback on a QR payment is on its way while it is PENDING', () => {
+    it('marks the payback on a QR payment Pending while it is PENDING', () => {
         renderReceipt(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
 
         expect(paidBackValue('Paid back from Rewards')).toContain('$2.50')
-        expect(screen.getByText('On its way')).toBeInTheDocument()
+        expect(paidBackValue('Paid back from Rewards')).toContain('Pending')
     })
 
     it.each([
         ['card', cardPayment()],
         ['QR', qrPayment()],
-    ])('shows no row on a %s payment without the field: an older api or the shared receipt', (_kind, entry) => {
+    ])('shows no row on a %s payment without the field: not paid back, or the shared receipt', (_kind, entry) => {
         renderReceipt(entry)
 
         expect(screen.queryByText('Paid back from Rewards')).not.toBeInTheDocument()
-        expect(screen.queryByText('On its way')).not.toBeInTheDocument()
+        expect(screen.queryByText('Pending')).not.toBeInTheDocument()
     })
 
     it('on iOS states the dollar payout without calling it a reward (App Store 3.1.5)', () => {
