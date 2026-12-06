@@ -14,7 +14,8 @@ import { AttentionProvider, resetAttentionSessionForTests } from '@/features/att
 import { AttentionInterrupt } from '@/features/attention/AttentionInterrupt'
 import EarlyUserDrawer from '..'
 
-// the money switch is on here; its off, missing and failed cases live in kill-switches-store.test.ts
+// the money switch is on here; InvitesPage.test.tsx shows it off hiding a real surface, and
+// kill-switches-store.test.ts covers off, missing and failed answers
 jest.mock('@/features/kill-switches/useKillSwitches', () => ({
     ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
     useReferralOfferLive: () => true,
