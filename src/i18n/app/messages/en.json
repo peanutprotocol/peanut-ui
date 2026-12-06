@@ -5678,8 +5678,8 @@
         "notApprovedBody": "This reward did not pass Peanut's review, so it is not in the balance. Support can say why.",
         "paidBackFromRewards": "Paid back from Rewards",
         "payingBackFromRewards": "Paying back from Rewards",
-        "paybackCard": "Card payment",
-        "paybackQr": "QR payment",
+        "paybackPaid": "Paid back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
+        "paybackPending": "Paying back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
         "iosCopy": {
             "title": "Network",
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",

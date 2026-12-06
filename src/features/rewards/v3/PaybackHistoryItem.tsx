@@ -13,7 +13,7 @@ interface PaybackHistoryItemProps {
     'data-testid'?: string
 }
 
-/** a payment Rewards paid back: the payment on the first line, its money-movement badge below, a tap opens its receipt */
+/** a payment Rewards paid back: what Rewards did to which payment on the first line, its money-movement badge below, a tap opens its receipt */
 export function PaybackHistoryItem({ row, 'data-testid': testId }: PaybackHistoryItemProps) {
     const t = useAppTranslations('referralRewards')
     const router = useRouter()
@@ -28,7 +28,8 @@ export function PaybackHistoryItem({ row, 'data-testid': testId }: PaybackHistor
     return (
         <ListItem
             data-testid={testId}
-            title={t(row.paymentKind === 'QR_PAY' ? 'paybackQr' : 'paybackCard')}
+            // the title says what the amount is: Rewards paying back a payment, not the payment and not a reward earned
+            title={t(row.state === 'PAID' ? 'paybackPaid' : 'paybackPending', { kind: row.paymentKind })}
             // a payback is a money movement: the Badge default words (design.md status words), not the reward words
             body={<Badge status={row.state === 'PAID' ? 'completed' : 'pending'} />}
             trailing={<span className="text-body-m-semibold">{money(row.amountUsd)}</span>}

@@ -115,7 +115,7 @@ describe('the history', () => {
         const rows = within(screen.getByTestId('rewards-history-preview')).getAllByRole('button')
         expect(rows).toHaveLength(3)
         expect(rows.map((row) => row.textContent)).toEqual([
-            'QR paymentPending$2.50',
+            'Paying back on a QR paymentPending$2.50',
             'Invite: miaUnder review$20',
             'Invite: miaOn the way$10',
         ])

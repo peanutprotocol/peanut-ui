@@ -5678,8 +5678,8 @@
         "notApprovedBody": "Esta recompensa não passou na análise do Peanut, então não está no saldo. O suporte pode explicar o motivo.",
         "paidBackFromRewards": "Devolvido das Recompensas",
         "payingBackFromRewards": "A devolver das Recompensas",
-        "paybackCard": "Pagamento com cartão",
-        "paybackQr": "Pagamento QR",
+        "paybackPaid": "Devolvido em um {kind, select, QR_PAY {pagamento QR} other {pagamento com cartão}}",
+        "paybackPending": "A devolver em um {kind, select, QR_PAY {pagamento QR} other {pagamento com cartão}}",
         "iosCopy": {
             "title": "Rede",
             "underReviewBody": "O Peanut está verificando isso. Nada a fazer por enquanto.",
