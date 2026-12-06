@@ -115,6 +115,13 @@ export type PixDepositView = NonNullable<
     >['pixDeposit']
 >
 
+/** What Rewards paid back on a card or QR payment, to its owner only (TASK-25308). */
+export type RewardsPaidBackView = NonNullable<
+    NonNullable<
+        paths['/history/{entryId}']['get']['responses'][200]['content']['application/json']['extraData']
+    >['rewardsPaidBack']
+>
+
 /** A Pix withdrawal's or QR payment's recovery as the history sends it; null when it has none. */
 export type PixRecoveryView = NonNullable<
     paths['/history/{entryId}']['get']['responses'][200]['content']['application/json']['extraData']
@@ -222,6 +229,8 @@ export interface HistoryEntryExtraData {
     providerFeeBrl?: string | null
     /** A Bridge EUR deposit: Peanut's EUR deposit fee as Bridge withheld it, in euros; absent when none. */
     depositFeeEur?: string | null
+    /** A card or QR payment that Rewards pay back; absent on an older API and on the shared receipt. */
+    rewardsPaidBack?: RewardsPaidBackView
     /** Server-authenticated delivery proof from Rhino's BRIDGE_EXECUTED
      *  webhook. Both fields appear together and only after destination finality. */
     destinationTxHash?: string
