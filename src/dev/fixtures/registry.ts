@@ -4238,7 +4238,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-paybacks': {
         route: '/rewards',
-        about: 'Referral v3 Rewards after Rewards paid back two payments: a QR payment Pending and a card payment Completed, beside the rewards.',
+        about: 'Referral v3 Rewards after Rewards paid back the payments of the two receipt fixtures: the QR payment $2.50 Pending, the card payment $20 Completed.',
         responses: { 'GET /rewards': REWARDS_PAYBACKS },
         completeResponses: ['GET /rewards'],
         views: [

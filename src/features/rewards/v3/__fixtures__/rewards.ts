@@ -360,16 +360,17 @@ export const REWARDS_LEGACY: RewardsResponse = {
 }
 
 /**
- * the default screen after both spent rewards paid back a payment: ben's $20 a qr payment still on its way,
- * mia's $20 a card payment paid back (TASK-25308)
+ * the default screen after Rewards paid back two payments (TASK-25308). each is the payment a receipt fixture
+ * shows, so the screens agree: the qr payment of qr-receipt-rewards-pending ($2.50, Pending) and the card
+ * payment of card-receipt-rewards-paid-back ($20, Completed)
  */
 export const REWARDS_PAYBACKS: RewardsResponse = {
     ...REWARDS_SCREEN_DEFAULT,
     paybacks: [
         {
-            paymentId: '00000000-0000-4000-8000-000000000311',
+            paymentId: 'fixture-qr-avenia',
             paymentKind: 'QR_PAY',
-            amountUsd: 20,
+            amountUsd: 2.5,
             state: 'PENDING',
             at: '2026-12-03T09:30:00.000Z',
         },

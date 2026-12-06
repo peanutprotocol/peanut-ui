@@ -247,10 +247,10 @@ describe('rewardHistoryRows with paybacks (TASK-25308)', () => {
         const [pending] = rewardHistoryRows([], [], REWARDS_PAYBACKS.paybacks)
         expect(pending).toEqual({
             kind: 'payback',
-            id: '00000000-0000-4000-8000-000000000311',
+            id: 'fixture-qr-avenia',
             paymentKind: 'QR_PAY',
             state: 'PENDING',
-            amountUsd: 20,
+            amountUsd: 2.5,
         })
     })
 })

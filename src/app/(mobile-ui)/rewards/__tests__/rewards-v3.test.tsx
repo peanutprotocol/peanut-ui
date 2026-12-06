@@ -394,7 +394,7 @@ describe('payments paid back (TASK-25308)', () => {
             /^Paid back on a card paymentCompleted\$20$/
         )
         expect(screen.getByTestId(`rewards-history-sheet-row-${PENDING_QR}`)).toHaveTextContent(
-            /^Paying back on a QR paymentPending\$20$/
+            /^Paying back on a QR paymentPending\$2\.50$/
         )
     })
 
