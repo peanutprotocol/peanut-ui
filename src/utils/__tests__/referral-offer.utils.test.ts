@@ -58,15 +58,15 @@ describe('sharerSeesReferralOffer', () => {
 
 describe('referralOfferValues', () => {
     it('takes the amounts from the config', () => {
-        expect(referralOfferValues('en')).toEqual({ reward: 10, spend: 100, inviterReward: 20, endDate: '7 Jan' })
+        expect(referralOfferValues('en')).toEqual({ reward: 10, spend: 100, inviterReward: 20, endDate: 'Jan 7' })
     })
 
     // the full sentences each locale renders, so a doubled period from a date format shows up here
     const RENDERED: Record<AppLocale, { offerLine: string; shareTextOffer: string }> = {
         en: {
-            offerLine: 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.',
+            offerLine: 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.',
             shareTextOffer:
-                'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.',
+                'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.',
         },
         'es-419': {
             offerLine:
@@ -101,6 +101,15 @@ describe('referralOfferValues', () => {
         for (const sentence of [offerLine, shareTextOffer, tGlobal('inviteFriendsModal.descriptionOffer', values)]) {
             expect(sentence).not.toMatch(/\.\./)
         }
+    })
+
+    // S-3: a friend reads one offer sentence from the invite page through sign-up
+    it.each(APP_LOCALES)('the sign-up invite step says the offer in the invite page words, in %s', async (locale) => {
+        const messages = await loadMessages(locale)
+        const values = referralOfferValues(locale)
+        const tInvites = createTranslator({ locale, messages, namespace: 'invites' })
+        const tSetup = createTranslator({ locale, messages, namespace: 'setupRedesign' })
+        expect(tSetup('invite.offer', values)).toBe(tInvites('offerLine', values))
     })
 
     // the sharer's country picks the offer, so a friend in an excluded country can receive it (ui#4489)

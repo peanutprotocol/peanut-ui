@@ -109,7 +109,7 @@ describe('share sheet on ios native', () => {
 
         expect(screen.getByTestId('invite-description')).toHaveTextContent(MONEY)
         expect(mockShareProps.text).toBe(
-            'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.'
+            'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
         )
     })
 })

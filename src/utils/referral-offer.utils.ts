@@ -34,10 +34,10 @@ export function withoutTrailingPeriod(formattedDate: string): string {
     return formattedDate.replace(/\.$/, '')
 }
 
-// the offer copy writes the end date day first
+// the end date takes the locale's own order ("Jan 7" in en), as the rewards screen prints its dates (S-4)
 export function referralOfferValues(locale: string) {
     const endDate = withoutTrailingPeriod(
-        new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, {
+        new Intl.DateTimeFormat(locale, {
             day: 'numeric',
             month: 'short',
             timeZone: 'UTC',
