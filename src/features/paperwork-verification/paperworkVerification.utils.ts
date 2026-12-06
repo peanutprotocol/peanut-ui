@@ -338,7 +338,9 @@ export function formatTaxId(format: PaperworkVerificationTaxFormat | undefined, 
 export const looksLikeItin = (format: PaperworkVerificationTaxFormat | undefined, value: string) =>
     format === 'ssn' && /^9\d{8}$/.test(value.replace(/\D/g, ''))
 
-export type VerifyPhase = 'id' | 'review' | 'verified' | 'address-proof'
+/** `bridge-terms`: Bridge's terms before the ID document, when bank is in the plan (TASK-25694). */
+export type VerifyPhase = 'bridge-terms' | 'id' | 'review' | 'verified' | 'address-proof'
+export const BRIDGE_TERMS_STEP = 'bridge-terms' satisfies VerifyPhase
 export type VerifyStep = PaperworkVerificationStepId | VerifyPhase
 
 // REVERIFYING is an approved user's selfie re-check; the API counts it as approved.
