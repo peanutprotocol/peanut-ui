@@ -214,13 +214,19 @@ export const circleHiddenFriends = (friends: InvitedFriend[]): number =>
 
 /**
  * "Circle of friends" (decisions.md, invite graph): the user at the centre, each friend, and one unnamed dot per person
- * that friend invited, within the bounds above. no status or spend marks yet: every node is the same. no names
- * on the canvas, so every node has an empty username; the friend sheet names them.
+ * that friend invited, within the bounds above. friends carry their handle as the label; the centre and the
+ * dots carry none. no status or spend marks yet.
  * the api sends only a count for friends of friends, so their dots get ids from the friend's invite id
  */
 export function circleGraph(friends: InvitedFriend[]): GraphData | null {
     if (friends.length === 0) return null
-    const node = (id: string): GraphNode => ({ id, username: '', hasAppAccess: true, kycRegions: null })
+    const node = (id: string, extra: Partial<GraphNode>): GraphNode => ({
+        id,
+        username: '',
+        hasAppAccess: true,
+        kycRegions: null,
+        ...extra,
+    })
     const edge = (source: string, target: string): GraphEdge => ({
         id: `${source}>${target}`,
         source,
@@ -228,17 +234,19 @@ export function circleGraph(friends: InvitedFriend[]): GraphData | null {
         type: 'DIRECT',
         createdAt: '',
     })
-    const nodes = [node(CIRCLE_CENTRE_ID)]
+    // the centre is pinned at the origin, bigger and outlined; friends are the renderer's usual 12 with their
+    // handle; invitee dots are small and unnamed
+    const nodes = [node(CIRCLE_CENTRE_ID, { radius: 16, outlined: true, fx: 0, fy: 0 })]
     const edges: GraphEdge[] = []
     const drawn = friends.slice(0, CIRCLE_MAX_FRIENDS)
     for (const friend of drawn) {
-        nodes.push(node(friend.id))
+        nodes.push(node(friend.id, { username: friend.handle }))
         edges.push(edge(CIRCLE_CENTRE_ID, friend.id))
     }
     for (const friend of drawn) {
         const dots = Math.min(friend.invitedCount, CIRCLE_DOTS_PER_FRIEND, CIRCLE_MAX_NODES - nodes.length)
         for (let i = 0; i < dots; i++) {
-            nodes.push(node(`${friend.id}:${i}`))
+            nodes.push(node(`${friend.id}:${i}`, { radius: 5 }))
             edges.push(edge(friend.id, `${friend.id}:${i}`))
         }
     }

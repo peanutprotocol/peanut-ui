@@ -24,8 +24,15 @@ export interface GraphNode {
     size?: SizeLabel
     /** KYC regions: AR (Manteca Argentina), BR (Manteca Brazil), World (Bridge) - null if not KYC'd */
     kycRegions: string[] | null
+    /** user mode: radius instead of the fixed 12, so a caller can tell node kinds apart */
+    radius?: number
+    /** draws the same black outline as a node without app access */
+    outlined?: boolean
     x?: number
     y?: number
+    /** d3 pin: the node stays at this position */
+    fx?: number
+    fy?: number
 }
 
 export interface GraphEdge {
