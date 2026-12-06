@@ -382,7 +382,8 @@ export function useInvitesGraphRendering({
             const source = link.source
             const target = link.target
 
-            if (!source.x || !target.x) return
+            // a node at x = 0 (the circle's pinned centre) is placed, so only a missing position skips the edge
+            if (source.x == null || target.x == null) return
 
             // Check visibility for external nodes only (filtered at data level for edges)
             if (link.isExternal && !extConfig.enabled) return

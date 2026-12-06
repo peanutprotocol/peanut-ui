@@ -42,3 +42,25 @@ describe('user-mode node drawing', () => {
         expect(draw({ id: 'b', radius: 5 })).toEqual({ radius: 5, outlined: false })
     })
 })
+
+describe('invite edge drawing', () => {
+    it('draws an edge whose end sits at x = 0, like the pinned circle centre', () => {
+        const { result } = renderHook(() =>
+            useInvitesGraphRendering({ ...settings, displaySettingsRef: { current: settings } })
+        )
+        const lines: number[][] = []
+        let from: number[] = []
+        const ctx = {
+            beginPath: () => {},
+            closePath: () => {},
+            fill: () => {},
+            moveTo: (x: number, y: number) => (from = [x, y]),
+            lineTo: (x: number, y: number) => lines.push([...from, x, y]),
+            stroke: () => {},
+        } as unknown as CanvasRenderingContext2D
+        const centre = { id: 'you', x: 0, y: 0, hasAppAccess: true }
+        const friend = { id: 'inv-a', x: 40, y: 0, hasAppAccess: true }
+        result.current.linkCanvasObject({ source: friend, target: centre, type: 'DIRECT' }, ctx, 1)
+        expect(lines).toContainEqual([40, 0, 0, 0])
+    })
+})

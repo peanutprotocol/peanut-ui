@@ -351,6 +351,10 @@ describe('circleGraph', () => {
         expect(friends.filter((f) => ids.has(f.id))).toEqual(friends.slice(0, CIRCLE_MAX_FRIENDS))
         // every edge joins two drawn nodes, so InvitesGraph's own cut drops nothing
         expect(graph.edges.every((e) => ids.has(e.source) && ids.has(e.target))).toBe(true)
+        // one edge from the centre to every drawn friend
+        expect(graph.edges.filter((e) => e.source === CIRCLE_CENTRE_ID).map((e) => e.target)).toEqual(
+            friends.slice(0, CIRCLE_MAX_FRIENDS).map((f) => f.id)
+        )
         expect(circleHiddenFriends(friends)).toBe(850)
         expect(circleHiddenFriends(friends.slice(0, 150))).toBe(0)
     })
