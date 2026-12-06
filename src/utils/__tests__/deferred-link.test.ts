@@ -1151,7 +1151,23 @@ describe('restoreDeferredContext', () => {
         expect(readInviteCode()).toBe('')
         expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
             channel: 'clipboard',
-            outcome: 'clipboard_not_ours',
+            outcome: 'clipboard_rejected',
+        })
+    })
+
+    it('android: reports a hand-off older than a day as clipboard_rejected, apart from clipboard text that is not ours', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        const issuedAt = Date.now() - CLIPBOARD_HANDOFF_TTL_MS - 1000
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=late', issuedAt) })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(readInviteCode()).toBe('')
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'clipboard_rejected',
         })
     })
 
@@ -1169,6 +1185,10 @@ describe('restoreDeferredContext', () => {
 
         await restoreDeferredContext()
         expect(readInviteCode()).toBe('')
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'clipboard_rejected',
+        })
 
         localStorage.clear()
         clipboardRead.mockResolvedValue({

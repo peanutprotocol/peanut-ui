@@ -682,6 +682,10 @@ export const DEFERRED_LINK_OUTCOMES = {
     // Android read the clipboard (the OS showed its paste notice) and found no
     // fresh hand-off: the cost of the clipboard fallback on organic installs.
     CLIPBOARD_NOT_OURS: 'clipboard_not_ours',
+    // Android read a Peanut hand-off and refused it: older than a day, without
+    // an issue time, or from the future. Counted apart so a hand-off that came
+    // too late does not read as an organic install.
+    CLIPBOARD_REJECTED: 'clipboard_rejected',
 } as const
 
 export type DeferredLinkOutcome = (typeof DEFERRED_LINK_OUTCOMES)[keyof typeof DEFERRED_LINK_OUTCOMES]
