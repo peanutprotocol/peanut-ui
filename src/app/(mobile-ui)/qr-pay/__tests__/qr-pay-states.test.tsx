@@ -3540,3 +3540,38 @@ describe("the next Pay tap clears the last attempt's retryable error (TASK-25316
         expect(mockSignSpend).toHaveBeenCalledTimes(1)
     })
 })
+
+// Release 172: an open-amount code gets its lock on the Pay tap, so the question about a payment to
+// this payee still confirming can only come from that lock (Chip on ui#4499).
+describe('a payment to the same payee still confirming, on an open-amount code', () => {
+    test('Pay stops before signing and asks; Pay again signs the lock it asked about', async () => {
+        const unsettledPayeePayment = {
+            intentId: 'qr-open',
+            amount: '1000',
+            currency: 'ARS',
+            createdAt: '2026-12-06T07:23:46.000Z',
+        }
+        mockMantecaApi.initiateQrPayment
+            .mockResolvedValueOnce({ ...reconnectLock, code: '' })
+            .mockResolvedValue({ ...reconnectLock, code: 'LOCK-TYPED', unsettledPayeePayment })
+
+        renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
+        await waitFor(() => expect(screen.getByText(reconnectLock.paymentRecipientName)).toBeInTheDocument())
+        await act(async () => {
+            fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '5' } })
+        })
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Pay' }))
+        })
+
+        await waitFor(() => expect(screen.getByText(en.qrPay.repeatPayee.title)).toBeInTheDocument())
+        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(2)
+        expect(mockSignSpend).not.toHaveBeenCalled()
+
+        await act(async () => {
+            fireEvent.click(screen.getByTestId('action-modal-cta-0'))
+        })
+        await waitFor(() => expect(mockSignSpend).toHaveBeenCalledTimes(1))
+        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(2)
+    })
+})

@@ -1878,7 +1878,7 @@
             "processing": {
                 "title": "Payment pending",
                 "description": "This is taking longer than expected. We are waiting for our payment partner to confirm it.",
-                "notifiesOnSettle": "Our payment partner is still confirming it. Do not pay again: if it does not go through, the money comes back to your balance. We will notify you either way."
+                "notifiesOnSettle": "Our provider is still confirming it. Do not pay again: if it does not go through, the money comes back to your balance. We will notify you either way."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",

@@ -1095,7 +1095,7 @@
                 "description": "Antes de volver a intentarlo, revisá el pago y cualquier reembolso en Actividad."
             },
             "processing": {
-                "notifiesOnSettle": "Nuestro socio de pagos todavía lo está confirmando. No vuelvas a pagar: si no se completa, la plata vuelve a tu saldo. Te vamos a avisar en cualquier caso."
+                "notifiesOnSettle": "Nuestro proveedor todavía lo está confirmando. No vuelvas a pagar: si no se completa, la plata vuelve a tu saldo. Te vamos a avisar en cualquier caso."
             }
         },
         "repeatPayee": {

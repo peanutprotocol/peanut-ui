@@ -29,6 +29,7 @@ import { calculateSavingsInCents, hasCardMarkupComparison } from '@/utils/qr-pay
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { formatBankAmount } from '@/utils/currency'
 import { useQrPayFlow } from '../QrPayFlowContext'
+import { ASKS_REPEAT } from '../qr-pay-flow.types'
 import { pixKeyOwnerDetails } from '@/utils/pix.utils'
 import { AmountCard } from '@/features/payments/shared/components/AmountCard'
 import { PaymentDetailsCard } from '@/features/payments/shared/components/PaymentDetailsCard'
@@ -77,16 +78,19 @@ export function QrPayFormView() {
         isQuoteRecovering,
         amountInputRevision,
         payQR,
+        payAgain,
         paymentLock,
         handleCurrencyAmountChange,
         balance,
     } = useQrPayFlow()
     const tCommon = useTranslations('common')
-    // A payment to this payee the provider is still confirming: paying again asks first, since both
-    // may go through. It asks, never blocks: the payer may be paying a second bill.
+    // A payment to this payee the provider is still confirming: Pay stops before signing and the
+    // payer decides, since both may go through. It asks, never blocks: it may be a second bill.
     const unsettledPayeePayment = paymentLock?.unsettledPayeePayment
     const [isRepeatPromptOpen, setIsRepeatPromptOpen] = useState(false)
-    const pay = () => (unsettledPayeePayment ? setIsRepeatPromptOpen(true) : payQR())
+    const pay = async () => {
+        if ((await payQR()) === ASKS_REPEAT) setIsRepeatPromptOpen(true)
+    }
     const { openSupportWithMessage: openSupportForLimits } = useModalsContext()
 
     // Live card-vs-local-rail markup — same cache entry the success screen's
@@ -301,7 +305,7 @@ export function QrPayFormView() {
                                     'data-testid': 'qr-pay-repeat-confirm',
                                     onClick: () => {
                                         setIsRepeatPromptOpen(false)
-                                        void payQR()
+                                        void payAgain()
                                     },
                                 },
                             ]}
