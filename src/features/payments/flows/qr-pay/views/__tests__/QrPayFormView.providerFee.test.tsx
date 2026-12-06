@@ -228,7 +228,7 @@ describe('QrPayFormView', () => {
             fireEvent.click(screen.getByTestId('qr-pay-confirm'))
             expect(mockPayQR).not.toHaveBeenCalled()
             expect(screen.getByText(en.qrPay.repeatPayee.title)).toBeInTheDocument()
-            expect(screen.getByText(/Your payment of R\$21 to this merchant/)).toBeInTheDocument()
+            expect(screen.getByText(/Your R\$21 payment to this merchant/)).toBeInTheDocument()
 
             fireEvent.click(screen.getByTestId('qr-pay-repeat-confirm'))
             expect(mockPayQR).toHaveBeenCalledTimes(1)

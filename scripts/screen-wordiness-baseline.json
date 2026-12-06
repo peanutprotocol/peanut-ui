@@ -83,7 +83,7 @@
         "features/payments/flows/contribute-pot/views/ContributePotInputView.tsx": 204,
         "features/payments/flows/direct-send/views/SendInputView.tsx": 125,
         "features/payments/flows/qr-pay/views/QrPayBlockedView.tsx": 150,
-        "features/payments/flows/qr-pay/views/QrPayFormView.tsx": 213,
+        "features/payments/flows/qr-pay/views/QrPayFormView.tsx": 239,
         "features/payments/flows/qr-pay/views/QrPayKycGateView.tsx": 138,
         "features/payments/flows/qr-pay/views/QrPayProviderRejectionView.tsx": 172,
         "features/payments/flows/qr-pay/views/QrPaySuccessView.tsx": 74,

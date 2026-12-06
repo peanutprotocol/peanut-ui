@@ -1886,7 +1886,7 @@
         "pixKeySavedAs": "Salva como {name}",
         "repeatPayee": {
             "title": "Pagar este comerciante de novo?",
-            "description": "Seu pagamento de {amount} para este comerciante ainda está sendo confirmado. Se você pagar de novo e os dois forem concluídos, o comerciante recebe duas vezes.",
+            "description": "Seu pagamento de {amount} para este comerciante ainda está sendo confirmado. Se os dois forem concluídos, o comerciante recebe duas vezes.",
             "payAgain": "Pagar de novo"
         }
     },

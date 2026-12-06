@@ -1100,7 +1100,7 @@
         },
         "repeatPayee": {
             "title": "¿Pagarle de nuevo a este comercio?",
-            "description": "Tu pago de {amount} a este comercio todavía se está confirmando. Si volvés a pagar y se completan los dos, el comercio cobra dos veces.",
+            "description": "Tu pago de {amount} a este comercio todavía se está confirmando. Si se completan los dos, el comercio cobra dos veces.",
             "payAgain": "Pagar de nuevo"
         }
     },

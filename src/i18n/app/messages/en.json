@@ -1886,7 +1886,7 @@
         "pixKeySavedAs": "Saved as {name}",
         "repeatPayee": {
             "title": "Pay this merchant again?",
-            "description": "Your payment of {amount} to this merchant is still being confirmed. If you pay again and both go through, the merchant is paid twice.",
+            "description": "Your {amount} payment to this merchant is still being confirmed. If both go through, the merchant is paid twice.",
             "payAgain": "Pay again"
         }
     },
