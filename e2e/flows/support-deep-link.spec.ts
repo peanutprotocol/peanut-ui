@@ -19,9 +19,10 @@ import { blockExternal } from '../shots/fixture-page'
 type NextWindow = Window & { next: { router: { push: (href: string) => void } } }
 
 const SUPPORT_LINK = '/home?support=open&msg=support.message.received'
-const OPEN_DRAWER = '[data-vaul-drawer][data-state="open"]'
+// SupportDrawer is its own overlay on web, not a vaul drawer
+const OPEN_DRAWER = '[role="dialog"][aria-modal="true"]'
 
-// The home fixture's balance trips the non-dismissible high-balance sheet, which would count as an open drawer.
+// The home fixture's balance trips the non-dismissible high-balance sheet, which would cover Home.
 async function suppressBalanceWarning(page: Page) {
     await page.addInitScript(() => {
         const getItem = Storage.prototype.getItem
@@ -39,7 +40,10 @@ async function suppressBalanceWarning(page: Page) {
 const routerPush = (page: Page, href: string) =>
     page.evaluate((target) => (window as unknown as NextWindow).next.router.push(target), href)
 
-const supportParam = (page: Page) => new URL(page.url()).searchParams.get('support')
+const linkParams = (page: Page) => {
+    const params = new URL(page.url()).searchParams
+    return { support: params.get('support'), msg: params.get('msg') }
+}
 
 async function openHome(page: Page) {
     await suppressBalanceWarning(page)
@@ -48,8 +52,8 @@ async function openHome(page: Page) {
 
 async function expectOpenedOnceThenClearedOnBack(page: Page) {
     await expect(page.locator(OPEN_DRAWER)).toHaveCount(1, { timeout: 30_000 })
-    // the param leaves the entry, so nothing can reopen the drawer from it
-    await expect.poll(() => supportParam(page), { timeout: 10_000 }).toBeNull()
+    // the link leaves the entry, so nothing can reopen the drawer from it
+    await expect.poll(() => linkParams(page), { timeout: 10_000 }).toEqual({ support: null, msg: null })
 
     await page.keyboard.press('Escape')
     await expect(page.locator(OPEN_DRAWER)).toHaveCount(0)
@@ -61,7 +65,7 @@ async function expectOpenedOnceThenClearedOnBack(page: Page) {
     await expect(page.getByTestId('home-submenu-send')).toBeVisible({ timeout: 60_000 })
     // give a reopen the time it would need to land
     await page.waitForTimeout(2_000)
-    expect(supportParam(page)).toBeNull()
+    expect(linkParams(page)).toEqual({ support: null, msg: null })
     await expect(page.locator(OPEN_DRAWER)).toHaveCount(0)
 }
 
