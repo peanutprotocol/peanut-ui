@@ -11,6 +11,7 @@ import Image from 'next/image'
 import posthog from 'posthog-js'
 import ProfileHeader from './ProfileHeader'
 import { useState, useEffect, useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { invitesApi } from '@/services/invites'
 import { usePerson } from '@/lib/person/usePerson'
 import { useRouter } from 'next/navigation'
@@ -82,6 +83,16 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
         })
     }, [isFetchingUser, isLoggedIn, username])
 
+    // The store opens inside the click gesture, before a click-time check could answer, so the owner check runs
+    // ahead of the tap and the hand-off names the inviter only once it passed (same query as /invite).
+    const inviteCode = toInviteCode(username)
+    const { data: inviteValidation } = useQuery({
+        queryKey: ['validateInviteCode', inviteCode],
+        queryFn: () => invitesApi.validateInviteCode(inviteCode),
+        enabled: !isFetchingUser && !isLoggedIn,
+    })
+    const ownerVerified = !!inviteValidation?.onboardingResolved && inviteValidation.username === inviteCode
+
     // Every public profile is deliberately an invite door (Konrad, Aug 2026) —
     // bare `peanut.me/<username>` links credit their owner retroactively.
     const handleJoinClick = async () => {
@@ -90,15 +101,13 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
         if (isFetchingUser || isJoining) return
         setShowInviteModal(false)
         setIsJoining(true)
-        const code = toInviteCode(username)
+        const code = inviteCode
         // Started but NOT awaited: the handoff calls window.open, which iOS blocks
         // in a promise continuation, so it has to run inside the click gesture. It
         // opens `_blank`, so this tab lives on and the cookie write below lands
         // (true store-hop attribution: TASK-21044).
-        const validation = invitesApi.validateInviteCode(code)
-        // The stash below lands only in this browser, after the store opened. The installed app reads the
-        // inviter from the hand-off, and ValidatedUsernameWrapper already proved the owner exists.
-        const intercepted = interceptGuestCta({ invite: code })
+        const validation = inviteValidation ? Promise.resolve(inviteValidation) : invitesApi.validateInviteCode(code)
+        const intercepted = interceptGuestCta(ownerVerified ? { invite: code } : undefined)
         try {
             const { onboardingResolved, username: inviterUsername } = await validation.catch(() => ({
                 onboardingResolved: false,

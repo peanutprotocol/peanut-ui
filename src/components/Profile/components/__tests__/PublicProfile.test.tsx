@@ -1,6 +1,6 @@
 let mockRequestContact: any = { data: null, isLoading: false, isError: false }
 jest.mock('@/hooks/useRequestContact', () => ({ useRequestContact: () => mockRequestContact }))
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NextIntlClientProvider } from 'next-intl'
 import type { ComponentProps, ReactElement, ReactNode } from 'react'
@@ -180,8 +180,8 @@ describe('PublicProfile guest door', () => {
         // gesture-first: the handoff calls window.open, which iOS blocks once it
         // runs in a promise continuation — so it must fire before the validation
         // response lands, not after it
-        // the store hand-off carries the owner as inviter: the stash below lives only in this browser
-        expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'satoshi' })
+        // the owner check has not answered yet, so the hand-off names no inviter
+        expect(mockInterceptGuestCta).toHaveBeenCalledWith(undefined)
         expect(mockStashInvite).not.toHaveBeenCalled()
 
         settleValidation({
@@ -198,6 +198,37 @@ describe('PublicProfile guest door', () => {
             link_type: 'invite_code',
         })
         expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it('names the owner as inviter in the store hand-off once the owner check has passed', async () => {
+        mockInterceptGuestCta.mockReturnValue(true)
+        renderProfile(<PublicProfile username="Satoshi" />)
+        await waitFor(() => expect(mockValidateInviteCode).toHaveBeenCalledWith('satoshi'))
+        // let the check settle before the tap
+        await act(async () => {})
+
+        fireEvent.click(await screen.findByRole('button', { name: JOIN_CTA }))
+
+        expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'satoshi' })
+    })
+
+    it('sends no inviter in the hand-off when the code resolves to someone else', async () => {
+        mockInterceptGuestCta.mockReturnValue(true)
+        mockValidateInviteCode.mockResolvedValue({
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'squirrel',
+        })
+        renderProfile(<PublicProfile username="Satoshi" />)
+        await waitFor(() => expect(mockValidateInviteCode).toHaveBeenCalled())
+        await act(async () => {})
+
+        fireEvent.click(await screen.findByRole('button', { name: JOIN_CTA }))
+
+        expect(mockInterceptGuestCta).toHaveBeenCalledWith(undefined)
+        await waitFor(() => expect(posthog.capture).toHaveBeenCalled())
+        expect(mockStashInvite).not.toHaveBeenCalled()
     })
 
     it('shows no join cta to a logged-in visitor', async () => {
