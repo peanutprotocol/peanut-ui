@@ -740,8 +740,10 @@ async function doRestore(): Promise<RestoredContext | null> {
         // the next launch retries — counting it would both duplicate the
         // install and file a broken read as an organic one. `raw` present but
         // unparsed means the marker was absent: an organic Play referrer, or
-        // unrelated clipboard text that passed the url gate.
-        if (consumed && clipboardNotOurs) {
+        // unrelated clipboard text that passed the url gate. a clipboard read
+        // is counted even with the one-shot open: its own flag makes it once
+        // per install, and a null referrer is the case the read exists for.
+        if (clipboardNotOurs) {
             captureRestore('clipboard', DEFERRED_LINK_OUTCOMES.CLIPBOARD_NOT_OURS)
         } else if (consumed) {
             captureRestore(
