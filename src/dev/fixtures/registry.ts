@@ -6719,6 +6719,21 @@ export const FIXTURES: Record<string, Fixture> = {
         // the demo api has no profile for ana and answers 404; this one is whole
         completeResponses: ['GET /users/username/ana'],
     },
+    // the invite row needs the viewer's own completed outbound payment, a username, an activated
+    // account and a primary action (useReceiptReferralAction + ReceiptActions); the demo user is not activated
+    'history-receipt-invite-action': {
+        route: '/history?tx=fixture-public-receipt-send',
+        about: 'More actions on a completed P2P send by an activated user, with the Invite friends row.',
+        responses: {
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+            'GET /users/history': { entries: [PUBLIC_RECEIPT_SEND_ENTRY], hasMore: false },
+            'GET /history/fixture-public-receipt-send': PUBLIC_RECEIPT_SEND_ENTRY,
+        },
+        capture: {
+            actions: [{ clickSelector: '[data-testid="more-actions-trigger"]' }],
+            expectSelector: '[data-testid="more-action-invite"]',
+        },
+    },
     'history-qr-pay-public-link': {
         route: '/history?tx=fixture-public-receipt-qr-pay',
         about: 'A QR payment with a public receipt: Share receipt sends the link, Split this bill is under More actions.',
