@@ -36,6 +36,7 @@ import {
 } from './receipt-conversion.utils'
 import { usesCompletedTimestampLabel } from './transaction-predicates'
 import { CardPaymentRows } from './provider-rows/CardPaymentRows'
+import { RewardsPaidBackRow } from './RewardsPaidBackRow'
 import { MantecaDepositInfo } from './provider-rows/MantecaDepositInfo'
 import { BridgeDepositInstructions } from './provider-rows/BridgeDepositInstructions'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
@@ -269,6 +270,10 @@ export function ReceiptDetailsCard({
                 )}
 
                 {rowVisibilityConfig.cardPayment && <CardPaymentRows transaction={transaction} group="money" />}
+
+                {transaction.extraDataForDrawer?.rewardsPaidBack && (
+                    <RewardsPaidBackRow paidBack={transaction.extraDataForDrawer.rewardsPaidBack} />
+                )}
 
                 {rowVisibilityConfig.provider && vm.providerId && (
                     <ProviderRow

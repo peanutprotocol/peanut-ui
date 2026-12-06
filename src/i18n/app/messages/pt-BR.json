@@ -5676,10 +5676,16 @@
         "howReviewBody": "Algumas recompensas precisam de uma análise mais detalhada da equipe do Peanut. Não há prazo definido. Nada a fazer por enquanto.",
         "notApprovedTitle": "{amount} não aprovado",
         "notApprovedBody": "Esta recompensa não passou na análise do Peanut, então não está no saldo. O suporte pode explicar o motivo.",
+        "paidBackFromRewards": "Devolvido das Recompensas",
+        "paybackOnItsWay": "A caminho",
+        "paybackPaid": "Devolvido",
+        "paybackCard": "Pagamento com cartão",
+        "paybackQr": "Pagamento QR",
         "iosCopy": {
             "title": "Rede",
             "underReviewBody": "O Peanut está verificando isso. Nada a fazer por enquanto.",
-            "loadFailed": "Não foi possível carregar esta página."
+            "loadFailed": "Não foi possível carregar esta página.",
+            "paidBackFromRewards": "Devolvido pelo Peanut"
         }
     },
     "verification": {

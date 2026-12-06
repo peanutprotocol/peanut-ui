@@ -5676,10 +5676,16 @@
         "howReviewBody": "Some rewards need a closer look by the Peanut team. This has no set time. Nothing to do for now.",
         "notApprovedTitle": "{amount} not approved",
         "notApprovedBody": "This reward did not pass Peanut's review, so it is not in the balance. Support can say why.",
+        "paidBackFromRewards": "Paid back from Rewards",
+        "paybackOnItsWay": "On its way",
+        "paybackPaid": "Paid back",
+        "paybackCard": "Card payment",
+        "paybackQr": "QR payment",
         "iosCopy": {
             "title": "Network",
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",
-            "loadFailed": "This page did not load."
+            "loadFailed": "This page did not load.",
+            "paidBackFromRewards": "Paid back by Peanut"
         }
     },
     "verification": {
