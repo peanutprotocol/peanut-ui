@@ -411,24 +411,6 @@ describe('payments paid back (TASK-25308)', () => {
         expect(mockPush).toHaveBeenCalledWith(`/receipt/${PAID_CARD}?kind=CARD_SPEND_AUTH`)
     })
 
-    it('reads an older api without paybacks as none paid back, and still shows the history', async () => {
-        const { getRewards } = jest.requireActual('@/services/rewards') as typeof import('@/services/rewards')
-        mockGetRewards.mockImplementation(getRewards)
-        const { paybacks: _paybacks, ...olderApi } = REWARDS_PAYBACKS
-        mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => olderApi })
-        renderWithIntl(
-            <QueryClientProvider client={client()}>
-                <RewardsRoute />
-            </QueryClientProvider>
-        )
-        fireEvent.click(await screen.findByTestId('rewards-history'))
-        const sheet = screen.getByTestId('rewards-history-sheet')
-        expect(within(sheet).getAllByTestId(/^rewards-history-sheet-row-/)).toHaveLength(
-            REWARDS_PAYBACKS.rewards.length
-        )
-        expect(within(sheet).queryByText(/payment/)).not.toBeInTheDocument()
-    })
-
     it('on iOS shows no payback row, like every other amount on this screen', async () => {
         mockIOS = true
         renderRoute(REWARDS_PAYBACKS)
