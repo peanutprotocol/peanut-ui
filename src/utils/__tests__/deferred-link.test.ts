@@ -1070,14 +1070,26 @@ describe('restoreDeferredContext', () => {
         expect(clipboardRead).not.toHaveBeenCalled()
     })
 
-    it('android: a transient referrer failure reads no clipboard and keeps the one-shot', async () => {
+    it('android: a transient referrer failure restores the clipboard hand-off and consumes', async () => {
         mockIsAndroidNative.mockReturnValue(true)
         getReferrer.mockResolvedValue({ referrer: null })
         mockClipboardHasStrings.mockResolvedValue(true)
         mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=clara' })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('clara')
+        expect(localStorage.getItem('deferredLinkConsumed')).toBe('1')
+    })
+
+    it('android: a transient referrer failure with no clipboard hand-off keeps the one-shot', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://example.com/unrelated' })
 
         await expect(restoreDeferredContext()).resolves.toBeNull()
-        expect(clipboardRead).not.toHaveBeenCalled()
         expect(localStorage.getItem('deferredLinkConsumed')).toBeNull()
     })
 

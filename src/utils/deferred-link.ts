@@ -681,14 +681,16 @@ async function doRestore(): Promise<RestoredContext | null> {
         // utm string) consumes.
         if (raw !== null) markConsumed()
         // play drops the referrer when the store was reached another way (a
-        // search, an in-app browser); the web store tap also wrote the clipboard
-        if (raw !== null && !parseDeferredPayload(raw)) {
+        // search, an in-app browser), and a timed-out read may only resolve
+        // after this launch's sign-up; the web store tap also wrote the clipboard
+        if (!(raw && parseDeferredPayload(raw))) {
             const clipboard = await readClipboardHandoff()
             if (clipboard.raw && parseDeferredPayload(clipboard.raw)) {
                 // the clipboard names the inviter; a Play ad referrer keeps its campaign
-                referrerCampaign = parseReferrerCampaign(raw)
+                referrerCampaign = raw ? parseReferrerCampaign(raw) : null
                 raw = clipboard.raw
                 channel = 'clipboard'
+                markConsumed()
             }
         }
     } else if (isIOSNative()) {
