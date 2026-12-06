@@ -1119,8 +1119,16 @@ const INVITES_ONE = {
             username: 'testfriend1',
             // A friend who shows their name: the API sends it in fullName.
             fullName: 'Test Friend',
+            // every field the openapi schema requires: the page decodes the answer and reads a gap as a failed load
+            avatarKey: null,
+            invitedAt: '2026-10-02T10:00:00.000Z',
+            kycStatus: 'APPROVED',
             kycVerified: true,
+            directPoints: 50,
+            totalPoints: 50,
             contributedPoints: 50,
+            hasInvitedOthers: false,
+            inviteesCount: 0,
             lifetimeEarnedUsd: 0.5,
         },
     ],
@@ -1144,13 +1152,29 @@ const INVITES_WITH_UNNAMED = {
             inviteeId: 'fixture-invitee-unnamed',
             username: null,
             fullName: null,
+            avatarKey: null,
+            invitedAt: '2026-10-20T10:00:00.000Z',
+            kycStatus: null,
             kycVerified: false,
+            directPoints: 0,
+            totalPoints: 0,
             contributedPoints: 0,
+            hasInvitedOthers: false,
+            inviteesCount: 0,
             showFullName: false,
             lifetimeEarnedUsd: 0,
         },
     ],
     summary: { ...INVITES_ONE.summary, pendingInvites: 1, totalInvites: 2 },
+}
+
+// an activated user who has seen the activation celebration, so nothing activation-gated opens over the screen
+const ACTIVATED_CELEBRATED_USER = {
+    activationMilestone: 'activated',
+    isActivated: true,
+    activatedAt: '2026-11-01T00:00:00Z',
+    firstPaymentAt: '2026-11-01T00:00:00Z',
+    activationCelebratedAt: '2026-11-01T00:00:00Z',
 }
 
 const HUGE_HISTORY_ENTRY = {
@@ -3880,6 +3904,23 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
     },
     home: { route: '/home', about: 'Home: balance, activity and CTAs for a verified user.' },
+    // the demo balance is over the high balance line, so `home` opens that drawer over the top nav;
+    // the Points chip shows only for an activated user, whom the demo user is not
+    'home-no-drawer': {
+        route: '/home',
+        about: 'Home for an activated user with no drawer: the top nav shows the menu button and the Points chip uncovered.',
+        responses: {
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+            'GET /users/me/attention': {
+                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+                settings: ATTENTION_POLICY.settings,
+                catalogue: ATTENTION_POLICY.catalogue.map((row) => ({
+                    ...row,
+                    policy: { ...row.policy, interrupt: 'never' },
+                })),
+            },
+        },
+    },
     // TASK-25076: a verified balance under $10 moves Add to the centre as the pink button.
     'home-low-balance-top-up': {
         route: '/home',
@@ -6685,6 +6726,21 @@ export const FIXTURES: Record<string, Fixture> = {
         },
         // the demo api has no profile for ana and answers 404; this one is whole
         completeResponses: ['GET /users/username/ana'],
+    },
+    // the invite row needs the viewer's own completed outbound payment, a username, an activated
+    // account and a primary action (useReceiptReferralAction + ReceiptActions); the demo user is not activated
+    'history-receipt-invite-action': {
+        route: '/history?tx=fixture-public-receipt-send',
+        about: 'More actions on a completed P2P send by an activated user, with the Invite friends row.',
+        responses: {
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+            'GET /users/history': { entries: [PUBLIC_RECEIPT_SEND_ENTRY], hasMore: false },
+            'GET /history/fixture-public-receipt-send': PUBLIC_RECEIPT_SEND_ENTRY,
+        },
+        capture: {
+            actions: [{ clickSelector: '[data-testid="more-actions-trigger"]' }],
+            expectSelector: '[data-testid="more-action-invite"]',
+        },
     },
     'history-qr-pay-public-link': {
         route: '/history?tx=fixture-public-receipt-qr-pay',

@@ -19,6 +19,13 @@ const mockGetByUsername = jest.fn()
 jest.mock('@/services/users', () => ({ usersApi: { getByUsername: (name: string) => mockGetByUsername(name) } }))
 jest.mock('@/lib/hosting/get-origin', () => ({ __esModule: true, default: async () => 'https://peanut.me' }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
+// DEV_TOOLS_ENABLED is true on dev and preview builds and false on a production build
+let mockDevTools = false
+jest.mock('@/constants/dev-tools.consts', () => ({
+    get DEV_TOOLS_ENABLED() {
+        return mockDevTools
+    },
+}))
 
 const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: '/badges/beta_tester.svg' }
 
@@ -117,6 +124,42 @@ describe('/api/og invite card caching (TASK-25435)', () => {
     it("keeps today's caching for the plain card", async () => {
         const response = await renderInviteCard('')
         expect(response.options.headers).toBeUndefined()
+    })
+})
+
+describe('/api/og invite card with the demo badges (round 6 X3)', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        // no live user holds anything: only the demo badges can put a sticker on the card
+        mockGetByUsername.mockRejectedValue(new Error('no such user'))
+    })
+    afterEach(() => {
+        mockDevTools = false
+    })
+
+    it('draws the demo user’s badge outside production, with no profile lookup', async () => {
+        mockDevTools = true
+        await renderInviteCard('badge=BETA_TESTER&demoBadges=true')
+
+        expect(mockGetByUsername).not.toHaveBeenCalled()
+        expect(screen.getByAltText('Beta Tester')).toHaveAttribute('src', 'https://peanut.me/badges/beta_tester.svg')
+    })
+
+    it('still checks the badge against the demo user’s list', async () => {
+        mockDevTools = true
+        await renderInviteCard('badge=NOT_A_BADGE&demoBadges=true')
+
+        expect(screen.queryByAltText('Beta Tester')).not.toBeInTheDocument()
+        expect(screen.getByText('is inviting you to join')).toBeInTheDocument()
+    })
+
+    it('ignores the param on a production build and reads the live profile', async () => {
+        mockDevTools = false
+        await renderInviteCard('badge=BETA_TESTER&demoBadges=true')
+
+        expect(mockGetByUsername).toHaveBeenCalledWith('konrad')
+        expect(screen.queryByAltText('Beta Tester')).not.toBeInTheDocument()
+        expect(screen.getByText('is inviting you to join')).toBeInTheDocument()
     })
 })
 

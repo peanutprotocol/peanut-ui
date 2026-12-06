@@ -14,3 +14,12 @@ it('resolves every catalogue surface route through the live application registri
 it('lists every API ribbon state', () => {
     expect(Object.keys(API_CONTRACT_STATES).filter((id) => !SURFACE_META[id])).toEqual([])
 })
+
+// the reason renders as the "Not capturable" placeholder text, which follows the no dashes or arrows copy rule
+it('words every not-capturable reason without dashes or arrows', () => {
+    const reasons = Object.values({ ...SURFACE_META, ...SETUP_REDESIGN_SURFACES }).flatMap((meta) =>
+        meta.blocked ? [meta.blocked] : []
+    )
+    expect(reasons.length).toBeGreaterThan(0)
+    expect(reasons.filter((reason) => /[–—→]/.test(reason))).toEqual([])
+})

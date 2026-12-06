@@ -13,6 +13,7 @@ import { ProfileCardOG } from '@/components/og/ProfileCardOG'
 import { InviteCardOG } from '@/components/og/InviteCardOG'
 import { BASE_URL } from '@/constants/general.consts'
 import { fetchPreviewBadge } from '@/components/og/preview-badge'
+import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 
 export const runtime = 'nodejs' //node.js instead of edge!
 
@@ -94,7 +95,14 @@ export async function GET(req: NextRequest) {
 
     if (isInvite === 'true') {
         const badgeParam = searchParams.get('badge')
-        const previewBadge = await fetchPreviewBadge(username, badgeParam)
+        // captures need the badge sticker without a live inviter, so dev and preview builds can read the
+        // demo user's badges instead; DEV_TOOLS_ENABLED is false on a production build, which ignores the param
+        const demoBadges = DEV_TOOLS_ENABLED && searchParams.get('demoBadges') === 'true'
+        const previewBadge = await fetchPreviewBadge(
+            username,
+            badgeParam,
+            demoBadges ? async () => (await import('@/constants/demo-data')).DEMO_USER.user.badges ?? [] : undefined
+        )
         // a badge card reads live profile data, so it must not take next's year-long immutable cache;
         // a rejected or failed lookup is not cached at all. the plain card keeps today's caching.
         const badgeHeaders = badgeParam

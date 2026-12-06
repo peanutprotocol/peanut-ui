@@ -1450,7 +1450,7 @@
         "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar el siguiente y escribile a soporte si te vuelve a pasar.",
         "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Enviala de nuevo con el nombre exacto de los datos bancarios.",
         "perk": {
-            "subtitle": "Ganá recompensas cada vez que tus amigos usan Peanut."
+            "subtitle": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
         },
         "actions": {
             "inviteFriends": "Invitá amigos y ganá más recompensas",
