@@ -1168,6 +1168,15 @@ const INVITES_WITH_UNNAMED = {
     summary: { ...INVITES_ONE.summary, pendingInvites: 1, totalInvites: 2 },
 }
 
+// an activated user who has seen the activation celebration, so nothing activation-gated opens over the screen
+const ACTIVATED_CELEBRATED_USER = {
+    activationMilestone: 'activated',
+    isActivated: true,
+    activatedAt: '2026-11-01T00:00:00Z',
+    firstPaymentAt: '2026-11-01T00:00:00Z',
+    activationCelebratedAt: '2026-11-01T00:00:00Z',
+}
+
 const HUGE_HISTORY_ENTRY = {
     uuid: 'fixture-huge-tx',
     type: 'TRANSACTION_INTENT',
@@ -3895,6 +3904,23 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
     },
     home: { route: '/home', about: 'Home: balance, activity and CTAs for a verified user.' },
+    // the demo balance is over the high balance line, so `home` opens that drawer over the top nav;
+    // the Points chip shows only for an activated user, whom the demo user is not
+    'home-no-drawer': {
+        route: '/home',
+        about: 'Home for an activated user with no drawer: the top nav shows the menu button and the Points chip uncovered.',
+        responses: {
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+            'GET /users/me/attention': {
+                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+                settings: ATTENTION_POLICY.settings,
+                catalogue: ATTENTION_POLICY.catalogue.map((row) => ({
+                    ...row,
+                    policy: { ...row.policy, interrupt: 'never' },
+                })),
+            },
+        },
+    },
     // TASK-25076: a verified balance under $10 moves Add to the centre as the pink button.
     'home-low-balance-top-up': {
         route: '/home',
