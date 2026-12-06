@@ -1,7 +1,8 @@
 /**
- * the invite prompt after an invited friend's first referral v3 reward (TASK-25382), through the real
- * attention manager: it opens on the reward, a share or a close answers it for good, a share sends one
- * share event with its channel, and ios reads a twin with no reward or money in it.
+ * the referral v3 invite prompt (TASK-25382, TASK-25297), through the real attention manager: it opens on a
+ * trigger with that trigger's title, any answer holds it for a week across triggers, a share sends one
+ * share event with its channel, the offer line follows the offer helper, and ios reads a twin with no
+ * reward or money in it.
  */
 import type { ReactNode } from 'react'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
@@ -46,6 +47,17 @@ jest.mock('@/utils/native-platform', () => ({
     }),
 }))
 
+// the offer helper's answer, so the test does not depend on today's date; the residence stays real input
+let mockOfferOpen: boolean | undefined
+jest.mock('@/utils/referral-offer.utils', () => {
+    const actual = jest.requireActual('@/utils/referral-offer.utils')
+    return {
+        ...actual,
+        sharerSeesReferralOffer: (...args: unknown[]) =>
+            mockOfferOpen === undefined ? actual.sharerSeesReferralOffer(...args) : mockOfferOpen,
+    }
+})
+
 let mockCountry = 'US'
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
@@ -89,6 +101,7 @@ import { AttentionInterrupt } from '@/features/attention/AttentionInterrupt'
 import { updateUserPreferences } from '@/utils/general.utils'
 import { resetLedgerSyncForTests } from '@/features/attention/ledgerSync'
 import ReferralInvitePrompt from '../ReferralInvitePrompt'
+import type { ReferralInviteTrigger } from '../inviteTrigger'
 
 const SHARE_EVENTS: string[] = [
     ANALYTICS_EVENTS.INVITE_LINK_SHARED,
@@ -98,9 +111,13 @@ const SHARE_EVENTS: string[] = [
 ]
 const shareEvents = () => mockCapture.mock.calls.filter(([event]) => SHARE_EVENTS.includes(event))
 
-// an activated user with the to-do list done, so nothing else wants the interrupt
-const withReward = (firstFriendReward: boolean | null) =>
+const DAY = 24 * 60 * 60 * 1000
+
+// an activated user with the to-do list done, so nothing else wants the interrupt; `now` is the
+// clock the manager decides with, the ledger stamps answers with the real one
+const withTrigger = (referralInviteTrigger: ReferralInviteTrigger | false | null, now = Date.now()) =>
     baseState({
+        now,
         activated: true,
         onboarding: {
             verify: 'done',
@@ -109,7 +126,7 @@ const withReward = (firstFriendReward: boolean | null) =>
             firstPaymentRoute: 'card_qr',
             step: 'completed',
         },
-        firstFriendReward,
+        referralInviteTrigger,
     })
 
 const prompt = () => screen.queryByTestId('referral-invite-prompt')
@@ -138,6 +155,7 @@ beforeEach(() => {
     mockSurfaces = { 'referral-invite': ReferralInvitePrompt }
     mockIos = false
     mockCountry = 'US'
+    mockOfferOpen = undefined
     updateUserPreferences('user-a', { sessionCount: 3 })
     Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true })
     Object.defineProperty(navigator, 'clipboard', {
@@ -151,25 +169,48 @@ beforeEach(() => {
 afterEach(() => resetLedgerSyncForTests())
 
 describe('referral v3 invite prompt', () => {
-    it('opens after the first friend reward', async () => {
-        mockState = withReward(true)
+    it.each([
+        ['friend-reward', 'First reward earned'],
+        ['friend-step', 'A friend is using Peanut'],
+        ['deposit', 'Money added'],
+        ['third-payment', 'Third payment done'],
+    ] as const)('opens on a %s with its own title', async (trigger, title) => {
+        mockState = withTrigger(trigger)
         await openApp()
         expect(await screen.findByTestId('referral-invite-prompt')).toBeTruthy()
-        expect(screen.getByRole('heading').textContent).toBe('First reward earned')
+        expect(screen.getByRole('heading').textContent).toBe(title)
     })
 
-    it('stays closed before the reward exists and while the rewards read is loading', async () => {
-        mockState = withReward(false)
+    it('stays closed without a trigger and while its reads load', async () => {
+        mockState = withTrigger(false)
         const view = await openApp()
         expect(prompt()).toBeNull()
 
-        mockState = withReward(null)
+        mockState = withTrigger(null)
         await reopenApp(view)
         expect(prompt()).toBeNull()
     })
 
+    it('holds for a week across triggers after "Not now", then opens on a new trigger', async () => {
+        mockState = withTrigger('deposit')
+        let view = await openApp()
+        await screen.findByTestId('referral-invite-prompt')
+        await act(async () => fireEvent.click(screen.getByText('Not now')))
+        expect(prompt()).toBeNull()
+
+        // the third payment lands two days later: still inside the week
+        mockState = withTrigger('third-payment', Date.now() + 2 * DAY)
+        view = await reopenApp(view)
+        expect(prompt()).toBeNull()
+
+        mockState = withTrigger('friend-step', Date.now() + 8 * DAY)
+        await reopenApp(view)
+        expect(await screen.findByTestId('referral-invite-prompt')).toBeTruthy()
+        expect(screen.getByRole('heading').textContent).toBe('A friend is using Peanut')
+    })
+
     it('does not open again after "Not now"', async () => {
-        mockState = withReward(true)
+        mockState = withTrigger('friend-reward')
         const view = await openApp()
         await screen.findByTestId('referral-invite-prompt')
         await act(async () => fireEvent.click(screen.getByText('Not now')))
@@ -180,7 +221,7 @@ describe('referral v3 invite prompt', () => {
     })
 
     it('does not open again after a close', async () => {
-        mockState = withReward(true)
+        mockState = withTrigger('friend-reward')
         const view = await openApp()
         await screen.findByTestId('referral-invite-prompt')
         await act(async () => fireEvent.click(screen.getByText('close')))
@@ -189,9 +230,9 @@ describe('referral v3 invite prompt', () => {
         expect(prompt()).toBeNull()
     })
 
-    it('a share sends exactly one share event with its channel, closes the prompt and never reopens it', async () => {
+    it('a share sends exactly one share event with its channel, closes the prompt and holds it', async () => {
         Object.defineProperty(navigator, 'share', { configurable: true, value: jest.fn().mockResolvedValue(undefined) })
-        mockState = withReward(true)
+        mockState = withTrigger('friend-reward')
         const view = await openApp()
         await screen.findByTestId('referral-invite-prompt')
         await act(async () => fireEvent.click(screen.getByRole('button', { name: /share invite link/i })))
@@ -211,7 +252,7 @@ describe('referral v3 invite prompt', () => {
     })
 
     it('reports copy_link when only the clipboard carried the link', async () => {
-        mockState = withReward(true)
+        mockState = withTrigger('friend-reward')
         await openApp()
         await screen.findByTestId('referral-invite-prompt')
         await act(async () => fireEvent.click(screen.getByRole('button', { name: /share invite link/i })))
@@ -220,12 +261,26 @@ describe('referral v3 invite prompt', () => {
         expect(shareEvents()[0][1]).toMatchObject({ channel: 'copy_link' })
     })
 
+    it('names the offer only while the offer helper says it is open', async () => {
+        mockOfferOpen = false
+        mockState = withTrigger('deposit')
+        const view = await openApp()
+        const closed = await screen.findByRole('dialog')
+        expect(closed.textContent).toContain('Share your link so friends can join you on Peanut.')
+        expect(closed.textContent).not.toMatch(/\$/)
+
+        // unanswered, so the next load opens it again
+        mockOfferOpen = true
+        await reopenApp(view)
+        expect((await screen.findByRole('dialog')).textContent).toMatch(/your friend gets \$10 back/i)
+    })
+
     it.each(['US', 'AR'])(
         'on ios shows the twin: no reward, money, points or offer (residence %s)',
         async (country) => {
             mockIos = true
             mockCountry = country
-            mockState = withReward(true)
+            mockState = withTrigger('friend-reward')
             await openApp()
             const dialog = await screen.findByRole('dialog')
 

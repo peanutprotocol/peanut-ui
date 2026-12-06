@@ -4,7 +4,9 @@ import { useLocale } from 'next-intl'
 import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
 import ShareButton from '@/components/Global/ShareButton'
+import { REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS } from '@/constants/referral-v3.consts'
 import { AskShell } from '@/features/attention/AskShell'
+import { useAttentionOptional } from '@/features/attention/AttentionProvider'
 import type { AskSurfaceProps } from '@/features/attention/types'
 import { useAppOrigin } from '@/hooks/useAppOrigin'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
@@ -13,13 +15,23 @@ import { generateInviteCodeLink } from '@/utils/general.utils'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
 import { captureShareEvent } from '@/utils/share-events.utils'
 
+const DAY_MS = 24 * 60 * 60 * 1000
+const TITLE_KEY = {
+    'friend-reward': 'referralInvitePrompt.title',
+    'friend-step': 'referralInvitePrompt.titleFriendStep',
+    deposit: 'referralInvitePrompt.titleDeposit',
+    'third-payment': 'referralInvitePrompt.titleThirdPayment',
+} as const
+
 /**
- * the one invite prompt after an invited friend's first referral v3 reward (TASK-25382).
- * the attention manager decides when it opens (the `referral-invite` ask); a share or a close
- * answers it for good. ios reads the twins, which name no reward, money or offer.
+ * the referral v3 invite prompt after a recent trigger (TASK-25382, TASK-25297). the attention manager
+ * decides when it opens (the `referral-invite` ask); a share, a close or "not now" snoozes it for the
+ * cooldown, which is the weekly cap across triggers. ios reads the twins, which name no reward, money or offer.
  */
-const ReferralInvitePrompt = ({ presentation, onActed, onDismissed }: AskSurfaceProps) => {
+const ReferralInvitePrompt = ({ presentation, onAction, onSnoozed }: AskSurfaceProps) => {
     const t = useAppTranslations('global')
+    const trigger = useAttentionOptional()?.state.referralInviteTrigger || 'friend-reward'
+    const snooze = () => onSnoozed(Date.now() + REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS * DAY_MS)
     const tOffer = useReferralOfferTranslations('global')
     const locale = useLocale()
     const origin = useAppOrigin()
@@ -31,9 +43,9 @@ const ReferralInvitePrompt = ({ presentation, onActed, onDismissed }: AskSurface
     return (
         <AskShell
             presentation={presentation}
-            onClose={onDismissed}
+            onClose={snooze}
             concept="friends"
-            title={t('referralInvitePrompt.title')}
+            title={t(TITLE_KEY[trigger])}
             description={
                 offer
                     ? tOffer('inviteFriendsModal.descriptionOffer', offer)
@@ -53,14 +65,15 @@ const ReferralInvitePrompt = ({ presentation, onActed, onDismissed }: AskSurface
                                 link_type: username ? 'invite_code' : 'none',
                                 channel,
                             })
-                            onActed()
+                            onAction?.({ cta: 'share' })
+                            snooze()
                         }}
                     >
                         {t('inviteFriendsModal.shareCta')}
                     </ShareButton>
                 </div>
             }
-            tertiaryCta={{ text: t('referralInvitePrompt.notNow'), onClick: onDismissed }}
+            tertiaryCta={{ text: t('referralInvitePrompt.notNow'), onClick: snooze }}
         />
     )
 }

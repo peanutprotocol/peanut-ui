@@ -257,8 +257,8 @@ export interface JourneyState {
     hasFullName: boolean
     /** undefined while loading; the query only runs for activated users */
     rewardsPendingUsd: number | undefined
-    /** a referral v3 reward that opens the invite prompt exists; null while GET /rewards loads, absent or false when none */
-    firstFriendReward?: boolean | null
+    /** the recent event that opens the referral v3 invite prompt; null while its reads load, absent or false when none */
+    referralInviteTrigger?: import('@/features/rewards/v3/inviteTrigger').ReferralInviteTrigger | false | null
     /** the profile's copy of the ledger (unknown shape until sanitised); undefined on an older API */
     serverLedger: unknown
     arrival: 'unknown' | 'none' | 'raised'

@@ -352,14 +352,15 @@ export const rewards = defineAsk('rewards', {
     version: (s) => (s.rewardsPendingUsd === undefined ? undefined : String(s.rewardsPendingUsd)),
 }) // N20
 
-// the invite prompt after the user's first referral v3 reward (TASK-25382); behind REFERRAL_V3_REWARDS_SCREEN
+// the referral v3 invite prompt after a recent trigger (TASK-25382, TASK-25297); behind REFERRAL_V3_REWARDS_SCREEN.
+// its surface answers with a snooze, which is the weekly cap (REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS)
 export const referralInvite = defineAsk('referral-invite', {
     presentation: 'modal',
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
-        if (s.firstFriendReward === null) return 'unknown'
-        return s.firstFriendReward ? 'show' : 'ineligible'
+        if (s.referralInviteTrigger === null) return 'unknown'
+        return s.referralInviteTrigger ? 'show' : 'ineligible'
     },
 })
 
