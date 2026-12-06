@@ -188,20 +188,8 @@ describe('rewardExplainer', () => {
 describe('rewardHistoryRows', () => {
     it('puts the waiting rewards first, then the latest', () => {
         const rows = rewardHistoryRows(REWARDS_ALL_STATES.rewards, REWARDS_ALL_STATES.friends)
-        expect(rows.map((row) => row.state)).toEqual([
-            'IN_REVIEW',
-            'LOCKED',
-            'LOCKED',
-            'FORFEITED',
-            'AVAILABLE',
-            'SPENT',
-            'SPENT',
-            'AVAILABLE',
-            'SPENT',
-            'SPENT',
-            'EXPIRED',
-        ])
-        expect(rows.slice(0, 3).map((row) => row.id.slice(-3))).toEqual(['101', '103', '102'])
+        expect(rows.map((row) => row.state)).toEqual(['IN_REVIEW', 'LOCKED', 'FORFEITED', 'AVAILABLE', 'EXPIRED'])
+        expect(rows.slice(0, 3).map((row) => row.id.slice(-3))).toEqual(['101', '103', '112'])
     })
 
     it('reads the old v2 lots as one "Old balance" row with their sum', () => {

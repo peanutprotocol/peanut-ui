@@ -40,7 +40,7 @@ import {
     type PixWithdrawDraft,
 } from '@/features/pix/pixWithdrawDraft'
 import {
-    REWARDS_EXAMPLE,
+    REWARDS_SCREEN_DEFAULT,
     REWARDS_FIRST_FRIEND_REWARD,
     REWARDS_ALL_STATES,
     REWARDS_LEGACY,
@@ -4076,8 +4076,8 @@ export const FIXTURES: Record<string, Fixture> = {
     // referral v3: names starting rewards-v3- open the new Rewards screen whatever REFERRAL_V3_REWARDS_SCREEN says
     'rewards-v3-example': {
         route: '/rewards',
-        about: 'Referral v3 Rewards with the api contract example: balance with money on the way, four friends, one under review, old earnings.',
-        responses: { 'GET /rewards': REWARDS_EXAMPLE },
+        about: 'Referral v3 Rewards: a $30 balance made of the two Available rows in the history, one reward under review, four friends, old earnings.',
+        responses: { 'GET /rewards': REWARDS_SCREEN_DEFAULT },
         completeResponses: ['GET /rewards'],
         fullPage: true,
         views: [
@@ -4140,7 +4140,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-all-states': {
         route: '/rewards',
-        about: 'Referral v3 Rewards with every history badge: On the way, Under review, Available, Spent, Expired and Not approved.',
+        about: 'Referral v3 Rewards with one reward per history badge: On the way, Under review, Available, Expired and Not approved.',
         responses: { 'GET /rewards': REWARDS_ALL_STATES },
         completeResponses: ['GET /rewards'],
         views: [
@@ -4168,12 +4168,20 @@ export const FIXTURES: Record<string, Fixture> = {
                 clickTestIds: ['rewards-history', 'rewards-history-sheet-row-00000000-0000-4000-8000-000000000112'],
                 expectSelector: '[data-testid="rewards-not-approved"]',
             },
+            {
+                id: 'rewards-v3-friend-on-the-way',
+                name: 'Rewards: the sheet of a friend whose reward is on the way',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-sam'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
         ],
     },
     'rewards-v3-offer-stopped': {
         route: '/rewards',
         about: 'Referral v3 Rewards after Peanut stopped the offer: no season line and no next steps.',
-        responses: { 'GET /rewards': { ...REWARDS_EXAMPLE, offerStopped: true } },
+        responses: { 'GET /rewards': { ...REWARDS_SCREEN_DEFAULT, offerStopped: true } },
         completeResponses: ['GET /rewards'],
     },
     'rewards-v3-in-review': {

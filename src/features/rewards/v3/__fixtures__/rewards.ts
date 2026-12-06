@@ -134,16 +134,84 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
     offerStopped: false,
 }
 
-/** the contract example plus an expired and a refused Reward: every history badge on one screen */
-export const REWARDS_ALL_STATES: RewardsResponse = {
-    ...REWARDS_EXAMPLE,
+const [SAM_FRIEND, MIA_FRIEND, TOM_FRIEND, BEN_FRIEND] = REWARDS_EXAMPLE.friends
+
+/**
+ * the default screen for the captures (round 6 X2): the $30 balance is the two Available rows in the history
+ * preview ($20 + $10), the first expiry is sam's $20 on Mar 5, and mia keeps one reward held for review.
+ * the contract example above stays the unit tests' data
+ */
+export const REWARDS_SCREEN_DEFAULT: RewardsResponse = {
+    balance: {
+        availableUsd: 30,
+        lockedUsd: 0,
+        inReviewUsd: 20,
+        nextExpiry: { amountUsd: 20, expiresAt: '2027-03-05T12:00:00.000Z' },
+    },
     rewards: [
-        ...REWARDS_EXAMPLE.rewards,
-        reward(11, 'EXPIRED', 10, SAM, {
-            earnedAt: '2026-09-01T10:00:00.000Z',
-            unlocksAt: '2026-09-02T10:00:00.000Z',
-            expiresAt: '2026-12-02T10:00:00.000Z',
+        reward(1, 'IN_REVIEW', 20, MIA, {
+            earnedAt: '2026-12-14T10:00:00.000Z',
+            unlocksAt: '2026-12-15T10:00:00.000Z',
+            expiresAt: null,
+            closedAt: null,
+        }),
+        reward(3, 'AVAILABLE', 10, BEN, {
+            earnedAt: '2026-12-08T08:00:00.000Z',
+            unlocksAt: '2026-12-09T08:00:00.000Z',
+            expiresAt: '2027-03-09T08:00:00.000Z',
+            closedAt: null,
+        }),
+        reward(2, 'AVAILABLE', 20, SAM, {
+            earnedAt: '2026-12-04T12:00:00.000Z',
+            unlocksAt: '2026-12-05T12:00:00.000Z',
+            expiresAt: '2027-03-05T12:00:00.000Z',
+            closedAt: null,
+        }),
+        reward(5, 'SPENT', 20, BEN, {
+            earnedAt: '2026-12-01T16:00:00.000Z',
+            unlocksAt: '2026-12-02T16:00:00.000Z',
+            expiresAt: '2027-03-02T16:00:00.000Z',
+            closedAt: '2026-12-03T09:30:00.000Z',
+        }),
+        reward(4, 'SPENT', 20, MIA, {
+            earnedAt: '2026-11-30T19:00:00.000Z',
+            unlocksAt: '2026-12-01T19:00:00.000Z',
+            expiresAt: '2027-03-01T19:00:00.000Z',
             closedAt: '2026-12-02T10:00:00.000Z',
+        }),
+    ],
+    // earnedUsd as the api counts it: every state but FORFEITED
+    friends: [
+        { ...SAM_FRIEND, earnedUsd: 20 },
+        { ...MIA_FRIEND, earnedUsd: 40 },
+        TOM_FRIEND,
+        { ...BEN_FRIEND, earnedUsd: 30 },
+    ],
+    season: REWARDS_EXAMPLE.season,
+    legacyEarnedUsd: 23.18,
+    offerStopped: false,
+}
+
+/** one reward per history badge the 6 dec design lists: On the way, Under review, Available, Expired, Not approved */
+export const REWARDS_ALL_STATES: RewardsResponse = {
+    balance: {
+        availableUsd: 20,
+        lockedUsd: 20,
+        inReviewUsd: 20,
+        nextExpiry: { amountUsd: 20, expiresAt: '2027-03-05T12:00:00.000Z' },
+    },
+    rewards: [
+        reward(1, 'IN_REVIEW', 20, MIA, {
+            earnedAt: '2026-12-14T10:00:00.000Z',
+            unlocksAt: '2026-12-15T10:00:00.000Z',
+            expiresAt: null,
+            closedAt: null,
+        }),
+        reward(3, 'LOCKED', 20, SAM, {
+            earnedAt: '2026-12-13T09:00:00.000Z',
+            unlocksAt: '2026-12-14T09:00:00.000Z',
+            expiresAt: null,
+            closedAt: null,
         }),
         reward(12, 'FORFEITED', 20, TOM, {
             earnedAt: '2026-12-12T10:00:00.000Z',
@@ -151,7 +219,28 @@ export const REWARDS_ALL_STATES: RewardsResponse = {
             expiresAt: null,
             closedAt: '2026-12-13T10:00:00.000Z',
         }),
+        reward(5, 'AVAILABLE', 20, BEN, {
+            earnedAt: '2026-12-04T12:00:00.000Z',
+            unlocksAt: '2026-12-05T12:00:00.000Z',
+            expiresAt: '2027-03-05T12:00:00.000Z',
+            closedAt: null,
+        }),
+        reward(11, 'EXPIRED', 10, BEN, {
+            earnedAt: '2026-09-01T10:00:00.000Z',
+            unlocksAt: '2026-09-02T10:00:00.000Z',
+            expiresAt: '2026-12-02T10:00:00.000Z',
+            closedAt: '2026-12-02T10:00:00.000Z',
+        }),
     ],
+    friends: [
+        { ...SAM_FRIEND, earnedUsd: 20 },
+        { ...MIA_FRIEND, earnedUsd: 20 },
+        { ...TOM_FRIEND, earnedUsd: 0 },
+        { ...BEN_FRIEND, earnedUsd: 30 },
+    ],
+    season: REWARDS_EXAMPLE.season,
+    legacyEarnedUsd: 0,
+    offerStopped: false,
 }
 
 /** a new inviter: nothing earned, nobody invited, no old earnings */

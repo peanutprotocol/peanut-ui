@@ -11,6 +11,7 @@ import {
     REWARDS_EXAMPLE,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
+    REWARDS_SCREEN_DEFAULT,
     REWARDS_ONE_IN_REVIEW,
 } from '@/features/rewards/v3/__fixtures__/rewards'
 
@@ -94,7 +95,7 @@ describe('/rewards behind REFERRAL_V3_REWARDS_SCREEN', () => {
 
 describe('rewards-v3-example', () => {
     it('shows the balance, the first expiry, the season line, every friend by activity only and old earnings', async () => {
-        renderRoute(REWARDS_EXAMPLE)
+        renderRoute(REWARDS_SCREEN_DEFAULT)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$30')).toBeInTheDocument()
         expect(within(balance).getByText('$20 expires on Mar 5.')).toBeInTheDocument()
@@ -110,27 +111,27 @@ describe('rewards-v3-example', () => {
     })
 
     it('shows no v2 pending balance: how it reads is not decided and it is never spendable', async () => {
-        renderRoute(REWARDS_EXAMPLE)
+        renderRoute(REWARDS_SCREEN_DEFAULT)
         await screen.findByTestId('rewards-balance')
         expect(screen.queryByText(/12\.4/)).not.toBeInTheDocument()
     })
 
     it('keeps the season block amount-free: name, end date, no step amounts from config', async () => {
-        renderRoute(REWARDS_EXAMPLE)
+        renderRoute(REWARDS_SCREEN_DEFAULT)
         const season = await screen.findByTestId('rewards-season')
         expect(season.textContent).toContain('Invite until Jan 7.')
         expect(season.textContent).not.toMatch(/\$/)
     })
 
     it('shows no points and no progress bar', async () => {
-        renderRoute(REWARDS_EXAMPLE)
+        renderRoute(REWARDS_SCREEN_DEFAULT)
         await screen.findByTestId('rewards-balance')
         expect(document.body.textContent).not.toMatch(/point|pts/i)
         expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     })
 
     it('opens the friend sheet with each fact once', async () => {
-        renderRoute(REWARDS_EXAMPLE)
+        renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(within(sheet).getByText('Active')).toBeInTheDocument()
@@ -141,7 +142,7 @@ describe('rewards-v3-example', () => {
     })
 
     it('opens the friend sheet for a friend under review too, with the review explained inside it', async () => {
-        renderRoute(REWARDS_EXAMPLE)
+        renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-friend-mia'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(within(sheet).getByText('Active')).toBeInTheDocument()
@@ -156,15 +157,25 @@ describe('rewards-v3-example', () => {
     })
 
     it('lists every Reward with its one badge in the history, no date on a badge', async () => {
-        renderRoute(REWARDS_EXAMPLE)
+        renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-history'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
-        expect(within(sheet).getAllByText('Invite: mia')).toHaveLength(3)
-        expect(within(sheet).getByText('Bug report')).toBeInTheDocument()
-        expect(within(sheet).getAllByText('On the way')).toHaveLength(2)
+        expect(within(sheet).getAllByText('Invite: mia')).toHaveLength(2)
+        expect(within(sheet).getAllByText('Under review')).toHaveLength(1)
         expect(within(sheet).getAllByText('Available')).toHaveLength(2)
-        expect(within(sheet).getAllByText('Spent')).toHaveLength(4)
+        expect(within(sheet).getAllByText('Spent')).toHaveLength(2)
         expect(sheet.textContent).not.toMatch(/until|Mar 5/)
+    })
+
+    it('adds the balance up from the Available rows the history preview shows (round 6 X2)', async () => {
+        renderRoute(REWARDS_SCREEN_DEFAULT)
+        const balance = await screen.findByTestId('rewards-balance')
+        expect(within(balance).getByText('$30')).toBeInTheDocument()
+        const available = screen
+            .getAllByTestId(/^rewards-history-row-/)
+            .filter((row) => within(row).queryByText('Available'))
+            .map((row) => Number(row.textContent!.match(/\$(\d+)/)![1]))
+        expect(available.reduce((sum, usd) => sum + usd, 0)).toBe(30)
     })
 
     it('on iOS shows handle, status and the "Under review" badge only: no dollars, band or next step', async () => {
@@ -245,6 +256,7 @@ describe('rewards-v3 fixture views', () => {
             'rewards-v3-all-states-history-sheet',
             'rewards-v3-how-it-works',
             'rewards-v3-not-approved',
+            'rewards-v3-friend-on-the-way',
             'rewards-v3-legacy-history-sheet',
         ])
     })

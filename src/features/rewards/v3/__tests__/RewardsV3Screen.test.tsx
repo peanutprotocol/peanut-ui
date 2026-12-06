@@ -125,9 +125,11 @@ describe('the history', () => {
         await renderScreen(REWARDS_ALL_STATES)
         fireEvent.click(screen.getByRole('button', { name: 'See all' }))
         const sheet = screen.getByTestId('rewards-history-sheet')
-        expect(within(sheet).getAllByTestId(/^rewards-history-sheet-row-/)).toHaveLength(11)
+        // round 6 X1: exactly one row per badge the design lists
+        expect(within(sheet).getAllByTestId(/^rewards-history-sheet-row-/)).toHaveLength(5)
         for (const word of ['On the way', 'Under review', 'Available', 'Expired', 'Not approved'])
-            expect(within(sheet).getAllByText(word).length).toBeGreaterThan(0)
+            expect(within(sheet).getAllByText(word)).toHaveLength(1)
+        expect(within(sheet).queryByText('Spent')).not.toBeInTheDocument()
     })
 
     it('reads the old v2 lots as one "Old balance" row, Available, $12.40', async () => {
