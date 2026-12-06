@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useQuery } from '@tanstack/react-query'
 import { useLocale, useTranslations } from 'next-intl'
@@ -74,6 +74,8 @@ export function RewardsV3Screen() {
         queryFn: getRewards,
         enabled: !!user?.user.userId,
     })
+    // one graph per response: a new object would restart the force layout whenever a sheet opens or closes
+    const circle = useMemo(() => (data ? circleGraph(data.friends) : null), [data])
 
     // with no user the query never runs; once auth settles that is a failed load, not a reason to wait
     const noUser = !user?.user.userId && !isFetchingUser
@@ -106,7 +108,6 @@ export function RewardsV3Screen() {
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
     const rows = rewardHistoryRows(data.rewards, data.friends)
     const empty = rewardsEmpty(data)
-    const circle = circleGraph(data.friends)
     const offer = referralOfferValues(locale)
     // the empty card names the offer only where it runs: the sharer's own market, as the share text decides
     const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence)

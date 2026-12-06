@@ -347,14 +347,14 @@ export const REWARDS_CIRCLE_NO_INVITES: RewardsResponse = {
     friends: REWARDS_SCREEN_DEFAULT.friends.map((f) => ({ ...f, invitedCount: 0 })),
 }
 
-/** "Your circle" for a busy inviter: six friends, four of whom invited people of their own (17 in all) */
+/** "Your circle" for a busy inviter: six friends, four of whom invited people of their own; ben invited 250, drawn as 10 dots */
 export const REWARDS_CIRCLE_BUSY: RewardsResponse = {
     ...REWARDS_SCREEN_DEFAULT,
     friends: [
         { ...REWARDS_SCREEN_DEFAULT.friends[0], invitedCount: 5 },
         { ...REWARDS_SCREEN_DEFAULT.friends[1], invitedCount: 3 },
         REWARDS_SCREEN_DEFAULT.friends[2],
-        { ...REWARDS_SCREEN_DEFAULT.friends[3], invitedCount: 8 },
+        { ...REWARDS_SCREEN_DEFAULT.friends[3], invitedCount: 250 },
         { ...TOM_FRIEND, id: '00000000-0000-4000-8000-000000000205', handle: 'lea', invitedCount: 1 },
         { ...BEN_FRIEND, id: '00000000-0000-4000-8000-000000000206', handle: 'raj', earnedUsd: 0, invitedCount: 0 },
     ],

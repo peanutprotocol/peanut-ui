@@ -1,7 +1,7 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import type { RewardsResponse } from '@/services/rewards'
 import en from '@/i18n/app/messages/en.json'
@@ -53,6 +53,15 @@ jest.mock('@/components/Global/NavHeader', () => {
     }
 })
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
+// the real graph pulls d3-force (esm) and draws on canvas; the stand-in keeps the tap the screen hands it
+let mockGraphTap: ((node: { id: string }) => void) | undefined
+jest.mock('@/components/Global/InvitesGraph', () => ({
+    __esModule: true,
+    default: (p: { onNodeClick?: (node: { id: string }) => void }) => {
+        mockGraphTap = p.onNodeClick
+        return <div data-testid="circle-graph" />
+    },
+}))
 jest.mock('@/features/rewards/RewardsPage', () => ({ RewardsPage: () => <div data-testid="todays-rewards" /> }))
 
 import RewardsRoute from '../page'
@@ -257,6 +266,7 @@ describe('rewards-v3 fixture views', () => {
             'rewards-v3-how-it-works',
             'rewards-v3-not-approved',
             'rewards-v3-friend-on-the-way',
+            'rewards-v3-circle-friend-invited',
             'rewards-v3-legacy-history-sheet',
         ])
     })
@@ -269,6 +279,30 @@ describe('rewards-v3 fixture views', () => {
             await screen.findByTestId(view.expectSelector!.match(/data-testid="([^"]+)"/)![1])
         }
     )
+})
+
+describe('circle of friends', () => {
+    const tap = async (id: string) => {
+        await screen.findByTestId('circle-graph')
+        act(() => mockGraphTap!({ id, username: '', hasAppAccess: true, kycRegions: null } as { id: string }))
+    }
+
+    it("a tap on a friend opens that friend's sheet", async () => {
+        renderRoute(REWARDS_EXAMPLE)
+        await tap(REWARDS_EXAMPLE.friends[0].id)
+        const sheet = await screen.findByTestId('rewards-friend-sheet')
+        expect(sheet).toHaveTextContent('sam')
+        expect(sheet).toHaveTextContent('Invited2 people')
+    })
+
+    it.each([
+        ['a dot for someone a friend invited', `${REWARDS_EXAMPLE.friends[0].id}:0`],
+        ['the centre', 'you'],
+    ])('a tap on %s opens nothing', async (_what, id) => {
+        renderRoute(REWARDS_EXAMPLE)
+        await tap(id)
+        expect(screen.queryByTestId('rewards-friend-sheet')).not.toBeInTheDocument()
+    })
 })
 
 describe('season', () => {

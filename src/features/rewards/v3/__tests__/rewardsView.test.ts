@@ -9,6 +9,7 @@ import { REWARDS_ALL_STATES, REWARDS_EXAMPLE, REWARDS_LEGACY, REWARDS_NEW_INVITE
 import {
     balanceExpiry,
     CIRCLE_CENTRE_ID,
+    CIRCLE_DOTS_PER_FRIEND,
     circleGraph,
     friendFacts,
     friendRewardTotals,
@@ -315,14 +316,27 @@ describe('circleGraph', () => {
 
     it('draws the centre, each friend, and one dot per person the friend invited', () => {
         const graph = circleGraph([friend('inv-a', 'sam', 2), friend('inv-b', 'tom', 0)])!
-        expect(graph.nodes.map((n) => n.id)).toEqual([CIRCLE_CENTRE_ID, 'inv-a', 'inv-a:0', 'inv-a:1', 'inv-b'])
+        expect(graph.nodes.map((n) => n.id)).toEqual([CIRCLE_CENTRE_ID, 'inv-a', 'inv-b', 'inv-a:0', 'inv-a:1'])
         expect(graph.edges.map((e) => [e.source, e.target])).toEqual([
             [CIRCLE_CENTRE_ID, 'inv-a'],
+            [CIRCLE_CENTRE_ID, 'inv-b'],
             ['inv-a', 'inv-a:0'],
             ['inv-a', 'inv-a:1'],
-            [CIRCLE_CENTRE_ID, 'inv-b'],
         ])
         expect(graph.stats).toMatchObject({ totalNodes: 5, totalEdges: 4 })
+    })
+
+    it("a friend with hundreds of invites draws at most 10 dots and never pushes a later friend out of the graph's 200", () => {
+        const friends = [
+            friend('inv-big', 'sam', 250),
+            ...Array.from({ length: 30 }, (_, i) => friend(`inv-${i}`, `f${i}`, 6)),
+        ]
+        const graph = circleGraph(friends)!
+        // InvitesGraph keeps the first 200 nodes when none has points (a stable sort by 0)
+        const kept = new Set(graph.nodes.slice(0, 200).map((n) => n.id))
+        for (const f of friends) expect(kept.has(f.id)).toBe(true)
+        expect(graph.nodes.filter((n) => n.id.startsWith('inv-big:'))).toHaveLength(CIRCLE_DOTS_PER_FRIEND)
+        expect(graph.nodes).toHaveLength(1 + 31 + 10 + 30 * 6)
     })
 
     it('carries no names and no activity dates: names show only in the friend sheet', () => {

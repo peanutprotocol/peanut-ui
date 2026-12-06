@@ -4230,13 +4230,13 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-circle-busy': {
         route: '/rewards',
-        about: 'Referral v3 Rewards, Your circle: six friends, four with people they invited (17 unnamed dots).',
+        about: 'Referral v3 Rewards, Your circle: six friends, four with people they invited; ben invited 250, drawn as 10 dots, and his sheet says 250 people.',
         responses: { 'GET /rewards': REWARDS_CIRCLE_BUSY },
         completeResponses: ['GET /rewards'],
         views: [
             {
                 id: 'rewards-v3-circle-friend-invited',
-                name: 'Rewards: the sheet of a friend who invited people, with the count',
+                name: 'Rewards: the sheet of a friend who invited 250 people, with the exact count',
                 flow: 'Rewards',
                 route: '/rewards',
                 clickTestIds: ['rewards-friend-ben'],

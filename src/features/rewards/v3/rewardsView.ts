@@ -200,12 +200,16 @@ export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
 
 export const CIRCLE_CENTRE_ID = 'you'
 
+// InvitesGraph's minimal mode keeps only 200 nodes, by points, and circle nodes have none, so order decides:
+// every friend goes in before any dot, and each friend draws at most this many dots (prod has a friend with
+// over 1,000 invites). the friend sheet shows the exact count
+export const CIRCLE_DOTS_PER_FRIEND = 10
+
 /**
  * "Your circle" (decisions.md, invite graph): the user at the centre, each friend, and one unnamed dot per person
- * that friend invited. no names on the canvas, so every node has an empty username; the friend sheet names them.
+ * that friend invited, up to CIRCLE_DOTS_PER_FRIEND. no status or spend marks yet: every node is the same. no names on the canvas, so every node has an empty username; the friend sheet names them.
  * the api sends only a count for friends of friends, so their dots get ids from the friend's invite id
  */
-// ponytail: one dot per invite, no cap; cap or collapse into a "+n" node if a friend with hundreds slows the canvas
 export function circleGraph(friends: InvitedFriend[]): GraphData | null {
     if (friends.length === 0) return null
     const node = (id: string): GraphNode => ({ id, username: '', hasAppAccess: true, kycRegions: null })
@@ -221,7 +225,9 @@ export function circleGraph(friends: InvitedFriend[]): GraphData | null {
     for (const friend of friends) {
         nodes.push(node(friend.id))
         edges.push(edge(CIRCLE_CENTRE_ID, friend.id))
-        for (let i = 0; i < friend.invitedCount; i++) {
+    }
+    for (const friend of friends) {
+        for (let i = 0; i < Math.min(friend.invitedCount, CIRCLE_DOTS_PER_FRIEND); i++) {
             nodes.push(node(`${friend.id}:${i}`))
             edges.push(edge(friend.id, `${friend.id}:${i}`))
         }
