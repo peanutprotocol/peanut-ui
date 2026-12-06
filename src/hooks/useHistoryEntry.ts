@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { type IntentKind } from '@/components/TransactionDetails/strategies/registry'
@@ -19,13 +20,16 @@ const historyEntryDecoder = customDecoder<HistoryEntry>('GET /history/:id', pars
  * Polls every 15 s while the receipt can still change (`isSettling`): a
  * pending transaction can settle, and a withdrawal's network fee can land
  * after the row completes. A completed card or QR payment also polls while
- * its Rewards payback is PENDING, for at most the same ten minutes.
+ * its Rewards payback is PENDING, for at most the same ten minutes from the
+ * first PENDING read.
  */
 export function useHistoryEntry(
     entryId: string | null | undefined,
     kind: IntentKind | undefined,
     { enabled = true, retry }: { enabled?: boolean; retry?: boolean } = {}
 ) {
+    // reads of this query before its payback first read PENDING; settling reads must not spend the payback budget
+    const paybackStart = useRef<{ queryHash: string; readsBefore: number } | null>(null)
     return useQuery({
         queryKey: [TRANSACTIONS, 'entry', entryId, kind],
         enabled: enabled && Boolean(entryId && kind),
@@ -40,12 +44,15 @@ export function useHistoryEntry(
             if (!decoded.ok) throw new Error(decoded.error)
             return completeHistoryEntry(decoded.data)
         },
-        refetchInterval: ({ state }) => {
+        refetchInterval: ({ state, queryHash }) => {
             if (!state.data) return false
             if (isSettling(state.data, Date.now())) return SETTLING_POLL_MS
-            const paybackPending = state.data.extraData?.rewardsPaidBack?.state === 'PENDING'
-            // the count lives on the cached query, so settling reads and earlier visits spend it too; refetch on focus covers a later visit
-            return paybackPending && state.dataUpdateCount < PAYBACK_POLL_LIMIT ? SETTLING_POLL_MS : false
+            if (state.data.extraData?.rewardsPaidBack?.state !== 'PENDING') return false
+            if (paybackStart.current?.queryHash !== queryHash)
+                paybackStart.current = { queryHash, readsBefore: state.dataUpdateCount - 1 }
+            return state.dataUpdateCount - paybackStart.current.readsBefore < PAYBACK_POLL_LIMIT
+                ? SETTLING_POLL_MS
+                : false
         },
     })
 }

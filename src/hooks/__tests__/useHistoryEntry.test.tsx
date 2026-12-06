@@ -261,6 +261,43 @@ describe('useHistoryEntry: a Rewards payback that lands after the payment comple
         expect(mockApiFetch).toHaveBeenCalledTimes(40)
     })
 
+    it('starts the payback budget at the first PENDING read, so 39 settling reads before it do not spend it', async () => {
+        const settling = {
+            ...qrPayment(),
+            json: () =>
+                qrPayment()
+                    .json()
+                    .then((e) => ({ ...e, status: 'PENDING' })),
+        }
+        for (let read = 0; read < 39; read++) mockApiFetch.mockResolvedValueOnce(settling)
+        mockApiFetch
+            .mockResolvedValueOnce(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
+            .mockResolvedValueOnce(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
+            .mockResolvedValue(qrPayment({ amountUsd: 2.5, state: 'PAID' }))
+        const { result } = renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY'), { wrapper })
+
+        // PAID is final, so the extra minute adds no read
+        await act(() => jest.advanceTimersByTimeAsync(41 * 15_000 + 60_000))
+        expect(result.current.data?.extraData?.rewardsPaidBack?.state).toBe('PAID')
+        expect(mockApiFetch).toHaveBeenCalledTimes(42)
+    })
+
+    it('still stops a PENDING payback after ten minutes of reads when settling reads came first', async () => {
+        const settling = {
+            ...qrPayment(),
+            json: () =>
+                qrPayment()
+                    .json()
+                    .then((e) => ({ ...e, status: 'PENDING' })),
+        }
+        for (let read = 0; read < 39; read++) mockApiFetch.mockResolvedValueOnce(settling)
+        mockApiFetch.mockResolvedValue(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
+        renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY'), { wrapper })
+
+        await act(() => jest.advanceTimersByTimeAsync(40 * 60_000))
+        expect(mockApiFetch).toHaveBeenCalledTimes(39 + 40)
+    })
+
     it.each([
         ['a PAID payback', qrPayment({ amountUsd: 2.5, state: 'PAID' })],
         ['no payback', qrPayment()],
