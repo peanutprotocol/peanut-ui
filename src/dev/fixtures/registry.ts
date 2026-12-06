@@ -1645,6 +1645,26 @@ const PUBLIC_RECEIPT_QR_PAY_ENTRY = {
     },
 }
 
+// a perk_usage row as /users/history projects it, so the reward receipt has a fixture
+const PERK_REWARD_ENTRY = {
+    uuid: 'fixture-perk-reward',
+    type: 'TRANSACTION_INTENT',
+    timestamp: new Date('2026-10-29T12:00:00.000Z'),
+    amount: '5',
+    chainId: '42161',
+    tokenSymbol: 'USDC',
+    tokenAddress: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+    status: 'COMPLETED',
+    userRole: 'RECIPIENT',
+    senderAccount: { identifier: 'peanut', type: 'PEANUT_WALLET', isUser: false },
+    recipientAccount: { identifier: 'demo', type: 'PEANUT_WALLET', isUser: true, username: 'demo' },
+    extraData: {
+        kind: 'PERK_REWARD',
+        usdAmount: '5',
+        perkReward: { reason: 'Card cashback', discountPercentage: 100 },
+    },
+}
+
 const AVATAR_PEERS = [
     PEER('alice', 'Alice Nguyen', 'basic.frog'),
     PEER('bob', 'Bob Carter', 'basic.avocado'),
@@ -6601,6 +6621,14 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             'GET /users/history': { entries: [PUBLIC_RECEIPT_QR_PAY_ENTRY], hasMore: false },
             'GET /history/fixture-public-receipt-qr-pay': PUBLIC_RECEIPT_QR_PAY_ENTRY,
+        },
+    },
+    'history-perk-reward-receipt': {
+        route: '/history?tx=fixture-perk-reward',
+        about: 'A completed Peanut reward (perk) receipt: title, amount, reason and date.',
+        responses: {
+            'GET /users/history': { entries: [PERK_REWARD_ENTRY], hasMore: false },
+            'GET /history/fixture-perk-reward': PERK_REWARD_ENTRY,
         },
     },
     'empty-history': {
