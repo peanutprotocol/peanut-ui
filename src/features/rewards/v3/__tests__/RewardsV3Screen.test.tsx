@@ -227,12 +227,12 @@ describe('people invited', () => {
 describe('your circle', () => {
     it('sits on the people invited list once there is a friend', async () => {
         await renderScreen(REWARDS_EXAMPLE)
-        expect(screen.getByRole('img', { name: 'Circle of friends' })).toBeInTheDocument()
+        expect(screen.getByRole('group', { name: 'Circle of friends' })).toBeInTheDocument()
     })
 
     it('is not drawn with no friends: a lone centre says nothing', async () => {
         await renderScreen(REWARDS_NEW_INVITER)
-        expect(screen.queryByRole('img', { name: 'Circle of friends' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('group', { name: 'Circle of friends' })).not.toBeInTheDocument()
     })
 
     it('the friend sheet says how many people the friend invited, as a count only', async () => {

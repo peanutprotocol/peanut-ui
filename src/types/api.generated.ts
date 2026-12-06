@@ -15677,7 +15677,7 @@ export interface paths {
                                 id: string;
                                 /** @description True while a Reward from this friend is IN_REVIEW. */
                                 inReview: boolean;
-                                /** @description How many people this friend invited, for the "Your circle" graph. A count only: their names and ids never leave the api. */
+                                /** @description How many people this friend invited, for the "Circle of friends" graph. A count only: their names and ids never leave the api. */
                                 invitedCount: number;
                                 /** @description The friend's next step, as the step sweep would pay it. Null when no further step pays the inviter for this friend: every step done, the spend window closed, a market outside the programme or stopped, or the 10-paid-friend limit. */
                                 nextStep: {

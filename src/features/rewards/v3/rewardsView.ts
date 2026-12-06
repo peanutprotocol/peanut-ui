@@ -213,7 +213,7 @@ export const circleHiddenFriends = (friends: InvitedFriend[]): number =>
     Math.max(0, friends.length - CIRCLE_MAX_FRIENDS)
 
 /**
- * "Your circle" (decisions.md, invite graph): the user at the centre, each friend, and one unnamed dot per person
+ * "Circle of friends" (decisions.md, invite graph): the user at the centre, each friend, and one unnamed dot per person
  * that friend invited, within the bounds above. no status or spend marks yet: every node is the same. no names
  * on the canvas, so every node has an empty username; the friend sheet names them.
  * the api sends only a count for friends of friends, so their dots get ids from the friend's invite id

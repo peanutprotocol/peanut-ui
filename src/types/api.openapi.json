@@ -30692,7 +30692,7 @@
 														"type": "boolean"
 													},
 													"invitedCount": {
-														"description": "How many people this friend invited, for the \"Your circle\" graph. A count only: their names and ids never leave the api.",
+														"description": "How many people this friend invited, for the \"Circle of friends\" graph. A count only: their names and ids never leave the api.",
 														"minimum": 0,
 														"type": "integer"
 													},

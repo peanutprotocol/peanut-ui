@@ -341,13 +341,13 @@ export const REWARDS_LEGACY: RewardsResponse = {
     offerStopped: false,
 }
 
-/** "Your circle" with friends who invited nobody yet: the centre and the four friends, no further dots */
+/** "Circle of friends" with friends who invited nobody yet: the centre and the four friends, no further dots */
 export const REWARDS_CIRCLE_NO_INVITES: RewardsResponse = {
     ...REWARDS_SCREEN_DEFAULT,
     friends: REWARDS_SCREEN_DEFAULT.friends.map((f) => ({ ...f, invitedCount: 0 })),
 }
 
-/** "Your circle" for a busy inviter: six friends, four of whom invited people of their own; ben invited 250, drawn as 10 dots */
+/** "Circle of friends" for a busy inviter: six friends, four of whom invited people of their own; ben invited 250, drawn as 10 dots */
 export const REWARDS_CIRCLE_BUSY: RewardsResponse = {
     ...REWARDS_SCREEN_DEFAULT,
     friends: [
@@ -360,7 +360,7 @@ export const REWARDS_CIRCLE_BUSY: RewardsResponse = {
     ],
 }
 
-/** "Your circle" past its bound: 220 friends, so the circle draws 150 and says 70 more are in the list below */
+/** "Circle of friends" past its bound: 220 friends, so the circle draws 150 and says 70 more are in the list below */
 export const REWARDS_CIRCLE_CROWDED: RewardsResponse = {
     ...REWARDS_SCREEN_DEFAULT,
     friends: Array.from({ length: 220 }, (_, i) => ({

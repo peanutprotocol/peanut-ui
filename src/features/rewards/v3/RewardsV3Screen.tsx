@@ -76,7 +76,13 @@ export function RewardsV3Screen() {
         enabled: !!user?.user.userId,
     })
     // one graph per response: a new object would restart the force layout whenever a sheet opens or closes
-    const circle = useMemo(() => (data ? circleGraph(data.friends) : null), [data])
+    const { circle, circleHidden } = useMemo(
+        () => ({
+            circle: data ? circleGraph(data.friends) : null,
+            circleHidden: data ? circleHiddenFriends(data.friends) : 0,
+        }),
+        [data]
+    )
 
     // with no user the query never runs; once auth settles that is a failed load, not a reason to wait
     const noUser = !user?.user.userId && !isFetchingUser
@@ -197,7 +203,7 @@ export function RewardsV3Screen() {
                         <Section title={t('peopleInvited')}>
                             {/* the list below holds the same friends for keyboard and screen reader users */}
                             {circle && (
-                                <Card role="img" aria-label={t('circleTitle')} className="overflow-hidden p-0">
+                                <Card role="group" aria-label={t('circleTitle')} className="overflow-hidden p-0">
                                     <InvitesGraph
                                         minimal
                                         data={circle}
@@ -210,9 +216,9 @@ export function RewardsV3Screen() {
                                     />
                                 </Card>
                             )}
-                            {circleHiddenFriends(data.friends) > 0 && (
+                            {circleHidden > 0 && (
                                 <p className="text-body-s text-foreground-secondary" data-testid="rewards-circle-more">
-                                    {t('circleMore', { count: circleHiddenFriends(data.friends) })}
+                                    {t('circleMore', { count: circleHidden })}
                                 </p>
                             )}
                             {data.friends.length > 0 && (

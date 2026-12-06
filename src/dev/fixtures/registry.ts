@@ -4222,16 +4222,16 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         ],
     },
-    // "Your circle" (TASK-25297): rewards-v3-example is the circle with invite counts, rewards-v3-new-inviter the empty one
+    // "Circle of friends" (TASK-25297): rewards-v3-example is the circle with invite counts, rewards-v3-new-inviter the empty one
     'rewards-v3-circle-no-invites': {
         route: '/rewards',
-        about: 'Referral v3 Rewards, Your circle: four friends around the centre, none of them invited anyone yet.',
+        about: 'Referral v3 Rewards, Circle of friends: four friends around the centre, none of them invited anyone yet.',
         responses: { 'GET /rewards': REWARDS_CIRCLE_NO_INVITES },
         completeResponses: ['GET /rewards'],
     },
     'rewards-v3-circle-busy': {
         route: '/rewards',
-        about: 'Referral v3 Rewards, Your circle: six friends, four with people they invited; ben invited 250, drawn as 10 dots, and his sheet says 250 people.',
+        about: 'Referral v3 Rewards, Circle of friends: six friends, four with people they invited; ben invited 250, drawn as 10 dots, and his sheet says 250 people.',
         responses: { 'GET /rewards': REWARDS_CIRCLE_BUSY },
         completeResponses: ['GET /rewards'],
         views: [
@@ -4247,7 +4247,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-circle-crowded': {
         route: '/rewards',
-        about: 'Referral v3 Rewards, Your circle past its bound: 220 friends, the circle draws 150 and says 70 more are in the list below.',
+        about: 'Referral v3 Rewards, Circle of friends past its bound: 220 friends, the circle draws 150 and says 70 more are in the list below.',
         responses: { 'GET /rewards': REWARDS_CIRCLE_CROWDED },
         completeResponses: ['GET /rewards'],
     },
