@@ -16,6 +16,7 @@ import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFl
 import { EInviteType } from '@/services/services.types'
 import { disableDemoMode, isDemoMode } from '@/utils/demo'
 import { readInviteCode, stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
+import { settlePendingInviteAttribution } from '@/services/pending-invite-attribution'
 import {
     controlsOf,
     eventsOf,
@@ -68,6 +69,25 @@ jest.mock('posthog-js', () => ({
         featureFlags: { hasLoadedFlags: true },
     },
 }))
+let mockIOSNative = false
+// undefined keeps the config's value; one test turns the stop switch on
+let mockOfferStopped: boolean | undefined
+jest.mock('@/constants/referral-v3.consts', () => {
+    const actual = jest.requireActual('@/constants/referral-v3.consts')
+    return {
+        ...actual,
+        get REFERRAL_V3_OFFER_STOPPED() {
+            return mockOfferStopped ?? actual.REFERRAL_V3_OFFER_STOPPED
+        },
+    }
+})
+jest.mock('@/utils/native-platform', () => {
+    const actual = jest.requireActual('@/utils/native-platform')
+    return {
+        ...actual,
+        useNativePlatform: () => ({ ...actual.useNativePlatform(), isIOSNative: mockIOSNative }),
+    }
+})
 jest.mock('@/components/Setup/components/SetupLanguageSwitcher', () => ({ SetupLanguageSwitcher: () => null }))
 
 const SUGGEST_PATH = '/users/username/suggest'
@@ -79,13 +99,14 @@ const CHECK_FAILED = { success: false, attributionResolved: false }
 
 const probe = {} as { context: ReturnType<typeof useSetupFlowContext> }
 
-function Seed({ selection, children }: { selection: string; children: ReactNode }) {
+function Seed({ selection, residence, children }: { selection: string; residence: string; children: ReactNode }) {
     const context = useSetupFlowContext()
     const [ready, setReady] = useState(false)
     useLayoutEffect(() => {
         // Username (02) ran before Invite: the name is the person's own, no account yet.
         context.setUsername('newbie')
         context.setInviteSelection(selection)
+        context.setResidenceCountry(residence)
         setReady(true)
         // seed once, as the earlier steps would have
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,12 +115,14 @@ function Seed({ selection, children }: { selection: string; children: ReactNode 
     return ready ? <>{children}</> : null
 }
 
-const renderInvite = ({ selection = '', locale = 'en' as TestLocale } = {}) =>
+const renderInvite = ({ selection = '', residence = '', locale = 'en' as TestLocale } = {}) =>
     renderInShell('invite', <InviteScreen />, {
         locale,
         wrap: (node) => (
             <SetupFlowProvider masterScreenIds={setupScreenIds}>
-                <Seed selection={selection}>{node}</Seed>
+                <Seed selection={selection} residence={residence}>
+                    {node}
+                </Seed>
             </SetupFlowProvider>
         ),
     })
@@ -165,8 +188,14 @@ beforeEach(() => {
     sessionStorage.clear()
     disableDemoMode()
     mockIsLoading = false
+    mockIOSNative = false
+    mockOfferStopped = undefined
     for (const key of Object.keys(mockFlags)) delete mockFlags[key]
-    mockValidateInviter.mockResolvedValue(FOUND)
+    // stands in for the api: it finds the friend's market by the residence answer sent (argentina, brazil)
+    mockValidateInviter.mockImplementation(async (_code: string, country?: string) => ({
+        ...FOUND,
+        referralOfferEligible: country === 'AR' || country === 'BR',
+    }))
     mockApiFetch.mockResolvedValue(suggestAnswer(200, { suggestions: [] }))
 })
 afterEach(() => {
@@ -192,7 +221,7 @@ describe('04 Invite: checking', () => {
         expect(primary()).toBeDisabled()
         await advance(1)
         expect(mockValidateInviter).toHaveBeenCalledTimes(1)
-        expect(mockValidateInviter).toHaveBeenCalledWith('alice')
+        expect(mockValidateInviter).toHaveBeenCalledWith('alice', undefined)
         expect(primary()).toBeEnabled()
     })
 
@@ -473,17 +502,17 @@ describe('04 Invite: Continue and Skip', () => {
         renderInvite()
         expect(field()).toHaveValue('alice')
         await advance(0)
-        expect(mockValidateInviter).toHaveBeenCalledWith('alice')
+        expect(mockValidateInviter).toHaveBeenCalledWith('alice', undefined)
         await tap(primary())
         expect(probe.context.inviteSelection).toBe('alice')
         expect(mockHandleNext).toHaveBeenCalledTimes(1)
     })
 
-    it('P2-27 Skip never clears an invite-link stash or a tracked-link stash', async () => {
-        stashInvite('bob', EInviteType.PAYMENT_LINK)
+    it('P2-27 an invite link shows no Skip; Skip clears a passive stash (TASK-25479, Kush 4 Dec)', async () => {
+        stashInvite('bobby', EInviteType.PAYMENT_LINK)
         const first = renderInvite()
-        await tap(skip())
-        expect(readInviteCode()).toBe('bob')
+        expect(within(footer()).queryByRole('button', { name: k('common.skip') })).toBeNull()
+        expect(readInviteCode()).toBe('bobby')
         first.unmount()
 
         localStorage.clear()
@@ -491,7 +520,7 @@ describe('04 Invite: Continue and Skip', () => {
         stashAcquisitionInvite('alice')
         renderInvite()
         await tap(skip())
-        expect(readInviteCode()).toBe('alice')
+        expect(readInviteCode()).toBe('')
         expect(mockAcceptInvite).not.toHaveBeenCalled()
     })
 
@@ -679,8 +708,380 @@ describe('04 Invite: "Did you mean" chips (flag signup-rollout-inviter-suggestio
         await advance(749)
         expect(primary()).toBeDisabled()
         await advance(1)
-        expect(mockValidateInviter).toHaveBeenLastCalledWith('martin')
+        expect(mockValidateInviter).toHaveBeenLastCalledWith('martin', undefined)
         expect(primary()).toBeEnabled()
         expect(setupState()).toBe('found')
+    })
+})
+
+describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
+    const rawEnd: Record<TestLocale, string> = {
+        en: 'Jan 7',
+        'es-419': '7 ene',
+        'es-AR': '7 ene',
+        'pt-BR': '7 de jan',
+    }
+    const offer = (locale: TestLocale = 'en') =>
+        k('invite.offer', { spend: 100, reward: 10, endDate: rawEnd[locale] }, locale)
+    const title = () => screen.getByRole('heading', { level: 1 })
+
+    beforeEach(() => {
+        // inside the offer window, in local time
+        jest.setSystemTime(new Date(2026, 11, 15, 12))
+    })
+
+    it.each(['en', 'es-AR'] as const)(
+        '(%s) an invite link prefills the inviter read-only, found, with no Skip and one tap on Continue',
+        async (locale) => {
+            stashInvite('Mike', EInviteType.DIRECT)
+            renderInvite({ residence: 'AR', locale })
+            await advance(0)
+            expect(field(locale)).toHaveValue('mike')
+            expect(field(locale)).toHaveAttribute('readonly')
+            expect(mockValidateInviter.mock.calls).toEqual([['mike', 'AR']])
+            expect(setupState()).toBe('found')
+            expect(title()).toHaveTextContent(loose(k('invite.titleInvited', { name: 'mike' }, locale)))
+            expect(screen.getByText(loose(offer(locale)))).toBeInTheDocument()
+            expect(screen.queryByText(loose(k('invite.desc', {}, locale)))).not.toBeInTheDocument()
+            expect(within(footer()).queryByRole('button', { name: k('common.skip', {}, locale) })).toBeNull()
+            await tap(primary())
+            expect(probe.context.inviteSelection).toBe('mike')
+            expect(mockHandleNext).toHaveBeenCalledTimes(1)
+        }
+    )
+
+    it('Continue confirms the link inviter: the field cannot change it, and attribution accepts it', async () => {
+        mockAcceptInvite.mockResolvedValue({
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            claims: [],
+        })
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        fireEvent.change(field(), { target: { value: 'alice' } })
+        await advance(750)
+        expect(field()).toHaveValue('mike')
+        expect(mockValidateInviter.mock.calls).toEqual([['mike', 'AR']])
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('mike')
+        await act(async () => {
+            await settlePendingInviteAttribution('u1', 'registration')
+        })
+        expect(mockAcceptInvite).toHaveBeenCalledTimes(1)
+        expect(mockAcceptInvite).toHaveBeenCalledWith('mike', EInviteType.DIRECT)
+    })
+
+    it('a link inviter the lookup cannot find unlocks the field and brings Skip back, with no offer', async () => {
+        mockValidateInviter.mockResolvedValue(NOT_FOUND)
+        stashInvite('ghost', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('not-found')
+        expect(field()).not.toHaveAttribute('readonly')
+        expect(skip()).toBeInTheDocument()
+        expect(title()).toHaveTextContent(loose(k('invite.title')))
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+    })
+
+    const ACCEPTED = { success: true, attributionResolved: true, onboardingResolved: true, claims: [] }
+    const answers = (byCode: Record<string, unknown>) =>
+        mockValidateInviter.mockImplementation(
+            async (code: string) => byCode[code] ?? { ...FOUND, referralOfferEligible: true }
+        )
+    const settle = async (userId: string) => {
+        await act(async () => {
+            await settlePendingInviteAttribution(userId, 'registration')
+        })
+    }
+
+    it('(a) a link inviter not found, then "bobby" found and Continue: bobby is accepted, the link inviter is not', async () => {
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        answers({ ghost: NOT_FOUND })
+        stashInvite('ghost', EInviteType.PAYMENT_LINK)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('not-found')
+        await typeAndSettle('bobby')
+        expect(setupState()).toBe('found')
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('bobby')
+        await settle('user-a')
+        expect(mockAcceptInvite.mock.calls).toEqual([['bobby', EInviteType.DIRECT]])
+    })
+
+    it('(b) a link inviter whose check failed, then "bobby" and Continue: bobby is accepted', async () => {
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        answers({ alice: CHECK_FAILED })
+        stashInvite('alice', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('check-failed')
+        await typeAndSettle('bobby')
+        await tap(primary())
+        await settle('user-b')
+        expect(mockAcceptInvite.mock.calls).toEqual([['bobby', EInviteType.DIRECT]])
+    })
+
+    it('(c) a link inviter whose check failed, then Skip: no invite is accepted', async () => {
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        answers({ alice: CHECK_FAILED })
+        stashInvite('alice', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('check-failed')
+        await tap(skip())
+        expect(probe.context.inviteSelection).toBe('')
+        expect(readInviteCode()).toBe('')
+        await settle('user-c')
+        expect(mockAcceptInvite).not.toHaveBeenCalled()
+    })
+
+    it('a link code too short to look up unlocks the step at once; Skip clears the link', async () => {
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        stashInvite('abc', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(mockValidateInviter).not.toHaveBeenCalled()
+        expect(setupState()).toBe('not-found')
+        expect(field()).not.toHaveAttribute('readonly')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        await tap(skip())
+        expect(probe.context.inviteSelection).toBe('')
+        expect(readInviteCode()).toBe('')
+        await settle('user-short-skip')
+        expect(mockAcceptInvite).not.toHaveBeenCalled()
+    })
+
+    it('a link code too short to look up, then "bobby" found and Continue: bobby is accepted', async () => {
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        stashInvite('abc', EInviteType.PAYMENT_LINK)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        await typeAndSettle('bobby')
+        expect(setupState()).toBe('found')
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('bobby')
+        await settle('user-short-continue')
+        expect(mockAcceptInvite.mock.calls).toEqual([['bobby', EInviteType.DIRECT]])
+    })
+
+    it('while the field is locked, Continue keeps the link stash as it is', async () => {
+        stashInvite('mike', EInviteType.PAYMENT_LINK)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        await tap(primary())
+        expect(readInviteCode()).toBe('mike')
+        mockAcceptInvite.mockResolvedValue(ACCEPTED)
+        await settle('user-d')
+        expect(mockAcceptInvite.mock.calls).toEqual([['mike', EInviteType.PAYMENT_LINK]])
+    })
+
+    it('a second link stashed after the prefill moves the locked field to the new inviter', async () => {
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(field()).toHaveValue('mike')
+        await act(async () => stashInvite('nora', EInviteType.DIRECT))
+        await advance(0)
+        expect(field()).toHaveValue('nora')
+        expect(field()).toHaveAttribute('readonly')
+        expect(setupState()).toBe('found')
+        expect(title()).toHaveTextContent(loose(k('invite.titleInvited', { name: 'nora' })))
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('nora')
+    })
+
+    it('once unlocked, the field stays editable while typing, even the link inviter, and Clear works', async () => {
+        answers({ ghost: NOT_FOUND })
+        stashInvite('ghost', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('not-found')
+        type('gho')
+        expect(field()).not.toHaveAttribute('readonly')
+        type('ghost')
+        expect(field()).toHaveValue('ghost')
+        expect(field()).not.toHaveAttribute('readonly')
+        fireEvent.click(screen.getByRole('button', { name: k('invite.clearAria') }))
+        expect(field()).toHaveValue('')
+    })
+
+    it('shows the offer line only once the inviter is found', async () => {
+        const answer = deferred<Record<string, unknown>>()
+        mockValidateInviter.mockReturnValue(answer.promise)
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('checking')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        await act(async () => answer.resolve({ ...FOUND, referralOfferEligible: true }))
+        await advance(0)
+        expect(screen.getByText(loose(offer()))).toBeInTheDocument()
+    })
+
+    // S-3, S-4: the invite page's own sentence, and the end date in the order the rewards screen prints
+    it('says the offer in the invite page words, with the end date the other offer surfaces use', async () => {
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'BR' })
+        await advance(0)
+        expect(screen.getByText(loose(offer()))).toHaveTextContent(
+            'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
+        )
+    })
+
+    it.each([
+        ['es-419', 'USD 100', '7 ene'],
+        ['es-AR', 'USD 100', '7 ene'],
+        ['pt-BR', 'USD 100', '7 de jan'],
+    ] as const)('(%s) writes dollars as USD and the end date in the short form', async (locale, money, end) => {
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'BR', locale })
+        await advance(0)
+        const line = screen.getByText(loose(offer(locale)))
+        expect(line).toHaveTextContent(money)
+        expect(line).toHaveTextContent(`${end}.`)
+        expect(line.textContent).not.toContain('US$')
+    })
+
+    it.each(['en', 'es-419', 'es-AR', 'pt-BR'] as const)(
+        '(%s) on iOS says points for the person’s own card or QR payments, with no dollars, friends or end date',
+        async (locale) => {
+            mockIOSNative = true
+            stashInvite('mike', EInviteType.DIRECT)
+            renderInvite({ residence: 'AR', locale })
+            await advance(0)
+            const line = screen.getByText(loose(k('iosCopy.invite.offer', {}, locale)))
+            expect(line.textContent).not.toMatch(/\$|USD|amig|friend|\bene\b|\bjan\b/i)
+            expect(screen.queryByText(loose(offer(locale)))).not.toBeInTheDocument()
+        }
+    )
+
+    it('sends the residence answer and hides the offer line when the api says no, keeping the usual line', async () => {
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'US' })
+        await advance(0)
+        expect(mockValidateInviter.mock.calls).toEqual([['mike', 'US']])
+        expect(setupState()).toBe('found')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
+    })
+
+    it('hides the offer line when the stop switch is on', async () => {
+        mockOfferStopped = true
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('found')
+        expect(title()).toHaveTextContent(loose(k('invite.titleInvited', { name: 'mike' })))
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
+    })
+
+    it('hides the offer line after the offer ends', async () => {
+        jest.setSystemTime(new Date(2027, 0, 8, 9))
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(setupState()).toBe('found')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['no residence answer', ''],
+        ['a code outside the residence list', 'QQ'],
+    ])('sends no country with %s, so the api decides by ip', async (_label, residence) => {
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence })
+        await advance(0)
+        expect(mockValidateInviter.mock.calls).toEqual([['mike', undefined]])
+        expect(setupState()).toBe('found')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+    })
+
+    it('sends a lowercase residence answer as an uppercase code', async () => {
+        stashInvite('mike', EInviteType.DIRECT)
+        renderInvite({ residence: 'ar' })
+        await advance(0)
+        expect(mockValidateInviter.mock.calls).toEqual([['mike', 'AR']])
+    })
+
+    // dev (ded47f26b): an /invite page view leaves only a passive stash. Kush (4 Dec): it fills the field, editable,
+    // with the offer line; Continue with another inviter replaces it and Skip clears it, so shown = credited
+    describe('a passive stash from an invite page view', () => {
+        it('fills the field, editable with Skip, and shows the offer line once the api finds the inviter eligible', async () => {
+            stashAcquisitionInvite('creator')
+            renderInvite({ residence: 'AR' })
+            await advance(0)
+            expect(field()).toHaveValue('creator')
+            expect(field()).not.toHaveAttribute('readonly')
+            expect(mockValidateInviter.mock.calls).toEqual([['creator', 'AR']])
+            expect(setupState()).toBe('found')
+            expect(screen.getByText(loose(offer()))).toBeInTheDocument()
+            expect(screen.queryByText(loose(k('invite.desc')))).not.toBeInTheDocument()
+            expect(skip()).toBeInTheDocument()
+        })
+
+        it('shows no offer line when the api says the friend is outside the markets', async () => {
+            stashAcquisitionInvite('creator')
+            renderInvite({ residence: 'US' })
+            await advance(0)
+            expect(setupState()).toBe('found')
+            expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+            expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
+        })
+
+        it('found and Continue: that inviter is accepted', async () => {
+            mockAcceptInvite.mockResolvedValue(ACCEPTED)
+            stashAcquisitionInvite('creator')
+            renderInvite({ residence: 'AR' })
+            await advance(0)
+            await tap(primary())
+            expect(probe.context.inviteSelection).toBe('creator')
+            expect(readInviteCode()).toBe('creator')
+            await settle('user-acq-continue')
+            expect(mockAcceptInvite.mock.calls).toEqual([['creator', EInviteType.DIRECT]])
+        })
+
+        it('another inviter typed, found and Continue: the typed inviter is accepted, the passive one is not', async () => {
+            mockAcceptInvite.mockResolvedValue(ACCEPTED)
+            stashAcquisitionInvite('creator')
+            renderInvite({ residence: 'AR' })
+            await advance(0)
+            await typeAndSettle('bobby')
+            expect(setupState()).toBe('found')
+            // the offer line belongs to the inviter the link named; the typed one gets the usual line
+            expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+            await tap(primary())
+            expect(probe.context.inviteSelection).toBe('bobby')
+            expect(readInviteCode()).toBe('bobby')
+            await settle('user-acq-typed')
+            expect(mockAcceptInvite.mock.calls).toEqual([['bobby', EInviteType.DIRECT]])
+        })
+
+        it('Skip: no invite is accepted', async () => {
+            mockAcceptInvite.mockResolvedValue(ACCEPTED)
+            stashAcquisitionInvite('creator')
+            renderInvite({ residence: 'AR' })
+            await advance(0)
+            await tap(skip())
+            expect(probe.context.inviteSelection).toBe('')
+            expect(readInviteCode()).toBe('')
+            await settle('user-acq-skip')
+            expect(mockAcceptInvite).not.toHaveBeenCalled()
+        })
+    })
+
+    it('a sign-up without an invite keeps the usual title, line and Skip, with no offer', async () => {
+        renderInvite({ residence: 'AR' })
+        await advance(0)
+        expect(field()).toHaveValue('')
+        expect(title()).toHaveTextContent(loose(k('invite.title')))
+        expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        expect(skip()).toBeInTheDocument()
+        await typeAndSettle('mike')
+        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
     })
 })

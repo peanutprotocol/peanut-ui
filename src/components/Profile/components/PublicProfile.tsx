@@ -77,6 +77,8 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
         posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, {
             source: REFERRAL_SOURCES.PUBLIC_PROFILE_GUEST,
             link_type: 'invite_code',
+            // the guest's profile view, stamped like INVITE_PAGE_VIEWED: the owner is the inviter
+            inviter_username: toInviteCode(username),
         })
     }, [isFetchingUser, isLoggedIn, username])
 

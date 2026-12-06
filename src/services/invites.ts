@@ -46,6 +46,8 @@ export type ValidateInviteResult = {
     onboardingResolved: boolean
     username: string
     legacyAcquisition?: LegacyInviteAcquisition
+    /** The api's answer for the friend's offer line; the api owns the market list. */
+    referralOfferEligible: boolean
 }
 
 export const invitesApi = {
@@ -125,9 +127,9 @@ export const invitesApi = {
         }
     },
 
-    validateInviteCode: async (inviteCode: string): Promise<ValidateInviteResult> => {
+    validateInviteCode: async (inviteCode: string, country?: string): Promise<ValidateInviteResult> => {
         try {
-            const res = await validateInviteCode(toInviteCode(inviteCode))
+            const res = await validateInviteCode(toInviteCode(inviteCode), country)
             return {
                 success: res.data?.success || false,
                 ...(res.status === 400 || res.status === 404 ? { notFound: true } : {}),
@@ -135,10 +137,17 @@ export const invitesApi = {
                 onboardingResolved: res.data?.onboardingResolved === true,
                 username: res.data?.username || '',
                 legacyAcquisition: res.data?.legacyAcquisition,
+                referralOfferEligible: res.data?.referralOfferEligible === true,
             }
         } catch (e) {
             console.error('Error validating invite code:', e)
-            return { success: false, attributionResolved: false, onboardingResolved: false, username: '' }
+            return {
+                success: false,
+                attributionResolved: false,
+                onboardingResolved: false,
+                username: '',
+                referralOfferEligible: false,
+            }
         }
     },
 }

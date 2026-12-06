@@ -36,6 +36,7 @@ export type Verdict = 'show' | 'pending' | 'done' | 'ineligible' | 'unknown'
 export type AskId =
     | 'app-update-important'
     | 'app-update-regular'
+    | 'referral-invite'
     | 'verification-deadline'
     | 'cap-nudge'
     | 'maintenance'
@@ -256,6 +257,8 @@ export interface JourneyState {
     hasFullName: boolean
     /** undefined while loading; the query only runs for activated users */
     rewardsPendingUsd: number | undefined
+    /** a referral v3 reward that opens the invite prompt exists; null while GET /rewards loads, absent or false when none */
+    firstFriendReward?: boolean | null
     /** the profile's copy of the ledger (unknown shape until sanitised); undefined on an older API */
     serverLedger: unknown
     arrival: 'unknown' | 'none' | 'raised'

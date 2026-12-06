@@ -4,9 +4,15 @@ import { useAppOrigin } from '@/hooks/useAppOrigin'
 import ActionModal from '@/components/Global/ActionModal'
 import ShareButton from '@/components/Global/ShareButton'
 import { generateInviteCodeLink } from '@/utils/general.utils'
-import { ANALYTICS_EVENTS, MODAL_TYPES, REFERRAL_SOURCES } from '@/constants/analytics.consts'
+import { ANALYTICS_EVENTS, MODAL_TYPES, REFERRAL_SOURCES, SHARE_CHANNELS } from '@/constants/analytics.consts'
 import posthog from 'posthog-js'
+import { captureShareEvent } from '@/utils/share-events.utils'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
+import { useAuth } from '@/context/authContext'
+import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
+import { useLocale } from 'next-intl'
 import { useEffect, useRef } from 'react'
 import QRCode from 'react-qr-code'
 
@@ -27,7 +33,17 @@ interface InviteFriendsModalProps {
 export default function InviteFriendsModal({ visible, onClose, username, source }: InviteFriendsModalProps) {
     const origin = useAppOrigin()
     const t = useAppTranslations('global')
+    const tOffer = useReferralOfferTranslations('global')
+    const locale = useLocale()
+    const { user } = useAuth()
     const { inviteLink } = generateInviteCodeLink(username, REFERRAL_SOURCES.INVITE_MODAL, origin)
+    const offer = sharerSeesReferralOffer(user?.residence) ? referralOfferValues(locale) : null
+    const showRewardsV3 = useRewardsV3Screen()
+    // outside the offer the v3 rewards screen promises nothing per friend payment, so neither does its modal
+    const noOfferDescription = showRewardsV3
+        ? t('inviteFriendsModal.descriptionNoRewards')
+        : t('inviteFriendsModal.description')
+    const description = offer ? tOffer('inviteFriendsModal.descriptionOffer', offer) : noOfferDescription
 
     const hasTrackedShow = useRef(false)
 
@@ -39,6 +55,7 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
                 source: source ?? REFERRAL_SOURCES.INVITE_MODAL,
                 // this modal always shares generateInviteCodeLink's URL
                 link_type: 'invite_code',
+                channel: SHARE_CHANNELS.QR_SHOWN,
             })
         }
     }, [visible, source])
@@ -53,7 +70,7 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
             visible={visible}
             onClose={handleClose}
             title={t('inviteFriendsModal.title')}
-            description={t('inviteFriendsModal.description')}
+            description={description}
             tone="peanut"
             icon="user-plus"
             content={
@@ -75,12 +92,15 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
                     <ShareButton
                         url={inviteLink}
                         title={t('inviteFriendsModal.shareSheetTitle')}
-                        onSuccess={() => {
-                            posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { source, link_type: 'invite_code' })
-                            posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, {
+                        text={offer ? tOffer('inviteFriendsModal.shareTextOffer', offer) : undefined}
+                        onSuccess={(channel) => {
+                            const properties = {
                                 source: source ?? REFERRAL_SOURCES.INVITE_MODAL,
                                 link_type: 'invite_code',
-                            })
+                                channel,
+                            }
+                            captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, properties)
+                            captureShareEvent(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, properties)
                         }}
                     >
                         {t('inviteFriendsModal.shareCta')}

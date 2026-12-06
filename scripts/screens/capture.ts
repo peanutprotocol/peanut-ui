@@ -286,7 +286,7 @@ async function main() {
                 if (copyRecording === 'recorded') await page.addInitScript(installCopyRecorder)
                 // Freeze Date only: Playwright's clock also replaces the page's timers, which held React
                 // Query's update delivery for seconds and let a screen settle after it was captured.
-                await page.addInitScript(freezeDate, Date.parse('2026-09-01T12:00:00Z'))
+                await page.addInitScript(freezeDate, Date.parse(screen.now ?? '2026-09-01T12:00:00Z'))
                 if (flagsSettable) await page.addInitScript(installFlagRecorder, screen.flags ?? {})
                 await page.addInitScript(
                     ({ locale, geoCountry }) => {

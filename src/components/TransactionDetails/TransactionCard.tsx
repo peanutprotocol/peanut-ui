@@ -15,7 +15,7 @@ import {
     isCardPaymentEntry,
     isPerkReward,
 } from '@/components/TransactionDetails/transaction-predicates'
-import { useTranslations } from 'next-intl'
+import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { formatNumberForDisplay, printableUserHandle, isStableCoin, shortenStringLong } from '@/utils/general.utils'
 import {
     getAvatarUrl,
@@ -100,7 +100,7 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
     }, [isSelected])
     const { triggerHaptic } = useAppHaptic()
     const router = useRouter()
-    const t = useTranslations('transaction')
+    const t = useAppTranslations('transaction')
 
     const handleClick = () => {
         triggerHaptic()

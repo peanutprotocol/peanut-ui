@@ -227,13 +227,14 @@ describe('PublicProfile guest door', () => {
         expect(posthog.capture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, expect.anything())
     })
 
-    it('fires the referral impression once auth has settled on a guest', async () => {
-        renderProfile(<PublicProfile username="satoshi" />)
+    it('fires the referral impression, stamped with the owner as inviter, once auth has settled on a guest', async () => {
+        renderProfile(<PublicProfile username="Satoshi" />)
 
         await screen.findByRole('button', { name: JOIN_CTA })
         expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, {
             source: REFERRAL_SOURCES.PUBLIC_PROFILE_GUEST,
             link_type: 'invite_code',
+            inviter_username: 'satoshi',
         })
     })
 
