@@ -102,11 +102,12 @@ describe('receipt "Paid back from Rewards" row', () => {
         expect(screen.queryByText('Pending')).not.toBeInTheDocument()
     })
 
-    it('marks the payback on a QR payment Pending while it is PENDING', () => {
+    it('marks the payback on a QR payment Pending while it is PENDING, and never says it was paid back', () => {
         renderReceipt(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
 
-        expect(paidBackValue('Paid back from Rewards')).toContain('$2.50')
-        expect(paidBackValue('Paid back from Rewards')).toContain('Pending')
+        expect(paidBackValue('Paying back from Rewards')).toContain('$2.50')
+        expect(paidBackValue('Paying back from Rewards')).toContain('Pending')
+        expect(screen.queryByText(/paid back/i)).not.toBeInTheDocument()
     })
 
     it.each([
@@ -115,7 +116,7 @@ describe('receipt "Paid back from Rewards" row', () => {
     ])('shows no row on a %s payment without the field: not paid back, or the shared receipt', (_kind, entry) => {
         renderReceipt(entry)
 
-        expect(screen.queryByText('Paid back from Rewards')).not.toBeInTheDocument()
+        expect(screen.queryByText(/paid back|paying back/i)).not.toBeInTheDocument()
         expect(screen.queryByText('Pending')).not.toBeInTheDocument()
     })
 
@@ -125,5 +126,13 @@ describe('receipt "Paid back from Rewards" row', () => {
 
         expect(paidBackValue('Paid back by Peanut')).toContain('$20')
         expect(screen.queryByText(/rewards/i)).not.toBeInTheDocument()
+    })
+
+    it('on iOS says Peanut is still paying back a PENDING payback', () => {
+        mockIOS = true
+        renderReceipt(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
+
+        expect(paidBackValue('Paying back by Peanut')).toContain('Pending')
+        expect(screen.queryByText(/paid back|rewards/i)).not.toBeInTheDocument()
     })
 })
