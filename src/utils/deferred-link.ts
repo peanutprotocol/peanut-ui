@@ -506,8 +506,12 @@ export async function copyClipboardHandoff(payload: string): Promise<void> {
     await navigator.clipboard.writeText(clipboardHandoffString(payload))
 }
 
-/** The Android store tap's clipboard fallback, written only when the hand-off names an inviter. */
+/**
+ * The Android store tap's clipboard fallback, written only when the hand-off names an inviter, and only on an
+ * Android phone: a desktop tap (the QR modal's Play badge) would overwrite a clipboard the app never reads.
+ */
 export function copyAndroidClipboardHandoff(payload: string): void {
+    if (!/android/i.test(navigator.userAgent)) return
     const handoff = androidClipboardHandoff(payload)
     if (handoff) void copyClipboardHandoff(handoff).catch(() => {})
 }

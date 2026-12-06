@@ -739,6 +739,7 @@ describe('androidClipboardHandoff', () => {
     it('copies the short hand-off with its issue time, and leaves the clipboard alone without an inviter', () => {
         const writeText = jest.fn().mockResolvedValue(undefined)
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+        const userAgent = jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14)')
         copyAndroidClipboardHandoff('pnutdl=1&dest=%2Fhome')
         expect(writeText).not.toHaveBeenCalled()
 
@@ -746,6 +747,18 @@ describe('androidClipboardHandoff', () => {
         expect(writeText).toHaveBeenCalledWith(
             expect.stringMatching(/^https:\/\/peanut\.me\/\?pnutdl=1&invite=alice&iat=\d+$/)
         )
+        userAgent.mockRestore()
+    })
+
+    it('leaves a desktop clipboard alone: the Play badge in the QR modal is not tapped on the phone that installs', () => {
+        const writeText = jest.fn().mockResolvedValue(undefined)
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+        const userAgent = jest
+            .spyOn(navigator, 'userAgent', 'get')
+            .mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0')
+        copyAndroidClipboardHandoff('pnutdl=1&invite=alice')
+        expect(writeText).not.toHaveBeenCalled()
+        userAgent.mockRestore()
     })
 })
 
