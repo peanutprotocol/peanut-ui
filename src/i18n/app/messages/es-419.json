@@ -1877,12 +1877,17 @@
             },
             "processing": {
                 "title": "Pago pendiente",
-                "description": "Está tardando más de lo esperado. Estamos esperando la confirmación de nuestro socio de pagos."
+                "description": "Nuestro socio de pagos todavía lo está confirmando. No vuelvas a pagar: si no se completa, el dinero vuelve a tu saldo. Te avisaremos en cualquier caso."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",
         "recipientBank": "Banco",
-        "pixKeySavedAs": "Guardada como {name}"
+        "pixKeySavedAs": "Guardada como {name}",
+        "repeatPayee": {
+            "title": "¿Pagarle de nuevo a este comercio?",
+            "description": "Tu pago de {amount} a este comercio todavía se está confirmando. Si vuelves a pagar y se completan los dos, el comercio cobra dos veces.",
+            "payAgain": "Pagar de nuevo"
+        }
     },
     "card": {
         "navAddCard": "Agregar tarjeta",

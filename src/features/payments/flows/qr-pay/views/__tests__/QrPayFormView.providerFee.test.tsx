@@ -42,6 +42,8 @@ let mockBalanceErrorMessage: string | null = null
 let mockIsShortOfBalance = false
 let mockIsLoading = false
 let mockIsBlockingError = false
+const mockPayQR = jest.fn()
+let mockPaymentLock: Record<string, unknown> | null = null
 jest.mock('../../QrPayFlowContext', () => ({
     useQrPayFlow: () => ({
         qrPayment: null,
@@ -91,7 +93,8 @@ jest.mock('../../QrPayFlowContext', () => ({
         quoteUpdatedNotice: null,
         isQuoteRecovering: false,
         amountInputRevision: 0,
-        payQR: jest.fn(),
+        payQR: mockPayQR,
+        paymentLock: mockPaymentLock,
         handleCurrencyAmountChange: jest.fn(),
         balance: 100_000_000n,
     }),
@@ -110,6 +113,8 @@ describe('QrPayFormView', () => {
         mockIsBlockingError = false
         mockOpenAddMoney.mockClear()
         mockBankSent = undefined
+        mockPayQR.mockClear()
+        mockPaymentLock = null
     })
 
     // the shared form (ruling 2026-11-12): the look the Pix withdrawal copies
@@ -199,5 +204,43 @@ describe('QrPayFormView', () => {
         renderWithIntl(<QrPayFormView />)
         expect(screen.queryByRole('button', { name: 'Add $6.90' })).toBeNull()
         expect(screen.getByRole('button', { name: en.navigation.pay })).toBeDisabled()
+    })
+
+    // Release 172: a payment to this payee the provider is still confirming
+    describe('a payment to the same payee still confirming', () => {
+        const unsettledPayeePayment = {
+            intentId: 'qr-1',
+            amount: '21.00',
+            currency: 'BRL',
+            createdAt: '2026-12-06T07:23:46.000Z',
+        }
+
+        it('Pay pays at once when nothing to this payee is still confirming', () => {
+            renderWithIntl(<QrPayFormView />)
+            fireEvent.click(screen.getByTestId('qr-pay-confirm'))
+            expect(mockPayQR).toHaveBeenCalledTimes(1)
+        })
+
+        it('Pay asks first, naming the open payment, and pays only on Pay again', () => {
+            mockPaymentLock = { unsettledPayeePayment }
+            renderWithIntl(<QrPayFormView />)
+
+            fireEvent.click(screen.getByTestId('qr-pay-confirm'))
+            expect(mockPayQR).not.toHaveBeenCalled()
+            expect(screen.getByText(en.qrPay.repeatPayee.title)).toBeInTheDocument()
+            expect(screen.getByText(/R\$\s?21[.,]00/)).toBeInTheDocument()
+
+            fireEvent.click(screen.getByTestId('qr-pay-repeat-confirm'))
+            expect(mockPayQR).toHaveBeenCalledTimes(1)
+        })
+
+        it('Cancel closes the question and pays nothing', () => {
+            mockPaymentLock = { unsettledPayeePayment }
+            renderWithIntl(<QrPayFormView />)
+
+            fireEvent.click(screen.getByTestId('qr-pay-confirm'))
+            fireEvent.click(screen.getByTestId('qr-pay-repeat-cancel'))
+            expect(mockPayQR).not.toHaveBeenCalled()
+        })
     })
 })

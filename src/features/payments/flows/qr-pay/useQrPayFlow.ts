@@ -1515,6 +1515,20 @@ export function useQrPayFlowController(
         if (isSuccess || isPaymentSettling) savePixKeyAfterPayment()
     }, [isSuccess, isPaymentSettling, savePixKeyAfterPayment])
 
+    // A payment the provider had not confirmed when the pay request answered stays on its pending
+    // screen until it ends: Activity's entry, read every 15 s while it settles, brings the outcome
+    // (paid, or cancelled and refunded), so a payer at the till does not pay again blind.
+    const { data: settlingEntry } = useHistoryEntry(qrPayment?.id, 'QR_PAY', { enabled: isPaymentSettling })
+    const settledStatus =
+        isPaymentSettling && settlingEntry && qrPaymentDisplayStatus(settlingEntry.status) !== 'processing'
+            ? settlingEntry.status
+            : null
+    useEffect(() => {
+        if (!qrPayment || !settledStatus) return
+        setQrPayment({ ...qrPayment, status: settledStatus })
+        if (qrPaymentDisplayStatus(settledStatus) === 'completed') setIsSuccess(true)
+    }, [qrPayment, settledStatus, setQrPayment, setIsSuccess])
+
     /*
      * Balance and floor/cap validation, derived — the old effect-and-state pair
      * could only ever restate these inputs. `shortOfBalance` marks the one

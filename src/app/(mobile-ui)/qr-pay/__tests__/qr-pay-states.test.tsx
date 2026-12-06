@@ -359,9 +359,15 @@ jest.mock('@/utils/history.utils', () => ({
     completeHistoryEntry: jest.fn((e: any) => Promise.resolve(e)),
     withPublicReceipt: jest.fn((receipt: any) => receipt),
 }))
-// the receipt reads its public-receipt flag from the history entry, which
-// this suite never loads (useQrReceipt.test.ts covers that read)
-jest.mock('@/hooks/useHistoryEntry', () => ({ useHistoryEntry: () => ({ data: undefined }) }))
+// the receipt reads its public-receipt flag from the history entry, which (useQrReceipt.test.ts covers that read)
+// this suite never loads (useQrReceipt.test.ts covers that read), except where a pending
+// payment settles: then the entry the pending screen reads brings the outcome
+let mockSettledEntry: { status: string } | undefined
+jest.mock('@/hooks/useHistoryEntry', () => ({
+    useHistoryEntry: (_id: string, _kind: string, options?: { enabled?: boolean }) => ({
+        data: options?.enabled ? mockSettledEntry : undefined,
+    }),
+}))
 
 jest.mock('@/utils/general.utils', () => ({
     isTxReverted: jest.fn(() => false),
@@ -1683,6 +1689,33 @@ describe('GROUP 4: Success States', () => {
         expect(posthog.capture).not.toHaveBeenCalledWith('card_withdraw_succeeded', expect.anything())
         fireEvent.click(screen.getByRole('button', { name: 'View activity' }))
         expect(mockRouterPush).toHaveBeenCalledWith('/history')
+    })
+
+    // Release 172: the pending screen follows the payment to its end, so the payer is not left to pay again blind
+    describe('a pending payment that settles while its screen is open', () => {
+        afterEach(() => {
+            mockSettledEntry = undefined
+        })
+
+        test('tells the payer not to pay again while it is pending', async () => {
+            await completeMantecaPayment({ status: 'ACTIVE' })
+            await waitFor(() => expect(screen.getByText('Payment pending')).toBeInTheDocument())
+            expect(screen.getByText(en.qrPay.result.processing.description)).toBeInTheDocument()
+        })
+
+        test('completed: the pending screen turns into the success screen', async () => {
+            mockSettledEntry = { status: 'COMPLETED' }
+            await completeMantecaPayment({ status: 'ACTIVE' })
+            await waitFor(() => expect(screen.getByText(/Paid to/)).toBeInTheDocument())
+            expect(screen.queryByText('Payment pending')).not.toBeInTheDocument()
+        })
+
+        test('cancelled: the pending screen says so, never success', async () => {
+            mockSettledEntry = { status: 'CANCELLED' }
+            await completeMantecaPayment({ status: 'ACTIVE' })
+            await waitFor(() => expect(screen.getByText('Payment cancelled')).toBeInTheDocument())
+            expect(screen.queryByText(/Paid to/)).not.toBeInTheDocument()
+        })
     })
 
     test('Manteca success, no perk shows success card, no reward', async () => {
