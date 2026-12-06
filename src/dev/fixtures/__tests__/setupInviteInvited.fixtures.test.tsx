@@ -18,6 +18,12 @@ import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFl
 import { EInviteType } from '@/services/services.types'
 import { stashInvite } from '@/utils/invite-stash'
 
+// the money switch is on here; its off, missing and failed cases live in kill-switches-store.test.ts
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 jest.mock('@/constants/dev-tools.consts', () => ({ DEV_TOOLS_ENABLED: true }))
 const mockRequests: { path: string; body?: unknown }[] = []
 jest.mock('@/utils/api-fetch', () => {

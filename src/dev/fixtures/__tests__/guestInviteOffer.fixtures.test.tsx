@@ -12,6 +12,12 @@ import { FIXTURES } from '@/dev/fixtures/registry'
 import { SCREENS } from '@/dev/screens/catalogue'
 import { renderWithIntl } from '@/test-utils/intl'
 
+// the money switch is on here; its off, missing and failed cases live in kill-switches-store.test.ts
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 let mockSearch = ''
 
 jest.mock('@/constants/dev-tools.consts', () => ({ DEV_TOOLS_ENABLED: true }))

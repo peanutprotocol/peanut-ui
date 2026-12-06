@@ -2,6 +2,12 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl as render } from '@/test-utils/intl'
 import InvitesPage from './InvitesPage'
 
+// the money switch is on here; its off, missing and failed cases live in kill-switches-store.test.ts
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 const mockPush = jest.fn()
 const mockReplace = jest.fn()
 const mockFetchUser = jest.fn().mockResolvedValue(null)

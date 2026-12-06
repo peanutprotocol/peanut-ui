@@ -43,6 +43,12 @@ jest.mock('@/components/Global/Drawer', () => ({
 
 import { RewardsV3Screen } from '../RewardsV3Screen'
 
+// the money switch is on here; its off, missing and failed cases live in kill-switches-store.test.ts
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
 
 async function renderScreen(data: RewardsResponse) {

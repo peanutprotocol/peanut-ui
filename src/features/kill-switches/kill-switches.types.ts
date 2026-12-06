@@ -30,4 +30,6 @@ export interface KillSwitches {
     kycVerificationDown: boolean
     /** Attention asks that never show (AskId values, or '*' for all of them); an open one closes. */
     disabledAttentionAsks: string[]
+    /** Turns on the referral v3 money offer ("$10 back") on every friend-facing surface. Off by default. */
+    referralV3OfferLive: boolean
 }

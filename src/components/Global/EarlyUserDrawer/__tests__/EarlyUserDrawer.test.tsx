@@ -14,6 +14,12 @@ import { AttentionProvider, resetAttentionSessionForTests } from '@/features/att
 import { AttentionInterrupt } from '@/features/attention/AttentionInterrupt'
 import EarlyUserDrawer from '..'
 
+// the money switch is on here; its off, missing and failed cases live in kill-switches-store.test.ts
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 let mockUser: any
 let mockModals: any
 let mockJourney: ReturnType<typeof state>

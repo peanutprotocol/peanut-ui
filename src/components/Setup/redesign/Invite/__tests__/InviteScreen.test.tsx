@@ -28,6 +28,12 @@ import {
     type TestLocale,
 } from '@/components/Setup/redesign/Landing/__tests__/redesign-harness'
 
+// the money switch is on here; its off, missing and failed cases live in kill-switches-store.test.ts
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 const mockHandleNext = jest.fn(async () => {})
 let mockIsLoading = false
 const mockValidateInviter = jest.fn()

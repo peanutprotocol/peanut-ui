@@ -8,6 +8,12 @@ import InviteFriendsModal from '@/components/Global/InviteFriendsModal'
 import { referralOfferValues } from '@/utils/referral-offer.utils'
 import { useReferralOfferTranslations } from '../useReferralOfferTranslations'
 
+// the money switch is on here; its off, missing and failed cases live in kill-switches-store.test.ts
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 const mockIsIOSNative = jest.fn()
 jest.mock('@/utils/capacitor', () => ({
     ...jest.requireActual('@/utils/capacitor'),
