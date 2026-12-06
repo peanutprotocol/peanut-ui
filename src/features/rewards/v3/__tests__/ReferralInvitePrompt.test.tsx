@@ -181,6 +181,22 @@ describe('referral v3 invite prompt', () => {
         expect(screen.getByRole('heading').textContent).toBe(title)
     })
 
+    it('keeps the title it opened with when a refetch names a newer trigger', async () => {
+        mockState = withTrigger('deposit')
+        const view = await openApp()
+        await screen.findByTestId('referral-invite-prompt')
+
+        mockState = withTrigger('third-payment')
+        view.rerender(
+            <AttentionProvider>
+                <AttentionInterrupt />
+            </AttentionProvider>
+        )
+        await act(async () => {})
+        expect(screen.getByTestId('referral-invite-prompt')).toBeTruthy()
+        expect(screen.getByRole('heading').textContent).toBe('Money added')
+    })
+
     it('stays closed without a trigger and while its reads load', async () => {
         mockState = withTrigger(false)
         const view = await openApp()

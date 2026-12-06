@@ -58,7 +58,11 @@ export function isSilenced(ask: AttentionAsk, entry: LedgerEntry | undefined, st
     return false
 }
 
-/** shown less than `showCooldownDays` ago: an unanswered show (the app killed mid-prompt) still counts */
+/**
+ * shown less than `showCooldownDays` ago: an unanswered show (the app killed mid-prompt) still counts.
+ * app-only on purpose: the api's decide.ts mirror lacks it, so only an ask the server never ranks (its
+ * APP_VERSIONED_ASKS) may set it. a server-ranked ask needs the field in the api catalogue and mirror first.
+ */
 function inShowCooldown(ask: AttentionAsk, entry: LedgerEntry | undefined, state: JourneyState): boolean {
     if (ask.showCooldownDays === undefined) return false
     const last = Math.max(...(entry?.shownAt ?? []).map(Date.parse).filter(Number.isFinite))
@@ -167,14 +171,17 @@ export function decide(state: JourneyState, asks: readonly AttentionAsk[], ledge
     const verdicts: Partial<Record<AskId, Verdict>> = {}
     for (const ask of sorted) verdicts[ask.id] = ask.eligible(state)
 
+    // the open interrupt is exempt, so recording its own show does not close it
+    const cooled = (ask: AttentionAsk) => ask.id !== session.openInterrupt && inShowCooldown(ask, ledger[ask.id], state)
     const live = sorted.filter(
         (ask) =>
             verdicts[ask.id] === 'show' &&
             !session.crashed?.includes(ask.id) &&
             !isSilenced(ask, ledger[ask.id], state) &&
-            (ask.id === session.openInterrupt || !inShowCooldown(ask, ledger[ask.id], state))
+            !cooled(ask)
     )
     const trace: DecisionTrace = { verdicts, candidates: live.map((ask) => ask.id), reasons: {} }
+    for (const ask of sorted) if (verdicts[ask.id] === 'show' && cooled(ask)) trace.reasons[ask.id] = 'show cooldown'
 
     // an open interrupt stays until the user answers it or it stops being eligible
     const open = session.openInterrupt

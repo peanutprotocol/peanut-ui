@@ -164,7 +164,9 @@ describe('referral-invite ask', () => {
         const shown = (daysAgo: number) => ({
             'referral-invite': { shownAt: [new Date(NOW - daysAgo * DAY).toISOString()] },
         })
-        expect(run(withTrigger('deposit'), {}, shown(1)).interrupt).toBeNull()
+        const held = run(withTrigger('deposit'), {}, shown(1))
+        expect(held.interrupt).toBeNull()
+        expect(held.trace.reasons['referral-invite']).toBe('show cooldown')
         expect(run(withTrigger('deposit'), {}, shown(8)).interrupt).toBe('referral-invite')
     })
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useLocale } from 'next-intl'
 import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
@@ -33,7 +34,9 @@ const ReferralInvitePrompt = ({ presentation, onAction, onSnoozed }: AskSurfaceP
     const t = useAppTranslations('global')
     // ios has one neutral twin title (no money or payment words), so every trigger reads it there
     const { isIOSNative } = useNativePlatform()
-    const askedFor = useAttentionOptional()?.state.referralInviteTrigger
+    // the trigger at open: a history refetch must not change the title on screen
+    const attention = useAttentionOptional()
+    const [askedFor] = useState(() => attention?.state.referralInviteTrigger)
     const trigger = (!isIOSNative && askedFor) || 'friend-reward'
     const snooze = () => onSnoozed(Date.now() + REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS * DAY_MS)
     const tOffer = useReferralOfferTranslations('global')
