@@ -115,8 +115,7 @@ describe('guest invite fixtures', () => {
     it('guest-invite-offer-badge: the shared badge row above the title and the friend offer line', async () => {
         openFixture('guest-invite-offer-badge')
         const row = await screen.findByTestId('shared-badge-row')
-        expect(row).toHaveTextContent('alice earned Beta Tester')
-        expect(row).toHaveTextContent("They're in the lab with us. Early enough to be part of the experiment.")
+        expect(row).toHaveTextContent(/^alice earned Beta Tester$/)
         const title = screen.getByRole('heading', { name: 'alice invited you to Peanut' })
         expect(row.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
         await waitFor(() => expect(screen.getByText(OFFER)).toBeInTheDocument())
