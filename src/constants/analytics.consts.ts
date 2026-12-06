@@ -680,7 +680,7 @@ export const DEFERRED_LINK_OUTCOMES = {
     UTM_REFERRER: 'utm_referrer',
     CLIPBOARD_UNAVAILABLE: 'clipboard_unavailable',
     // Android read the clipboard (the OS showed its paste notice) and found no
-    // fresh hand-off: the cost of the clipboard fallback on organic installs.
+    // Peanut hand-off: the cost of the clipboard fallback on organic installs.
     CLIPBOARD_NOT_OURS: 'clipboard_not_ours',
     // Android read a Peanut hand-off and refused it: older than a day, without
     // an issue time, or from the future. Counted apart so a hand-off that came
