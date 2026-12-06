@@ -1008,7 +1008,7 @@ describe('restoreDeferredContext', () => {
         getReferrer.mockResolvedValue({ referrer: 'utm_source=google-play&utm_medium=organic' })
         mockClipboardHasStrings.mockResolvedValue(true)
         mockClipboardHasProbableWebUrl.mockResolvedValue(true)
-        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=test&dest=%2Fhome' })
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=test&dest=%2Fhome') })
         clipboardWrite.mockResolvedValue(undefined)
 
         await expect(restoreDeferredContext()).resolves.toEqual({ dest: '/home', locale: null })
@@ -1088,7 +1088,7 @@ describe('restoreDeferredContext', () => {
         getReferrer.mockResolvedValue({ referrer: null })
         mockClipboardHasStrings.mockResolvedValue(true)
         mockClipboardHasProbableWebUrl.mockResolvedValue(true)
-        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=clara' })
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=clara') })
 
         await restoreDeferredContext()
         expect(readInviteCode()).toBe('clara')
@@ -1104,13 +1104,35 @@ describe('restoreDeferredContext', () => {
 
         await expect(restoreDeferredContext()).resolves.toBeNull()
         // a later launch: the clipboard now holds a hand-off from a profile this person opened after sign-up
-        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=bob' })
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=bob') })
         await expect(restoreDeferredContext()).resolves.toBeNull()
 
         expect(getReferrer).toHaveBeenCalledTimes(2)
         expect(localStorage.getItem('deferredLinkConsumed')).toBeNull()
         expect(clipboardRead).toHaveBeenCalledTimes(1)
         expect(readInviteCode()).toBe('')
+    })
+
+    it('android: a clipboard check without input focus keeps the clipboard open, so a later launch reads the hand-off once', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        // android returns no clip description while the app lacks input focus
+        mockClipboardHasStrings.mockResolvedValue(false)
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=clara') })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(clipboardRead).not.toHaveBeenCalled()
+
+        // a later launch with focus
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('clara')
+
+        // the hand-off is read once: the real read closed the clipboard one-shot
+        localStorage.removeItem('deferredLinkConsumed')
+        await restoreDeferredContext()
+        expect(clipboardRead).toHaveBeenCalledTimes(1)
     })
 
     it('android: an organic install with no clipboard url is reported as the referrer it had', async () => {

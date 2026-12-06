@@ -692,8 +692,8 @@ async function doRestore(): Promise<RestoredContext | null> {
         // play drops the referrer when the store was reached another way (a
         // search, an in-app browser), and a timed-out read may only resolve
         // after this launch's sign-up; the web store tap also wrote the clipboard
-        if (!(raw && parseDeferredPayload(raw)) && claimAndroidClipboardRead()) {
-            const clipboard = await readClipboardHandoff()
+        if (!(raw && parseDeferredPayload(raw))) {
+            const clipboard = await readClipboardHandoff(claimAndroidClipboardRead)
             if (clipboard.raw && parseDeferredPayload(clipboard.raw)) {
                 // the clipboard names the inviter; a Play ad referrer keeps its campaign
                 referrerCampaign = raw ? parseReferrerCampaign(raw) : null
@@ -795,8 +795,10 @@ async function doRestore(): Promise<RestoredContext | null> {
 }
 
 /**
- * Set before the read, like the iOS one-shot: a later launch must not show the paste notice again or credit an
- * account that finished sign-up long ago. False when storage fails, so a broken flag never reads twice.
+ * Set before the content read, like the iOS one-shot: a later launch must not show the paste notice again or credit
+ * an account that finished sign-up long ago. Not set by a metadata-only miss: android returns no clip description
+ * without input focus, and a later launch must still get its read. False when storage fails, so a broken flag never
+ * reads twice.
  */
 function claimAndroidClipboardRead(): boolean {
     try {
@@ -814,10 +816,12 @@ function claimAndroidClipboardRead(): boolean {
  * Android "pasted from your clipboard" notice. Both checks read metadata only.
  * A stale hand-off reads as nothing.
  */
-async function readClipboardHandoff(): Promise<{ raw: string | null; unavailable: boolean; read: boolean }> {
+async function readClipboardHandoff(
+    claimRead: () => boolean = () => true
+): Promise<{ raw: string | null; unavailable: boolean; read: boolean }> {
     try {
         const { clipboardHasStrings, clipboardHasProbableWebUrl } = await import('./clipboard-detect')
-        if (!(await clipboardHasStrings()) || !(await clipboardHasProbableWebUrl()))
+        if (!(await clipboardHasStrings()) || !(await clipboardHasProbableWebUrl()) || !claimRead())
             return { raw: null, unavailable: false, read: false }
         const { Clipboard } = await import('@capacitor/clipboard')
         const raw = (await Clipboard.read()).value ?? null
