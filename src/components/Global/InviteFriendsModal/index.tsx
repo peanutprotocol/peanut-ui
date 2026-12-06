@@ -11,6 +11,7 @@ import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { useAuth } from '@/context/authContext'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
 import { useLocale } from 'next-intl'
 import { useEffect, useRef } from 'react'
 import QRCode from 'react-qr-code'
@@ -37,6 +38,12 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
     const { user } = useAuth()
     const { inviteLink } = generateInviteCodeLink(username, REFERRAL_SOURCES.INVITE_MODAL, origin)
     const offer = sharerSeesReferralOffer(user?.residence) ? referralOfferValues(locale) : null
+    const showRewardsV3 = useRewardsV3Screen()
+    // outside the offer the v3 rewards screen promises nothing per friend payment, so neither does its modal
+    const noOfferDescription = showRewardsV3
+        ? t('inviteFriendsModal.descriptionNoRewards')
+        : t('inviteFriendsModal.description')
+    const description = offer ? tOffer('inviteFriendsModal.descriptionOffer', offer) : noOfferDescription
 
     const hasTrackedShow = useRef(false)
 
@@ -63,9 +70,7 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
             visible={visible}
             onClose={handleClose}
             title={t('inviteFriendsModal.title')}
-            description={
-                offer ? tOffer('inviteFriendsModal.descriptionOffer', offer) : t('inviteFriendsModal.description')
-            }
+            description={description}
             tone="peanut"
             icon="user-plus"
             content={
