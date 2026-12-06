@@ -1,6 +1,6 @@
 /** @jest-environment node */
 // the one rule both native shells use to pick the inviter after an install (TASK-25291)
-import { handoffInviteCode, resolveInviteHandoff } from '@/utils/invite-handoff'
+import { handoffInviteCode, handoffOutranks } from '@/utils/invite-handoff'
 
 describe('handoffInviteCode', () => {
     it('normalizes a username or invite code', () => {
@@ -11,12 +11,18 @@ describe('handoffInviteCode', () => {
         expect(handoffInviteCode('ALICE INVITES YOU')).toBe('aliceinvitesyou')
     })
 
+    it('keeps the legacy badge codes the api still serves (legacy-invite-acquisition.ts)', () => {
+        expect(handoffInviteCode('touched_grass')).toBe('touched_grass')
+        expect(handoffInviteCode('IRL_NOMADS')).toBe('irl_nomads')
+    })
+
     it('rejects anything that is not an invite code, so no email, phone or url becomes an inviter', () => {
         for (const raw of [
             'alice@example.com',
             '+5511999999999',
             'https://peanut.me/alice',
             'a/b',
+            'a-b',
             '',
             '   ',
             'a'.repeat(65),
@@ -26,31 +32,17 @@ describe('handoffInviteCode', () => {
     })
 })
 
-describe('resolveInviteHandoff', () => {
-    const all = { deep_link: 'dana', install_referrer: 'rita', clipboard: 'clara', stored: 'stella' }
-
-    it('takes the deep link first, then the install referrer, the clipboard and the stored value', () => {
-        expect(resolveInviteHandoff(all)).toEqual({ code: 'dana', source: 'deep_link' })
-        expect(resolveInviteHandoff({ ...all, deep_link: undefined })).toEqual({
-            code: 'rita',
-            source: 'install_referrer',
-        })
-        expect(resolveInviteHandoff({ clipboard: 'clara', stored: 'stella' })).toEqual({
-            code: 'clara',
-            source: 'clipboard',
-        })
-        expect(resolveInviteHandoff({ stored: 'stella' })).toEqual({ code: 'stella', source: 'stored' })
+describe('handoffOutranks', () => {
+    it('ranks a deep link over the install referrer, the clipboard and a stored value', () => {
+        expect(handoffOutranks('deep_link', 'install_referrer')).toBe(true)
+        expect(handoffOutranks('install_referrer', 'clipboard')).toBe(true)
+        expect(handoffOutranks('clipboard', 'stored')).toBe(true)
+        expect(handoffOutranks('install_referrer', 'deep_link')).toBe(false)
+        expect(handoffOutranks('clipboard', 'install_referrer')).toBe(false)
     })
 
-    it('skips a malformed candidate instead of letting it hide a valid weaker one', () => {
-        expect(resolveInviteHandoff({ deep_link: 'not an invite!', install_referrer: 'rita' })).toEqual({
-            code: 'rita',
-            source: 'install_referrer',
-        })
-    })
-
-    it('answers null when no source carries an inviter', () => {
-        expect(resolveInviteHandoff({})).toBeNull()
-        expect(resolveInviteHandoff({ deep_link: '', clipboard: 'x@y.z', stored: '' })).toBeNull()
+    it('lets a newer hand-off of the same source replace the older one, and fills an empty stash', () => {
+        expect(handoffOutranks('deep_link', 'deep_link')).toBe(true)
+        expect(handoffOutranks('clipboard', null)).toBe(true)
     })
 })

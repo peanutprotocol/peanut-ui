@@ -300,6 +300,15 @@ describe('launch-url replay guard', () => {
         expect(stashInvite).toHaveBeenCalledWith('alice', EInviteType.DIRECT, 'deep_link')
     })
 
+    it('stashes a legacy badge code with an underscore from an opened invite link', async () => {
+        launchUrl = 'https://peanut.me/invite?code=touched_grass'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/setup?step=signup&code=touched_grass'))
+        expect(stashInvite).toHaveBeenCalledWith('touched_grass', EInviteType.DIRECT, 'deep_link')
+    })
+
     it('stashes no inviter from an invite link whose code is not an invite code', async () => {
         launchUrl = 'https://peanut.me/invite?code=alice%40example.com'
 

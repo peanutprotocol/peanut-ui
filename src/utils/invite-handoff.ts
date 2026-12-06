@@ -1,4 +1,3 @@
-import { isAcquisitionSlug } from '@/features/tracked-links/contract'
 import { toInviteCode } from './invite-code.utils'
 
 /**
@@ -11,21 +10,18 @@ export type InviteHandoffSource = (typeof INVITE_HANDOFF_SOURCES)[number]
 /** The sources that write the stash; `stored` is what they leave behind. */
 export type WrittenInviteSource = Exclude<InviteHandoffSource, 'stored'>
 
-export type InviteHandoff = { code: string; source: InviteHandoffSource }
+// usernames are [a-z0-9]; the api still serves legacy badge codes with `_` (touched_grass, irl_nomads)
+const INVITE_CODE_PATTERN = /^[a-z0-9_]{1,64}$/
 
 /** An invite code or username only, so an email, phone or url can never travel as an inviter. */
 export function handoffInviteCode(raw: unknown): string | null {
     if (typeof raw !== 'string') return null
     // the api still resolves the spaced legacy shape `ALICE INVITES YOU`, and printed qr codes end in `?`
     const code = toInviteCode(raw).replace(/\s+/g, '').replace(/\?+$/, '')
-    return isAcquisitionSlug(code) ? code : null
+    return INVITE_CODE_PATTERN.test(code) ? code : null
 }
 
-/** The inviter of the strongest source that carries a valid code, or null. */
-export function resolveInviteHandoff(candidates: Partial<Record<InviteHandoffSource, unknown>>): InviteHandoff | null {
-    for (const source of INVITE_HANDOFF_SOURCES) {
-        const code = handoffInviteCode(candidates[source])
-        if (code) return { code, source }
-    }
-    return null
+/** Whether an incoming hand-off may replace the stashed inviter; a newer one of the same source may. */
+export function handoffOutranks(incoming: WrittenInviteSource, current: InviteHandoffSource | null): boolean {
+    return !current || INVITE_HANDOFF_SOURCES.indexOf(incoming) <= INVITE_HANDOFF_SOURCES.indexOf(current)
 }

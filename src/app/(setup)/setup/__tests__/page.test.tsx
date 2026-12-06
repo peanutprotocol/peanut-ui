@@ -466,6 +466,16 @@ it('restores the signup context of the Android app browser handoff in a fresh br
     expect(mockResolve).toHaveBeenCalledWith(expect.objectContaining({ webSignupClosed: false }))
 })
 
+it('stashes a legacy badge code with an underscore from ?code= as a deep link', async () => {
+    mockNative = true
+    mockSearchParams = new URLSearchParams('step=signup&code=touched_grass')
+
+    renderWithIntl(<SetupPage />)
+    await advance(100)
+
+    expect(stashInvite).toHaveBeenCalledWith('touched_grass', 'DIRECT', 'deep_link')
+})
+
 it('keeps a passive inviter from the Android app browser handoff passive', async () => {
     const stash = jest.requireActual<typeof import('@/utils/invite-stash')>('@/utils/invite-stash')
     localStorage.clear()
