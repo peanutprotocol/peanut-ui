@@ -303,18 +303,23 @@ describe('referral v3 invite prompt', () => {
         expect((await screen.findByRole('dialog')).textContent).toMatch(/your friend gets \$10 back/i)
     })
 
-    it.each(['US', 'AR'])(
-        'on ios shows the twin: no reward, money, points or offer (residence %s)',
-        async (country) => {
+    // every trigger reads the one neutral ios title: the per-trigger titles name money and payments
+    it.each(
+        (['friend-reward', 'friend-step', 'deposit', 'third-payment'] as const).flatMap((trigger) =>
+            ['US', 'AR'].map((country) => [trigger, country] as const)
+        )
+    )(
+        'on ios a %s shows the twin: no reward, money, payment, points or offer (residence %s)',
+        async (trigger, country) => {
             mockIos = true
             mockCountry = country
-            mockState = withTrigger('friend-reward')
+            mockState = withTrigger(trigger)
             await openApp()
             const dialog = await screen.findByRole('dialog')
 
             expect(screen.getByRole('heading').textContent).toBe('Peanut is better with friends')
             expect(dialog.textContent).not.toMatch(
-                /reward|recompens|earn|gan[aá]|points?|\$|usd|dollar|back on|cashback/i
+                /reward|recompens|earn|gan[aá]|points?|\$|usd|dollar|back on|cashback|money|payment/i
             )
         }
     )

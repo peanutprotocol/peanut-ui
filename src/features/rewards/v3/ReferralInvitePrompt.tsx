@@ -12,6 +12,7 @@ import { useAppOrigin } from '@/hooks/useAppOrigin'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { generateInviteCodeLink } from '@/utils/general.utils'
+import { useNativePlatform } from '@/utils/native-platform'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
 import { captureShareEvent } from '@/utils/share-events.utils'
 
@@ -30,7 +31,10 @@ const TITLE_KEY = {
  */
 const ReferralInvitePrompt = ({ presentation, onAction, onSnoozed }: AskSurfaceProps) => {
     const t = useAppTranslations('global')
-    const trigger = useAttentionOptional()?.state.referralInviteTrigger || 'friend-reward'
+    // ios has one neutral twin title (no money or payment words), so every trigger reads it there
+    const { isIOSNative } = useNativePlatform()
+    const askedFor = useAttentionOptional()?.state.referralInviteTrigger
+    const trigger = (!isIOSNative && askedFor) || 'friend-reward'
     const snooze = () => onSnoozed(Date.now() + REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS * DAY_MS)
     const tOffer = useReferralOfferTranslations('global')
     const locale = useLocale()
