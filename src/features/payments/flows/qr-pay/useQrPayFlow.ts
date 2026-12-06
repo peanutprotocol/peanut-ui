@@ -1526,6 +1526,8 @@ export function useQrPayFlowController(
     useEffect(() => {
         if (!qrPayment || !settledStatus) return
         setQrPayment({ ...qrPayment, status: settledStatus })
+        // the attempt already finished as pending when the pay request answered
+        attemptTelemetryRef.current = null
         if (qrPaymentDisplayStatus(settledStatus) === 'completed') setIsSuccess(true)
     }, [qrPayment, settledStatus, setQrPayment, setIsSuccess])
 
@@ -1833,6 +1835,8 @@ export function useQrPayFlowController(
         /** No rate row: Avenia's review names no rate of its own yet (`pixRateAndFee`). */
         hideRate,
         paymentStatus,
+        /** Manteca's pending payment: the API notifies when it settles, so the screen can say so. */
+        pendingNotifiesOnSettle: !isPixPay,
         /** A person at Peanut is looking at the payment: the status view offers support. */
         paymentNeedsSupport: isPixPay && pixPayOutcome === 'needs-support',
         /** Who was paid and the reais they got, for the success view. */

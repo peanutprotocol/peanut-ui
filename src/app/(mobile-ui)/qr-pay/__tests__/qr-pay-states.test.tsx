@@ -359,9 +359,9 @@ jest.mock('@/utils/history.utils', () => ({
     completeHistoryEntry: jest.fn((e: any) => Promise.resolve(e)),
     withPublicReceipt: jest.fn((receipt: any) => receipt),
 }))
-// the receipt reads its public-receipt flag from the history entry, which (useQrReceipt.test.ts covers that read)
-// this suite never loads (useQrReceipt.test.ts covers that read), except where a pending
-// payment settles: then the entry the pending screen reads brings the outcome
+// the receipt reads its public-receipt flag from the history entry, which this suite never
+// loads (useQrReceipt.test.ts covers that read), except where a pending payment settles:
+// then the entry the pending screen reads brings the outcome
 let mockSettledEntry: { status: string } | undefined
 jest.mock('@/hooks/useHistoryEntry', () => ({
     useHistoryEntry: (_id: string, _kind: string, options?: { enabled?: boolean }) => ({
@@ -1700,7 +1700,7 @@ describe('GROUP 4: Success States', () => {
         test('tells the payer not to pay again while it is pending', async () => {
             await completeMantecaPayment({ status: 'ACTIVE' })
             await waitFor(() => expect(screen.getByText('Payment pending')).toBeInTheDocument())
-            expect(screen.getByText(en.qrPay.result.processing.description)).toBeInTheDocument()
+            expect(screen.getByText(en.qrPay.result.processing.notifiesOnSettle)).toBeInTheDocument()
         })
 
         test('completed: the pending screen turns into the success screen', async () => {

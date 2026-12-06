@@ -1877,7 +1877,8 @@
             },
             "processing": {
                 "title": "Pagamento pendente",
-                "description": "Nosso parceiro de pagamentos ainda está confirmando. Não pague de novo: se ele não for concluído, o dinheiro volta para o seu saldo. Vamos te avisar em qualquer caso."
+                "description": "Está demorando mais que o esperado. Estamos aguardando a confirmação do nosso parceiro de pagamentos.",
+                "notifiesOnSettle": "Nosso parceiro de pagamentos ainda está confirmando. Não pague de novo: se ele não for concluído, o dinheiro volta para o seu saldo. Vamos te avisar em qualquer caso."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",

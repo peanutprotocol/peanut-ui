@@ -1877,7 +1877,8 @@
             },
             "processing": {
                 "title": "Pago pendiente",
-                "description": "Nuestro socio de pagos todavía lo está confirmando. No vuelvas a pagar: si no se completa, el dinero vuelve a tu saldo. Te avisaremos en cualquier caso."
+                "description": "Está tardando más de lo esperado. Estamos esperando la confirmación de nuestro socio de pagos.",
+                "notifiesOnSettle": "Nuestro socio de pagos todavía lo está confirmando. No vuelvas a pagar: si no se completa, el dinero vuelve a tu saldo. Te avisaremos en cualquier caso."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",

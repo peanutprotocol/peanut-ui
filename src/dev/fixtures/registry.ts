@@ -3279,6 +3279,34 @@ const QR_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
             ],
         }
     ),
+    // Release 172: a payment to this payee the provider is still confirming; Pay asks first.
+    'qr-pay-repeat-payee': qrAddMoney(
+        'Pay a R$55 Pix code with $50 spendable while a R$21 payment to the same payee is still confirming: Pay opens "Pay this merchant again?" with Pay again and Cancel; nothing is paid until Pay again.',
+        {},
+        {
+            balance: '50.00',
+            responses: {
+                'POST /manteca/qr-payment/init': {
+                    ...QR_ADD_MONEY_LOCK['POST /manteca/qr-payment/init'],
+                    unsettledPayeePayment: {
+                        intentId: 'fixture-qr-unsettled',
+                        amount: '21.00',
+                        currency: 'BRL',
+                        createdAt: '2026-12-06T07:23:46.000Z',
+                    },
+                },
+            },
+            capture: { expectSelector: '[data-testid="qr-pay-confirm"]' },
+            views: [
+                qrView(
+                    'qr-pay-repeat-payee-question',
+                    'QR pay: Pay asks first while a payment to this payee is still confirming',
+                    ['qr-pay-confirm'],
+                    '[data-testid="qr-pay-repeat-confirm"]'
+                ),
+            ],
+        }
+    ),
     'qr-pay-add-money-funded': qrAddMoney(
         'Pay a R$55 Pix code with $3.20 spendable: tap Add $6.90, Crypto, EVM; a $10 deposit lands, the drawer closes and Pay turns on, not paid (wait ~15 s).',
         {},

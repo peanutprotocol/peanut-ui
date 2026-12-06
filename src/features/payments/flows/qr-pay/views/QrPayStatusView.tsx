@@ -9,7 +9,7 @@ import { useQrReceipt } from '../useQrReceipt'
 
 export function QrPayStatusView() {
     const router = useRouter()
-    const { paymentStatus, paymentNeedsSupport } = useQrPayFlow()
+    const { paymentStatus, paymentNeedsSupport, pendingNotifiesOnSettle } = useQrPayFlow()
     const { setIsSupportModalOpen } = useModalsContext()
     const receipt = useQrReceipt()
     const { isTransactionSelected, closeTransactionDetails } = useTransactionDetailsDrawer()
@@ -26,6 +26,7 @@ export function QrPayStatusView() {
             <QRPaymentStatusView
                 status={paymentStatus}
                 payment={pendingPayment}
+                notifiesOnSettle={pendingNotifiesOnSettle}
                 onViewActivity={() => router.push('/history')}
                 onContactSupport={paymentNeedsSupport ? () => setIsSupportModalOpen(true) : undefined}
             />
