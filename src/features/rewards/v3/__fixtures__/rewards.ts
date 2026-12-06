@@ -96,6 +96,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             earnedUsd: 20,
             nextStep: { spendUsd: 250, inviterRewardUsd: 10 },
             inReview: false,
+            invitedCount: 2,
         },
         {
             id: MIA,
@@ -106,6 +107,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             earnedUsd: 20,
             nextStep: { spendUsd: 250, inviterRewardUsd: 10 },
             inReview: true,
+            invitedCount: 0,
         },
         {
             id: TOM,
@@ -116,6 +118,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             earnedUsd: 0,
             nextStep: { spendUsd: 100, inviterRewardUsd: 20 },
             inReview: false,
+            invitedCount: 0,
         },
         {
             id: BEN,
@@ -126,6 +129,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             earnedUsd: 30,
             nextStep: null,
             inReview: false,
+            invitedCount: 1,
         },
     ],
     season: { id: 'season-1', name: 'Navidad', endDate: '2027-01-07' },
@@ -335,4 +339,23 @@ export const REWARDS_LEGACY: RewardsResponse = {
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 23.18,
     offerStopped: false,
+}
+
+/** "Your circle" with friends who invited nobody yet: the centre and the four friends, no further dots */
+export const REWARDS_CIRCLE_NO_INVITES: RewardsResponse = {
+    ...REWARDS_SCREEN_DEFAULT,
+    friends: REWARDS_SCREEN_DEFAULT.friends.map((f) => ({ ...f, invitedCount: 0 })),
+}
+
+/** "Your circle" for a busy inviter: six friends, four of whom invited people of their own (17 in all) */
+export const REWARDS_CIRCLE_BUSY: RewardsResponse = {
+    ...REWARDS_SCREEN_DEFAULT,
+    friends: [
+        { ...REWARDS_SCREEN_DEFAULT.friends[0], invitedCount: 5 },
+        { ...REWARDS_SCREEN_DEFAULT.friends[1], invitedCount: 3 },
+        REWARDS_SCREEN_DEFAULT.friends[2],
+        { ...REWARDS_SCREEN_DEFAULT.friends[3], invitedCount: 8 },
+        { ...TOM_FRIEND, id: '00000000-0000-4000-8000-000000000205', handle: 'lea', invitedCount: 1 },
+        { ...BEN_FRIEND, id: '00000000-0000-4000-8000-000000000206', handle: 'raj', earnedUsd: 0, invitedCount: 0 },
+    ],
 }

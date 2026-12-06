@@ -234,6 +234,8 @@ export interface MinimalModeProps extends BaseProps {
     data: GraphData
     /** Minimal mode - just the graph canvas, no controls */
     minimal: true
+    /** replaces the default tap (open the user's profile), e.g. to open a sheet instead */
+    onNodeClick?: (node: GraphNode) => void
     apiKey?: never
     onClose?: never
 }

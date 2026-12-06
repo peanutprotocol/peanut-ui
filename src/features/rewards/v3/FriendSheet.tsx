@@ -54,6 +54,12 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
                                     })}
                                 />
                             )}
+                            {friend.invitedCount > 0 && (
+                                <DataRow
+                                    label={t('invitedLabel')}
+                                    value={t('invitedPeople', { count: friend.invitedCount })}
+                                />
+                            )}
                             {facts.earned && totals && totals.earnedUsd > 0 && (
                                 <DataRow label={t('earnedLabel')} value={money(totals.earnedUsd)} />
                             )}

@@ -5680,7 +5680,10 @@
             "title": "Red",
             "underReviewBody": "Peanut está revisando esto. No tienes que hacer nada por ahora.",
             "loadFailed": "No se pudo cargar esta página."
-        }
+        },
+        "circleTitle": "Círculo de amigos",
+        "invitedLabel": "Invitó a",
+        "invitedPeople": "{count, plural, one {# persona} other {# personas}}"
     },
     "verification": {
         "screen": {

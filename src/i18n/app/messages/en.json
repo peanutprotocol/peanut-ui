@@ -5680,7 +5680,10 @@
             "title": "Network",
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",
             "loadFailed": "This page did not load."
-        }
+        },
+        "circleTitle": "Circle of friends",
+        "invitedLabel": "Invited",
+        "invitedPeople": "{count, plural, one {# person} other {# people}}"
     },
     "verification": {
         "screen": {

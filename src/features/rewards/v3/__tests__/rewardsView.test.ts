@@ -8,6 +8,8 @@ import ptBR from '@/i18n/app/messages/pt-BR.json'
 import { REWARDS_ALL_STATES, REWARDS_EXAMPLE, REWARDS_LEGACY, REWARDS_NEW_INVITER } from '../__fixtures__/rewards'
 import {
     balanceExpiry,
+    CIRCLE_CENTRE_ID,
+    circleGraph,
     friendFacts,
     friendRewardTotals,
     friendStatusKey,
@@ -296,5 +298,36 @@ describe('REWARDS_EXAMPLE', () => {
     it('is the example the api contract publishes', () => {
         const spec = JSON.parse(readFileSync(join(process.cwd(), 'src/types/api.openapi.json'), 'utf8'))
         expect(REWARDS_EXAMPLE).toEqual(spec.paths['/rewards'].get.responses['200'].content['application/json'].example)
+    })
+})
+
+describe('circleGraph', () => {
+    const friend = (id: string, handle: string, invitedCount: number) => ({
+        ...REWARDS_EXAMPLE.friends[0],
+        id,
+        handle,
+        invitedCount,
+    })
+
+    it('is null with no friends, so no lone centre is drawn', () => {
+        expect(circleGraph([])).toBeNull()
+    })
+
+    it('draws the centre, each friend, and one dot per person the friend invited', () => {
+        const graph = circleGraph([friend('inv-a', 'sam', 2), friend('inv-b', 'tom', 0)])!
+        expect(graph.nodes.map((n) => n.id)).toEqual([CIRCLE_CENTRE_ID, 'inv-a', 'inv-a:0', 'inv-a:1', 'inv-b'])
+        expect(graph.edges.map((e) => [e.source, e.target])).toEqual([
+            [CIRCLE_CENTRE_ID, 'inv-a'],
+            ['inv-a', 'inv-a:0'],
+            ['inv-a', 'inv-a:1'],
+            [CIRCLE_CENTRE_ID, 'inv-b'],
+        ])
+        expect(graph.stats).toMatchObject({ totalNodes: 5, totalEdges: 4 })
+    })
+
+    it('carries no names and no activity dates: names show only in the friend sheet', () => {
+        const graph = circleGraph([friend('inv-a', 'sam', 1)])!
+        expect(graph.nodes.every((n) => n.username === '')).toBe(true)
+        expect(JSON.stringify(graph)).not.toMatch(/sam|lastActiveAt|createdAt":"2/)
     })
 })

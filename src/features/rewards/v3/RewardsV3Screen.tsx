@@ -36,6 +36,7 @@ import { RewardsHistorySheet } from './RewardsHistorySheet'
 import { RewardsHowItWorksSheet } from './RewardsHowItWorksSheet'
 import {
     balanceExpiry,
+    circleGraph,
     friendRewardTotals,
     friendStatusKey,
     REWARDS_HISTORY_PREVIEW,
@@ -49,6 +50,7 @@ import {
 import { useRewardsFormat } from './useRewardsFormat'
 
 const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFriendsModal'), { ssr: false })
+const InvitesGraph = dynamic(() => import('@/components/Global/InvitesGraph'), { ssr: false })
 
 /** referral v3 rewards: the balance card, the latest rewards (money only) and the friends invited (people only) */
 export function RewardsV3Screen() {
@@ -104,6 +106,7 @@ export function RewardsV3Screen() {
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
     const rows = rewardHistoryRows(data.rewards, data.friends)
     const empty = rewardsEmpty(data)
+    const circle = circleGraph(data.friends)
     const offer = referralOfferValues(locale)
     // the empty card names the offer only where it runs: the sharer's own market, as the share text decides
     const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence)
@@ -190,6 +193,21 @@ export function RewardsV3Screen() {
 
                     {(data.friends.length > 0 || legacyLine) && (
                         <Section title={t('peopleInvited')}>
+                            {/* the list below holds the same friends for keyboard and screen reader users */}
+                            {circle && (
+                                <Card role="img" aria-label={t('circleTitle')} className="overflow-hidden p-0">
+                                    <InvitesGraph
+                                        minimal
+                                        data={circle}
+                                        height={250}
+                                        backgroundColor="var(--color-background-default)"
+                                        showUsernames={false}
+                                        onNodeClick={(node) =>
+                                            setFriend(data.friends.find((f) => f.id === node.id) ?? null)
+                                        }
+                                    />
+                                </Card>
+                            )}
                             {data.friends.length > 0 && (
                                 <ListGroup data-testid="rewards-friends">
                                     {data.friends.map((invited) => (

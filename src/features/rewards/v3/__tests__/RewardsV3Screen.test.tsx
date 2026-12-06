@@ -224,6 +224,30 @@ describe('people invited', () => {
     })
 })
 
+describe('your circle', () => {
+    it('sits on the people invited list once there is a friend', async () => {
+        await renderScreen(REWARDS_EXAMPLE)
+        expect(screen.getByRole('img', { name: 'Circle of friends' })).toBeInTheDocument()
+    })
+
+    it('is not drawn with no friends: a lone centre says nothing', async () => {
+        await renderScreen(REWARDS_NEW_INVITER)
+        expect(screen.queryByRole('img', { name: 'Circle of friends' })).not.toBeInTheDocument()
+    })
+
+    it('the friend sheet says how many people the friend invited, as a count only', async () => {
+        await renderScreen(REWARDS_EXAMPLE)
+        fireEvent.click(screen.getByTestId('rewards-friend-sam'))
+        expect(screen.getByTestId('rewards-friend-sheet')).toHaveTextContent('Invited2 people')
+    })
+
+    it('has no invited row for a friend who invited nobody', async () => {
+        await renderScreen(REWARDS_EXAMPLE)
+        fireEvent.click(screen.getByTestId('rewards-friend-tom'))
+        expect(screen.getByTestId('rewards-friend-sheet')).not.toHaveTextContent('Invited')
+    })
+})
+
 describe('empty', () => {
     it('is only the balance card with the offer, where the offer runs', async () => {
         const card = await renderScreen(REWARDS_NEW_INVITER)

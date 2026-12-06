@@ -1,6 +1,7 @@
 import { RewardDisplayState } from '@/constants/api-enums.generated'
 import type { InvitedFriendStatus, RewardReason, SpendBand } from '@/constants/api-enums.generated'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
+import type { GraphData, GraphEdge, GraphNode } from '@/components/Global/InvitesGraph/types'
 import type { InvitedFriend, Reward, RewardsBalance, RewardsResponse } from '@/services/rewards'
 import { printableUsdc } from '@/utils/balance.utils'
 import { parseUnits } from 'viem'
@@ -196,3 +197,45 @@ export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
     nextStep: showMoney && !offerStopped,
     earned: showMoney,
 })
+
+export const CIRCLE_CENTRE_ID = 'you'
+
+/**
+ * "Your circle" (decisions.md, invite graph): the user at the centre, each friend, and one unnamed dot per person
+ * that friend invited. no names on the canvas, so every node has an empty username; the friend sheet names them.
+ * the api sends only a count for friends of friends, so their dots get ids from the friend's invite id
+ */
+// ponytail: one dot per invite, no cap; cap or collapse into a "+n" node if a friend with hundreds slows the canvas
+export function circleGraph(friends: InvitedFriend[]): GraphData | null {
+    if (friends.length === 0) return null
+    const node = (id: string): GraphNode => ({ id, username: '', hasAppAccess: true, kycRegions: null })
+    const edge = (source: string, target: string): GraphEdge => ({
+        id: `${source}>${target}`,
+        source,
+        target,
+        type: 'DIRECT',
+        createdAt: '',
+    })
+    const nodes = [node(CIRCLE_CENTRE_ID)]
+    const edges: GraphEdge[] = []
+    for (const friend of friends) {
+        nodes.push(node(friend.id))
+        edges.push(edge(CIRCLE_CENTRE_ID, friend.id))
+        for (let i = 0; i < friend.invitedCount; i++) {
+            nodes.push(node(`${friend.id}:${i}`))
+            edges.push(edge(friend.id, `${friend.id}:${i}`))
+        }
+    }
+    return {
+        nodes,
+        edges,
+        p2pEdges: [],
+        stats: {
+            totalNodes: nodes.length,
+            totalEdges: edges.length,
+            totalP2PEdges: 0,
+            usersWithAccess: nodes.length,
+            orphans: 0,
+        },
+    }
+}
