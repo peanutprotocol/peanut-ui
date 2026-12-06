@@ -4,6 +4,7 @@ import {
     applyDeferredPayload,
     buildDeferredPayload,
     androidClipboardHandoff,
+    CLIPBOARD_HANDOFF_CLOCK_SKEW_MS,
     CLIPBOARD_HANDOFF_TTL_MS,
     copyAndroidClipboardHandoff,
     clipboardHandoffString,
@@ -1133,6 +1134,47 @@ describe('restoreDeferredContext', () => {
         localStorage.removeItem('deferredLinkConsumed')
         await restoreDeferredContext()
         expect(clipboardRead).toHaveBeenCalledTimes(1)
+    })
+
+    it('android: rejects a clipboard hand-off without an issue time, since every android hand-off carries one', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=google-play&utm_medium=organic' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=mallory' })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(readInviteCode()).toBe('')
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'clipboard_not_ours',
+        })
+    })
+
+    it('android: rejects a clipboard hand-off issued in the future beyond the clock skew, and accepts one within it', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({
+            value: clipboardHandoffString(
+                'pnutdl=1&invite=mallory',
+                Date.now() + CLIPBOARD_HANDOFF_CLOCK_SKEW_MS + 60_000
+            ),
+        })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('')
+
+        localStorage.clear()
+        clipboardRead.mockResolvedValue({
+            value: clipboardHandoffString(
+                'pnutdl=1&invite=clara',
+                Date.now() + CLIPBOARD_HANDOFF_CLOCK_SKEW_MS - 60_000
+            ),
+        })
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('clara')
     })
 
     it('android: an organic install with no clipboard url is reported as the referrer it had', async () => {

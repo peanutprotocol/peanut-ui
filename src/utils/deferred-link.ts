@@ -516,6 +516,18 @@ export function copyAndroidClipboardHandoff(payload: string): void {
     if (handoff) void copyClipboardHandoff(handoff).catch(() => {})
 }
 
+/** How far ahead of this phone's clock an Android hand-off's issue time may be; the same phone wrote it. */
+export const CLIPBOARD_HANDOFF_CLOCK_SKEW_MS = 5 * 60 * 1000
+
+/**
+ * Android hand-offs always carry an issue time (androidClipboardHandoff shipped with it), so one without it, or
+ * from the future, was not written by our store tap. This narrows a forged clip to a fresh, well-formed one.
+ */
+function hasPlausibleIssuedAt(raw: string): boolean {
+    const issuedAt = Number(handoffParams(raw)?.get(ISSUED_AT_PARAM))
+    return issuedAt > 0 && issuedAt * 1000 <= Date.now() + CLIPBOARD_HANDOFF_CLOCK_SKEW_MS
+}
+
 function isStaleClipboardHandoff(raw: string): boolean {
     const issuedAt = Number(handoffParams(raw)?.get(ISSUED_AT_PARAM))
     // older web pages wrote no issue time; their hand-offs stay valid
@@ -694,7 +706,7 @@ async function doRestore(): Promise<RestoredContext | null> {
         // after this launch's sign-up; the web store tap also wrote the clipboard
         if (!(raw && parseDeferredPayload(raw))) {
             const clipboard = await readClipboardHandoff(claimAndroidClipboardRead)
-            if (clipboard.raw && parseDeferredPayload(clipboard.raw)) {
+            if (clipboard.raw && hasPlausibleIssuedAt(clipboard.raw) && parseDeferredPayload(clipboard.raw)) {
                 // the clipboard names the inviter; a Play ad referrer keeps its campaign
                 referrerCampaign = raw ? parseReferrerCampaign(raw) : null
                 raw = clipboard.raw
