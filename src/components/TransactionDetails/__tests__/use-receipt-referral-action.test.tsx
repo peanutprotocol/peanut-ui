@@ -1,3 +1,9 @@
+// pin the offer open: these tests cover the open path; referral-offer.utils.test.ts pins the shipped stop
+jest.mock('@/constants/referral-v3.consts', () => ({
+    ...jest.requireActual('@/constants/referral-v3.consts'),
+    REFERRAL_V3_OFFER_STOPPED: false,
+}))
+
 import React from 'react'
 import { render } from '@testing-library/react'
 import posthog from 'posthog-js'

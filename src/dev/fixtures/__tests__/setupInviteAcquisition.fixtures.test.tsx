@@ -5,6 +5,12 @@
  * with the seed of its surface (a passive stash for fulano, residence Argentina), the fixture's own API answers
  * through the real fixture responder, and the clock at the fixture's `now`.
  */
+
+// pin the offer open: these tests cover the open path; referral-offer.utils.test.ts pins the shipped stop
+jest.mock('@/constants/referral-v3.consts', () => ({
+    ...jest.requireActual('@/constants/referral-v3.consts'),
+    REFERRAL_V3_OFFER_STOPPED: false,
+}))
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { setupScreenIds } from '@/components/Setup/Setup.consts'

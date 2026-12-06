@@ -19,6 +19,8 @@ jest.mock('@/constants/referral-v3.consts', () => ({
     get REFERRAL_V3_IOS_SHOWS_MONEY() {
         return mockShowsMoney
     },
+    // pin the offer open; referral-offer.utils.test.ts pins the shipped stop
+    REFERRAL_V3_OFFER_STOPPED: false,
 }))
 
 let mockShareProps: { text?: string } = {}

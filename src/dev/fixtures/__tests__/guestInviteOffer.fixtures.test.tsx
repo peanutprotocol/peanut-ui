@@ -5,6 +5,12 @@
  * name: the page reads the fixture's route query, its invite lookup and inviter profile through the real fixture
  * responder (its lookup carries the api's referralOfferEligible answer) and the clock at the fixture's `now`.
  */
+
+// pin the offer open: these tests cover the open path; referral-offer.utils.test.ts pins the shipped stop
+jest.mock('@/constants/referral-v3.consts', () => ({
+    ...jest.requireActual('@/constants/referral-v3.consts'),
+    REFERRAL_V3_OFFER_STOPPED: false,
+}))
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, screen, waitFor } from '@testing-library/react'
 import InvitesPage from '@/components/Invites/InvitesPage'

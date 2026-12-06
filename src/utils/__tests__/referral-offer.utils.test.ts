@@ -1,6 +1,19 @@
+// pin the offer open: these tests cover the open path; the last referralOfferOpen test pins the shipped stop
+let mockOfferStopped: boolean | undefined = false
+jest.mock('@/constants/referral-v3.consts', () => {
+    const actual = jest.requireActual('@/constants/referral-v3.consts')
+    return {
+        ...actual,
+        get REFERRAL_V3_OFFER_STOPPED() {
+            return mockOfferStopped ?? actual.REFERRAL_V3_OFFER_STOPPED
+        },
+    }
+})
+
 import { createTranslator } from 'next-intl'
 import { APP_LOCALES, type AppLocale } from '@/i18n/app/config'
 import { loadMessages } from '@/i18n/app/messages'
+import { showsReferralOfferLine } from '@/features/setup/referral-offer-line'
 import { referralOfferOpen, referralOfferValues, sharerSeesReferralOffer } from '../referral-offer.utils'
 
 const IN_SEASON = new Date('2026-12-15T12:00:00Z')
@@ -14,17 +27,25 @@ describe('referralOfferOpen', () => {
         expect(referralOfferOpen(new Date('2027-01-08T00:00:00Z'))).toBe(false)
     })
 
+    afterEach(() => {
+        mockOfferStopped = false
+    })
+
     it('is closed when the stop switch is on', () => {
-        jest.isolateModules(() => {
-            jest.doMock('@/constants/referral-v3.consts', () => ({
-                ...jest.requireActual('@/constants/referral-v3.consts'),
-                REFERRAL_V3_OFFER_STOPPED: true,
-            }))
-            const { referralOfferOpen: stopped, sharerSeesReferralOffer: sharerStopped } =
-                jest.requireActual('../referral-offer.utils')
-            expect(stopped(IN_SEASON)).toBe(false)
-            expect(sharerStopped({ verified: null, declared: { country: 'AR' } }, IN_SEASON)).toBe(false)
-        })
+        mockOfferStopped = true
+        expect(referralOfferOpen(IN_SEASON)).toBe(false)
+        expect(
+            sharerSeesReferralOffer(
+                { verified: { country: 'AR', status: 'VERIFIED', updatedAt: null }, declared: null },
+                IN_SEASON
+            )
+        ).toBe(false)
+    })
+
+    it('ships closed until money is on (D8 fallback)', () => {
+        mockOfferStopped = undefined
+        expect(referralOfferOpen(IN_SEASON)).toBe(false)
+        expect(showsReferralOfferLine(IN_SEASON)).toBe(false)
     })
 })
 

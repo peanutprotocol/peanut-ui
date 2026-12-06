@@ -77,7 +77,8 @@ jest.mock('@/constants/referral-v3.consts', () => {
     return {
         ...actual,
         get REFERRAL_V3_OFFER_STOPPED() {
-            return mockOfferStopped ?? actual.REFERRAL_V3_OFFER_STOPPED
+            // pinned open unless a test stops it; referral-offer.utils.test.ts pins the shipped stop
+            return mockOfferStopped ?? false
         },
     }
 })

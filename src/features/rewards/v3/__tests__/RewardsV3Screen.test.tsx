@@ -3,6 +3,12 @@
  * the season line), the latest three rewards with one badge each, the people invited without money, and the
  * sheets behind a waiting, a refused and a held reward.
  */
+
+// pin the offer open: these tests cover the open path; referral-offer.utils.test.ts pins the shipped stop
+jest.mock('@/constants/referral-v3.consts', () => ({
+    ...jest.requireActual('@/constants/referral-v3.consts'),
+    REFERRAL_V3_OFFER_STOPPED: false,
+}))
 import type { ReactNode } from 'react'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'

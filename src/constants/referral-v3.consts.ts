@@ -42,8 +42,9 @@ export const REFERRAL_V3_SHARER_OFFER_COUNTRIES: readonly string[] = [
 export const REFERRAL_V3_UNLOCK_WAIT_DAYS = 1
 export const REFERRAL_V3_REWARD_LIFE_MONTHS = 3
 
-// stand-in for the backend stop switch until the rewards api exposes it; true hides every offer line
-export const REFERRAL_V3_OFFER_STOPPED = false
+// stand-in for the backend stop switch until the rewards api exposes it; true hides every offer line.
+// true until money is on (D8): the offer must not reach users while no Reward can be paid
+export const REFERRAL_V3_OFFER_STOPPED = true
 
 // guess, konrad q4: ios copy shows points, not dollars
 export const REFERRAL_V3_IOS_SHOWS_MONEY = false
