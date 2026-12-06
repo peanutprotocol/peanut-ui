@@ -4589,10 +4589,10 @@
         },
         "earlyUserModal": {
             "title": "Gana con tus invitaciones",
-            "description": "A partir de ahora, Peanut está abierto a cualquiera. Puedes seguir invitando a tus amigos para ganar recompensas si se registran.",
+            "description": "A partir de ahora, Peanut está abierto a cualquiera. Puedes seguir invitando amigos y ganar recompensas cuando paguen con la Peanut Card o QR.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "shareCta": "Compartir enlace de invitación",
-            "learnMore": "Saber más"
+            "seeDetails": "Ver detalles"
         },
         "referralInvitePrompt": {
             "title": "Primera recompensa ganada",

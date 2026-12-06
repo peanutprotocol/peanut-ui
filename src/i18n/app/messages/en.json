@@ -4589,10 +4589,10 @@
         },
         "earlyUserModal": {
             "title": "Earn from invites",
-            "description": "From now on, Peanut is open to anyone. You can still invite your friends to earn rewards if they sign up.",
+            "description": "From now on, Peanut is open to anyone. You can still invite friends and earn rewards when they pay with the Peanut Card or QR.",
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
-            "learnMore": "Learn more"
+            "seeDetails": "See details"
         },
         "referralInvitePrompt": {
             "title": "First reward earned",
