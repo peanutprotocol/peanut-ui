@@ -3950,6 +3950,11 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
     },
     profile: { route: '/settings', about: 'Profile menu, verified user, card row present.' },
+    // the rewards-v3- prefix turns the v3 rewards screen on, so the menu reads "Badges & points" and "Rewards" (B-7)
+    'rewards-v3-profile-menu': {
+        route: '/settings',
+        about: 'Profile menu with the referral v3 rewards screen on: Badges & points, then Rewards.',
+    },
     'profile-edit': {
         views: [
             {

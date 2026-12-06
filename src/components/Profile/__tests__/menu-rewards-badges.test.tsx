@@ -54,9 +54,13 @@ describe('Profile menu: Rewards and Badges & points', () => {
         const row = screen.getByText(en.profile.menu.points, { exact: true }).closest('a')
         expect(row).toHaveAttribute('href', '/rewards')
         expect(screen.queryByText(en.profile.menu.rewards, { exact: true })).not.toBeInTheDocument()
-        expect(screen.getByText(en.profile.menu.badgesAndPoints, { exact: true }).closest('a')).toHaveAttribute(
+        // B-7: points have their own row while the flag is off, so the badges row names only badges
+        expect(screen.getByText(en.profile.menu.badges, { exact: true }).closest('a')).toHaveAttribute(
             'href',
             '/badges'
         )
+        expect(screen.queryByText(en.profile.menu.badgesAndPoints, { exact: true })).not.toBeInTheDocument()
+        const badges = screen.getByText(en.profile.menu.badges, { exact: true })
+        expect(badges.compareDocumentPosition(row!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 })

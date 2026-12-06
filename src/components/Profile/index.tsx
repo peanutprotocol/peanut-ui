@@ -117,7 +117,12 @@ export const Profile = () => {
                             label={t('menu.inviteFriends')}
                             onClick={openInviteFriendsModal}
                         />
-                        <ProfileMenuItem icon="achievements" label={t('menu.badgesAndPoints')} href="/badges" />
+                        {/* points keep their own row below until the v3 rewards screen moves them to /badges (B-7) */}
+                        <ProfileMenuItem
+                            icon="achievements"
+                            label={showRewardsV3 ? t('menu.badgesAndPoints') : t('menu.badges')}
+                            href="/badges"
+                        />
                         {/* the star marks rewards here and points on badges & points: konrad's open call, kept on both */}
                         <ProfileMenuItem
                             icon={<Image src={STAR_STRAIGHT_ICON} alt={t('menu.starAlt')} width={20} height={20} />}

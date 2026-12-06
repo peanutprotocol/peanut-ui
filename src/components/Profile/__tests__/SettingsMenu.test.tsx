@@ -27,7 +27,7 @@ describe('Settings menu', () => {
         renderWithIntl(<Profile />)
         const order = [
             'Invite friends to Peanut',
-            'Badges & points',
+            'Badges',
             // the rewards row is named Points while the legacy rewards screen is live
             'Points',
             'Verification',
@@ -48,7 +48,7 @@ describe('Settings menu', () => {
         renderWithIntl(<Profile />)
         const groupOf = (label: string) => screen.getByText(label).closest('.space-y-4 > div')
         const groups = [
-            ['Invite friends to Peanut', 'Badges & points', 'Points'],
+            ['Invite friends to Peanut', 'Badges', 'Points'],
             ['Verification', 'Statements', 'Exchange rates and fees', 'Who handles the money'],
             ['Language', 'Notifications', 'Backup'],
             ['Help center', 'About Peanut'],
