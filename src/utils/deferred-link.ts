@@ -676,6 +676,7 @@ async function doRestore(): Promise<RestoredContext | null> {
     // broken hand-off, an empty clipboard is an organic install, and reporting
     // both as "nothing found" is what makes a 0% match rate look like success.
     let clipboardUnavailable = false
+    let clipboardNotOurs = false
     if (isAndroidNative()) {
         raw = await readInstallReferrer()
         // the android read is prompt-free and the referrer stays readable for
@@ -695,6 +696,8 @@ async function doRestore(): Promise<RestoredContext | null> {
                 raw = clipboard.raw
                 channel = 'clipboard'
                 markConsumed()
+            } else {
+                clipboardNotOurs = clipboard.read
             }
         }
     } else if (isIOSNative()) {
@@ -722,7 +725,9 @@ async function doRestore(): Promise<RestoredContext | null> {
         // install and file a broken read as an organic one. `raw` present but
         // unparsed means the marker was absent: an organic Play referrer, or
         // unrelated clipboard text that passed the url gate.
-        if (consumed) {
+        if (consumed && clipboardNotOurs) {
+            captureRestore('clipboard', DEFERRED_LINK_OUTCOMES.CLIPBOARD_NOT_OURS)
+        } else if (consumed) {
             captureRestore(
                 channel,
                 raw
@@ -805,17 +810,17 @@ function claimAndroidClipboardRead(): boolean {
  * Android "pasted from your clipboard" notice. Both checks read metadata only.
  * A stale hand-off reads as nothing.
  */
-async function readClipboardHandoff(): Promise<{ raw: string | null; unavailable: boolean }> {
+async function readClipboardHandoff(): Promise<{ raw: string | null; unavailable: boolean; read: boolean }> {
     try {
         const { clipboardHasStrings, clipboardHasProbableWebUrl } = await import('./clipboard-detect')
         if (!(await clipboardHasStrings()) || !(await clipboardHasProbableWebUrl()))
-            return { raw: null, unavailable: false }
+            return { raw: null, unavailable: false, read: false }
         const { Clipboard } = await import('@capacitor/clipboard')
         const raw = (await Clipboard.read()).value ?? null
-        return { raw: raw && isStaleClipboardHandoff(raw) ? null : raw, unavailable: false }
+        return { raw: raw && isStaleClipboardHandoff(raw) ? null : raw, unavailable: false, read: true }
     } catch {
         // user declined the paste prompt, or clipboard unavailable
-        return { raw: null, unavailable: true }
+        return { raw: null, unavailable: true, read: false }
     }
 }
 

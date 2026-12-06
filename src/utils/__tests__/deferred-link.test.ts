@@ -1223,6 +1223,17 @@ describe('restore telemetry', () => {
         expect(posthogRegister).not.toHaveBeenCalled()
     })
 
+    it('reports an android clipboard read that found no hand-off as clipboard_not_ours, so the paste notice rate is countable', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=google-play&utm_medium=organic' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://example.com/unrelated' })
+
+        await restoreDeferredContext()
+        expect(lastRestoreEvent()).toEqual({ channel: 'clipboard', outcome: 'clipboard_not_ours' })
+    })
+
     it('restores the campaign of an unmarked UTM referrer as signup attribution, and nothing else', async () => {
         mockIsAndroidNative.mockReturnValue(true)
         getReferrer.mockResolvedValue({

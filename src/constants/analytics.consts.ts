@@ -679,6 +679,9 @@ export const DEFERRED_LINK_OUTCOMES = {
     // link that skipped the website. Only the campaign is restored.
     UTM_REFERRER: 'utm_referrer',
     CLIPBOARD_UNAVAILABLE: 'clipboard_unavailable',
+    // Android read the clipboard (the OS showed its paste notice) and found no
+    // fresh hand-off: the cost of the clipboard fallback on organic installs.
+    CLIPBOARD_NOT_OURS: 'clipboard_not_ours',
 } as const
 
 export type DeferredLinkOutcome = (typeof DEFERRED_LINK_OUTCOMES)[keyof typeof DEFERRED_LINK_OUTCOMES]
