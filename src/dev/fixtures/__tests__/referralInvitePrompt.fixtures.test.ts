@@ -5,7 +5,9 @@
  * trigger, and the cooldown capture keeps home clear.
  */
 import { FIXTURES } from '../registry'
-import { DEMO_HISTORY_ENTRIES } from '@/constants/demo-data'
+import { formatUnits } from 'viem'
+import { DEMO_BALANCE_UNITS, DEMO_HISTORY_ENTRIES } from '@/constants/demo-data'
+import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
 import { applyCatalogue, asCatalogue, CATALOGUE_VERSION } from '@/features/attention/catalogue'
 import { decide } from '@/features/attention/decide'
 import { ASKS } from '@/features/attention/registry'
@@ -38,8 +40,16 @@ function firstLoad(fixture: string) {
         return row ? applyCatalogue(ask, row) : ask
     })
     const ledger: Ledger = response(fixture, 'GET /users/me')?.attention ?? {}
-    const decision = decide(state({ now, referralInviteTrigger: trigger }), asks, ledger, { ...baseSession, count: 1 })
-    return { trigger, interrupt: decision.interrupt }
+    // the demo user has no passkey count, so the fixture's balance alone decides "High balance"
+    const balance = {
+        loaded: true,
+        usd: Number(FIXTURES[fixture].balance ?? formatUnits(DEMO_BALANCE_UNITS, PEANUT_WALLET_TOKEN_DECIMALS)),
+    }
+    const session = { ...baseSession, count: 1, settleDeadlinePassed: true }
+    const at = (referralInviteTrigger: typeof trigger) =>
+        decide(state({ now, referralInviteTrigger, balance, passkeyCount: null }), asks, ledger, session).interrupt
+    // a slow history read can outlast the settle deadline: nothing else may open meanwhile, or it holds the session
+    return { trigger, whileLoading: at(null), interrupt: at(trigger) }
 }
 
 describe('referral invite prompt fixtures', () => {
@@ -49,10 +59,14 @@ describe('referral invite prompt fixtures', () => {
         ['rewards-v3-invite-prompt-third-payment', 'third-payment'],
         ['rewards-v3-invite-prompt-friend-step', 'friend-step'],
     ])('%s opens the prompt on a %s', (fixture, trigger) => {
-        expect(firstLoad(fixture)).toEqual({ trigger, interrupt: 'referral-invite' })
+        expect(firstLoad(fixture)).toEqual({ trigger, whileLoading: null, interrupt: 'referral-invite' })
     })
 
     it('rewards-v3-invite-prompt-cooldown has a deposit but the weekly cap holds the prompt', () => {
-        expect(firstLoad('rewards-v3-invite-prompt-cooldown')).toEqual({ trigger: 'deposit', interrupt: null })
+        expect(firstLoad('rewards-v3-invite-prompt-cooldown')).toEqual({
+            trigger: 'deposit',
+            whileLoading: null,
+            interrupt: null,
+        })
     })
 })

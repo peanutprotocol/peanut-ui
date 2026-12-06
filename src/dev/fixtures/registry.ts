@@ -2665,6 +2665,9 @@ const INVITE_PROMPT_ATTENTION = {
     ),
 }
 const INVITE_PROMPT_SELECTOR = '[role="dialog"] [data-testid="referral-invite-prompt"]'
+// under the balance-backup threshold ($500): the demo's $1,250.75 opens "High balance", a T1 ask that
+// takes the session once the settle deadline passes while history still loads
+const INVITE_PROMPT_BALANCE = '20'
 // the triggers of the invite prompt (TASK-25297), each inside the week before INVITE_OFFER_WINDOW_NOW
 const DEPOSIT_COMPLETED_ENTRY = {
     ...PENDING_EUR_DEPOSIT_ENTRY,
@@ -4285,6 +4288,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-invite-prompt': {
         capture: { expectSelector: INVITE_PROMPT_SELECTOR },
         route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
         // inside the offer window, so the prompt shows the friend's offer as a real user would see it
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home: an invited friend just earned their first reward.',
@@ -4297,6 +4301,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-invite-prompt-deposit': {
         capture: { expectSelector: INVITE_PROMPT_SELECTOR },
         route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home after a bank deposit of $10 or more.',
         responses: {
@@ -4309,6 +4314,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-invite-prompt-third-payment': {
         capture: { expectSelector: INVITE_PROMPT_SELECTOR },
         route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
         now: INVITE_OFFER_WINDOW_NOW,
         about: "Referral v3 invite prompt over home after the user's third payment.",
         responses: {
@@ -4321,6 +4327,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-invite-prompt-friend-step': {
         capture: { expectSelector: INVITE_PROMPT_SELECTOR },
         route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home after an invited friend reached a step.',
         responses: {
@@ -4332,6 +4339,7 @@ export const FIXTURES: Record<string, Fixture> = {
     // the same deposit, but the user answered the prompt two days ago: the weekly cap keeps home clear
     'rewards-v3-invite-prompt-cooldown': {
         route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt held by the weekly cap: a new deposit, no prompt.',
         responses: {
