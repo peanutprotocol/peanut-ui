@@ -65,6 +65,12 @@ describe('what opens the invite prompt', () => {
         expect(trigger({ history: [payment(1), payment(2), received, failed] })).toBe(false)
     })
 
+    // the api shows a claimed send link as CLAIMED, not COMPLETED
+    it('counts a claimed send link as a payment', () => {
+        const claimed = entry('SEND_LINK', { status: 'CLAIMED' })
+        expect(trigger({ history: [payment(1), payment(2), claimed] })).toBe('third-payment')
+    })
+
     // a third payment that is already old is not a moment to ask
     it('not a third payment older than a week, nor one Home cannot count', () => {
         expect(trigger({ history: [payment(8), payment(9), payment(10), payment(1)] })).toBe(false)
@@ -151,6 +157,21 @@ describe('referral-invite ask', () => {
         expect(run({ ...withTrigger('friend-step'), now: NOW + 5 * DAY }, {}, answered).interrupt).toBe(
             'referral-invite'
         )
+    })
+
+    // a show the user never answered (the app killed mid-prompt) still holds the week
+    it('holds a week after its last show, answered or not', () => {
+        const shown = (daysAgo: number) => ({
+            'referral-invite': { shownAt: [new Date(NOW - daysAgo * DAY).toISOString()] },
+        })
+        expect(run(withTrigger('deposit'), {}, shown(1)).interrupt).toBeNull()
+        expect(run(withTrigger('deposit'), {}, shown(8)).interrupt).toBe('referral-invite')
+    })
+
+    it('keeps the prompt on screen after its own show is recorded', () => {
+        const justShown = { 'referral-invite': { shownAt: [new Date(NOW).toISOString()] } }
+        const decision = run(withTrigger('deposit'), { openInterrupt: 'referral-invite' }, justShown)
+        expect(decision.interrupt).toBe('referral-invite')
     })
 
     it('never interrupts a second time in a session', () => {

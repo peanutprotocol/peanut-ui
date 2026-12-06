@@ -2669,7 +2669,8 @@ const INVITE_PROMPT_SELECTOR = '[role="dialog"] [data-testid="referral-invite-pr
 const DEPOSIT_COMPLETED_ENTRY = {
     ...PENDING_EUR_DEPOSIT_ENTRY,
     uuid: 'fixture-completed-eur-deposit',
-    status: 'COMPLETED',
+    // bridge onramp rows carry bridge's own final state
+    status: 'PAYMENT_PROCESSED',
     timestamp: new Date('2026-12-14T09:00:00.000Z'),
 }
 const paymentEntry = (n: number, at: string) => ({

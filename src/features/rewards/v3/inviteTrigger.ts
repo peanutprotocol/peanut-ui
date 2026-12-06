@@ -24,11 +24,11 @@ const PAYMENT_KINDS = new Set([
     'P2P_REQUEST_FULFILL',
     'SEND_LINK',
     'QR_PAY',
+    // a card spend is one CARD_SPEND_AUTH row that goes from PENDING to COMPLETED
     'CARD_SPEND_AUTH',
-    'CARD_SPEND_CLEAR',
 ])
-// a bridge onramp shows its own final state; every other kind shows COMPLETED
-const SETTLED = new Set(['COMPLETED', 'PAYMENT_PROCESSED'])
+// a bridge onramp shows its own final state, a claimed send link shows CLAIMED; every other kind shows COMPLETED
+const SETTLED = new Set(['COMPLETED', 'PAYMENT_PROCESSED', 'CLAIMED'])
 
 const timeOf = (entry: HistoryEntry): number => new Date(entry.completedAt ?? entry.timestamp).getTime()
 

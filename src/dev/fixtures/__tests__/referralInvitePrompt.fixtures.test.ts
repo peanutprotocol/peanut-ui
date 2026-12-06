@@ -19,12 +19,14 @@ const response = (fixture: string, key: string): any => FIXTURES[fixture].respon
 /** the trigger and the decision the capture's first home load reaches */
 function firstLoad(fixture: string) {
     const now = Date.parse(FIXTURES[fixture].now!)
-    const history = response(fixture, 'GET /users/history')?.entries ?? DEMO_HISTORY_ENTRIES
+    const page = response(fixture, 'GET /users/history') ?? { entries: DEMO_HISTORY_ENTRIES, hasMore: false }
+    const history = page.entries
     const trigger = inviteTriggerFact({
         flagOn: isRewardsV3Fixture(fixture),
         rewards: response(fixture, 'GET /rewards').rewards,
         history,
-        historyComplete: true,
+        // the same rule journeyState applies to Home's 50-row page
+        historyComplete: !page.hasMore && history.length < 50,
         now,
     })
     const attention = response(fixture, 'GET /users/me/attention')
