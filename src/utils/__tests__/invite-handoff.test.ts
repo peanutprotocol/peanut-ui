@@ -16,13 +16,17 @@ describe('handoffInviteCode', () => {
         expect(handoffInviteCode('IRL_NOMADS')).toBe('irl_nomads')
     })
 
+    it('keeps older usernames with a dot or a dash, which signup no longer allows but some inviters still have', () => {
+        expect(handoffInviteCode('ana.b')).toBe('ana.b')
+        expect(handoffInviteCode('Ana-B')).toBe('ana-b')
+    })
+
     it('rejects anything that is not an invite code, so no email, phone or url becomes an inviter', () => {
         for (const raw of [
             'alice@example.com',
             '+5511999999999',
             'https://peanut.me/alice',
             'a/b',
-            'a-b',
             '',
             '   ',
             'a'.repeat(65),

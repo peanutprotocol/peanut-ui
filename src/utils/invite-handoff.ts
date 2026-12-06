@@ -10,8 +10,9 @@ export type InviteHandoffSource = (typeof INVITE_HANDOFF_SOURCES)[number]
 /** The sources that write the stash; `stored` is what they leave behind. */
 export type WrittenInviteSource = Exclude<InviteHandoffSource, 'stored'>
 
-// usernames are [a-z0-9]; the api still serves legacy badge codes with `_` (touched_grass, irl_nomads)
-const INVITE_CODE_PATTERN = /^[a-z0-9_]{1,64}$/
+// new usernames are [a-z0-9]; older ones may hold `.` or `-`, and the api still serves legacy badge codes
+// with `_` (touched_grass, irl_nomads). `@`, `/`, `:`, `+` and spaces stay out, so no email, url or phone passes
+const INVITE_CODE_PATTERN = /^[a-z0-9_.-]{1,64}$/
 
 /** An invite code or username only, so an email, phone or url can never travel as an inviter. */
 export function handoffInviteCode(raw: unknown): string | null {
