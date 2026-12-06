@@ -432,6 +432,11 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         name: 'QRBottomDrawer',
         path: 'Global/QRBottomDrawer/index.tsx',
     },
+    '54-e-qrbottomdrawer-share': {
+        expectSelector: '[role="dialog"][data-state="open"] [data-testid="qr-drawer-title"]',
+        name: 'QRBottomDrawer (expanded: QR, then the share button)',
+        path: 'Global/QRBottomDrawer/index.tsx',
+    },
     '55-d-supportdrawer': {
         expectSelector: '[role="dialog"] [data-testid="support-chat-failed"]',
         name: 'SupportDrawer (chat-failed)',

@@ -605,6 +605,8 @@ import RateUnavailable from '@/components/Global/RateUnavailable'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
 import { SETUP_REDESIGN_SURFACES, SURFACE_META, type SurfaceMeta } from './list'
 import { PasskeyHelpA, PasskeyHelpB, PasskeyHelpC, PasskeyHelpD } from './options/PasskeyHelpOptions'
+import QRBottomDrawer from '@/components/Global/QRBottomDrawer'
+import { REFERRAL_SOURCES } from '@/constants/analytics.consts'
 
 export type Surface = SurfaceMeta & {
     /** Mounted open. Absent when `blocked` explains why it cannot be. */
@@ -1265,6 +1267,20 @@ export const SURFACES: Record<string, Surface> = {
     '54-d-qrbottomdrawer': {
         ...SURFACE_META['54-d-qrbottomdrawer'],
         modalsContextFlag: 'qrScanner',
+    },
+    // the scanner's own drawer peeks under the camera; standalone and expanded, the share button the referral pr wired shows
+    '54-e-qrbottomdrawer-share': {
+        ...SURFACE_META['54-e-qrbottomdrawer-share'],
+        render: () => (
+            <QRBottomDrawer
+                url="https://peanut.me/pay/demo"
+                title="QR code"
+                text="Let others scan this to pay you"
+                buttonText="Share profile"
+                source={REFERRAL_SOURCES.SCANNER_MY_QR}
+                initiallyExpanded
+            />
+        ),
     },
     '55-d-supportdrawer': {
         ...SURFACE_META['55-d-supportdrawer'],

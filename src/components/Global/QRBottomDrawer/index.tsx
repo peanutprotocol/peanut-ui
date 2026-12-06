@@ -17,6 +17,8 @@ interface QRBottomDrawerProps {
     className?: string
     /** the drawer shows the user's own pay link, which credits them when a guest pays */
     source: ReferralSource
+    /** opens at the full snap; the dev surface uses it to show the share button, which a capture cannot drag up to */
+    initiallyExpanded?: boolean
 }
 
 /*
@@ -38,10 +40,20 @@ interface QRBottomDrawerProps {
  */
 const snapPoints = [`${QR_DRAWER_PEEK_PX}px`, `${QR_DRAWER_EXPANDED_PX}px`]
 
-const QRBottomDrawer = ({ url, title, text, buttonText, className, source }: QRBottomDrawerProps) => {
+const QRBottomDrawer = ({
+    url,
+    title,
+    text,
+    buttonText,
+    className,
+    source,
+    initiallyExpanded = false,
+}: QRBottomDrawerProps) => {
     const t = useTranslations('global')
     const tCommon = useTranslations('common')
-    const [activeSnapPoint, setActiveSnapPoint] = useState<number | string | null>(snapPoints[0])
+    const [activeSnapPoint, setActiveSnapPoint] = useState<number | string | null>(
+        snapPoints[initiallyExpanded ? 1 : 0]
+    )
 
     // the drawer opens with its qr showing; once per mount
     const shownTracked = useRef(false)
