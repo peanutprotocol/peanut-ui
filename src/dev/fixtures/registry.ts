@@ -1241,7 +1241,7 @@ const PENDING_EUR_DEPOSIT_ENTRY = {
 }
 
 // Release 171 journey: a EUR top-up the person started and never sent. Bridge's awaiting_funds is the
-// wire status; the receipt reads "Not received yet" with the bank details open.
+// wire status; the receipt reads "Pending" with the next step under it and the bank details open (TASK-25708).
 const NOT_RECEIVED_EUR_DEPOSIT_ENTRY = {
     ...PENDING_EUR_DEPOSIT_ENTRY,
     uuid: 'fixture-not-received-eur-deposit',
@@ -6592,9 +6592,24 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'history-bank-deposit-not-received': {
         route: '/history?tx=fixture-not-received-eur-deposit',
-        about: 'A EUR top-up the provider has not received: the receipt reads "Not received yet", bank details open.',
+        about: 'A EUR top-up the provider has not received: "Pending", a line to send the transfer or cancel it, bank details open.',
         responses: {
             'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
+        },
+    },
+    'history-bank-deposit-not-received-row': {
+        route: '/history',
+        waitFor: '[data-testid="transaction-card"]',
+        about: 'The activity row of a EUR top-up the provider has not received: the pending clock, as every pending row.',
+        responses: {
+            'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+        },
+    },
+    'receipt-bank-deposit-not-received': {
+        route: '/receipt?id=fixture-not-received-eur-deposit',
+        about: 'The receipt page of a EUR top-up not received: Pending, with no next-step line (it has no cancel).',
+        responses: {
             'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
         },
     },
@@ -8328,6 +8343,26 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             ...KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-local-refused'].responses,
             'POST /users/kyc/features/local/activate': { state: 'refused', reason: 'local_served_elsewhere' },
+        },
+    },
+    // TASK-25694: a verified Germany resident with no Bridge customer yet: "Set up bank accounts" is Bridge's
+    // sentence with the EEA documents and an Accept that records the terms, then opens the account.
+    'feature-activation-bank-accept-terms': {
+        ...KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-bank-ready'],
+        capture: undefined,
+        about: "First use bank for a verified EEA resident: Bridge's sentence and its S.A. documents, and Accept.",
+        responses: {
+            ...KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-bank-ready'].responses,
+            'GET /users/me': {
+                ...(KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-bank-ready'].responses?.[
+                    'GET /users/me'
+                ] as object),
+                residence: {
+                    verified: { country: 'DE', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+            },
         },
     },
     // TASK-24968: Bridge refused the customer as a duplicate; the bank screens name it and offer support.

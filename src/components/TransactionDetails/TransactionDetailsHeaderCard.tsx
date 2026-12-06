@@ -65,8 +65,6 @@ interface TransactionDetailsHeaderCardProps {
     countryCode?: string | null
     /** one line under the status badge, e.g. why a deposit was returned */
     statusNote?: string
-    /** a bank top-up the provider has not received: "Not received yet" says more than "Pending" */
-    awaitingTransfer?: boolean
     /** Identifies the counterparty beside its name in the title, e.g. a PIX key. */
     nameDetail?: string
     /** A bank's verification micro-deposit: cancelled on the wire, but the
@@ -263,7 +261,6 @@ export const TransactionDetailsHeaderCard: React.FC<TransactionDetailsHeaderCard
     statusNote,
     nameDetail,
     isVerificationDeposit = false,
-    awaitingTransfer = false,
 }) => {
     const router = useRouter()
     const t = useTranslations('transaction')
@@ -422,11 +419,7 @@ export const TransactionDetailsHeaderCard: React.FC<TransactionDetailsHeaderCard
                         // success tone, so `neutral`, in the heading's word.
                         <Badge status="neutral" size="medium" customText={t('returnedStatus')} />
                     ) : (
-                        <Badge
-                            status={status!}
-                            size="medium"
-                            customText={awaitingTransfer ? t('notReceivedStatus') : undefined}
-                        />
+                        <Badge status={status!} size="medium" />
                     ))}
                 {statusNote && <p className="text-body-s text-foreground-secondary">{statusNote}</p>}
             </div>

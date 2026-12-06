@@ -583,8 +583,8 @@ describe('TransactionCard — amount format', () => {
     })
 })
 
-// Release 171 review round 2 (finding 7): a Bridge one-time deposit whose money has not arrived reads as the
-// receipt does, never as a deposit on its way
+// TASK-25708: a Bridge one-time deposit whose money has not arrived keeps the default Pending clock on Home. design.md
+// "a money movement" allows only the Badge default words; the receipt carries the next step.
 describe('TransactionCard — bank deposit not received yet', () => {
     const deposit = (awaitingTransfer: boolean) =>
         ({
@@ -608,14 +608,10 @@ describe('TransactionCard — bank deposit not received yet', () => {
             />
         )
 
-    it('says Not received yet while the money has not arrived', () => {
-        renderDeposit(deposit(true))
-        expect(screen.getByText('Not received yet')).toBeInTheDocument()
-    })
-
-    it('keeps the pending clock once the transfer is on its way', () => {
-        const { container } = renderDeposit(deposit(false))
-        expect(screen.queryByText('Not received yet')).toBeNull()
+    it.each([true, false])('shows the pending clock and no word of its own (awaiting the transfer: %s)', (awaiting) => {
+        const { container } = renderDeposit(deposit(awaiting))
         expect(container.querySelector('.bg-background-badge-attention')).not.toBeNull()
+        expect(screen.queryByText('Not received yet')).toBeNull()
+        expect(screen.queryByText('Pending')).toBeNull()
     })
 })

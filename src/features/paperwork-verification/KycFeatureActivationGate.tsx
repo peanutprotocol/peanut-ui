@@ -12,6 +12,8 @@ import { CurrencyRefusalScreen } from '@/features/add-money/CurrencyRefusalScree
 import { KycFeatureActivationStatus } from './KycFeatureActivationStatus'
 import { useKycFeatureActivation } from './useKycFeatureActivation'
 import { useLocalAccountWaitTracking } from './useLocalAccountWaitTracking'
+import { useBridgeTermsAcceptance } from './useBridgeTermsAcceptance'
+import { BankSetupDrawer } from './components/BankSetupDrawer'
 
 export function KycFeatureActivationGate({
     feature,
@@ -26,23 +28,47 @@ export function KycFeatureActivationGate({
     children: ReactNode
     scope?: ReportScope
     selectedCurrency?: string
-    /** Open the account without the set-up screen: the user picked it on the screen before. */
+    /** Open the account without the set-up screen: the user picked it on the screen before. Bank always does. */
     startOnArrival?: boolean
     /** Which money movement this gate guards; only `'deposit'` offers an alternate add-money route on refusal. */
     operation?: RailOperation
 }) {
     const degraded = useKycDegraded()
+    // Bank shows no set-up page (Aleks, 2026-12-04): it starts on arrival, or, while Bridge's terms are
+    // owed, the hook holds the start and the page opens `BankSetupDrawer` over itself.
     const activation = useKycFeatureActivation(feature, {
         scope,
         enabled: !degraded,
         selectedCurrency,
-        startOnArrival,
+        startOnArrival: startOnArrival || feature === 'bank',
     })
+    const terms = useBridgeTermsAcceptance()
     useLocalAccountWaitTracking(activation, selectedCurrency)
     const onBack = useSafeBack('/home')
     if (activation.allowed) return <>{children}</>
     if (degraded) return <VerificationOutage onBack={onBack} />
     if (!activation.userReady) return <Loading variant="mascot" />
+    if (feature === 'bank' && !activation.result && !activation.selectedStatus && !activation.reverification) {
+        // terms owed: the drawer over the page; a dismiss goes back, or Home with no history (useSafeBack)
+        if (activation.bridgeTerms)
+            // nothing loads behind it: the page waits for the acceptance; a failed set-up then shows the page's own failure
+            return (
+                <BankSetupDrawer
+                    open
+                    onOpenChange={(open) => !open && onBack()}
+                    documents={activation.bridgeTerms}
+                    busy={terms.accepting || activation.isLoading}
+                    failed={terms.failed}
+                    onAccept={() =>
+                        void terms.accept().then((accepted) => {
+                            if (accepted) void activation.activate()
+                        })
+                    }
+                />
+            )
+        // no terms owed: the activation started on arrival; its answer replaces this
+        return <Loading variant="mascot" />
+    }
     const report = activation.selectedStatus ?? (activation.result?.kind === 'report' ? activation.result.report : null)
     // A bank refusal reads the same with or without a currency picked: the reason, then support.
     if ((selectedCurrency || (feature === 'bank' && activation.selectedStatus)) && report?.state === 'refused')

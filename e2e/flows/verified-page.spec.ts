@@ -308,10 +308,9 @@ test('accepting Bridge terms on /verified stays visibly confirming, prevents dou
     await expect(page.getByRole('button', { name: /Continue/i })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Not now' })).toBeDisabled()
 
-    // 3. Bridge confirms signature while /users/me still lags on accept-tos -> "Terms sent" modal -> Got it
+    // 3. Bridge confirms signature while /users/me still lags on accept-tos -> the step ends as accepted
     releaseConfirm()
-    await expect(page.getByRole('heading', { name: 'Terms sent' })).toBeVisible({ timeout: 15_000 })
-    await page.getByRole('button', { name: 'Got it' }).click()
+    await expect(page.getByRole('heading', { name: 'Accept terms' })).toBeHidden({ timeout: 15_000 })
 
     // 4. Back on /verified: Bank transfer immediately reads Getting ready (never loops back to Accept terms)
     await expect(row(page, 'bank')).toHaveText('Bank transferFrom your bank accountGetting ready')

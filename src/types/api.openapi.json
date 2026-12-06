@@ -41114,6 +41114,83 @@
 				}
 			}
 		},
+		"/users/kyc/bridge-terms": {
+			"post": {
+				"description": "Records that the user accepted Bridge’s Terms of Service and Privacy Policy for their residence (the approved one, else the declared one), before their Bridge customer exists. A retry records nothing new. 409 `residence_unknown` when no residence names the Bridge documents that apply; 409 `customer_exists` when the user already is a Bridge customer (Bridge’s own page asks for the terms).",
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"accepted": true
+								},
+								"schema": {
+									"properties": {
+										"accepted": {
+											"enum": [
+												true
+											],
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"accepted"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				},
+				"summary": "Accept Bridge’s terms",
+				"tags": [
+					"kyc"
+				]
+			}
+		},
 		"/users/kyc/details": {
 			"get": {
 				"responses": {
