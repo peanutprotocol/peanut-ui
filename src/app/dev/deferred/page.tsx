@@ -120,7 +120,7 @@ export default function DeferredLinkDevPage() {
                         <pre className="overflow-auto font-mono text-body-xs break-all whitespace-pre-wrap">
                             payload: {payload}
                             {'\n\n'}play url: {playStoreUrlWithReferrer(payload)}
-                            {'\n\n'}ios hand-off: {clipboardHandoffString(payload)}
+                            {'\n\n'}clipboard hand-off: {clipboardHandoffString(payload)}
                         </pre>
                     </Card>
                 )}
@@ -133,7 +133,7 @@ export default function DeferredLinkDevPage() {
                             setCopied(true)
                         }}
                     >
-                        {copied ? 'Copied' : 'Copy iOS hand-off'}
+                        {copied ? 'Copied' : 'Copy clipboard hand-off'}
                     </Button>
                 )}
             </Section>

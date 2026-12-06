@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import StoreBadges from '../StoreBadges'
-import { copyClipboardHandoff, trackDeferredHandoffCreated } from '@/utils/deferred-link'
+import { copyAndroidClipboardHandoff, copyClipboardHandoff, trackDeferredHandoffCreated } from '@/utils/deferred-link'
 
 jest.mock('@/hooks/useGetDeviceType', () => ({
     DeviceType: { WEB: 'web', IOS: 'ios', ANDROID: 'android' },
@@ -13,6 +13,7 @@ jest.mock('@/utils/migration.utils', () => ({
 }))
 jest.mock('@/utils/deferred-link', () => ({
     copyClipboardHandoff: jest.fn(),
+    copyAndroidClipboardHandoff: jest.fn(),
     trackDeferredHandoffCreated: jest.fn(),
     playStoreUrlWithReferrer: (payload: string) => `https://play.google.com/store/apps?referrer=${payload}`,
 }))
@@ -34,6 +35,8 @@ it('counts an Android handoff once when the visitor follows its store link', () 
     fireEvent.click(link)
     expect(trackDeferredHandoffCreated).toHaveBeenCalledTimes(1)
     expect(trackDeferredHandoffCreated).toHaveBeenCalledWith('android')
+    // the clipboard fallback; it writes only when the payload names an inviter (deferred-link.test.ts)
+    expect(copyAndroidClipboardHandoff).toHaveBeenCalledWith(payload)
 })
 
 it('counts an iOS handoff only after the clipboard write succeeds, once per payload', async () => {

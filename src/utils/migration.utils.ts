@@ -12,6 +12,7 @@ import { isCapacitor, openExternalUrl, openInOsApp } from '@/utils/capacitor'
 import { getFromCookie } from '@/utils/general.utils'
 import {
     buildDeferredPayload,
+    copyAndroidClipboardHandoff,
     copyClipboardHandoff,
     playStoreUrlWithReferrer,
     trackDeferredHandoffCreated,
@@ -81,7 +82,7 @@ export function openStore(store: StoreKind, surface: MigrationSurface, handoff?:
             // the referrer url IS the written hand-off — count it here, at the tap
             trackDeferredHandoffCreated('android')
             // the app falls back to the clipboard when the store visit loses the referrer
-            void copyClipboardHandoff(payload).catch(() => {})
+            copyAndroidClipboardHandoff(payload)
         }
         void openExternalUrl(payload ? playStoreUrlWithReferrer(payload) : STORE_URL[store])
         return
@@ -96,7 +97,7 @@ export function openStore(store: StoreKind, surface: MigrationSurface, handoff?:
 
 /**
  * Store anchor URL with an Android install referrer.
- * Pair with onStoreAnchorClick for tracking and the iOS clipboard handoff.
+ * Pair with onStoreAnchorClick for tracking and the clipboard handoff.
  * Keep the anchor's default navigation so it works when popups are blocked.
  */
 export function storeAnchorHref(store: StoreKind, native = isCapacitor(), includeDeferredContext = true): string {
@@ -110,7 +111,7 @@ export function storeAnchorHref(store: StoreKind, native = isCapacitor(), includ
     return STORE_URL[store]
 }
 
-/** Track a store anchor click and write its iOS clipboard handoff. */
+/** Track a store anchor click and write its clipboard handoff (on Android only when it names an inviter). */
 export function onStoreAnchorClick(store: StoreKind, surface: MigrationSurface) {
     if (isCapacitor()) {
         trackStoreClick(store, surface)
@@ -127,5 +128,8 @@ export function onStoreAnchorClick(store: StoreKind, surface: MigrationSurface) 
             .catch(() => {})
     // the anchor's href (built at render) carries the android hand-off; a
     // successful rebuild here is the same approximation trackStoreClick uses
-    if (store === 'android' && payload) trackDeferredHandoffCreated('android')
+    if (store === 'android' && payload) {
+        trackDeferredHandoffCreated('android')
+        copyAndroidClipboardHandoff(payload)
+    }
 }

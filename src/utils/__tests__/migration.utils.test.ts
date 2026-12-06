@@ -32,11 +32,13 @@ jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 // deferred-link.test.ts; here we only assert openStore routes it correctly
 const mockBuildPayload = jest.fn()
 const mockCopyClipboardHandoff = jest.fn().mockResolvedValue(undefined)
+const mockCopyAndroidClipboardHandoff = jest.fn()
 const mockTrackHandoffCreated = jest.fn()
 jest.mock('@/utils/deferred-link', () => ({
     buildDeferredPayload: (...args: unknown[]) => mockBuildPayload(...args),
     playStoreUrlWithReferrer: (payload: string) => `play://listing?referrer=${encodeURIComponent(payload)}`,
     copyClipboardHandoff: (...args: unknown[]) => mockCopyClipboardHandoff(...args),
+    copyAndroidClipboardHandoff: (...args: unknown[]) => mockCopyAndroidClipboardHandoff(...args),
     trackDeferredHandoffCreated: (...args: unknown[]) => mockTrackHandoffCreated(...args),
 }))
 
@@ -106,7 +108,8 @@ describe('openStore deferred hand-off', () => {
         expect(mockOpenExternalUrl).toHaveBeenCalledWith(
             `play://listing?referrer=${encodeURIComponent('pnutdl=1&dest=%2Fclaim%2FXYZ')}`
         )
-        expect(mockCopyClipboardHandoff).toHaveBeenCalledWith('pnutdl=1&dest=%2Fclaim%2FXYZ')
+        expect(mockCopyAndroidClipboardHandoff).toHaveBeenCalledWith('pnutdl=1&dest=%2Fclaim%2FXYZ')
+        expect(mockCopyClipboardHandoff).not.toHaveBeenCalled()
     })
 
     it('ios copies the hand-off then opens the plain store url', () => {
@@ -195,9 +198,10 @@ describe('store anchor helpers (self-navigating CTAs)', () => {
         expect(mockCopyClipboardHandoff).toHaveBeenCalledWith('pnutdl=1')
     })
 
-    it('android click only tracks — the href already carries the payload', () => {
+    it('android click tracks and writes the clipboard fallback — the href already carries the referrer', () => {
         onStoreAnchorClick('android', MIGRATION_SURFACES.LANDING_HERO)
         expect(mockCopyClipboardHandoff).not.toHaveBeenCalled()
+        expect(mockCopyAndroidClipboardHandoff).toHaveBeenCalledWith('pnutdl=1')
         expect(mockTrackHandoffCreated).toHaveBeenCalledWith('android')
     })
 

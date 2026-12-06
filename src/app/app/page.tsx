@@ -16,6 +16,7 @@ import { twMerge } from '@/utils/tw'
 import {
     applyDeferredPayload,
     buildDeferredPayload,
+    copyAndroidClipboardHandoff,
     MAX_PLAY_REFERRER_LENGTH,
     copyClipboardHandoff,
     parseDeferredPayload,
@@ -133,6 +134,7 @@ export default function SmartStoreRedirect() {
         if (!handoff) return
         if (store === 'android') {
             countHandoff('android')
+            copyAndroidClipboardHandoff(handoff)
             return
         }
         void copyClipboardHandoff(handoff)

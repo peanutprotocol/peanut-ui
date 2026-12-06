@@ -21,7 +21,7 @@ import {
     stashInvite,
     stashAcquisitionInvite,
 } from '@/utils/invite-stash'
-import { resolveInviteHandoff, type WrittenInviteSource } from '@/utils/invite-handoff'
+import { handoffInviteCode, handoffOutranks, type WrittenInviteSource } from '@/utils/invite-handoff'
 import { isGoCodeContent } from '@/features/tracked-links/contract'
 import { trackedLinkAnalyticsAllowed } from '@/features/tracked-links/eligibility'
 import { EInviteType } from '@/services/services.types'
@@ -462,12 +462,38 @@ export function playStoreUrlWithReferrer(payload: string): string {
     return `${PLAY_STORE_URL}&referrer=${encoded}`
 }
 
+// when the store tap wrote the clipboard hand-off, in epoch seconds
+const ISSUED_AT_PARAM = 'iat'
+/**
+ * A clipboard hand-off older than this belongs to an earlier visit: the person
+ * did not install then, so a later organic install must not credit that
+ * inviter. One day, like the invite stash it feeds (invite-stash.ts).
+ */
+export const CLIPBOARD_HANDOFF_TTL_MS = 24 * 60 * 60 * 1000
+
 /**
  * the clipboard hand-off string (iOS, and Android's fallback) — a full
  * peanut.me url so a stray paste anywhere else is still a working link.
  */
-export function clipboardHandoffString(payload: string): string {
-    return `https://peanut.me/?${payload}`
+export function clipboardHandoffString(payload: string, issuedAt: number = Date.now()): string {
+    return `https://peanut.me/?${payload}&${ISSUED_AT_PARAM}=${Math.floor(issuedAt / 1000)}`
+}
+
+/**
+ * The Android clipboard fallback: the marker and the inviter only, or null
+ * without a valid inviter. Android 12+ classifies clip text only up to 400
+ * characters (ClipboardService max_classification_length), and the app reads
+ * only a clip classified as a url; the referrer carries everything else.
+ */
+export function androidClipboardHandoff(payload: string): string | null {
+    const params = handoffParams(payload)
+    const invite = handoffInviteCode(params?.get('invite'))
+    const acquisitionInvite = handoffInviteCode(params?.get('acq_invite'))
+    if (!invite && !acquisitionInvite) return null
+    return new URLSearchParams({
+        [MARKER]: '1',
+        ...(invite ? { invite } : { acq_invite: acquisitionInvite! }),
+    }).toString()
 }
 
 /**
@@ -476,6 +502,18 @@ export function clipboardHandoffString(payload: string): string {
  */
 export async function copyClipboardHandoff(payload: string): Promise<void> {
     await navigator.clipboard.writeText(clipboardHandoffString(payload))
+}
+
+/** The Android store tap's clipboard fallback, written only when the hand-off names an inviter. */
+export function copyAndroidClipboardHandoff(payload: string): void {
+    const handoff = androidClipboardHandoff(payload)
+    if (handoff) void copyClipboardHandoff(handoff).catch(() => {})
+}
+
+function isStaleClipboardHandoff(raw: string): boolean {
+    const issuedAt = Number(handoffParams(raw)?.get(ISSUED_AT_PARAM))
+    // older web pages wrote no issue time; their hand-offs stay valid
+    return Number.isFinite(issuedAt) && issuedAt > 0 && Date.now() - issuedAt * 1000 > CLIPBOARD_HANDOFF_TTL_MS
 }
 
 // ---------------------------------------------------------------------------
@@ -591,10 +629,10 @@ export function trackDeferredHandoffCreated(store: 'ios' | 'android'): void {
 
 /**
  * one-shot first-launch restore. reads the platform hand-off (android install
- * referrer / iOS clipboard), applies invite + campaign cookies, persists the
- * locale preference, and returns the destination for the caller to navigate
- * to. the consumed flag is set even when nothing is found, so the iOS paste
- * prompt can never fire twice.
+ * referrer, then the clipboard when the referrer has none / iOS clipboard),
+ * applies invite + campaign cookies, persists the locale preference, and
+ * returns the destination for the caller to navigate to. the consumed flag is
+ * set even when nothing is found, so a clipboard read can never run twice.
  */
 export function restoreDeferredContext(): Promise<RestoredContext | null> {
     // in-flight guard: overlapping calls (react strict-mode double-effect,
@@ -629,6 +667,7 @@ async function doRestore(): Promise<RestoredContext | null> {
     }
 
     let raw: string | null = null
+    let referrerCampaign: SignupAttributionContext | null = null
     // Tracked separately from `raw === null`: a declined paste prompt is a
     // broken hand-off, an empty clipboard is an organic install, and reporting
     // both as "nothing found" is what makes a 0% match rate look like success.
@@ -646,6 +685,8 @@ async function doRestore(): Promise<RestoredContext | null> {
         if (raw !== null && !parseDeferredPayload(raw)) {
             const clipboard = await readClipboardHandoff()
             if (clipboard.raw && parseDeferredPayload(clipboard.raw)) {
+                // the clipboard names the inviter; a Play ad referrer keeps its campaign
+                referrerCampaign = parseReferrerCampaign(raw)
                 raw = clipboard.raw
                 channel = 'clipboard'
             }
@@ -662,10 +703,11 @@ async function doRestore(): Promise<RestoredContext | null> {
         markConsumed()
     }
 
-    const payload = raw ? parseDeferredPayload(raw) : null
-    const referrerCampaign = !payload && raw && channel === 'referrer' ? parseReferrerCampaign(raw) : null
-    if (referrerCampaign) {
-        await restoreReferrerCampaign(referrerCampaign)
+    const parsed = raw ? parseDeferredPayload(raw) : null
+    const payload = parsed && referrerCampaign ? { ...parsed, attribution: referrerCampaign } : parsed
+    const unmarkedCampaign = !payload && raw && channel === 'referrer' ? parseReferrerCampaign(raw) : null
+    if (unmarkedCampaign) {
+        await restoreReferrerCampaign(unmarkedCampaign)
         return null
     }
     if (!payload) {
@@ -739,8 +781,9 @@ async function doRestore(): Promise<RestoredContext | null> {
 
 /**
  * The clipboard text, read only when it probably holds a url: the hand-off is
- * always one, so unrelated text never raises the iOS paste prompt or the
+ * always one, so most unrelated text never raises the iOS paste prompt or the
  * Android "pasted from your clipboard" notice. Both checks read metadata only.
+ * A stale hand-off reads as nothing.
  */
 async function readClipboardHandoff(): Promise<{ raw: string | null; unavailable: boolean }> {
     try {
@@ -748,7 +791,8 @@ async function readClipboardHandoff(): Promise<{ raw: string | null; unavailable
         if (!(await clipboardHasStrings()) || !(await clipboardHasProbableWebUrl()))
             return { raw: null, unavailable: false }
         const { Clipboard } = await import('@capacitor/clipboard')
-        return { raw: (await Clipboard.read()).value ?? null, unavailable: false }
+        const raw = (await Clipboard.read()).value ?? null
+        return { raw: raw && isStaleClipboardHandoff(raw) ? null : raw, unavailable: false }
     } catch {
         // user declined the paste prompt, or clipboard unavailable
         return { raw: null, unavailable: true }
@@ -810,15 +854,10 @@ export function applyDeferredPayload(
     // the install→open→signup funnel across restarts, short enough that an
     // existing user who installed via a friend's link is not kept off Log In
     // (the PR #2346 regression class).
-    const stored = readInviteCode()
-    const invite = resolveInviteHandoff({
-        ...(readInviteSource() === 'deep_link' ? { deep_link: stored } : {}),
-        [source]: payload.invite,
-        stored,
-    })
+    const invite = handoffInviteCode(payload.invite)
     // a deferred link carries only a bare code — DIRECT, and through the one
     // writer so the type can never be a stale leftover from an earlier flow
-    if (invite?.source === source) stashInvite(invite.code, EInviteType.DIRECT, source)
+    if (invite && handoffOutranks(source, readInviteSource())) stashInvite(invite, EInviteType.DIRECT, source)
     // An explicit invite in the same payload wins: a passive one never replaces it.
     // A tracked link's passive inviter is its own username, so an edited pair is dropped.
     const acquisitionInvite = payload.acquisitionInvite ? toInviteCode(payload.acquisitionInvite) : null

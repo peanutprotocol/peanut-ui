@@ -15,9 +15,11 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /**
  * android twin of ios/App/App/ClipboardDetectPlugin.swift: metadata-only
  * clipboard checks that gate the deferred-link clipboard read
- * (src/utils/deferred-link.ts). reading the clip description never shows
- * android 12+'s "pasted from your clipboard" notice; only the content read
- * does, so unrelated clipboard text is never read.
+ * (src/utils/deferred-link.ts). reading the clip description shows no notice;
+ * only the content read shows android 12+'s "pasted from your clipboard"
+ * notice. on android 12+ the content is read only when the system classified
+ * the clip as a probable url, so most unrelated text is never read; before
+ * android 12 any text may be read, and that version shows no notice.
  */
 @CapacitorPlugin(name = "ClipboardDetect")
 public class ClipboardDetectPlugin extends Plugin {
@@ -36,12 +38,13 @@ public class ClipboardDetectPlugin extends Plugin {
             resolve(call, false);
             return;
         }
-        // before android 12 a read shows no notice, and an unclassified clip
-        // (classifier off, or still running) may still be the hand-off
+        // before android 12 a read shows no notice. from 12 on, an unclassified
+        // clip (classifier off, still running, or text too long) is skipped: a
+        // lost fallback beats a paste notice on an organic install
         boolean probable = true;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && description.getClassificationStatus() == ClipDescription.CLASSIFICATION_COMPLETE) {
-            probable = description.getConfidenceScore(TextClassifier.TYPE_URL) >= URL_CONFIDENCE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            probable = description.getClassificationStatus() == ClipDescription.CLASSIFICATION_COMPLETE
+                    && description.getConfidenceScore(TextClassifier.TYPE_URL) >= URL_CONFIDENCE;
         }
         resolve(call, probable);
     }

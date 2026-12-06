@@ -3,6 +3,9 @@
 import {
     applyDeferredPayload,
     buildDeferredPayload,
+    androidClipboardHandoff,
+    CLIPBOARD_HANDOFF_TTL_MS,
+    copyAndroidClipboardHandoff,
     clipboardHandoffString,
     parseDeferredPayload,
     parseReferrerCampaign,
@@ -710,10 +713,39 @@ describe('buildDeferredPayload / parseDeferredPayload round-trip', () => {
         expect(parseDeferredPayload(referrer)).toEqual({ lang: 'pt-br', dest: '/claim/XYZ?t=1' })
     })
 
-    it('parses the full iOS hand-off url form', () => {
-        const handoff = clipboardHandoffString('pnutdl=1&invite=test&lang=es-419&dest=%2Fhome')
-        expect(handoff).toBe('https://peanut.me/?pnutdl=1&invite=test&lang=es-419&dest=%2Fhome')
+    it('parses the full clipboard hand-off url form, stamped with its issue time', () => {
+        const handoff = clipboardHandoffString('pnutdl=1&invite=test&lang=es-419&dest=%2Fhome', 1_765_000_000_000)
+        expect(handoff).toBe('https://peanut.me/?pnutdl=1&invite=test&lang=es-419&dest=%2Fhome&iat=1765000000')
         expect(parseDeferredPayload(handoff)).toEqual({ lang: 'es-419', invite: 'test', dest: '/home' })
+    })
+})
+
+describe('androidClipboardHandoff', () => {
+    it('carries only the marker and a valid inviter, short enough for Android to classify it as a url', () => {
+        const longest = 'a'.repeat(64)
+        const handoff = androidClipboardHandoff(`pnutdl=1&acq_invite=${longest}&dest=%2Fhome&at=xyz&lang=es-419`)
+        expect(handoff).toBe(`pnutdl=1&acq_invite=${longest}`)
+        // android 12+ classifies clip text of at most 400 characters (ClipboardService max_classification_length)
+        expect(clipboardHandoffString(handoff!).length).toBeLessThanOrEqual(400)
+        expect(androidClipboardHandoff('pnutdl=1&invite=Touched_Grass')).toBe('pnutdl=1&invite=touched_grass')
+    })
+
+    it('writes nothing without a valid inviter', () => {
+        expect(androidClipboardHandoff('pnutdl=1&dest=%2Fhome')).toBeNull()
+        expect(androidClipboardHandoff('pnutdl=1&invite=a%40b.com')).toBeNull()
+        expect(androidClipboardHandoff('')).toBeNull()
+    })
+
+    it('copies the short hand-off with its issue time, and leaves the clipboard alone without an inviter', () => {
+        const writeText = jest.fn().mockResolvedValue(undefined)
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+        copyAndroidClipboardHandoff('pnutdl=1&dest=%2Fhome')
+        expect(writeText).not.toHaveBeenCalled()
+
+        copyAndroidClipboardHandoff('pnutdl=1&invite=alice&dest=%2Fhome')
+        expect(writeText).toHaveBeenCalledWith(
+            expect.stringMatching(/^https:\/\/peanut\.me\/\?pnutdl=1&invite=alice&iat=\d+$/)
+        )
     })
 })
 
@@ -975,6 +1007,53 @@ describe('restoreDeferredContext', () => {
             'deferred_link_restored',
             expect.objectContaining({ channel: 'clipboard', outcome: 'restored', has_invite: true })
         )
+    })
+
+    it('restores a legacy badge code with an underscore from the Play referrer', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'pnutdl=1&invite=touched_grass' })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('touched_grass')
+    })
+
+    it('android: the clipboard hand-off keeps the campaign of the Play referrer and takes only the invite', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=twitter&utm_medium=cpm&utm_campaign=launch-films-ar' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({
+            value: clipboardHandoffString(androidClipboardHandoff('pnutdl=1&invite=test')!),
+        })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('test')
+        expect(readSignupAttribution()?.firstTouch).toMatchObject({
+            utmSource: 'twitter',
+            utmMedium: 'cpm',
+            utmCampaign: 'launch-films-ar',
+        })
+    })
+
+    it('ignores a clipboard hand-off older than a day, so an earlier visit cannot credit its inviter', async () => {
+        mockIsIOSNative.mockReturnValue(true)
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        const issuedAt = Date.now() - CLIPBOARD_HANDOFF_TTL_MS - 1000
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=stale', issuedAt) })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(readInviteCode()).toBe('')
+    })
+
+    it('accepts a clipboard hand-off without an issue time, as older web pages wrote it', async () => {
+        mockIsIOSNative.mockReturnValue(true)
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=legacy' })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('legacy')
     })
 
     it('android: a marked Play referrer wins and the clipboard is never read', async () => {
