@@ -15,7 +15,7 @@ const at = (messages: Messages, path: string): string | undefined =>
         | undefined
 
 const KEYS = ['home.carousel.invite.description', 'global.inviteFriendsModal.description', 'rewards.earnWhenFriendsUse']
-// es-AR holds only its overrides and falls back to es-419
+// es-AR holds only its overrides; the lookup falls back to es-419 for any key it does not override
 const LOCALES: [string, Messages, Messages?][] = [
     ['en', en],
     ['es-419', es419],
