@@ -355,13 +355,13 @@ describe('circleGraph', () => {
         expect(circleHiddenFriends(friends.slice(0, 150))).toBe(0)
     })
 
-    it("names only the user's own friends, and marks the centre, friends and dots apart", () => {
+    it('names no node, and marks the centre, friends and dots apart', () => {
         const graph = circleGraph([friend('inv-a', 'sam', 1)])!
         const [centre, sam, dot] = graph.nodes
         expect(centre).toMatchObject({ username: '', radius: 16, outlined: true, fx: 0, fy: 0 })
-        expect(sam).toMatchObject({ username: 'sam' })
         expect(sam.radius).toBeUndefined()
         expect(dot).toMatchObject({ username: '', radius: 5 })
-        expect(JSON.stringify(graph)).not.toMatch(/lastActiveAt|createdAt":"2/)
+        expect(graph.nodes.filter((n) => n.username !== '')).toEqual([])
+        expect(JSON.stringify(graph)).not.toMatch(/sam|lastActiveAt|createdAt":"2/)
     })
 })

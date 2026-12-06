@@ -214,8 +214,8 @@ export const circleHiddenFriends = (friends: InvitedFriend[]): number =>
 
 /**
  * "Circle of friends" (decisions.md, invite graph): the user at the centre, each friend, and one unnamed dot per person
- * that friend invited, within the bounds above. friends carry their handle as the label; the centre and the
- * dots carry none. no status or spend marks yet.
+ * that friend invited, within the bounds above. no node carries a name (the friend sheet names a tapped
+ * friend). no status or spend marks yet.
  * the api sends only a count for friends of friends, so their dots get ids from the friend's invite id
  */
 export function circleGraph(friends: InvitedFriend[]): GraphData | null {
@@ -234,13 +234,13 @@ export function circleGraph(friends: InvitedFriend[]): GraphData | null {
         type: 'DIRECT',
         createdAt: '',
     })
-    // the centre is pinned at the origin, bigger and outlined; friends are the renderer's usual 12 with their
-    // handle; invitee dots are small and unnamed
+    // the centre is pinned at the origin, bigger and outlined; friends are the renderer's usual 12; invitee
+    // dots are small. no node has a name: decisions.md keeps names off the canvas until a friend is tapped
     const nodes = [node(CIRCLE_CENTRE_ID, { radius: 16, outlined: true, fx: 0, fy: 0 })]
     const edges: GraphEdge[] = []
     const drawn = friends.slice(0, CIRCLE_MAX_FRIENDS)
     for (const friend of drawn) {
-        nodes.push(node(friend.id, { username: friend.handle }))
+        nodes.push(node(friend.id, {}))
         edges.push(edge(CIRCLE_CENTRE_ID, friend.id))
     }
     for (const friend of drawn) {

@@ -209,7 +209,8 @@ export function RewardsV3Screen() {
                                         data={circle}
                                         height={250}
                                         backgroundColor="var(--color-background-default)"
-                                        showUsernames
+                                        // no labels, so no inviter heart either: names show only in the friend sheet
+                                        showUsernames={false}
                                         // circle nodes carry no activity dates; with the filter on, every edge
                                         // and label would draw in the faint inactive style
                                         activityFilter={{ activityDays: 30, enabled: false, hideInactive: false }}
