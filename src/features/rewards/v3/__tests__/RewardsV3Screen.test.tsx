@@ -218,6 +218,7 @@ describe('empty', () => {
         expect(screen.queryByTestId('rewards-history-preview')).not.toBeInTheDocument()
         expect(within(card).getAllByRole('button')).toHaveLength(1)
         expect(screen.queryByRole('button', { name: 'See all' })).not.toBeInTheDocument()
+        expect(screen.queryByTestId('rewards-season')).not.toBeInTheDocument()
     })
 
     it('says only "share your link" in a market with no offer', async () => {

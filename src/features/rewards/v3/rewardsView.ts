@@ -35,7 +35,7 @@ const FRIEND_STATUS_KEYS: Record<InvitedFriendStatus, 'statusSignedUp' | 'status
 }
 export const friendStatusKey = (status: InvitedFriendStatus) => FRIEND_STATUS_KEYS[status]
 
-/** what is held for review from this friend, for the "Under review" sheet; floored like the balance line's "under review" */
+/** what is held for review from this friend, for the "Under review" sheet; floored like the balance */
 export const friendInReviewUsd = (friendId: string, rewards: Reward[]): number =>
     spendableUsd(
         rewards

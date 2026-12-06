@@ -158,8 +158,8 @@ export function RewardsV3Screen() {
                         <Button variant="primary" className="w-full" onClick={() => setInviteOpen(true)}>
                             {t('inviteFriends')}
                         </Button>
-                        {/* amount-free: what a step pays differs per market, so amounts come only from each friend's next step */}
-                        {data.season && !offerStopped && (
+                        {/* amount-free: what a step pays differs per market, so amounts come only from each friend's next step. the empty card shows only the offer (kush, 6 dec) */}
+                        {data.season && !offerStopped && !empty && (
                             <p className="text-body-s text-foreground-secondary" data-testid="rewards-season">
                                 {t('seasonLine', { name: data.season.name, day: calendarDay(data.season.endDate) })}
                             </p>
