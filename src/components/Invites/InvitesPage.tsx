@@ -42,7 +42,6 @@ import { stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
 import { referralOfferOpen, referralOfferValues } from '@/utils/referral-offer.utils'
 import { findSharedBadge, SHARED_BADGE_PARAM, sharedBadgeCode } from '@/components/Badges/badge.utils'
 import { BadgeImage } from '@/components/Badges/BadgeImage'
-import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { personQuery } from '@/lib/person/personQuery'
 
 function InvitePageContent() {
@@ -109,7 +108,7 @@ function InvitePageContent() {
     )
     const hasAcquisitionBadgeCampaigns = acquisitionBadgeCampaigns.length > 0
 
-    // the public profile is the only sessionless source of the badge's name, art and public copy
+    // the public profile is the only sessionless source of the badge's name and art
     const inviterUsername = inviteCodeData?.onboardingResolved ? inviteCodeData.username : ''
     const { data: inviterProfile } = useQuery({
         ...personQuery(inviterUsername),
@@ -391,22 +390,21 @@ function InvitePageContent() {
             <div className="flex flex-grow flex-col items-end justify-center gap-6 overflow-hidden bg-background-default px-6 pt-8 pb-8 md:h-dvh md:justify-center md:gap-4">
                 <div className="mx-auto w-full md:max-w-xs">
                     <div className="flex h-full flex-col justify-between gap-4 md:gap-6 md:pt-6">
+                        {/* one line, not a card: the card's height pushed the log-in link below a 375x667 fold (S-1, S-2) */}
                         {sharedBadge && (
-                            <ListItem
+                            <p
                                 data-testid="shared-badge-row"
-                                leading={
-                                    <BadgeImage
-                                        src={sharedBadge.icon}
-                                        alt=""
-                                        width={32}
-                                        height={32}
-                                        className="size-8 shrink-0 object-contain"
-                                    />
-                                }
-                                title={t('badgeRowTitle', { username: inviterUsername, badge: sharedBadge.name })}
-                                body={sharedBadge.publicDescription ?? undefined}
-                                bodyWrap
-                            />
+                                className="flex items-center gap-1 text-body-s text-foreground-secondary"
+                            >
+                                <BadgeImage
+                                    src={sharedBadge.icon}
+                                    alt=""
+                                    width={24}
+                                    height={24}
+                                    className="size-6 shrink-0 object-contain"
+                                />
+                                {t('badgeRowTitle', { username: inviterUsername, badge: sharedBadge.name })}
+                            </p>
                         )}
                         <h1 className="text-heading-xs break-words text-foreground-primary">{title}</h1>
                         <p className="text-body-m">{description}</p>

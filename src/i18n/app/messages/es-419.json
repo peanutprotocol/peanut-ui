@@ -380,6 +380,7 @@
             "yourCard": "Tarjeta",
             "newBadge": "¡Nuevo!",
             "badgesAndPoints": "Insignias y puntos",
+            "badges": "Insignias",
             "rewards": "Recompensas",
             "points": "Puntos",
             "personalDetails": "Editar perfil",
@@ -1170,7 +1171,7 @@
             "title": "¿Alguien te invitó?",
             "titleInvited": "Te invitó @{name}",
             "desc": "Ingresa su nombre de usuario para que los dos reciban recompensas.",
-            "offer": "Gasta tus primeros USD {spend} con la tarjeta o con QR y te devolvemos USD {reward}. Oferta válida hasta el {endDate}.",
+            "offer": "Recibe USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}.",
             "placeholder": "Nombre de usuario",
             "fieldLabel": "Nombre de usuario de quien te invitó",
             "found": "Encontramos a @{name}.",
@@ -4588,10 +4589,10 @@
         },
         "earlyUserModal": {
             "title": "Gana con tus invitaciones",
-            "description": "A partir de ahora, Peanut está abierto a cualquiera. Puedes seguir invitando a tus amigos para ganar recompensas si se registran.",
+            "description": "A partir de ahora, Peanut está abierto a cualquiera. Puedes seguir invitando amigos y ganar recompensas cuando paguen con la Peanut Card o QR.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "shareCta": "Compartir enlace de invitación",
-            "learnMore": "Saber más"
+            "seeDetails": "Ver detalles"
         },
         "referralInvitePrompt": {
             "title": "Primera recompensa ganada",

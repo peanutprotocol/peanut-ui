@@ -55,7 +55,7 @@ jest.mock('@/components/Global/ShareButton', () => ({
 }))
 jest.mock('@/components/Global/DocsLink', () => ({
     __esModule: true,
-    default: ({ children }: any) => <span>{children}</span>,
+    default: ({ children, className }: any) => <span className={className}>{children}</span>,
 }))
 
 const title = en.global.earlyUserModal.title
@@ -263,7 +263,7 @@ describe('offer share text (TASK-25478)', () => {
         mockUser.residence = { verified: null, declared: { country: 'AR' } }
         renderDrawer()
         expect(sharedText()).toBe(
-            'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.'
+            'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
         )
     })
 
@@ -290,4 +290,34 @@ it('renders the ios twin on ios, which ties no reward to invites', () => {
     expect(screen.getByText(en.global.iosCopy.earlyUserModal.title)).toBeInTheDocument()
     expect(screen.getByText(en.global.iosCopy.earlyUserModal.description)).toBeInTheDocument()
     expect(screen.queryByText(en.global.earlyUserModal.description)).not.toBeInTheDocument()
+})
+
+describe('referral v3 copy (B-11, B-12)', () => {
+    const renderDrawer = () =>
+        render(
+            <NextIntlClientProvider locale="en" messages={en}>
+                <EarlyUserDrawer
+                    askId="early-user"
+                    presentation="drawer"
+                    onActed={jest.fn()}
+                    onDismissed={jest.fn()}
+                    onSnoozed={jest.fn()}
+                />
+            </NextIntlClientProvider>
+        )
+
+    // under v3 the inviter earns when the friend pays with the card or qr, never at sign-up
+    it.each(APP_LOCALES)('ties the reward to a card or QR payment, not to sign-up, in %s', async (locale) => {
+        const { description } = (await loadMessages(locale)).global.earlyUserModal
+        expect(description).toMatch(/Peanut Card/)
+        expect(description).toMatch(/QR/)
+        expect(description).not.toMatch(/sign up|se registran|se cadastrarem/)
+    })
+
+    it('names the link "See details" and keeps it 24px under the share button', () => {
+        renderDrawer()
+        const link = screen.getByText('See details')
+        expect(link).toHaveClass('mt-2')
+        expect(screen.queryByText('Learn more')).not.toBeInTheDocument()
+    })
 })

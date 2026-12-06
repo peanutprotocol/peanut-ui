@@ -266,11 +266,10 @@ describe('shared badge on the invite link (TASK-25435)', () => {
             { code: 'FIRST_INVITE', name: 'First Invite', iconUrl: null, isActive: true },
         ]
 
-        it('shows a badge the inviter public profile lists, with its public copy and art', () => {
+        it('shows a badge the inviter public profile lists, with its name and art', () => {
             expect(findSharedBadge(profileBadges, 'BETA_TESTER')).toEqual({
                 code: 'BETA_TESTER',
                 name: 'Beta Tester',
-                publicDescription: "They're in the lab with us.",
                 icon: '/badges/beta_tester.svg',
             })
         })

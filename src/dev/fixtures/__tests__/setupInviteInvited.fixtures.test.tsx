@@ -142,7 +142,7 @@ describe(NAME, () => {
         )
         const footer = document.querySelector('[data-setup-footer]') as HTMLElement
         expect(within(footer).queryByRole('button', { name: k('common.skip') })).toBeNull()
-        const offer = k('invite.offer', { spend: 100, reward: 10, endDate: '7 Jan' })
+        const offer = k('invite.offer', { spend: 100, reward: 10, endDate: 'Jan 7' })
         expect(
             screen.getByText((_text, element) => element?.tagName === 'P' && loose(element.textContent ?? '') === offer)
         ).toBeInTheDocument()

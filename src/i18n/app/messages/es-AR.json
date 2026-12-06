@@ -703,7 +703,7 @@
             "title": "¿Llegaste por un amigo?",
             "titleInvited": "Te invitó @{name}",
             "desc": "Ingresá su nombre de usuario para que los dos reciban recompensas.",
-            "offer": "Gastá tus primeros USD {spend} con la tarjeta o con QR y te devolvemos USD {reward}. Oferta válida hasta el {endDate}.",
+            "offer": "Recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}.",
             "placeholder": "Nombre de usuario",
             "fieldLabel": "Nombre de usuario de quien te invitó",
             "found": "Encontramos a @{name}.",
@@ -2125,7 +2125,7 @@
         },
         "earlyUserModal": {
             "title": "Ganá con tus invitaciones",
-            "description": "A partir de ahora, Peanut está abierto a cualquiera. Podés seguir invitando a tus amigos para ganar recompensas si se registran.",
+            "description": "A partir de ahora, Peanut está abierto a cualquiera. Podés seguir invitando amigos y ganar recompensas cuando paguen con la Peanut Card o QR.",
             "shareSheetTitle": "Compartir enlace de invitación"
         },
         "noMoreJailModal": {

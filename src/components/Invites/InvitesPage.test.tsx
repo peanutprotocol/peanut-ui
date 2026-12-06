@@ -839,7 +839,7 @@ describe('invite and badge campaign routing boundaries', () => {
     })
 
     describe('friend offer line (TASK-25478)', () => {
-        const OFFER = 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends 7 Jan.'
+        const OFFER = 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
         const DEFAULT = 'Create your wallet through this link and start sending and receiving money globally.'
         const renderGuestInvite = (referralOfferEligible: boolean | undefined) => {
             mockAuth.user = null
@@ -903,8 +903,10 @@ describe('invite and badge campaign routing boundaries', () => {
             renderBadgeInvite('code=konrad&badge=beta_tester', [betaTester])
 
             const row = await screen.findByTestId('shared-badge-row')
-            expect(row).toHaveTextContent('konrad earned Beta Tester')
-            expect(row).toHaveTextContent("They're in the lab with us.")
+            // S-1, S-2: one compact line, so the log-in link stays above the fold at 375x667
+            expect(row).toHaveTextContent(/^konrad earned Beta Tester$/)
+            expect(screen.queryByText("They're in the lab with us.")).not.toBeInTheDocument()
+            expect(row.querySelector('img')).toHaveClass('size-6')
             expect(screen.getByRole('heading', { name: 'konrad invited you to Peanut' })).toBeInTheDocument()
             expect(row.compareDocumentPosition(screen.getByRole('heading'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
         })

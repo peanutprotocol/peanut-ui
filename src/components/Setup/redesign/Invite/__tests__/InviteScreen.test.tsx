@@ -716,7 +716,7 @@ describe('04 Invite: "Did you mean" chips (flag signup-rollout-inviter-suggestio
 
 describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
     const rawEnd: Record<TestLocale, string> = {
-        en: '7 Jan',
+        en: 'Jan 7',
         'es-419': '7 ene',
         'es-AR': '7 ene',
         'pt-BR': '7 de jan',
@@ -921,12 +921,13 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         expect(screen.getByText(loose(offer()))).toBeInTheDocument()
     })
 
-    it('says the offer in dollars with the amounts and the short end date the other offer surfaces use', async () => {
+    // S-3, S-4: the invite page's own sentence, and the end date in the order the rewards screen prints
+    it('says the offer in the invite page words, with the end date the other offer surfaces use', async () => {
         stashInvite('mike', EInviteType.DIRECT)
         renderInvite({ residence: 'BR' })
         await advance(0)
         expect(screen.getByText(loose(offer()))).toHaveTextContent(
-            'Spend your first $100 with the card or QR and get $10 back. Offer ends 7 Jan.'
+            'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
         )
     })
 

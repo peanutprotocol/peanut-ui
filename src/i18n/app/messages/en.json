@@ -380,6 +380,7 @@
             "yourCard": "Card",
             "newBadge": "New!",
             "badgesAndPoints": "Badges & points",
+            "badges": "Badges",
             "rewards": "Rewards",
             "points": "Points",
             "personalDetails": "Edit profile",
@@ -1170,7 +1171,7 @@
             "title": "Invited by a friend?",
             "titleInvited": "Invited by @{name}",
             "desc": "Enter their username so both of you get rewards.",
-            "offer": "Spend your first ${spend} with the card or QR and get ${reward} back. Offer ends {endDate}.",
+            "offer": "Get ${reward} back on your first ${spend} spent with the Peanut Card or QR. Offer ends {endDate}.",
             "placeholder": "Username",
             "fieldLabel": "Username of the person who invited you",
             "found": "Found @{name}.",
@@ -4588,10 +4589,10 @@
         },
         "earlyUserModal": {
             "title": "Earn from invites",
-            "description": "From now on, Peanut is open to anyone. You can still invite your friends to earn rewards if they sign up.",
+            "description": "From now on, Peanut is open to anyone. You can still invite friends and earn rewards when they pay with the Peanut Card or QR.",
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
-            "learnMore": "Learn more"
+            "seeDetails": "See details"
         },
         "referralInvitePrompt": {
             "title": "First reward earned",

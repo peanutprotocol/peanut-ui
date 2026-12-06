@@ -79,9 +79,10 @@ const EarlyUserDrawer = ({ onDismissed, presentation }: AskSurfaceProps) => {
                     >
                         {t('earlyUserModal.shareCta')}
                     </ShareButton>
-                    {/* DocsLink keeps the locale + native behavior; the chrome is LinkButton's. */}
-                    <DocsLink href="/en/help" className={LINK_BUTTON_CLASSES}>
-                        {t('earlyUserModal.learnMore')}
+                    {/* DocsLink keeps the locale + native behavior; the chrome is LinkButton's. mt-2 in the gap-4
+                        column keeps the tertiary link 24px under the primary (design.md tertiary CTA) */}
+                    <DocsLink href="/en/help" className={`${LINK_BUTTON_CLASSES} mt-2`}>
+                        {t('earlyUserModal.seeDetails')}
                     </DocsLink>
                 </div>
             }

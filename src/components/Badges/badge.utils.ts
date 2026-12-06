@@ -136,7 +136,7 @@ type PublicBadge = {
     iconUrl: string | null
     isActive?: boolean
 }
-export type SharedBadge = { code: string; name: string; publicDescription: string | null; icon: string }
+export type SharedBadge = { code: string; name: string; icon: string }
 
 // a badge shows only when the inviter's public profile lists it and it has not ended, so a
 // link cannot claim a badge the inviter does not hold; the api leaves hidden badges out.
@@ -149,7 +149,6 @@ export function findSharedBadge(badges: readonly PublicBadge[] | undefined, code
     return {
         code,
         name,
-        publicDescription: badge.publicDescription?.trim() || null,
         icon: getBadgeIcon(code, badge.iconUrl),
     }
 }
