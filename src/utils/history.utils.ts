@@ -402,9 +402,9 @@ export function isFinalState(transaction: Pick<HistoryEntry, 'status'>): boolean
     return FINAL_STATES.includes(transaction.status)
 }
 
-/** How long a completed withdrawal waits for its network fee to settle before
- *  a receipt stops asking. Some legacy routes never report the delivery. */
-const NETWORK_FEE_SETTLE_WINDOW_MS = 10 * 60_000
+/** How long a receipt keeps asking for a late change on a completed entry (a
+ *  network fee, a Rewards payback). Some updates never arrive. */
+export const SETTLE_WINDOW_MS = 10 * 60_000
 
 /**
  * True while an entry can still change what its receipt says: it is not in a
@@ -416,7 +416,7 @@ export function isSettling(entry: Pick<HistoryEntry, 'status' | 'completedAt' | 
     if (!isFinalState(entry)) return true
     if (entry.extraData?.networkFeeStatus !== 'pending' || !entry.completedAt) return false
     const completedAt = new Date(entry.completedAt).getTime()
-    return Number.isFinite(completedAt) && now - completedAt < NETWORK_FEE_SETTLE_WINDOW_MS
+    return Number.isFinite(completedAt) && now - completedAt < SETTLE_WINDOW_MS
 }
 
 /** The public receipt page of an entry, or undefined when the API serves the
