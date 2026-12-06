@@ -36,6 +36,12 @@ export const REFERRAL_V3_SHARER_OFFER_COUNTRIES: readonly string[] = [
     'VE',
 ]
 
+// the "How rewards work" sheet reads these; both are still open, so the copy follows the config.
+// mirrors of the api's REFERRAL_REWARD_UNLOCK_DELAY_DAYS and REWARD_EXPIRY_MONTHS (src/rewards/referral-v3.config.ts):
+// konrad q1 to confirm both; decision 11 said 3 days
+export const REFERRAL_V3_UNLOCK_WAIT_DAYS = 1
+export const REFERRAL_V3_REWARD_LIFE_MONTHS = 3
+
 // stand-in for the backend stop switch until the rewards api exposes it; true hides every offer line
 export const REFERRAL_V3_OFFER_STOPPED = false
 

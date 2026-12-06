@@ -2515,8 +2515,11 @@
     "referralRewards": {
         "youHave": "Tenés",
         "inviteFriends": "Invitá amigos",
-        "seasonBody": "Invitá hasta el {day}.",
-        "underReviewBody": "Peanut está revisando esta recompensa para que el programa sea justo. No tenés que hacer nada por ahora.",
+        "underReviewBody": "Peanut revisa cada recompensa por invitación. Esta necesita una revisión más detallada del equipo. No tenés que hacer nada por ahora.",
+        "seasonLine": "Temporada {name}. Invitá hasta el {day}.",
+        "offerHeadline": "Ganá {amount} por cada amigo",
+        "offerNone": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+        "howReviewBody": "Algunas recompensas necesitan una revisión más detallada del equipo de Peanut. No tiene un plazo fijo. No tenés que hacer nada por ahora.",
         "iosCopy": {
             "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora."
         }

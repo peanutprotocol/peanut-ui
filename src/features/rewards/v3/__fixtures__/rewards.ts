@@ -134,6 +134,26 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
     offerStopped: false,
 }
 
+/** the contract example plus an expired and a refused Reward: every history badge on one screen */
+export const REWARDS_ALL_STATES: RewardsResponse = {
+    ...REWARDS_EXAMPLE,
+    rewards: [
+        ...REWARDS_EXAMPLE.rewards,
+        reward(11, 'EXPIRED', 10, SAM, {
+            earnedAt: '2026-09-01T10:00:00.000Z',
+            unlocksAt: '2026-09-02T10:00:00.000Z',
+            expiresAt: '2026-12-02T10:00:00.000Z',
+            closedAt: '2026-12-02T10:00:00.000Z',
+        }),
+        reward(12, 'FORFEITED', 20, TOM, {
+            earnedAt: '2026-12-12T10:00:00.000Z',
+            unlocksAt: '2026-12-13T10:00:00.000Z',
+            expiresAt: null,
+            closedAt: '2026-12-13T10:00:00.000Z',
+        }),
+    ],
+}
+
 /** a new inviter: nothing earned, nobody invited, no old earnings */
 export const REWARDS_NEW_INVITER: RewardsResponse = {
     balance: { availableUsd: 0, lockedUsd: 0, inReviewUsd: 0, nextExpiry: null },

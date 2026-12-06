@@ -3,8 +3,7 @@
 import { UserAvatar } from '@/components/Avatar/UserAvatar'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { Card } from '@/components/0_Bruddle/Card'
-import { IconBubble } from '@/components/0_Bruddle/IconBubble'
-import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
+import Badge from '@/components/Global/Badges/Badge'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { personFrom } from '@/lib/person/person'
@@ -21,7 +20,7 @@ interface FriendSheetProps {
     onClose: () => void
 }
 
-/** one friend's facts, each once: activity, spend band, next step, what the inviter earned and a review in progress */
+/** one friend's facts, each once: activity, spend band, next step, what the inviter earned and a reward held for review */
 export function FriendSheet({ friend, inReviewUsd, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useAppTranslations('referralRewards')
     const { money } = useRewardsFormat()
@@ -55,25 +54,25 @@ export function FriendSheet({ friend, inReviewUsd, showMoney, offerStopped, onCl
                                     })}
                                 />
                             )}
-                            {facts.earned && <DataRow label={t('earnedLabel')} value={money(friend.earnedUsd)} />}
+                            {facts.earned && friend.earnedUsd > 0 && (
+                                <DataRow label={t('earnedLabel')} value={money(friend.earnedUsd)} />
+                            )}
+                            {/* the held reward is the card's last row, its one badge beside its amount; ios shows no
+                                amount, so there the line under the card says it alone */}
+                            {friend.inReview && showMoney && inReviewUsd > 0 && (
+                                <DataRow
+                                    label={t('rewardAmount', { amount: money(inReviewUsd) })}
+                                    value={<Badge status="processing" customText={t('underReview')} />}
+                                />
+                            )}
                         </Card>
-                        {/* explained here, not in a second drawer: a nested drawer is for decisions (design.md) */}
                         {friend.inReview && (
-                            <div
-                                className="flex flex-col items-center gap-2 text-center"
+                            <p
+                                className="w-full text-body-s text-foreground-secondary"
                                 data-testid="rewards-friend-under-review"
                             >
-                                <IconBubble icon="clock" color="yellow" size="s" />
-                                <TitleBlock
-                                    align="center"
-                                    title={
-                                        showMoney && inReviewUsd > 0
-                                            ? t('underReviewTitle', { amount: money(inReviewUsd) })
-                                            : t('underReview')
-                                    }
-                                    description={t('underReviewBody')}
-                                />
-                            </div>
+                                {t('underReviewBody')}
+                            </p>
                         )}
                     </div>
                 )}

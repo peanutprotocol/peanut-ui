@@ -1,31 +1,17 @@
 import type { InvitedFriendStatus, RewardDisplayState, RewardReason, SpendBand } from '@/constants/api-enums.generated'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
-import type { InvitedFriend, Reward, RewardsBalance } from '@/services/rewards'
+import type { InvitedFriend, Reward, RewardsBalance, RewardsResponse } from '@/services/rewards'
 import { printableUsdc } from '@/utils/balance.utils'
 import { parseUnits } from 'viem'
 
 // the pure view decisions of the referral v3 rewards screen; the components only translate and lay them out
 
-/** one sentence of the balance card's second line, in the order the card reads them */
-export type BalanceLinePart =
-    | { key: 'onTheWay'; amountUsd: number }
-    | { key: 'inReview'; amountUsd: number }
-    | { key: 'expires'; amountUsd: number; at: string }
-
-/**
- * what is on the way, what waits for review and what expires first; empty when none of them applies.
- * floored like the balance above it, so "$20 expires" never sits under "You have $19.99"
- */
-export function balanceLine(balance: RewardsBalance): BalanceLinePart[] {
-    const locked = spendableUsd(balance.lockedUsd)
-    const inReview = spendableUsd(balance.inReviewUsd)
-    const expiring = balance.nextExpiry ? spendableUsd(balance.nextExpiry.amountUsd) : 0
-    const parts: BalanceLinePart[] = []
-    if (locked > 0) parts.push({ key: 'onTheWay', amountUsd: locked })
-    if (inReview > 0) parts.push({ key: 'inReview', amountUsd: inReview })
-    if (balance.nextExpiry && expiring > 0)
-        parts.push({ key: 'expires', amountUsd: expiring, at: balance.nextExpiry.expiresAt })
-    return parts
+/** the balance card's expiry line: the amount that expires first and when; null when nothing expires */
+export function balanceExpiry(balance: RewardsBalance): { amountUsd: number; at: string } | null {
+    if (!balance.nextExpiry) return null
+    // floored like the balance above it, so "$20 expires" never sits under "You have $19.99"
+    const amountUsd = spendableUsd(balance.nextExpiry.amountUsd)
+    return amountUsd > 0 ? { amountUsd, at: balance.nextExpiry.expiresAt } : null
 }
 
 /**
@@ -49,10 +35,6 @@ const FRIEND_STATUS_KEYS: Record<InvitedFriendStatus, 'statusSignedUp' | 'status
 }
 export const friendStatusKey = (status: InvitedFriendStatus) => FRIEND_STATUS_KEYS[status]
 
-/** the right side of a friend's row: the "Under review" badge while a reward from them is checked, else what they earned the inviter */
-export const friendTrailing = (friend: Pick<InvitedFriend, 'inReview'>): 'underReview' | 'earned' =>
-    friend.inReview ? 'underReview' : 'earned'
-
 /** what is held for review from this friend, for the "Under review" sheet; floored like the balance line's "under review" */
 export const friendInReviewUsd = (friendId: string, rewards: Reward[]): number =>
     spendableUsd(
@@ -61,27 +43,43 @@ export const friendInReviewUsd = (friendId: string, rewards: Reward[]): number =
             .reduce((sum, reward) => sum + reward.amountUsd, 0)
     )
 
-export type RewardStateLabel =
-    | { key: 'stateLocked' | 'stateAvailable' | 'underReview' | 'stateSpent' | 'stateExpired' | 'stateForfeited' }
-    | { key: 'stateAvailableUntil' | 'stateExpiring'; at: string }
+/** the one status badge of a reward in the history: its word and its design.md badge colour */
+export type RewardBadge = {
+    status: 'neutral' | 'processing' | 'completed' | 'failed'
+    key: 'stateLocked' | 'underReview' | 'stateAvailable' | 'stateSpent' | 'stateExpired' | 'stateForfeited'
+}
 
-/** the state line of one reward in the history */
-export function rewardStateLabel(reward: Pick<Reward, 'state' | 'expiresAt'>): RewardStateLabel {
-    const byState: Record<RewardDisplayState, RewardStateLabel> = {
-        LOCKED: { key: 'stateLocked' },
-        AVAILABLE: reward.expiresAt ? { key: 'stateAvailableUntil', at: reward.expiresAt } : { key: 'stateAvailable' },
-        EXPIRING: reward.expiresAt ? { key: 'stateExpiring', at: reward.expiresAt } : { key: 'stateAvailable' },
-        IN_REVIEW: { key: 'underReview' },
-        SPENT: { key: 'stateSpent' },
-        EXPIRED: { key: 'stateExpired' },
-        FORFEITED: { key: 'stateForfeited' },
-    }
-    return byState[reward.state]
+// "On the way" and "Spent" have no row in the design.md status tables yet: grey neutral, flagged for a ruling
+const REWARD_BADGES: Record<RewardDisplayState, RewardBadge> = {
+    LOCKED: { status: 'neutral', key: 'stateLocked' },
+    IN_REVIEW: { status: 'processing', key: 'underReview' },
+    AVAILABLE: { status: 'completed', key: 'stateAvailable' },
+    // a date is not a status (design.md badges): the expiry shows once, on the balance card
+    EXPIRING: { status: 'completed', key: 'stateAvailable' },
+    SPENT: { status: 'neutral', key: 'stateSpent' },
+    EXPIRED: { status: 'neutral', key: 'stateExpired' },
+    FORFEITED: { status: 'failed', key: 'stateForfeited' },
+}
+export const rewardBadge = (state: RewardDisplayState): RewardBadge => REWARD_BADGES[state]
+
+/** what a tap on a history row opens: the waiting states explain the steps, a refusal says why */
+export function rewardExplainer(state: RewardDisplayState): 'howItWorks' | 'notApproved' | null {
+    if (state === 'LOCKED' || state === 'IN_REVIEW') return 'howItWorks'
+    if (state === 'FORFEITED') return 'notApproved'
+    return null
 }
 
 export type RewardReasonLabel =
     | { key: 'reasonInvite'; handle: string }
-    | { key: 'reasonInviteNoFriend' | 'reasonFriend' | 'reasonBugBounty' | 'reasonApology' | 'reasonWinBack' }
+    | {
+          key:
+              | 'reasonInviteNoFriend'
+              | 'reasonFriend'
+              | 'reasonBugBounty'
+              | 'reasonApology'
+              | 'reasonWinBack'
+              | 'reasonLegacy'
+      }
 
 /** why a reward was given (decision 16), naming the friend when the reward came from one */
 export function rewardReasonLabel(
@@ -95,12 +93,73 @@ export function rewardReasonLabel(
         BUG_BOUNTY: { key: 'reasonBugBounty' },
         APOLOGY: { key: 'reasonApology' },
         WIN_BACK: { key: 'reasonWinBack' },
-        // the v2 cutover moves old invite balances and airdrops here; existing labels fit, so no new copy
-        LEGACY_REFERRAL: { key: 'reasonInviteNoFriend' },
-        LEGACY_AIRDROP: { key: 'reasonApology' },
+        // the v2 cutover moves old invite balances and airdrops here; the user knew both as one old balance
+        LEGACY_REFERRAL: { key: 'reasonLegacy' },
+        LEGACY_AIRDROP: { key: 'reasonLegacy' },
     }
     return byReason[reward.reason]
 }
+
+/** one row of the rewards history: why, its one badge and the amount */
+export interface RewardHistoryRow {
+    id: string
+    reason: RewardReasonLabel
+    state: RewardDisplayState
+    amountUsd: number
+}
+
+/** the history screen shows this many rows; "See all" opens every row */
+export const REWARDS_HISTORY_PREVIEW = 3
+
+const isWaiting = (state: RewardDisplayState) => state === 'LOCKED' || state === 'IN_REVIEW'
+const isLegacy = (reason: RewardReason) => reason === 'LEGACY_REFERRAL' || reason === 'LEGACY_AIRDROP'
+
+/**
+ * the rewards history, waiting rows first, then the latest. the old v2 lots read as one "Old balance"
+ * row per badge, because the user knew them as one balance, not as separate lots
+ */
+export function rewardHistoryRows(
+    rewards: Pick<Reward, 'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'earnedAt'>[],
+    friends: Pick<InvitedFriend, 'id' | 'handle'>[]
+): RewardHistoryRow[] {
+    const rows: (RewardHistoryRow & { earnedAt: string })[] = []
+    const legacyByBadge = new Map<string, RewardHistoryRow & { earnedAt: string }>()
+    for (const reward of rewards) {
+        if (!isLegacy(reward.reason)) {
+            const { id, state, amountUsd, earnedAt } = reward
+            rows.push({ id, state, amountUsd, earnedAt, reason: rewardReasonLabel(reward, friends) })
+            continue
+        }
+        const badgeKey = rewardBadge(reward.state).key
+        const row = legacyByBadge.get(badgeKey)
+        if (row) {
+            // cents, so 8.4 + 4 reads 12.4 and not 12.400000000000002
+            row.amountUsd = Math.round((row.amountUsd + reward.amountUsd) * 100) / 100
+            if (reward.earnedAt > row.earnedAt) row.earnedAt = reward.earnedAt
+            continue
+        }
+        const legacyRow = {
+            id: `legacy-${badgeKey}`,
+            state: reward.state,
+            amountUsd: reward.amountUsd,
+            earnedAt: reward.earnedAt,
+            reason: rewardReasonLabel(reward, friends),
+        }
+        legacyByBadge.set(badgeKey, legacyRow)
+        rows.push(legacyRow)
+    }
+    return rows
+        .sort(
+            (a, b) =>
+                Number(isWaiting(b.state)) - Number(isWaiting(a.state)) ||
+                (a.earnedAt < b.earnedAt ? 1 : a.earnedAt > b.earnedAt ? -1 : 0)
+        )
+        .map(({ earnedAt: _earnedAt, ...row }) => row)
+}
+
+/** nothing earned and nobody invited: the screen is only the balance card and the offer */
+export const rewardsEmpty = (data: Pick<RewardsResponse, 'rewards' | 'friends'>): boolean =>
+    data.rewards.length === 0 && data.friends.length === 0
 
 /** ios shows no dollars on rewards until the store allows it (guess, konrad q4) */
 export const rewardsShowMoney = (isIOSNative: boolean, iosShowsMoney: boolean): boolean => !isIOSNative || iosShowsMoney
@@ -110,17 +169,11 @@ export const rewardsOfferStopped = (apiOfferStopped: boolean, configOfferStopped
     apiOfferStopped || configOfferStopped
 
 /**
- * which facts a friend's row and sheet show besides status and the "Under review" badge. ios shows none
+ * which facts a friend's sheet shows besides activity and the "Under review" badge. ios shows none
  * of them (q4, TASK-25403: nothing that ties money or points to invites); a stopped offer shows no step
  */
 export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
     spendBand: showMoney,
     nextStep: showMoney && !offerStopped,
     earned: showMoney,
-})
-
-/** a friend's second line: their status, then their next step when one is left and may show */
-export const friendRowBody = (friend: Pick<InvitedFriend, 'status' | 'nextStep'>, showNextStep: boolean) => ({
-    statusKey: friendStatusKey(friend.status),
-    nextStep: showNextStep ? friend.nextStep : null,
 })

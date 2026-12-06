@@ -5,16 +5,17 @@ import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
 import esAR from '@/i18n/app/messages/es-AR.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
-import { REWARDS_EXAMPLE } from '../__fixtures__/rewards'
+import { REWARDS_ALL_STATES, REWARDS_EXAMPLE, REWARDS_LEGACY, REWARDS_NEW_INVITER } from '../__fixtures__/rewards'
 import {
-    balanceLine,
+    balanceExpiry,
     friendFacts,
     friendInReviewUsd,
-    friendRowBody,
     friendStatusKey,
-    friendTrailing,
+    rewardBadge,
+    rewardExplainer,
+    rewardHistoryRows,
     rewardReasonLabel,
-    rewardStateLabel,
+    rewardsEmpty,
     rewardsOfferStopped,
     rewardsShowMoney,
     spendBandKey,
@@ -24,51 +25,36 @@ import {
 const catalog = en.referralRewards as Record<string, unknown>
 const EXPIRY = '2027-03-05T12:00:00.000Z'
 
-describe('balanceLine', () => {
-    it('says what is on the way, what is under review and what expires first, in that order', () => {
-        expect(balanceLine(REWARDS_EXAMPLE.balance)).toEqual([
-            { key: 'onTheWay', amountUsd: 30 },
-            { key: 'inReview', amountUsd: 20 },
-            { key: 'expires', amountUsd: 20, at: EXPIRY },
-        ])
+describe('balanceExpiry', () => {
+    it('is the amount that expires first and its date, the only line under the balance', () => {
+        expect(balanceExpiry(REWARDS_EXAMPLE.balance)).toEqual({ amountUsd: 20, at: EXPIRY })
     })
 
-    it('is empty for a new inviter', () => {
-        expect(balanceLine({ availableUsd: 0, lockedUsd: 0, inReviewUsd: 0, nextExpiry: null })).toEqual([])
+    it('is the old balance for a migrated v2 user, whose lots expire first', () => {
+        expect(balanceExpiry(REWARDS_LEGACY.balance)).toEqual({ amountUsd: 12.4, at: '2026-12-31T12:00:00.000Z' })
     })
 
-    it('leaves out each part that is zero or missing', () => {
-        expect(balanceLine({ availableUsd: 5, lockedUsd: 0, inReviewUsd: 20, nextExpiry: null })).toEqual([
-            { key: 'inReview', amountUsd: 20 },
-        ])
+    it('is null when nothing expires', () => {
+        expect(balanceExpiry({ availableUsd: 0, lockedUsd: 30, inReviewUsd: 20, nextExpiry: null })).toBeNull()
         expect(
-            balanceLine({
+            balanceExpiry({
                 availableUsd: 5,
-                lockedUsd: 10,
+                lockedUsd: 0,
                 inReviewUsd: 0,
                 nextExpiry: { amountUsd: 0, expiresAt: EXPIRY },
             })
-        ).toEqual([{ key: 'onTheWay', amountUsd: 10 }])
+        ).toBeNull()
     })
 
-    it('floors its amounts like the balance, so an expiry never reads more than "You have"', () => {
+    it('floors like the balance, so an expiry never reads more than "You have"', () => {
         expect(
-            balanceLine({
+            balanceExpiry({
                 availableUsd: 19.999,
-                lockedUsd: 24.9995,
-                inReviewUsd: 1.0095,
+                lockedUsd: 0,
+                inReviewUsd: 0,
                 nextExpiry: { amountUsd: 19.999, expiresAt: EXPIRY },
             })
-        ).toEqual([
-            { key: 'onTheWay', amountUsd: 24.99 },
-            { key: 'inReview', amountUsd: 1 },
-            { key: 'expires', amountUsd: spendableUsd(19.999), at: EXPIRY },
-        ])
-        expect(spendableUsd(19.999)).toBe(19.99)
-    })
-
-    it('names only keys the catalog has', () => {
-        for (const part of balanceLine(REWARDS_EXAMPLE.balance)) expect(catalog[part.key]).toEqual(expect.any(String))
+        ).toEqual({ amountUsd: 19.99, at: EXPIRY })
     })
 })
 
@@ -95,7 +81,7 @@ describe('spendBandKey', () => {
     it('prints the three bands decisions.md names', () => {
         expect(Object.values(SpendBand).map((band) => catalog[spendBandKey(band)])).toEqual([
             'Under $100',
-            '$100–$10k',
+            '$100 - $10k',
             '$10k+',
         ])
     })
@@ -105,15 +91,6 @@ describe('friendStatusKey', () => {
     it('gives each status its own word', () => {
         const words = Object.values(InvitedFriendStatus).map((status) => catalog[friendStatusKey(status)])
         expect(words).toEqual(['Signed up', 'Active', 'Dormant'])
-    })
-})
-
-describe('friendRowBody', () => {
-    it.each(Object.values(InvitedFriendStatus))('%s keeps its next step only where it may show', (status) => {
-        const nextStep = { spendUsd: 250, inviterRewardUsd: 10 }
-        expect(friendRowBody({ status, nextStep }, true)).toEqual({ statusKey: friendStatusKey(status), nextStep })
-        expect(friendRowBody({ status, nextStep }, false).nextStep).toBeNull()
-        expect(friendRowBody({ status, nextStep: null }, true).nextStep).toBeNull()
     })
 })
 
@@ -140,15 +117,6 @@ describe('rewardsOfferStopped', () => {
     })
 })
 
-describe('friendTrailing', () => {
-    it('shows "Under review" only on rows whose friend has a Reward in review', () => {
-        expect(
-            REWARDS_EXAMPLE.friends.filter((friend) => friendTrailing(friend) === 'underReview').map((f) => f.handle)
-        ).toEqual(['mia'])
-        expect(friendTrailing({ inReview: false })).toBe('earned')
-    })
-})
-
 describe('friendInReviewUsd', () => {
     it('adds up only the IN_REVIEW Rewards from that friend', () => {
         const mia = REWARDS_EXAMPLE.friends[1]
@@ -163,22 +131,88 @@ describe('friendInReviewUsd', () => {
     })
 })
 
-describe('rewardStateLabel', () => {
-    it.each(Object.values(RewardDisplayState))('%s has a label the catalog holds', (state) => {
-        for (const expiresAt of [null, EXPIRY]) {
-            const label = rewardStateLabel({ state, expiresAt })
-            expect(catalog[label.key]).toEqual(expect.any(String))
-        }
+describe('rewardBadge', () => {
+    it.each(Object.values(RewardDisplayState))('%s has one badge whose word the catalog holds', (state) => {
+        expect(catalog[rewardBadge(state).key]).toEqual(expect.any(String))
     })
 
-    it('dates only what the user can act on: the expiry of a spendable Reward', () => {
-        expect(rewardStateLabel({ state: 'AVAILABLE', expiresAt: EXPIRY })).toEqual({
-            key: 'stateAvailableUntil',
-            at: EXPIRY,
-        })
-        expect(rewardStateLabel({ state: 'EXPIRING', expiresAt: EXPIRY })).toEqual({ key: 'stateExpiring', at: EXPIRY })
-        expect(rewardStateLabel({ state: 'LOCKED', expiresAt: null })).toEqual({ key: 'stateLocked' })
-        expect(rewardStateLabel({ state: 'IN_REVIEW', expiresAt: null })).toEqual({ key: 'underReview' })
+    it('takes the design.md colours: grey on the way, blue under review, green available, grey expired, red refused', () => {
+        const badge = (state: RewardDisplayState) => {
+            const { status, key } = rewardBadge(state)
+            return [status, catalog[key]]
+        }
+        expect(badge('LOCKED')).toEqual(['neutral', 'On the way'])
+        expect(badge('IN_REVIEW')).toEqual(['processing', 'Under review'])
+        expect(badge('AVAILABLE')).toEqual(['completed', 'Available'])
+        expect(badge('EXPIRING')).toEqual(['completed', 'Available'])
+        expect(badge('EXPIRED')).toEqual(['neutral', 'Expired'])
+        expect(badge('FORFEITED')).toEqual(['failed', 'Not approved'])
+        expect(badge('SPENT')).toEqual(['neutral', 'Spent'])
+    })
+})
+
+describe('rewardExplainer', () => {
+    it('opens How rewards work from a waiting row and the refusal sheet from a refused one; nothing else takes a tap', () => {
+        expect(Object.values(RewardDisplayState).map((state) => [state, rewardExplainer(state)])).toEqual([
+            ['LOCKED', 'howItWorks'],
+            ['AVAILABLE', null],
+            ['EXPIRING', null],
+            ['IN_REVIEW', 'howItWorks'],
+            ['SPENT', null],
+            ['EXPIRED', null],
+            ['FORFEITED', 'notApproved'],
+        ])
+    })
+})
+
+describe('rewardHistoryRows', () => {
+    it('puts the waiting rewards first, then the latest', () => {
+        const rows = rewardHistoryRows(REWARDS_ALL_STATES.rewards, REWARDS_ALL_STATES.friends)
+        expect(rows.map((row) => row.state)).toEqual([
+            'IN_REVIEW',
+            'LOCKED',
+            'LOCKED',
+            'FORFEITED',
+            'AVAILABLE',
+            'SPENT',
+            'SPENT',
+            'AVAILABLE',
+            'SPENT',
+            'SPENT',
+            'EXPIRED',
+        ])
+        expect(rows.slice(0, 3).map((row) => row.id.slice(-3))).toEqual(['101', '103', '102'])
+    })
+
+    it('reads the old v2 lots as one "Old balance" row with their sum', () => {
+        const rows = rewardHistoryRows(REWARDS_LEGACY.rewards, REWARDS_LEGACY.friends)
+        expect(rows).toEqual([
+            {
+                id: expect.any(String),
+                reason: { key: 'reasonInvite', handle: 'sam' },
+                state: 'AVAILABLE',
+                amountUsd: 20,
+            },
+            { id: 'legacy-stateAvailable', reason: { key: 'reasonLegacy' }, state: 'AVAILABLE', amountUsd: 12.4 },
+        ])
+    })
+
+    it('keeps an old lot with another badge on its own row', () => {
+        const [referral, airdrop] = REWARDS_LEGACY.rewards.slice(1)
+        const rows = rewardHistoryRows([referral, { ...airdrop, state: 'SPENT' }], [])
+        expect(rows.map((row) => [row.reason.key, row.state, row.amountUsd])).toEqual([
+            ['reasonLegacy', 'AVAILABLE', 8.4],
+            ['reasonLegacy', 'SPENT', 4],
+        ])
+    })
+})
+
+describe('rewardsEmpty', () => {
+    it('is true only with no reward and nobody invited', () => {
+        expect(rewardsEmpty(REWARDS_NEW_INVITER)).toBe(true)
+        expect(rewardsEmpty(REWARDS_EXAMPLE)).toBe(false)
+        expect(rewardsEmpty({ rewards: REWARDS_EXAMPLE.rewards, friends: [] })).toBe(false)
+        expect(rewardsEmpty({ rewards: [], friends: REWARDS_EXAMPLE.friends })).toBe(false)
     })
 })
 
@@ -193,6 +227,16 @@ describe('rewardReasonLabel', () => {
 
     it('names no amount: what a step pays differs per market', () => {
         expect(catalog.reasonFriend).not.toMatch(/\$|\d|\{/)
+    })
+
+    it('names the old v2 balance and the old airdrop "Old balance"', () => {
+        expect(rewardReasonLabel({ reason: 'LEGACY_REFERRAL', friendId: null }, friends)).toEqual({
+            key: 'reasonLegacy',
+        })
+        expect(rewardReasonLabel({ reason: 'LEGACY_AIRDROP', friendId: null }, friends)).toEqual({
+            key: 'reasonLegacy',
+        })
+        expect(catalog.reasonLegacy).toBe('Old balance')
     })
 
     it('names the friend an invite Reward came from', () => {
@@ -225,8 +269,18 @@ describe('copy', () => {
         expect(strings).not.toMatch(/instant|immediately|right away|point|inmediat|al instante|na hora|punto|ponto/)
     })
 
-    it('says rewards arrive after review', () => {
-        expect(catalog.afterReview).toBe('Rewards arrive after review.')
+    it.each([
+        ['en', en],
+        ['es-419', es419],
+        ['es-AR', esAR],
+        ['pt-BR', ptBR],
+    ])('%s has no en dash, em dash or arrow (handoff 6 dec)', (_locale, messages) => {
+        const strings = JSON.stringify((messages as { referralRewards?: unknown }).referralRewards ?? {})
+        expect(strings).not.toMatch(/[\u2013\u2014\u2192]/)
+    })
+
+    it('drops "Rewards arrive after review." from the screen', () => {
+        expect(catalog.afterReview).toBeUndefined()
     })
 })
 

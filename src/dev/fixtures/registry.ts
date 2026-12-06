@@ -42,6 +42,7 @@ import {
 import {
     REWARDS_EXAMPLE,
     REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_ALL_STATES,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
     REWARDS_ONE_IN_REVIEW,
@@ -4083,13 +4084,70 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-new-inviter': {
         route: '/rewards',
-        about: 'Referral v3 Rewards for a new inviter: $0, nobody invited yet.',
-        responses: { 'GET /rewards': REWARDS_NEW_INVITER },
+        // inside the offer window, for a sharer in a market where the friend's offer runs
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 Rewards for a new inviter where the offer runs: only the balance card, with the offer.',
+        responses: {
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
         completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-new-inviter-no-offer': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 Rewards for a new inviter in a market with no friend offer: only the balance card and the share line.',
+        responses: {
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'US', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-all-states': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards with every history badge: On the way, Under review, Available, Spent, Expired and Not approved.',
+        responses: { 'GET /rewards': REWARDS_ALL_STATES },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-all-states-history-sheet',
+                name: 'Rewards: the history sheet with every badge',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-history'],
+                expectSelector: '[data-testid="rewards-history-sheet"]',
+            },
+            {
+                id: 'rewards-v3-how-it-works',
+                name: 'Rewards: How rewards work, from an On the way row',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-history-row-00000000-0000-4000-8000-000000000103'],
+                expectSelector: '[data-testid="rewards-how-it-works"]',
+            },
+            {
+                id: 'rewards-v3-not-approved',
+                name: 'Rewards: a Not approved reward, from the history sheet',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-history', 'rewards-history-sheet-row-00000000-0000-4000-8000-000000000112'],
+                expectSelector: '[data-testid="rewards-not-approved"]',
+            },
+        ],
     },
     'rewards-v3-offer-stopped': {
         route: '/rewards',
-        about: 'Referral v3 Rewards after Peanut stopped the offer: no season block and no next steps.',
+        about: 'Referral v3 Rewards after Peanut stopped the offer: no season line and no next steps.',
         responses: { 'GET /rewards': { ...REWARDS_EXAMPLE, offerStopped: true } },
         completeResponses: ['GET /rewards'],
     },

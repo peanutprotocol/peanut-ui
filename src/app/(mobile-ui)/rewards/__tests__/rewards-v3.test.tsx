@@ -93,24 +93,19 @@ describe('/rewards behind REFERRAL_V3_REWARDS_SCREEN', () => {
 })
 
 describe('rewards-v3-example', () => {
-    it('shows the balance, what is on the way and what expires, the season, every friend and old earnings', async () => {
+    it('shows the balance, the first expiry, the season line, every friend by activity only and old earnings', async () => {
         renderRoute(REWARDS_EXAMPLE)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$30')).toBeInTheDocument()
-        expect(
-            within(balance).getByText('$30 more on the way. $20 under review. $20 expires on Mar 5.')
-        ).toBeInTheDocument()
-        expect(within(balance).getByText('Rewards arrive after review.')).toBeInTheDocument()
-        expect(screen.getByText('Navidad season')).toBeInTheDocument()
+        expect(within(balance).getByText('$20 expires on Mar 5.')).toBeInTheDocument()
+        expect(within(balance).queryByText('Rewards arrive after review.')).not.toBeInTheDocument()
+        expect(within(balance).getByText('Navidad season. Invite until Jan 7.')).toBeInTheDocument()
 
-        const sam = screen.getByTestId('rewards-friend-sam')
-        expect(within(sam).getByText('Active · Next: $250 spent → +$10')).toBeInTheDocument()
-        expect(within(sam).getByText('$20')).toBeInTheDocument()
-        expect(within(screen.getByTestId('rewards-friend-mia')).getByText('Under review')).toBeInTheDocument()
-        expect(
-            within(screen.getByTestId('rewards-friend-tom')).getByText('Signed up · Next: $100 spent → +$20')
-        ).toBeInTheDocument()
-        expect(within(screen.getByTestId('rewards-friend-ben')).getByText('Dormant')).toBeInTheDocument()
+        // people only: activity and a chevron, no money, no reward badge (kush, 6 dec)
+        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent(/^samActive$/)
+        expect(screen.getByTestId('rewards-friend-mia')).toHaveTextContent(/^miaActive$/)
+        expect(screen.getByTestId('rewards-friend-tom')).toHaveTextContent(/^tomSigned up$/)
+        expect(screen.getByTestId('rewards-friend-ben')).toHaveTextContent(/^benDormant$/)
         expect(screen.getByText('Earned from invites before Nov 30: $23.18.')).toBeInTheDocument()
     })
 
@@ -139,8 +134,8 @@ describe('rewards-v3-example', () => {
         fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(within(sheet).getByText('Active')).toBeInTheDocument()
-        expect(within(sheet).getByText('$100–$10k')).toBeInTheDocument()
-        expect(within(sheet).getByText('$250 spent → +$10')).toBeInTheDocument()
+        expect(within(sheet).getByText('$100 - $10k')).toBeInTheDocument()
+        expect(within(sheet).getByText('$10 at $250 spent')).toBeInTheDocument()
         expect(within(sheet).getByText('$20')).toBeInTheDocument()
         expect(within(sheet).queryByText('Under review')).not.toBeInTheDocument()
     })
@@ -150,23 +145,26 @@ describe('rewards-v3-example', () => {
         fireEvent.click(await screen.findByTestId('rewards-friend-mia'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(within(sheet).getByText('Active')).toBeInTheDocument()
-        expect(within(sheet).getByText('$100–$10k')).toBeInTheDocument()
-        expect(within(sheet).getByText('$20')).toBeInTheDocument()
+        expect(within(sheet).getByText('$100 - $10k')).toBeInTheDocument()
+        expect(within(sheet).getByText('$20 reward')).toBeInTheDocument()
+        expect(within(sheet).getAllByText('Under review')).toHaveLength(1)
         const review = within(sheet).getByTestId('rewards-friend-under-review')
-        expect(within(review).getByText('$20 under review')).toBeInTheDocument()
-        expect(review.textContent).toContain('Peanut is reviewing this reward')
+        expect(review.textContent).toBe(
+            'Peanut checks every invite reward. This one needs a closer look by the team. Nothing to do for now.'
+        )
         expect(review.textContent).not.toMatch(/day|hour/i)
     })
 
-    it('lists every Reward with its state in the history', async () => {
+    it('lists every Reward with its one badge in the history, no date on a badge', async () => {
         renderRoute(REWARDS_EXAMPLE)
         fireEvent.click(await screen.findByTestId('rewards-history'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
         expect(within(sheet).getAllByText('Invite: mia')).toHaveLength(3)
         expect(within(sheet).getByText('Bug report')).toBeInTheDocument()
         expect(within(sheet).getAllByText('On the way')).toHaveLength(2)
-        expect(within(sheet).getByText('Available until Mar 5')).toBeInTheDocument()
+        expect(within(sheet).getAllByText('Available')).toHaveLength(2)
         expect(within(sheet).getAllByText('Spent')).toHaveLength(4)
+        expect(sheet.textContent).not.toMatch(/until|Mar 5/)
     })
 
     it('on iOS shows handle, status and the "Under review" badge only: no dollars, band or next step', async () => {
@@ -174,9 +172,9 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_EXAMPLE)
         await screen.findByTestId('rewards-balance')
         expect(screen.getByText('Network')).toBeInTheDocument()
-        expect(screen.getByText('Invite until Jan 7.')).toBeInTheDocument()
+        expect(screen.getByText('Navidad season. Invite until Jan 7.')).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
-        expect(within(screen.getByTestId('rewards-friend-mia')).getByText('Under review')).toBeInTheDocument()
+        expect(within(screen.getByTestId('rewards-friend-mia')).queryByText('Under review')).not.toBeInTheDocument()
         expect(document.body.textContent).not.toMatch(/\$|earned|Next|reward/i)
         expect(screen.queryByTestId('rewards-history')).not.toBeInTheDocument()
 
@@ -184,7 +182,6 @@ describe('rewards-v3-example', () => {
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(within(sheet).getByText('Active')).toBeInTheDocument()
         expect(sheet.textContent).not.toMatch(/\$|Spent|Next step|Earned/)
-        expect(within(sheet).getByText('Under review')).toBeInTheDocument()
         // app store 3.1.5: ios never ties a reward to an invited friend
         expect(within(sheet).getByText('Peanut is checking this. Nothing to do for now.')).toBeInTheDocument()
         expect(sheet.textContent).not.toMatch(/reward|recompensa/i)
@@ -240,11 +237,14 @@ describe('rewards-v3 fixture views', () => {
         .filter(([name]) => name.startsWith('rewards-v3-'))
         .flatMap(([name, fixture]) => (fixture.views ?? []).map((view) => ({ name, fixture, view })))
 
-    it('exist for the friend sheet, the review in it and the history', () => {
+    it('exist for the friend sheet, the review in it, the history and the sheets behind its rows', () => {
         expect(views.map(({ view }) => view.id)).toEqual([
             'rewards-v3-friend-sheet',
             'rewards-v3-friend-under-review',
             'rewards-v3-history-sheet',
+            'rewards-v3-all-states-history-sheet',
+            'rewards-v3-how-it-works',
+            'rewards-v3-not-approved',
             'rewards-v3-legacy-history-sheet',
         ])
     })
@@ -260,10 +260,10 @@ describe('rewards-v3 fixture views', () => {
 })
 
 describe('season', () => {
-    it('still says rewards arrive after review between seasons', async () => {
+    it('keeps the balance card and drops only the season line between seasons', async () => {
         renderRoute({ ...REWARDS_EXAMPLE, season: null })
         const balance = await screen.findByTestId('rewards-balance')
-        expect(within(balance).getByText('Rewards arrive after review.')).toBeInTheDocument()
+        expect(within(balance).getByText('$30')).toBeInTheDocument()
         expect(screen.queryByTestId('rewards-season')).not.toBeInTheDocument()
     })
 })
@@ -300,30 +300,35 @@ describe('dates', () => {
             </NextIntlClientProvider>
         )
         const season = await screen.findByTestId('rewards-season')
-        expect(within(season).getByText('Convide até 7 de jan.')).toBeInTheDocument()
+        expect(season.textContent).toBe('Temporada Navidad. Convide até 7 de jan.')
     })
 })
 
 describe('rewards-v3-new-inviter', () => {
-    it('shows $0, no second line, the invite button and an empty friend list', async () => {
+    it('shows only the balance card: no $0, no People invited, no "No invites yet"', async () => {
         renderRoute(REWARDS_NEW_INVITER)
         const balance = await screen.findByTestId('rewards-balance')
-        expect(within(balance).getByText('$0')).toBeInTheDocument()
+        expect(within(balance).queryByText('$0')).not.toBeInTheDocument()
         expect(within(balance).queryByText(/on the way|under review|expires/)).not.toBeInTheDocument()
         expect(within(balance).getByRole('button', { name: 'Invite friends' })).toBeInTheDocument()
-        expect(screen.getByText('No invites yet')).toBeInTheDocument()
+        // this user has no residence, so no market is known to run the offer
+        expect(within(balance).getByText('Share your link so friends can join you on Peanut.')).toBeInTheDocument()
+        expect(screen.queryByText('People invited')).not.toBeInTheDocument()
+        expect(screen.queryByText('No invites yet')).not.toBeInTheDocument()
         expect(screen.queryByText(/Earned from invites before/)).not.toBeInTheDocument()
         expect(screen.queryByTestId('rewards-history')).not.toBeInTheDocument()
     })
 })
 
 describe('rewards-v3-in-review', () => {
-    it('shows the Reward in review on the balance line and on the friend row', async () => {
+    it('shows the Reward in review once, as a History row, not on the balance card or the friend row', async () => {
         renderRoute(REWARDS_ONE_IN_REVIEW)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$0')).toBeInTheDocument()
-        expect(within(balance).getByText('$20 under review.')).toBeInTheDocument()
-        expect(within(screen.getByTestId('rewards-friend-mia')).getByText('Under review')).toBeInTheDocument()
+        expect(balance.textContent).not.toMatch(/under review/i)
+        expect(screen.getAllByText('Under review')).toHaveLength(1)
+        expect(within(screen.getByTestId('rewards-history-preview')).getByText('Under review')).toBeInTheDocument()
+        expect(within(screen.getByTestId('rewards-friend-mia')).queryByText('Under review')).not.toBeInTheDocument()
     })
 })
 
@@ -336,17 +341,15 @@ describe('rewards-v3-legacy', () => {
         expect(within(balance).getByText('$12.40 expires on Dec 31.')).toBeInTheDocument()
     })
 
-    it('lists the migrated lots in the history like any other available Reward, with their expiry', async () => {
+    it('lists the migrated lots in the history as one "Old balance" row, Available, with their sum', async () => {
         renderRoute(REWARDS_LEGACY)
         fireEvent.click(await screen.findByTestId('rewards-history'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
         expect(within(sheet).getByText('Invite: sam')).toBeInTheDocument()
-        expect(within(sheet).getByText('Available until Mar 9')).toBeInTheDocument()
-        expect(within(sheet).getByText('Invite')).toBeInTheDocument()
-        expect(within(sheet).getByText('From Peanut')).toBeInTheDocument()
-        expect(within(sheet).getAllByText('Available until Dec 31')).toHaveLength(2)
-        expect(within(sheet).getByText('$8.40')).toBeInTheDocument()
-        expect(within(sheet).getByText('$4')).toBeInTheDocument()
+        expect(within(sheet).getByText('Old balance')).toBeInTheDocument()
+        expect(within(sheet).getAllByText('Available')).toHaveLength(2)
+        expect(within(sheet).getByText('$12.40')).toBeInTheDocument()
+        expect(within(sheet).queryByText('$8.40')).not.toBeInTheDocument()
     })
 
     it('shows no separate pending amount, even when the api still sends one', async () => {

@@ -45,6 +45,10 @@ const ALLOWED = new Map<string, string>([
         'referralRewards.legacyEarned',
         'dollar line the rewards screen shows only off ios (rewardsShowMoney, TASK-25297)',
     ],
+    [
+        'referralRewards.offerHeadline',
+        'the empty rewards card shows the offer only off ios (showsOffer needs rewardsShowMoney); ios reads offerNone',
+    ],
 ])
 
 const tiesEarningToInvites = (text: string) => EARNING.test(text) && INVITES.test(text)
