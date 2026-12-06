@@ -35,13 +35,26 @@ const FRIEND_STATUS_KEYS: Record<InvitedFriendStatus, 'statusSignedUp' | 'status
 }
 export const friendStatusKey = (status: InvitedFriendStatus) => FRIEND_STATUS_KEYS[status]
 
-/** what is held for review from this friend, for the "Under review" sheet; floored like the balance */
-export const friendInReviewUsd = (friendId: string, rewards: Reward[]): number =>
-    spendableUsd(
-        rewards
-            .filter((reward) => reward.friendId === friendId && reward.state === 'IN_REVIEW')
-            .reduce((sum, reward) => sum + reward.amountUsd, 0)
-    )
+// the api's friends[].earnedUsd counts every state but FORFEITED, waiting ones included; the sheet splits it by
+// state so a locked reward reads "On the way" there as it does in the history (round 6 F2)
+const EARNED_STATES: ReadonlySet<RewardDisplayState> = new Set(['AVAILABLE', 'EXPIRING', 'SPENT', 'EXPIRED'])
+
+export type FriendRewardTotals = { earnedUsd: number; onTheWayUsd: number; inReviewUsd: number }
+
+/** what one friend brought the inviter, by state: unlocked (earned), on the way and held; floored like the balance */
+export function friendRewardTotals(friendId: string, rewards: Reward[]): FriendRewardTotals {
+    const sum = (match: (state: RewardDisplayState) => boolean) =>
+        spendableUsd(
+            rewards
+                .filter((reward) => reward.friendId === friendId && match(reward.state))
+                .reduce((total, reward) => total + reward.amountUsd, 0)
+        )
+    return {
+        earnedUsd: sum((state) => EARNED_STATES.has(state)),
+        onTheWayUsd: sum((state) => state === 'LOCKED'),
+        inReviewUsd: sum((state) => state === 'IN_REVIEW'),
+    }
+}
 
 /** the one status badge of a reward in the history: its word and its design.md badge colour */
 export type RewardBadge = {

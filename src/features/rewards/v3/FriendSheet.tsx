@@ -8,20 +8,20 @@ import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
-import { friendFacts, friendStatusKey, spendBandKey } from './rewardsView'
+import { friendFacts, friendStatusKey, rewardBadge, spendBandKey, type FriendRewardTotals } from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface FriendSheetProps {
     friend: InvitedFriend | null
-    /** what is held for review from this friend */
-    inReviewUsd: number
+    /** what this friend brought the inviter, by state */
+    totals: FriendRewardTotals | null
     showMoney: boolean
     offerStopped: boolean
     onClose: () => void
 }
 
-/** one friend's facts, each once: activity, spend band, next step, what the inviter earned and a reward held for review */
-export function FriendSheet({ friend, inReviewUsd, showMoney, offerStopped, onClose }: FriendSheetProps) {
+/** one friend's facts, each once: activity, spend band, next step, what the inviter earned and what still waits */
+export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useAppTranslations('referralRewards')
     const { money } = useRewardsFormat()
     const facts = friendFacts(showMoney, offerStopped)
@@ -54,15 +54,31 @@ export function FriendSheet({ friend, inReviewUsd, showMoney, offerStopped, onCl
                                     })}
                                 />
                             )}
-                            {facts.earned && friend.earnedUsd > 0 && (
-                                <DataRow label={t('earnedLabel')} value={money(friend.earnedUsd)} />
+                            {facts.earned && totals && totals.earnedUsd > 0 && (
+                                <DataRow label={t('earnedLabel')} value={money(totals.earnedUsd)} />
                             )}
-                            {/* the held reward is the card's last row, its one badge beside its amount; ios shows no
-                                amount, so there the line under the card says it alone */}
-                            {friend.inReview && showMoney && inReviewUsd > 0 && (
+                            {/* a waiting reward is its own row with the badge the history gives it; ios shows no
+                                amount, so there the line under the card says a reward is held */}
+                            {showMoney && totals && totals.onTheWayUsd > 0 && (
                                 <DataRow
-                                    label={t('rewardAmount', { amount: money(inReviewUsd) })}
-                                    value={<Badge status="processing" customText={t('underReview')} />}
+                                    label={t('rewardAmount', { amount: money(totals.onTheWayUsd) })}
+                                    value={
+                                        <Badge
+                                            status={rewardBadge('LOCKED').status}
+                                            customText={t(rewardBadge('LOCKED').key)}
+                                        />
+                                    }
+                                />
+                            )}
+                            {friend.inReview && showMoney && totals && totals.inReviewUsd > 0 && (
+                                <DataRow
+                                    label={t('rewardAmount', { amount: money(totals.inReviewUsd) })}
+                                    value={
+                                        <Badge
+                                            status={rewardBadge('IN_REVIEW').status}
+                                            customText={t(rewardBadge('IN_REVIEW').key)}
+                                        />
+                                    }
                                 />
                             )}
                         </Card>

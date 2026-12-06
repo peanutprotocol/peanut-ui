@@ -186,13 +186,25 @@ describe('people invited', () => {
 
     it('opens the friend sheet: activity, band, next step and what was earned', async () => {
         await renderScreen(REWARDS_EXAMPLE)
+        fireEvent.click(screen.getByTestId('rewards-friend-ben'))
+        const sheet = screen.getByTestId('rewards-friend-sheet')
+        expect(sheet).toHaveTextContent('ActivityDormant')
+        expect(sheet).toHaveTextContent('Earned$1,050')
+        expect(within(sheet).queryByText('On the way')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('rewards-friend-under-review')).not.toBeInTheDocument()
+    })
+
+    it('shows a locked reward as "$20 reward" with On the way, the word history uses, never as earned (F2)', async () => {
+        await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(sheet).toHaveTextContent('ActivityActive')
         expect(sheet).toHaveTextContent('Spent$100 - $10k')
         expect(sheet).toHaveTextContent('Next step$10 at $250 spent')
-        expect(sheet).toHaveTextContent('Earned$20')
-        expect(screen.queryByTestId('rewards-friend-under-review')).not.toBeInTheDocument()
+        expect(sheet).toHaveTextContent('$20 rewardOn the way')
+        expect(sheet).not.toHaveTextContent('Earned')
+        // the same $20 reads "On the way" in the history preview
+        expect(within(screen.getByTestId(`rewards-history-row-${id(2)}`)).getByText('On the way')).toBeInTheDocument()
     })
 
     it('shows a held reward as "$20 reward" with one Under review badge and the review line', async () => {
@@ -201,6 +213,9 @@ describe('people invited', () => {
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(sheet).toHaveTextContent('$20 rewardUnder review')
         expect(within(sheet).getAllByText('Under review')).toHaveLength(1)
+        // kush, 6 dec: a held friend keeps both rows, what was earned and what is held
+        expect(sheet).toHaveTextContent('Earned$20')
+        expect(sheet).toHaveTextContent('$10 rewardOn the way')
         expect(screen.getByTestId('rewards-friend-under-review')).toHaveTextContent(
             'Peanut checks every invite reward. This one needs a closer look by the team. Nothing to do for now.'
         )

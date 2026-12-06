@@ -9,7 +9,7 @@ import { REWARDS_ALL_STATES, REWARDS_EXAMPLE, REWARDS_LEGACY, REWARDS_NEW_INVITE
 import {
     balanceExpiry,
     friendFacts,
-    friendInReviewUsd,
+    friendRewardTotals,
     friendStatusKey,
     rewardBadge,
     rewardExplainer,
@@ -117,17 +117,37 @@ describe('rewardsOfferStopped', () => {
     })
 })
 
-describe('friendInReviewUsd', () => {
-    it('adds up only the IN_REVIEW Rewards from that friend', () => {
-        const mia = REWARDS_EXAMPLE.friends[1]
-        expect(friendInReviewUsd(mia.id, REWARDS_EXAMPLE.rewards)).toBe(20)
-        expect(friendInReviewUsd(REWARDS_EXAMPLE.friends[0].id, REWARDS_EXAMPLE.rewards)).toBe(0)
+describe('friendRewardTotals', () => {
+    const [sam, mia, , ben] = REWARDS_EXAMPLE.friends
+
+    it('counts a LOCKED reward as on the way, not earned (round 6 F2)', () => {
+        expect(friendRewardTotals(sam.id, REWARDS_EXAMPLE.rewards)).toEqual({
+            earnedUsd: 0,
+            onTheWayUsd: 20,
+            inReviewUsd: 0,
+        })
     })
 
-    it('floors like the balance line, so the sheet and the balance agree on the same amount', () => {
+    it('keeps the held amount out of earned, so the sheet never counts it twice (F1 keeps both rows)', () => {
+        // mia: SPENT 20 earned, LOCKED 10 on the way, IN_REVIEW 20 held
+        expect(friendRewardTotals(mia.id, REWARDS_EXAMPLE.rewards)).toEqual({
+            earnedUsd: 20,
+            onTheWayUsd: 10,
+            inReviewUsd: 20,
+        })
+    })
+
+    it('counts every unlocked state as earned and never a refused one', () => {
+        const forfeited = { ...REWARDS_EXAMPLE.rewards[4], id: 'x', state: 'FORFEITED' as const }
+        const expired = { ...REWARDS_EXAMPLE.rewards[4], id: 'y', state: 'EXPIRED' as const, amountUsd: 5 }
+        const totals = friendRewardTotals(ben.id, [...REWARDS_EXAMPLE.rewards, forfeited, expired])
+        expect(totals.earnedUsd).toBe(20 + 1000 + 10 + 20 + 5)
+        expect(totals.onTheWayUsd).toBe(0)
+    })
+
+    it('floors like the balance, so the sheet and the balance agree on the same amount', () => {
         const held = { ...REWARDS_EXAMPLE.rewards[0], amountUsd: 1.0095 }
-        expect(friendInReviewUsd(held.friendId!, [held])).toBe(spendableUsd(1.0095))
-        expect(friendInReviewUsd(held.friendId!, [held])).toBe(1)
+        expect(friendRewardTotals(held.friendId!, [held]).inReviewUsd).toBe(1)
     })
 })
 

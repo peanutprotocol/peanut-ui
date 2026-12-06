@@ -36,7 +36,7 @@ import { RewardsHistorySheet } from './RewardsHistorySheet'
 import { RewardsHowItWorksSheet } from './RewardsHowItWorksSheet'
 import {
     balanceExpiry,
-    friendInReviewUsd,
+    friendRewardTotals,
     friendStatusKey,
     REWARDS_HISTORY_PREVIEW,
     rewardHistoryRows,
@@ -233,7 +233,7 @@ export function RewardsV3Screen() {
 
             <FriendSheet
                 friend={friend}
-                inReviewUsd={friend ? friendInReviewUsd(friend.id, data.rewards) : 0}
+                totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
                 showMoney={showMoney}
                 offerStopped={offerStopped}
                 onClose={() => setFriend(null)}
