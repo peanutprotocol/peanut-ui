@@ -412,7 +412,8 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         captureRoute: { route: '/home?drawer=add', fixture: 'home-add-drawer' },
         name: 'HomeActionDrawers',
         path: 'features/home/components/HomeActionDrawers.tsx',
-        blocked: 'Driven by the home screen’s own action state — nothing to force from outside.',
+        blocked:
+            'The home screen opens these drawers from its own action state, so nothing outside can force one open.',
     },
     '52-d-contributorsdrawer': {
         expectSelector: OPEN_DIALOG,
