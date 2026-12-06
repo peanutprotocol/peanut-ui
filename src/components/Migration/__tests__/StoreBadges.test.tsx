@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import StoreBadges from '../StoreBadges'
-import { copyIOSHandoff, trackDeferredHandoffCreated } from '@/utils/deferred-link'
+import { copyClipboardHandoff, trackDeferredHandoffCreated } from '@/utils/deferred-link'
 
 jest.mock('@/hooks/useGetDeviceType', () => ({
     DeviceType: { WEB: 'web', IOS: 'ios', ANDROID: 'android' },
@@ -12,7 +12,7 @@ jest.mock('@/utils/migration.utils', () => ({
     storeIcon: jest.requireActual('@/utils/migration.utils').storeIcon,
 }))
 jest.mock('@/utils/deferred-link', () => ({
-    copyIOSHandoff: jest.fn(),
+    copyClipboardHandoff: jest.fn(),
     trackDeferredHandoffCreated: jest.fn(),
     playStoreUrlWithReferrer: (payload: string) => `https://play.google.com/store/apps?referrer=${payload}`,
 }))
@@ -23,7 +23,7 @@ jest.mock('@/components/0_Bruddle/Button', () => ({
 const payload = 'pnutdl=1&badge_campaign=door&dest=%2Fcard'
 beforeEach(() => {
     jest.clearAllMocks()
-    jest.mocked(copyIOSHandoff).mockResolvedValue(undefined)
+    jest.mocked(copyClipboardHandoff).mockResolvedValue(undefined)
 })
 
 it('counts an Android handoff once when the visitor follows its store link', () => {
@@ -38,14 +38,14 @@ it('counts an Android handoff once when the visitor follows its store link', () 
 
 it('counts an iOS handoff only after the clipboard write succeeds, once per payload', async () => {
     let copied!: () => void
-    jest.mocked(copyIOSHandoff).mockReturnValue(
+    jest.mocked(copyClipboardHandoff).mockReturnValue(
         new Promise<void>((resolve) => {
             copied = resolve
         })
     )
     render(<StoreBadges surface="landing_door" payload={payload} />)
     fireEvent.click(screen.getByRole('link', { name: 'App Store' }))
-    expect(copyIOSHandoff).toHaveBeenCalledWith(payload)
+    expect(copyClipboardHandoff).toHaveBeenCalledWith(payload)
     expect(trackDeferredHandoffCreated).not.toHaveBeenCalled()
     await act(async () => copied())
     expect(trackDeferredHandoffCreated).toHaveBeenCalledWith('ios')
@@ -65,11 +65,11 @@ it('copies the full iOS payload while keeping the Android store link bounded', a
     await act(async () => {
         fireEvent.click(screen.getByRole('link', { name: 'App Store' }))
     })
-    expect(copyIOSHandoff).toHaveBeenCalledWith(iosPayload)
+    expect(copyClipboardHandoff).toHaveBeenCalledWith(iosPayload)
 })
 
 it('does not count a failed iOS clipboard write', async () => {
-    jest.mocked(copyIOSHandoff).mockRejectedValue(new Error('Clipboard denied'))
+    jest.mocked(copyClipboardHandoff).mockRejectedValue(new Error('Clipboard denied'))
     render(<StoreBadges surface="landing_door" payload={payload} />)
     await act(async () => {
         fireEvent.click(screen.getByRole('link', { name: 'App Store' }))
@@ -82,5 +82,5 @@ it('does not count bare store links as deferred handoffs', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Google Play' }))
     fireEvent.click(screen.getByRole('link', { name: 'App Store' }))
     expect(trackDeferredHandoffCreated).not.toHaveBeenCalled()
-    expect(copyIOSHandoff).not.toHaveBeenCalled()
+    expect(copyClipboardHandoff).not.toHaveBeenCalled()
 })

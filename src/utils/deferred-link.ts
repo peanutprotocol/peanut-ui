@@ -1,7 +1,8 @@
 // deferred deep linking: carry context (locale, invite code, badge campaign identities,
 // destination path) from mobile web through the app-store install into the
-// native app. android rides the Play Install Referrer; iOS rides a clipboard
-// hand-off written on the store-bounce tap and read once on first launch.
+// native app. android rides the Play Install Referrer, with the clipboard as
+// its fallback; iOS rides a clipboard hand-off written on the store-bounce tap
+// and read once on first launch.
 // TASK-20772 — the download modal (TASK-20769) is the eventual web consumer.
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS, DEFERRED_LINK_OUTCOMES, type DeferredLinkOutcome } from '@/constants/analytics.consts'
@@ -13,7 +14,14 @@ import { nativeCapability } from './native-capability'
 import { sanitizeRedirectURL } from './cookie-url.utils'
 import { toInviteCode } from './invite-code.utils'
 import { deepLinkToNativePath } from './native-routes'
-import { readInviteCode, readInviteIntent, stashInvite, stashAcquisitionInvite } from '@/utils/invite-stash'
+import {
+    readInviteCode,
+    readInviteIntent,
+    readInviteSource,
+    stashInvite,
+    stashAcquisitionInvite,
+} from '@/utils/invite-stash'
+import { resolveInviteHandoff, type WrittenInviteSource } from '@/utils/invite-handoff'
 import { isGoCodeContent } from '@/features/tracked-links/contract'
 import { trackedLinkAnalyticsAllowed } from '@/features/tracked-links/eligibility'
 import { EInviteType } from '@/services/services.types'
@@ -455,19 +463,19 @@ export function playStoreUrlWithReferrer(payload: string): string {
 }
 
 /**
- * the iOS clipboard hand-off string — a full peanut.me url so a stray paste
- * anywhere else is still a working link.
+ * the clipboard hand-off string (iOS, and Android's fallback) — a full
+ * peanut.me url so a stray paste anywhere else is still a working link.
  */
-export function iosHandoffString(payload: string): string {
+export function clipboardHandoffString(payload: string): string {
     return `https://peanut.me/?${payload}`
 }
 
 /**
- * copies the iOS hand-off to the clipboard. MUST be called from the store-
- * bounce tap handler — clipboard writes need a user gesture on the web.
+ * copies the hand-off to the clipboard. MUST be called from the store-bounce
+ * tap handler — clipboard writes need a user gesture on the web.
  */
-export async function copyIOSHandoff(payload: string): Promise<void> {
-    await navigator.clipboard.writeText(iosHandoffString(payload))
+export async function copyClipboardHandoff(payload: string): Promise<void> {
+    await navigator.clipboard.writeText(clipboardHandoffString(payload))
 }
 
 // ---------------------------------------------------------------------------
@@ -568,7 +576,7 @@ function captureRestore(
  * Call from the store-bounce tap handler once the hand-off has been written, to
  * give DEFERRED_LINK_RESTORED a denominator — restores alone can't distinguish
  * "the hand-off is broken" from "nobody used it". Intentionally not fired inside
- * `playStoreUrlWithReferrer`/`copyIOSHandoff`: the first is a pure URL builder
+ * `playStoreUrlWithReferrer`/`copyClipboardHandoff`: the first is a pure URL builder
  * invoked on render, so it would count impressions as taps.
  * Consumers: the store-bounce handlers in migration.utils (openStore /
  * onStoreAnchorClick); the download modal (TASK-20769) joins them when built.
@@ -606,7 +614,11 @@ async function doRestore(): Promise<RestoredContext | null> {
         return null
     }
 
-    const channel = isAndroidNative() ? 'referrer' : isIOSNative() ? 'clipboard' : 'none'
+    let channel: 'referrer' | 'clipboard' | 'none' = isAndroidNative()
+        ? 'referrer'
+        : isIOSNative()
+          ? 'clipboard'
+          : 'none'
 
     let consumed = false
     const markConsumed = () => {
@@ -629,28 +641,23 @@ async function doRestore(): Promise<RestoredContext | null> {
         // the next launch retries. a definitive read (incl. play's organic
         // utm string) consumes.
         if (raw !== null) markConsumed()
-    } else if (isIOSNative()) {
-        try {
-            // both gates are prompt-free metadata checks. the hand-off is
-            // always a url, so only a probable-web-url clipboard is worth the
-            // iOS 16 paste prompt — organic installs with unrelated text
-            // (a password, a message draft) are never prompted.
-            const { clipboardHasStrings, clipboardHasProbableWebUrl } = await import('./clipboard-detect')
-            if ((await clipboardHasStrings()) && (await clipboardHasProbableWebUrl())) {
-                // consume BEFORE the prompt-raising read: killing the app while
-                // the system paste prompt is up must never cause a re-prompt on
-                // the next launch (losing the hand-off is the lesser harm).
-                markConsumed()
-                const { Clipboard } = await import('@capacitor/clipboard')
-                raw = (await Clipboard.read()).value ?? null
-            } else {
-                markConsumed()
+        // play drops the referrer when the store was reached another way (a
+        // search, an in-app browser); the web store tap also wrote the clipboard
+        if (raw !== null && !parseDeferredPayload(raw)) {
+            const clipboard = await readClipboardHandoff()
+            if (clipboard.raw && parseDeferredPayload(clipboard.raw)) {
+                raw = clipboard.raw
+                channel = 'clipboard'
             }
-        } catch {
-            // user declined the paste prompt, or clipboard unavailable
-            markConsumed()
-            clipboardUnavailable = true
         }
+    } else if (isIOSNative()) {
+        // consume BEFORE the prompt-raising read: killing the app while the
+        // system paste prompt is up must never cause a re-prompt on the next
+        // launch (losing the hand-off is the lesser harm).
+        markConsumed()
+        const clipboard = await readClipboardHandoff()
+        raw = clipboard.raw
+        clipboardUnavailable = clipboard.unavailable
     } else {
         markConsumed()
     }
@@ -680,7 +687,7 @@ async function doRestore(): Promise<RestoredContext | null> {
         return null
     }
 
-    const restored = applyDeferredPayload(payload)
+    const restored = applyDeferredPayload(payload, channel === 'referrer' ? 'install_referrer' : 'clipboard')
     if (payload.attribution && deferredAnalyticsAllowed(payload)) {
         // WKWebView can discard the cookie immediately. Await the native
         // write using the decoded evidence before registration or a restart.
@@ -720,7 +727,7 @@ async function doRestore(): Promise<RestoredContext | null> {
     // privacy: clear the consumed hand-off off the clipboard. after the flag —
     // an interrupted clear can't cause a re-read. single space: some platforms
     // reject writing an empty string.
-    if (isIOSNative()) {
+    if (channel === 'clipboard') {
         try {
             const { Clipboard } = await import('@capacitor/clipboard')
             await Clipboard.write({ string: ' ' })
@@ -728,6 +735,24 @@ async function doRestore(): Promise<RestoredContext | null> {
     }
 
     return restored
+}
+
+/**
+ * The clipboard text, read only when it probably holds a url: the hand-off is
+ * always one, so unrelated text never raises the iOS paste prompt or the
+ * Android "pasted from your clipboard" notice. Both checks read metadata only.
+ */
+async function readClipboardHandoff(): Promise<{ raw: string | null; unavailable: boolean }> {
+    try {
+        const { clipboardHasStrings, clipboardHasProbableWebUrl } = await import('./clipboard-detect')
+        if (!(await clipboardHasStrings()) || !(await clipboardHasProbableWebUrl()))
+            return { raw: null, unavailable: false }
+        const { Clipboard } = await import('@capacitor/clipboard')
+        return { raw: (await Clipboard.read()).value ?? null, unavailable: false }
+    } catch {
+        // user declined the paste prompt, or clipboard unavailable
+        return { raw: null, unavailable: true }
+    }
 }
 
 async function restoreReferrerCampaign(attribution: SignupAttributionContext): Promise<void> {
@@ -774,7 +799,10 @@ export function registerWebDistinctId(payload: DeferredPayload): void {
  * sanitized destination + normalized locale. shared by the real restore and
  * the /dev/deferred simulator so there is exactly one apply path.
  */
-export function applyDeferredPayload(payload: DeferredPayload): RestoredContext {
+export function applyDeferredPayload(
+    payload: DeferredPayload,
+    source: WrittenInviteSource = 'deep_link'
+): RestoredContext {
     if (payload.attribution && deferredAnalyticsAllowed(payload)) restoreSignupAttribution(payload.attribution)
 
     // the invite stash routes /setup past Landing — the only screen with
@@ -782,10 +810,15 @@ export function applyDeferredPayload(payload: DeferredPayload): RestoredContext 
     // the install→open→signup funnel across restarts, short enough that an
     // existing user who installed via a friend's link is not kept off Log In
     // (the PR #2346 regression class).
-    const invite = payload.invite ? toInviteCode(payload.invite) : ''
+    const stored = readInviteCode()
+    const invite = resolveInviteHandoff({
+        ...(readInviteSource() === 'deep_link' ? { deep_link: stored } : {}),
+        [source]: payload.invite,
+        stored,
+    })
     // a deferred link carries only a bare code — DIRECT, and through the one
     // writer so the type can never be a stale leftover from an earlier flow
-    if (invite) stashInvite(invite, EInviteType.DIRECT)
+    if (invite?.source === source) stashInvite(invite.code, EInviteType.DIRECT, source)
     // An explicit invite in the same payload wins: a passive one never replaces it.
     // A tracked link's passive inviter is its own username, so an edited pair is dropped.
     const acquisitionInvite = payload.acquisitionInvite ? toInviteCode(payload.acquisitionInvite) : null

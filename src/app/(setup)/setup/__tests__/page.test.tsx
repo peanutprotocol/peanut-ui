@@ -1,6 +1,6 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
-import { getFromCookie, toInviteCode } from '@/utils/general.utils'
+import { getFromCookie } from '@/utils/general.utils'
 import {
     readInviteCode,
     readInviteIntent,
@@ -170,7 +170,6 @@ jest.mock('@/utils/general.utils', () => ({
     getValidRedirectUrl: (redirectUrl: string, fallbackRoute: string) =>
         jest.requireActual('@/utils/general.utils').getValidRedirectUrl(redirectUrl, fallbackRoute),
     saveToCookie: jest.fn(),
-    toInviteCode: jest.fn(),
 }))
 jest.mock('@/components/Setup/setup-entry', () => ({
     hasKnownDeviceCredentials: () => false,
@@ -227,7 +226,6 @@ beforeEach(() => {
     jest.mocked(readInviteType).mockReset()
     jest.mocked(stashInvite).mockReset()
     jest.mocked(stashAcquisitionInvite).mockReset()
-    jest.mocked(toInviteCode).mockReset()
     mockNoBackLock = null
     mockSignupCompleted = false
     mockSellScreensCountry = undefined
@@ -455,7 +453,6 @@ it('restores the signup context of the Android app browser handoff in a fresh br
     // The browser side: nothing stored, only the link.
     jest.mocked(readInviteCode).mockReturnValue('')
     mockGetPendingBadgeCampaigns.mockReturnValue([])
-    jest.mocked(toInviteCode).mockImplementation((code: string) => code)
     mockNative = false
     mockSearchParams = handoff.searchParams
 
@@ -464,7 +461,7 @@ it('restores the signup context of the Android app browser handoff in a fresh br
 
     expect(handoff.searchParams.get('redirect_uri')).toBe('/add-money')
     expect(handoff.searchParams.getAll('badge_campaign')).toEqual(['nita'])
-    expect(stashInvite).toHaveBeenCalledWith('alice', 'PAYMENT_LINK')
+    expect(stashInvite).toHaveBeenCalledWith('alice', 'PAYMENT_LINK', 'deep_link')
     expect(mockQueuePendingBadgeCampaigns).toHaveBeenCalledWith(['nita'])
     expect(mockResolve).toHaveBeenCalledWith(expect.objectContaining({ webSignupClosed: false }))
 })
@@ -475,7 +472,6 @@ it('keeps a passive inviter from the Android app browser handoff passive', async
     jest.mocked(stashInvite).mockImplementation(stash.stashInvite)
     jest.mocked(stashAcquisitionInvite).mockImplementation(stash.stashAcquisitionInvite)
     jest.mocked(readInviteIntent).mockImplementation(stash.readInviteIntent)
-    jest.mocked(toInviteCode).mockImplementation((code: string) => code)
     mockNative = false
     mockSearchParams = new URLSearchParams(`${KEEP_WEB_COOKIE}=${KEEP_WEB_TOKEN}&acq_invite=creator`)
 

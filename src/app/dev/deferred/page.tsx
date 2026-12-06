@@ -10,8 +10,8 @@ import { notFound } from 'next/navigation'
 import {
     applyDeferredPayload,
     buildDeferredPayload,
-    copyIOSHandoff,
-    iosHandoffString,
+    copyClipboardHandoff,
+    clipboardHandoffString,
     parseDeferredPayload,
     playStoreUrlWithReferrer,
     readInstallReferrer,
@@ -120,7 +120,7 @@ export default function DeferredLinkDevPage() {
                         <pre className="overflow-auto font-mono text-body-xs break-all whitespace-pre-wrap">
                             payload: {payload}
                             {'\n\n'}play url: {playStoreUrlWithReferrer(payload)}
-                            {'\n\n'}ios hand-off: {iosHandoffString(payload)}
+                            {'\n\n'}ios hand-off: {clipboardHandoffString(payload)}
                         </pre>
                     </Card>
                 )}
@@ -129,7 +129,7 @@ export default function DeferredLinkDevPage() {
                         variant="secondary"
                         icon="copy"
                         onClick={async () => {
-                            await copyIOSHandoff(payload)
+                            await copyClipboardHandoff(payload)
                             setCopied(true)
                         }}
                     >

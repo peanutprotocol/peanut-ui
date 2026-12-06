@@ -7,7 +7,7 @@
 // the stash and jsdom keeps cookies. Here only the network is mocked.
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { EInviteType } from '@/services/services.types'
-import { applyDeferredPayload, iosHandoffString, parseDeferredPayload } from '@/utils/deferred-link'
+import { applyDeferredPayload, clipboardHandoffString, parseDeferredPayload } from '@/utils/deferred-link'
 import {
     readInviteCode,
     readInviteIntent,
@@ -115,7 +115,7 @@ describe('invite attribution hand-off in an iOS WebView without cookies', () => 
     })
     it('a friend’s link restored after the App Store install reaches /invites/accept', async () => {
         // what the store bounce writes to the clipboard, read back on first launch
-        const payload = parseDeferredPayload(iosHandoffString('pnutdl=1&invite=Alice&dest=%2Fsetup'))
+        const payload = parseDeferredPayload(clipboardHandoffString('pnutdl=1&invite=Alice&dest=%2Fsetup'))
         expect(payload?.invite).toBe('Alice')
         applyDeferredPayload(payload!)
 

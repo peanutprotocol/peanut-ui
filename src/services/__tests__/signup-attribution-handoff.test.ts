@@ -6,7 +6,7 @@
 import { attachSignupAttribution } from '../signup-attribution'
 import {
     buildDeferredPayload,
-    iosHandoffString,
+    clipboardHandoffString,
     playStoreUrlWithReferrer,
     restoreDeferredContext,
 } from '@/utils/deferred-link'
@@ -86,7 +86,7 @@ function handoff(platform: 'ios' | 'android') {
     const payload = buildDeferredPayload('/home', undefined, platform)
     const raw =
         platform === 'ios'
-            ? iosHandoffString(payload)
+            ? clipboardHandoffString(payload)
             : new URL(playStoreUrlWithReferrer(payload)).searchParams.get('referrer')!
     enterNative(platform)
     mockGetReferrer.mockResolvedValue({ referrer: raw })

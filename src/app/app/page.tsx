@@ -17,7 +17,7 @@ import {
     applyDeferredPayload,
     buildDeferredPayload,
     MAX_PLAY_REFERRER_LENGTH,
-    copyIOSHandoff,
+    copyClipboardHandoff,
     parseDeferredPayload,
     playStoreUrlWithReferrer,
     trackDeferredHandoffCreated,
@@ -135,7 +135,7 @@ export default function SmartStoreRedirect() {
             countHandoff('android')
             return
         }
-        void copyIOSHandoff(handoff)
+        void copyClipboardHandoff(handoff)
             .then(() => countHandoff('ios'))
             .catch(() => {})
     }

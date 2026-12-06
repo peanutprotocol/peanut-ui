@@ -3,7 +3,7 @@
 import {
     applyDeferredPayload,
     buildDeferredPayload,
-    iosHandoffString,
+    clipboardHandoffString,
     parseDeferredPayload,
     parseReferrerCampaign,
     playStoreUrlWithReferrer,
@@ -24,6 +24,7 @@ import {
     bindInviteToUser,
     readInviteCode,
     readInviteIntent,
+    readInviteSource,
     readInviteUserId,
     stashAcquisitionInvite,
     stashInvite,
@@ -122,7 +123,7 @@ describe('compatibility with installed native decoders', () => {
     const storeHandoff = (payload: string, store: 'android' | 'ios') =>
         store === 'android'
             ? new URL(playStoreUrlWithReferrer(payload)).searchParams.get('referrer')!
-            : iosHandoffString(payload)
+            : clipboardHandoffString(payload)
     const compactToken = (first: Record<string, unknown>) =>
         btoa(
             JSON.stringify({
@@ -277,7 +278,7 @@ describe('buildDeferredPayload / parseDeferredPayload round-trip', () => {
         const handoff =
             store === 'android'
                 ? new URL(playStoreUrlWithReferrer(payload)).searchParams.get('referrer')!
-                : iosHandoffString(payload)
+                : clipboardHandoffString(payload)
         const parsed = parseDeferredPayload(handoff)!
         expect(parsed.attribution?.firstContentTouch).toEqual(web.firstContentTouch)
         expect(parsed.attribution?.journeyId).toBe(web.journeyId)
@@ -710,7 +711,7 @@ describe('buildDeferredPayload / parseDeferredPayload round-trip', () => {
     })
 
     it('parses the full iOS hand-off url form', () => {
-        const handoff = iosHandoffString('pnutdl=1&invite=test&lang=es-419&dest=%2Fhome')
+        const handoff = clipboardHandoffString('pnutdl=1&invite=test&lang=es-419&dest=%2Fhome')
         expect(handoff).toBe('https://peanut.me/?pnutdl=1&invite=test&lang=es-419&dest=%2Fhome')
         expect(parseDeferredPayload(handoff)).toEqual({ lang: 'es-419', invite: 'test', dest: '/home' })
     })
@@ -823,6 +824,30 @@ describe('applyDeferredPayload', () => {
         expect(preferencesSet).toHaveBeenCalledWith({ key: APP_LOCALE_KEY, value: 'en' })
     })
 
+    it('a store hand-off never replaces an inviter from a link the person opened in the app', () => {
+        stashInvite('dana', EInviteType.DIRECT, 'deep_link')
+        applyDeferredPayload({ invite: 'rita' }, 'install_referrer')
+        applyDeferredPayload({ invite: 'clara' }, 'clipboard')
+        expect(readInviteCode()).toBe('dana')
+        expect(readInviteSource()).toBe('deep_link')
+
+        // a newer link the person opened still wins
+        applyDeferredPayload({ invite: 'erin' })
+        expect(readInviteCode()).toBe('erin')
+        expect(readInviteSource()).toBe('deep_link')
+    })
+
+    it('a store hand-off replaces a stored inviter, and a malformed one keeps it', () => {
+        stashInvite('stella', EInviteType.PAYMENT_LINK)
+        applyDeferredPayload({ invite: 'alice@example.com' }, 'clipboard')
+        expect(readInviteCode()).toBe('stella')
+        expect(readInviteSource()).toBe('stored')
+
+        applyDeferredPayload({ invite: 'Rita' }, 'install_referrer')
+        expect(readInviteCode()).toBe('rita')
+        expect(readInviteSource()).toBe('install_referrer')
+    })
+
     it('returns null locale for unsupported languages and does not persist', () => {
         expect(applyDeferredPayload({ lang: 'fr' }).locale).toBeNull()
         expect(applyDeferredPayload({ lang: 'xx-yy' }).locale).toBeNull()
@@ -931,6 +956,64 @@ describe('restoreDeferredContext', () => {
 
         await expect(restoreDeferredContext()).resolves.toBeNull()
         expect(clipboardRead).not.toHaveBeenCalled()
+    })
+
+    it('android: falls back to the clipboard hand-off when the Play referrer carries none, then clears it', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=google-play&utm_medium=organic' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=test&dest=%2Fhome' })
+        clipboardWrite.mockResolvedValue(undefined)
+
+        await expect(restoreDeferredContext()).resolves.toEqual({ dest: '/home', locale: null })
+        expect(readInviteCode()).toBe('test')
+        expect(readInviteSource()).toBe('clipboard')
+        expect(clipboardWrite).toHaveBeenCalled()
+        expect(localStorage.getItem('deferredLinkConsumed')).toBe('1')
+        expect(posthogCapture).toHaveBeenCalledWith(
+            'deferred_link_restored',
+            expect.objectContaining({ channel: 'clipboard', outcome: 'restored', has_invite: true })
+        )
+    })
+
+    it('android: a marked Play referrer wins and the clipboard is never read', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'pnutdl=1&invite=rita' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=clara' })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('rita')
+        expect(readInviteSource()).toBe('install_referrer')
+        expect(mockClipboardHasStrings).not.toHaveBeenCalled()
+        expect(clipboardRead).not.toHaveBeenCalled()
+    })
+
+    it('android: a transient referrer failure reads no clipboard and keeps the one-shot', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(clipboardRead).not.toHaveBeenCalled()
+        expect(localStorage.getItem('deferredLinkConsumed')).toBeNull()
+    })
+
+    it('android: an organic install with no clipboard url is reported as the referrer it had', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=google-play&utm_medium=organic' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(false)
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(clipboardRead).not.toHaveBeenCalled()
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'referrer',
+            outcome: 'marker_missing',
+        })
     })
 
     it('restores from the iOS hand-off url and clears the clipboard after', async () => {
