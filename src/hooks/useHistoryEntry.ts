@@ -44,6 +44,7 @@ export function useHistoryEntry(
             if (!state.data) return false
             if (isSettling(state.data, Date.now())) return SETTLING_POLL_MS
             const paybackPending = state.data.extraData?.rewardsPaidBack?.state === 'PENDING'
+            // the count lives on the cached query, so settling reads and earlier visits spend it too; refetch on focus covers a later visit
             return paybackPending && state.dataUpdateCount < PAYBACK_POLL_LIMIT ? SETTLING_POLL_MS : false
         },
     })
