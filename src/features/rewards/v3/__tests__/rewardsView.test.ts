@@ -10,7 +10,10 @@ import {
     balanceExpiry,
     CIRCLE_CENTRE_ID,
     CIRCLE_DOTS_PER_FRIEND,
+    CIRCLE_MAX_FRIENDS,
+    CIRCLE_MAX_NODES,
     circleGraph,
+    circleHiddenFriends,
     friendFacts,
     friendRewardTotals,
     friendStatusKey,
@@ -336,7 +339,20 @@ describe('circleGraph', () => {
         const kept = new Set(graph.nodes.slice(0, 200).map((n) => n.id))
         for (const f of friends) expect(kept.has(f.id)).toBe(true)
         expect(graph.nodes.filter((n) => n.id.startsWith('inv-big:'))).toHaveLength(CIRCLE_DOTS_PER_FRIEND)
-        expect(graph.nodes).toHaveLength(1 + 31 + 10 + 30 * 6)
+        // 1 + 31 + 10 + 30 * 6 = 222 would pass the cut: the dot budget stops at 200
+        expect(graph.nodes).toHaveLength(CIRCLE_MAX_NODES)
+    })
+
+    it('with 200 or more friends draws the first 150 and stays inside the 200 nodes InvitesGraph keeps', () => {
+        const friends = Array.from({ length: 1_000 }, (_, i) => friend(`inv-${i}`, `f${i}`, 3))
+        const graph = circleGraph(friends)!
+        expect(graph.nodes.length).toBe(CIRCLE_MAX_NODES)
+        const ids = new Set(graph.nodes.map((n) => n.id))
+        expect(friends.filter((f) => ids.has(f.id))).toEqual(friends.slice(0, CIRCLE_MAX_FRIENDS))
+        // every edge joins two drawn nodes, so InvitesGraph's own cut drops nothing
+        expect(graph.edges.every((e) => ids.has(e.source) && ids.has(e.target))).toBe(true)
+        expect(circleHiddenFriends(friends)).toBe(850)
+        expect(circleHiddenFriends(friends.slice(0, 150))).toBe(0)
     })
 
     it('carries no names and no activity dates: names show only in the friend sheet', () => {

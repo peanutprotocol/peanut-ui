@@ -37,6 +37,7 @@ import { RewardsHowItWorksSheet } from './RewardsHowItWorksSheet'
 import {
     balanceExpiry,
     circleGraph,
+    circleHiddenFriends,
     friendRewardTotals,
     friendStatusKey,
     REWARDS_HISTORY_PREVIEW,
@@ -208,6 +209,11 @@ export function RewardsV3Screen() {
                                         }
                                     />
                                 </Card>
+                            )}
+                            {circleHiddenFriends(data.friends) > 0 && (
+                                <p className="text-body-s text-foreground-secondary" data-testid="rewards-circle-more">
+                                    {t('circleMore', { count: circleHiddenFriends(data.friends) })}
+                                </p>
                             )}
                             {data.friends.length > 0 && (
                                 <ListGroup data-testid="rewards-friends">

@@ -200,14 +200,22 @@ export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
 
 export const CIRCLE_CENTRE_ID = 'you'
 
-// InvitesGraph's minimal mode keeps only 200 nodes, by points, and circle nodes have none, so order decides:
-// every friend goes in before any dot, and each friend draws at most this many dots (prod has a friend with
-// over 1,000 invites). the friend sheet shows the exact count
+// the circle is a bounded preview: InvitesGraph's minimal mode keeps only 200 nodes (by points, and circle nodes
+// have none), and prod has users with over 1,000 friends and friends with over 1,000 invites. so it draws the
+// first CIRCLE_MAX_FRIENDS friends, then up to CIRCLE_DOTS_PER_FRIEND dots each while the node budget lasts. the
+// list under it holds every friend and the friend sheet every exact count
+export const CIRCLE_MAX_NODES = 200
+export const CIRCLE_MAX_FRIENDS = 150
 export const CIRCLE_DOTS_PER_FRIEND = 10
+
+/** friends the circle leaves out; the screen says they are in the list below */
+export const circleHiddenFriends = (friends: InvitedFriend[]): number =>
+    Math.max(0, friends.length - CIRCLE_MAX_FRIENDS)
 
 /**
  * "Your circle" (decisions.md, invite graph): the user at the centre, each friend, and one unnamed dot per person
- * that friend invited, up to CIRCLE_DOTS_PER_FRIEND. no status or spend marks yet: every node is the same. no names on the canvas, so every node has an empty username; the friend sheet names them.
+ * that friend invited, within the bounds above. no status or spend marks yet: every node is the same. no names
+ * on the canvas, so every node has an empty username; the friend sheet names them.
  * the api sends only a count for friends of friends, so their dots get ids from the friend's invite id
  */
 export function circleGraph(friends: InvitedFriend[]): GraphData | null {
@@ -222,12 +230,14 @@ export function circleGraph(friends: InvitedFriend[]): GraphData | null {
     })
     const nodes = [node(CIRCLE_CENTRE_ID)]
     const edges: GraphEdge[] = []
-    for (const friend of friends) {
+    const drawn = friends.slice(0, CIRCLE_MAX_FRIENDS)
+    for (const friend of drawn) {
         nodes.push(node(friend.id))
         edges.push(edge(CIRCLE_CENTRE_ID, friend.id))
     }
-    for (const friend of friends) {
-        for (let i = 0; i < Math.min(friend.invitedCount, CIRCLE_DOTS_PER_FRIEND); i++) {
+    for (const friend of drawn) {
+        const dots = Math.min(friend.invitedCount, CIRCLE_DOTS_PER_FRIEND, CIRCLE_MAX_NODES - nodes.length)
+        for (let i = 0; i < dots; i++) {
             nodes.push(node(`${friend.id}:${i}`))
             edges.push(edge(friend.id, `${friend.id}:${i}`))
         }

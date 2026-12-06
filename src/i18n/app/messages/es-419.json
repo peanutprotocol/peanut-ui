@@ -5683,7 +5683,8 @@
         },
         "circleTitle": "Círculo de amigos",
         "invitedLabel": "Invitó a",
-        "invitedPeople": "{count, plural, one {# persona} other {# personas}}"
+        "invitedPeople": "{count, plural, one {# persona} other {# personas}}",
+        "circleMore": "{count} más en la lista de abajo"
     },
     "verification": {
         "screen": {

@@ -8,6 +8,7 @@ import en from '@/i18n/app/messages/en.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
 import { renderWithIntl } from '@/test-utils/intl'
 import {
+    REWARDS_CIRCLE_CROWDED,
     REWARDS_EXAMPLE,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
@@ -293,6 +294,18 @@ describe('circle of friends', () => {
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(sheet).toHaveTextContent('sam')
         expect(sheet).toHaveTextContent('Invited2 people')
+    })
+
+    it('with 220 friends says 70 more are in the list below, and the list holds all 220', async () => {
+        renderRoute(REWARDS_CIRCLE_CROWDED)
+        expect(await screen.findByTestId('rewards-circle-more')).toHaveTextContent('70 more in the list below')
+        expect(within(screen.getByTestId('rewards-friends')).getAllByRole('button')).toHaveLength(220)
+    })
+
+    it('says nothing is left out while every friend fits', async () => {
+        renderRoute(REWARDS_EXAMPLE)
+        await screen.findByTestId('circle-graph')
+        expect(screen.queryByTestId('rewards-circle-more')).not.toBeInTheDocument()
     })
 
     it.each([

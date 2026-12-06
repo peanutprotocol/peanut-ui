@@ -44,6 +44,7 @@ import {
     REWARDS_FIRST_FRIEND_REWARD,
     REWARDS_ALL_STATES,
     REWARDS_CIRCLE_BUSY,
+    REWARDS_CIRCLE_CROWDED,
     REWARDS_CIRCLE_NO_INVITES,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
@@ -4243,6 +4244,12 @@ export const FIXTURES: Record<string, Fixture> = {
                 expectSelector: '[data-testid="rewards-friend-sheet"]',
             },
         ],
+    },
+    'rewards-v3-circle-crowded': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards, Your circle past its bound: 220 friends, the circle draws 150 and says 70 more are in the list below.',
+        responses: { 'GET /rewards': REWARDS_CIRCLE_CROWDED },
+        completeResponses: ['GET /rewards'],
     },
     'rewards-v3-load-failed': {
         route: '/rewards',

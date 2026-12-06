@@ -359,3 +359,14 @@ export const REWARDS_CIRCLE_BUSY: RewardsResponse = {
         { ...BEN_FRIEND, id: '00000000-0000-4000-8000-000000000206', handle: 'raj', earnedUsd: 0, invitedCount: 0 },
     ],
 }
+
+/** "Your circle" past its bound: 220 friends, so the circle draws 150 and says 70 more are in the list below */
+export const REWARDS_CIRCLE_CROWDED: RewardsResponse = {
+    ...REWARDS_SCREEN_DEFAULT,
+    friends: Array.from({ length: 220 }, (_, i) => ({
+        ...TOM_FRIEND,
+        id: `00000000-0000-4000-8000-${String(300 + i).padStart(12, '0')}`,
+        handle: `friend${i + 1}`,
+        invitedCount: i % 4,
+    })),
+}
