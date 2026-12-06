@@ -1046,7 +1046,7 @@ describe('the pay route before a new Pix payment', () => {
         const view = renderFlow({ qrCode: PIX_PAYLOAD, timestamp: 'unknown', qrType: 'PIX' })
         await waitForLockedForm()
         await waitForWarmup()
-        let payment!: Promise<void>
+        let payment!: Promise<unknown>
         await act(async () => {
             payment = surface!.payQR()
         })
@@ -1178,7 +1178,7 @@ describe('a lock above the balance', () => {
                     rejectRouting = reject
                 })
         )
-        let payment!: Promise<void>
+        let payment!: Promise<unknown>
         await act(async () => {
             payment = surface!.payQR()
         })

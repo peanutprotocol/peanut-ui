@@ -1002,7 +1002,7 @@ export function useQrPayFlowController(
         onBack()
     }, [cancelQuoteRecovery, onBack])
 
-    const handleMantecaPayment = useCallback(async () => {
+    const handleMantecaPayment = useCallback(async (): Promise<typeof ASKS_REPEAT | void> => {
         // Pay again on "Pay this merchant again?" confirms this one tap only.
         const repeatConfirmed = repeatConfirmedRef.current
         repeatConfirmedRef.current = false
@@ -1493,7 +1493,7 @@ export function useQrPayFlowController(
     // a re-quote is awaited inside the attempt, so the latch also covers it
     const payInFlightRef = useRef(false)
     const { pay: payThroughPixRoutes } = pixPayment
-    const payQR = useCallback(async () => {
+    const payQR = useCallback(async (): Promise<typeof ASKS_REPEAT | void> => {
         if (!paymentProcessor || payInFlightRef.current || isPriceRechecking) return
         payInFlightRef.current = true
         try {
