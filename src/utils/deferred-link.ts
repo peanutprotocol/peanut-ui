@@ -59,6 +59,8 @@ const WEB_ANALYTICS_ID_PARAM = 'wid'
 const ANALYTICS_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const MAX_PLAY_REFERRER_LENGTH = 512
 export const CONSUMED_KEY = 'deferredLinkConsumed'
+// android only: the referrer read may stay open for later launches, the clipboard read never does
+export const CLIPBOARD_READ_KEY = 'deferredClipboardRead'
 
 // the key the in-app i18n reads (src/i18n/app/locale-store.ts — Preferences
 // on native, cookie/localStorage on web); the restored preference is persisted
@@ -631,8 +633,10 @@ export function trackDeferredHandoffCreated(store: 'ios' | 'android'): void {
  * one-shot first-launch restore. reads the platform hand-off (android install
  * referrer, then the clipboard when the referrer has none / iOS clipboard),
  * applies invite + campaign cookies, persists the locale preference, and
- * returns the destination for the caller to navigate to. the consumed flag is
- * set even when nothing is found, so a clipboard read can never run twice.
+ * returns the destination for the caller to navigate to. the clipboard is
+ * read at most once per install: iOS consumes the one-shot before the read,
+ * android sets its own clipboard flag, because a null referrer keeps the
+ * one-shot open for a later retry.
  */
 export function restoreDeferredContext(): Promise<RestoredContext | null> {
     // in-flight guard: overlapping calls (react strict-mode double-effect,
@@ -683,7 +687,7 @@ async function doRestore(): Promise<RestoredContext | null> {
         // play drops the referrer when the store was reached another way (a
         // search, an in-app browser), and a timed-out read may only resolve
         // after this launch's sign-up; the web store tap also wrote the clipboard
-        if (!(raw && parseDeferredPayload(raw))) {
+        if (!(raw && parseDeferredPayload(raw)) && claimAndroidClipboardRead()) {
             const clipboard = await readClipboardHandoff()
             if (clipboard.raw && parseDeferredPayload(clipboard.raw)) {
                 // the clipboard names the inviter; a Play ad referrer keeps its campaign
@@ -779,6 +783,20 @@ async function doRestore(): Promise<RestoredContext | null> {
     }
 
     return restored
+}
+
+/**
+ * Set before the read, like the iOS one-shot: a later launch must not show the paste notice again or credit an
+ * account that finished sign-up long ago. False when storage fails, so a broken flag never reads twice.
+ */
+function claimAndroidClipboardRead(): boolean {
+    try {
+        if (localStorage.getItem(CLIPBOARD_READ_KEY)) return false
+        localStorage.setItem(CLIPBOARD_READ_KEY, '1')
+        return true
+    } catch {
+        return false
+    }
 }
 
 /**

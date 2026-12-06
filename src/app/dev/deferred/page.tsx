@@ -16,6 +16,7 @@ import {
     playStoreUrlWithReferrer,
     readInstallReferrer,
     APP_LOCALE_KEY,
+    CLIPBOARD_READ_KEY,
     CONSUMED_KEY,
 } from '@/utils/deferred-link'
 import { getFromCookie } from '@/utils/general.utils'
@@ -97,6 +98,7 @@ export default function DeferredLinkDevPage() {
                         size="small"
                         onClick={() => {
                             localStorage.removeItem(CONSUMED_KEY)
+                            localStorage.removeItem(CLIPBOARD_READ_KEY)
                             refresh()
                         }}
                     >
