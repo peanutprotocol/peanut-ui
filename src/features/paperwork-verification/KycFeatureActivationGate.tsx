@@ -51,22 +51,20 @@ export function KycFeatureActivationGate({
     if (feature === 'bank' && !activation.result && !activation.selectedStatus && !activation.reverification) {
         // terms owed: the drawer over the page; a dismiss goes back, or Home with no history (useSafeBack)
         if (activation.bridgeTerms)
+            // nothing loads behind it: the page waits for the acceptance; a failed set-up then shows the page's own failure
             return (
-                <>
-                    {/* nothing loads behind it: the page itself waits for the acceptance */}
-                    <BankSetupDrawer
-                        open
-                        onOpenChange={(open) => !open && onBack()}
-                        documents={activation.bridgeTerms}
-                        accepting={terms.accepting || activation.isLoading}
-                        failed={terms.failed}
-                        onAccept={() =>
-                            void terms.accept().then((accepted) => {
-                                if (accepted) void activation.activate()
-                            })
-                        }
-                    />
-                </>
+                <BankSetupDrawer
+                    open
+                    onOpenChange={(open) => !open && onBack()}
+                    documents={activation.bridgeTerms}
+                    busy={terms.accepting || activation.isLoading}
+                    failed={terms.failed}
+                    onAccept={() =>
+                        void terms.accept().then((accepted) => {
+                            if (accepted) void activation.activate()
+                        })
+                    }
+                />
             )
         // no terms owed: the activation started on arrival; its answer replaces this
         return <Loading variant="mascot" />

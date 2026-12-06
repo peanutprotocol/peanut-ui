@@ -107,7 +107,7 @@ function VerificationDrawers() {
     // The SDK opens here, after the drawers close: a modal under an open drawer can be neither seen nor tapped.
     const capNudge = useCapNudge()
     // "Set up" on a bank account before bank is set up: here, or Bridge's terms first (Aleks, 2026-12-04)
-    const [bankSetupTap, setBankSetupTap] = useState(0)
+    const [bankSetup, setBankSetup] = useState<{ tap: number; corridor: string } | null>(null)
 
     const report = capabilities.features ?? UNKNOWN_REPORT
     const residenceIso2 = residenceIso2s[0]
@@ -336,7 +336,7 @@ function VerificationDrawers() {
                         }}
                         onLink={(link, row) => {
                             if (link === 'set-up' && row.word === 'not_set_up' && !isTransfer(row.currency))
-                                setBankSetupTap((count) => count + 1)
+                                setBankSetup((last) => ({ tap: (last?.tap ?? 0) + 1, corridor: row.corridor }))
                             else if (link === 'set-up') go(CLAIM_HREF(row.corridor))
                             else if (link === 'details') go(DETAILS_HREF(row.corridor))
                             else if (link === 'hub') go(BANK_HUB_PATH)
@@ -351,7 +351,15 @@ function VerificationDrawers() {
                             } else
                                 support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}
-                        nestedDrawer={bankSetupTap > 0 && <BankSetupLauncher key={bankSetupTap} nested />}
+                        nestedDrawer={
+                            bankSetup && (
+                                <BankSetupLauncher
+                                    key={bankSetup.tap}
+                                    nested
+                                    openPage={() => go(CLAIM_HREF(bankSetup.corridor))}
+                                />
+                            )
+                        }
                         workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}

@@ -9,8 +9,15 @@ import { BankSetupDrawer } from './BankSetupDrawer'
  * drawer while they are owed. Mounting it only on a tap keeps the rows' screens free of the activation's
  * reads until someone asks.
  */
-export function BankSetupLauncher({ nested = false }: { nested?: boolean }) {
-    const bankSetup = useBankSetup()
+export function BankSetupLauncher({
+    nested = false,
+    openPage,
+}: {
+    nested?: boolean
+    /** the page the row opened before (TASK-25694): for an identity of the older flow, which sets nothing up here */
+    openPage: () => void
+}) {
+    const bankSetup = useBankSetup(openPage)
     const started = useRef(false)
     const { start } = bankSetup
     useEffect(() => {

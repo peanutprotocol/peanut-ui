@@ -39,8 +39,8 @@ type RowTap =
     | { drawer: VerificationDrawer; subject?: DrawerSubject }
     | { step: StepSubject }
     | { acceptTerms: { currency?: string; actionKey?: string } }
-    /** bank not set up: set it up here, or open Bridge's terms first (`useBankSetup`) */
-    | { setUpBank: true }
+    /** bank not set up: set it up here, or open Bridge's terms first (`useBankSetup`); `href` for an older identity */
+    | { setUpBank: { href: string } }
 
 /** A row's state: its pill and its tap. */
 interface Row {
@@ -106,7 +106,7 @@ export function AddMoneyMethodList({
     const router = useRouter()
     const verificationDrawer = useVerificationDrawer()
     // a new launcher per tap: it sets bank up, or opens Bridge's terms (BankSetupLauncher)
-    const [bankSetupTap, setBankSetupTap] = useState(0)
+    const [bankSetup, setBankSetup] = useState<{ tap: number; href: string } | null>(null)
     const { pickerMethods, pixPaused, isLoading, residenceIso2s, rows } = useAddMoneyReadiness(
         false,
         true,
@@ -160,7 +160,7 @@ export function AddMoneyMethodList({
                 return { tap: { drawer: 'after-id-check', subject: 'bank' } }
             // Set up here: the row then reads "Getting ready", or Bridge's terms open first (Aleks, 2026-12-04)
             case 'not-asked':
-                return { tap: { setUpBank: true } }
+                return { tap: { setUpBank: { href: hub } } }
             // The hub, never one claim screen: a claim opened from outside has no list behind it, so Back left
             // Add money and no other currency was reachable, and a residence whose account is paused (COP) landed
             // on the pause (Release 171 review round 2). The hub leads with the residence's own account.
@@ -199,7 +199,7 @@ export function AddMoneyMethodList({
     const open = (key: AddMoneyPickerMethod, tap: RowTap) => {
         onSelect?.(key)
         if ('step' in tap) onStep?.(tap.step)
-        else if ('setUpBank' in tap) setBankSetupTap((count) => count + 1)
+        else if ('setUpBank' in tap) setBankSetup((last) => ({ tap: (last?.tap ?? 0) + 1, href: tap.setUpBank.href }))
         else if ('acceptTerms' in tap) {
             if (onLeave) void onLeave().then(() => onAcceptTerms?.(tap.acceptTerms))
             else onAcceptTerms?.(tap.acceptTerms)
@@ -207,11 +207,12 @@ export function AddMoneyMethodList({
             // one URL holds both: the verification drawer opens while the caller closes its own
             void verificationDrawer.open(tap.drawer, tap.subject)
             void onLeave?.()
-        } else {
-            const beforePush = onNavigate ?? onLeave
-            if (beforePush) void beforePush().then(() => router.push(tap.href))
-            else router.push(tap.href)
-        }
+        } else go(tap.href)
+    }
+    const go = (href: string) => {
+        const beforePush = onNavigate ?? onLeave
+        if (beforePush) void beforePush().then(() => router.push(href))
+        else router.push(href)
     }
 
     // a paused Pix sits where an open one would for its user: after the bank row
@@ -251,7 +252,9 @@ export function AddMoneyMethodList({
                     )
                 })}
             </ListGroup>
-            {bankSetupTap > 0 && <BankSetupLauncher key={bankSetupTap} nested={inDrawer} />}
+            {bankSetup && (
+                <BankSetupLauncher key={bankSetup.tap} nested={inDrawer} openPage={() => go(bankSetup.href)} />
+            )}
         </>
     )
 }

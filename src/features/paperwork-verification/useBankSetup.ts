@@ -1,42 +1,62 @@
 'use client'
 
 import { useCallback, useState } from 'react'
+import type { KycFeatureActivationResult } from '@/app/actions/kyc-feature-activation'
 import { useBridgeTermsAcceptance } from './useBridgeTermsAcceptance'
 import { useKycFeatureActivation } from './useKycFeatureActivation'
 
 /**
+ * What a set-up answer the row cannot show needs from the drawer: a failed call offers Try again, a
+ * feature the API does not open says so. Every other answer shows on the row (its new pill) or opens
+ * the step it names (questions, an ID check, a re-verification).
+ */
+function setupOutcome(result: KycFeatureActivationResult | null): 'failed' | 'unavailable' | null {
+    if (result?.kind === 'failed') return 'failed'
+    if (result?.kind === 'conflict' && result.code === 'feature_not_open') return 'unavailable'
+    return null
+}
+
+/**
  * The "Set up" tap of a bank row that is not set up (TASK-25694, Aleks 2026-12-04). With no Bridge terms
  * owed it sets the bank accounts up at once, and the row then reads "Getting ready". With terms owed it
- * opens `BankSetupDrawer`, whose Accept records them and then sets the accounts up. A step the activation
- * names (questions, an ID check, a re-verification) opens as from any other tap.
+ * opens `BankSetupDrawer`, whose Accept records them and then sets the accounts up; the drawer stays up
+ * until the set-up answers. A set-up that did not start opens the drawer with the failure. An identity of
+ * the older flow has nothing to set up here (the activation allows it at once): the tap opens `openPage`.
  */
-export function useBankSetup() {
+export function useBankSetup(openPage: () => void) {
     const activation = useKycFeatureActivation('bank')
     const terms = useBridgeTermsAcceptance()
-    const [open, setOpen] = useState(false)
-    const { activate, bridgeTerms } = activation
+    // 'terms' while Bridge's terms are up, 'started' once the set-up was asked for
+    const [phase, setPhase] = useState<'closed' | 'terms' | 'started'>('closed')
+    const { activate, allowed, bridgeTerms, result, isLoading } = activation
+    const outcome = setupOutcome(result)
     const start = useCallback(() => {
-        if (bridgeTerms) setOpen(true)
-        else void activate()
-    }, [activate, bridgeTerms])
+        if (allowed) return openPage()
+        if (bridgeTerms) return setPhase('terms')
+        setPhase('started')
+        void activate()
+    }, [activate, allowed, bridgeTerms, openPage])
     const acceptTerms = terms.accept
     const accept = useCallback(async () => {
         if (!(await acceptTerms())) return
-        setOpen(false)
         await activate()
+        setPhase('started')
     }, [acceptTerms, activate])
     return {
         start,
-        /** props for `BankSetupDrawer`; null while no terms are owed */
-        drawer: bridgeTerms
-            ? {
-                  open,
-                  onOpenChange: setOpen,
-                  documents: bridgeTerms,
-                  accepting: terms.accepting || activation.isLoading,
-                  failed: terms.failed,
-                  onAccept: () => void accept(),
-              }
-            : null,
+        /** props for `BankSetupDrawer`; null while it has nothing to show */
+        drawer:
+            outcome || bridgeTerms
+                ? {
+                      open: phase === 'terms' || (phase === 'started' && !!outcome),
+                      onOpenChange: (open: boolean) => setPhase(open ? phase : 'closed'),
+                      documents: bridgeTerms,
+                      outcome,
+                      busy: terms.accepting || isLoading,
+                      failed: terms.failed,
+                      onAccept: () => void accept(),
+                      onRetry: () => void activate(),
+                  }
+                : null,
     }
 }

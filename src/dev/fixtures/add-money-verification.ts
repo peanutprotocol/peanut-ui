@@ -131,6 +131,26 @@ function afterIdCheck(name: string, about: string, state: State): Fixture {
     }
 }
 
+/** A one-shot identity, approved, nothing set up; `country` replaces the verified residence (one with no Bridge terms). */
+function bankSetup(route: string, about: string, residence: 'AR' | 'DE', country?: string): Fixture {
+    const all = responses({ residence })
+    const me = all['GET /users/me'] as { residence: object; identityVerification: object }
+    return {
+        route,
+        about: `Bank set-up (TASK-25694): ${about}`,
+        responses: {
+            ...all,
+            'GET /users/me': {
+                ...me,
+                identityVerification: { ...me.identityVerification, oneShot: true },
+                ...(country && {
+                    residence: { ...me.residence, verified: { country, status: 'VERIFIED', updatedAt: null } },
+                }),
+            },
+        },
+    }
+}
+
 export const ADD_MONEY_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     ...Object.fromEntries(
         Object.entries(VERIFIED_CASES).flatMap(([name, { about, state }]) => [
@@ -151,6 +171,23 @@ export const ADD_MONEY_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         'getting-ready',
         'bank set up from its row: the bank row reads Getting ready.',
         { residence: 'DE', bank: { USD: SETTING_UP, EUR: SETTING_UP } }
+    ),
+    // TASK-25694: a one-shot identity's bank row sets bank up in place, or opens Bridge's terms drawer first
+    'add-money-bank-setup': bankSetup(
+        '/add-money',
+        "Bridge's terms owed (Germany): the bank row's tap opens them in a drawer.",
+        'DE'
+    ),
+    'add-money-bank-setup-failed': bankSetup(
+        '/add-money',
+        'no Bridge terms owed (Monaco), and the set-up call fails: the drawer says so and offers Try again.',
+        'DE',
+        'MC'
+    ),
+    'verification-accounts-bank-setup': bankSetup(
+        '/home?verification=accounts',
+        "Bridge's terms owed (Argentina): a bank account's Set up opens them nested in the Accounts drawer.",
+        'AR'
     ),
     'after-id-check-getting-ready': afterIdCheck(
         'new-user',

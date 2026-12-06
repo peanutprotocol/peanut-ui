@@ -11,13 +11,15 @@ jest.mock('../components/BankSetupDrawer', () => ({
 }))
 
 const start = jest.fn()
+const openPage = jest.fn()
 beforeEach(() => jest.clearAllMocks())
 
 it('starts the set-up once on mount, and shows nothing while no terms are owed', () => {
     jest.mocked(useBankSetup).mockReturnValue({ start, drawer: null })
-    const { rerender } = render(<BankSetupLauncher />)
-    rerender(<BankSetupLauncher />)
+    const { rerender } = render(<BankSetupLauncher openPage={openPage} />)
+    rerender(<BankSetupLauncher openPage={openPage} />)
     expect(start).toHaveBeenCalledTimes(1)
+    expect(useBankSetup).toHaveBeenCalledWith(openPage)
     expect(screen.queryByTestId('bank-setup-drawer')).toBeNull()
 })
 
@@ -28,11 +30,13 @@ it("renders Bridge's terms drawer nested in the drawer it was opened from", () =
             open: true,
             onOpenChange: jest.fn(),
             documents: { terms: 't', privacy: 'p' },
-            accepting: false,
+            outcome: null,
+            busy: false,
             failed: false,
             onAccept: jest.fn(),
+            onRetry: jest.fn(),
         },
     })
-    render(<BankSetupLauncher nested />)
+    render(<BankSetupLauncher nested openPage={openPage} />)
     expect(screen.getByTestId('bank-setup-drawer')).toHaveAttribute('data-nested', 'true')
 })

@@ -31,8 +31,8 @@ jest.mock('../useAddMoneyReadiness', () => ({
 
 // TASK-25694: a bank row not set up mounts the launcher, which sets bank up or opens Bridge's terms
 jest.mock('@/features/paperwork-verification/components/BankSetupLauncher', () => ({
-    BankSetupLauncher: ({ nested }: { nested?: boolean }) => (
-        <div data-testid="bank-setup-launcher" data-nested={String(!!nested)} />
+    BankSetupLauncher: ({ nested, openPage }: { nested?: boolean; openPage: () => void }) => (
+        <button data-testid="bank-setup-launcher" data-nested={String(!!nested)} onClick={openPage} />
     ),
 }))
 
@@ -84,6 +84,10 @@ describe('the bank row', () => {
         // no page: the row reads "Getting ready" next, or Bridge's terms open first (Aleks, 2026-12-04)
         expect(screen.getByTestId('bank-setup-launcher')).toHaveAttribute('data-nested', 'false')
         expect(mockPush).not.toHaveBeenCalled()
+        // an identity of the older flow sets nothing up here: the launcher opens the hub, as the row did before
+        fireEvent.click(screen.getByTestId('bank-setup-launcher'))
+        expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&returnTo=%2Fadd-money')
+        expect(mockPush).not.toHaveBeenCalledWith(expect.stringContaining('step=claim'))
     })
 
     it("opens Bridge's terms as a nested drawer from inside a drawer", () => {
