@@ -106,8 +106,24 @@ beforeEach(() => {
     jest.mocked(activateKycFeature).mockResolvedValue({ kind: 'report', report: { state: 'on' } })
 })
 
+// A bank entry starts the activation on arrival: no set-up page while no Bridge terms are owed (Aleks,
+// 2026-12-04; terms owed: KycFeatureActivationGate.bridgeTerms.test.tsx). A local entry waits for its tap.
+// On arrival a step to take is not redirected to: the set-up button stays, and its tap opens the step.
+const setUpButton = (feature: string) => screen.getByRole('button', { name: `activation.cta.${feature}` })
+const start = (feature: string) => {
+    if (feature === 'bank') return
+    expect(activateKycFeature).not.toHaveBeenCalled()
+    fireEvent.click(setUpButton(feature))
+}
+const openStep = async (feature: string) => {
+    if (feature === 'bank') {
+        await waitFor(() => expect(activateKycFeature).toHaveBeenCalledTimes(1))
+        fireEvent.click(await screen.findByRole('button', { name: `activation.cta.${feature}` }))
+    } else start(feature)
+}
+
 describe.each(entries)('%s activation entry', (_name, feature, Entry) => {
-    it('waits for a tap, then activates before mounting any provider flow', async () => {
+    it('activates (bank on arrival, local on its tap) before mounting any provider flow', async () => {
         let resolve!: (reply: Awaited<ReturnType<typeof activateKycFeature>>) => void
         jest.mocked(activateKycFeature).mockReturnValue(
             new Promise((done) => {
@@ -115,9 +131,8 @@ describe.each(entries)('%s activation entry', (_name, feature, Entry) => {
             })
         )
         render(<Entry />, { wrapper: NuqsTestingAdapter })
-        expect(activateKycFeature).not.toHaveBeenCalled()
-        fireEvent.click(screen.getByRole('button', { name: `activation.cta.${feature}` }))
-        expect(activateKycFeature).toHaveBeenCalledWith(feature)
+        start(feature)
+        await waitFor(() => expect(activateKycFeature).toHaveBeenCalledWith(feature))
         expect(mockProvider).not.toHaveBeenCalled()
         await act(async () => {
             resolve({ kind: 'report', report: { state: 'on' } })
@@ -136,8 +151,7 @@ describe.each(entries)('%s activation entry', (_name, feature, Entry) => {
         async (state) => {
             jest.mocked(activateKycFeature).mockResolvedValue({ kind: 'report', report: { state } })
             render(<Entry />, { wrapper: NuqsTestingAdapter })
-            expect(activateKycFeature).not.toHaveBeenCalled()
-            fireEvent.click(screen.getByRole('button', { name: `activation.cta.${feature}` }))
+            start(feature)
             expect(await screen.findByText('existing setting up screen')).toBeInTheDocument()
             expect(activateKycFeature).toHaveBeenCalledTimes(1)
             expect(mockProvider).not.toHaveBeenCalled()
@@ -146,8 +160,7 @@ describe.each(entries)('%s activation entry', (_name, feature, Entry) => {
     it('routes missing questions to its feature verification path', async () => {
         jest.mocked(activateKycFeature).mockResolvedValue({ kind: 'conflict', code: 'questions_missing', step: 'tax' })
         render(<Entry />, { wrapper: NuqsTestingAdapter })
-        expect(activateKycFeature).not.toHaveBeenCalled()
-        fireEvent.click(screen.getByRole('button', { name: `activation.cta.${feature}` }))
+        await openStep(feature)
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`/verify?feature=${feature}`))
         expect(mockProvider).not.toHaveBeenCalled()
     })
@@ -158,16 +171,14 @@ describe.each(entries)('%s activation entry', (_name, feature, Entry) => {
             report: { state: 'action_required', action },
         })
         render(<Entry />, { wrapper: NuqsTestingAdapter })
-        expect(activateKycFeature).not.toHaveBeenCalled()
-        fireEvent.click(screen.getByRole('button', { name: `activation.cta.${feature}` }))
+        start(feature)
         expect(await screen.findByText(action)).toBeInTheDocument()
         expect(mockProvider).not.toHaveBeenCalled()
     })
     it('routes unfinished identity to verification without a feature refusal', async () => {
         jest.mocked(activateKycFeature).mockResolvedValue({ kind: 'conflict', code: 'identity_not_approved' })
         render(<Entry />, { wrapper: NuqsTestingAdapter })
-        expect(activateKycFeature).not.toHaveBeenCalled()
-        fireEvent.click(screen.getByRole('button', { name: `activation.cta.${feature}` }))
+        await openStep(feature)
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify'))
         expect(screen.queryByText(/supplement.unavailable/)).not.toBeInTheDocument()
         expect(mockProvider).not.toHaveBeenCalled()
@@ -178,8 +189,7 @@ describe.each(entries)('%s activation entry', (_name, feature, Entry) => {
             report: { state: 'refused', reason: 'identity_document_insufficient' },
         })
         render(<Entry />, { wrapper: NuqsTestingAdapter })
-        expect(activateKycFeature).not.toHaveBeenCalled()
-        fireEvent.click(screen.getByRole('button', { name: `activation.cta.${feature}` }))
+        start(feature)
         expect(await screen.findByText(/supplement.identityDocumentInsufficient/)).toBeInTheDocument()
         expect(mockProvider).not.toHaveBeenCalled()
     })

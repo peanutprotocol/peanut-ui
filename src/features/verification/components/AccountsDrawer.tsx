@@ -37,6 +37,7 @@ export function AccountsDrawer({
     onContactSupport,
     mantecaHelp,
     onLateWait,
+    nestedDrawer,
 }: {
     open: boolean
     onClose: () => void
@@ -52,6 +53,8 @@ export function AccountsDrawer({
     mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean; onSheetChange?: () => void }
     /** a wait of over a week: support chases it */
     onLateWait: () => void
+    /** a drawer the host opens over this one, nested in it (Bridge's terms, `BankSetupDrawer`) */
+    nestedDrawer?: ReactNode
 }) {
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
@@ -229,6 +232,7 @@ export function AccountsDrawer({
                     transferProviders={providers.transfers}
                     mantecaHelp={mantecaHelp}
                 />
+                {nestedDrawer}
             </DrawerContent>
         </Drawer>
     )

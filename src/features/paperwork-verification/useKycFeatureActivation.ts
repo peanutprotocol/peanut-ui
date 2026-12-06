@@ -15,7 +15,6 @@ import type { FeatureReportEntry } from '@/types/capabilities'
 import { paperworkVerificationFeaturePath } from './paperworkVerificationEntry'
 import { markVerifySource } from './verifySource'
 import { findKycDocumentPlan } from '@/app/actions/kyc-workflow'
-import { acceptBridgeTerms } from '@/app/actions/users'
 import { bankTermsToAccept } from '@/utils/bridge-terms.utils'
 import type { FeatureReverificationEntry } from '@/app/actions/types/kyc-reverification.types'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
@@ -159,11 +158,13 @@ export function useKycFeatureActivation(
     currentScope.current = scope
     const mounted = useRef(true)
     const inFlight = useRef<{ scope: string; token: object; promise: Promise<boolean> } | null>(null)
+    const reportedState = useRef<string | null>(null)
     const [saved, setSaved] = useState<{ scope: string; result: KycFeatureActivationResult } | null>(null)
     const [planEntry, setPlanEntry] = useState<{ scope: string; entry: FeatureReverificationEntry } | null>(null)
     const [loadingScope, setLoadingScope] = useState<string | null>(null)
     // only where the caller knows the account opens in seconds; the wait reads the user, so it needs the currency
-    const settles = startsOnArrival && !!selectedCurrency
+    // Bridge does not open an account in seconds: a bank start on arrival has no progress wait
+    const settles = startsOnArrival && !!selectedCurrency && feature !== 'bank'
     const [settleSpent, setSettleSpent] = useState(false)
     const result: KycFeatureActivationResult | null = arsProvisioning
         ? { kind: 'report', report: { state: ars.state } }
@@ -231,15 +232,7 @@ export function useKycFeatureActivation(
     // A start on arrival never redirects: Back from the page it would open lands on this screen, which
     // would start and redirect again. Its answer stays in `result`, and the screen asks for the tap.
     const activate = useCallback(
-        (options?: {
-            beforeRedirect?: () => Promise<void>
-            onArrival?: boolean
-            /**
-             * The tap was "Accept" under Bridge's terms (TASK-25694): record the acceptance first, so the
-             * API sends it when this activation creates the Bridge customer. A failed record stops here.
-             */
-            acceptBridgeTerms?: boolean
-        }): Promise<boolean> => {
+        (options?: { beforeRedirect?: () => Promise<void>; onArrival?: boolean }): Promise<boolean> => {
             const redirects = !automatic && !options?.onArrival
             if (!mounted.current || currentScope.current !== scope || !userId || !enabled) return Promise.resolve(false)
             if (arsProvisioning || hasSelectedStatus) return Promise.resolve(false)
@@ -260,11 +253,7 @@ export function useKycFeatureActivation(
             const promise = (async () => {
                 let next: KycFeatureActivationResult
                 try {
-                    const terms = options?.acceptBridgeTerms ? await acceptBridgeTerms() : null
-                    next =
-                        terms && !terms.accepted && !terms.nothingToAccept
-                            ? { kind: 'failed' }
-                            : await activateKycFeature(feature)
+                    next = await activateKycFeature(feature)
                 } catch (error) {
                     Sentry.captureException(error, {
                         tags: { ...criticalFlowTags('kyc'), kyc_step: 'feature_activation' },
@@ -284,7 +273,15 @@ export function useKycFeatureActivation(
                     }
                     if (!mounted.current || currentScope.current !== scope || inFlight.current?.token !== token)
                         return false
+                } else if (
+                    next.kind === 'report' &&
+                    !options?.onArrival &&
+                    next.report.state !== reportedState.current
+                ) {
+                    // a tap from a row: the row reads its new state ("Getting ready") from the user, once per change
+                    void Promise.resolve(fetchUserRef.current?.()).catch(() => {})
                 }
+                if (next.kind === 'report') reportedState.current = next.report.state
                 setSaved({ scope, result: next })
                 if (next.kind === 'conflict' && next.code === 'feature_reverification_required') {
                     recovery.current.waiting = false
@@ -414,7 +411,7 @@ export function useKycFeatureActivation(
         // startsNow covers the first frame, before the start's effect has set isLoading
         settling: settleWindow || (settles && (startsNow || (isLoading && !result))),
         activate,
-        /** Bridge's documents when the set-up tap accepts them; pass `acceptBridgeTerms` to `activate` then. */
+        /** Bridge's documents while the bank set-up owes their acceptance (`BankSetupDrawer`). */
         bridgeTerms,
     }
 }

@@ -25,7 +25,8 @@ import {
 } from '@/features/verification/verificationDrawerParams'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { BankSetupLauncher } from '@/features/paperwork-verification/components/BankSetupLauncher'
 
 const ARS_RAIL = DEPOSIT_RAILS.BANK_TRANSFER_AR
 
@@ -38,6 +39,8 @@ type RowTap =
     | { drawer: VerificationDrawer; subject?: DrawerSubject }
     | { step: StepSubject }
     | { acceptTerms: { currency?: string; actionKey?: string } }
+    /** bank not set up: set it up here, or open Bridge's terms first (`useBankSetup`) */
+    | { setUpBank: true }
 
 /** A row's state: its pill and its tap. */
 interface Row {
@@ -62,6 +65,7 @@ export function AddMoneyMethodList({
     onNavigate,
     onStep,
     onAcceptTerms,
+    inDrawer = false,
 }: {
     /** where the deposit a row opens goes back to */
     returnTo: string
@@ -81,6 +85,8 @@ export function AddMoneyMethodList({
     onStep?: (subject: StepSubject) => void
     /** one-tap Bridge terms flow when the bank row only needs terms acceptance */
     onAcceptTerms?: (target: { currency?: string; actionKey?: string }) => void
+    /** the list sits inside a drawer (Home's Add drawer): Bridge's terms open as a nested drawer */
+    inDrawer?: boolean
 }) {
     const t = useTranslations('addMoney.methods')
     const methodRows: Record<AddMoneyPickerMethod, { title: string; body: string; icon: ReactNode }> = {
@@ -99,6 +105,8 @@ export function AddMoneyMethodList({
     }
     const router = useRouter()
     const verificationDrawer = useVerificationDrawer()
+    // a new launcher per tap: it sets bank up, or opens Bridge's terms (BankSetupLauncher)
+    const [bankSetupTap, setBankSetupTap] = useState(0)
     const { pickerMethods, pixPaused, isLoading, residenceIso2s, rows } = useAddMoneyReadiness(
         false,
         true,
@@ -150,10 +158,12 @@ export function AddMoneyMethodList({
         switch (state.kind) {
             case 'before-id-check':
                 return { tap: { drawer: 'after-id-check', subject: 'bank' } }
+            // Set up here: the row then reads "Getting ready", or Bridge's terms open first (Aleks, 2026-12-04)
+            case 'not-asked':
+                return { tap: { setUpBank: true } }
             // The hub, never one claim screen: a claim opened from outside has no list behind it, so Back left
             // Add money and no other currency was reachable, and a residence whose account is paused (COP) landed
             // on the pause (Release 171 review round 2). The hub leads with the residence's own account.
-            case 'not-asked':
             case 'works':
             case 'unknown':
                 return { tap: { href: hub } }
@@ -189,6 +199,7 @@ export function AddMoneyMethodList({
     const open = (key: AddMoneyPickerMethod, tap: RowTap) => {
         onSelect?.(key)
         if ('step' in tap) onStep?.(tap.step)
+        else if ('setUpBank' in tap) setBankSetupTap((count) => count + 1)
         else if ('acceptTerms' in tap) {
             if (onLeave) void onLeave().then(() => onAcceptTerms?.(tap.acceptTerms))
             else onAcceptTerms?.(tap.acceptTerms)
@@ -211,33 +222,36 @@ export function AddMoneyMethodList({
     const ordered = lead ? [lead, ...others] : others
 
     return (
-        <ListGroup>
-            {ordered.map((key) => {
-                const row = rowFor(key)
-                const { title, body, icon } = methodRows[key]
-                // one pill per row: a state outranks "Last used", which is neutral, a fact with no tone (design.md)
-                const pill = row.word ? (
-                    <StatusPill word={row.word} />
-                ) : key === lead && lastUsed ? (
-                    <Badge status="neutral" customText={lastUsed.label} />
-                ) : undefined
-                // Rows under partner review or refused keep a tap target to open their explanation + working route,
-                // but drop the navigation chevron so they never look like they open a bank account.
-                const showChevron = !isBlockedOrReviewWord(row.word)
-                return (
-                    <ListItem
-                        key={key}
-                        title={title}
-                        body={body}
-                        bodyWrap
-                        leading={icon}
-                        trailing={pill}
-                        chevron={showChevron}
-                        data-testid={`${testIdPrefix}-${key}`}
-                        onClick={() => open(key, row.tap)}
-                    />
-                )
-            })}
-        </ListGroup>
+        <>
+            <ListGroup>
+                {ordered.map((key) => {
+                    const row = rowFor(key)
+                    const { title, body, icon } = methodRows[key]
+                    // one pill per row: a state outranks "Last used", which is neutral, a fact with no tone (design.md)
+                    const pill = row.word ? (
+                        <StatusPill word={row.word} />
+                    ) : key === lead && lastUsed ? (
+                        <Badge status="neutral" customText={lastUsed.label} />
+                    ) : undefined
+                    // Rows under partner review or refused keep a tap target to open their explanation + working route,
+                    // but drop the navigation chevron so they never look like they open a bank account.
+                    const showChevron = !isBlockedOrReviewWord(row.word)
+                    return (
+                        <ListItem
+                            key={key}
+                            title={title}
+                            body={body}
+                            bodyWrap
+                            leading={icon}
+                            trailing={pill}
+                            chevron={showChevron}
+                            data-testid={`${testIdPrefix}-${key}`}
+                            onClick={() => open(key, row.tap)}
+                        />
+                    )
+                })}
+            </ListGroup>
+            {bankSetupTap > 0 && <BankSetupLauncher key={bankSetupTap} nested={inDrawer} />}
+        </>
     )
 }

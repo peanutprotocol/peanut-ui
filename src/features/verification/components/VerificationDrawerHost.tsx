@@ -51,6 +51,7 @@ import { informationRequestHref } from '@/features/information-requests/informat
 import { InformationRequestDrawer } from '@/features/information-requests/components/InformationRequestDrawer'
 import { AccountDrawer, isAccountDrawerWord } from './AccountDrawer'
 import { AccountsDrawer } from './AccountsDrawer'
+import { BankSetupLauncher } from '@/features/paperwork-verification/components/BankSetupLauncher'
 import { AfterIdCheckDrawer } from './AfterIdCheckDrawer'
 import { CardDrawer } from './CardDrawer'
 import { CryptoDrawer } from './CryptoDrawer'
@@ -105,6 +106,8 @@ function VerificationDrawers() {
     // At Manteca's monthly limit, Manteca's info drawer offers "Verify income" (it was on the old limits page).
     // The SDK opens here, after the drawers close: a modal under an open drawer can be neither seen nor tapped.
     const capNudge = useCapNudge()
+    // "Set up" on a bank account before bank is set up: here, or Bridge's terms first (Aleks, 2026-12-04)
+    const [bankSetupTap, setBankSetupTap] = useState(0)
 
     const report = capabilities.features ?? UNKNOWN_REPORT
     const residenceIso2 = residenceIso2s[0]
@@ -332,7 +335,9 @@ function VerificationDrawers() {
                             transfers: transferProviders,
                         }}
                         onLink={(link, row) => {
-                            if (link === 'set-up') go(CLAIM_HREF(row.corridor))
+                            if (link === 'set-up' && row.word === 'not_set_up' && !isTransfer(row.currency))
+                                setBankSetupTap((count) => count + 1)
+                            else if (link === 'set-up') go(CLAIM_HREF(row.corridor))
                             else if (link === 'details') go(DETAILS_HREF(row.corridor))
                             else if (link === 'hub') go(BANK_HUB_PATH)
                             else if (link === 'step') step(row.currency)
@@ -346,6 +351,7 @@ function VerificationDrawers() {
                             } else
                                 support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
                         }}
+                        nestedDrawer={bankSetupTap > 0 && <BankSetupLauncher key={bankSetupTap} nested />}
                         workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}

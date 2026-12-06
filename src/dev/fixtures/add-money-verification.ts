@@ -146,6 +146,12 @@ export const ADD_MONEY_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     ),
     // At approval the provider starts on the accounts the user declared: the mock's "after" screen of each case
     // that was still before the ID check (new user, part way, in review, not accepted).
+    // TASK-25694: a bank row's tap with no Bridge terms owed sets bank up at once; the row then reads Getting ready
+    'add-money-getting-ready': addMoney(
+        'getting-ready',
+        'bank set up from its row: the bank row reads Getting ready.',
+        { residence: 'DE', bank: { USD: SETTING_UP, EUR: SETTING_UP } }
+    ),
     'after-id-check-getting-ready': afterIdCheck(
         'new-user',
         'approved, the bank row reads Getting ready, with no tap.',

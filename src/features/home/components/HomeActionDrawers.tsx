@@ -105,6 +105,7 @@ export function HomeActionDrawers({
                                     bankReturnTo={origin}
                                     lastUsed={{ method: readLastDepositMethod(), label: t('lastUsed') }}
                                     testIdPrefix="home-drawer-add"
+                                    inDrawer
                                     onLeave={closeHomeDrawer}
                                     onAcceptTerms={({ currency, actionKey }) => {
                                         const corridor = currency ? corridorOf(currency) : undefined

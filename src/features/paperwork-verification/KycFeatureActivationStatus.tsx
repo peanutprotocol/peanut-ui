@@ -13,7 +13,6 @@ import type { FeatureReportEntry } from '@/types/capabilities'
 import type { FeatureReverificationEntry } from '@/app/actions/types/kyc-reverification.types'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
-import { BridgeTermsSentence } from '@/components/Kyc/BridgeTermsSentence'
 
 export function KycFeatureActivationStatus({
     feature,
@@ -25,7 +24,6 @@ export function KycFeatureActivationStatus({
     onRetry,
     onBack,
     reverification,
-    bridgeTerms,
 }: {
     /** The feature whose words the screen shows; the Pix screens show local's for `pix`. */
     feature: Exclude<KycActivationFeature, 'pix'>
@@ -38,8 +36,6 @@ export function KycFeatureActivationStatus({
     onRetry: () => void
     onBack: () => void
     reverification?: FeatureReverificationEntry | null
-    /** Bridge's documents, when the set-up tap accepts them (TASK-25694): the screen says so and the button says Accept. */
-    bridgeTerms?: { terms: string; privacy: string } | null
 }) {
     const t = useTranslations('kyc.paperworkVerification')
     const controls = useKycControl('feature-status', 'kyc_status')
@@ -85,8 +81,6 @@ export function KycFeatureActivationStatus({
     // a start on arrival keeps this answer instead of redirecting: the set-up tap opens the questions
     const questionsRequired = !accountStatus && result?.kind === 'conflict' && result.code === 'questions_missing'
     const consent = (!accountStatus && !result) || identityRequired || questionsRequired
-    // the tap records Bridge's terms, then sets up: only the consent control says "Accept" (design.md)
-    const acceptsTerms = consent && !identityRequired && !!bridgeTerms
     const failed = !accountStatus && result?.kind === 'failed'
     const needsReplacement = report?.state === 'refused' && report.reason === 'identity_document_insufficient'
     const refused =
@@ -128,20 +122,16 @@ export function KycFeatureActivationStatus({
                         : tKyc('processingTitle')
             }
             description={
-                acceptsTerms && bridgeTerms ? (
-                    <BridgeTermsSentence documents={bridgeTerms} />
-                ) : consent ? (
-                    t(identityRequired ? 'activation.identityRequired' : 'activation.description')
-                ) : failed ? (
-                    t('loadFailed.description')
-                ) : refused ? (
-                    (accountStatus?.message ??
-                    tKyc(kycFeatureRefusalCopy(report?.reason), {
-                        feature: tKyc(`documents.${feature}` as never),
-                    }))
-                ) : (
-                    tKyc('processingDescription')
-                )
+                consent
+                    ? t(identityRequired ? 'activation.identityRequired' : 'activation.description')
+                    : failed
+                      ? t('loadFailed.description')
+                      : refused
+                        ? (accountStatus?.message ??
+                          tKyc(kycFeatureRefusalCopy(report?.reason), {
+                              feature: tKyc(`documents.${feature}` as never),
+                          }))
+                        : tKyc('processingDescription')
             }
             footer={
                 <VerifyFooter
@@ -158,27 +148,16 @@ export function KycFeatureActivationStatus({
                                 loading={isLoading}
                                 disabled={isLoading}
                                 onClick={() => {
-                                    controls.track(
-                                        acceptsTerms
-                                            ? 'accept_terms'
-                                            : consent
-                                              ? 'continue'
-                                              : failed
-                                                ? 'retry'
-                                                : 'done',
-                                        'tap'
-                                    )
+                                    controls.track(consent ? 'continue' : failed ? 'retry' : 'done', 'tap')
                                     if (failed || consent) onRetry()
                                     else onBack()
                                 }}
                             >
-                                {acceptsTerms
-                                    ? tKyc('bridgeTerms.accept')
-                                    : consent
-                                      ? t(`activation.cta.${feature}`)
-                                      : failed
-                                        ? t('loadFailed.retry')
-                                        : t('addLater.doneCta')}
+                                {consent
+                                    ? t(`activation.cta.${feature}`)
+                                    : failed
+                                      ? t('loadFailed.retry')
+                                      : t('addLater.doneCta')}
                             </Button>
                         )
                     }
