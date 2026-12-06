@@ -185,7 +185,7 @@
         "carousel": {
             "invite": {
                 "title": "Convide amigos. Ganhe recompensas",
-                "description": "Ganhe recompensas sempre que seus amigos usarem o Peanut."
+                "description": "Convide amigos e ganhe recompensas quando eles pagarem com o Peanut Card ou QR."
             },
             "notifications": {
                 "title": "Fique por dentro!",
@@ -3031,7 +3031,7 @@
         "pointsToNextTier": "{count, plural, one {# ponto} other {# pontos}} para o próximo nível",
         "tierBadgeAlt": "Nível {tier}",
         "invitedYou": "convidou você.",
-        "earnWhenFriendsUse": "Você ganha recompensas sempre que seus amigos usam o Peanut!",
+        "earnWhenFriendsUse": "Você ganha recompensas quando seus amigos pagam com o Peanut Card ou QR.",
         "peopleYouInvited": "Pessoas convidadas",
         "signupPending": "Cadastro pendente",
         "unnamedInvite": "Convite sem nome",
@@ -4574,7 +4574,7 @@
         },
         "inviteFriendsModal": {
             "title": "Convide amigos!",
-            "description": "Compartilhe seu link. Toda vez que um amigo que você trouxe fizer um pagamento, você ganha recompensas.",
+            "description": "Compartilhe seu link. Quando um amigo que você trouxe paga com o Peanut Card ou QR, você ganha recompensas.",
             "shareSheetTitle": "Compartilhar link de convite",
             "shareCta": "Compartilhar link de convite",
             "descriptionNoRewards": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
@@ -5659,7 +5659,7 @@
         "loadFailed": "Não foi possível carregar as recompensas.",
         "seasonLine": "Temporada {name}. Convide até {day}.",
         "offerHeadline": "Ganhe {amount} por cada amigo",
-        "offerFriend": "Eles também recebem {amount} de volta.",
+        "offerFriend": "Para amigos em países elegíveis. Eles também recebem {amount} de volta.",
         "offerNone": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
         "seeAll": "Ver tudo",
         "reasonLegacy": "Saldo antigo",

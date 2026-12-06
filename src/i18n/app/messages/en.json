@@ -185,7 +185,7 @@
         "carousel": {
             "invite": {
                 "title": "Invite friends. Earn rewards",
-                "description": "Earn rewards every time your friends use Peanut."
+                "description": "Invite friends and earn rewards when they pay with the Peanut Card or QR."
             },
             "notifications": {
                 "title": "Stay in the loop!",
@@ -3031,7 +3031,7 @@
         "pointsToNextTier": "{count, plural, one {# point} other {# points}} to next tier",
         "tierBadgeAlt": "Tier {tier}",
         "invitedYou": "invited you.",
-        "earnWhenFriendsUse": "You earn rewards whenever your friends use Peanut!",
+        "earnWhenFriendsUse": "You earn rewards when your friends pay with the Peanut Card or QR.",
         "peopleYouInvited": "People invited",
         "signupPending": "Signup pending",
         "unnamedInvite": "Unnamed invite",
@@ -4574,7 +4574,7 @@
         },
         "inviteFriendsModal": {
             "title": "Invite friends!",
-            "description": "Share your link. Every time a friend you brought makes a payment, you earn rewards.",
+            "description": "Share your link. When a friend you brought pays with the Peanut Card or QR, you earn rewards.",
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
             "descriptionNoRewards": "Share your link so friends can join you on Peanut.",
@@ -5659,7 +5659,7 @@
         "loadFailed": "Rewards did not load.",
         "seasonLine": "{name} season. Invite until {day}.",
         "offerHeadline": "Get {amount} for each friend",
-        "offerFriend": "They get {amount} back too.",
+        "offerFriend": "For friends in eligible countries. They get {amount} back too.",
         "offerNone": "Share your link so friends can join you on Peanut.",
         "seeAll": "See all",
         "reasonLegacy": "Old balance",

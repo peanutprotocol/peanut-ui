@@ -228,7 +228,8 @@ describe('empty', () => {
     it('is only the balance card with the offer, where the offer runs', async () => {
         const card = await renderScreen(REWARDS_NEW_INVITER)
         expect(within(card).getByText('Get $20 for each friend')).toBeInTheDocument()
-        expect(within(card).getByText('They get $10 back too.')).toBeInTheDocument()
+        // chip 4816044199: the api decides from the friend's country, so the card says the offer holds in eligible countries
+        expect(within(card).getByText('For friends in eligible countries. They get $10 back too.')).toBeInTheDocument()
         expect(screen.queryByText('You have')).not.toBeInTheDocument()
         expect(screen.queryByText('People invited')).not.toBeInTheDocument()
         expect(screen.queryByText('No invites yet')).not.toBeInTheDocument()

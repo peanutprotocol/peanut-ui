@@ -77,7 +77,7 @@
         "carousel": {
             "invite": {
                 "title": "Invitá amigos. Ganá recompensas",
-                "description": "Ganá recompensas cada vez que tus amigos usan Peanut."
+                "description": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
             },
             "notifications": {
                 "title": "¡Mantenete al tanto!",
@@ -1512,7 +1512,7 @@
         "pendingCallout": "esperándote. Empezá a gastar para reclamarlo.",
         "noPendingRewards": "No tenés recompensas pendientes por ahora.",
         "lifetimeRewards": "Recompensas totales: {amount}. Para ganar más, invitá a tus amigos.",
-        "earnWhenFriendsUse": "¡Ganás recompensas cada vez que tus amigos usan Peanut!",
+        "earnWhenFriendsUse": "Ganás recompensas cuando tus amigos pagan con la Peanut Card o QR.",
         "shareInviteLinkPrompt": "Enviá tu enlace de invitación para empezar a ganar más recompensas",
         "contactSupport": "Por favor contactá a Soporte.",
         "iosCopy": {
@@ -2113,7 +2113,7 @@
         },
         "inviteFriendsModal": {
             "title": "¡Invitá a amigos!",
-            "description": "Compartí tu enlace. Cada vez que un amigo que trajiste haga un pago, ganás recompensas.",
+            "description": "Compartí tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
             "descriptionOffer": "En países elegibles, tu amigo recibe USD {reward} de vuelta en sus primeros USD {spend}. Vos recibís USD {inviterReward}.",

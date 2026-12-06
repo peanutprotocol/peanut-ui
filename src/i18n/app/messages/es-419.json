@@ -185,7 +185,7 @@
         "carousel": {
             "invite": {
                 "title": "Invita amigos. Gana recompensas",
-                "description": "Gana recompensas cada vez que tus amigos usan Peanut."
+                "description": "Invita amigos y gana recompensas cuando paguen con la Peanut Card o QR."
             },
             "notifications": {
                 "title": "¡Mantente al tanto!",
@@ -3031,7 +3031,7 @@
         "pointsToNextTier": "{count, plural, one {# punto} other {# puntos}} para el siguiente nivel",
         "tierBadgeAlt": "Nivel {tier}",
         "invitedYou": "te invitó.",
-        "earnWhenFriendsUse": "¡Ganas recompensas cada vez que tus amigos usan Peanut!",
+        "earnWhenFriendsUse": "Ganas recompensas cuando tus amigos pagan con la Peanut Card o QR.",
         "peopleYouInvited": "Personas invitadas",
         "signupPending": "Registro pendiente",
         "unnamedInvite": "Invitación sin nombre",
@@ -4574,7 +4574,7 @@
         },
         "inviteFriendsModal": {
             "title": "¡Invita a amigos!",
-            "description": "Comparte tu enlace. Cada vez que un amigo que trajiste haga un pago, ganas recompensas.",
+            "description": "Comparte tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganas recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "shareCta": "Compartir enlace de invitación",
             "descriptionNoRewards": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
@@ -5659,7 +5659,7 @@
         "loadFailed": "No se pudieron cargar las recompensas.",
         "seasonLine": "Temporada {name}. Invita hasta el {day}.",
         "offerHeadline": "Gana {amount} por cada amigo",
-        "offerFriend": "Ellos también reciben {amount} de vuelta.",
+        "offerFriend": "Para amigos en países elegibles. Ellos también reciben {amount} de vuelta.",
         "offerNone": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
         "seeAll": "Ver todo",
         "reasonLegacy": "Saldo anterior",
