@@ -94,9 +94,14 @@ export function useCardFlow() {
     } = useRainCardOverview({
         pendingApplication: pendingApplication === 'pending',
     })
-    // `isCardFunded` sums the smart account and Rain collateral. Both must be read
-    // values: a failed first read or an unavailable Rain balance counts as 0 there.
-    const isBalanceKnown = balance !== undefined && isRainBalanceKnown(overview)
+    const isBalanceUnavailable =
+        Boolean(isSpendableBalanceUnavailable) ||
+        spendableBalanceState?.status === 'unavailable' ||
+        (spendableBalanceState?.status === 'stale' && spendableBalanceState.failed)
+    // `isCardFunded` sums the smart account and Rain collateral. Both must be fresh
+    // read values: a failed first read, a failed refetch over retained query data, or
+    // an unavailable Rain balance must not read as a known current funding gap.
+    const isBalanceKnown = !isBalanceUnavailable && balance !== undefined && isRainBalanceKnown(overview)
     const needsFundingBeforeApply =
         !overview?.status.hasApplication && overview?.status.railStatus !== 'ENABLED' && !isCardFunded
     // Grant-only here: the Home prompt owns the funding state read.
@@ -1182,12 +1187,6 @@ export function useCardFlow() {
         setPendingQuestions(null)
         void handleApply(false)
     }, [handleApply])
-
-    const isBalanceUnavailable =
-        !isBalanceKnown &&
-        (Boolean(isSpendableBalanceUnavailable) ||
-            spendableBalanceState?.status === 'unavailable' ||
-            (spendableBalanceState?.status === 'stale' && spendableBalanceState.failed))
 
     return {
         activation,

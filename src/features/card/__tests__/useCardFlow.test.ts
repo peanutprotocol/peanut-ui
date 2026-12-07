@@ -1320,4 +1320,28 @@ describe('card first-use activation', () => {
         expect(result.current.isCardFunded).toBe(false)
         expect(result.current.isBalanceUnavailable).toBe(true)
     })
+
+    it('surfaces balance unavailability and hides stale gap when a refetch fails with retained query data', () => {
+        mockBalance = 5_000_000n
+        mockFunded = false
+        mockOverview = {
+            status: { hasApplication: false },
+            balance: { spendingPower: 0 },
+            balanceUnavailable: false,
+            cards: [],
+        }
+        mockIsSpendableBalanceUnavailable = false
+        mockSpendableBalanceState = {
+            status: 'stale',
+            amount: 5_000_000n,
+            failed: true,
+            isRetrying: false,
+        }
+
+        const { result } = renderHook(() => useCardFlow())
+
+        expect(result.current.isBalanceUnavailable).toBe(true)
+        expect(result.current.isBalanceKnown).toBe(false)
+        expect(result.current.spendableUsd).toBeUndefined()
+    })
 })
