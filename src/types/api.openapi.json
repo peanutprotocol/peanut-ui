@@ -468,6 +468,10 @@
 						"application/json": {
 							"schema": {
 								"properties": {
+									"advertisingId": {
+										"format": "uuid",
+										"type": "string"
+									},
 									"installationId": {
 										"format": "uuid",
 										"type": "string"
@@ -479,12 +483,18 @@
 									"platform": {
 										"maxLength": 16,
 										"type": "string"
+									},
+									"userAgent": {
+										"maxLength": 512,
+										"minLength": 1,
+										"type": "string"
 									}
 								},
 								"required": [
 									"installationId",
 									"installedAt",
-									"platform"
+									"platform",
+									"userAgent"
 								],
 								"type": "object"
 							}
@@ -503,6 +513,10 @@
 									"properties": {
 										"accepted": {
 											"type": "boolean"
+										},
+										"installationId": {
+											"format": "uuid",
+											"type": "string"
 										}
 									},
 									"required": [

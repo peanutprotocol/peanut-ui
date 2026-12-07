@@ -52,6 +52,7 @@ import {
     signupAnalyticsState,
 } from '@/utils/signup-attribution'
 import { settlePendingInviteAttribution } from '@/services/pending-invite-attribution'
+import { logXSignup } from '@/services/x-app-measurement'
 import {
     clearUsernameHoldToken,
     getUsernameHoldToken,
@@ -194,6 +195,8 @@ export const useZeroDev = () => {
             // authenticated recovery path keeps the inviter until the server
             // confirms its immutable reward edge.
             void settlePendingInviteAttribution(registeredUser.user.userId, 'registration')
+            // Enrol X app measurement as soon as the account exists, not at the end of onboarding.
+            void logXSignup(registeredUser.user.userId)
 
             // Campaign acquisition is independent from invite attribution. It
             // runs after authentication whether or not an invite was present,

@@ -29,9 +29,16 @@ export const supportsXAppMeasurement = () =>
 
 const meta = (route: string, method: string) => ({ route, method, fallbackMessage: 'App measurement request failed' })
 // The generated runtime validators cover 200/201; this endpoint acknowledges with 202.
+// installationId is the API's canonical id: an earlier report of the same install keeps its own.
 const installReceipt = customDecoder('POST /app-events/install', (value) =>
     value && typeof value === 'object' && 'accepted' in value && typeof value.accepted === 'boolean'
-        ? { accepted: value.accepted }
+        ? {
+              accepted: value.accepted,
+              installationId:
+                  'installationId' in value && typeof value.installationId === 'string'
+                      ? value.installationId
+                      : undefined,
+          }
         : null
 )
 const preferenceDecoders = {
@@ -62,7 +69,9 @@ export function startXAppMeasurement(): Promise<string | null> {
 async function registerInstall(): Promise<string | null> {
     const stored = await readStored()
     if (stored.id && stored.accepted) return stored.id
-    const { installedAt } = await installInfo.call('getInstallInfo', undefined, () => ({ installedAt: null }))
+    const { installedAt, advertisingId } = await installInfo.call('getInstallInfo', undefined, () => ({
+        installedAt: null,
+    }))
     // Settled without a request: an old binary, or an install the API can no longer use. A stored id was
     // already offered, and the API answers a known id whatever its age, so it retries until it cannot bind.
     if (!installedAt || installedAt < Date.now() - (stored.id ? ENROLLMENT_WINDOW_MS : INSTALL_REPORT_WINDOW_MS))
@@ -79,7 +88,7 @@ async function registerInstall(): Promise<string | null> {
         // Persist before the request, so a lost response retries the same installation.
         await updateStored((s) => ({ ...s, id, accepted: false }))
     }
-    const { accepted } = await decodeApiResponseOrThrow(
+    const receipt = await decodeApiResponseOrThrow(
         await apiFetch('/app-events/install', {
             method: 'POST',
             includeAuth: false,
@@ -88,14 +97,18 @@ async function registerInstall(): Promise<string | null> {
                 installationId: id,
                 installedAt: new Date(installedAt).toISOString(),
                 platform: 'ANDROID',
+                // The WebView's own user agent: the native transport sends a Dalvik one.
+                userAgent: navigator.userAgent,
+                ...(advertisingId && { advertisingId }),
             }),
         }),
         installReceipt,
         meta('/app-events/install', 'POST')
     )
-    if (!accepted) return null
-    await updateStored((s) => ({ ...s, id, accepted: true }))
-    return id
+    if (!receipt.accepted) return null
+    const canonical = receipt.installationId ?? id
+    await updateStored((s) => ({ ...s, id: canonical, accepted: true }))
+    return canonical
 }
 
 async function readStored(): Promise<Stored> {
@@ -166,29 +179,35 @@ export async function setAdMeasurement(userId: string, enabled: boolean): Promis
 /** Sends an unanswered preference again, only while its own user is signed in. Never throws. */
 export async function resendPendingPreference(): Promise<void> {
     try {
-        const { id, pending } = await readStored()
+        const { pending } = await readStored()
         if (!pending) return
         await authReady()
         if (tokenUserId(getAuthToken()) !== pending.userId) return
-        if (!pending.enabled) await setAdMeasurement(pending.userId, false)
-        else if (id) await enrol(pending.userId, id)
+        if (!pending.enabled) {
+            await setAdMeasurement(pending.userId, false)
+            return
+        }
+        // Waits for the install report this launch makes, so an enrollment stored before it was accepted goes out.
+        const id = await startXAppMeasurement()
+        if (id) await enrol(pending.userId, id)
     } catch {
         // Sent again on the next launch or reconnect.
     }
 }
 
 /**
- * Default-on enrollment when an Android sign-up completes. Fire and forget: it
- * never throws or delays sign-up. Until the API answers, it stays pending for the
- * user, and a later launch with that user signed in sends it again; on the server
- * a stored choice always wins, so a repeat is harmless.
+ * Default-on enrollment as soon as an Android account exists. Fire and forget: it
+ * never throws or delays sign-up. It is stored first and stays pending for the user
+ * until the API answers, also while the install report is not accepted yet; a later
+ * launch with that user signed in sends it again. On the server a stored choice
+ * always wins, so a repeat is harmless.
  */
 export async function logXSignup(userId: string): Promise<void> {
     try {
-        const id = await startXAppMeasurement()
-        if (!id) return
+        if (!supportsXAppMeasurement()) return
         await updateStored((s) => (s.pending?.enabled === false ? s : { ...s, pending: { userId, enabled: true } }))
-        await enrol(userId, id)
+        const id = await startXAppMeasurement()
+        if (id) await enrol(userId, id)
     } catch {
         // Retried on a later cold start.
     }

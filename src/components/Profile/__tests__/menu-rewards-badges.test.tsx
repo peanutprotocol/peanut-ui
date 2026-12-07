@@ -20,6 +20,9 @@ jest.mock('@/context/OtaUpdateContext', () => ({
 }))
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('../components/ProfileHeader', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/Settings/AdMeasurementSetting', () => ({
+    AdMeasurementSetting: () => <div data-testid="ad-measurement" />,
+}))
 let mockRewardsV3On = true
 jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useRewardsV3Screen: () => mockRewardsV3On }))
 
@@ -63,4 +66,14 @@ describe('Profile menu: Rewards and Badges & points', () => {
         const badges = screen.getByText(en.profile.menu.badges, { exact: true })
         expect(badges.compareDocumentPosition(row!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
+})
+
+// TASK-25637: the switch answers late, so it sits last and pops in without moving the menu
+it('places the ad measurement switch after every menu group, right before log out', () => {
+    renderWithIntl(<Profile />)
+
+    const following = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    const adMeasurement = screen.getByTestId('ad-measurement')
+    expect(following(screen.getByText(en.profile.menu.about, { exact: true }), adMeasurement)).toBe(true)
+    expect(following(adMeasurement, screen.getByText(en.profile.logOut, { exact: true }))).toBe(true)
 })

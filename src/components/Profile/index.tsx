@@ -112,7 +112,6 @@ export const Profile = () => {
                 />
                 {avatarPickerMounted && <AvatarPicker open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen} />}
                 <div className="space-y-4">
-                    <AdMeasurementSetting />
                     <ListGroup>
                         <ProfileMenuItem
                             icon="smile"
@@ -178,6 +177,9 @@ export const Profile = () => {
                             comingSoon
                         /> */}
                     </ListGroup>
+
+                    {/* Last before log out: the switch answers late, and nothing else moves when it appears */}
+                    <AdMeasurementSetting />
 
                     {/* Log out (this device), then the rarer everywhere switch */}
                     <div className="flex w-full flex-col items-center gap-6 pb-2">

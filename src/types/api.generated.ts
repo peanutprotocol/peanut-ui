@@ -152,10 +152,13 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** Format: uuid */
+                        advertisingId?: string;
+                        /** Format: uuid */
                         installationId: string;
                         /** Format: date-time */
                         installedAt: string;
                         platform: string;
+                        userAgent: string;
                     };
                 };
             };
@@ -173,6 +176,8 @@ export interface paths {
                          */
                         "application/json": {
                             accepted: boolean;
+                            /** Format: uuid */
+                            installationId?: string;
                         };
                     };
                 };

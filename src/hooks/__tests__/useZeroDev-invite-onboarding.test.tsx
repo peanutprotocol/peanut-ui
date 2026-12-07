@@ -137,6 +137,8 @@ jest.mock('@/utils/signup-attribution', () => ({
 jest.mock('@/services/signup-attribution', () => ({
     attachSignupAttribution: (...args: unknown[]) => mockAttachSignupAttribution(...args),
 }))
+const mockLogXSignup = jest.fn()
+jest.mock('@/services/x-app-measurement', () => ({ logXSignup: (...args: unknown[]) => mockLogXSignup(...args) }))
 
 describe('useZeroDev registration invite boundary', () => {
     beforeEach(() => {
@@ -190,6 +192,21 @@ describe('useZeroDev registration invite boundary', () => {
 
         expect(mockMarkSignupAttributionPending).not.toHaveBeenCalled()
         expect(mockAttachSignupAttribution).toHaveBeenCalledWith('registered-user')
+    })
+
+    it('enrols X app measurement for the new account right after registration', async () => {
+        mockAcceptInvite.mockResolvedValue({
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            claims: [],
+        })
+        const { result } = renderHook(() => useZeroDev())
+
+        await act(async () => result.current.handleRegister('new-user'))
+
+        expect(mockLogXSignup).toHaveBeenCalledTimes(1)
+        expect(mockLogXSignup).toHaveBeenCalledWith('registered-user')
     })
 
     it('pins the newly registered Android key before publishing the wallet client', async () => {
