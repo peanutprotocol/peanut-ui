@@ -67,7 +67,22 @@ export function PeanutBuddy({
     const [whimsyExiting, setWhimsyExiting] = useState(false)
     const [mascotLoaded, setMascotLoaded] = useState(false)
     const [mascotFailed, setMascotFailed] = useState(false)
+    const [settled, setSettled] = useState(false)
     const impressionReportedRef = useRef(false)
+    const settledRef = useRef(false)
+
+    // Each mounted buddy emits at most one terminal outcome (action, dismiss, ignored, or auto-leave),
+    // preventing fast double-taps or exit-frame touches on iOS from firing both dismiss and action.
+    const settleOnce = useCallback((handler?: () => void) => {
+        if (settledRef.current) return
+        settledRef.current = true
+        setSettled(true)
+        handler?.()
+    }, [])
+
+    const handleActionClick = useCallback(() => settleOnce(onAction), [settleOnce, onAction])
+    const handleDismissClick = useCallback(() => settleOnce(onDismiss), [settleOnce, onDismiss])
+    const handleAutoLeaveOnce = useCallback(() => settleOnce(onAutoLeave), [settleOnce, onAutoLeave])
 
     const reportImpressionOnce = useCallback(() => {
         if (impressionReportedRef.current) return
@@ -91,12 +106,12 @@ export function PeanutBuddy({
     const handleLoadFailed = useCallback(() => {
         setMascotFailed(true)
         if (whimsy) {
-            onAutoLeave?.()
+            handleAutoLeaveOnce()
             return
         }
         setBubbleVisible(true)
         reportImpressionOnce()
-    }, [whimsy, onAutoLeave, reportImpressionOnce])
+    }, [whimsy, handleAutoLeaveOnce, reportImpressionOnce])
 
     // Reduced-motion stuck bubble is visible immediately on mount: report impression once.
     useEffect(() => {
@@ -111,7 +126,7 @@ export function PeanutBuddy({
         if (mascotLoaded || mascotFailed || bubbleVisible || whimsyLanded || reducedMotion) return
         const timer = window.setTimeout(() => {
             if (whimsy) {
-                onAutoLeave?.()
+                handleAutoLeaveOnce()
             } else {
                 setBubbleVisible(true)
                 reportImpressionOnce()
@@ -125,7 +140,7 @@ export function PeanutBuddy({
         whimsyLanded,
         reducedMotion,
         whimsy,
-        onAutoLeave,
+        handleAutoLeaveOnce,
         reportImpressionOnce,
     ])
 
@@ -141,10 +156,10 @@ export function PeanutBuddy({
     useEffect(() => {
         if (!whimsy || !whimsyExiting) return
         const finishTimer = window.setTimeout(() => {
-            onAutoLeave?.()
+            handleAutoLeaveOnce()
         }, WHIMSY_EXIT_SLIDE_MS)
         return () => window.clearTimeout(finishTimer)
-    }, [whimsy, whimsyExiting, onAutoLeave])
+    }, [whimsy, whimsyExiting, handleAutoLeaveOnce])
 
     // The host re-creates its callbacks on every 5 s clock tick; a ref keeps that from restarting the timer.
     const onIgnoredRef = useRef(onIgnored)
@@ -158,7 +173,7 @@ export function PeanutBuddy({
         let timer: number | undefined
         const start = () => {
             startedAt = Date.now()
-            timer = window.setTimeout(() => onIgnoredRef.current?.(), remaining)
+            timer = window.setTimeout(() => settleOnce(() => onIgnoredRef.current?.()), remaining)
         }
         const pause = () => {
             if (timer === undefined) return
@@ -176,13 +191,13 @@ export function PeanutBuddy({
             document.removeEventListener('visibilitychange', onVisibility)
             if (timer !== undefined) window.clearTimeout(timer)
         }
-    }, [isPromptOnScreen])
+    }, [isPromptOnScreen, settleOnce])
 
     // Skip unrequested whimsical motion completely under prefers-reduced-motion or mascot load failure.
     if (whimsy && (reducedMotion || mascotFailed)) return null
 
-    const isBubbleInteractive = bubbleVisible || reducedMotion
-    const isMascotInteractive = whimsy ? whimsyLanded : isBubbleInteractive
+    const isBubbleInteractive = !settled && (bubbleVisible || reducedMotion)
+    const isMascotInteractive = !settled && (whimsy ? whimsyLanded : isBubbleInteractive)
 
     return (
         <motion.aside
@@ -208,7 +223,8 @@ export function PeanutBuddy({
                 'pointer-events-none z-10 flex max-w-[calc(100vw-1.5rem)] items-end gap-2',
                 HELPER_POSITION_CLASS,
                 HELPER_CLEARANCE_CLASS[clearance],
-                !isPresent && '[&_*]:pointer-events-none!'
+                !isPresent && '[&_*]:pointer-events-none!',
+                settled && '[&_*]:pointer-events-none!'
             )}
         >
             {!whimsy && (
@@ -234,7 +250,7 @@ export function PeanutBuddy({
                                 size="small"
                                 icon="cancel"
                                 iconSize={20}
-                                onClick={onDismiss}
+                                onClick={handleDismissClick}
                                 aria-label={dismissLabel}
                                 data-testid="peanut-buddy-dismiss"
                                 className="-mt-1 -mr-1 size-11 shrink-0 text-foreground-secondary"
@@ -244,7 +260,7 @@ export function PeanutBuddy({
                             type="button"
                             variant="primary"
                             shadowSize="2"
-                            onClick={onAction}
+                            onClick={handleActionClick}
                             data-testid="peanut-buddy-cta"
                         >
                             {ctaLabel}
@@ -257,7 +273,7 @@ export function PeanutBuddy({
                 <motion.button
                     type="button"
                     whileTap={reducedMotion ? undefined : { scale: 0.92, y: -6 }}
-                    onClick={onAction}
+                    onClick={handleActionClick}
                     tabIndex={whimsy && whimsyLanded ? 0 : -1}
                     aria-label={mascotLabel}
                     data-testid="peanut-buddy-mascot-btn"
