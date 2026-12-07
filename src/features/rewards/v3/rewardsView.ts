@@ -131,6 +131,9 @@ export interface RewardHistoryRow {
 /** the history screen shows this many rows; "See all" opens every row */
 export const REWARDS_HISTORY_PREVIEW = 3
 
+/** rewards lists this many friends, newest first as the api sends them; "See all" opens the people invited page */
+export const REWARDS_FRIENDS_PREVIEW = 10
+
 const isWaiting = (state: RewardDisplayState) => state === 'LOCKED' || state === 'IN_REVIEW'
 const isLegacy = (reason: RewardReason) => reason === 'LEGACY_REFERRAL' || reason === 'LEGACY_AIRDROP'
 
@@ -202,13 +205,13 @@ export const CIRCLE_CENTRE_ID = 'you'
 
 // the circle is a bounded preview: InvitesGraph's minimal mode keeps only 200 nodes (by points, and circle nodes
 // have none), and prod has users with over 1,000 friends and friends with over 1,000 invites. so it draws the
-// first CIRCLE_MAX_FRIENDS friends, then up to CIRCLE_DOTS_PER_FRIEND dots each while the node budget lasts. the
-// list under it holds every friend and the friend sheet every exact count
+// first CIRCLE_MAX_FRIENDS friends (the newest, in api order), then up to CIRCLE_DOTS_PER_FRIEND dots each while the
+// node budget lasts. the people invited page holds every friend and the friend sheet every exact count
 export const CIRCLE_MAX_NODES = 200
 export const CIRCLE_MAX_FRIENDS = 150
 export const CIRCLE_DOTS_PER_FRIEND = 10
 
-/** friends the circle leaves out; the screen says they are in the list below */
+/** friends the circle leaves out; when there are any, the screen says the circle shows the newest */
 export const circleHiddenFriends = (friends: InvitedFriend[]): number =>
     Math.max(0, friends.length - CIRCLE_MAX_FRIENDS)
 

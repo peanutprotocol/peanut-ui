@@ -5684,7 +5684,7 @@
         "circleTitle": "Círculo de amigos",
         "invitedLabel": "Invitó a",
         "invitedPeople": "{count, plural, one {# persona} other {# personas}}",
-        "circleMore": "{count} más en la lista de abajo"
+        "circleNewest": "Mostrando tus {count} más recientes"
     },
     "verification": {
         "screen": {

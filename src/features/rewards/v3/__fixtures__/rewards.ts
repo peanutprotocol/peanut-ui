@@ -360,7 +360,7 @@ export const REWARDS_CIRCLE_BUSY: RewardsResponse = {
     ],
 }
 
-/** "Circle of friends" past its bound: 220 friends, so the circle draws 150 and says 70 more are in the list below */
+/** "Circle of friends" past its bound: 220 friends, so the circle draws the newest 150 and rewards lists the newest 10 */
 export const REWARDS_CIRCLE_CROWDED: RewardsResponse = {
     ...REWARDS_SCREEN_DEFAULT,
     friends: Array.from({ length: 220 }, (_, i) => ({

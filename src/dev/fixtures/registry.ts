@@ -4247,9 +4247,18 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-circle-crowded': {
         route: '/rewards',
-        about: 'Referral v3 Rewards, Circle of friends past its bound: 220 friends, the circle draws 150 and says 70 more are in the list below.',
+        about: 'Referral v3 Rewards, Circle of friends past its bound: 220 friends, the circle draws the newest 150, the list the newest 10 and See all.',
         responses: { 'GET /rewards': REWARDS_CIRCLE_CROWDED },
         completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-friends-page',
+                name: 'Rewards: People invited, every friend, from See all',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                expectSelector: '[data-testid="rewards-friend-friend220"]',
+            },
+        ],
     },
     'rewards-v3-load-failed': {
         route: '/rewards',
