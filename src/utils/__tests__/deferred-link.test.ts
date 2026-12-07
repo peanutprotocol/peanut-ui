@@ -1335,6 +1335,24 @@ describe('restore telemetry', () => {
         expect(lastRestoreEvent()).toEqual({ channel: 'clipboard', outcome: 'clipboard_not_ours' })
     })
 
+    it('reports the clipboard outcome of a play campaign install too, since ad installs raise the paste notice as well', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=twitter&utm_medium=cpm&utm_campaign=launch-films-ar' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://example.com/unrelated' })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(posthogCapture.mock.calls.filter((c) => c[0] === 'deferred_link_restored').map((c) => c[1])).toEqual([
+            { channel: 'clipboard', outcome: 'clipboard_not_ours' },
+            expect.objectContaining({
+                channel: 'referrer',
+                outcome: 'utm_referrer',
+                referrer_utm_campaign: 'launch-films-ar',
+            }),
+        ])
+    })
+
     it('restores the campaign of an unmarked UTM referrer as signup attribution, and nothing else', async () => {
         mockIsAndroidNative.mockReturnValue(true)
         getReferrer.mockResolvedValue({

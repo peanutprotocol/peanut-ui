@@ -735,6 +735,8 @@ async function doRestore(): Promise<RestoredContext | null> {
     const payload = parsed && referrerCampaign ? { ...parsed, attribution: referrerCampaign } : parsed
     const unmarkedCampaign = !payload && raw && channel === 'referrer' ? parseReferrerCampaign(raw) : null
     if (unmarkedCampaign) {
+        // an ad install raises the paste notice too, so its read is counted
+        if (clipboardMiss) captureRestore('clipboard', clipboardMiss)
         await restoreReferrerCampaign(unmarkedCampaign)
         return null
     }
