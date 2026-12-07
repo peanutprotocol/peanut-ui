@@ -472,6 +472,10 @@
 										"format": "uuid",
 										"type": "string"
 									},
+									"deviceKey": {
+										"pattern": "^[0-9a-f]{64}$",
+										"type": "string"
+									},
 									"installationId": {
 										"format": "uuid",
 										"type": "string"
@@ -507,7 +511,8 @@
 						"content": {
 							"application/json": {
 								"example": {
-									"accepted": true
+									"accepted": true,
+									"installationId": "3f0c2a5e-8d1b-4c7a-9e2f-6b5d4a3c2b1a"
 								},
 								"schema": {
 									"properties": {
@@ -49607,6 +49612,11 @@
 												"type": "string"
 											}
 										]
+									},
+									"userAgent": {
+										"maxLength": 512,
+										"minLength": 1,
+										"type": "string"
 									}
 								},
 								"required": [

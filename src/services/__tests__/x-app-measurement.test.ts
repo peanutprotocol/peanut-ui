@@ -31,6 +31,7 @@ const result = (body: object) => ({ ok: true, json: async () => body })
 const ID = 'a1111111-1111-4111-8111-111111111111'
 const CANONICAL = 'b2222222-2222-4222-8222-222222222222'
 const AD_ID = 'c3333333-3333-4333-8333-333333333333'
+const DEVICE_KEY = 'd'.repeat(64)
 const WEBVIEW_UA = 'Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'
 const KEY = 'peanut.x-app-events.installation'
 const rollout = Date.parse('2026-12-01T00:00:00.000Z')
@@ -38,6 +39,7 @@ let now = Date.parse('2026-12-02T12:00:00.000Z')
 let installedAt = now - 60 * 60_000
 let config = { enabled: true, startedAt: new Date(rollout).toISOString() as string | null }
 let accepted = true
+let installStatus = 202
 let canonicalId: string | undefined
 let advertisingId: string | null = AD_ID
 let measurement: typeof import('../x-app-measurement')
@@ -57,16 +59,18 @@ beforeEach(() => {
     installedAt = now - 60 * 60_000
     config = { enabled: true, startedAt: new Date(rollout).toISOString() }
     accepted = true
+    installStatus = 202
     canonicalId = undefined
     advertisingId = AD_ID
     Object.defineProperty(navigator, 'userAgent', { configurable: true, value: WEBVIEW_UA })
     jest.spyOn(Date, 'now').mockImplementation(() => now)
-    mockNativeCall.mockImplementation(async () => ({ installedAt, advertisingId }))
+    mockNativeCall.mockImplementation(async () => ({ installedAt, deviceKey: DEVICE_KEY, advertisingId }))
     Object.defineProperty(globalThis.crypto, 'randomUUID', { configurable: true, value: () => ID })
     mockApiFetch.mockImplementation(async (path: string, options?: Options) => {
         if (options?.beforeDispatch && !options.beforeDispatch()) throw new Error('Session changed')
         if (path === '/app-events/config') return result(config)
         if (path === '/app-events/install') {
+            if (installStatus === 429) return { ok: false, status: 429, text: async () => '{}' }
             const sent = JSON.parse(options!.body!).installationId
             return result(accepted ? { accepted, installationId: canonicalId ?? sent } : { accepted })
         }
@@ -110,6 +114,7 @@ it('reports once, shares the request across callers and makes no request once ac
         installedAt: new Date(installedAt).toISOString(),
         platform: 'ANDROID',
         userAgent: WEBVIEW_UA,
+        deviceKey: DEVICE_KEY,
         advertisingId: AD_ID,
     })
     coldStart()
@@ -133,6 +138,23 @@ it('keeps the canonical installation the API answers with, for a re-report of a 
     expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: CANONICAL, accepted: true })
     await measurement.logXSignup('user-a')
     expect(JSON.parse(calls('/users/me/ad-measurement')[0][1].body).installationId).toBe(CANONICAL)
+})
+
+it.each([
+    ['a refusal', () => (accepted = false)],
+    ['a rate limit', () => (installStatus = 429)],
+])('holds %s until the next launch, so a capped IP is not asked again', async (_name, arrange) => {
+    arrange()
+    expect(await measurement.startXAppMeasurement()).toBeNull()
+    expect(await measurement.startXAppMeasurement()).toBeNull()
+    await measurement.logXSignup('user-a')
+    expect(calls('/app-events/install')).toHaveLength(1)
+    expect(calls('/users/me/ad-measurement')).toHaveLength(0)
+    accepted = true
+    installStatus = 202
+    coldStart()
+    expect(await measurement.startXAppMeasurement()).toBe(ID)
+    expect(calls('/app-events/install')).toHaveLength(2)
 })
 
 it('retries a paused rollout later in the session', async () => {
@@ -174,6 +196,7 @@ it('enrols at sign-up with the installation and never throws', async () => {
         enabled: true,
         installationId: ID,
         source: 'signup',
+        userAgent: WEBVIEW_UA,
     })
     mockApiFetch.mockRejectedValue(new Error('offline'))
     await expect(measurement.logXSignup('user-a')).resolves.toBeUndefined()
@@ -210,7 +233,7 @@ it('sends a lost sign-up enrollment again on a later cold start, only to the sam
     coldStart()
     await measurement.resendPendingPreference()
     expect(calls('/users/me/ad-measurement').map(([, o]) => JSON.parse(o.body))).toEqual([
-        { enabled: true, installationId: ID, source: 'signup' },
+        { enabled: true, installationId: ID, source: 'signup', userAgent: WEBVIEW_UA },
     ])
     expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
 })
@@ -232,7 +255,7 @@ it('keeps a sign-up without an accepted install pending, and enrols once the ins
     await Promise.all([measurement.startXAppMeasurement(), measurement.resendPendingPreference()])
     expect(calls('/app-events/install')).toHaveLength(1)
     expect(calls('/users/me/ad-measurement').map(([, o]) => JSON.parse(o.body))).toEqual([
-        { enabled: true, installationId: ID, source: 'signup' },
+        { enabled: true, installationId: ID, source: 'signup', userAgent: WEBVIEW_UA },
     ])
     expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
 })
@@ -259,7 +282,10 @@ it('names the installation when reading or opting in on Android only', async () 
         `/users/me/ad-measurement?installationId=${ID}`,
         '/users/me/ad-measurement',
     ])
-    expect(JSON.parse(calls('/users/me/ad-measurement')[1][1].body).installationId).toBe(ID)
+    expect(JSON.parse(calls('/users/me/ad-measurement')[1][1].body)).toMatchObject({
+        installationId: ID,
+        userAgent: WEBVIEW_UA,
+    })
     mockNative = false
     mockApiFetch.mockClear()
     await measurement.getAdMeasurement('user-a')

@@ -1,3 +1,4 @@
+import { ApiError } from '@/services/api-error'
 import type { paths } from '@/types/api.generated'
 import { customDecoder, decodeApiResponseOrThrow, openApiDecoder } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
@@ -47,6 +48,8 @@ const preferenceDecoders = {
 }
 
 let registering: Promise<string | null> | null = null
+// A refusal or a 429 holds until the next launch: the API caps install reports per IP, and every repeat counts.
+let refused = false
 let storing: Promise<unknown> = Promise.resolve()
 
 /**
@@ -57,10 +60,13 @@ let storing: Promise<unknown> = Promise.resolve()
 export function startXAppMeasurement(): Promise<string | null> {
     if (!supportsXAppMeasurement()) return Promise.resolve(null)
     registering ??= registerInstall()
-        .catch(() => null)
+        .catch((error) => {
+            if (error instanceof ApiError && error.status === 429) refused = true
+            return null
+        })
         .then((id) => {
-            // Only an accepted install is final; anything else is tried again on the next call.
-            if (!id) registering = null
+            // Only an accepted install or a refusal is final this launch; anything else is tried again on the next call.
+            if (!id && !refused) registering = null
             return id
         })
     return registering
@@ -69,7 +75,7 @@ export function startXAppMeasurement(): Promise<string | null> {
 async function registerInstall(): Promise<string | null> {
     const stored = await readStored()
     if (stored.id && stored.accepted) return stored.id
-    const { installedAt, advertisingId } = await installInfo.call('getInstallInfo', undefined, () => ({
+    const { installedAt, deviceKey, advertisingId } = await installInfo.call('getInstallInfo', undefined, () => ({
         installedAt: null,
     }))
     // Settled without a request: an old binary, or an install the API can no longer use. A stored id was
@@ -97,15 +103,19 @@ async function registerInstall(): Promise<string | null> {
                 installationId: id,
                 installedAt: new Date(installedAt).toISOString(),
                 platform: 'ANDROID',
-                // The WebView's own user agent: the native transport sends a Dalvik one.
+                // The WebView's own user agent: this tokenless request goes over native HTTP first, which sends Dalvik's.
                 userAgent: navigator.userAgent,
+                ...(deviceKey && { deviceKey }),
                 ...(advertisingId && { advertisingId }),
             }),
         }),
         installReceipt,
         meta('/app-events/install', 'POST')
     )
-    if (!receipt.accepted) return null
+    if (!receipt.accepted) {
+        refused = true
+        return null
+    }
     const canonical = receipt.installationId ?? id
     await updateStored((s) => ({ ...s, id: canonical, accepted: true }))
     return canonical
@@ -170,7 +180,7 @@ export async function setAdMeasurement(userId: string, enabled: boolean): Promis
     const answer = await preferenceRequest(userId, 'PUT', '', {
         enabled,
         source: 'settings',
-        ...(installationId ? { installationId } : {}),
+        ...(installationId ? { installationId, userAgent: navigator.userAgent } : {}),
     })
     if (!enabled) await settle({ userId, enabled }).catch(() => undefined)
     return answer
@@ -214,7 +224,13 @@ export async function logXSignup(userId: string): Promise<void> {
 }
 
 async function enrol(userId: string, id: string): Promise<void> {
-    await preferenceRequest(userId, 'PUT', '', { enabled: true, installationId: id, source: 'signup' })
+    // The body names the WebView's user agent: a rejected WebView fetch is retried over native HTTP, which sends Dalvik's.
+    await preferenceRequest(userId, 'PUT', '', {
+        enabled: true,
+        installationId: id,
+        source: 'signup',
+        userAgent: navigator.userAgent,
+    })
     await settle({ userId, enabled: true })
 }
 

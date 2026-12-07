@@ -4,5 +4,7 @@ import { nativeCapability } from './native-capability'
 // Calls on older binaries still return the caller's unavailable fallback.
 export const installReferrerCapability = nativeCapability<{
     getReferrer(options?: undefined): Promise<{ referrer: string | null }>
-    getInstallInfo(options?: undefined): Promise<{ installedAt: number | null; advertisingId?: string | null }>
+    getInstallInfo(
+        options?: undefined
+    ): Promise<{ installedAt: number | null; deviceKey?: string | null; advertisingId?: string | null }>
 }>('InstallReferrer', { platforms: ['android'] })

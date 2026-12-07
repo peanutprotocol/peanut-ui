@@ -153,6 +153,7 @@ export interface paths {
                     "application/json": {
                         /** Format: uuid */
                         advertisingId?: string;
+                        deviceKey?: string;
                         /** Format: uuid */
                         installationId: string;
                         /** Format: date-time */
@@ -171,7 +172,8 @@ export interface paths {
                     content: {
                         /**
                          * @example {
-                         *       "accepted": true
+                         *       "accepted": true,
+                         *       "installationId": "3f0c2a5e-8d1b-4c7a-9e2f-6b5d4a3c2b1a"
                          *     }
                          */
                         "application/json": {
@@ -22071,6 +22073,7 @@ export interface paths {
                         /** Format: uuid */
                         installationId?: string;
                         source?: "signup" | "settings";
+                        userAgent?: string;
                     };
                 };
             };
