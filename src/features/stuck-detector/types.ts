@@ -163,6 +163,7 @@ export type StuckStep =
     | 'verify_declarations'
     | 'verify_tax'
     | 'verify_cpf_record'
+    | 'verify_bridge_terms'
     | 'verify_id'
     | 'verify_review'
     | 'verify_verified'

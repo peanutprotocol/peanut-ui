@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
@@ -44,6 +44,34 @@ describe('useRainCardOverview polling', () => {
         const callsAfterFailure = getOverview.mock.calls.length
 
         await jest.advanceTimersByTimeAsync(31_000)
+        expect(getOverview.mock.calls.length).toBeGreaterThan(callsAfterFailure)
+        client.clear()
+    })
+
+    it('resumes polling after a transient refetch failure on a non-cardholder', async () => {
+        getOverview
+            .mockResolvedValueOnce({
+                status: { hasApplication: false },
+                balance: null,
+                balanceUnavailable: false,
+                cards: [],
+            })
+            .mockRejectedValue(new ApiError('Service unavailable', { status: 503 }))
+
+        const { result, client } = render()
+        await waitFor(() => expect(result.current.overview?.status.hasApplication).toBe(false))
+
+        // Trigger a focus/manual refetch that fails transiently.
+        await act(async () => {
+            void result.current.refetch()
+            await jest.advanceTimersByTimeAsync(1_000)
+        })
+        await waitFor(() => expect(result.current.error).toBeTruthy())
+        const callsAfterFailure = getOverview.mock.calls.length
+
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(31_000)
+        })
         expect(getOverview.mock.calls.length).toBeGreaterThan(callsAfterFailure)
         client.clear()
     })

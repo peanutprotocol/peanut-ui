@@ -17,6 +17,7 @@ import { REFERRAL_V3_OFFER_END, REFERRAL_V3_SEASON_START } from '@/constants/ref
 import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { EInviteType } from '@/services/services.types'
 import { stashInvite } from '@/utils/invite-stash'
+import { refreshKillSwitches } from '@/features/kill-switches/kill-switches-store'
 
 jest.mock('@/constants/dev-tools.consts', () => ({ DEV_TOOLS_ENABLED: true }))
 const mockRequests: { path: string; body?: unknown }[] = []
@@ -132,7 +133,8 @@ describe(NAME, () => {
             ),
         })
         await waitFor(() => expect(setupState()).toBe('found'))
-        await act(async () => {})
+        // the fixture serves the money switch on, through the same responder
+        await act(() => refreshKillSwitches())
 
         const field = screen.getByRole('textbox', { name: k('invite.fieldLabel') })
         expect(field).toHaveValue('fulano')

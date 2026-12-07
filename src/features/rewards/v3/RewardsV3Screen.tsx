@@ -24,6 +24,7 @@ import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { RewardHistoryItem } from './RewardHistoryItem'
@@ -56,6 +57,7 @@ const InvitesGraph = dynamic(() => import('@/components/Global/InvitesGraph'), {
 export function RewardsV3Screen() {
     const t = useAppTranslations('referralRewards')
     const locale = useLocale()
+    const offerLive = useReferralOfferLive()
     const { money, instant, calendarDay } = useRewardsFormat()
     const modals = useModalsContextOptional()
     const { user } = useAuth()
@@ -88,7 +90,7 @@ export function RewardsV3Screen() {
     const empty = rewardsEmpty(data)
     const offer = referralOfferValues(locale)
     // the empty card names the offer only where it runs: the sharer's own market, as the share text decides
-    const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence)
+    const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence, offerLive)
     const legacyLine = showMoney && data.legacyEarnedUsd > 0
     // one sheet at a time: a history row closes the history sheet before its explainer opens
     const explain = (row: RewardHistoryRow, explainer: 'howItWorks' | 'notApproved') => {
@@ -115,7 +117,12 @@ export function RewardsV3Screen() {
                                         </p>
                                     </>
                                 ) : (
-                                    <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
+                                    <>
+                                        <p className="text-heading-s text-foreground-primary">
+                                            {t('offerNoneHeading')}
+                                        </p>
+                                        <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
+                                    </>
                                 )}
                             </div>
                         ) : (

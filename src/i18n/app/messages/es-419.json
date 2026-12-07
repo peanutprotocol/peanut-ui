@@ -312,6 +312,9 @@
         "openProfile": "Abrir perfil",
         "showBalance": "Mostrar saldo",
         "hideBalance": "Ocultar saldo",
+        "balanceUpdating": "Actualizando…",
+        "balanceRefreshFailed": "No se pudo actualizar",
+        "balanceUnavailable": "Saldo no disponible, reintentando",
         "drawers": {
             "sendToFriends": "Enviar a amigos",
             "sendToFriendsDescription": "Link, contactos, banco y cripto",
@@ -2094,6 +2097,8 @@
             "movePending": "El movimiento del saldo de tu tarjeta aún no está confirmado. Revisa de nuevo en un momento.",
             "moveWait": "El saldo de tu tarjeta no se puede mover ahora. Intenta más tarde.",
             "moveBalanceUnavailable": "No pudimos leer el saldo de tu tarjeta. Intenta de nuevo.",
+            "balanceUnavailable": "Saldo de la tarjeta no disponible, reintentando.",
+            "balanceUpdating": "Actualizando…",
             "moveBusy": "Hay otra acción de la tarjeta en curso. Intenta de nuevo en un momento.",
             "balanceDueTitle": "{amount} pendientes en tu tarjeta",
             "balanceDueBody": "Un pago reciente con la tarjeta terminó siendo mayor que el monto retenido al momento de pagar. Esto pasa con propinas o totales actualizados. La diferencia sigue pendiente. Contacta a soporte para saldarla.",
@@ -2182,6 +2187,7 @@
             "lookingUpBody": "Nos estamos ubicando.",
             "availableTitle": "Ya estás dentro. Falta un paso.",
             "fundingBody": "Necesitas al menos USD 10 en tu saldo de Peanut para obtener tu tarjeta. La tarjeta es gratis y el dinero sigue siendo tuyo para gastarlo con ella.",
+            "balanceUnavailable": "Saldo no disponible, reintentando.",
             "fundedBody": "Tu saldo ya alcanza. Continúa para pedir tu tarjeta.",
             "addFunds": "Agregar dinero",
             "issuedTitle": "Conoce tu Peanut Card.",
@@ -2839,7 +2845,7 @@
         "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Espera antes de enviar el siguiente y escríbele a soporte si te vuelve a pasar.",
         "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Envíala de nuevo con el nombre exacto de los datos bancarios.",
         "returnedStatus": "Devuelto",
-        "notReceivedStatus": "Aún no recibido",
+        "awaitingTransferNote": "Envía la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, toca Más acciones y luego Cancelar depósito.",
         "verificationDepositNote": "Se usa para confirmar tu cuenta. No se suma a tu saldo.",
         "belowMinimumNote": "Este depósito fue menor al mínimo de {min}, así que no se puede agregar ni devolver.",
         "perkBanner": {
@@ -3491,7 +3497,6 @@
             "agreementsNeeded": "Faltan los acuerdos",
             "notAvailable": "No disponible",
             "verifyAgain": "Verificar de nuevo con documento de {country}",
-            "verifyAgainPlain": "Verificar de nuevo",
             "verifyAgainNote": "Inicia una nueva verificación de identidad.",
             "uploadNow": "Subir ahora",
             "later": "Más tarde",
@@ -3511,8 +3516,6 @@
             "genericError": "Algo salió mal. Puedes aceptar los términos más tarde desde tu historial de actividad.",
             "confirmError": "Algo salió mal al confirmar tus términos. Inténtalo de nuevo.",
             "notAcceptedYet": "Parece que todavía no aceptaste los términos. Inténtalo de nuevo.",
-            "unconfirmedTitle": "Términos enviados",
-            "unconfirmedDescription": "Nuestro socio de pagos aún no los confirmó. No hace falta aceptarlos de nuevo.",
             "notNow": "Ahora no",
             "title": "Aceptar términos"
         },
@@ -3890,9 +3893,10 @@
         "paperworkVerification": {
             "reverify": {
                 "inviteTitle": "Vuelve a verificar tu identidad",
-                "inviteCard": "Es necesario para configurar tu tarjeta.",
-                "inviteBank": "Es necesario para abrir tu cuenta bancaria.",
-                "inviteLocal": "Es necesario para abrir tu cuenta local.",
+                "inviteCard": "Verificaste tu identidad antes de que cambiáramos el proceso. Para pedir la tarjeta, el emisor de la tarjeta necesita una foto nueva de tu documento y una selfie. Tus cuentas actuales siguen disponibles.",
+                "inviteBank": "Verificaste tu identidad antes de que cambiáramos el proceso. Para abrir una cuenta bancaria, nuestro proveedor necesita una foto nueva de tu documento y una selfie. Tus cuentas actuales siguen disponibles.",
+                "inviteLocal": "Verificaste tu identidad antes de que cambiáramos el proceso. Para abrir una cuenta local, nuestro proveedor necesita una foto nueva de tu documento y una selfie. Tus cuentas actuales siguen disponibles.",
+                "start": "Verificar identidad",
                 "pendingTitle": "Estamos revisando tu identidad",
                 "pendingDescription": "Puedes seguir usando tus cuentas actuales.",
                 "refusalTitle": "No pudimos volver a verificar tu identidad",
@@ -4328,7 +4332,7 @@
                     "local": "Configura las transferencias locales",
                     "qr": "Configura los pagos con QR"
                 },
-                "description": "Nuestro socio revisará tu solicitud.",
+                "description": "Nuestro proveedor revisará la solicitud.",
                 "identityRequired": "Termina de verificar tu identidad para continuar."
             },
             "policyHold": {
@@ -4349,6 +4353,11 @@
                 },
                 "retryLater": "Este CPF se verificó hace menos de un día. Regulariza la situación en la Receita Federal y vuelve a intentarlo mañana."
             }
+        },
+        "bridgeTerms": {
+            "sentence": "Al hacer clic en \"Aceptar\", aceptas los <terms>Términos de servicio</terms> y la <privacy>Política de privacidad</privacy> de Bridge.",
+            "accept": "Aceptar",
+            "saveFailed": "No se guardó la aceptación. Intenta de nuevo."
         }
     },
     "identity": {
@@ -5222,7 +5231,6 @@
             "subheading": "Datos bancarios para recibir pagos. Compártelos con empleadores, clientes o plataformas como Deel.",
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compártelos con empleadores, empresas o plataformas como Deel.",
             "subheadingOwnAccounts": "Datos bancarios para recibir pagos desde cuentas a tu nombre.",
-            "conditionTerms": "Quién puede pagar depende de las reglas de {currency}. Se muestran cuando la cuenta esté abierta.",
             "statePending": "Las reglas de tu estado se confirman cuando abres la cuenta.",
             "benefitStable": "Se comparten una vez y sirven para cada pago",
             "benefitBalance": "Llega en USD al saldo de Peanut",
@@ -5661,6 +5669,7 @@
         "offerHeadline": "Gana {amount} por cada amigo",
         "offerFriend": "Para amigos en países elegibles. Ellos también reciben {amount} de vuelta.",
         "offerNone": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
+        "offerNoneHeading": "Invita a tus amigos",
         "seeAll": "Ver todo",
         "reasonLegacy": "Saldo anterior",
         "rewardAmount": "Recompensa de {amount}",

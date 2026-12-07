@@ -11,6 +11,7 @@ import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslatio
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { generateInviteCodeLink } from '@/utils/general.utils'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import { captureShareEvent } from '@/utils/share-events.utils'
 
 /**
@@ -22,10 +23,11 @@ const ReferralInvitePrompt = ({ presentation, onActed, onDismissed }: AskSurface
     const t = useAppTranslations('global')
     const tOffer = useReferralOfferTranslations('global')
     const locale = useLocale()
+    const offerLive = useReferralOfferLive()
     const origin = useAppOrigin()
     const { user } = useAuth()
     const username = user?.user.username ?? ''
-    const offer = sharerSeesReferralOffer(user?.residence) ? referralOfferValues(locale) : null
+    const offer = sharerSeesReferralOffer(user?.residence, offerLive) ? referralOfferValues(locale) : null
     const { inviteLink } = generateInviteCodeLink(username, REFERRAL_SOURCES.FIRST_REWARD_PROMPT, origin)
 
     return (

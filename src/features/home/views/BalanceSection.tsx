@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { Icon, type IconName } from '@/components/Global/Icons/Icon'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Loading from '@/components/Global/Loading'
 import { printableUsdc } from '@/utils/balance.utils'
 import { formatExtendedNumber } from '@/utils/general.utils'
@@ -26,9 +27,15 @@ interface BalanceSectionProps {
     isVerified?: boolean
     balance: bigint | undefined
     isFetching: boolean
-    /** balance is the persisted last-known-good while the live sum is still
-     *  pending — dim it rather than asserting it as current */
+    /** balance is the last-known-good while the live sum is refreshing or failed —
+     *  dim it and show an updating status rather than asserting it as current */
     isStale?: boolean
+    /** true when a balance read failed (with or without a previous value) */
+    isUnavailable?: boolean
+    /** true while a balance refresh or retry is actively in flight */
+    isRetrying?: boolean
+    /** triggers an immediate refetch of both balance legs */
+    onRetry?: () => void
     isHidden: boolean
     onToggleVisibility: () => void
 }
@@ -55,11 +62,15 @@ export function BalanceSection({
     balance,
     isFetching,
     isStale,
+    isUnavailable = false,
+    isRetrying = false,
+    onRetry,
     isHidden,
     onToggleVisibility,
 }: BalanceSectionProps) {
     const t = useAppTranslations('home')
     const tNav = useTranslations('navigation')
+    const tCommon = useTranslations('common')
     const { triggerHaptic } = useAppHaptic()
     const [openDrawer, setOpenDrawer] = useHomeDrawer()
     const depositAccounts = useDepositAccountsEnabled()
@@ -85,34 +96,77 @@ export function BalanceSection({
         setOpenDrawer(drawer)
     }
 
+    const showUnavailable = !isFetching && balance === undefined && isUnavailable
+    const showLoader = isFetching || (balance === undefined && !isUnavailable)
+    const showStaleStatus = !showLoader && !showUnavailable && balance !== undefined && Boolean(isStale)
+
     return (
         <div className="flex flex-col gap-6 pb-4">
-            {/* Keep the amount's line height while its smaller spinner is visible. */}
-            <div className="flex min-h-[var(--text-heading-xl--line-height)] items-center justify-center gap-2">
-                {isFetching || balance === undefined ? (
-                    <Loading />
-                ) : (
-                    <span className={twMerge('flex items-center gap-2', isStale && 'opacity-50')}>
-                        <span className="text-heading-s text-foreground-primary">$</span>
-                        <span className="text-heading-xl text-foreground-primary">
-                            {isHidden ? '****' : formatExtendedNumber(printableUsdc(balance))}
+            <div className="flex flex-col items-center gap-1">
+                {/* Keep the amount's line height while its smaller spinner is visible. */}
+                <div className="flex min-h-[var(--text-heading-xl--line-height)] items-center justify-center gap-2">
+                    {showLoader ? (
+                        <Loading />
+                    ) : showUnavailable ? (
+                        <span
+                            className="flex items-center gap-2 text-body-m-semibold text-foreground-secondary"
+                            data-testid="balance-unavailable"
+                            role="status"
+                        >
+                            {isRetrying && <Loading className="h-3.5 w-3.5" />}
+                            <span>{t('balanceUnavailable')}</span>
                         </span>
-                    </span>
+                    ) : (
+                        <span className={twMerge('flex items-center gap-2', isStale && 'opacity-50')}>
+                            <span className="text-heading-s text-foreground-primary">$</span>
+                            <span className="text-heading-xl text-foreground-primary">
+                                {isHidden ? '****' : formatExtendedNumber(printableUsdc(balance!))}
+                            </span>
+                        </span>
+                    )}
+                    {/* toggle stays reachable even when the balance query errors
+                        (balance undefined, not fetching) — it also controls the
+                        activity amounts, matching the old page's behavior */}
+                    {!isFetching && (
+                        <button
+                            type="button"
+                            onClick={onToggleVisibility}
+                            // 20px visual — extend the pressable area to 44px (touch-target law)
+                            className="relative cursor-pointer after:absolute after:-inset-3"
+                            aria-pressed={isHidden}
+                            aria-label={isHidden ? t('showBalance') : t('hideBalance')}
+                        >
+                            <Icon name={isHidden ? 'eye-slash' : 'eye'} size={20} className="text-foreground-primary" />
+                        </button>
+                    )}
+                </div>
+                {showUnavailable && !isRetrying && onRetry && (
+                    <LinkButton onClick={onRetry} data-testid="balance-retry">
+                        {tCommon('tryAgain')}
+                    </LinkButton>
                 )}
-                {/* toggle stays reachable even when the balance query errors
-                    (balance undefined, not fetching) — it also controls the
-                    activity amounts, matching the old page's behavior */}
-                {!isFetching && (
-                    <button
-                        type="button"
-                        onClick={onToggleVisibility}
-                        // 20px visual — extend the pressable area to 44px (touch-target law)
-                        className="relative cursor-pointer after:absolute after:-inset-3"
-                        aria-pressed={isHidden}
-                        aria-label={isHidden ? t('showBalance') : t('hideBalance')}
+                {showStaleStatus && (
+                    <div
+                        className="flex items-center justify-center gap-2 text-body-xs text-foreground-secondary"
+                        data-testid="balance-updating"
+                        role="status"
                     >
-                        <Icon name={isHidden ? 'eye-slash' : 'eye'} size={20} className="text-foreground-primary" />
-                    </button>
+                        {!isUnavailable || isRetrying ? (
+                            <>
+                                <Loading className="h-3 w-3" />
+                                <span>{t('balanceUpdating')}</span>
+                            </>
+                        ) : (
+                            <>
+                                <span>{t('balanceRefreshFailed')}</span>
+                                {onRetry && (
+                                    <LinkButton onClick={onRetry} data-testid="balance-retry">
+                                        {tCommon('tryAgain')}
+                                    </LinkButton>
+                                )}
+                            </>
+                        )}
+                    </div>
                 )}
             </div>
             <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-x-3 px-6">
