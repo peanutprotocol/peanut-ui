@@ -163,23 +163,29 @@ describe('Rain identity waiting acceptance', () => {
         rerender()
         expect(result.current.applyError).toBeNull()
     })
-    // TASK-24764: the API answers this while the identity setup of a user verified before Smart Paperwork
-    // is open. "Failed to apply for card" was false and its retry could never work.
-    it('a user verified before Smart Paperwork waits on the ID check, then applies once it is done', async () => {
+    // TASK-24764: the API answers this while work holds the card of a user verified before Smart Paperwork
+    // (an identity check, a residence change). "Failed to apply for card" was false and its retry never worked.
+    it('a user verified before Smart Paperwork waits on the ID check, then applies when they come back', async () => {
         mockApplyForCard
             .mockResolvedValueOnce({ status: 'pending' })
             .mockResolvedValueOnce({ status: 'pending', rainUserId: 'rain-1' })
-        const { result } = renderHook(() => useCardFlow())
+        const first = renderHook(() => useCardFlow())
 
         await act(async () => {
-            await result.current.handleApply(true)
+            await first.result.current.handleApply(true)
         })
 
-        expect(result.current.pendingApplication).toBe('pending-identity')
-        expect(result.current.applyError).toBeNull()
+        expect(first.result.current.pendingApplication).toBe('pending-identity')
+        expect(first.result.current.applyError).toBeNull()
         expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_APPLY_FAILED, expect.anything())
         expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_APPLY_SUCCEEDED, expect.anything())
         expect(window.localStorage.getItem('card_issuance_celebration_pending_v1:user-1')).toBeNull()
+
+        // The wait screen has no apply control and nothing re-applies by itself: the person leaves and
+        // opens the card page again, which starts without the wait.
+        first.unmount()
+        const { result } = renderHook(() => useCardFlow())
+        expect(result.current.pendingApplication).toBeNull()
 
         await act(async () => {
             await result.current.handleApply(true)

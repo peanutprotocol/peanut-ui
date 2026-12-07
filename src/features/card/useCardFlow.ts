@@ -468,8 +468,9 @@ export function useCardFlow() {
             if (res.status === 'pending-identity' || pendingWithoutProvider) {
                 setPendingTerms(null)
                 setPendingCountryConfirmation(null)
-                // Nothing reached Rain. A one-shot user's held claim is replayed by a job; anyone else
-                // waits on their identity setup, which is no failure to retry (TASK-24764).
+                // Nothing reached Rain. A one-shot user's held claim is replayed by a job. Anyone else waits
+                // on work that holds the card (an identity check, a residence change, a Rain delivery); no
+                // retry here can help, and the person applies again when they come back (TASK-24764).
                 setPendingApplication(
                     res.status === 'pending-identity' || user?.identityVerification?.oneShot !== true
                         ? 'pending-identity'
