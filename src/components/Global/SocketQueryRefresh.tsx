@@ -8,7 +8,7 @@ import { useWebSocket } from '@/hooks/useWebSocket'
 import { RAIN_CARD_OVERVIEW_QUERY_KEY } from '@/hooks/useRainCardOverview'
 import { isInSubmissionWindow } from '@/hooks/useSubmissionWindow'
 import { hasPreparingCapability } from '@/hooks/useUserAutoRefresh'
-import { REQUEST_FULFILLMENT, TRANSACTIONS, USER } from '@/constants/query.consts'
+import { PIX_PAY, REQUEST_FULFILLMENT, TRANSACTIONS, USER } from '@/constants/query.consts'
 import type { RainCardBalanceChangedData } from '@/services/websocket'
 
 // One webhook can move several rails, and each moved rail is its own push, all
@@ -40,8 +40,12 @@ export function SocketQueryRefresh() {
         void queryClient.invalidateQueries({ queryKey: [REQUEST_FULFILLMENT] })
     }, [queryClient])
 
+    // [TRANSACTIONS] covers the history list and every history entry read (useHistoryEntry). A Pix QR
+    // payment's read is not under it, and its screen waits on that read: after a ping the open payment
+    // reads its result now, not at its next poll.
     const refetchHistoryAndBalance = useCallback(() => {
         queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
+        queryClient.invalidateQueries({ queryKey: [PIX_PAY] })
         queryClient.invalidateQueries({ queryKey: ['balance'] })
         refetchRequestFulfillment()
     }, [queryClient, refetchRequestFulfillment])

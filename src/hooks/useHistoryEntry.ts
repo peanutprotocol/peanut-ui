@@ -9,6 +9,9 @@ import { parseHistoryEntry } from '@/services/history-response'
 const SETTLING_POLL_MS = 15_000
 // a card entry carries no completedAt to bound a payback wait by, so the receipt bounds it by its own reads
 const PAYBACK_POLL_LIMIT = SETTLE_WINDOW_MS / SETTLING_POLL_MS
+// A caller that waits on the result reads again after a failed first read, at most this many times:
+// about a minute at 3 s, with the client's own retries between.
+const FAILED_FIRST_READ_LIMIT = 10
 
 const historyEntryDecoder = customDecoder<HistoryEntry>('GET /history/:id', parseHistoryEntry)
 
@@ -25,11 +28,20 @@ const paybackStartReads = new WeakMap<object, number>()
  * after the row completes. A completed card or QR payment also polls while
  * its Rewards payback is PENDING, for at most the same ten minutes from the
  * first PENDING read.
+ *
+ * `pollMs` is for a screen that waits on the result (a Pix payout's outcome):
+ * the interval it returns replaces the 15 s while the entry settles, and keeps
+ * a failed first read trying again, a bounded number of times. Undefined keeps
+ * the default. It gets no entry until a read succeeds.
  */
 export function useHistoryEntry(
     entryId: string | null | undefined,
     kind: IntentKind | undefined,
-    { enabled = true, retry }: { enabled?: boolean; retry?: boolean } = {}
+    {
+        enabled = true,
+        retry,
+        pollMs,
+    }: { enabled?: boolean; retry?: boolean; pollMs?: (entry: HistoryEntry | undefined) => number | undefined } = {}
 ) {
     return useQuery({
         queryKey: [TRANSACTIONS, 'entry', entryId, kind],
@@ -47,8 +59,12 @@ export function useHistoryEntry(
         },
         refetchInterval: (query) => {
             const { state } = query
-            if (!state.data) return false
-            if (isSettling(state.data, Date.now())) return SETTLING_POLL_MS
+            const waitingMs = pollMs?.(state.data)
+            if (!state.data) {
+                // a waiting screen with no entry would otherwise show its loader until its own timeout
+                return waitingMs !== undefined && state.errorUpdateCount < FAILED_FIRST_READ_LIMIT ? waitingMs : false
+            }
+            if (isSettling(state.data, Date.now())) return waitingMs ?? SETTLING_POLL_MS
             if (state.data.extraData?.rewardsPaidBack?.state !== 'PENDING') {
                 paybackStartReads.delete(query)
                 return false
