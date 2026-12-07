@@ -1,12 +1,12 @@
 'use client'
 
 import { useEffect } from 'react'
-import { startXAppMeasurement } from '@/services/x-app-measurement'
+import { resendPendingPreference, startXAppMeasurement } from '@/services/x-app-measurement'
 
-/** Reports the Android install once; a settled install makes no request. */
+/** Reports the Android install once, and sends an unanswered preference again; a settled state makes no request. */
 export function XAppMeasurementBootstrap() {
     useEffect(() => {
-        const start = () => void startXAppMeasurement()
+        const start = () => void Promise.all([startXAppMeasurement(), resendPendingPreference()])
         start()
         window.addEventListener('online', start)
         return () => window.removeEventListener('online', start)

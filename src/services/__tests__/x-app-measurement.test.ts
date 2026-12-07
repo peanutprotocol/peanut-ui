@@ -153,19 +153,21 @@ it('sends a lost sign-up enrollment again on a later cold start, only to the sam
     await measurement.startXAppMeasurement()
     mockApiFetch.mockRejectedValueOnce(new Error('offline'))
     await measurement.logXSignup('user-a')
-    expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true, enrol: 'user-a' })
+    expect(JSON.parse(mockStore.get(KEY)!)).toEqual({
+        id: ID,
+        accepted: true,
+        pending: { userId: 'user-a', enabled: true },
+    })
 
     mockTokenUser = 'user-b'
     coldStart()
     mockApiFetch.mockClear()
-    await measurement.startXAppMeasurement()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await measurement.resendPendingPreference()
     expect(mockApiFetch).not.toHaveBeenCalled()
 
     mockTokenUser = 'user-a'
     coldStart()
-    await measurement.startXAppMeasurement()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await measurement.resendPendingPreference()
     expect(calls('/users/me/ad-measurement').map(([, o]) => JSON.parse(o.body))).toEqual([
         { enabled: true, installationId: ID, source: 'signup' },
     ])
@@ -203,4 +205,64 @@ it('names the installation when reading or opting in on Android only', async () 
 it('writes nothing to another account after a session change', async () => {
     mockSession = false
     await expect(measurement.setAdMeasurement('user-a', false)).rejects.toThrow('Session changed')
+})
+
+describe('a failed opt-out', () => {
+    const optOutFails = async () => {
+        mockNative = false
+        mockApiFetch.mockRejectedValueOnce(new Error('offline'))
+        await expect(measurement.setAdMeasurement('user-a', false)).rejects.toThrow('offline')
+        coldStart()
+        mockApiFetch.mockClear()
+    }
+    const sent = () => calls('/users/me/ad-measurement').map(([, o]) => [o.method, o.body])
+
+    it('is sent again after a restart for the same user, on web too, and shows as off meanwhile', async () => {
+        await optOutFails()
+        expect(await measurement.getAdMeasurement('user-a')).toEqual({ enabled: false, available: true })
+        mockApiFetch.mockClear()
+        await measurement.resendPendingPreference()
+        expect(sent()).toEqual([['PUT', '{"enabled":false,"source":"settings"}']])
+        expect(mockNativeCall).not.toHaveBeenCalled()
+        expect(calls('/app-events')).toHaveLength(0)
+    })
+
+    it('is never sent for another signed-in account', async () => {
+        await optOutFails()
+        mockTokenUser = 'user-b'
+        await measurement.resendPendingPreference()
+        expect(mockApiFetch).not.toHaveBeenCalled()
+        expect((await measurement.getAdMeasurement('user-b')).enabled).toBe(true)
+    })
+
+    it('is forgotten once the API answers', async () => {
+        await optOutFails()
+        await measurement.resendPendingPreference()
+        expect(JSON.parse(mockStore.get(KEY)!)).toEqual({})
+        mockApiFetch.mockClear()
+        await measurement.resendPendingPreference()
+        expect(mockApiFetch).not.toHaveBeenCalled()
+    })
+
+    it('is withdrawn by the same user opting back in', async () => {
+        await optOutFails()
+        mockApiFetch.mockRejectedValueOnce(new Error('offline'))
+        await expect(measurement.setAdMeasurement('user-a', true)).rejects.toThrow('offline')
+        mockApiFetch.mockClear()
+        await measurement.resendPendingPreference()
+        expect(mockApiFetch).not.toHaveBeenCalled()
+    })
+
+    it('wins over a pending sign-up enrollment', async () => {
+        await measurement.startXAppMeasurement()
+        mockApiFetch.mockRejectedValueOnce(new Error('offline'))
+        await measurement.logXSignup('user-a')
+        mockApiFetch.mockRejectedValueOnce(new Error('offline'))
+        await expect(measurement.setAdMeasurement('user-a', false)).rejects.toThrow('offline')
+        coldStart()
+        mockApiFetch.mockClear()
+        await measurement.resendPendingPreference()
+        expect(sent()).toEqual([['PUT', '{"enabled":false,"source":"settings"}']])
+        expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
+    })
 })

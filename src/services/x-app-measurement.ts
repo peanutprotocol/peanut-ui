@@ -19,8 +19,10 @@ const ENROLLMENT_WINDOW_MS = 7 * 24 * 60 * 60_000
 const PREFERENCE_PATH = '/users/me/ad-measurement'
 
 export type AdMeasurement = paths['/users/me/ad-measurement']['get']['responses'][200]['content']['application/json']
-// `enrol` names the user whose sign-up enrollment has not been answered yet.
-type StoredInstall = { id: string; accepted: boolean; enrol?: string }
+// The one stored key, on every client: the Android installation, and a preference the API has
+// not answered yet for the user it names. An opt-out always replaces a pending sign-up enrollment.
+type Pending = { userId: string; enabled: boolean }
+type Stored = { id?: string; accepted?: boolean; pending?: Pending }
 
 export const supportsXAppMeasurement = () =>
     isAndroidNative() && isNativeBridge() && isAnalyticsCaptureBuild() && !isDemoMode()
@@ -38,6 +40,7 @@ const preferenceDecoders = {
 }
 
 let registering: Promise<string | null> | null = null
+let storing: Promise<unknown> = Promise.resolve()
 
 /**
  * The installation id the API accepted, reporting the install at most once.
@@ -57,19 +60,15 @@ export function startXAppMeasurement(): Promise<string | null> {
 }
 
 async function registerInstall(): Promise<string | null> {
-    const { Preferences } = await import('@capacitor/preferences')
-    const stored = parseStoredInstall((await Preferences.get({ key: INSTALL_KEY })).value)
-    if (stored?.accepted) {
-        if (stored.enrol) void resendSignup(stored.enrol, stored.id).catch(() => undefined)
-        return stored.id
-    }
+    const stored = await readStored()
+    if (stored.id && stored.accepted) return stored.id
     const { installedAt } = await installInfo.call('getInstallInfo', undefined, () => ({ installedAt: null }))
     // Settled without a request: an old binary, or an install the API can no longer use. A stored id was
     // already offered, and the API answers a known id whatever its age, so it retries until it cannot bind.
-    if (!installedAt || installedAt < Date.now() - (stored ? ENROLLMENT_WINDOW_MS : INSTALL_REPORT_WINDOW_MS))
+    if (!installedAt || installedAt < Date.now() - (stored.id ? ENROLLMENT_WINDOW_MS : INSTALL_REPORT_WINDOW_MS))
         return null
-    const id = stored?.id ?? crypto.randomUUID()
-    if (!stored) {
+    const id = stored.id ?? crypto.randomUUID()
+    if (!stored.id) {
         const config = await decodeApiResponseOrThrow(
             await apiFetch('/app-events/config', { includeAuth: false, redactTelemetry: true }),
             openApiDecoder('GET /app-events/config'),
@@ -78,7 +77,7 @@ async function registerInstall(): Promise<string | null> {
         // An update of an app installed before the rollout is never a new install.
         if (!config.enabled || !config.startedAt || !(installedAt >= Date.parse(config.startedAt))) return null
         // Persist before the request, so a lost response retries the same installation.
-        await saveInstall({ id, accepted: false })
+        await updateStored((s) => ({ ...s, id, accepted: false }))
     }
     const { accepted } = await decodeApiResponseOrThrow(
         await apiFetch('/app-events/install', {
@@ -95,71 +94,109 @@ async function registerInstall(): Promise<string | null> {
         meta('/app-events/install', 'POST')
     )
     if (!accepted) return null
-    await saveInstall({ id, accepted: true })
+    await updateStored((s) => ({ ...s, id, accepted: true }))
     return id
 }
 
-async function saveInstall(install: StoredInstall): Promise<void> {
+async function readStored(): Promise<Stored> {
     const { Preferences } = await import('@capacitor/preferences')
-    await Preferences.set({ key: INSTALL_KEY, value: JSON.stringify(install) })
-}
-
-function parseStoredInstall(value: string | null): StoredInstall | null {
     try {
-        const parsed: unknown = JSON.parse(value ?? 'null')
-        if (parsed && typeof parsed === 'object' && 'id' in parsed && typeof parsed.id === 'string')
-            return {
-                id: parsed.id,
-                accepted: 'accepted' in parsed && parsed.accepted === true,
-                ...('enrol' in parsed && typeof parsed.enrol === 'string' ? { enrol: parsed.enrol } : {}),
-            }
+        const parsed = JSON.parse((await Preferences.get({ key: INSTALL_KEY })).value ?? '{}')
+        const { id, accepted, pending } = parsed && typeof parsed === 'object' ? parsed : {}
+        return {
+            ...(typeof id === 'string' && { id, accepted: accepted === true }),
+            ...(typeof pending?.userId === 'string' && {
+                pending: { userId: pending.userId, enabled: !!pending.enabled },
+            }),
+        }
     } catch {
         // An unreadable value starts a new installation.
+        return {}
     }
-    return null
 }
+
+/** Writes one change at a time, so a read-modify-write never loses another one. */
+function updateStored(change: (stored: Stored) => Stored): Promise<void> {
+    const write = storing.then(async () => {
+        const { Preferences } = await import('@capacitor/preferences')
+        await Preferences.set({ key: INSTALL_KEY, value: JSON.stringify(change(await readStored())) })
+    })
+    storing = write.catch(() => undefined)
+    return write
+}
+
+/** Forgets a pending preference once the API answered it, unless a newer one replaced it. */
+const settle = (sent: Pending) =>
+    updateStored((s) =>
+        s.pending?.userId === sent.userId && s.pending.enabled === sent.enabled ? { ...s, pending: undefined } : s
+    )
 
 /** The stored choice and whether it can be turned on now. Throws when unknown (offline, or an API without the route). */
 export async function getAdMeasurement(userId: string): Promise<AdMeasurement> {
     const installationId = await startXAppMeasurement()
-    return preferenceRequest(userId, 'GET', installationId ? `?installationId=${installationId}` : '')
+    const [answer, { pending }] = await Promise.all([
+        preferenceRequest(userId, 'GET', installationId ? `?installationId=${installationId}` : ''),
+        readStored(),
+    ])
+    // An opt-out the API has not answered yet already counts.
+    return pending?.userId === userId && !pending.enabled ? { ...answer, enabled: false } : answer
 }
 
 /** The user's own switch, on any client. Answers with the stored state: a refused opt-in is a state, not an error. */
 export async function setAdMeasurement(userId: string, enabled: boolean): Promise<AdMeasurement> {
+    // Persist an opt-out before the request, so a lost one is sent again; this user's opt-in withdraws it.
+    // Storage is best effort here: a browser that blocks it still gets the request.
+    await updateStored((s) =>
+        !enabled
+            ? { ...s, pending: { userId, enabled } }
+            : s.pending?.userId === userId
+              ? { ...s, pending: undefined }
+              : s
+    ).catch(() => undefined)
     const installationId = enabled ? await startXAppMeasurement() : null
-    return preferenceRequest(userId, 'PUT', '', {
+    const answer = await preferenceRequest(userId, 'PUT', '', {
         enabled,
         source: 'settings',
         ...(installationId ? { installationId } : {}),
     })
+    if (!enabled) await settle({ userId, enabled }).catch(() => undefined)
+    return answer
+}
+
+/** Sends an unanswered preference again, only while its own user is signed in. Never throws. */
+export async function resendPendingPreference(): Promise<void> {
+    try {
+        const { id, pending } = await readStored()
+        if (!pending) return
+        await authReady()
+        if (tokenUserId(getAuthToken()) !== pending.userId) return
+        if (!pending.enabled) await setAdMeasurement(pending.userId, false)
+        else if (id) await enrol(pending.userId, id)
+    } catch {
+        // Sent again on the next launch or reconnect.
+    }
 }
 
 /**
  * Default-on enrollment when an Android sign-up completes. Fire and forget: it
- * never throws or delays sign-up. Until the API answers, the installation key
- * names the user, and a later cold start with that user signed in sends it again;
- * on the server a stored choice always wins, so a repeat is harmless.
+ * never throws or delays sign-up. Until the API answers, it stays pending for the
+ * user, and a later launch with that user signed in sends it again; on the server
+ * a stored choice always wins, so a repeat is harmless.
  */
 export async function logXSignup(userId: string): Promise<void> {
     try {
         const id = await startXAppMeasurement()
         if (!id) return
-        await saveInstall({ id, accepted: true, enrol: userId })
+        await updateStored((s) => (s.pending?.enabled === false ? s : { ...s, pending: { userId, enabled: true } }))
         await enrol(userId, id)
     } catch {
         // Retried on a later cold start.
     }
 }
 
-async function resendSignup(userId: string, id: string): Promise<void> {
-    await authReady()
-    if (tokenUserId(getAuthToken()) === userId) await enrol(userId, id)
-}
-
 async function enrol(userId: string, id: string): Promise<void> {
     await preferenceRequest(userId, 'PUT', '', { enabled: true, installationId: id, source: 'signup' })
-    await saveInstall({ id, accepted: true })
+    await settle({ userId, enabled: true })
 }
 
 async function preferenceRequest(
