@@ -1242,7 +1242,7 @@ const PENDING_EUR_DEPOSIT_ENTRY = {
 }
 
 // Release 171 journey: a EUR top-up the person started and never sent. Bridge's awaiting_funds is the
-// wire status; the receipt reads "Not received yet" with the bank details open.
+// wire status; the receipt reads "Pending" with the next step under it and the bank details open (TASK-25708).
 const NOT_RECEIVED_EUR_DEPOSIT_ENTRY = {
     ...PENDING_EUR_DEPOSIT_ENTRY,
     uuid: 'fixture-not-received-eur-deposit',
@@ -2689,6 +2689,8 @@ const THIRD_PAYMENT_HISTORY = {
     ],
     hasMore: false,
 }
+/** The money switch for the friend offer; the demo api answers {} (off), so offer fixtures turn it on. */
+const REFERRAL_OFFER_LIVE = { referralV3OfferLive: true }
 /**
  * The invite page's lookup of a link from alice, a demo contact whose public profile the demo api serves. The api
  * decides the friend's offer by the visitor's country (here: residence answer or ip), so each fixture names it.
@@ -2848,6 +2850,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
                     onboardingResolved: true,
                     referralOfferEligible: true,
                 },
+                'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             },
             // inside the referral v3 offer window; the capture's own day is before the season
             now: INVITE_OFFER_WINDOW_NOW,
@@ -2866,6 +2869,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
                     onboardingResolved: true,
                     referralOfferEligible: true,
                 },
+                'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             },
             now: INVITE_OFFER_WINDOW_NOW,
             capture: { expectSelector: '[data-setup-stage][data-setup-state="found"]' },
@@ -3928,6 +3932,7 @@ export const FIXTURES: Record<string, Fixture> = {
             // a visitor in Argentina: the api finds the friend's market
             'POST /invites/validate': invitedByAlice(true),
             'GET /users/username/alice': { badges: [ALICE_BETA_TESTER_BADGE] },
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
         },
         now: INVITE_OFFER_WINDOW_NOW,
         capture: { expectSelector: '[data-testid="shared-badge-row"]' },
@@ -4190,6 +4195,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 Rewards for a new inviter where the offer runs: only the balance card, with the offer.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_NEW_INVITER,
             'GET /users/me': {
                 residence: {
@@ -4293,6 +4299,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home: an invited friend just earned their first reward.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FIRST_FRIEND_REWARD,
             'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
         },
@@ -4305,6 +4312,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home after a bank deposit of $10 or more.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_NEW_INVITER,
             'GET /users/history': { entries: [DEPOSIT_COMPLETED_ENTRY], hasMore: false },
             'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
@@ -4318,6 +4326,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: "Referral v3 invite prompt over home after the user's third payment.",
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_NEW_INVITER,
             'GET /users/history': THIRD_PAYMENT_HISTORY,
             'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
@@ -4331,6 +4340,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home after an invited friend reached a step.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_STEP,
             'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
         },
@@ -4343,6 +4353,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt held by the weekly cap: a new deposit, no prompt.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_NEW_INVITER,
             'GET /users/history': { entries: [DEPOSIT_COMPLETED_ENTRY], hasMore: false },
             'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
@@ -6681,9 +6692,24 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'history-bank-deposit-not-received': {
         route: '/history?tx=fixture-not-received-eur-deposit',
-        about: 'A EUR top-up the provider has not received: the receipt reads "Not received yet", bank details open.',
+        about: 'A EUR top-up the provider has not received: "Pending", a line to send the transfer or cancel it, bank details open.',
         responses: {
             'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
+        },
+    },
+    'history-bank-deposit-not-received-row': {
+        route: '/history',
+        waitFor: '[data-testid="transaction-card"]',
+        about: 'The activity row of a EUR top-up the provider has not received: the pending clock, as every pending row.',
+        responses: {
+            'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+        },
+    },
+    'receipt-bank-deposit-not-received': {
+        route: '/receipt?id=fixture-not-received-eur-deposit',
+        about: 'The receipt page of a EUR top-up not received: Pending, with no next-step line (it has no cancel).',
+        responses: {
             'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
         },
     },
@@ -7133,6 +7159,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Early-user reward drawer over home, opened by the user flag.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /users/me': { showEarlyUserModal: true },
             // the announcement waits for a quiet third session; the server's policy lets a capture's first one open it
             'GET /users/me/attention': {
@@ -8417,6 +8444,26 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             ...KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-local-refused'].responses,
             'POST /users/kyc/features/local/activate': { state: 'refused', reason: 'local_served_elsewhere' },
+        },
+    },
+    // TASK-25694: a verified Germany resident with no Bridge customer yet: "Set up bank accounts" is Bridge's
+    // sentence with the EEA documents and an Accept that records the terms, then opens the account.
+    'feature-activation-bank-accept-terms': {
+        ...KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-bank-ready'],
+        capture: undefined,
+        about: "First use bank for a verified EEA resident: Bridge's sentence and its S.A. documents, and Accept.",
+        responses: {
+            ...KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-bank-ready'].responses,
+            'GET /users/me': {
+                ...(KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-bank-ready'].responses?.[
+                    'GET /users/me'
+                ] as object),
+                residence: {
+                    verified: { country: 'DE', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+            },
         },
     },
     // TASK-24968: Bridge refused the customer as a duplicate; the bank screens name it and offer support.

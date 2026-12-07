@@ -15,6 +15,7 @@ import { useAuth } from '@/context/authContext'
 import { updateUserById } from '@/app/actions/users'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import type { AskSurfaceProps } from '@/features/attention/types'
 
 /**
@@ -28,8 +29,9 @@ const EarlyUserDrawer = ({ onDismissed, presentation }: AskSurfaceProps) => {
     const t = useAppTranslations('global')
     const tOffer = useReferralOfferTranslations('global')
     const locale = useLocale()
+    const offerLive = useReferralOfferLive()
     const { user, fetchUser } = useAuth()
-    const offer = sharerSeesReferralOffer(user?.residence) ? referralOfferValues(locale) : null
+    const offer = sharerSeesReferralOffer(user?.residence, offerLive) ? referralOfferValues(locale) : null
     const inviteLink = generateInviteCodeLink(
         user?.user.username ?? '',
         REFERRAL_SOURCES.EARLY_USER_DRAWER,

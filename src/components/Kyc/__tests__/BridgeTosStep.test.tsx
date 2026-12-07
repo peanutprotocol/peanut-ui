@@ -206,11 +206,11 @@ describe('BridgeTosStep', () => {
 
     /*
      * TASK-24909: Bridge has the signature, the account still asks for terms
-     * (one user accepted 30 times). The step says the acceptance was sent and
-     * offers no new terms page and no "try again".
+     * (one user accepted 30 times). Another terms page cannot change it, so the
+     * step ends as an acceptance (TASK-25708 B3: no "Terms sent" modal).
      */
     it.each(['returned', 'tos_accepted'] as const)(
-        'ends on a sent acceptance Bridge has not confirmed yet, closed as %s',
+        'completes on a sent acceptance Bridge has not confirmed yet, closed as %s',
         async (source) => {
             mockResolveClose.mockResolvedValue('unconfirmed')
             const { onComplete, onSkip } = renderStep()
@@ -218,16 +218,10 @@ describe('BridgeTosStep', () => {
             mockGetBridgeTosLink.mockClear()
 
             await act(async () => closeIframe?.(source))
-            expect(onComplete).not.toHaveBeenCalled()
-            expect(screen.getByText(TOS.unconfirmedTitle)).toBeInTheDocument()
-            expect(screen.getByText(TOS.unconfirmedDescription)).toBeInTheDocument()
+            expect(onComplete).toHaveBeenCalledTimes(1)
+            expect(onSkip).not.toHaveBeenCalled()
             expect(screen.queryByText(TOS.confirmError)).not.toBeInTheDocument()
             expect(screen.queryByText(TOS.notAcceptedYet)).not.toBeInTheDocument()
-            expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
-            expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
-
-            await act(async () => screen.getByRole('button', { name: 'Got it' }).click())
-            expect(onSkip).toHaveBeenCalled()
             expect(mockGetBridgeTosLink).not.toHaveBeenCalled()
         }
     )
@@ -306,7 +300,7 @@ describe('BridgeTosStep', () => {
 
         await act(async () => closeIframe?.('tos_accepted'))
         expect(onAccepted).toHaveBeenCalledTimes(1)
-        expect(onComplete).not.toHaveBeenCalled()
+        expect(onComplete).toHaveBeenCalledTimes(1)
 
         const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
         expect(result.current.has('accept-tos')).toBe(true)
@@ -349,7 +343,7 @@ describe('BridgeTosStep', () => {
             await pendingClose
         })
         expect(onAccepted).toHaveBeenCalledTimes(1)
-        expect(screen.getByText(TOS.unconfirmedTitle)).toBeInTheDocument()
+        expect(onComplete).toHaveBeenCalledTimes(1)
 
         const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
         expect(result.current.has('accept-tos')).toBe(true)

@@ -11,6 +11,7 @@ import InvitesPage from '@/components/Invites/InvitesPage'
 import { FIXTURES } from '@/dev/fixtures/registry'
 import { SCREENS } from '@/dev/screens/catalogue'
 import { renderWithIntl } from '@/test-utils/intl'
+import { refreshKillSwitches } from '@/features/kill-switches/kill-switches-store'
 
 let mockSearch = ''
 
@@ -118,6 +119,8 @@ describe('guest invite fixtures', () => {
         expect(row).toHaveTextContent(/^alice earned Beta Tester$/)
         const title = screen.getByRole('heading', { name: 'alice invited you to Peanut' })
         expect(row.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        // the fixture serves the money switch on, through the same responder
+        await act(() => refreshKillSwitches())
         await waitFor(() => expect(screen.getByText(OFFER)).toBeInTheDocument())
         expect(screen.queryByText(PLAIN)).not.toBeInTheDocument()
         // the page sends no country: the api decides the visitor's market by the request's ip

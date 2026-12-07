@@ -44,6 +44,9 @@ import { localizedCountryName } from '@/utils/country-name.utils'
 import { approvedResidenceCountry, residenceMoveOf, residenceSupportOnly } from '@/utils/residence-profile'
 import { identityDocuments } from '@/utils/kyc-document-plan.utils'
 import { IdentityDocumentScreen } from './components/IdentityDocumentScreen'
+import { BridgeTermsStepScreen } from './components/BridgeTermsStepScreen'
+import { useBridgeTermsAcceptance } from './useBridgeTermsAcceptance'
+import { verifyTermsToAccept } from '@/utils/bridge-terms.utils'
 import { QuestionStepScreen, trackSaveOutcome } from './components/QuestionStepScreen'
 import { LoadFailed, VerifyLoading } from './components/LoadScreens'
 import { ResidenceNotSupportedScreen } from './components/ResidenceNotSupportedScreen'
@@ -85,6 +88,7 @@ import {
     stepProgress,
     stepUnchanged,
     type VerifyStep,
+    BRIDGE_TERMS_STEP,
 } from './paperworkVerification.utils'
 import { saveSteps, type AnswerFormError, type SaveOutcome } from './useAnswerForm'
 import type { UnsavedExit } from './exitForNow.types'
@@ -682,10 +686,21 @@ function PaperworkVerificationSteps({
             }),
         [screens, questions.steps]
     )
-    const progressTotal = pageCounts.reduce((total, count) => total + count, 2)
+    // Bridge opens the bank accounts at the approval, so its terms come before the ID (TASK-25694).
+    const termsDocuments = verifyTermsToAccept(plan?.features?.bank === true, user?.residence)
+    const termsStep = !!termsDocuments
+    const bridgeTerms = useBridgeTermsAcceptance()
+    const progressTotal = pageCounts.reduce((total, count) => total + count, termsStep ? 3 : 2)
     const steps = useMemo<VerifyStep[]>(
-        () => [...questionIds, 'id', 'review', 'verified', 'address-proof'],
-        [questionIds]
+        () => [
+            ...questionIds,
+            ...(termsStep ? ([BRIDGE_TERMS_STEP] as const) : []),
+            'id' as const,
+            'review' as const,
+            'verified' as const,
+            'address-proof' as const,
+        ],
+        [questionIds, termsStep]
     )
     const allAnswered = questions.steps.every((s) => s.answered)
     const approved = !!status && APPROVED_STATUSES.has(status)
@@ -739,6 +754,7 @@ function PaperworkVerificationSteps({
         defaultStep: asking ? openedOn : entry,
         guards: {
             ...Object.fromEntries(questionIds.map((id) => [id, { ok: asking }])),
+            [BRIDGE_TERMS_STEP]: { ok: asking && allAnswered && termsStep },
             id: { ok: asking && (allAnswered || documentRequired) },
             review: { ok: reviewing || failed },
             verified: { ok: approved },
@@ -827,7 +843,9 @@ function PaperworkVerificationSteps({
         reviewingAnswers.current = !stepper.isFirst
         linkedQuestion.current = null
         enterLastPage.current =
-            step === 'id' ? questionIds.at(-1) : questionIds[questionIds.findIndex((id) => id === step) - 1]
+            step === 'id' || step === BRIDGE_TERMS_STEP
+                ? questionIds.at(-1)
+                : questionIds[questionIds.findIndex((id) => id === step) - 1]
         setSettling(false)
         void stepper.back()
     }
@@ -926,8 +944,9 @@ function PaperworkVerificationSteps({
         reviewingAnswers.current = reviewing && !!following
         linkedQuestion.current = null
         enterLastPage.current = undefined
-        // after the last answer, straight to the ID type picker: no second overview (Kush, 2026-11-18)
-        void stepper.goTo(following ?? 'id')
+        // after the last answer, straight to the ID type picker: no second overview (Kush, 2026-11-18),
+        // through Bridge's terms when bank is in the plan
+        void stepper.goTo(following ?? (termsStep ? BRIDGE_TERMS_STEP : 'id'))
 
         const submission = ++submissions.current
         if (!waitForSave && changed.length) saves.current = saves.current.then(persist).then(() => undefined)
@@ -944,7 +963,7 @@ function PaperworkVerificationSteps({
                 readFlowQuestions(checkpointCurrent),
                 readFlowPlan(),
             ])
-            if (!checkpointCurrent() || stepRef.current !== 'id') return
+            if (!checkpointCurrent() || (stepRef.current !== 'id' && stepRef.current !== BRIDGE_TERMS_STEP)) return
             if (freshPlan) setPlan(freshPlan)
             const open = freshQuestions && resumeStep(freshQuestions)
             if (freshQuestions) setQuestions(freshQuestions)
@@ -1342,6 +1361,23 @@ function PaperworkVerificationSteps({
                               setResidenceOpen(true)
                           }
                 }
+            />
+        )
+    } else if (step === BRIDGE_TERMS_STEP && termsDocuments) {
+        screen = (
+            <BridgeTermsStepScreen
+                documents={termsDocuments}
+                progress={{ current: progressTotal - 1, total: progressTotal }}
+                accepting={bridgeTerms.accepting}
+                failed={bridgeTerms.failed}
+                onAccept={() =>
+                    void bridgeTerms.accept().then((ok) => {
+                        if (ok && stepRef.current === BRIDGE_TERMS_STEP) void stepper.goTo('id')
+                    })
+                }
+                onSkip={() => void stepper.goTo('id')}
+                onBack={backThroughQuestions}
+                onExit={leave}
             />
         )
     } else if (step === 'id') {
