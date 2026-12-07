@@ -147,6 +147,7 @@ describe('useWallet spendable balance', () => {
         expect(result.current.isSpendableBalanceStale).toBe(true)
         expect(result.current.isFetchingSpendableBalance).toBe(false)
         expect(result.current.formattedSpendableBalance).toBe('120.50')
+        expect(result.current.spendableBalanceDecimal).toBeUndefined()
     })
 
     it('replaces the cached value with the live sum once Rain answers, and re-caches it', async () => {
@@ -393,6 +394,7 @@ describe('useWallet spendable balance', () => {
             expect(result.current.isSpendableBalanceStale).toBe(false)
             expect(result.current.isSpendableBalanceUnavailable).toBe(false)
             expect(result.current.formattedSpendableBalance).toBe('415.25')
+            expect(result.current.spendableBalanceDecimal).toBe(415.25)
             await waitFor(() => expect(readLastKnownSpendable(USER_ID)).toBe(usd(415.25)))
         })
 
@@ -415,7 +417,10 @@ describe('useWallet spendable balance', () => {
             expect(result.current.isSpendableBalanceStale).toBe(true)
             expect(result.current.isSpendableBalanceUnavailable).toBe(false)
             expect(result.current.isSpendableBalanceReady).toBe(false)
-            expect(result.current.formattedSpendableBalance).toBe('420')
+            // Home still dims `spendableBalance`, while payment inputs hide the
+            // stale figure and disable balance-fill until a live read succeeds.
+            expect(result.current.formattedSpendableBalance).toBe('')
+            expect(result.current.spendableBalanceDecimal).toBeUndefined()
         })
 
         it('enters unavailable (never 0) when wallet RPC fails with no previous balance', async () => {

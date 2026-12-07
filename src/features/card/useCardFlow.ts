@@ -63,6 +63,7 @@ export function useCardFlow() {
         balance,
         availableSpendableBalance,
         hasSufficientSpendableBalance,
+        spendableBalanceState,
         isSpendableBalanceUnavailable,
         retryBalance,
     } = useWallet()
@@ -1182,13 +1183,19 @@ export function useCardFlow() {
         void handleApply(false)
     }, [handleApply])
 
+    const isBalanceUnavailable =
+        !isBalanceKnown &&
+        (Boolean(isSpendableBalanceUnavailable) ||
+            spendableBalanceState?.status === 'unavailable' ||
+            (spendableBalanceState?.status === 'stale' && spendableBalanceState.failed))
+
     return {
         activation,
         // data
         user,
         isCardFunded,
         isBalanceKnown,
-        isBalanceUnavailable: Boolean(isSpendableBalanceUnavailable),
+        isBalanceUnavailable,
         retryBalance,
         /**
          * The spendable dollars the funding step names the gap from: the same live total `isCardFunded`

@@ -369,21 +369,23 @@ export const useWallet = () => {
     // payment-input forms show THIS rather than the smart-only number — otherwise
     // a user with funds split across smart and collateral sees a smaller balance
     // than they actually have (2026-05-08 jotest097 report TASK-19573). Returns ''
-    // when unknown so AmountInput never prints a confident "Balance: $0".
+    // when unknown or after a failed read so payment inputs never print a
+    // confident "$0" or an unmarked stale cached balance (Home still renders the
+    // dimmed cached amount from `spendableBalance` + `spendableBalanceState`).
     const formattedSpendableBalance = useMemo(() => {
         if (spendableBalance === undefined) return ''
+        if (spendableBalanceState.status === 'stale' && spendableBalanceState.failed) return ''
         return formatUsdcBalance(spendableBalance)
-    }, [spendableBalance])
+    }, [spendableBalance, spendableBalanceState])
 
-    // The same displayed spendable total as a plain number, for the amount
-    // inputs whose balance row fills in "everything" (AmountInput's
-    // balanceFillAmount). One source, so a screen can never offer a max that
-    // disagrees with the balance printed next to it. Undefined while loading —
-    // a fill of 0 would render the row inert anyway.
+    // The live spendable total as a plain number, for the amount inputs whose
+    // balance row fills in "everything" (AmountInput's balanceFillAmount).
+    // Disabled (undefined) until both live reads succeed so payment inputs never
+    // offer a cached or failed-read balance as a clickable full-balance fill.
     const spendableBalanceDecimal = useMemo(() => {
-        if (spendableBalance === undefined) return undefined
-        return Number(formatUnits(spendableBalance, PEANUT_WALLET_TOKEN_DECIMALS))
-    }, [spendableBalance])
+        if (spendableBalanceState.status !== 'ready') return undefined
+        return Number(formatUnits(spendableBalanceState.amount, PEANUT_WALLET_TOKEN_DECIMALS))
+    }, [spendableBalanceState])
 
     // STRICT affordability gate on the LIVE total (never the cached display
     // value). Used by the features/payments flows, which createCharge before
