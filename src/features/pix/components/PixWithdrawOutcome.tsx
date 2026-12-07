@@ -29,7 +29,7 @@ import { pixProviderId } from '@/utils/provider.utils'
 
 /** How long the payout may stay open before the loader gives way, when no quote states an arrival time (a reload). */
 const FALLBACK_ARRIVAL_SECONDS = 90
-/** How often the screen reads a payout the provider has not paid, refunded or ended yet. */
+/** How often the screen reads a payout the provider has not paid, refunded or ended yet, within its arrival time. */
 const OPEN_PAYOUT_POLL_MS = 3_000
 const PAYOUT_OPEN: ReadonlySet<PixWithdrawOutcomeKind> = new Set(['on-its-way', 'unconfirmed'])
 
@@ -75,21 +75,27 @@ export function PixWithdrawOutcome({
     }
     const { setIsSupportModalOpen } = useModalsContext()
     const phase = sent?.phase ?? (intentId && depositMaybeSent(intentId) ? 'unconfirmed' : 'unsigned')
-    // A payout still open is read every 3 s, not every 15 s, so the result shows soon after the provider
-    // pays. A history push for the withdrawal refetches it at once (SocketQueryRefresh).
+    const arrivalMs = (sent?.display.arrivalEstimateSeconds ?? FALLBACK_ARRIVAL_SECONDS) * 1000
+    // The open outcome whose arrival time has passed on this screen: one window for the loader and the reads
+    const [arrivalPassedFor, setArrivalPassedFor] = useState<PixWithdrawOutcomeKind | null>(null)
+    // Within the arrival time a payout still open is read every 3 s, not every 15 s, so the result shows soon
+    // after the provider pays. After it the read is back at 15 s; a history push for the withdrawal still
+    // refetches it at once (SocketQueryRefresh).
     const entry = useHistoryEntry(intentId, 'OFFRAMP', {
-        pollMs: (read) => (PAYOUT_OPEN.has(pixWithdrawOutcome(phase, read)) ? OPEN_PAYOUT_POLL_MS : undefined),
+        pollMs: (read) => {
+            const open = pixWithdrawOutcome(phase, read)
+            return PAYOUT_OPEN.has(open) && arrivalPassedFor !== open ? OPEN_PAYOUT_POLL_MS : undefined
+        },
     })
     // The provider that opened this withdrawal, from its entry: the route can name another one by now
     // (a gate or route change), and it decides only a new withdrawal. Null shows no provider row.
     const openedBy = pixProviderId(entry.data?.extraData?.provider) ?? (sent ? providerId : null)
     const outcome = pixWithdrawOutcome(phase, entry.data)
 
-    const arrivalMs = (sent?.display.arrivalEstimateSeconds ?? FALLBACK_ARRIVAL_SECONDS) * 1000
-    const [pastArrival, setPastArrival] = useState(false)
+    const pastArrival = arrivalPassedFor === outcome
     useEffect(() => {
-        if (outcome !== 'on-its-way') return
-        const timer = setTimeout(() => setPastArrival(true), arrivalMs)
+        if (!PAYOUT_OPEN.has(outcome)) return
+        const timer = setTimeout(() => setArrivalPassedFor(outcome), arrivalMs)
         return () => clearTimeout(timer)
     }, [outcome, arrivalMs])
 

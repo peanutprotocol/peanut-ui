@@ -225,7 +225,7 @@ describe('PixWithdrawOutcome reads the payout until it ends', () => {
     const historyReads = () => mockApiFetch.mock.calls.filter(([path]) => String(path).startsWith('/history/w1')).length
     const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms))
     // the app shell: the one socket listener that answers a history push, and the screen
-    const renderInApp = () =>
+    const renderInApp = (sent: Parameters<typeof PixWithdrawOutcome>[0]['sent'] = funded) =>
         renderWithIntl(
             <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
                 <SocketQueryRefresh />
@@ -233,7 +233,7 @@ describe('PixWithdrawOutcome reads the payout until it ends', () => {
                     title="Withdraw"
                     intentId="w1"
                     providerId="avenia-br"
-                    sent={funded}
+                    sent={sent}
                     onStartAgain={jest.fn()}
                     onDone={jest.fn()}
                 />
@@ -283,6 +283,26 @@ describe('PixWithdrawOutcome reads the payout until it ends', () => {
         expect(await screen.findByText(en.payment.success.withdrew)).toBeInTheDocument()
         // well before the next 3 s read
         expect(Date.now() - pushedAt).toBeLessThan(3_000)
+    })
+
+    // the loader's window: past the quoted arrival time the screen says "on its way" with Done, and the
+    // read goes back to 15 s; a history push still shows a late result at once
+    it.each([
+        ['on its way (funded)', funded, read('PENDING', 'PROCESSING')],
+        ['unconfirmed (no receipt)', { phase: 'unconfirmed' as const, display }, read('PENDING')],
+    ])('%s: reads every 3 s within the 60 s arrival time, then every 15 s', async (_name, sent, pending) => {
+        mockApiFetch.mockResolvedValue(pending)
+        renderInApp(sent)
+        await advance(0)
+        await advance(57_000)
+        expect(historyReads()).toBe(20)
+
+        await advance(3_000)
+        const reads = historyReads()
+        await advance(14_000)
+        expect(historyReads()).toBe(reads)
+        await advance(2_000)
+        expect(historyReads()).toBe(reads + 1)
     })
 
     it('stops reading once the payout ended: a refund reads no more', async () => {
