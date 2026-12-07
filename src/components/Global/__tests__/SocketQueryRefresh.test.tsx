@@ -9,7 +9,7 @@ import type { HistoryEntry } from '@/hooks/useTransactionHistory'
 import { useUserQuery } from '@/hooks/query/user'
 import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
 import { apiFetch, serverFetch } from '@/utils/api-fetch'
-import { TRANSACTIONS } from '@/constants/query.consts'
+import { PIX_PAY, TRANSACTIONS } from '@/constants/query.consts'
 
 // Fake socket capturing event handlers so tests can push server messages.
 const handlers: Record<string, Array<(data: unknown) => void>> = {}
@@ -99,9 +99,10 @@ describe('SocketQueryRefresh', () => {
 
         emit('history_entry', ping('charge-1'))
 
-        expect(invalidateSpy).toHaveBeenCalledTimes(3)
+        expect(invalidateSpy).toHaveBeenCalledTimes(4)
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['request-fulfillment'] })
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [TRANSACTIONS] })
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [PIX_PAY] })
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['balance'] })
     })
 

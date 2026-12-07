@@ -208,6 +208,99 @@ describe('useHistoryEntry', () => {
     })
 })
 
+describe('useHistoryEntry: how often it reads an entry that is still open', () => {
+    const offramp = (status: string) => ({
+        ok: true,
+        json: () =>
+            Promise.resolve({
+                uuid: 'w1',
+                type: 'TRANSACTION_INTENT',
+                timestamp: '2026-12-07T10:00:00.000Z',
+                amount: '92.5',
+                status,
+                userRole: 'SENDER',
+                extraData: { kind: 'OFFRAMP', intentStatus: status === 'PENDING' ? 'PROCESSING' : status },
+            }),
+    })
+    const failed = { ok: false, status: 503, json: () => Promise.resolve({}) }
+    const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms))
+
+    beforeEach(() => {
+        jest.useFakeTimers()
+        mockApiFetch.mockReset()
+    })
+    afterEach(() => jest.useRealTimers())
+
+    it('reads a pending entry every 15 s for a caller that names no interval', async () => {
+        mockApiFetch.mockResolvedValue(offramp('PENDING'))
+        renderHook(() => useHistoryEntry('w1', 'OFFRAMP'), { wrapper })
+        await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1))
+
+        await advance(14_999)
+        expect(mockApiFetch).toHaveBeenCalledTimes(1)
+        await advance(1)
+        expect(mockApiFetch).toHaveBeenCalledTimes(2)
+    })
+
+    it('reads every 15 s when the caller returns no interval', async () => {
+        mockApiFetch.mockResolvedValue(offramp('PENDING'))
+        renderHook(() => useHistoryEntry('w1', 'OFFRAMP', { pollMs: () => undefined }), { wrapper })
+        await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1))
+
+        await advance(14_999)
+        expect(mockApiFetch).toHaveBeenCalledTimes(1)
+        await advance(1)
+        expect(mockApiFetch).toHaveBeenCalledTimes(2)
+    })
+
+    it("reads at the caller's interval while the entry is open, and stops once it completes", async () => {
+        mockApiFetch
+            .mockResolvedValueOnce(offramp('PENDING'))
+            .mockResolvedValueOnce(offramp('PENDING'))
+            .mockResolvedValue(offramp('COMPLETED'))
+        const { result } = renderHook(() => useHistoryEntry('w1', 'OFFRAMP', { pollMs: () => 3_000 }), { wrapper })
+        await waitFor(() => expect(result.current.data?.status).toBe('PENDING'))
+
+        await advance(3_000)
+        expect(mockApiFetch).toHaveBeenCalledTimes(2)
+        await advance(3_000)
+        expect(mockApiFetch).toHaveBeenCalledTimes(3)
+        expect(result.current.data?.status).toBe('COMPLETED')
+
+        // a completed entry is final, whatever the caller asks
+        await advance(60_000)
+        expect(mockApiFetch).toHaveBeenCalledTimes(3)
+    })
+
+    it('gives up after a failed first read for a caller that names no interval', async () => {
+        mockApiFetch.mockResolvedValue(failed)
+        const { result } = renderHook(() => useHistoryEntry('w1', 'OFFRAMP'), { wrapper })
+        await waitFor(() => expect(result.current.isError).toBe(true))
+
+        await advance(60_000)
+        expect(mockApiFetch).toHaveBeenCalledTimes(1)
+    })
+
+    it("tries a failed first read again at the caller's interval, and shows the entry once a read succeeds", async () => {
+        mockApiFetch.mockResolvedValueOnce(failed).mockResolvedValueOnce(failed).mockResolvedValue(offramp('COMPLETED'))
+        const { result } = renderHook(() => useHistoryEntry('w1', 'OFFRAMP', { pollMs: () => 3_000 }), { wrapper })
+        await waitFor(() => expect(result.current.isError).toBe(true))
+
+        await advance(6_000)
+        expect(mockApiFetch).toHaveBeenCalledTimes(3)
+        expect(result.current.data?.status).toBe('COMPLETED')
+    })
+
+    it('stops trying a failed first read after ten failures', async () => {
+        mockApiFetch.mockResolvedValue(failed)
+        renderHook(() => useHistoryEntry('w1', 'OFFRAMP', { pollMs: () => 3_000 }), { wrapper })
+        await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1))
+
+        await advance(10 * 60_000)
+        expect(mockApiFetch).toHaveBeenCalledTimes(10)
+    })
+})
+
 describe('useHistoryEntry: a Rewards payback that lands after the payment completed', () => {
     const qrPayment = (rewardsPaidBack?: RewardsPaidBackView) => ({
         ok: true,

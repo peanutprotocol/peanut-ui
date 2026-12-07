@@ -38,7 +38,27 @@ jest.mock('@/components/Provider/ProviderFinePrint', () => ({
     ProviderFinePrint: ({ providerId }: { providerId: string }) => <div>provider {providerId}</div>,
 }))
 const mockEntry = jest.fn()
-jest.mock('@/hooks/useHistoryEntry', () => ({ useHistoryEntry: () => mockEntry() }))
+jest.mock('@/hooks/useHistoryEntry', () => ({ useHistoryEntry: (...args: unknown[]) => mockEntry(...args) }))
+// the real read, for the tests of how the screen reads the payout: GET /history/:id and the app's socket
+const mockApiFetch = jest.fn()
+jest.mock('@/utils/api-fetch', () => ({
+    apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+    serverFetch: jest.fn(),
+}))
+const mockSocketHandlers: Record<string, Array<(data: unknown) => void>> = {}
+jest.mock('@/services/websocket', () => ({
+    getWebSocketInstance: () => ({
+        on: (event: string, cb: (data: unknown) => void) => {
+            ;(mockSocketHandlers[event] ??= []).push(cb)
+        },
+        off: (event: string, cb: (data: unknown) => void) => {
+            mockSocketHandlers[event] = (mockSocketHandlers[event] ?? []).filter((h) => h !== cb)
+        },
+        connect: () => undefined,
+        disconnect: () => undefined,
+    }),
+}))
+jest.mock('@/hooks/useRainCardOverview', () => ({ RAIN_CARD_OVERVIEW_QUERY_KEY: 'rain-card-overview' }))
 // the shared success view's media and side effects, which jsdom cannot render
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/TransactionDetails/TransactionDetailsDrawer', () => ({
@@ -70,6 +90,7 @@ jest.mock('@/components/Common/PointsCard', () => ({
 }))
 
 import { PixWithdrawOutcome } from '../components/PixWithdrawOutcome'
+import { SocketQueryRefresh } from '@/components/Global/SocketQueryRefresh'
 
 const display = {
     amountBrl: '503.00',
@@ -190,6 +211,117 @@ describe('PixWithdrawOutcome while the provider pays', () => {
 
         expect(screen.getByText(en.payment.success.withdrew)).toBeInTheDocument()
         expect(screen.queryByTestId('mascot-loader')).toBeNull()
+    })
+})
+
+// TASK-25776: once the provider paid, the result shows within about 3 s, or at once on the API's history push
+describe('PixWithdrawOutcome reads the payout until it ends', () => {
+    const { useHistoryEntry } = jest.requireActual<typeof import('@/hooks/useHistoryEntry')>('@/hooks/useHistoryEntry')
+    // GET /history/:id, as the API answers it
+    const read = (status: string, intentStatus?: string) => ({
+        ok: true,
+        json: () => Promise.resolve({ ...entry(status, intentStatus).data, timestamp: '2026-11-12T10:00:00.000Z' }),
+    })
+    const historyReads = () => mockApiFetch.mock.calls.filter(([path]) => String(path).startsWith('/history/w1')).length
+    const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms))
+    // the app shell: the one socket listener that answers a history push, and the screen
+    const renderInApp = () =>
+        renderWithIntl(
+            <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+                <SocketQueryRefresh />
+                <PixWithdrawOutcome
+                    title="Withdraw"
+                    intentId="w1"
+                    providerId="avenia-br"
+                    sent={funded}
+                    onStartAgain={jest.fn()}
+                    onDone={jest.fn()}
+                />
+            </QueryClientProvider>
+        )
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        jest.useFakeTimers()
+        for (const event of Object.keys(mockSocketHandlers)) delete mockSocketHandlers[event]
+        mockEntry.mockImplementation(useHistoryEntry)
+    })
+    afterEach(() => jest.useRealTimers())
+
+    it('reads an open payout every 3 s, shows the success view once it completed, then stops reading', async () => {
+        mockApiFetch.mockResolvedValueOnce(read('PENDING', 'PROCESSING')).mockResolvedValue(read('COMPLETED'))
+        renderInApp()
+        await advance(0)
+        expect(historyReads()).toBe(1)
+        expect(screen.getByTestId('mascot-loader')).toBeInTheDocument()
+
+        await advance(2_999)
+        expect(historyReads()).toBe(1)
+        await advance(1)
+        expect(historyReads()).toBe(2)
+        expect(await screen.findByText(en.payment.success.withdrew)).toBeInTheDocument()
+
+        // the success view refreshes history once as it opens; after that nothing reads the completed payout
+        const reads = historyReads()
+        await advance(60_000)
+        expect(historyReads()).toBe(reads)
+    })
+
+    it('shows the result at once when the history push for the withdrawal arrives', async () => {
+        mockApiFetch.mockResolvedValueOnce(read('PENDING', 'PROCESSING')).mockResolvedValue(read('COMPLETED'))
+        renderInApp()
+        await advance(0)
+        expect(historyReads()).toBe(1)
+
+        // the API's push when the intent's status moves: no kind, so the app reads again
+        const pushedAt = Date.now()
+        act(() => {
+            mockSocketHandlers.history_entry?.forEach((cb) =>
+                cb({ uuid: 'w1', type: 'TRANSACTION_INTENT', status: 'COMPLETED' })
+            )
+        })
+        expect(await screen.findByText(en.payment.success.withdrew)).toBeInTheDocument()
+        // well before the next 3 s read
+        expect(Date.now() - pushedAt).toBeLessThan(3_000)
+    })
+
+    it('stops reading once the payout ended: a refund reads no more', async () => {
+        mockApiFetch.mockResolvedValueOnce(read('PENDING', 'PROCESSING')).mockResolvedValue(read('REFUNDED'))
+        renderInApp()
+        await advance(3_000)
+        expect(await screen.findByText(en.pix.withdraw.refunded)).toBeInTheDocument()
+        expect(historyReads()).toBe(2)
+
+        await advance(60_000)
+        expect(historyReads()).toBe(2)
+    })
+
+    // FAILED is not a final history state, so the hook keeps its own 15 s read; the screen asks for no faster one
+    it('a payout that ended for support is read at the 15 s default, not every 3 s', async () => {
+        mockApiFetch.mockResolvedValueOnce(read('PENDING', 'PROCESSING')).mockResolvedValue(read('FAILED'))
+        renderInApp()
+        await advance(3_000)
+        expect(await screen.findByText(en.pix.withdraw.stuck)).toBeInTheDocument()
+        expect(historyReads()).toBe(2)
+
+        await advance(11_000)
+        expect(historyReads()).toBe(2)
+        await advance(4_000)
+        expect(historyReads()).toBe(3)
+    })
+
+    it('reads again after a failed first read, and shows the result once a read succeeds', async () => {
+        mockApiFetch
+            .mockResolvedValueOnce({ ok: false, status: 503, json: () => Promise.resolve({}) })
+            .mockResolvedValue(read('COMPLETED'))
+        renderInApp()
+        await advance(0)
+        expect(historyReads()).toBe(1)
+        expect(screen.getByTestId('mascot-loader')).toBeInTheDocument()
+
+        await advance(3_000)
+        expect(historyReads()).toBe(2)
+        expect(await screen.findByText(en.payment.success.withdrew)).toBeInTheDocument()
     })
 })
 
