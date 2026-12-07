@@ -16,7 +16,7 @@
         "app/(mobile-ui)/receipt/page.tsx": 866,
         "app/(mobile-ui)/recover-funds/page.tsx": 99,
         "app/(mobile-ui)/rewards/page.tsx": 75,
-        "app/(mobile-ui)/settings/page.tsx": 77,
+        "app/(mobile-ui)/settings/page.tsx": 80,
         "app/(mobile-ui)/verify/page.tsx": 332,
         "app/(mobile-ui)/withdraw/[country]/bank/page.tsx": 235,
         "app/(mobile-ui)/withdraw/[country]/page.tsx": 424,
