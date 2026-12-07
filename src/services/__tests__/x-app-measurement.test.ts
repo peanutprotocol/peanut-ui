@@ -5,12 +5,18 @@ let mockNative = true
 let mockCapture = true
 let mockDemo = false
 let mockSession = true
+let mockTokenUser: string | null = 'user-a'
 jest.mock('@/utils/api-fetch', () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }))
 jest.mock('@/utils/capacitor', () => ({ isAndroidNative: () => mockNative, isNativeBridge: () => mockNative }))
 jest.mock('@/utils/posthog-setup', () => ({ isAnalyticsCaptureBuild: () => mockCapture }))
 jest.mock('@/utils/demo', () => ({ isDemoMode: () => mockDemo }))
 jest.mock('@/utils/native-capability', () => ({
     nativeCapability: () => ({ call: (...args: unknown[]) => mockNativeCall(...args) }),
+}))
+jest.mock('@/utils/auth-token', () => ({
+    authReady: async () => undefined,
+    getAuthToken: () => 'token',
+    tokenUserId: () => mockTokenUser,
 }))
 jest.mock('@/utils/session-fence', () => ({ captureSessionFence: () => ({ current: () => mockSession }) }))
 jest.mock('@capacitor/preferences', () => ({
@@ -41,6 +47,7 @@ beforeEach(() => {
     mockStore.clear()
     mockNative = mockCapture = mockSession = true
     mockDemo = false
+    mockTokenUser = 'user-a'
     now = Date.parse('2026-12-02T12:00:00.000Z')
     installedAt = now - 60 * 60_000
     config = { enabled: true, startedAt: new Date(rollout).toISOString() }
@@ -98,19 +105,37 @@ it('reports once, shares the request across callers and makes no request once ac
     expect(mockApiFetch).not.toHaveBeenCalled()
 })
 
-it('retries a lost response with the same installation, and a paused rollout later in the session', async () => {
-    const normal = mockApiFetch.getMockImplementation()!
-    mockApiFetch.mockImplementationOnce(normal).mockRejectedValueOnce(new Error('offline'))
-    expect(await measurement.startXAppMeasurement()).toBeNull()
+it('retries a paused rollout later in the session', async () => {
     config = { enabled: false, startedAt: null }
     expect(await measurement.startXAppMeasurement()).toBeNull()
     config = { enabled: true, startedAt: new Date(rollout).toISOString() }
+    expect(await measurement.startXAppMeasurement()).toBe(ID)
+    expect(calls('/app-events/install')).toHaveLength(1)
+})
+
+it('retries a lost response with the same installation past the report window, until it can no longer bind', async () => {
+    const normal = mockApiFetch.getMockImplementation()!
+    mockApiFetch.mockImplementationOnce(normal).mockRejectedValueOnce(new Error('offline'))
+    expect(await measurement.startXAppMeasurement()).toBeNull()
     accepted = false
     expect(await measurement.startXAppMeasurement()).toBeNull()
+    // 30 hours later the API still answers a known id; the client asks without its own age or config check.
     accepted = true
+    now = installedAt + 30 * 60 * 60_000
+    coldStart()
+    mockApiFetch.mockClear()
     expect(await measurement.startXAppMeasurement()).toBe(ID)
-    expect(calls('/app-events/install').map(([, o]) => JSON.parse(o.body).installationId)).toEqual([ID, ID, ID])
+    expect(mockApiFetch.mock.calls.map(([path, o]) => [path, JSON.parse(o.body).installationId])).toEqual([
+        ['/app-events/install', ID],
+    ])
     expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
+    // Past the enrollment window an unanswered id is dropped without a request.
+    mockStore.set(KEY, JSON.stringify({ id: ID, accepted: false }))
+    now = installedAt + 8 * 24 * 60 * 60_000
+    coldStart()
+    mockApiFetch.mockClear()
+    expect(await measurement.startXAppMeasurement()).toBeNull()
+    expect(mockApiFetch).not.toHaveBeenCalled()
 })
 
 it('enrols at sign-up with the installation and never throws', async () => {
@@ -122,6 +147,29 @@ it('enrols at sign-up with the installation and never throws', async () => {
     })
     mockApiFetch.mockRejectedValue(new Error('offline'))
     await expect(measurement.logXSignup('user-a')).resolves.toBeUndefined()
+})
+
+it('sends a lost sign-up enrollment again on a later cold start, only to the same signed-in user', async () => {
+    await measurement.startXAppMeasurement()
+    mockApiFetch.mockRejectedValueOnce(new Error('offline'))
+    await measurement.logXSignup('user-a')
+    expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true, enrol: 'user-a' })
+
+    mockTokenUser = 'user-b'
+    coldStart()
+    mockApiFetch.mockClear()
+    await measurement.startXAppMeasurement()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mockApiFetch).not.toHaveBeenCalled()
+
+    mockTokenUser = 'user-a'
+    coldStart()
+    await measurement.startXAppMeasurement()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(calls('/users/me/ad-measurement').map(([, o]) => JSON.parse(o.body))).toEqual([
+        { enabled: true, installationId: ID, source: 'signup' },
+    ])
+    expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
 })
 
 it('does not enrol at sign-up without an accepted install', async () => {

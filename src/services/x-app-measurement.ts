@@ -1,6 +1,7 @@
 import type { paths } from '@/types/api.generated'
 import { customDecoder, decodeApiResponseOrThrow, openApiDecoder } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
+import { authReady, getAuthToken, tokenUserId } from '@/utils/auth-token'
 import { isAndroidNative, isNativeBridge } from '@/utils/capacitor'
 import { isDemoMode } from '@/utils/demo'
 import { installReferrerCapability as installInfo } from '@/utils/install-referrer-capability'
@@ -11,12 +12,15 @@ import { captureSessionFence } from '@/utils/session-fence'
 // delivery, and enforces every rule; no X token lives here. The app reports
 // the Android install once, enrols once at sign-up, and flips the preference.
 const INSTALL_KEY = 'peanut.x-app-events.installation'
-// The API never accepts an install report older than this (policy.ts INSTALL_MAX_AGE_MS).
+// The API never accepts a new install report older than this (policy.ts INSTALL_MAX_AGE_MS),
+// and never binds an install older than ENROLLMENT_WINDOW_MS to an account.
 const INSTALL_REPORT_WINDOW_MS = 24 * 60 * 60_000
+const ENROLLMENT_WINDOW_MS = 7 * 24 * 60 * 60_000
 const PREFERENCE_PATH = '/users/me/ad-measurement'
 
 export type AdMeasurement = paths['/users/me/ad-measurement']['get']['responses'][200]['content']['application/json']
-type StoredInstall = { id: string; accepted: boolean }
+// `enrol` names the user whose sign-up enrollment has not been answered yet.
+type StoredInstall = { id: string; accepted: boolean; enrol?: string }
 
 export const supportsXAppMeasurement = () =>
     isAndroidNative() && isNativeBridge() && isAnalyticsCaptureBuild() && !isDemoMode()
@@ -55,21 +59,27 @@ export function startXAppMeasurement(): Promise<string | null> {
 async function registerInstall(): Promise<string | null> {
     const { Preferences } = await import('@capacitor/preferences')
     const stored = parseStoredInstall((await Preferences.get({ key: INSTALL_KEY })).value)
-    if (stored?.accepted) return stored.id
+    if (stored?.accepted) {
+        if (stored.enrol) void resendSignup(stored.enrol, stored.id).catch(() => undefined)
+        return stored.id
+    }
     const { installedAt } = await installInfo.call('getInstallInfo', undefined, () => ({ installedAt: null }))
-    const now = Date.now()
-    // Settled without a request: an old binary, or an install the API would refuse as too old.
-    if (!installedAt || installedAt < now - INSTALL_REPORT_WINDOW_MS || installedAt > now) return null
-    const config = await decodeApiResponseOrThrow(
-        await apiFetch('/app-events/config', { includeAuth: false, redactTelemetry: true }),
-        openApiDecoder('GET /app-events/config'),
-        meta('/app-events/config', 'GET')
-    )
-    // An update of an app installed before the rollout is never a new install.
-    if (!config.enabled || !config.startedAt || !(installedAt >= Date.parse(config.startedAt))) return null
+    // Settled without a request: an old binary, or an install the API can no longer use. A stored id was
+    // already offered, and the API answers a known id whatever its age, so it retries until it cannot bind.
+    if (!installedAt || installedAt < Date.now() - (stored ? ENROLLMENT_WINDOW_MS : INSTALL_REPORT_WINDOW_MS))
+        return null
     const id = stored?.id ?? crypto.randomUUID()
-    // Persist before the request, so a lost response retries the same installation.
-    if (!stored) await Preferences.set({ key: INSTALL_KEY, value: JSON.stringify({ id, accepted: false }) })
+    if (!stored) {
+        const config = await decodeApiResponseOrThrow(
+            await apiFetch('/app-events/config', { includeAuth: false, redactTelemetry: true }),
+            openApiDecoder('GET /app-events/config'),
+            meta('/app-events/config', 'GET')
+        )
+        // An update of an app installed before the rollout is never a new install.
+        if (!config.enabled || !config.startedAt || !(installedAt >= Date.parse(config.startedAt))) return null
+        // Persist before the request, so a lost response retries the same installation.
+        await saveInstall({ id, accepted: false })
+    }
     const { accepted } = await decodeApiResponseOrThrow(
         await apiFetch('/app-events/install', {
             method: 'POST',
@@ -85,15 +95,24 @@ async function registerInstall(): Promise<string | null> {
         meta('/app-events/install', 'POST')
     )
     if (!accepted) return null
-    await Preferences.set({ key: INSTALL_KEY, value: JSON.stringify({ id, accepted: true }) })
+    await saveInstall({ id, accepted: true })
     return id
+}
+
+async function saveInstall(install: StoredInstall): Promise<void> {
+    const { Preferences } = await import('@capacitor/preferences')
+    await Preferences.set({ key: INSTALL_KEY, value: JSON.stringify(install) })
 }
 
 function parseStoredInstall(value: string | null): StoredInstall | null {
     try {
         const parsed: unknown = JSON.parse(value ?? 'null')
         if (parsed && typeof parsed === 'object' && 'id' in parsed && typeof parsed.id === 'string')
-            return { id: parsed.id, accepted: 'accepted' in parsed && parsed.accepted === true }
+            return {
+                id: parsed.id,
+                accepted: 'accepted' in parsed && parsed.accepted === true,
+                ...('enrol' in parsed && typeof parsed.enrol === 'string' ? { enrol: parsed.enrol } : {}),
+            }
     } catch {
         // An unreadable value starts a new installation.
     }
@@ -118,16 +137,29 @@ export async function setAdMeasurement(userId: string, enabled: boolean): Promis
 
 /**
  * Default-on enrollment when an Android sign-up completes. Fire and forget: it
- * never throws or delays sign-up, and on the server a stored choice always wins.
+ * never throws or delays sign-up. Until the API answers, the installation key
+ * names the user, and a later cold start with that user signed in sends it again;
+ * on the server a stored choice always wins, so a repeat is harmless.
  */
 export async function logXSignup(userId: string): Promise<void> {
     try {
-        const installationId = await startXAppMeasurement()
-        if (installationId)
-            await preferenceRequest(userId, 'PUT', '', { enabled: true, installationId, source: 'signup' })
+        const id = await startXAppMeasurement()
+        if (!id) return
+        await saveInstall({ id, accepted: true, enrol: userId })
+        await enrol(userId, id)
     } catch {
-        // A lost enrollment loses one measurement, nothing else.
+        // Retried on a later cold start.
     }
+}
+
+async function resendSignup(userId: string, id: string): Promise<void> {
+    await authReady()
+    if (tokenUserId(getAuthToken()) === userId) await enrol(userId, id)
+}
+
+async function enrol(userId: string, id: string): Promise<void> {
+    await preferenceRequest(userId, 'PUT', '', { enabled: true, installationId: id, source: 'signup' })
+    await saveInstall({ id, accepted: true })
 }
 
 async function preferenceRequest(
