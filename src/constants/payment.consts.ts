@@ -49,12 +49,6 @@ export const MAX_QR_PAYMENT_AMOUNT_FOREIGN = 2000 // max per transaction for for
 // PIX network minimum payment amount (in BRL, not USD)
 export const MIN_PIX_AMOUNT_BRL = 1
 
-// Bridge developer fee applied to cross-currency (non-USD) transfers.
-// Must match backend BRIDGE_DEVELOPER_FEE_PERCENT in peanut-api-ts/src/bridge/consts.ts.
-// Currently 0 — fee was undisclosed in-app while charged via Bridge's email
-// receipt. Will re-enable as an FX-rate spread once we ship the quote endpoint.
-export const BRIDGE_DEVELOPER_FEE_RATE = 0
-
 /**
  * Static fallback for the card-vs-local-rail markup. The model itself lives in
  * the backend at `GET /fx/card-markup` (see mono `engineering/api/fx.md`), which
