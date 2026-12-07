@@ -602,7 +602,10 @@ export const ANALYTICS_EVENTS = {
     MIGRATION_QR_SHOWN: 'migration_qr_shown',
     MIGRATION_KEEP_WEB_USED: 'migration_keep_web_used',
     // ── Deferred deep linking (TASK-20772) ──
-    // Fired once per fresh install, on the one-shot restore. `outcome` is a
+    // Fired once per fresh install, on the one-shot restore. An android
+    // clipboard miss adds one event: before a campaign referrer's
+    // `utm_referrer`, or, marked `referrer_pending`, before a later launch's
+    // referrer outcome, which then supersedes it. `outcome` is a
     // DEFERRED_LINK_OUTCOMES value and is the whole point of the event: it's the
     // only way to tell a working store→install hand-off from one that silently
     // matches nothing, since a declined iOS paste prompt and an organic install

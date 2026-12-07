@@ -1113,8 +1113,9 @@ describe('restoreDeferredContext', () => {
         expect(clipboardRead).toHaveBeenCalledTimes(1)
         expect(readInviteCode()).toBe('')
         // the one read raised the paste notice, so it is counted although the referrer keeps the one-shot open
+        // referrer_pending lets the dashboard drop this miss when a later launch's referrer resolves
         expect(posthogCapture.mock.calls.filter((c) => c[0] === 'deferred_link_restored').map((c) => c[1])).toEqual([
-            { channel: 'clipboard', outcome: 'clipboard_not_ours' },
+            { channel: 'clipboard', outcome: 'clipboard_not_ours', referrer_pending: true },
         ])
     })
 
@@ -1168,6 +1169,7 @@ describe('restoreDeferredContext', () => {
         expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
             channel: 'clipboard',
             outcome: 'clipboard_rejected',
+            referrer_pending: true,
         })
     })
 
@@ -1188,6 +1190,7 @@ describe('restoreDeferredContext', () => {
         expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
             channel: 'clipboard',
             outcome: 'clipboard_rejected',
+            referrer_pending: true,
         })
 
         localStorage.clear()

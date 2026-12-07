@@ -748,8 +748,10 @@ async function doRestore(): Promise<RestoredContext | null> {
         // unrelated clipboard text that passed the url gate. a clipboard read
         // is counted even with the one-shot open: its own flag makes it once
         // per install, and a null referrer is the case the read exists for.
+        // a later launch can still send a referrer outcome for the same
+        // install; referrer_pending marks this miss for the dashboard to drop.
         if (clipboardMiss) {
-            captureRestore('clipboard', clipboardMiss)
+            captureRestore('clipboard', clipboardMiss, consumed ? undefined : { referrer_pending: true })
         } else if (consumed) {
             captureRestore(
                 channel,
