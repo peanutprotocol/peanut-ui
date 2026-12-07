@@ -7,60 +7,70 @@ import { installReferrerCapability as installInfo } from '@/utils/install-referr
 import { isAnalyticsCaptureBuild } from '@/utils/posthog-setup'
 import { captureSessionFence } from '@/utils/session-fence'
 
-// Direct X app events, TASK-25637. The API owns country/rollout eligibility,
-// identifiers, event delivery and the settled-deposit event. No X token lives here.
-const INSTALLATION_KEY = 'peanut.x-app-events.installation'
-const optOutKey = (userId: string) => `peanut.x-app-events.opt-out.${userId}`
-const pendingKey = (userId: string) => `peanut.x-app-events.pending.${userId}`
-const preferences = async () => (await import('@capacitor/preferences')).Preferences
-const queues = new Map<string, Promise<boolean>>()
-const revisions = new Map<string, number>()
-let installation: Promise<string | null> | null = null
+// Direct X app events, TASK-25637. The API owns eligibility, identifiers and
+// delivery, and enforces every rule; no X token lives here. The app reports
+// the Android install once, enrols once at sign-up, and flips the preference.
+const INSTALL_KEY = 'peanut.x-app-events.installation'
+// The API never accepts an install report older than this (policy.ts INSTALL_MAX_AGE_MS).
+const INSTALL_REPORT_WINDOW_MS = 24 * 60 * 60_000
+const PREFERENCE_PATH = '/users/me/ad-measurement'
+
+export type AdMeasurement = paths['/users/me/ad-measurement']['get']['responses'][200]['content']['application/json']
+type StoredInstall = { id: string; accepted: boolean }
 
 export const supportsXAppMeasurement = () =>
     isAndroidNative() && isNativeBridge() && isAnalyticsCaptureBuild() && !isDemoMode()
 
-type InstallReceipt = paths['/app-events/install']['post']['responses'][202]['content']['application/json']
+const meta = (route: string, method: string) => ({ route, method, fallbackMessage: 'App measurement request failed' })
 // The generated runtime validators cover 200/201; this endpoint acknowledges with 202.
-const installReceiptDecoder = customDecoder<InstallReceipt>('POST /app-events/install', (value) => {
-    if (!value || typeof value !== 'object' || !('accepted' in value) || typeof value.accepted !== 'boolean')
-        return null
-    return { accepted: value.accepted }
-})
-const decodeMeta = (route: string, method = 'GET') => ({
-    route,
-    method,
-    fallbackMessage: 'App measurement request failed',
-})
+const installReceipt = customDecoder('POST /app-events/install', (value) =>
+    value && typeof value === 'object' && 'accepted' in value && typeof value.accepted === 'boolean'
+        ? { accepted: value.accepted }
+        : null
+)
+const preferenceDecoders = {
+    GET: openApiDecoder('GET /users/me/ad-measurement'),
+    PUT: openApiDecoder('PUT /users/me/ad-measurement'),
+}
 
-/** Safe on old binaries: a missing native method produces no install event. */
+let registering: Promise<string | null> | null = null
+
+/**
+ * The installation id the API accepted, reporting the install at most once.
+ * Never throws. Web, iOS, preview builds and binaries without the native
+ * method get null and make no request.
+ */
 export function startXAppMeasurement(): Promise<string | null> {
     if (!supportsXAppMeasurement()) return Promise.resolve(null)
-    installation ??= registerInstall().catch(() => {
-        installation = null
-        return null
-    })
-    return installation
+    registering ??= registerInstall()
+        .catch(() => null)
+        .then((id) => {
+            // Only an accepted install is final; anything else is tried again on the next call.
+            if (!id) registering = null
+            return id
+        })
+    return registering
 }
 
 async function registerInstall(): Promise<string | null> {
+    const { Preferences } = await import('@capacitor/preferences')
+    const stored = parseStoredInstall((await Preferences.get({ key: INSTALL_KEY })).value)
+    if (stored?.accepted) return stored.id
+    const { installedAt } = await installInfo.call('getInstallInfo', undefined, () => ({ installedAt: null }))
+    const now = Date.now()
+    // Settled without a request: an old binary, or an install the API would refuse as too old.
+    if (!installedAt || installedAt < now - INSTALL_REPORT_WINDOW_MS || installedAt > now) return null
     const config = await decodeApiResponseOrThrow(
         await apiFetch('/app-events/config', { includeAuth: false, redactTelemetry: true }),
         openApiDecoder('GET /app-events/config'),
-        decodeMeta('/app-events/config')
+        meta('/app-events/config', 'GET')
     )
-    if (config.enabled !== true || typeof config.startedAt !== 'string') return null
-    const rollout = Date.parse(config.startedAt)
-    const { installedAt } = await installInfo.call('getInstallInfo', undefined, () => ({ installedAt: null }))
-    if (!Number.isFinite(rollout) || !installedAt || installedAt < rollout || installedAt > Date.now()) return null
-    const Preferences = await preferences()
-    let id = (await Preferences.get({ key: INSTALLATION_KEY })).value
-    if (!id) {
-        id = crypto.randomUUID()
-        // Persist before the request. A lost response retries the same install.
-        await Preferences.set({ key: INSTALLATION_KEY, value: id })
-    }
-    const body = await decodeApiResponseOrThrow(
+    // An update of an app installed before the rollout is never a new install.
+    if (!config.enabled || !config.startedAt || !(installedAt >= Date.parse(config.startedAt))) return null
+    const id = stored?.id ?? crypto.randomUUID()
+    // Persist before the request, so a lost response retries the same installation.
+    if (!stored) await Preferences.set({ key: INSTALL_KEY, value: JSON.stringify({ id, accepted: false }) })
+    const { accepted } = await decodeApiResponseOrThrow(
         await apiFetch('/app-events/install', {
             method: 'POST',
             includeAuth: false,
@@ -71,100 +81,69 @@ async function registerInstall(): Promise<string | null> {
                 platform: 'ANDROID',
             }),
         }),
-        installReceiptDecoder,
-        decodeMeta('/app-events/install', 'POST')
+        installReceipt,
+        meta('/app-events/install', 'POST')
     )
-    return body.accepted === true ? id : null
+    if (!accepted) return null
+    await Preferences.set({ key: INSTALL_KEY, value: JSON.stringify({ id, accepted: true }) })
+    return id
 }
 
-export async function getAdMeasurement(userId: string): Promise<boolean> {
-    const fence = captureSessionFence(userId)
-    if (fence.ready) await fence.ready
-    const body = await decodeApiResponseOrThrow(
-        await apiFetch('/users/me/ad-measurement', { redactTelemetry: true, beforeDispatch: fence.current }),
-        openApiDecoder('GET /users/me/ad-measurement'),
-        decodeMeta('/users/me/ad-measurement')
-    )
-    if (!fence.current() || typeof body.enabled !== 'boolean') throw new Error('App measurement settings unavailable')
-    return body.enabled
-}
-
-/** Only account completion creates an automatic enrollment request. */
-export async function logXSignup(userId: string): Promise<void> {
-    if (!supportsXAppMeasurement()) return
+function parseStoredInstall(value: string | null): StoredInstall | null {
     try {
-        await queuePreference(userId, async (lastResult) => {
-            const Preferences = await preferences()
-            if ((await Preferences.get({ key: optOutKey(userId) })).value === '1') return false
-            await Preferences.set({ key: pendingKey(userId), value: 'signup' })
-            return flushPreference(userId, lastResult)
-        })
+        const parsed: unknown = JSON.parse(value ?? 'null')
+        if (parsed && typeof parsed === 'object' && 'id' in parsed && typeof parsed.id === 'string')
+            return { id: parsed.id, accepted: 'accepted' in parsed && parsed.accepted === true }
     } catch {
-        // The persisted request can be retried after reconnect or next launch.
+        // An unreadable value starts a new installation.
     }
+    return null
 }
 
-/** Persist withdrawal before networking, so an outage never restores an old opt-in. */
-export async function setAdMeasurement(userId: string, enabled: boolean): Promise<boolean> {
-    if (!supportsXAppMeasurement()) return false
-    revisions.set(userId, (revisions.get(userId) ?? 0) + 1)
-    return queuePreference(userId, async (lastResult) => {
-        const Preferences = await preferences()
-        await Preferences.set({ key: optOutKey(userId), value: enabled ? '0' : '1' })
-        await Preferences.set({ key: pendingKey(userId), value: enabled ? 'enable' : 'disable' })
-        return flushPreference(userId, lastResult)
+/** The stored choice and whether it can be turned on now. Throws when unknown (offline, or an API without the route). */
+export async function getAdMeasurement(userId: string): Promise<AdMeasurement> {
+    const installationId = await startXAppMeasurement()
+    return preferenceRequest(userId, 'GET', installationId ? `?installationId=${installationId}` : '')
+}
+
+/** The user's own switch, on any client. Answers with the stored state: a refused opt-in is a state, not an error. */
+export async function setAdMeasurement(userId: string, enabled: boolean): Promise<AdMeasurement> {
+    const installationId = enabled ? await startXAppMeasurement() : null
+    return preferenceRequest(userId, 'PUT', '', {
+        enabled,
+        source: 'settings',
+        ...(installationId ? { installationId } : {}),
     })
 }
 
-export function retryXAppMeasurement(userId: string): Promise<boolean> {
-    if (!supportsXAppMeasurement()) return Promise.resolve(false)
-    return queuePreference(userId, (lastResult) => flushPreference(userId, lastResult))
+/**
+ * Default-on enrollment when an Android sign-up completes. Fire and forget: it
+ * never throws or delays sign-up, and on the server a stored choice always wins.
+ */
+export async function logXSignup(userId: string): Promise<void> {
+    try {
+        const installationId = await startXAppMeasurement()
+        if (installationId)
+            await preferenceRequest(userId, 'PUT', '', { enabled: true, installationId, source: 'signup' })
+    } catch {
+        // A lost enrollment loses one measurement, nothing else.
+    }
 }
 
-function queuePreference(userId: string, write: (lastResult: boolean) => Promise<boolean>): Promise<boolean> {
-    // Serialize persistence as well as requests: a delayed native signup write
-    // must not replace a withdrawal's pending marker.
-    const previous = queues.get(userId) ?? Promise.resolve(false)
-    const next = previous.catch(() => false).then(write)
-    queues.set(userId, next)
-    void next
-        .finally(() => {
-            if (queues.get(userId) === next) queues.delete(userId)
-        })
-        .catch(() => undefined)
-    return next
-}
-
-async function flushPreference(userId: string, lastResult: boolean): Promise<boolean> {
+async function preferenceRequest(
+    userId: string,
+    method: 'GET' | 'PUT',
+    query: string,
+    body?: object
+): Promise<AdMeasurement> {
+    // Never read or write another account's choice after a session change.
     const fence = captureSessionFence(userId)
     if (fence.ready) await fence.ready
-    const revision = revisions.get(userId) ?? 0
-    const current = () => fence.current() && (revisions.get(userId) ?? 0) === revision
-    const Preferences = await preferences()
-    const pending = (await Preferences.get({ key: pendingKey(userId) })).value
-    if (!pending) return lastResult
-    if (!current()) return false
-    const enabled = pending !== 'disable'
-    if (enabled && (await Preferences.get({ key: optOutKey(userId) })).value === '1') return false
-    const installationId = enabled ? await startXAppMeasurement() : null
-    if (enabled && !installationId) return false
-    const body = await decodeApiResponseOrThrow(
-        await apiFetch('/users/me/ad-measurement', {
-            method: 'PUT',
-            redactTelemetry: true,
-            beforeDispatch: current,
-            body: JSON.stringify({
-                enabled,
-                ...(installationId ? { installationId, source: pending === 'signup' ? 'signup' : 'settings' } : {}),
-            }),
-        }),
-        openApiDecoder('PUT /users/me/ad-measurement'),
-        decodeMeta('/users/me/ad-measurement', 'PUT')
-    )
-    if (!current() || typeof body.enabled !== 'boolean') throw new Error('App measurement settings unavailable')
-    // A newer choice belongs to the next queued write, never this response.
-    if ((await Preferences.get({ key: pendingKey(userId) })).value === pending) {
-        await Preferences.remove({ key: pendingKey(userId) })
-    }
-    return body.enabled
+    const response = await apiFetch(PREFERENCE_PATH + query, {
+        method,
+        redactTelemetry: true,
+        beforeDispatch: fence.current,
+        ...(body && { body: JSON.stringify(body) }),
+    })
+    return decodeApiResponseOrThrow<AdMeasurement>(response, preferenceDecoders[method], meta(PREFERENCE_PATH, method))
 }
