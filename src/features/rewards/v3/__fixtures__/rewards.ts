@@ -96,6 +96,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             earnedUsd: 20,
             nextStep: { spendUsd: 250, inviterRewardUsd: 10 },
             inReview: false,
+            invitedCount: 2,
         },
         {
             id: MIA,
@@ -106,6 +107,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             earnedUsd: 20,
             nextStep: { spendUsd: 250, inviterRewardUsd: 10 },
             inReview: true,
+            invitedCount: 0,
         },
         {
             id: TOM,
@@ -116,6 +118,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             earnedUsd: 0,
             nextStep: { spendUsd: 100, inviterRewardUsd: 20 },
             inReview: false,
+            invitedCount: 0,
         },
         {
             id: BEN,
@@ -126,6 +129,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             earnedUsd: 30,
             nextStep: null,
             inReview: false,
+            invitedCount: 1,
         },
     ],
     season: { id: 'season-1', name: 'Navidad', endDate: '2027-01-07' },
@@ -335,4 +339,34 @@ export const REWARDS_LEGACY: RewardsResponse = {
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 23.18,
     offerStopped: false,
+}
+
+/** "Circle of friends" with friends who invited nobody yet: the centre and the four friends, no further dots */
+export const REWARDS_CIRCLE_NO_INVITES: RewardsResponse = {
+    ...REWARDS_SCREEN_DEFAULT,
+    friends: REWARDS_SCREEN_DEFAULT.friends.map((f) => ({ ...f, invitedCount: 0 })),
+}
+
+/** "Circle of friends" for a busy inviter: six friends, four of whom invited people of their own; ben invited 250, drawn as 10 dots */
+export const REWARDS_CIRCLE_BUSY: RewardsResponse = {
+    ...REWARDS_SCREEN_DEFAULT,
+    friends: [
+        { ...REWARDS_SCREEN_DEFAULT.friends[0], invitedCount: 5 },
+        { ...REWARDS_SCREEN_DEFAULT.friends[1], invitedCount: 3 },
+        REWARDS_SCREEN_DEFAULT.friends[2],
+        { ...REWARDS_SCREEN_DEFAULT.friends[3], invitedCount: 250 },
+        { ...TOM_FRIEND, id: '00000000-0000-4000-8000-000000000205', handle: 'lea', invitedCount: 1 },
+        { ...BEN_FRIEND, id: '00000000-0000-4000-8000-000000000206', handle: 'raj', earnedUsd: 0, invitedCount: 0 },
+    ],
+}
+
+/** "Circle of friends" past its bound: 220 friends, so the circle draws the newest 150 and rewards lists the newest 10 */
+export const REWARDS_CIRCLE_CROWDED: RewardsResponse = {
+    ...REWARDS_SCREEN_DEFAULT,
+    friends: Array.from({ length: 220 }, (_, i) => ({
+        ...TOM_FRIEND,
+        id: `00000000-0000-4000-8000-${String(300 + i).padStart(12, '0')}`,
+        handle: `friend${i + 1}`,
+        invitedCount: i % 4,
+    })),
 }

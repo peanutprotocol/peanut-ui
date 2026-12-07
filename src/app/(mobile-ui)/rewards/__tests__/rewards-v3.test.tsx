@@ -1,13 +1,14 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import type { RewardsResponse } from '@/services/rewards'
 import en from '@/i18n/app/messages/en.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
 import { renderWithIntl } from '@/test-utils/intl'
 import {
+    REWARDS_CIRCLE_CROWDED,
     REWARDS_EXAMPLE,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
@@ -53,18 +54,28 @@ jest.mock('@/components/Global/NavHeader', () => {
     }
 })
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
+// the real graph pulls d3-force (esm) and draws on canvas; the stand-in keeps the tap the screen hands it
+let mockGraphTap: ((node: { id: string }) => void) | undefined
+jest.mock('@/components/Global/InvitesGraph', () => ({
+    __esModule: true,
+    default: (p: { onNodeClick?: (node: { id: string }) => void }) => {
+        mockGraphTap = p.onNodeClick
+        return <div data-testid="circle-graph" />
+    },
+}))
 jest.mock('@/features/rewards/RewardsPage', () => ({ RewardsPage: () => <div data-testid="todays-rewards" /> }))
 
 import RewardsRoute from '../page'
+import RewardsFriendsRoute from '../friends/page'
 import { FIXTURES } from '@/dev/fixtures/registry'
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-function renderRoute(data: RewardsResponse) {
+function renderRoute(data: RewardsResponse, Route = RewardsRoute) {
     mockGetRewards.mockResolvedValue(data)
     return renderWithIntl(
         <QueryClientProvider client={client()}>
-            <RewardsRoute />
+            <Route />
         </QueryClientProvider>
     )
 }
@@ -257,6 +268,8 @@ describe('rewards-v3 fixture views', () => {
             'rewards-v3-how-it-works',
             'rewards-v3-not-approved',
             'rewards-v3-friend-on-the-way',
+            'rewards-v3-circle-friend-invited',
+            'rewards-v3-friends-page',
             'rewards-v3-legacy-history-sheet',
         ])
     })
@@ -264,11 +277,47 @@ describe('rewards-v3 fixture views', () => {
     it.each(views.map((v) => [v.view.id, v] as const))(
         '%s: its clicks, in order, reach its expected element',
         async (_id, { fixture, view }) => {
-            renderRoute(fixture.responses!['GET /rewards'] as RewardsResponse)
+            const Route = { '/rewards': RewardsRoute, '/rewards/friends': RewardsFriendsRoute }[view.route]!
+            renderRoute(fixture.responses!['GET /rewards'] as RewardsResponse, Route)
             for (const testId of view.clickTestIds ?? []) fireEvent.click(await screen.findByTestId(testId))
             await screen.findByTestId(view.expectSelector!.match(/data-testid="([^"]+)"/)![1])
         }
     )
+})
+
+describe('circle of friends', () => {
+    const tap = async (id: string) => {
+        await screen.findByTestId('circle-graph')
+        act(() => mockGraphTap!({ id, username: '', hasAppAccess: true, kycRegions: null } as { id: string }))
+    }
+
+    it("a tap on a friend opens that friend's sheet", async () => {
+        renderRoute(REWARDS_EXAMPLE)
+        await tap(REWARDS_EXAMPLE.friends[0].id)
+        const sheet = await screen.findByTestId('rewards-friend-sheet')
+        expect(sheet).toHaveTextContent('sam')
+        expect(sheet).toHaveTextContent('Invited2 people')
+    })
+
+    it('with 220 friends says it shows the newest 150', async () => {
+        renderRoute(REWARDS_CIRCLE_CROWDED)
+        expect(await screen.findByTestId('rewards-circle-newest')).toHaveTextContent(/^Showing your newest 150$/)
+    })
+
+    it('says nothing while every friend fits', async () => {
+        renderRoute(REWARDS_EXAMPLE)
+        await screen.findByTestId('circle-graph')
+        expect(screen.queryByTestId('rewards-circle-newest')).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['a dot for someone a friend invited', `${REWARDS_EXAMPLE.friends[0].id}:0`],
+        ['the centre', 'you'],
+    ])('a tap on %s opens nothing', async (_what, id) => {
+        renderRoute(REWARDS_EXAMPLE)
+        await tap(id)
+        expect(screen.queryByTestId('rewards-friend-sheet')).not.toBeInTheDocument()
+    })
 })
 
 describe('season', () => {
@@ -398,5 +447,88 @@ describe('load failure', () => {
         expect(await screen.findByText('Rewards did not load.')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
         expect(mockApiFetch).toHaveBeenCalledWith('/rewards', { method: 'GET' })
+    })
+})
+
+describe('people invited preview', () => {
+    const withFriends = (count: number) => ({
+        ...REWARDS_CIRCLE_CROWDED,
+        friends: REWARDS_CIRCLE_CROWDED.friends.slice(0, count),
+    })
+
+    it('lists the newest 10 of 220 friends, in api order, and See all opens the people invited page', async () => {
+        renderRoute(REWARDS_CIRCLE_CROWDED)
+        const rows = within(await screen.findByTestId('rewards-friends')).getAllByRole('button')
+        expect(rows.map((row) => row.textContent)).toEqual(
+            Array.from({ length: 10 }, (_, i) => `friend${i + 1}Signed up`)
+        )
+        expect(screen.getByTestId('rewards-friends-see-all')).toHaveAttribute('href', '/rewards/friends')
+        expect(screen.getByTestId('rewards-friends-see-all')).toHaveTextContent('See all')
+    })
+
+    it.each([
+        [10, false],
+        [11, true],
+    ])('with %i friends shows See all: %s', async (count, seeAll) => {
+        renderRoute(withFriends(count))
+        expect(within(await screen.findByTestId('rewards-friends')).getAllByRole('button')).toHaveLength(
+            Math.min(count, 10)
+        )
+        expect(!!screen.queryByTestId('rewards-friends-see-all')).toBe(seeAll)
+    })
+})
+
+describe('/rewards/friends', () => {
+    it("shows today's rewards while the flag is off and no rewards-v3 fixture runs", () => {
+        mockFixture = null
+        renderRoute(REWARDS_CIRCLE_CROWDED, RewardsFriendsRoute)
+        expect(screen.getByTestId('todays-rewards')).toBeInTheDocument()
+        expect(mockGetRewards).not.toHaveBeenCalled()
+    })
+
+    it('lists every friend under People invited, with no circle', async () => {
+        renderRoute(REWARDS_CIRCLE_CROWDED, RewardsFriendsRoute)
+        expect(within(await screen.findByTestId('rewards-friends')).getAllByRole('button')).toHaveLength(220)
+        expect(screen.getByRole('heading', { name: 'People invited' })).toBeInTheDocument()
+        expect(screen.queryByTestId('circle-graph')).not.toBeInTheDocument()
+    })
+
+    it("a row opens that friend's sheet", async () => {
+        renderRoute(REWARDS_SCREEN_DEFAULT, RewardsFriendsRoute)
+        fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
+        const sheet = await screen.findByTestId('rewards-friend-sheet')
+        expect(within(sheet).getByText('$10 at $250 spent')).toBeInTheDocument()
+    })
+
+    it('reads the GET /rewards answer rewards already cached, with no loader and no second fetch', async () => {
+        mockGetRewards.mockResolvedValue(REWARDS_CIRCLE_CROWDED)
+        // the app's query client keeps an answer fresh for 30s (config/queryClient.ts)
+        const shared = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })
+        const { unmount } = renderWithIntl(
+            <QueryClientProvider client={shared}>
+                <RewardsRoute />
+            </QueryClientProvider>
+        )
+        await screen.findByTestId('rewards-friends-see-all')
+        unmount()
+        renderWithIntl(
+            <QueryClientProvider client={shared}>
+                <RewardsFriendsRoute />
+            </QueryClientProvider>
+        )
+        expect(within(screen.getByTestId('rewards-friends')).getAllByRole('button')).toHaveLength(220)
+        expect(mockGetRewards).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the rewards load failure under its own title', async () => {
+        mockGetRewards.mockRejectedValue(new Error('down'))
+        renderWithIntl(
+            <QueryClientProvider client={client()}>
+                <RewardsFriendsRoute />
+            </QueryClientProvider>
+        )
+        expect(await screen.findByText('Rewards did not load.')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'People invited' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     })
 })

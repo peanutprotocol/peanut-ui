@@ -182,6 +182,7 @@ export default function InvitesGraph(props: InvitesGraphProps) {
         handleClearSearch,
     } = useInvitesGraphInteractions({
         isMinimal,
+        onUserNodeClick: props.minimal ? props.onNodeClick : undefined,
         graphRef,
         filteredGraphData,
         initialFocusUsername,
