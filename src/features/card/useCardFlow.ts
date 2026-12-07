@@ -465,21 +465,16 @@ export function useCardFlow() {
             }
             setSupportRequired(null)
             const pendingWithoutProvider = res.status === 'pending' && !('rainUserId' in res && res.rainUserId)
-            if (pendingWithoutProvider && user?.identityVerification?.oneShot !== true) {
-                // An older API uses this response for a held legacy claim.
-                // Keep the current apply or terms screen available for retry.
-                const message = t('page.applyFailed')
-                setPendingApplication(null)
-                setApplyError(message)
-                awaitingIssuanceRef.current = false
-                invalidateOverview()
-                posthog.capture(ANALYTICS_EVENTS.CARD_APPLY_FAILED, { error_message: message })
-                return false
-            }
             if (res.status === 'pending-identity' || pendingWithoutProvider) {
                 setPendingTerms(null)
                 setPendingCountryConfirmation(null)
-                setPendingApplication(res.status === 'pending-identity' ? 'pending-identity' : 'pending')
+                // Nothing reached Rain. A one-shot user's held claim is replayed by a job; anyone else
+                // waits on their identity setup, which is no failure to retry (TASK-24764).
+                setPendingApplication(
+                    res.status === 'pending-identity' || user?.identityVerification?.oneShot !== true
+                        ? 'pending-identity'
+                        : 'pending'
+                )
                 awaitingIssuanceRef.current = false
                 invalidateOverview()
                 return !pendingWithoutProvider
@@ -571,7 +566,6 @@ export function useCardFlow() {
             user?.identityVerification?.oneShot,
             userId,
             connectedAddress,
-            t,
         ]
     )
 

@@ -163,7 +163,9 @@ describe('Rain identity waiting acceptance', () => {
         rerender()
         expect(result.current.applyError).toBeNull()
     })
-    it('keeps the legacy application retryable when an older API says pending without a provider user', async () => {
+    // TASK-24764: the API answers this while the identity setup of a user verified before Smart Paperwork
+    // is open. "Failed to apply for card" was false and its retry could never work.
+    it('a user verified before Smart Paperwork waits on the ID check, then applies once it is done', async () => {
         mockApplyForCard
             .mockResolvedValueOnce({ status: 'pending' })
             .mockResolvedValueOnce({ status: 'pending', rainUserId: 'rain-1' })
@@ -173,8 +175,9 @@ describe('Rain identity waiting acceptance', () => {
             await result.current.handleApply(true)
         })
 
-        expect(result.current.pendingApplication).toBeNull()
-        expect(result.current.applyError).toBe('page.applyFailed')
+        expect(result.current.pendingApplication).toBe('pending-identity')
+        expect(result.current.applyError).toBeNull()
+        expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_APPLY_FAILED, expect.anything())
         expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_APPLY_SUCCEEDED, expect.anything())
         expect(window.localStorage.getItem('card_issuance_celebration_pending_v1:user-1')).toBeNull()
 
