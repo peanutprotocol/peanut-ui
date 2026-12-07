@@ -21,6 +21,7 @@ import { pipelineAlert } from '@/utils/pipelineAlerts'
 import { formatBankAmount } from '@/utils/currency'
 import { pixCodePayable } from '@/features/pix/pixDepositCode'
 import { isPixEntry } from '@/components/TransactionDetails/pix-entry'
+import { RewardPaybackState } from '@/constants/api-enums.generated'
 
 /** Sender account types that are not a payer's bank account. */
 const NON_BANK_SENDER_TYPES: ReadonlySet<string> = new Set(['peanut-wallet', 'evm-address', 'address'])
@@ -974,7 +975,9 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             providerFeeBrl: (entry.extraData?.receipt && entry.extraData.providerFeeBrl) || undefined,
             depositFeeEur: entry.extraData?.depositFeeEur || undefined,
             // only a PENDING or PAID payback has rows; the api drops a cancelled one, and any other state reads as none (Kush K5, 7 Dec 2026)
-            rewardsPaidBack: ['PENDING', 'PAID'].includes(entry.extraData?.rewardsPaidBack?.state ?? '')
+            rewardsPaidBack: Object.values<string>(RewardPaybackState).includes(
+                entry.extraData?.rewardsPaidBack?.state ?? ''
+            )
                 ? entry.extraData?.rewardsPaidBack
                 : undefined,
         },
