@@ -5,6 +5,13 @@ import type { TransactionDetails } from '../transactionTransformer'
 import { useReceiptReferralAction } from '../useReceiptReferralAction'
 import type { ShareActionOptions } from '@/components/Global/ShareButton/useShareAction'
 
+// the money switch is on here; InvitesPage.test.tsx shows it off hiding a real surface, and
+// kill-switches-store.test.ts covers off, missing and failed answers
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 jest.mock('@/i18n/app/useAppTranslations', () => ({ useAppTranslations: () => (key: string) => key }))
 jest.mock('@/hooks/useReferralOfferTranslations', () => ({

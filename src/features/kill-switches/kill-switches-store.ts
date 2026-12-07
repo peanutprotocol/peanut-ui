@@ -50,6 +50,9 @@ export const getKillSwitches = (): KillSwitches => current
 /** True once a fetch has answered in this app session. */
 export const hasKillSwitchesAnswered = (): boolean => answered
 
+// the offer promises money, so a saved true from an earlier session never shows it: only this session's answer counts
+export const isReferralOfferLive = (): boolean => answered && current.referralV3OfferLive
+
 export function subscribeKillSwitches(listener: () => void): () => void {
     listeners.add(listener)
     return () => {

@@ -40,7 +40,7 @@ import type { FeatureReport, RailCapability } from '@/types/capabilities'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { pointsApi } from '@/services/points'
 import { getRewards } from '@/services/rewards'
-import { hasFirstFriendReward } from '@/features/rewards/v3/firstFriendReward'
+import { inviteTriggerFact } from '@/features/rewards/v3/inviteTrigger'
 import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
 import type { HistoryEntry } from '@/utils/history.utils'
 import { useWallet } from '@/hooks/wallet/useWallet'
@@ -72,6 +72,9 @@ import type { JourneyState } from './types'
 import { applyServerFacts, useServerAttention } from './serverAttention'
 
 export const CONSENT_STATUS_QUERY_KEY = 'consent-status'
+// rows of the latest history page the attention manager reads; the invite prompt counts
+// payments only when the whole history fits in it
+const HOME_HISTORY_LIMIT = 50
 
 export function useAttentionDepositAccounts(userId: string | null, enabled: boolean) {
     return useQuery({
@@ -237,7 +240,7 @@ export interface JourneyInputs {
     hasEmail: boolean
     hasFullName: boolean
     rewardsPendingUsd: number | undefined
-    firstFriendReward?: boolean | null
+    referralInviteTrigger?: JourneyState['referralInviteTrigger']
     serverLedger: unknown
     arrival: JourneyState['arrival']
 }
@@ -316,7 +319,7 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         hasEmail: input.hasEmail,
         hasFullName: input.hasFullName,
         rewardsPendingUsd: input.rewardsPendingUsd,
-        firstFriendReward: input.firstFriendReward,
+        referralInviteTrigger: input.referralInviteTrigger,
         serverLedger: input.serverLedger,
         arrival: input.arrival,
     }
@@ -389,7 +392,12 @@ export function useJourneyState(): JourneyState {
     const flagEnabled = useFeatureFlags()
     const cardPromotionDisabled = flagEnabled(CARD_PROMOTION_DISABLED_FLAG)
     // shares the React Query cache key with HomeHistory, so this read is free while Home is mounted
-    const { data: latestHistory } = useTransactionHistory({ mode: 'latest', limit: 50, enabled: !!userId && onHome })
+    const latestHistoryQuery = useTransactionHistory({
+        mode: 'latest',
+        limit: HOME_HISTORY_LIMIT,
+        enabled: !!userId && onHome,
+    })
+    const latestHistory = latestHistoryQuery.data
     const epoch = useJourneyEpoch()
     const depositAccountsEnabled = useDepositAccountsEnabled()
     const deposit = useAttentionDepositAccounts(userId, depositAccountsEnabled && onHome)
@@ -410,12 +418,20 @@ export function useJourneyState(): JourneyState {
         staleTime: 60_000,
         retry: 1,
     })
-    const firstFriendReward =
-        !rewardsV3On || !onHome || rewardsV3.isError
-            ? false
-            : rewardsV3.data
-              ? fact('firstFriendReward', () => hasFirstFriendReward(rewardsV3.data.rewards), false)
-              : null
+    // a failed read is no trigger, not a prompt held forever
+    const referralInviteTrigger = fact(
+        'referralInviteTrigger',
+        () =>
+            inviteTriggerFact({
+                flagOn: rewardsV3On && onHome,
+                rewards: rewardsV3.isError ? [] : rewardsV3.data?.rewards,
+                history: latestHistoryQuery.isError ? [] : latestHistory?.entries,
+                historyComplete:
+                    !!latestHistory && !latestHistory.hasMore && latestHistory.entries.length < HOME_HISTORY_LIMIT,
+                now: Date.now(),
+            }),
+        false
+    )
     const depositAccounts = useMemo<JourneyState['depositAccounts']>(
         () => ({
             enabled: depositAccountsEnabled,
@@ -616,7 +632,7 @@ export function useJourneyState(): JourneyState {
                     hasFullName: !!user?.user?.fullName,
                     // a failed request is no card, not a card held forever
                     rewardsPendingUsd: cashStatus.isError ? 0 : cashStatus.data?.data?.rewards?.pendingUsd,
-                    firstFriendReward,
+                    referralInviteTrigger,
                     serverLedger: user?.attention,
                     arrival: !arrivalChecked ? 'unknown' : arrival ? 'raised' : 'none',
                 }),
@@ -665,7 +681,7 @@ export function useJourneyState(): JourneyState {
             latestHistory,
             cashStatus.isError,
             cashStatus.data,
-            firstFriendReward,
+            referralInviteTrigger,
             arrival,
             arrivalChecked,
             epoch,

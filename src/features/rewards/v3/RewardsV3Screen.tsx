@@ -1,19 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { useQuery } from '@tanstack/react-query'
-import { useLocale, useTranslations } from 'next-intl'
-import { UserAvatar } from '@/components/Avatar/UserAvatar'
+import { useLocale } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
-import { ListItem } from '@/components/0_Bruddle/ListItem'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Section } from '@/components/0_Bruddle/Section'
-import EmptyState from '@/components/Global/EmptyStates/EmptyState'
 import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
 import {
@@ -25,20 +21,25 @@ import { useAuth } from '@/context/authContext'
 import { useModalsContextOptional } from '@/context/ModalsContext'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
-import { personFrom } from '@/lib/person/person'
-import { getRewards, type InvitedFriend } from '@/services/rewards'
+import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import { FriendSheet } from './FriendSheet'
+import { InvitedFriendsList } from './InvitedFriendsList'
 import { PaybackHistoryItem } from './PaybackHistoryItem'
 import { RewardHistoryItem } from './RewardHistoryItem'
 import { RewardNotApprovedSheet } from './RewardNotApprovedSheet'
+import { RewardsLoadFailed } from './RewardsLoadFailed'
 import { RewardsHistorySheet } from './RewardsHistorySheet'
 import { RewardsHowItWorksSheet } from './RewardsHowItWorksSheet'
 import {
     balanceExpiry,
+    CIRCLE_MAX_FRIENDS,
+    circleGraph,
+    circleHiddenFriends,
     friendRewardTotals,
-    friendStatusKey,
+    REWARDS_FRIENDS_PREVIEW,
     REWARDS_HISTORY_PREVIEW,
     rewardHistoryRows,
     rewardsEmpty,
@@ -47,18 +48,20 @@ import {
     spendableUsd,
     type RewardHistoryRow,
 } from './rewardsView'
+import { useRewards } from './useRewards'
 import { useRewardsFormat } from './useRewardsFormat'
 
 const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFriendsModal'), { ssr: false })
+const InvitesGraph = dynamic(() => import('@/components/Global/InvitesGraph'), { ssr: false })
 
 /** referral v3 rewards: the balance card, the latest rewards (money only) and the friends invited (people only) */
 export function RewardsV3Screen() {
     const t = useAppTranslations('referralRewards')
-    const tCommon = useTranslations('common')
     const locale = useLocale()
+    const offerLive = useReferralOfferLive()
     const { money, instant, calendarDay } = useRewardsFormat()
     const modals = useModalsContextOptional()
-    const { user, isFetchingUser, fetchUser } = useAuth()
+    const { user } = useAuth()
     const { isIOSNative } = useNativePlatform()
     const onBack = useSafeBack('/home')
     const [inviteOpen, setInviteOpen] = useState(false)
@@ -68,37 +71,18 @@ export function RewardsV3Screen() {
     const [notApprovedUsd, setNotApprovedUsd] = useState<number | null>(null)
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
 
-    const { data, isPending, isError, refetch } = useQuery({
-        queryKey: ['rewards', user?.user.userId],
-        queryFn: getRewards,
-        enabled: !!user?.user.userId,
-    })
+    const { query, noUser, retry } = useRewards()
+    const { data, isPending, isError } = query
+    // one graph per response: a new object would restart the force layout whenever a sheet opens or closes
+    const { circle, circleHidden } = useMemo(
+        () => ({
+            circle: data ? circleGraph(data.friends) : null,
+            circleHidden: data ? circleHiddenFriends(data.friends) : 0,
+        }),
+        [data]
+    )
 
-    // with no user the query never runs; once auth settles that is a failed load, not a reason to wait
-    const noUser = !user?.user.userId && !isFetchingUser
-    if (isError || noUser) {
-        return (
-            <PageContainer>
-                <PageStack>
-                    <NavHeader title={t('title')} onPrev={onBack} />
-                    <EmptyState
-                        icon="alert"
-                        iconColor="red"
-                        title={t('loadFailed')}
-                        cta={
-                            <Button
-                                variant="primary"
-                                className="w-full"
-                                onClick={() => (noUser ? fetchUser() : refetch())}
-                            >
-                                {tCommon('tryAgain')}
-                            </Button>
-                        }
-                    />
-                </PageStack>
-            </PageContainer>
-        )
-    }
+    if (isError || noUser) return <RewardsLoadFailed title={t('title')} onPrev={onBack} onRetry={retry} />
     if (isPending) return <Loading variant="mascot" />
 
     const expiry = balanceExpiry(data.balance)
@@ -107,7 +91,7 @@ export function RewardsV3Screen() {
     const empty = rewardsEmpty(data)
     const offer = referralOfferValues(locale)
     // the empty card names the offer only where it runs: the sharer's own market, as the share text decides
-    const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence)
+    const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence, offerLive)
     const legacyLine = showMoney && data.legacyEarnedUsd > 0
     // one sheet at a time: a history row closes the history sheet before its explainer opens
     const explain = (row: RewardHistoryRow, explainer: 'howItWorks' | 'notApproved') => {
@@ -134,7 +118,12 @@ export function RewardsV3Screen() {
                                         </p>
                                     </>
                                 ) : (
-                                    <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
+                                    <>
+                                        <p className="text-heading-s text-foreground-primary">
+                                            {t('offerNoneHeading')}
+                                        </p>
+                                        <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
+                                    </>
                                 )}
                             </div>
                         ) : (
@@ -200,31 +189,48 @@ export function RewardsV3Screen() {
                     )}
 
                     {(data.friends.length > 0 || legacyLine) && (
-                        <Section title={t('peopleInvited')}>
+                        <Section
+                            title={t('peopleInvited')}
+                            trailing={
+                                data.friends.length > REWARDS_FRIENDS_PREVIEW && (
+                                    <LinkButton href="/rewards/friends" data-testid="rewards-friends-see-all">
+                                        {t('seeAll')}
+                                    </LinkButton>
+                                )
+                            }
+                        >
+                            {/* keyboard and screen reader users reach the same friends in the list below and its See all page */}
+                            {circle && (
+                                <Card role="group" aria-label={t('circleTitle')} className="overflow-hidden p-0">
+                                    <InvitesGraph
+                                        minimal
+                                        data={circle}
+                                        height={250}
+                                        backgroundColor="var(--color-background-default)"
+                                        // no labels, so no inviter heart either: names show only in the friend sheet
+                                        showUsernames={false}
+                                        // circle nodes carry no activity dates; with the filter on, every edge
+                                        // and label would draw in the faint inactive style
+                                        activityFilter={{ activityDays: 30, enabled: false, hideInactive: false }}
+                                        onNodeClick={(node) =>
+                                            setFriend(data.friends.find((f) => f.id === node.id) ?? null)
+                                        }
+                                    />
+                                </Card>
+                            )}
+                            {circleHidden > 0 && (
+                                <p
+                                    className="text-body-s text-foreground-secondary"
+                                    data-testid="rewards-circle-newest"
+                                >
+                                    {t('circleNewest', { count: CIRCLE_MAX_FRIENDS })}
+                                </p>
+                            )}
                             {data.friends.length > 0 && (
-                                <ListGroup data-testid="rewards-friends">
-                                    {data.friends.map((invited) => (
-                                        <ListItem
-                                            key={invited.id}
-                                            data-testid={`rewards-friend-${invited.handle}`}
-                                            leading={
-                                                <UserAvatar
-                                                    person={personFrom({
-                                                        username: invited.handle,
-                                                        avatarKey: invited.avatarKey,
-                                                    })}
-                                                    size="s"
-                                                    decorative
-                                                />
-                                            }
-                                            title={invited.handle}
-                                            truncate
-                                            body={t(friendStatusKey(invited.status))}
-                                            chevron
-                                            onClick={() => setFriend(invited)}
-                                        />
-                                    ))}
-                                </ListGroup>
+                                <InvitedFriendsList
+                                    friends={data.friends.slice(0, REWARDS_FRIENDS_PREVIEW)}
+                                    onSelect={setFriend}
+                                />
                             )}
                             {legacyLine && (
                                 <p

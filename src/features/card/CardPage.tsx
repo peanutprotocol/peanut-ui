@@ -41,6 +41,8 @@ export const CardPage: FC = () => {
         cardInfo,
         isCardFunded,
         isBalanceKnown,
+        isBalanceUnavailable,
+        retryBalance,
         spendableUsd,
         needsFundingBeforeApply,
         termsFundingPath,
@@ -327,6 +329,8 @@ export const CardPage: FC = () => {
                         eligible={true}
                         funded={isCardFunded}
                         balanceKnown={isBalanceKnown}
+                        balanceUnavailable={isBalanceUnavailable}
+                        onRetryBalance={retryBalance ? () => void retryBalance() : undefined}
                         spendableUsd={spendableUsd}
                         needsFundingBeforeApply={needsFundingBeforeApply}
                         fundingRequired
@@ -375,6 +379,8 @@ export const CardPage: FC = () => {
                         }
                         funded={isCardFunded}
                         balanceKnown={isBalanceKnown}
+                        balanceUnavailable={isBalanceUnavailable}
+                        onRetryBalance={retryBalance ? () => void retryBalance() : undefined}
                         spendableUsd={spendableUsd}
                         needsFundingBeforeApply={needsFundingBeforeApply}
                         fundingRequired={fundingRequired}
@@ -460,6 +466,7 @@ export const CardPage: FC = () => {
                         }
                         verificationBusy={cardVerification.busy}
                         verificationError={cardVerification.error}
+                        onRetryBalance={() => void refetchOverview({ cancelRefetch: false })}
                     />
                 )
         }

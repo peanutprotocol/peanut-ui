@@ -1,6 +1,7 @@
 import { RewardDisplayState } from '@/constants/api-enums.generated'
 import type { InvitedFriendStatus, RewardReason, SpendBand } from '@/constants/api-enums.generated'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
+import type { GraphData, GraphEdge, GraphNode } from '@/components/Global/InvitesGraph/types'
 import type { InvitedFriend, Reward, RewardPayback, RewardsBalance, RewardsResponse } from '@/services/rewards'
 import { printableUsdc } from '@/utils/balance.utils'
 import { parseUnits } from 'viem'
@@ -146,6 +147,9 @@ export const paybackReceiptPath = (row: Pick<PaybackHistoryRow, 'id' | 'paymentK
 /** the history screen shows this many rows; "See all" opens every row */
 export const REWARDS_HISTORY_PREVIEW = 3
 
+/** rewards lists this many friends, newest first as the api sends them; "See all" opens the people invited page */
+export const REWARDS_FRIENDS_PREVIEW = 10
+
 // a payback still on its way waits like a reward that has not unlocked
 const isWaiting = (row: RewardsHistoryRow) =>
     row.kind === 'reward' ? row.state === 'LOCKED' || row.state === 'IN_REVIEW' : row.state === 'PENDING'
@@ -226,3 +230,69 @@ export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
     nextStep: showMoney && !offerStopped,
     earned: showMoney,
 })
+
+export const CIRCLE_CENTRE_ID = 'you'
+
+// the circle is a bounded preview: InvitesGraph's minimal mode keeps only 200 nodes (by points, and circle nodes
+// have none), and prod has users with over 1,000 friends and friends with over 1,000 invites. so it draws the
+// first CIRCLE_MAX_FRIENDS friends (the newest, in api order), then up to CIRCLE_DOTS_PER_FRIEND dots each while the
+// node budget lasts. the people invited page holds every friend and the friend sheet every exact count
+export const CIRCLE_MAX_NODES = 200
+export const CIRCLE_MAX_FRIENDS = 150
+export const CIRCLE_DOTS_PER_FRIEND = 10
+
+/** friends the circle leaves out; when there are any, the screen says the circle shows the newest */
+export const circleHiddenFriends = (friends: InvitedFriend[]): number =>
+    Math.max(0, friends.length - CIRCLE_MAX_FRIENDS)
+
+/**
+ * "Circle of friends" (decisions.md, invite graph): the user at the centre, each friend, and one unnamed dot per person
+ * that friend invited, within the bounds above. no node carries a name (the friend sheet names a tapped
+ * friend). no status or spend marks yet.
+ * the api sends only a count for friends of friends, so their dots get ids from the friend's invite id
+ */
+export function circleGraph(friends: InvitedFriend[]): GraphData | null {
+    if (friends.length === 0) return null
+    const node = (id: string, extra: Partial<GraphNode>): GraphNode => ({
+        id,
+        username: '',
+        hasAppAccess: true,
+        kycRegions: null,
+        ...extra,
+    })
+    const edge = (source: string, target: string): GraphEdge => ({
+        id: `${source}>${target}`,
+        source,
+        target,
+        type: 'DIRECT',
+        createdAt: '',
+    })
+    // the centre is pinned at the origin, bigger and outlined; friends are the renderer's usual 12; invitee
+    // dots are small. no node has a name: decisions.md keeps names off the canvas until a friend is tapped
+    const nodes = [node(CIRCLE_CENTRE_ID, { radius: 16, outlined: true, fx: 0, fy: 0 })]
+    const edges: GraphEdge[] = []
+    const drawn = friends.slice(0, CIRCLE_MAX_FRIENDS)
+    for (const friend of drawn) {
+        nodes.push(node(friend.id, {}))
+        edges.push(edge(CIRCLE_CENTRE_ID, friend.id))
+    }
+    for (const friend of drawn) {
+        const dots = Math.min(friend.invitedCount, CIRCLE_DOTS_PER_FRIEND, CIRCLE_MAX_NODES - nodes.length)
+        for (let i = 0; i < dots; i++) {
+            nodes.push(node(`${friend.id}:${i}`, { radius: 5 }))
+            edges.push(edge(friend.id, `${friend.id}:${i}`))
+        }
+    }
+    return {
+        nodes,
+        edges,
+        p2pEdges: [],
+        stats: {
+            totalNodes: nodes.length,
+            totalEdges: edges.length,
+            totalP2PEdges: 0,
+            usersWithAccess: nodes.length,
+            orphans: 0,
+        },
+    }
+}

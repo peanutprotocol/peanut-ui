@@ -225,7 +225,7 @@ const InvitesPage = () => {
     )
 }
 
-// the referral v3 rewards screen lists every friend itself, so this points list closes with it
+// the referral v3 rewards screen and its people invited page list every friend, so this points list closes with it
 const InvitesRoute = () => {
     const showRewardsV3 = useRewardsV3Screen()
     const router = useRouter()

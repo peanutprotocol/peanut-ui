@@ -2288,6 +2288,7 @@ export interface paths {
                             kycVerificationDown?: boolean;
                             maintenanceBannerPaths?: string[];
                             pixBrazilOnrampMaintenance?: boolean;
+                            referralV3OfferLive?: boolean;
                         };
                     };
                 };
@@ -6935,7 +6936,7 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
-                            /** @description True when the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
+                            /** @description True when the offer is live (kill_switch.referralV3OfferLive), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
                             referralOfferEligible: boolean;
                             username: string;
                         };
@@ -15488,6 +15489,7 @@ export interface paths {
                          *           "handle": "sam",
                          *           "id": "00000000-0000-4000-8000-000000000201",
                          *           "inReview": false,
+                         *           "invitedCount": 2,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 10,
                          *             "spendUsd": 250
@@ -15501,6 +15503,7 @@ export interface paths {
                          *           "handle": "mia",
                          *           "id": "00000000-0000-4000-8000-000000000202",
                          *           "inReview": true,
+                         *           "invitedCount": 0,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 10,
                          *             "spendUsd": 250
@@ -15514,6 +15517,7 @@ export interface paths {
                          *           "handle": "tom",
                          *           "id": "00000000-0000-4000-8000-000000000203",
                          *           "inReview": false,
+                         *           "invitedCount": 0,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 20,
                          *             "spendUsd": 100
@@ -15527,6 +15531,7 @@ export interface paths {
                          *           "handle": "ben",
                          *           "id": "00000000-0000-4000-8000-000000000204",
                          *           "inReview": false,
+                         *           "invitedCount": 1,
                          *           "nextStep": null,
                          *           "spendBand": "FROM_10K",
                          *           "status": "DORMANT"
@@ -15699,6 +15704,8 @@ export interface paths {
                                 id: string;
                                 /** @description True while a Reward from this friend is IN_REVIEW. */
                                 inReview: boolean;
+                                /** @description How many people this friend invited, for the "Circle of friends" graph. A count only: their names and ids never leave the api. */
+                                invitedCount: number;
                                 /** @description The friend's next step, as the step sweep would pay it. Null when no further step pays the inviter for this friend: every step done, the spend window closed, a market outside the programme or stopped, or the 10-paid-friend limit. */
                                 nextStep: {
                                     /** @description What the inviter gets at that step. */

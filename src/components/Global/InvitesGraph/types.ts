@@ -24,8 +24,15 @@ export interface GraphNode {
     size?: SizeLabel
     /** KYC regions: AR (Manteca Argentina), BR (Manteca Brazil), World (Bridge) - null if not KYC'd */
     kycRegions: string[] | null
+    /** user mode: radius instead of the fixed 12, so a caller can tell node kinds apart */
+    radius?: number
+    /** draws the same black outline as a node without app access */
+    outlined?: boolean
     x?: number
     y?: number
+    /** d3 pin: the node stays at this position */
+    fx?: number
+    fy?: number
 }
 
 export interface GraphEdge {
@@ -234,6 +241,8 @@ export interface MinimalModeProps extends BaseProps {
     data: GraphData
     /** Minimal mode - just the graph canvas, no controls */
     minimal: true
+    /** replaces the default tap (open the user's profile), e.g. to open a sheet instead */
+    onNodeClick?: (node: GraphNode) => void
     apiKey?: never
     onClose?: never
 }

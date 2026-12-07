@@ -161,6 +161,37 @@ describe('kill-switches store', () => {
         expect(store.hasKillSwitchesAnswered()).toBe(false)
     })
 
+    describe('referral offer live', () => {
+        it('is on only after this session got an answer with true', async () => {
+            respond(200, { referralV3OfferLive: true })
+            const store = loadStore()
+            expect(store.isReferralOfferLive()).toBe(false)
+            await store.refreshKillSwitches()
+            expect(store.isReferralOfferLive()).toBe(true)
+        })
+
+        it('is off when the api says off or leaves the field out', async () => {
+            respond(200, { referralV3OfferLive: false })
+            const off = loadStore()
+            await off.refreshKillSwitches()
+            expect(off.isReferralOfferLive()).toBe(false)
+
+            respond(200, {})
+            const missing = loadStore()
+            await missing.refreshKillSwitches()
+            expect(missing.isReferralOfferLive()).toBe(false)
+        })
+
+        it('stays off when the fetch fails, even with a saved true', async () => {
+            localStorage.setItem(KILL_SWITCHES_STORAGE_KEY, JSON.stringify({ referralV3OfferLive: true }))
+            mockApiFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+            const store = loadStore()
+            await store.refreshKillSwitches()
+            expect(store.getKillSwitches().referralV3OfferLive).toBe(true)
+            expect(store.isReferralOfferLive()).toBe(false)
+        })
+    })
+
     it('tells subscribers when the values change', async () => {
         respond(200, { enableFullMaintenance: true })
         const store = loadStore()

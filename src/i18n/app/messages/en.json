@@ -312,6 +312,9 @@
         "openProfile": "Open profile",
         "showBalance": "Show balance",
         "hideBalance": "Hide balance",
+        "balanceUpdating": "Updating…",
+        "balanceRefreshFailed": "Couldn't refresh",
+        "balanceUnavailable": "Balance unavailable, retrying",
         "drawers": {
             "sendToFriends": "Send to friends",
             "sendToFriendsDescription": "Link, contacts, bank and crypto",
@@ -2094,6 +2097,8 @@
             "movePending": "Moving your card balance is not confirmed yet. Check again shortly.",
             "moveWait": "Your card balance cannot move right now. Try again later.",
             "moveBalanceUnavailable": "We couldn't read your card balance. Try again.",
+            "balanceUnavailable": "Card balance unavailable, retrying.",
+            "balanceUpdating": "Updating…",
             "moveBusy": "Another card action is running. Try again shortly.",
             "balanceDueTitle": "{amount} outstanding on your card",
             "balanceDueBody": "A recent card payment ended up higher than the amount held at checkout. This happens with tips or updated totals. The difference is still owed. Contact support to settle it.",
@@ -2182,6 +2187,7 @@
             "lookingUpBody": "Checking your badges.",
             "availableTitle": "You're in. One step left.",
             "fundingBody": "You need at least $10 in your Peanut balance to get your card. The card is free, and the money stays yours to spend with it.",
+            "balanceUnavailable": "Balance unavailable, retrying.",
             "fundedBody": "Your balance covers it. Continue to request your card.",
             "addFunds": "Add money",
             "issuedTitle": "Meet your Peanut card.",
@@ -4599,6 +4605,9 @@
         },
         "referralInvitePrompt": {
             "title": "First reward earned",
+            "titleDeposit": "Money added",
+            "titleThirdPayment": "Third payment done",
+            "titleFriendStep": "A friend is using Peanut",
             "notNow": "Not now"
         },
         "noMoreJailModal": {
@@ -5663,6 +5672,7 @@
         "offerHeadline": "Get {amount} for each friend",
         "offerFriend": "For friends in eligible countries. They get {amount} back too.",
         "offerNone": "Share your link so friends can join you on Peanut.",
+        "offerNoneHeading": "Invite your friends",
         "seeAll": "See all",
         "reasonLegacy": "Old balance",
         "rewardAmount": "{amount} reward",
@@ -5687,7 +5697,11 @@
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",
             "loadFailed": "This page did not load.",
             "spentFromRewards": "Spent from Peanut"
-        }
+        },
+        "circleTitle": "Circle of friends",
+        "invitedLabel": "Invited",
+        "invitedPeople": "{count, plural, one {# person} other {# people}}",
+        "circleNewest": "Showing your newest {count}"
     },
     "verification": {
         "screen": {

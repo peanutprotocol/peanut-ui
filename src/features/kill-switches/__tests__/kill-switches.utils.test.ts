@@ -36,10 +36,18 @@ describe('resolveKillSwitches', () => {
                 'disableXchainSend',
                 'pixBrazilOnrampMaintenance',
                 'kycVerificationDown',
+                'referralV3OfferLive',
             ].sort()
         )
         expect(DEFAULT_KILL_SWITCHES).toEqual(expect.objectContaining({ kycVerificationDown: false }))
         expect(DEFAULT_KILL_SWITCHES.disabledAttentionAsks).toEqual([])
+    })
+
+    it('keeps the referral offer off unless the api sends a real true', () => {
+        expect(resolveKillSwitches({ referralV3OfferLive: true }, null).referralV3OfferLive).toBe(true)
+        expect(resolveKillSwitches({}, null).referralV3OfferLive).toBe(false)
+        expect(resolveKillSwitches({ referralV3OfferLive: 'true' }, null).referralV3OfferLive).toBe(false)
+        expect(resolveKillSwitches({ referralV3OfferLive: 1 }, null).referralV3OfferLive).toBe(false)
     })
 
     const pauseKeys: (keyof KillSwitches)[] = ['kycVerificationDown']

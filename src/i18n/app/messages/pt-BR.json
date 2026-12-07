@@ -312,6 +312,9 @@
         "openProfile": "Abrir perfil",
         "showBalance": "Mostrar saldo",
         "hideBalance": "Ocultar saldo",
+        "balanceUpdating": "Atualizando…",
+        "balanceRefreshFailed": "Não foi possível atualizar",
+        "balanceUnavailable": "Saldo indisponível, tentando de novo",
         "drawers": {
             "sendToFriends": "Enviar para amigos",
             "sendToFriendsDescription": "Link, contatos, banco e cripto",
@@ -2094,6 +2097,8 @@
             "movePending": "A transferência do saldo do cartão ainda não foi confirmada. Verifique de novo em instantes.",
             "moveWait": "O saldo do cartão não pode ser movido agora. Tente mais tarde.",
             "moveBalanceUnavailable": "Não conseguimos ler o saldo do cartão. Tente de novo.",
+            "balanceUnavailable": "Saldo do cartão indisponível, tentando de novo.",
+            "balanceUpdating": "Atualizando…",
             "moveBusy": "Outra ação do cartão está em andamento. Tente de novo em instantes.",
             "balanceDueTitle": "{amount} pendentes no seu cartão",
             "balanceDueBody": "Um pagamento recente com o cartão ficou maior que o valor reservado no momento da compra. Isso acontece com gorjetas ou totais atualizados. A diferença continua pendente. Fale com o suporte para quitá-la.",
@@ -2182,6 +2187,7 @@
             "lookingUpBody": "Estamos nos situando.",
             "availableTitle": "Você está dentro. Falta só um passo.",
             "fundingBody": "Você precisa de pelo menos USD 10 no seu saldo do Peanut para ter seu cartão. O cartão é grátis, e o dinheiro continua sendo seu para gastar com ele.",
+            "balanceUnavailable": "Saldo indisponível, tentando de novo.",
             "fundedBody": "Seu saldo já é suficiente. Continue para pedir seu cartão.",
             "addFunds": "Adicionar dinheiro",
             "issuedTitle": "Conheça seu Peanut Card.",
@@ -4599,6 +4605,9 @@
         },
         "referralInvitePrompt": {
             "title": "Primeira recompensa ganha",
+            "titleDeposit": "Dinheiro adicionado",
+            "titleThirdPayment": "Terceiro pagamento concluído",
+            "titleFriendStep": "Um amigo já usa o Peanut",
             "notNow": "Agora não"
         },
         "noMoreJailModal": {
@@ -5663,6 +5672,7 @@
         "offerHeadline": "Ganhe {amount} por cada amigo",
         "offerFriend": "Para amigos em países elegíveis. Eles também recebem {amount} de volta.",
         "offerNone": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+        "offerNoneHeading": "Convide seus amigos",
         "seeAll": "Ver tudo",
         "reasonLegacy": "Saldo antigo",
         "rewardAmount": "Recompensa de {amount}",
@@ -5687,7 +5697,11 @@
             "underReviewBody": "O Peanut está verificando isso. Nada a fazer por enquanto.",
             "loadFailed": "Não foi possível carregar esta página.",
             "spentFromRewards": "Com Peanut"
-        }
+        },
+        "circleTitle": "Círculo de amigos",
+        "invitedLabel": "Convidou",
+        "invitedPeople": "{count, plural, one {# pessoa} other {# pessoas}}",
+        "circleNewest": "Mostrando seus {count} mais recentes"
     },
     "verification": {
         "screen": {
