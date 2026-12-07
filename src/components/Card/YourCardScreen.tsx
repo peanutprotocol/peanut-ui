@@ -57,6 +57,7 @@ interface Props {
     verificationBusy?: boolean
     verificationError?: boolean
     statusWarning?: ReactNode
+    onRetryBalance?: () => void
 }
 
 const COPIED_MESSAGE_KEY: Record<CopyableCardField, 'cardNumberCopied' | 'expiryCopied' | 'cvvCopied'> = {
@@ -88,6 +89,7 @@ const YourCardScreen: FC<Props> = ({
     verificationBusy,
     verificationError,
     statusWarning,
+    onRetryBalance,
 }) => {
     const t = useTranslations('card.yourCard')
     const tCommon = useTranslations('common')
@@ -246,12 +248,24 @@ const YourCardScreen: FC<Props> = ({
                                       onClick: handleMoveToWallet,
                                   },
                               ]
-                            : undefined
+                            : overview.balanceUnavailable && onRetryBalance
+                              ? [{ label: tCommon('tryAgain'), onClick: onRetryBalance }]
+                              : undefined
                     }
                 >
                     {t('cardFundsCollateral', {
                         amount: `$${formatFiniteDisplay(collateralCents / 100, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}`,
                     })}
+                    {overview.balanceUnavailable && ` ${t('balanceUpdating')}`}
+                </Callout>
+            )}
+            {overview.balanceUnavailable && overview.balance == null && (
+                <Callout
+                    priority="attention"
+                    data-testid="card-balance-unavailable"
+                    ctas={onRetryBalance ? [{ label: tCommon('tryAgain'), onClick: onRetryBalance }] : undefined}
+                >
+                    {t('balanceUnavailable')}
                 </Callout>
             )}
             {returnErrorKey && (

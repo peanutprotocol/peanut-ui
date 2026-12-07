@@ -43,7 +43,13 @@ const DeleteAccountButton: FC = () => {
 
     // Deletion is irreversible — login is blocked forever and there is no
     // reactivation path — so funds left behind can never be reached again.
-    const hasFundsToMove = spendableBalance !== undefined && spendableBalance >= DELETION_BALANCE_DUST_UNITS
+    // On a failed read behind a cached balance, formattedSpendableBalance is ''
+    // so we fall through to the server's live balance gate instead of printing
+    // an empty amount string.
+    const hasFundsToMove =
+        spendableBalance !== undefined &&
+        formattedSpendableBalance !== '' &&
+        spendableBalance >= DELETION_BALANCE_DUST_UNITS
 
     const block = (amount: string | null) => {
         setBlockedAmount(amount)

@@ -33,6 +33,9 @@ export function HomePage() {
         spendableBalance,
         isFetchingSpendableBalance,
         isSpendableBalanceStale,
+        isBalanceUnavailable,
+        isBalanceRetrying,
+        retryBalance,
         isSpendableBalanceReady,
         isBalanceHidden,
         toggleBalanceVisibility,
@@ -61,6 +64,9 @@ export function HomePage() {
                     balance={spendableBalance}
                     isFetching={isFetchingSpendableBalance}
                     isStale={isSpendableBalanceStale}
+                    isUnavailable={isBalanceUnavailable}
+                    isRetrying={isBalanceRetrying}
+                    onRetry={retryBalance ? () => void retryBalance() : undefined}
                     isHidden={isBalanceHidden}
                     onToggleVisibility={toggleBalanceVisibility}
                 />
