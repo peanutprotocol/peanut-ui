@@ -4254,6 +4254,8 @@
             "loadFailed": {
                 "title": "We couldn’t load this",
                 "description": "Check your connection and try again. Your answers so far are saved.",
+                "updatingTitle": "Your verification is being updated",
+                "updatingDescription": "Your verification is being updated, try again in a minute.",
                 "retry": "Try again"
             },
             "toggleNotes": {

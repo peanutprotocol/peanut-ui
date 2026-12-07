@@ -1933,7 +1933,8 @@
                 "title": "Agregá un comprobante de domicilio"
             },
             "loadFailed": {
-                "description": "Revisá tu conexión e intentá de nuevo. Tus respuestas hasta ahora están guardadas."
+                "description": "Revisá tu conexión e intentá de nuevo. Tus respuestas hasta ahora están guardadas.",
+                "updatingDescription": "Tu verificación se está actualizando, intentá de nuevo en un minuto."
             },
             "pickerTitle": {
                 "actingAsIntermediary": "En nombre de quién enviás dinero"

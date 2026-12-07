@@ -4254,6 +4254,8 @@
             "loadFailed": {
                 "title": "Não conseguimos carregar",
                 "description": "Confira sua conexão e tente de novo. Suas respostas até aqui estão salvas.",
+                "updatingTitle": "Sua verificação está sendo atualizada",
+                "updatingDescription": "Sua verificação está sendo atualizada, tente novamente em um minuto.",
                 "retry": "Tentar de novo"
             },
             "toggleNotes": {
