@@ -341,6 +341,23 @@ export const REWARDS_LEGACY: RewardsResponse = {
     offerStopped: false,
 }
 
+/** an inviter whose friend sam just reached a step: the reward passed review, so it opens the invite prompt (TASK-25297) */
+export const REWARDS_FRIEND_STEP: RewardsResponse = {
+    balance: { availableUsd: 20, lockedUsd: 0, inReviewUsd: 0, nextExpiry: null },
+    rewards: [
+        reward(20, 'AVAILABLE', 20, SAM, {
+            earnedAt: '2026-12-13T10:00:00.000Z',
+            unlocksAt: '2026-12-14T10:00:00.000Z',
+            expiresAt: '2027-03-14T10:00:00.000Z',
+            closedAt: null,
+        }),
+    ],
+    friends: [SAM_FRIEND],
+    season: REWARDS_EXAMPLE.season,
+    legacyEarnedUsd: 0,
+    offerStopped: false,
+}
+
 /** "Circle of friends" with friends who invited nobody yet: the centre and the four friends, no further dots */
 export const REWARDS_CIRCLE_NO_INVITES: RewardsResponse = {
     ...REWARDS_SCREEN_DEFAULT,

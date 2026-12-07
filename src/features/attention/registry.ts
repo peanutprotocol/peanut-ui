@@ -1,6 +1,7 @@
 import type { AttentionAsk, JourneyState } from './types'
 import { homePushTrigger } from './homePushTrigger'
 import { defineAsk, DEFAULT_SETTINGS } from './catalogue'
+import { REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS } from '@/constants/referral-v3.consts'
 
 /*
  * The tier is the display urgency; `rank` is the order inside the tier and
@@ -352,14 +353,17 @@ export const rewards = defineAsk('rewards', {
     version: (s) => (s.rewardsPendingUsd === undefined ? undefined : String(s.rewardsPendingUsd)),
 }) // N20
 
-// the invite prompt after the user's first referral v3 reward (TASK-25382); behind REFERRAL_V3_REWARDS_SCREEN
+// the referral v3 invite prompt after a recent trigger (TASK-25382, TASK-25297); behind REFERRAL_V3_REWARDS_SCREEN.
+// the weekly cap (REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS) counts from its last show, answered or not;
+// its surface also answers with a snooze of the same length
 export const referralInvite = defineAsk('referral-invite', {
     presentation: 'modal',
+    showCooldownDays: REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS,
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
-        if (s.firstFriendReward === null) return 'unknown'
-        return s.firstFriendReward ? 'show' : 'ineligible'
+        if (s.referralInviteTrigger === null) return 'unknown'
+        return s.referralInviteTrigger ? 'show' : 'ineligible'
     },
 })
 

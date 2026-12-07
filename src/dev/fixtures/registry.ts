@@ -32,7 +32,7 @@ import { HOME_VERIFICATION_FIXTURES } from './home-verification'
 import { INFORMATION_REQUEST_FIXTURES } from './information-requests'
 import { PARTNERS_FIXTURES } from './partners'
 import { ADDITIONAL_VERIFICATION_ROUTE, BRIDGE_HOSTED_SELFIE_PURPOSE } from '@/constants/kyc.consts'
-import { DEMO_ADDRESS, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
+import { DEMO_ADDRESS, DEMO_HISTORY_ENTRIES, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
 import {
     EMPTY_PIX_WITHDRAW_DRAFT,
     pixWithdrawDraftKey,
@@ -42,6 +42,7 @@ import {
 import {
     REWARDS_SCREEN_DEFAULT,
     REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_FRIEND_STEP,
     REWARDS_ALL_STATES,
     REWARDS_CIRCLE_BUSY,
     REWARDS_CIRCLE_CROWDED,
@@ -2656,6 +2657,41 @@ const USERNAME_TAKEN_ANSWER = {}
 
 /** A day inside the referral v3 friend offer window (REFERRAL_V3_SEASON_START to REFERRAL_V3_OFFER_END). */
 const INVITE_OFFER_WINDOW_NOW = '2026-12-15T12:00:00.000Z'
+
+// the invite prompt waits for a session with no other interrupt and no open to-do list; this server policy
+// lets a capture's first session open it
+const INVITE_PROMPT_ATTENTION = {
+    catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+    settings: ATTENTION_POLICY.settings,
+    catalogue: ATTENTION_POLICY.catalogue.map((row) =>
+        row.id === 'referral-invite' ? { ...row, tier: 1, rank: 0, policy: { interrupt: 'always' } } : row
+    ),
+}
+const INVITE_PROMPT_SELECTOR = '[role="dialog"] [data-testid="referral-invite-prompt"]'
+// under the balance-backup threshold ($500): the demo's $1,250.75 opens "High balance", a T1 ask that
+// takes the session once the settle deadline passes while history still loads
+const INVITE_PROMPT_BALANCE = '20'
+// the triggers of the invite prompt (TASK-25297), each inside the week before INVITE_OFFER_WINDOW_NOW
+const DEPOSIT_COMPLETED_ENTRY = {
+    ...PENDING_EUR_DEPOSIT_ENTRY,
+    uuid: 'fixture-completed-eur-deposit',
+    // bridge onramp rows carry bridge's own final state
+    status: 'PAYMENT_PROCESSED',
+    timestamp: new Date('2026-12-14T09:00:00.000Z'),
+}
+const paymentEntry = (n: number, at: string) => ({
+    ...DEMO_HISTORY_ENTRIES[1],
+    uuid: `fixture-payment-${n}`,
+    timestamp: new Date(at),
+})
+const THIRD_PAYMENT_HISTORY = {
+    entries: [
+        paymentEntry(3, '2026-12-14T18:00:00.000Z'),
+        paymentEntry(2, '2026-12-12T18:00:00.000Z'),
+        paymentEntry(1, '2026-12-10T18:00:00.000Z'),
+    ],
+    hasMore: false,
+}
 /** The money switch for the friend offer; the demo api answers {} (off), so offer fixtures turn it on. */
 const REFERRAL_OFFER_LIVE = { referralV3OfferLive: true }
 /**
@@ -4302,21 +4338,78 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     // the rewards-v3- prefix turns REFERRAL_V3_REWARDS_SCREEN on for this capture only
     'rewards-v3-invite-prompt': {
-        capture: { expectSelector: '[role="dialog"] [data-testid="referral-invite-prompt"]' },
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
         route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
         // inside the offer window, so the prompt shows the friend's offer as a real user would see it
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home: an invited friend just earned their first reward.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FIRST_FRIEND_REWARD,
-            // the prompt waits for a session with no other interrupt and no open to-do list; the server's policy lets a capture's first one open it
-            'GET /users/me/attention': {
-                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
-                settings: ATTENTION_POLICY.settings,
-                catalogue: ATTENTION_POLICY.catalogue.map((row) =>
-                    row.id === 'referral-invite' ? { ...row, tier: 1, rank: 0, policy: { interrupt: 'always' } } : row
-                ),
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invite-prompt-deposit': {
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invite prompt over home after a bank deposit of $10 or more.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/history': { entries: [DEPOSIT_COMPLETED_ENTRY], hasMore: false },
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invite-prompt-third-payment': {
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: "Referral v3 invite prompt over home after the user's third payment.",
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/history': THIRD_PAYMENT_HISTORY,
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invite-prompt-friend-step': {
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invite prompt over home after an invited friend reached a step.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_STEP,
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    // the same deposit, but the user answered the prompt two days ago: the weekly cap keeps home clear
+    'rewards-v3-invite-prompt-cooldown': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invite prompt held by the weekly cap: a new deposit, no prompt.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/history': { entries: [DEPOSIT_COMPLETED_ENTRY], hasMore: false },
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+            'GET /users/me': {
+                attention: {
+                    'referral-invite': {
+                        snoozedUntil: '2026-12-20T12:00:00.000Z',
+                        updatedAt: '2026-12-13T12:00:00.000Z',
+                    },
+                },
             },
         },
         completeResponses: ['GET /rewards'],

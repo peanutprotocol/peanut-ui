@@ -4605,6 +4605,9 @@
         },
         "referralInvitePrompt": {
             "title": "Primeira recompensa ganha",
+            "titleDeposit": "Dinheiro adicionado",
+            "titleThirdPayment": "Terceiro pagamento concluído",
+            "titleFriendStep": "Um amigo já usa o Peanut",
             "notNow": "Agora não"
         },
         "noMoreJailModal": {
