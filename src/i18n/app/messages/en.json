@@ -1780,7 +1780,7 @@
         "info": {
             "exchangeRate": "Exchange Rate",
             "saveVsCard": "Save vs card",
-            "saveVsCardTooltipArs": "With Peanut, your payment goes through Mercado Pago at the current market rate. Foreign cards may use the official rate and add around 3% in issuer fees.",
+            "saveVsCardTooltipArs": "Peanut pays via Mercado Pago at the current market rate, compared against Visa's tourist rate for foreign cards. Card rates and fees vary.",
             "noFee": "No extra fee"
         },
         "success": {

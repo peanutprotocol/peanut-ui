@@ -1,30 +1,40 @@
 import { EQrType } from '@/components/Global/DirectSendQR/utils'
-import { CARD_FX_MARKUP_BY_CURRENCY } from '@/constants/payment.consts'
+import { CARD_COMPARISON_CURRENCIES } from '@/constants/payment.consts'
 
 /**
  * Calculate savings in cents vs paying with a foreign card, given a markup
- * rate (the fraction of the USD transaction value that a card user would
- * lose). Caller is responsible for sourcing the markup — typically from
- * `useCardMarkupRate`, which fetches live for ARS and falls back to a static
- * constant when that call fails.
+ * fraction (`cardCost = peanutCost × (1 + markupRate)`). Caller is responsible
+ * for sourcing a live markup from `useCardMarkupRate`.
  */
 export function calculateSavingsInCents(
     usdAmount: string | null | undefined,
     markupRate: number | null | undefined
 ): number {
-    if (!usdAmount || !markupRate || markupRate <= 0) return 0
-    const savingsAmount = parseFloat(usdAmount) * markupRate
+    if (!usdAmount || !markupRate || !Number.isFinite(markupRate) || markupRate <= 0) return 0
+    const parsedUsd = parseFloat(usdAmount)
+    if (!Number.isFinite(parsedUsd) || parsedUsd <= 0) return 0
+    const savingsAmount = parsedUsd * markupRate
     return Math.round(savingsAmount * 100)
 }
 
 /**
+ * Convert a card-cost markup (`(card - peanut) / peanut`) into the integer
+ * percentage saved relative to the card bill (`(card - peanut) / card =
+ * markup / (1 + markup)`), matching `product/pricing.md` § card-comparison
+ * rule. Returns `0` when there is no positive saving.
+ */
+export function markupToSavingsPercent(markupRate: number | null | undefined): number {
+    if (!markupRate || !Number.isFinite(markupRate) || markupRate <= 0) return 0
+    return Math.round((markupRate / (1 + markupRate)) * 100)
+}
+
+/**
  * Whether a "vs card" comparison is meaningful for this currency. Only true
- * for currencies with a real card-vs-local-rail gap (ARS today; never BRL). Gates
- * rendering of the comparison row before the live markup has resolved.
+ * for currencies with a real card-vs-local-rail gap (ARS today; never BRL).
  */
 export function hasCardMarkupComparison(currencyCode: string | null | undefined): boolean {
     if (!currencyCode) return false
-    return CARD_FX_MARKUP_BY_CURRENCY[currencyCode.toUpperCase()] !== undefined
+    return CARD_COMPARISON_CURRENCIES.has(currencyCode.toUpperCase())
 }
 
 /**

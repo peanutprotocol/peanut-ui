@@ -5,8 +5,7 @@ import { type TransactionDetails } from '@/components/TransactionDetails/transac
 import { extractMerchantIso2 } from '@/components/TransactionDetails/transaction-details.utils'
 import { LOCAL_RAIL_BY_COUNTRY } from '@/components/TransactionDetails/provider-rows/local-rail-countries'
 import { useCardMarkupRate } from '@/hooks/useCardMarkupRate'
-import { CARD_FX_MARKUP_BY_CURRENCY } from '@/constants/payment.consts'
-import { hasCardMarkupComparison } from '@/utils/qr-payment.utils'
+import { hasCardMarkupComparison, markupToSavingsPercent } from '@/utils/qr-payment.utils'
 import { localizedCountryName } from '@/utils/country-name.utils'
 import { useLocale, useTranslations } from 'next-intl'
 
@@ -15,15 +14,10 @@ import { useLocale, useTranslations } from 'next-intl'
  * country where Peanut has a local rail (Argentina → QR, Brazil → Pix), let
  * the user know they could pay that way next time.
  *
- * Only a currency with a card comparison (ARS) gets a percentage. Brazil gets
- * the callout without a number: a BRL purchase costs about the same on the
- * card and on Pix (mono `product/pricing.md`, row B-4).
- *
- * Percentage comes from `useCardMarkupRate` so confirm-screen "Save vs card"
- * and this nudge are sourced identically — single number, two surfaces.
- * Static-table fallback is used until the live value resolves to avoid a
- * flash of missing nudge. Loose "around N%" copy stays — this is an
- * educational nudge on a past transaction, not a pre-pay precision moment.
+ * Only a currency with a live card comparison (ARS) gets a percentage, computed
+ * as `(card - peanut) / card` via `markupToSavingsPercent`. Brazil (and ARS
+ * when the live comparison is unavailable) gets the neutral callout without a
+ * percentage: never show a static or stale savings number.
  */
 export function LocalRailNudge({ transaction }: { transaction: TransactionDetails }) {
     // Card spends only. Refunds map to a 'receive' card type, so gating on
@@ -54,11 +48,17 @@ function LocalRailNudgeBody({ iso2, local }: { iso2: string; local: (typeof LOCA
         )
     }
 
-    // `null` means the backend published no comparison, so show none. Only a
-    // still-loading `undefined` falls back to the documented assumption.
-    const rate = cardMarkup === undefined ? CARD_FX_MARKUP_BY_CURRENCY[local.currency] : cardMarkup?.rate
-    const percent = rate && rate > 0 ? Math.round(rate * 100) : null
-    if (!percent) return null
+    // Wait for the live rate to settle rather than flashing a static estimate.
+    if (cardMarkup === undefined) return null
+
+    const percent = cardMarkup?.source === 'live' ? markupToSavingsPercent(cardMarkup.rate) : 0
+    if (!percent) {
+        return (
+            <Callout priority="info" title={t('nudge.localRailTitle')}>
+                {t('nudge.localRailAvailableDescription', { iso2, country, rail: local.rail })}
+            </Callout>
+        )
+    }
 
     return (
         <Callout priority="info" title={t('nudge.localRailTitle')}>
