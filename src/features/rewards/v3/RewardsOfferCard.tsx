@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { PEANUT_SITTING, SANTA_HAT } from '@/assets/mascot'
+import { PEANUT_SITTING_SANTA } from '@/assets/mascot'
 import { UserAvatar } from '@/components/Avatar/UserAvatar'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
@@ -40,12 +40,14 @@ export function RewardsOfferCard({ offer, seasonName, inviter, me, onInvite }: R
     )
 
     return (
-        <Card className="relative mt-20 flex flex-col items-center gap-4 px-6 pt-16 pb-6" data-testid="rewards-balance">
+        <Card className="relative mt-25 flex flex-col items-center gap-4 px-6 pt-16 pb-6" data-testid="rewards-balance">
             {/* the mascot seats on the card's top edge (design.md assets: PEANUT_SITTING never floats) */}
-            <span aria-hidden className="absolute -top-20 left-1/2 w-27 -translate-x-1/2">
-                <Image src={PEANUT_SITTING} alt="" className="h-auto w-27" />
-                <Image src={SANTA_HAT} alt="" className="absolute -top-3.5 left-11 size-10 rotate-12" />
-            </span>
+            <Image
+                src={PEANUT_SITTING_SANTA}
+                alt=""
+                aria-hidden
+                className="absolute -top-25 left-1/2 h-auto w-24 -translate-x-1/2"
+            />
             <TitleBlock
                 align="center"
                 size="s"
