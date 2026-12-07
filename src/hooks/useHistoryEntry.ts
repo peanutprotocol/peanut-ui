@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { type IntentKind } from '@/components/TransactionDetails/strategies/registry'
@@ -12,6 +11,10 @@ const SETTLING_POLL_MS = 15_000
 const PAYBACK_POLL_LIMIT = SETTLE_WINDOW_MS / SETTLING_POLL_MS
 
 const historyEntryDecoder = customDecoder<HistoryEntry>('GET /history/:id', parseHistoryEntry)
+
+// Reads of a cached query before its payback first read PENDING, keyed by the TanStack Query
+// instance so leaving and reopening a receipt keeps the per-query budget without leaking memory.
+const paybackStartReads = new WeakMap<object, number>()
 
 /**
  * One history entry, read by id and kind from GET /history/:id. The API
@@ -28,8 +31,6 @@ export function useHistoryEntry(
     kind: IntentKind | undefined,
     { enabled = true, retry }: { enabled?: boolean; retry?: boolean } = {}
 ) {
-    // reads of this query before its payback first read PENDING; settling reads must not spend the payback budget
-    const paybackStart = useRef<{ queryHash: string; readsBefore: number } | null>(null)
     return useQuery({
         queryKey: [TRANSACTIONS, 'entry', entryId, kind],
         enabled: enabled && Boolean(entryId && kind),
@@ -44,15 +45,20 @@ export function useHistoryEntry(
             if (!decoded.ok) throw new Error(decoded.error)
             return completeHistoryEntry(decoded.data)
         },
-        refetchInterval: ({ state, queryHash }) => {
+        refetchInterval: (query) => {
+            const { state } = query
             if (!state.data) return false
             if (isSettling(state.data, Date.now())) return SETTLING_POLL_MS
-            if (state.data.extraData?.rewardsPaidBack?.state !== 'PENDING') return false
-            if (paybackStart.current?.queryHash !== queryHash)
-                paybackStart.current = { queryHash, readsBefore: state.dataUpdateCount - 1 }
-            return state.dataUpdateCount - paybackStart.current.readsBefore < PAYBACK_POLL_LIMIT
-                ? SETTLING_POLL_MS
-                : false
+            if (state.data.extraData?.rewardsPaidBack?.state !== 'PENDING') {
+                paybackStartReads.delete(query)
+                return false
+            }
+            let readsBefore = paybackStartReads.get(query)
+            if (readsBefore === undefined || state.dataUpdateCount < readsBefore) {
+                readsBefore = state.dataUpdateCount - 1
+                paybackStartReads.set(query, readsBefore)
+            }
+            return state.dataUpdateCount - readsBefore < PAYBACK_POLL_LIMIT ? SETTLING_POLL_MS : false
         },
     })
 }

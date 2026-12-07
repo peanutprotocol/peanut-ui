@@ -243,6 +243,23 @@ describe('collectLatestEntries', () => {
         const result = await collectLatestEntries(fetchPage, 5)
 
         expect(result.entries).toHaveLength(5)
+        expect(result.hasMore).toBe(true)
+    })
+
+    it('keeps hasMore false when the feed has exactly `limit` entries and sets it true when slicing drops rows', async () => {
+        const exact = await collectLatestEntries(
+            pageSequence([{ entries: ['a', 'b', 'c', 'd', 'e'].map(row), cursor: undefined, hasMore: false }]),
+            5
+        )
+        expect(exact.entries).toHaveLength(5)
+        expect(exact.hasMore).toBe(false)
+
+        const sliced = await collectLatestEntries(
+            pageSequence([{ entries: ['a', 'b', 'c', 'd', 'e', 'f'].map(row), cursor: undefined, hasMore: false }]),
+            5
+        )
+        expect(sliced.entries).toHaveLength(5)
+        expect(sliced.hasMore).toBe(true)
     })
 })
 

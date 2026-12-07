@@ -6,12 +6,14 @@ import { referralOfferOpen, referralOfferValues, sharerSeesReferralOffer } from 
 const IN_SEASON = new Date('2026-12-15T12:00:00Z')
 
 describe('referralOfferOpen', () => {
-    it('is open from the season start through the end date only', () => {
-        expect(referralOfferOpen(true, new Date('2026-11-29T23:59:59Z'))).toBe(false)
-        expect(referralOfferOpen(true, new Date('2026-11-30T00:00:00Z'))).toBe(true)
+    it('is open across the API season instants (UTC-3) only', () => {
+        expect(referralOfferOpen(true, new Date('2026-11-30T02:59:59Z'))).toBe(false)
+        expect(referralOfferOpen(true, new Date('2026-11-30T03:00:00Z'))).toBe(true)
         expect(referralOfferOpen(true, IN_SEASON)).toBe(true)
-        expect(referralOfferOpen(true, new Date('2027-01-07T23:59:59Z'))).toBe(true)
-        expect(referralOfferOpen(true, new Date('2027-01-08T00:00:00Z'))).toBe(false)
+        // 2027-01-07 23:59:59 UTC-3 is 2027-01-08 02:59:59 UTC — still open in the API
+        expect(referralOfferOpen(true, new Date('2027-01-08T01:00:00Z'))).toBe(true)
+        expect(referralOfferOpen(true, new Date('2027-01-08T02:59:59Z'))).toBe(true)
+        expect(referralOfferOpen(true, new Date('2027-01-08T03:00:00Z'))).toBe(false)
     })
 
     it('is closed until the money switch is on', () => {
@@ -59,7 +61,11 @@ describe('sharerSeesReferralOffer', () => {
 
     it('follows the same season window as the invite page', () => {
         expect(
-            sharerSeesReferralOffer({ verified: null, declared: declared('AR') }, true, new Date('2027-01-08'))
+            sharerSeesReferralOffer(
+                { verified: null, declared: declared('AR') },
+                true,
+                new Date('2027-01-08T03:00:00Z')
+            )
         ).toBe(false)
     })
 })

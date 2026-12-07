@@ -4,17 +4,21 @@ import {
     REFERRAL_V3_INVITER_FIRST_STEP_USD,
     REFERRAL_V3_OFFER_END,
     REFERRAL_V3_OFFER_STOPPED,
-    REFERRAL_V3_SEASON_START,
     REFERRAL_V3_SHARER_OFFER_COUNTRIES,
+    REFERRAL_V3_SIGNUP_BEFORE,
+    REFERRAL_V3_SIGNUP_FROM,
 } from '@/constants/referral-v3.consts'
 import type { ResidenceProfile } from '@/interfaces/interfaces'
 
-// the money switch (useReferralOfferLive), the season window and the stop switch; a friend's market
-// comes from the api (referralOfferEligible)
+const SIGNUP_FROM_MS = Date.parse(REFERRAL_V3_SIGNUP_FROM)
+const SIGNUP_BEFORE_MS = Date.parse(REFERRAL_V3_SIGNUP_BEFORE)
+
+// the money switch (useReferralOfferLive), the API season instants (UTC-3) and the stop switch;
+// a friend's market comes from the api (referralOfferEligible)
 export function referralOfferOpen(offerLive: boolean, now: Date = new Date()): boolean {
     if (!offerLive || REFERRAL_V3_OFFER_STOPPED) return false
-    const today = now.toISOString().slice(0, 10)
-    return today >= REFERRAL_V3_SEASON_START && today <= REFERRAL_V3_OFFER_END
+    const time = now.getTime()
+    return time >= SIGNUP_FROM_MS && time < SIGNUP_BEFORE_MS
 }
 
 // share text reaches a friend whose country is unknown, so the sharer's own residence decides;

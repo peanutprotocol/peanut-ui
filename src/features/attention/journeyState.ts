@@ -426,8 +426,7 @@ export function useJourneyState(): JourneyState {
                 flagOn: rewardsV3On && onHome,
                 rewards: rewardsV3.isError ? [] : rewardsV3.data?.rewards,
                 history: latestHistoryQuery.isError ? [] : latestHistory?.entries,
-                historyComplete:
-                    !!latestHistory && !latestHistory.hasMore && latestHistory.entries.length < HOME_HISTORY_LIMIT,
+                historyComplete: !!latestHistory && !latestHistory.hasMore,
                 now: Date.now(),
             }),
         false

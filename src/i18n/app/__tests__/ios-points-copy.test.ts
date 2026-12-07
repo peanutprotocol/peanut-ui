@@ -62,6 +62,7 @@ const resolveIos = (node: Node): Node => {
     }
     const overlay = (target: Node, overrides: Node) => {
         for (const [key, value] of Object.entries(overrides)) {
+            if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue
             const current = target[key]
             if (typeof value !== 'string' && current && typeof current !== 'string') overlay(current, value)
             else target[key] = value

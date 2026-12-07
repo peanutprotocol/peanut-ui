@@ -261,6 +261,27 @@ describe('useHistoryEntry: a Rewards payback that lands after the payment comple
         expect(mockApiFetch).toHaveBeenCalledTimes(40)
     })
 
+    it('keeps the exhausted polling budget when reopening a cached pending-payback receipt', async () => {
+        const client = new QueryClient({
+            defaultOptions: { queries: { retry: false, staleTime: 60 * 60_000, gcTime: 60 * 60_000 } },
+        })
+        const sharedWrapper = ({ children }: { children: ReactNode }) => (
+            <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        )
+        mockApiFetch.mockResolvedValue(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
+
+        const first = renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY'), { wrapper: sharedWrapper })
+        await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1))
+        await act(() => jest.advanceTimersByTimeAsync(20 * 60_000))
+        expect(mockApiFetch).toHaveBeenCalledTimes(40)
+
+        first.unmount()
+        const reopened = renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY'), { wrapper: sharedWrapper })
+        await act(() => jest.advanceTimersByTimeAsync(20 * 60_000))
+        expect(mockApiFetch).toHaveBeenCalledTimes(40)
+        reopened.unmount()
+    })
+
     it('starts the payback budget at the first PENDING read, so 39 settling reads before it do not spend it', async () => {
         const settling = {
             ...qrPayment(),

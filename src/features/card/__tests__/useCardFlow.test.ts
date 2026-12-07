@@ -1344,4 +1344,29 @@ describe('card first-use activation', () => {
         expect(result.current.isBalanceKnown).toBe(false)
         expect(result.current.spendableUsd).toBeUndefined()
     })
+
+    it('blocks isCardFunded when a refetch fails even if retained query data met the $10 minimum', () => {
+        mockBalance = 25_000_000n
+        mockFunded = true
+        mockOverview = {
+            status: { hasApplication: false },
+            balance: { spendingPower: 0 },
+            balanceUnavailable: false,
+            cards: [],
+        }
+        mockIsSpendableBalanceUnavailable = false
+        mockSpendableBalanceState = {
+            status: 'stale',
+            amount: 25_000_000n,
+            failed: true,
+            isRetrying: false,
+        }
+
+        const { result } = renderHook(() => useCardFlow())
+
+        expect(result.current.isBalanceUnavailable).toBe(true)
+        expect(result.current.isBalanceKnown).toBe(false)
+        expect(result.current.isCardFunded).toBe(false)
+        expect(result.current.spendableUsd).toBeUndefined()
+    })
 })

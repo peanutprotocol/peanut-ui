@@ -114,7 +114,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     // primitive. The bank-claim gate only fires for logged-in users (guest claims
     // leverage the sender's KYC and bypass `gate` entirely below), so this reads
     // the *claimer's* own capabilities. See utils/capability-gate.ts.
-    const { gateFor } = useCapabilities()
+    const { gateFor, nextActions } = useCapabilities()
     const bankRegionIntent = useBankRegionIntent()
     const bridgeProviderId = useBridgeProviderId()
     const { banking: isBankRestricted } = useResidenceRestrictions()
@@ -413,6 +413,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 providerMessage={getGateUserMessage(gate)}
                 reasonCode={getGateReasonCode(gate)}
                 nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
+                nextActions={nextActions}
                 pendingSince={gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined}
                 providerId={
                     providerForRegionIntent(bankRegionIntent(bankRailCountry ?? selectedCountry)) === 'bridge'

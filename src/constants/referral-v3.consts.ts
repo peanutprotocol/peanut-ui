@@ -3,9 +3,12 @@ import { RewardDisplayState } from '@/constants/api-enums.generated'
 // referral v3 values that wait on konrad's answers live only here.
 // questions: mono projects/referral-v3, notion page "Referral v3: questions for Konrad".
 
-// guess, konrad q6: season 1 starts 30 nov 2026; the friend's offer ends 7 jan 2027
+// guess, konrad q6: season 1 starts 30 nov 2026; the friend's offer ends 7 jan 2027 (UTC-3, matching
+// peanut-api-ts src/rewards/referral-v3.config.ts REFERRAL_SEASON_1.signupFrom / signupBefore)
 export const REFERRAL_V3_SEASON_START = '2026-11-30'
 export const REFERRAL_V3_OFFER_END = '2027-01-07'
+export const REFERRAL_V3_SIGNUP_FROM = '2026-11-30T00:00:00-03:00'
+export const REFERRAL_V3_SIGNUP_BEFORE = '2027-01-08T00:00:00-03:00'
 
 // decided 20 nov: friend gets $10 back after $100 card or qr spend; inviter gets $20 at that step
 export const REFERRAL_V3_FRIEND_REWARD_USD = 10

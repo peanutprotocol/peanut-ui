@@ -222,7 +222,7 @@ describe.each(CALL_SITES)('%s', (_name, run, route, step, family) => {
     it('sends one offered-step warning when the API refuses it', async () => {
         await replay(run, 404, REFUSAL)
         expect(jest.mocked(Sentry.captureMessage).mock.calls).toEqual([
-            [`Offered step refused: ${route} 404 action_not_allowed_for_this_user`, 'warning'],
+            [`Offered step refused: ${route} 404 unrecognised`, 'warning'],
         ])
     })
 })
