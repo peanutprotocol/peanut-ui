@@ -8,6 +8,7 @@ import {
     CLIPBOARD_HANDOFF_TTL_MS,
     copyAndroidClipboardHandoff,
     clipboardHandoffString,
+    closeAndroidClipboardHandoff,
     parseDeferredPayload,
     parseReferrerCampaign,
     playStoreUrlWithReferrer,
@@ -15,6 +16,7 @@ import {
     APP_LOCALE_KEY,
     MAX_PLAY_REFERRER_LENGTH,
 } from '../deferred-link'
+import { hasNativeSession } from '../auth-token'
 import { isAndroidNative, isIOSNative } from '../capacitor'
 import { clipboardHasStrings, clipboardHasProbableWebUrl } from '../clipboard-detect'
 import { saveToCookie } from '../cookie-url.utils'
@@ -61,6 +63,11 @@ jest.mock('../capacitor', () => ({
     isNativeBridge: jest.fn(() => true),
 }))
 
+jest.mock('../auth-token', () => ({
+    ...jest.requireActual('../auth-token'),
+    hasNativeSession: jest.fn(() => Promise.resolve(false)),
+}))
+
 jest.mock('../clipboard-detect', () => ({
     clipboardHasStrings: jest.fn(() => Promise.resolve(false)),
     clipboardHasProbableWebUrl: jest.fn(() => Promise.resolve(false)),
@@ -104,6 +111,7 @@ const mockClipboardHasProbableWebUrl = clipboardHasProbableWebUrl as jest.Mocked
     typeof clipboardHasProbableWebUrl
 >
 const mockSaveToCookie = saveToCookie as jest.MockedFunction<typeof saveToCookie>
+const mockHasNativeSession = hasNativeSession as jest.MockedFunction<typeof hasNativeSession>
 
 const clearCookies = () => {
     for (const cookie of document.cookie.split(';')) {
@@ -118,6 +126,7 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockIsAndroidNative.mockReturnValue(false)
     mockIsIOSNative.mockReturnValue(false)
+    mockHasNativeSession.mockResolvedValue(false)
     localStorage.clear()
     clearCookies()
     window.history.replaceState({}, '', '/')
@@ -1141,6 +1150,24 @@ describe('restoreDeferredContext', () => {
         expect(clipboardRead).toHaveBeenCalledTimes(1)
     })
 
+    it('android: a signed-in launch never reads the clipboard while the referrer reads null', async () => {
+        // an account made before this build, on a device whose referrer stays null
+        mockIsAndroidNative.mockReturnValue(true)
+        mockHasNativeSession.mockResolvedValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({
+            value: clipboardHandoffString(androidClipboardHandoff('pnutdl=1&invite=clara')!),
+        })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+
+        expect(clipboardRead).not.toHaveBeenCalled()
+        expect(readInviteCode()).toBe('')
+        expect(posthogCapture).not.toHaveBeenCalled()
+    })
+
     describe('android: an unmarked referrer with a clipboard check that missed for lack of input focus', () => {
         const restoreEvents = () =>
             posthogCapture.mock.calls.filter((c) => c[0] === 'deferred_link_restored').map((c) => c[1])
@@ -1199,6 +1226,28 @@ describe('restoreDeferredContext', () => {
                 { channel: 'referrer', outcome: 'marker_missing' },
                 { channel: 'clipboard', outcome: 'clipboard_not_ours', clipboard_retry: true },
             ])
+        })
+
+        it('reads nothing after sign-up, even signed out, so a friend copied later is never credited', async () => {
+            await firstLaunchWithoutFocus('utm_source=google-play&utm_medium=organic')
+            closeAndroidClipboardHandoff()
+
+            await expect(restoreDeferredContext()).resolves.toBeNull()
+
+            expect(clipboardRead).not.toHaveBeenCalled()
+            expect(readInviteCode()).toBe('')
+            expect(restoreEvents()).toEqual([{ channel: 'referrer', outcome: 'marker_missing' }])
+        })
+
+        it('reads nothing while an account is signed in', async () => {
+            await firstLaunchWithoutFocus('utm_source=google-play&utm_medium=organic')
+            mockHasNativeSession.mockResolvedValue(true)
+
+            await expect(restoreDeferredContext()).resolves.toBeNull()
+
+            expect(clipboardRead).not.toHaveBeenCalled()
+            expect(readInviteCode()).toBe('')
+            expect(restoreEvents()).toHaveLength(1)
         })
 
         it('stops checking the clipboard a day after the first launch', async () => {

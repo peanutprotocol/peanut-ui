@@ -9,6 +9,7 @@ import { ANALYTICS_EVENTS, DEFERRED_LINK_OUTCOMES, type DeferredLinkOutcome } fr
 import { PLAY_STORE_URL } from '@/constants/general.consts'
 import { isValidLocale } from '@/i18n/config'
 import { type AppLocale, resolveLocaleOrNull } from '@/i18n/app/config'
+import { hasNativeSession } from './auth-token'
 import { isAndroidNative, isIOSNative } from './capacitor'
 import { nativeCapability } from './native-capability'
 import { sanitizeRedirectURL } from './cookie-url.utils'
@@ -713,8 +714,9 @@ async function doRestore(): Promise<RestoredContext | null> {
         if (raw !== null) markConsumed()
         // play drops the referrer when the store was reached another way (a
         // search, an in-app browser), and a timed-out read may only resolve
-        // after this launch's sign-up; the web store tap also wrote the clipboard
-        if (!(raw && parseDeferredPayload(raw))) {
+        // after this launch's sign-up; the web store tap also wrote the clipboard.
+        // an account closes install attribution: a later clip is a friend's hand-off this signup did not come from
+        if (!(raw && parseDeferredPayload(raw)) && !(await hasNativeSession())) {
             const clipboard = await readClipboardHandoff(claimAndroidClipboardRead)
             if (clipboard.raw && hasPlausibleIssuedAt(clipboard.raw) && parseDeferredPayload(clipboard.raw)) {
                 // the clipboard names the inviter; a Play ad referrer keeps its campaign
@@ -849,6 +851,17 @@ function claimAndroidClipboardRead(): boolean {
     } catch {
         return false
     }
+}
+
+/**
+ * Registration closes install attribution on android: a clipboard read after it, on any later launch and even
+ * signed out, would credit a friend whose hand-off this signup did not come from.
+ */
+export function closeAndroidClipboardHandoff(): void {
+    try {
+        // the read flag ends the retry too
+        localStorage.setItem(CLIPBOARD_READ_KEY, '1')
+    } catch {}
 }
 
 /**
