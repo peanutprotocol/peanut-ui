@@ -39,6 +39,8 @@ export function CardFundingStep({
     userId,
     funded,
     balanceKnown,
+    balanceUnavailable = false,
+    onRetryBalance,
     spendableUsd,
     onPrev,
     onContinue,
@@ -46,6 +48,9 @@ export function CardFundingStep({
     userId: string
     funded: boolean
     balanceKnown: boolean
+    /** true when the balance read failed with no live balance available */
+    balanceUnavailable?: boolean
+    onRetryBalance?: () => void
     /** the spendable balance in dollars; undefined while it loads */
     spendableUsd?: number
     onPrev: () => void
@@ -186,6 +191,14 @@ export function CardFundingStep({
                         {sent.usd
                             ? tCard('bankSentPending', { amount: formatBankAmount(sent.usd, 'USD') })
                             : tCard('bankSentPendingNoAmount')}
+                    </Callout>
+                ) : !funded && balanceUnavailable ? (
+                    <Callout
+                        priority="attention"
+                        data-testid="card-add-money-balance-unavailable"
+                        ctas={onRetryBalance ? [{ label: tCommon('tryAgain'), onClick: onRetryBalance }] : undefined}
+                    >
+                        {t('balanceUnavailable')}
                     </Callout>
                 ) : (
                     <Callout priority="info" data-testid="card-add-money-gap">

@@ -397,3 +397,9 @@ describe('the arrival prompt (TASK-23251, from the Home modal chain)', () => {
         expect(run({ arrival: 'raised' }, {}, dismissed).interrupt).toBe('arrival')
     })
 })
+
+// decide.ts in peanut-api-ts mirrors this file without showCooldownDays: only an ask the server never ranks
+// (its APP_VERSIONED_ASKS, src/attention/verdicts.ts) may set it. Adding one here means checking that list first.
+test('only app-versioned asks set showCooldownDays', () => {
+    expect(ASKS.filter((ask) => ask.showCooldownDays !== undefined).map((ask) => ask.id)).toEqual(['referral-invite'])
+})

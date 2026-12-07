@@ -81,6 +81,8 @@ it.each<Fixture['invitation']>([card, { status: 409, code: 'feature_reverificati
         expect(url.searchParams.get('returnTo')).toBe(destination)
         expect(driver.postRequests()).toEqual([])
         await driver.openInvitation()
+        // the button names the tap: a new ID check (design.md calls to action)
+        expect(screen.getByTestId('verify-reverification-start')).toHaveTextContent('reverify.start')
         await driver.reload()
         expect(driver.postRequests()).toEqual([])
     }

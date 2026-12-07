@@ -1449,6 +1449,7 @@
         "pendingLinkDeviceNote": "Usá el dispositivo donde lo creaste para cancelar o volver a compartir este enlace.",
         "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar el siguiente y escribile a soporte si te vuelve a pasar.",
         "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Enviala de nuevo con el nombre exacto de los datos bancarios.",
+        "awaitingTransferNote": "Enviá la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, tocá Más acciones y luego Cancelar depósito.",
         "perk": {
             "subtitle": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
         },
@@ -1973,7 +1974,7 @@
                     "local": "Configurá las transferencias locales",
                     "qr": "Configurá los pagos con QR"
                 },
-                "description": "Nuestro socio revisará tu solicitud.",
+                "description": "Nuestro proveedor revisará la solicitud.",
                 "identityRequired": "Terminá de verificar tu identidad para continuar."
             },
             "policyHold": {
@@ -1998,6 +1999,10 @@
         "setup": {
             "termsDescription": "Aceptá los términos actualizados para seguir usando las transferencias bancarias.",
             "verifyAgainNote": "Iniciá una nueva verificación de identidad."
+        },
+        "bridgeTerms": {
+            "sentence": "Al hacer clic en \"Aceptar\", aceptás los <terms>Términos de servicio</terms> y la <privacy>Política de privacidad</privacy> de Bridge.",
+            "saveFailed": "No se guardó la aceptación. Intentá de nuevo."
         }
     },
     "identity": {
@@ -2519,6 +2524,7 @@
         "seasonLine": "Temporada {name}. Invitá hasta el {day}.",
         "offerHeadline": "Ganá {amount} por cada amigo",
         "offerNone": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+        "offerNoneHeading": "Invitá a tus amigos",
         "howReviewBody": "Algunas recompensas necesitan una revisión más detallada del equipo de Peanut. No tiene un plazo fijo. No tenés que hacer nada por ahora.",
         "iosCopy": {
             "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora."

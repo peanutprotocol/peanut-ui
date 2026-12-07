@@ -32,7 +32,7 @@ import { HOME_VERIFICATION_FIXTURES } from './home-verification'
 import { INFORMATION_REQUEST_FIXTURES } from './information-requests'
 import { PARTNERS_FIXTURES } from './partners'
 import { ADDITIONAL_VERIFICATION_ROUTE, BRIDGE_HOSTED_SELFIE_PURPOSE } from '@/constants/kyc.consts'
-import { DEMO_ADDRESS, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
+import { DEMO_ADDRESS, DEMO_HISTORY_ENTRIES, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
 import {
     EMPTY_PIX_WITHDRAW_DRAFT,
     pixWithdrawDraftKey,
@@ -42,7 +42,11 @@ import {
 import {
     REWARDS_SCREEN_DEFAULT,
     REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_FRIEND_STEP,
     REWARDS_ALL_STATES,
+    REWARDS_CIRCLE_BUSY,
+    REWARDS_CIRCLE_CROWDED,
+    REWARDS_CIRCLE_NO_INVITES,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
     REWARDS_ONE_IN_REVIEW,
@@ -1241,7 +1245,7 @@ const PENDING_EUR_DEPOSIT_ENTRY = {
 }
 
 // Release 171 journey: a EUR top-up the person started and never sent. Bridge's awaiting_funds is the
-// wire status; the receipt reads "Not received yet" with the bank details open.
+// wire status; the receipt reads "Pending" with the next step under it and the bank details open (TASK-25708).
 const NOT_RECEIVED_EUR_DEPOSIT_ENTRY = {
     ...PENDING_EUR_DEPOSIT_ENTRY,
     uuid: 'fixture-not-received-eur-deposit',
@@ -2653,6 +2657,43 @@ const USERNAME_TAKEN_ANSWER = {}
 
 /** A day inside the referral v3 friend offer window (REFERRAL_V3_SEASON_START to REFERRAL_V3_OFFER_END). */
 const INVITE_OFFER_WINDOW_NOW = '2026-12-15T12:00:00.000Z'
+
+// the invite prompt waits for a session with no other interrupt and no open to-do list; this server policy
+// lets a capture's first session open it
+const INVITE_PROMPT_ATTENTION = {
+    catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+    settings: ATTENTION_POLICY.settings,
+    catalogue: ATTENTION_POLICY.catalogue.map((row) =>
+        row.id === 'referral-invite' ? { ...row, tier: 1, rank: 0, policy: { interrupt: 'always' } } : row
+    ),
+}
+const INVITE_PROMPT_SELECTOR = '[role="dialog"] [data-testid="referral-invite-prompt"]'
+// under the balance-backup threshold ($500): the demo's $1,250.75 opens "High balance", a T1 ask that
+// takes the session once the settle deadline passes while history still loads
+const INVITE_PROMPT_BALANCE = '20'
+// the triggers of the invite prompt (TASK-25297), each inside the week before INVITE_OFFER_WINDOW_NOW
+const DEPOSIT_COMPLETED_ENTRY = {
+    ...PENDING_EUR_DEPOSIT_ENTRY,
+    uuid: 'fixture-completed-eur-deposit',
+    // bridge onramp rows carry bridge's own final state
+    status: 'PAYMENT_PROCESSED',
+    timestamp: new Date('2026-12-14T09:00:00.000Z'),
+}
+const paymentEntry = (n: number, at: string) => ({
+    ...DEMO_HISTORY_ENTRIES[1],
+    uuid: `fixture-payment-${n}`,
+    timestamp: new Date(at),
+})
+const THIRD_PAYMENT_HISTORY = {
+    entries: [
+        paymentEntry(3, '2026-12-14T18:00:00.000Z'),
+        paymentEntry(2, '2026-12-12T18:00:00.000Z'),
+        paymentEntry(1, '2026-12-10T18:00:00.000Z'),
+    ],
+    hasMore: false,
+}
+/** The money switch for the friend offer; the demo api answers {} (off), so offer fixtures turn it on. */
+const REFERRAL_OFFER_LIVE = { referralV3OfferLive: true }
 /**
  * The invite page's lookup of a link from alice, a demo contact whose public profile the demo api serves. The api
  * decides the friend's offer by the visitor's country (here: residence answer or ip), so each fixture names it.
@@ -2812,6 +2853,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
                     onboardingResolved: true,
                     referralOfferEligible: true,
                 },
+                'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             },
             // inside the referral v3 offer window; the capture's own day is before the season
             now: INVITE_OFFER_WINDOW_NOW,
@@ -2830,6 +2872,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
                     onboardingResolved: true,
                     referralOfferEligible: true,
                 },
+                'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             },
             now: INVITE_OFFER_WINDOW_NOW,
             capture: { expectSelector: '[data-setup-stage][data-setup-state="found"]' },
@@ -3892,6 +3935,7 @@ export const FIXTURES: Record<string, Fixture> = {
             // a visitor in Argentina: the api finds the friend's market
             'POST /invites/validate': invitedByAlice(true),
             'GET /users/username/alice': { badges: [ALICE_BETA_TESTER_BADGE] },
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
         },
         now: INVITE_OFFER_WINDOW_NOW,
         capture: { expectSelector: '[data-testid="shared-badge-row"]' },
@@ -4154,6 +4198,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 Rewards for a new inviter where the offer runs: only the balance card, with the offer.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_NEW_INVITER,
             'GET /users/me': {
                 residence: {
@@ -4219,6 +4264,49 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         ],
     },
+    // "Circle of friends" (TASK-25297): rewards-v3-example is the circle with invite counts, rewards-v3-new-inviter the empty one
+    'rewards-v3-circle-no-invites': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards, Circle of friends: four friends around the centre, none of them invited anyone yet.',
+        responses: { 'GET /rewards': REWARDS_CIRCLE_NO_INVITES },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-circle-busy': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards, Circle of friends: six friends, four with people they invited; ben invited 250, drawn as 10 dots, and his sheet says 250 people.',
+        responses: { 'GET /rewards': REWARDS_CIRCLE_BUSY },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-circle-friend-invited',
+                name: 'Rewards: the sheet of a friend who invited 250 people, with the exact count',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-ben'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+        ],
+    },
+    'rewards-v3-circle-crowded': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards, Circle of friends past its bound: 220 friends, the circle draws the newest 150, the list the newest 10 and See all.',
+        responses: { 'GET /rewards': REWARDS_CIRCLE_CROWDED },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-friends-page',
+                name: 'Rewards: People invited, every friend, from See all',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                expectSelector: '[data-testid="rewards-friend-friend220"]',
+            },
+        ],
+    },
+    'rewards-v3-load-failed': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards when GET /rewards fails: the error state with Try again, and no circle.',
+        fails: ['GET /rewards'],
+    },
     'rewards-v3-offer-stopped': {
         route: '/rewards',
         about: 'Referral v3 Rewards after Peanut stopped the offer: no season line and no next steps.',
@@ -4250,20 +4338,78 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     // the rewards-v3- prefix turns REFERRAL_V3_REWARDS_SCREEN on for this capture only
     'rewards-v3-invite-prompt': {
-        capture: { expectSelector: '[role="dialog"] [data-testid="referral-invite-prompt"]' },
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
         route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
         // inside the offer window, so the prompt shows the friend's offer as a real user would see it
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home: an invited friend just earned their first reward.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FIRST_FRIEND_REWARD,
-            // the prompt waits for a session with no other interrupt and no open to-do list; the server's policy lets a capture's first one open it
-            'GET /users/me/attention': {
-                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
-                settings: ATTENTION_POLICY.settings,
-                catalogue: ATTENTION_POLICY.catalogue.map((row) =>
-                    row.id === 'referral-invite' ? { ...row, tier: 1, rank: 0, policy: { interrupt: 'always' } } : row
-                ),
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invite-prompt-deposit': {
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invite prompt over home after a bank deposit of $10 or more.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/history': { entries: [DEPOSIT_COMPLETED_ENTRY], hasMore: false },
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invite-prompt-third-payment': {
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: "Referral v3 invite prompt over home after the user's third payment.",
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/history': THIRD_PAYMENT_HISTORY,
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invite-prompt-friend-step': {
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invite prompt over home after an invited friend reached a step.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_STEP,
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    // the same deposit, but the user answered the prompt two days ago: the weekly cap keeps home clear
+    'rewards-v3-invite-prompt-cooldown': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invite prompt held by the weekly cap: a new deposit, no prompt.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/history': { entries: [DEPOSIT_COMPLETED_ENTRY], hasMore: false },
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+            'GET /users/me': {
+                attention: {
+                    'referral-invite': {
+                        snoozedUntil: '2026-12-20T12:00:00.000Z',
+                        updatedAt: '2026-12-13T12:00:00.000Z',
+                    },
+                },
             },
         },
         completeResponses: ['GET /rewards'],
@@ -6592,9 +6738,24 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'history-bank-deposit-not-received': {
         route: '/history?tx=fixture-not-received-eur-deposit',
-        about: 'A EUR top-up the provider has not received: the receipt reads "Not received yet", bank details open.',
+        about: 'A EUR top-up the provider has not received: "Pending", a line to send the transfer or cancel it, bank details open.',
         responses: {
             'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+            'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
+        },
+    },
+    'history-bank-deposit-not-received-row': {
+        route: '/history',
+        waitFor: '[data-testid="transaction-card"]',
+        about: 'The activity row of a EUR top-up the provider has not received: the pending clock, as every pending row.',
+        responses: {
+            'GET /users/history': { entries: [NOT_RECEIVED_EUR_DEPOSIT_ENTRY], hasMore: false },
+        },
+    },
+    'receipt-bank-deposit-not-received': {
+        route: '/receipt?id=fixture-not-received-eur-deposit',
+        about: 'The receipt page of a EUR top-up not received: Pending, with no next-step line (it has no cancel).',
+        responses: {
             'GET /history/fixture-not-received-eur-deposit': NOT_RECEIVED_EUR_DEPOSIT_ENTRY,
         },
     },
@@ -7044,6 +7205,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Early-user reward drawer over home, opened by the user flag.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /users/me': { showEarlyUserModal: true },
             // the announcement waits for a quiet third session; the server's policy lets a capture's first one open it
             'GET /users/me/attention': {
@@ -8328,6 +8490,26 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             ...KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-local-refused'].responses,
             'POST /users/kyc/features/local/activate': { state: 'refused', reason: 'local_served_elsewhere' },
+        },
+    },
+    // TASK-25694: a verified Germany resident with no Bridge customer yet: "Set up bank accounts" is Bridge's
+    // sentence with the EEA documents and an Accept that records the terms, then opens the account.
+    'feature-activation-bank-accept-terms': {
+        ...KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-bank-ready'],
+        capture: undefined,
+        about: "First use bank for a verified EEA resident: Bridge's sentence and its S.A. documents, and Accept.",
+        responses: {
+            ...KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-bank-ready'].responses,
+            'GET /users/me': {
+                ...(KYC_FEATURE_ACTIVATION_FIXTURES['feature-activation-bank-ready'].responses?.[
+                    'GET /users/me'
+                ] as object),
+                residence: {
+                    verified: { country: 'DE', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+            },
         },
     },
     // TASK-24968: Bridge refused the customer as a duplicate; the bank screens name it and offer support.

@@ -43,6 +43,13 @@ jest.mock('@/components/Global/Drawer', () => ({
 
 import { RewardsV3Screen } from '../RewardsV3Screen'
 
+// the money switch is on unless a test turns it off; kill-switches-store.test.ts covers off, missing and failed answers
+let mockOfferLive = true
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => mockOfferLive,
+}))
+
 const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
 
 async function renderScreen(data: RewardsResponse) {
@@ -75,6 +82,7 @@ beforeAll(() => {
 afterAll(() => jest.useRealTimers())
 beforeEach(() => {
     mockCountry = 'AR'
+    mockOfferLive = true
     mockOpenSupport.mockClear()
 })
 
@@ -224,6 +232,30 @@ describe('people invited', () => {
     })
 })
 
+describe('your circle', () => {
+    it('sits on the people invited list once there is a friend', async () => {
+        await renderScreen(REWARDS_EXAMPLE)
+        expect(screen.getByRole('group', { name: 'Circle of friends' })).toBeInTheDocument()
+    })
+
+    it('is not drawn with no friends: a lone centre says nothing', async () => {
+        await renderScreen(REWARDS_NEW_INVITER)
+        expect(screen.queryByRole('group', { name: 'Circle of friends' })).not.toBeInTheDocument()
+    })
+
+    it('the friend sheet says how many people the friend invited, as a count only', async () => {
+        await renderScreen(REWARDS_EXAMPLE)
+        fireEvent.click(screen.getByTestId('rewards-friend-sam'))
+        expect(screen.getByTestId('rewards-friend-sheet')).toHaveTextContent('Invited2 people')
+    })
+
+    it('has no invited row for a friend who invited nobody', async () => {
+        await renderScreen(REWARDS_EXAMPLE)
+        fireEvent.click(screen.getByTestId('rewards-friend-tom'))
+        expect(screen.getByTestId('rewards-friend-sheet')).not.toHaveTextContent('Invited')
+    })
+})
+
 describe('empty', () => {
     it('is only the balance card with the offer, where the offer runs', async () => {
         const card = await renderScreen(REWARDS_NEW_INVITER)
@@ -244,5 +276,14 @@ describe('empty', () => {
         const card = await renderScreen(REWARDS_NEW_INVITER)
         expect(within(card).getByText('Share your link so friends can join you on Peanut.')).toBeInTheDocument()
         expect(screen.queryByText(/Get \$/)).not.toBeInTheDocument()
+    })
+
+    it('keeps the heading when the money switch is off, and never names money', async () => {
+        mockOfferLive = false
+        const card = await renderScreen(REWARDS_NEW_INVITER)
+        const offer = within(card).getByTestId('rewards-offer')
+        expect(within(offer).getByText('Invite your friends')).toHaveClass('text-heading-s')
+        expect(within(offer).getByText('Share your link so friends can join you on Peanut.')).toBeInTheDocument()
+        expect(offer).not.toHaveTextContent('$')
     })
 })

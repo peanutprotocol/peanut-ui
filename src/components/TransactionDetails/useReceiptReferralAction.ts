@@ -12,6 +12,7 @@ import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import { useLocale } from 'next-intl'
 import { hasReferralNudge } from './transaction-predicates'
 import { type ReceiptMoreAction } from './ReceiptMoreActionsDrawer'
@@ -50,6 +51,7 @@ export function useReceiptReferralAction(
     const t = useAppTranslations('transaction')
     const tOffer = useReferralOfferTranslations('global')
     const locale = useLocale()
+    const offerLive = useReferralOfferLive()
     const { user } = useAuth()
     const { isActivated } = useActivationStatus()
 
@@ -64,7 +66,7 @@ export function useReceiptReferralAction(
         ? generateInviteCodeLink(inviteUsername, REFERRAL_SOURCES.TRANSACTION_RECEIPT, origin).inviteLink
         : ''
 
-    const offer = sharerSeesReferralOffer(user?.residence) ? referralOfferValues(locale) : null
+    const offer = sharerSeesReferralOffer(user?.residence, offerLive) ? referralOfferValues(locale) : null
 
     const share = useShareAction({
         url: inviteLink,

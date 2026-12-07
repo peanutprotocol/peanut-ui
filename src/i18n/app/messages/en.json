@@ -312,6 +312,9 @@
         "openProfile": "Open profile",
         "showBalance": "Show balance",
         "hideBalance": "Hide balance",
+        "balanceUpdating": "Updating…",
+        "balanceRefreshFailed": "Couldn't refresh",
+        "balanceUnavailable": "Balance unavailable, retrying",
         "drawers": {
             "sendToFriends": "Send to friends",
             "sendToFriendsDescription": "Link, contacts, bank and crypto",
@@ -2094,6 +2097,8 @@
             "movePending": "Moving your card balance is not confirmed yet. Check again shortly.",
             "moveWait": "Your card balance cannot move right now. Try again later.",
             "moveBalanceUnavailable": "We couldn't read your card balance. Try again.",
+            "balanceUnavailable": "Card balance unavailable, retrying.",
+            "balanceUpdating": "Updating…",
             "moveBusy": "Another card action is running. Try again shortly.",
             "balanceDueTitle": "{amount} outstanding on your card",
             "balanceDueBody": "A recent card payment ended up higher than the amount held at checkout. This happens with tips or updated totals. The difference is still owed. Contact support to settle it.",
@@ -2182,6 +2187,7 @@
             "lookingUpBody": "Checking your badges.",
             "availableTitle": "You're in. One step left.",
             "fundingBody": "You need at least $10 in your Peanut balance to get your card. The card is free, and the money stays yours to spend with it.",
+            "balanceUnavailable": "Balance unavailable, retrying.",
             "fundedBody": "Your balance covers it. Continue to request your card.",
             "addFunds": "Add money",
             "issuedTitle": "Meet your Peanut card.",
@@ -2839,7 +2845,7 @@
         "returnedReasonTooManyRecent": "Too many deposits arrived in a short time. Wait before sending the next one, and talk to support if it happens again.",
         "returnedReasonNameMismatch": "The name on the transfer did not match this account. Send it again with the exact name in the bank details.",
         "returnedStatus": "Returned",
-        "notReceivedStatus": "Not received yet",
+        "awaitingTransferNote": "Send the bank transfer with the deposit message below. If you won’t send it, tap More actions, then Cancel deposit.",
         "verificationDepositNote": "Used to confirm your account. Not added to your balance.",
         "belowMinimumNote": "This deposit was below the {min} minimum, so it can't be added or returned.",
         "perkBanner": {
@@ -3491,7 +3497,6 @@
             "agreementsNeeded": "Agreements needed",
             "notAvailable": "Not available",
             "verifyAgain": "Verify again with a {country} ID",
-            "verifyAgainPlain": "Verify again",
             "verifyAgainNote": "Starts a new identity check.",
             "uploadNow": "Upload now",
             "later": "Later",
@@ -3512,8 +3517,6 @@
             "genericError": "Something went wrong. You can accept terms later from your activity feed.",
             "confirmError": "Something went wrong confirming your terms. Please try again.",
             "notAcceptedYet": "It looks like the terms haven't been accepted yet. Please try again.",
-            "unconfirmedTitle": "Terms sent",
-            "unconfirmedDescription": "Our payment partner has not confirmed them yet. No need to accept again.",
             "notNow": "Not now"
         },
         "reverificationPending": {
@@ -3890,9 +3893,10 @@
         "paperworkVerification": {
             "reverify": {
                 "inviteTitle": "Verify your identity again",
-                "inviteCard": "Required to set up your card.",
-                "inviteBank": "Required to open your bank account.",
-                "inviteLocal": "Required to open your local account.",
+                "inviteCard": "You verified before our ID check changed. To get the card, the card issuer needs a new ID photo and selfie. Your existing accounts stay available.",
+                "inviteBank": "You verified before our ID check changed. To open a bank account, our provider needs a new ID photo and selfie. Your existing accounts stay available.",
+                "inviteLocal": "You verified before our ID check changed. To open a local account, our provider needs a new ID photo and selfie. Your existing accounts stay available.",
+                "start": "Verify identity",
                 "pendingTitle": "We’re reviewing your identity",
                 "pendingDescription": "Your existing accounts stay available.",
                 "refusalTitle": "We couldn’t verify your identity again",
@@ -4328,7 +4332,7 @@
                     "local": "Set up local transfers",
                     "qr": "Set up QR payments"
                 },
-                "description": "Our partner will review your setup request.",
+                "description": "Our provider will review the request.",
                 "identityRequired": "Finish verifying your identity to continue."
             },
             "policyHold": {
@@ -4349,6 +4353,11 @@
                 },
                 "retryLater": "This CPF was checked less than a day ago. Regularize the status with Receita Federal and try again tomorrow."
             }
+        },
+        "bridgeTerms": {
+            "sentence": "By clicking \"Accept\", you agree to Bridge's <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>.",
+            "accept": "Accept",
+            "saveFailed": "The acceptance was not saved. Try again."
         }
     },
     "identity": {
@@ -4596,6 +4605,9 @@
         },
         "referralInvitePrompt": {
             "title": "First reward earned",
+            "titleDeposit": "Money added",
+            "titleThirdPayment": "Third payment done",
+            "titleFriendStep": "A friend is using Peanut",
             "notNow": "Not now"
         },
         "noMoreJailModal": {
@@ -5222,7 +5234,6 @@
             "subheading": "Bank details for receiving payments. Share them with employers, clients or platforms like Deel.",
             "subheadingBusinessPayers": "Bank details for receiving payments. Share them with employers, companies or platforms like Deel.",
             "subheadingOwnAccounts": "Bank details for receiving payments from accounts in your own name.",
-            "conditionTerms": "Who can pay depends on the {currency} rules. They show once the account is open.",
             "statePending": "State rules are confirmed when you open the account.",
             "benefitStable": "Share once, use for every payment",
             "benefitBalance": "Arrives as USD in the Peanut balance",
@@ -5661,6 +5672,7 @@
         "offerHeadline": "Get {amount} for each friend",
         "offerFriend": "For friends in eligible countries. They get {amount} back too.",
         "offerNone": "Share your link so friends can join you on Peanut.",
+        "offerNoneHeading": "Invite your friends",
         "seeAll": "See all",
         "reasonLegacy": "Old balance",
         "rewardAmount": "{amount} reward",
@@ -5680,7 +5692,11 @@
             "title": "Network",
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",
             "loadFailed": "This page did not load."
-        }
+        },
+        "circleTitle": "Circle of friends",
+        "invitedLabel": "Invited",
+        "invitedPeople": "{count, plural, one {# person} other {# people}}",
+        "circleNewest": "Showing your newest {count}"
     },
     "verification": {
         "screen": {

@@ -312,6 +312,9 @@
         "openProfile": "Abrir perfil",
         "showBalance": "Mostrar saldo",
         "hideBalance": "Ocultar saldo",
+        "balanceUpdating": "Atualizando…",
+        "balanceRefreshFailed": "Não foi possível atualizar",
+        "balanceUnavailable": "Saldo indisponível, tentando de novo",
         "drawers": {
             "sendToFriends": "Enviar para amigos",
             "sendToFriendsDescription": "Link, contatos, banco e cripto",
@@ -2094,6 +2097,8 @@
             "movePending": "A transferência do saldo do cartão ainda não foi confirmada. Verifique de novo em instantes.",
             "moveWait": "O saldo do cartão não pode ser movido agora. Tente mais tarde.",
             "moveBalanceUnavailable": "Não conseguimos ler o saldo do cartão. Tente de novo.",
+            "balanceUnavailable": "Saldo do cartão indisponível, tentando de novo.",
+            "balanceUpdating": "Atualizando…",
             "moveBusy": "Outra ação do cartão está em andamento. Tente de novo em instantes.",
             "balanceDueTitle": "{amount} pendentes no seu cartão",
             "balanceDueBody": "Um pagamento recente com o cartão ficou maior que o valor reservado no momento da compra. Isso acontece com gorjetas ou totais atualizados. A diferença continua pendente. Fale com o suporte para quitá-la.",
@@ -2182,6 +2187,7 @@
             "lookingUpBody": "Estamos nos situando.",
             "availableTitle": "Você está dentro. Falta só um passo.",
             "fundingBody": "Você precisa de pelo menos USD 10 no seu saldo do Peanut para ter seu cartão. O cartão é grátis, e o dinheiro continua sendo seu para gastar com ele.",
+            "balanceUnavailable": "Saldo indisponível, tentando de novo.",
             "fundedBody": "Seu saldo já é suficiente. Continue para pedir seu cartão.",
             "addFunds": "Adicionar dinheiro",
             "issuedTitle": "Conheça seu Peanut Card.",
@@ -2839,7 +2845,7 @@
         "returnedReasonTooManyRecent": "Chegaram depósitos demais em pouco tempo. Espere antes de enviar o próximo e fale com o suporte se acontecer outra vez.",
         "returnedReasonNameMismatch": "O nome na transferência não correspondia a esta conta. Envie de novo com o nome exato dos dados bancários.",
         "returnedStatus": "Devolvido",
-        "notReceivedStatus": "Ainda não recebido",
+        "awaitingTransferNote": "Envie a transferência bancária com a mensagem do depósito abaixo. Se não for enviar, toque em Mais ações e depois em Cancelar depósito.",
         "verificationDepositNote": "Usado para confirmar sua conta. Não é adicionado ao seu saldo.",
         "belowMinimumNote": "Este depósito ficou abaixo do mínimo de {min}, então não pode ser adicionado nem devolvido.",
         "perkBanner": {
@@ -3491,7 +3497,6 @@
             "agreementsNeeded": "Faltam os acordos",
             "notAvailable": "Não disponível",
             "verifyAgain": "Verificar de novo com documento de {country}",
-            "verifyAgainPlain": "Verificar de novo",
             "verifyAgainNote": "Inicia uma nova verificação de identidade.",
             "uploadNow": "Enviar agora",
             "later": "Depois",
@@ -3511,8 +3516,6 @@
             "genericError": "Algo deu errado. Você pode aceitar os termos depois pelo seu feed de atividades.",
             "confirmError": "Algo deu errado ao confirmar seus termos. Tente novamente.",
             "notAcceptedYet": "Parece que os termos ainda não foram aceitos. Tente novamente.",
-            "unconfirmedTitle": "Termos enviados",
-            "unconfirmedDescription": "Nosso parceiro de pagamentos ainda não os confirmou. Não precisa aceitar de novo.",
             "notNow": "Agora não",
             "title": "Aceitar termos"
         },
@@ -3890,9 +3893,10 @@
         "paperworkVerification": {
             "reverify": {
                 "inviteTitle": "Verifique sua identidade novamente",
-                "inviteCard": "Etapa necessária para configurar seu cartão.",
-                "inviteBank": "Etapa necessária para abrir sua conta bancária.",
-                "inviteLocal": "Etapa necessária para abrir sua conta local.",
+                "inviteCard": "Você verificou sua identidade antes de mudarmos o processo. Para pedir o cartão, o emissor do cartão precisa de uma nova foto do seu documento e de uma selfie. Suas contas atuais continuam disponíveis.",
+                "inviteBank": "Você verificou sua identidade antes de mudarmos o processo. Para abrir uma conta bancária, nosso provedor precisa de uma nova foto do seu documento e de uma selfie. Suas contas atuais continuam disponíveis.",
+                "inviteLocal": "Você verificou sua identidade antes de mudarmos o processo. Para abrir uma conta local, nosso provedor precisa de uma nova foto do seu documento e de uma selfie. Suas contas atuais continuam disponíveis.",
+                "start": "Verificar identidade",
                 "pendingTitle": "Estamos analisando sua identidade",
                 "pendingDescription": "Suas contas atuais continuam disponíveis.",
                 "refusalTitle": "Não conseguimos verificar sua identidade novamente",
@@ -4328,7 +4332,7 @@
                     "local": "Configure as transferências locais",
                     "qr": "Configure os pagamentos com QR"
                 },
-                "description": "Nosso parceiro vai analisar sua solicitação.",
+                "description": "Nosso provedor vai analisar a solicitação.",
                 "identityRequired": "Conclua a verificação da sua identidade para continuar."
             },
             "policyHold": {
@@ -4349,6 +4353,11 @@
                 },
                 "retryLater": "Este CPF foi verificado há menos de um dia. Regularize a situação na Receita Federal e tente de novo amanhã."
             }
+        },
+        "bridgeTerms": {
+            "sentence": "Ao clicar em \"Aceitar\", você concorda com os <terms>Termos de Serviço</terms> e a <privacy>Política de Privacidade</privacy> da Bridge.",
+            "accept": "Aceitar",
+            "saveFailed": "A aceitação não foi salva. Tente de novo."
         }
     },
     "identity": {
@@ -4596,6 +4605,9 @@
         },
         "referralInvitePrompt": {
             "title": "Primeira recompensa ganha",
+            "titleDeposit": "Dinheiro adicionado",
+            "titleThirdPayment": "Terceiro pagamento concluído",
+            "titleFriendStep": "Um amigo já usa o Peanut",
             "notNow": "Agora não"
         },
         "noMoreJailModal": {
@@ -5222,7 +5234,6 @@
             "subheading": "Dados bancários para receber pagamentos. Compartilhe com empregadores, clientes ou plataformas como a Deel.",
             "subheadingBusinessPayers": "Dados bancários para receber pagamentos. Compartilhe com empregadores, empresas ou plataformas como a Deel.",
             "subheadingOwnAccounts": "Dados bancários para receber pagamentos de contas no seu nome.",
-            "conditionTerms": "Quem pode pagar depende das regras de {currency}. Elas aparecem quando a conta for aberta.",
             "statePending": "As regras do seu estado são confirmadas quando você abre a conta.",
             "benefitStable": "Compartilhe uma vez e use em todos os pagamentos",
             "benefitBalance": "Chega em USD no saldo do Peanut",
@@ -5661,6 +5672,7 @@
         "offerHeadline": "Ganhe {amount} por cada amigo",
         "offerFriend": "Para amigos em países elegíveis. Eles também recebem {amount} de volta.",
         "offerNone": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+        "offerNoneHeading": "Convide seus amigos",
         "seeAll": "Ver tudo",
         "reasonLegacy": "Saldo antigo",
         "rewardAmount": "Recompensa de {amount}",
@@ -5680,7 +5692,11 @@
             "title": "Rede",
             "underReviewBody": "O Peanut está verificando isso. Nada a fazer por enquanto.",
             "loadFailed": "Não foi possível carregar esta página."
-        }
+        },
+        "circleTitle": "Círculo de amigos",
+        "invitedLabel": "Convidou",
+        "invitedPeople": "{count, plural, one {# pessoa} other {# pessoas}}",
+        "circleNewest": "Mostrando seus {count} mais recentes"
     },
     "verification": {
         "screen": {

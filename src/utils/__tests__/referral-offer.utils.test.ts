@@ -7,11 +7,15 @@ const IN_SEASON = new Date('2026-12-15T12:00:00Z')
 
 describe('referralOfferOpen', () => {
     it('is open from the season start through the end date only', () => {
-        expect(referralOfferOpen(new Date('2026-11-29T23:59:59Z'))).toBe(false)
-        expect(referralOfferOpen(new Date('2026-11-30T00:00:00Z'))).toBe(true)
-        expect(referralOfferOpen(IN_SEASON)).toBe(true)
-        expect(referralOfferOpen(new Date('2027-01-07T23:59:59Z'))).toBe(true)
-        expect(referralOfferOpen(new Date('2027-01-08T00:00:00Z'))).toBe(false)
+        expect(referralOfferOpen(true, new Date('2026-11-29T23:59:59Z'))).toBe(false)
+        expect(referralOfferOpen(true, new Date('2026-11-30T00:00:00Z'))).toBe(true)
+        expect(referralOfferOpen(true, IN_SEASON)).toBe(true)
+        expect(referralOfferOpen(true, new Date('2027-01-07T23:59:59Z'))).toBe(true)
+        expect(referralOfferOpen(true, new Date('2027-01-08T00:00:00Z'))).toBe(false)
+    })
+
+    it('is closed until the money switch is on', () => {
+        expect(referralOfferOpen(false, IN_SEASON)).toBe(false)
     })
 
     it('is closed when the stop switch is on', () => {
@@ -22,8 +26,8 @@ describe('referralOfferOpen', () => {
             }))
             const { referralOfferOpen: stopped, sharerSeesReferralOffer: sharerStopped } =
                 jest.requireActual('../referral-offer.utils')
-            expect(stopped(IN_SEASON)).toBe(false)
-            expect(sharerStopped({ verified: null, declared: { country: 'AR' } }, IN_SEASON)).toBe(false)
+            expect(stopped(true, IN_SEASON)).toBe(false)
+            expect(sharerStopped({ verified: null, declared: { country: 'AR' } }, true, IN_SEASON)).toBe(false)
         })
     })
 })
@@ -38,21 +42,25 @@ describe('sharerSeesReferralOffer', () => {
 
     it('decides by the verified residence first, then the declared one', () => {
         const verifiedAR = { country: 'AR', status: 'VERIFIED' as const, updatedAt: null }
-        expect(sharerSeesReferralOffer({ verified: verifiedAR, declared: declared('US') }, IN_SEASON)).toBe(true)
-        expect(sharerSeesReferralOffer({ verified: null, declared: declared('BR') }, IN_SEASON)).toBe(true)
-        expect(sharerSeesReferralOffer({ verified: null, declared: declared('US') }, IN_SEASON)).toBe(false)
+        expect(sharerSeesReferralOffer({ verified: verifiedAR, declared: declared('US') }, true, IN_SEASON)).toBe(true)
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared('BR') }, true, IN_SEASON)).toBe(true)
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared('US') }, true, IN_SEASON)).toBe(false)
+    })
+
+    it('leaves the offer out until the money switch is on', () => {
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared('AR') }, false, IN_SEASON)).toBe(false)
     })
 
     it('leaves the offer out when the sharer has no residence', () => {
-        expect(sharerSeesReferralOffer({ verified: null, declared: declared(null) }, IN_SEASON)).toBe(false)
-        expect(sharerSeesReferralOffer({ verified: null, declared: null }, IN_SEASON)).toBe(false)
-        expect(sharerSeesReferralOffer(undefined, IN_SEASON)).toBe(false)
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared(null) }, true, IN_SEASON)).toBe(false)
+        expect(sharerSeesReferralOffer({ verified: null, declared: null }, true, IN_SEASON)).toBe(false)
+        expect(sharerSeesReferralOffer(undefined, true, IN_SEASON)).toBe(false)
     })
 
     it('follows the same season window as the invite page', () => {
-        expect(sharerSeesReferralOffer({ verified: null, declared: declared('AR') }, new Date('2027-01-08'))).toBe(
-            false
-        )
+        expect(
+            sharerSeesReferralOffer({ verified: null, declared: declared('AR') }, true, new Date('2027-01-08'))
+        ).toBe(false)
     })
 })
 
