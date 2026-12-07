@@ -7,6 +7,7 @@ import { attachSignupAttribution } from '../signup-attribution'
 import {
     buildDeferredPayload,
     clipboardHandoffString,
+    pasteClipboardHandoff,
     playStoreUrlWithReferrer,
     restoreDeferredContext,
 } from '@/utils/deferred-link'
@@ -94,6 +95,12 @@ function handoff(platform: 'ios' | 'android') {
     return web
 }
 
+/** First launch, then on iOS the paste tap on the invite step: the only place the iOS clipboard is read. */
+async function restoreOn(platform: 'ios' | 'android') {
+    const launch = await restoreDeferredContext()
+    return platform === 'ios' ? (await pasteClipboardHandoff()).outcome : launch
+}
+
 beforeEach(() => {
     jest.clearAllMocks()
     mockNativeStorage.clear()
@@ -121,7 +128,10 @@ it.each(['android', 'ios'] as const)(
     '%s: a captured campaign survives native restore, cookie loss, restart and a failed attachment',
     async (platform) => {
         const web = handoff(platform)
-        await expect(restoreDeferredContext()).resolves.toEqual({ dest: '/home', locale: 'en' })
+        // ios reads after the paste tap and opens no destination; this hand-off names no inviter
+        await expect(restoreOn(platform)).resolves.toEqual(
+            platform === 'ios' ? 'no-invite' : { dest: '/home', locale: 'en' }
+        )
         const registration = await ensureSignupAttributionForRegistration()
         expect(registration).toMatchObject({
             journeyId: web.journeyId,
@@ -167,11 +177,11 @@ it.each(['denied', 'empty', 'missing-plugin'] as const)(
         if (failure === 'empty') mockHasStrings.mockResolvedValue({ value: false })
         if (failure === 'missing-plugin') mockHasStrings.mockRejectedValue(new Error('plugin unavailable'))
         await expect(restoreDeferredContext()).resolves.toBeNull()
+        await pasteClipboardHandoff()
         const registration = await ensureSignupAttributionForRegistration()
         expect(registration?.firstTouch).toEqual({ occurredAt: expect.any(String), path: '/setup' })
         expect(registration?.captureMethod).toBe('browser')
         expect(registration?.platform).toBe('ios')
-        await restoreDeferredContext()
         expect(mockClipboardRead).toHaveBeenCalledTimes(failure === 'denied' ? 1 : 0)
     }
 )
@@ -186,7 +196,7 @@ it('awaits durable native persistence when the WebView cannot retain cookies', a
         mockNativeStorage.set(key, value)
     })
 
-    await restoreDeferredContext()
+    await restoreOn('ios')
 
     const persistedAtRestore = JSON.parse(mockNativeStorage.get('signup-attribution') ?? 'null')
     const registration = await ensureSignupAttributionForRegistration()

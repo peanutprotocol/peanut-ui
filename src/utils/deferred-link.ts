@@ -2,7 +2,8 @@
 // destination path) from mobile web through the app-store install into the
 // native app. android rides the Play Install Referrer, with the clipboard as
 // its fallback; iOS rides a clipboard hand-off written on the store-bounce tap
-// and read once on first launch.
+// and read when the person taps paste on the invite step: a read at launch
+// raised the iOS paste alert before the person saw anything.
 // TASK-20772 — the download modal (TASK-20769) is the eventual web consumer.
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS, DEFERRED_LINK_OUTCOMES, type DeferredLinkOutcome } from '@/constants/analytics.consts'
@@ -65,6 +66,9 @@ export const CLIPBOARD_READ_KEY = 'deferredClipboardRead'
 // android only: when the clip metadata check missed after an unmarked referrer consumed the one-shot. android hides
 // the clip description until the app has input focus, so later launches retry the clipboard for the hand-off lifetime.
 export const CLIPBOARD_RETRY_SINCE_KEY = 'deferredClipboardRetrySince'
+// iOS only: when the first launch saw a probable url on the clipboard. the invite step offers a paste while it may
+// still be the hand-off, so the content read (and its paste alert) follows a tap.
+export const CLIPBOARD_URL_SEEN_KEY = 'deferredClipboardUrlSeen'
 
 // the key the in-app i18n reads (src/i18n/app/locale-store.ts — Preferences
 // on native, cookie/localStorage on web); the restored preference is persisted
@@ -650,17 +654,17 @@ export function trackDeferredHandoffCreated(store: 'ios' | 'android'): void {
 }
 
 /**
- * one-shot first-launch restore. reads the platform hand-off (android install
- * referrer, then the clipboard when the referrer has none / iOS clipboard),
- * applies invite + campaign cookies, persists the locale preference, and
- * returns the destination for the caller to navigate to. the clipboard is
- * read at most once per install: iOS consumes the one-shot before the read,
- * android sets its own clipboard flag, because a null referrer keeps the
- * one-shot open for a later retry.
+ * one-shot first-launch restore. reads the android hand-off (install referrer,
+ * then the clipboard when the referrer has none), applies invite + campaign
+ * cookies, persists the locale preference, and returns the destination for the
+ * caller to navigate to. the android clipboard is read at most once per
+ * install through its own flag, because a null referrer keeps the one-shot open
+ * for a later retry. iOS only checks clipboard metadata here and leaves the read
+ * to the invite step's paste tap (pasteClipboardHandoff).
  */
 export function restoreDeferredContext(): Promise<RestoredContext | null> {
     // in-flight guard: overlapping calls (react strict-mode double-effect,
-    // effect re-runs) share one read so the iOS paste prompt can't stack
+    // effect re-runs) share one read so the android paste notice can't stack
     if (!restoreInFlight) {
         restoreInFlight = doRestore().finally(() => {
             restoreInFlight = null
@@ -699,10 +703,6 @@ async function doRestore(): Promise<RestoredContext | null> {
 
     let raw: string | null = null
     let referrerCampaign: SignupAttributionContext | null = null
-    // Tracked separately from `raw === null`: a declined paste prompt is a
-    // broken hand-off, an empty clipboard is an organic install, and reporting
-    // both as "nothing found" is what makes a 0% match rate look like success.
-    let clipboardUnavailable = false
     let clipboardMiss: DeferredLinkOutcome | null = null
     if (isAndroidNative()) {
         raw = clipboardRetry ? null : await readInstallReferrer()
@@ -736,14 +736,21 @@ async function doRestore(): Promise<RestoredContext | null> {
             }
         }
     } else if (isIOSNative()) {
-        // consume BEFORE the prompt-raising read: killing the app while the
-        // system paste prompt is up must never cause a re-prompt on the next
-        // launch (losing the hand-off is the lesser harm).
+        // the content read raises the iOS paste alert, so launch checks metadata only: no alert before the person
+        // sees anything, and none for people who were never invited
         markConsumed()
-        const clipboard = await readClipboardHandoff()
-        raw = clipboard.raw
-        clipboardUnavailable = clipboard.unavailable
-        if (clipboard.stale) clipboardMiss = DEFERRED_LINK_OUTCOMES.CLIPBOARD_REJECTED
+        let urlSeen = false
+        try {
+            urlSeen = await clipboardMayHoldUrl()
+        } catch {}
+        if (urlSeen) {
+            try {
+                localStorage.setItem(CLIPBOARD_URL_SEEN_KEY, String(Date.now()))
+            } catch {}
+            // one event per install still feeds the first-open count; the read's outcome comes from the paste tap
+            captureRestore('clipboard', DEFERRED_LINK_OUTCOMES.CLIPBOARD_URL_PRESENT)
+            return null
+        }
     } else {
         markConsumed()
     }
@@ -775,18 +782,23 @@ async function doRestore(): Promise<RestoredContext | null> {
                 clipboardRetry ? { clipboard_retry: true } : consumed ? undefined : { referrer_pending: true }
             )
         } else if (consumed) {
-            captureRestore(
-                channel,
-                raw
-                    ? DEFERRED_LINK_OUTCOMES.MARKER_MISSING
-                    : clipboardUnavailable
-                      ? DEFERRED_LINK_OUTCOMES.CLIPBOARD_UNAVAILABLE
-                      : DEFERRED_LINK_OUTCOMES.NO_HANDOFF
-            )
+            captureRestore(channel, raw ? DEFERRED_LINK_OUTCOMES.MARKER_MISSING : DEFERRED_LINK_OUTCOMES.NO_HANDOFF)
         }
         return null
     }
 
+    return restorePayload(payload, channel, clipboardRetry ? { clipboard_retry: true } : undefined)
+}
+
+/**
+ * Applies a read hand-off, records the restore and takes a clipboard hand-off off the clipboard. Shared by the launch
+ * restore and the iOS paste tap, so both apply and report the same way.
+ */
+async function restorePayload(
+    payload: DeferredPayload,
+    channel: 'referrer' | 'clipboard' | 'none',
+    extraFields?: Record<string, boolean>
+): Promise<RestoredContext> {
     const restored = applyDeferredPayload(payload, channel === 'referrer' ? 'install_referrer' : 'clipboard')
     if (payload.attribution && deferredAnalyticsAllowed(payload)) {
         // WKWebView can discard the cookie immediately. Await the native
@@ -803,7 +815,7 @@ async function doRestore(): Promise<RestoredContext | null> {
     // Keep the legacy event shape for old payloads, while making attribution
     // presence observable for the new hand-off contract.
     if (payload.attribution) restoreFields.has_attribution = true
-    if (clipboardRetry) restoreFields.clipboard_retry = true
+    Object.assign(restoreFields, extraFields)
     // The web visitor's id rides as a property, never as an alias: the
     // referrer and the clipboard can carry an id somebody else chose, and an
     // alias would merge that person into this one. A property only lets
@@ -828,6 +840,55 @@ async function doRestore(): Promise<RestoredContext | null> {
     if (channel === 'clipboard') await clearClipboardHandoff()
 
     return restored
+}
+
+/** True while the url the first iOS launch saw on the clipboard may still be the hand-off: the invite step offers a paste. */
+export function clipboardMayHoldHandoff(): boolean {
+    try {
+        const since = Number(localStorage.getItem(CLIPBOARD_URL_SEEN_KEY))
+        return since > 0 && Date.now() - since <= CLIPBOARD_HANDOFF_TTL_MS
+    } catch {
+        return false
+    }
+}
+
+export type ClipboardPasteResult =
+    | { outcome: 'found'; inviter: string }
+    | { outcome: 'declined' }
+    | { outcome: 'no-invite' }
+
+// tells a read after the paste tap apart from the launch reads that older app versions still send
+const PASTE_TAP_FIELDS = { paste_tap: true }
+
+/**
+ * The iOS invite step's paste tap: the one place the iOS hand-off is read, so the system paste alert follows the
+ * person's tap. Our hand-off is applied like the launch restore applied it (inviter, attribution, locale); its
+ * destination is not opened. `inviter` is the stashed code that sign-up will credit.
+ */
+export async function pasteClipboardHandoff(): Promise<ClipboardPasteResult> {
+    const clipboard = await readClipboardHandoff()
+    const payload = clipboard.raw ? parseDeferredPayload(clipboard.raw) : null
+    if (!payload) {
+        captureRestore(
+            'clipboard',
+            clipboard.unavailable
+                ? DEFERRED_LINK_OUTCOMES.CLIPBOARD_UNAVAILABLE
+                : clipboard.stale
+                  ? DEFERRED_LINK_OUTCOMES.CLIPBOARD_REJECTED
+                  : clipboard.raw
+                    ? DEFERRED_LINK_OUTCOMES.MARKER_MISSING
+                    : DEFERRED_LINK_OUTCOMES.NO_HANDOFF,
+            PASTE_TAP_FIELDS
+        )
+        return { outcome: clipboard.unavailable ? 'declined' : 'no-invite' }
+    }
+    await restorePayload(payload, 'clipboard', PASTE_TAP_FIELDS)
+    // the hand-off is off the clipboard now
+    try {
+        localStorage.removeItem(CLIPBOARD_URL_SEEN_KEY)
+    } catch {}
+    const inviter = payload.invite || payload.acquisitionInvite ? readInviteCode() : ''
+    return inviter ? { outcome: 'found', inviter } : { outcome: 'no-invite' }
 }
 
 /**
@@ -868,18 +929,23 @@ export function closeAndroidClipboardHandoff(): void {
     } catch {}
 }
 
+/** Prompt-free: both checks read clipboard metadata only. Throws when the check itself fails. */
+async function clipboardMayHoldUrl(): Promise<boolean> {
+    const { clipboardHasStrings, clipboardHasProbableWebUrl } = await import('./clipboard-detect')
+    return (await clipboardHasStrings()) && (await clipboardHasProbableWebUrl())
+}
+
 /**
  * The clipboard text, read only when it probably holds a url: the hand-off is
  * always one, so most unrelated text never raises the iOS paste prompt or the
- * Android "pasted from your clipboard" notice. Both checks read metadata only.
+ * Android "pasted from your clipboard" notice.
  * A stale hand-off reads as nothing and is cleared, so it cannot surface on a later read.
  */
 async function readClipboardHandoff(
     claimRead: () => boolean = () => true
 ): Promise<{ raw: string | null; stale: boolean; unavailable: boolean; read: boolean }> {
     try {
-        const { clipboardHasStrings, clipboardHasProbableWebUrl } = await import('./clipboard-detect')
-        if (!(await clipboardHasStrings()) || !(await clipboardHasProbableWebUrl()) || !claimRead())
+        if (!(await clipboardMayHoldUrl()) || !claimRead())
             return { raw: null, stale: false, unavailable: false, read: false }
         const { Clipboard } = await import('@capacitor/clipboard')
         const raw = (await Clipboard.read()).value ?? null
