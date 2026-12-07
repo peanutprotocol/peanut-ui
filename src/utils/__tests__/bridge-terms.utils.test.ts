@@ -1,4 +1,9 @@
-import { bridgeTermsDocuments } from '../bridge-terms.utils'
+import {
+    bankTermsToAccept,
+    bridgeTermsDocuments,
+    bridgeTermsToAccept,
+    verifyTermsToAccept,
+} from '../bridge-terms.utils'
 
 const LEGAL = 'https://www.bridge.xyz/legal'
 
@@ -30,4 +35,39 @@ describe('bridgeTermsDocuments', () => {
             expect(bridgeTermsDocuments(iso2)).toEqual({ terms: `${LEGAL}/overview`, privacy: `${LEGAL}/overview` })
         }
     )
+})
+
+/** Our own Accept step needs the documents of one entity; an unplaced residence keeps Bridge's page (TASK-25694). */
+describe('bridgeTermsToAccept', () => {
+    it.each([
+        ['US', 'us-terms/bridge-building-inc'],
+        ['DE', 'eea-user-terms/bridge-building-s-a'],
+        ['GB', 'row-user-terms/bridge-building-limited'],
+        ['BR', 'row-user-terms/bridge-building-limited'],
+    ])('links the documents of a resident of %s', (iso2, terms) => {
+        expect(bridgeTermsToAccept(iso2)?.terms).toBe(`${LEGAL}/${terms}`)
+    })
+
+    it.each([null, undefined, '', 'MC', 'RE'])('asks nothing for a residence Bridge does not place (%s)', (iso2) => {
+        expect(bridgeTermsToAccept(iso2)).toBeNull()
+    })
+})
+
+describe('where the terms are accepted', () => {
+    const US = 'https://www.bridge.xyz/legal/us-terms/bridge-building-inc'
+
+    it('"Set up bank accounts" only while the account opens on first use, by the verified residence', () => {
+        expect(bankTermsToAccept('ready', { verified: { country: 'US' } })?.terms).toBe(US)
+        expect(bankTermsToAccept('setting_up', { verified: { country: 'US' } })).toBeNull()
+        expect(bankTermsToAccept('ready', { verified: null, declared: { country: 'US' } })).toBeNull()
+    })
+
+    it('the ID check when bank is in the plan, by the verified residence, else the declared one', () => {
+        expect(verifyTermsToAccept(true, { verified: null, declared: { country: 'US' } })?.terms).toBe(US)
+        expect(verifyTermsToAccept(true, { verified: { country: 'DE' }, declared: { country: 'US' } })?.terms).toBe(
+            `${LEGAL}/eea-user-terms/bridge-building-s-a`
+        )
+        expect(verifyTermsToAccept(false, { verified: { country: 'US' } })).toBeNull()
+        expect(verifyTermsToAccept(true, null)).toBeNull()
+    })
 })

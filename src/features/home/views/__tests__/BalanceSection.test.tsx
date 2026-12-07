@@ -152,3 +152,89 @@ describe('BalanceSection low-balance Add button', () => {
         await waitFor(() => expect(urlUpdates.at(-1)?.searchParams.get('drawer')).toBe('add'))
     })
 })
+
+describe('BalanceSection unavailable and updating states', () => {
+    it('shows Balance unavailable (never $0) with Try again when read fails with no previous balance', () => {
+        const onRetry = jest.fn()
+        render(
+            <BalanceSection
+                isVerified
+                balance={undefined}
+                isFetching={false}
+                isUnavailable
+                isRetrying={false}
+                onRetry={onRetry}
+                isHidden={false}
+                onToggleVisibility={() => {}}
+            />,
+            { wrapper: withNuqsTestingAdapter({ searchParams: '' }) }
+        )
+
+        expect(screen.getByTestId('balance-unavailable')).toHaveTextContent('balanceUnavailable')
+        expect(screen.queryByText('$')).not.toBeInTheDocument()
+        expect(screen.queryByText('0.00')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'hideBalance' })).toBeInTheDocument()
+
+        fireEvent.click(screen.getByTestId('balance-retry'))
+        expect(onRetry).toHaveBeenCalledTimes(1)
+    })
+
+    it('hides Try again while an unavailable read is actively retrying', () => {
+        render(
+            <BalanceSection
+                balance={undefined}
+                isFetching={false}
+                isUnavailable
+                isRetrying
+                onRetry={jest.fn()}
+                isHidden={false}
+                onToggleVisibility={() => {}}
+            />,
+            { wrapper: withNuqsTestingAdapter({ searchParams: '' }) }
+        )
+
+        expect(screen.getByTestId('balance-unavailable')).toHaveTextContent('balanceUnavailable')
+        expect(screen.queryByTestId('balance-retry')).not.toBeInTheDocument()
+    })
+
+    it('shows the last known balance with an updating indicator while stale and refreshing', () => {
+        render(
+            <BalanceSection
+                balance={420_000_000n}
+                isFetching={false}
+                isStale
+                isUnavailable={false}
+                isRetrying
+                isHidden={false}
+                onToggleVisibility={() => {}}
+            />,
+            { wrapper: withNuqsTestingAdapter({ searchParams: '' }) }
+        )
+
+        expect(screen.getByText('420')).toBeInTheDocument()
+        expect(screen.getByTestId('balance-updating')).toHaveTextContent('balanceUpdating')
+        expect(screen.queryByTestId('balance-retry')).not.toBeInTheDocument()
+    })
+
+    it('shows the last known balance with Try again when a refresh failed', () => {
+        const onRetry = jest.fn()
+        render(
+            <BalanceSection
+                balance={420_000_000n}
+                isFetching={false}
+                isStale
+                isUnavailable
+                isRetrying={false}
+                onRetry={onRetry}
+                isHidden={false}
+                onToggleVisibility={() => {}}
+            />,
+            { wrapper: withNuqsTestingAdapter({ searchParams: '' }) }
+        )
+
+        expect(screen.getByText('420')).toBeInTheDocument()
+        expect(screen.getByTestId('balance-updating')).toHaveTextContent('balanceRefreshFailed')
+        fireEvent.click(screen.getByTestId('balance-retry'))
+        expect(onRetry).toHaveBeenCalledTimes(1)
+    })
+})

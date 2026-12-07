@@ -785,6 +785,8 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/questions': { available: false, residence: null, needs: ['residence', 'features'] },
             'GET /users/kyc/plan': { ...plan(), activeAttemptId: null, needs: ['residence', 'features'] },
             'GET /users/kyc/profile': profile('NOT_STARTED'),
+            // no nationality given yet: the prelude asks it blank (a given one is pre-filled, TASK-25678)
+            'GET /users/kyc/details': { nationality: null },
         },
     },
     'paperwork-verification-de': {
@@ -816,6 +818,20 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         about: 'Smart Paperwork Verification questions for a Brazilian resident with local transfers + card: the sex on the ID and the marital status.',
         responses: asking('BR', BR_STEPS),
     },
+    'paperwork-verification-support-reset': {
+        route: '/verify',
+        about: 'A verified user who moved to Brazil, after support reset the ID document step (TASK-25678): the check is ACTION_REQUIRED with nothing submitted, so it asks the new address and tax number, then the ID, not "We need another look at your ID".',
+        responses: {
+            'GET /users/me': { identityVerification: { oneShot: true, status: 'action_required', notSubmitted: true } },
+            'GET /users/kyc/questions': questions(
+                'BR',
+                BR_STEPS.map((step) => ({ ...step, answered: step.id !== 'address' && step.id !== 'tax' })),
+                'address'
+            ),
+            'GET /users/kyc/plan': plan(),
+            'GET /users/kyc/profile': profile('ACTION_REQUIRED'),
+        },
+    },
     'paperwork-verification-add-local': {
         route: '/verify?feature=local',
         about: 'Add-later: a verified Argentine resident adds local transfers; Manteca’s missing answers on one screen.',
@@ -845,6 +861,48 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         route: '/verify',
         about: 'Every question answered: Verify start lists only the ID photo and selfie, Verify identity · 2 min.',
         responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': plan(),
+            'GET /users/kyc/profile': profile('NOT_STARTED'),
+        },
+    },
+    // TASK-25708: an approved user of the old ID check asked to verify again before a provider opens the feature
+    ...Object.fromEntries(
+        (
+            [
+                ['bank', 'BRIDGE'],
+                ['card', 'RAIN'],
+                ['local', 'MANTECA'],
+            ] as const
+        ).map(([feature, targetProvider]) => [
+            `paperwork-verification-reverify-${feature}`,
+            {
+                route: `/verify?mode=reverify&feature=${feature}`,
+                capture: { expectSelector: '[data-testid="verify-reverification-start"]' },
+                about: `The invitation to verify again before ${feature} opens: why, what it asks and what keeps working.`,
+                responses: {
+                    'GET /users/kyc/plan': {
+                        ...approvedPlan(),
+                        entry: { kind: 'reverify_for_feature', feature, targetProvider, attemptId: null },
+                    },
+                    'GET /users/kyc/profile': profile('APPROVED'),
+                },
+            } satisfies Fixture,
+        ])
+    ),
+    // TASK-25694: bank in the plan, so Bridge's terms come before the ID; links follow the declared residence (US)
+    'paperwork-verification-bridge-terms': {
+        route: '/verify?step=bridge-terms',
+        capture: { expectSelector: '[data-testid="verify-bridge-terms-accept"]' },
+        about: "Every question answered with bank in the plan: Bridge's sentence with its US Terms and Privacy Policy, then Accept or Not now before the ID.",
+        responses: {
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'US', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': plan(),
             'GET /users/kyc/profile': profile('NOT_STARTED'),

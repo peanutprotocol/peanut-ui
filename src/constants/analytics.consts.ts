@@ -164,6 +164,14 @@ export const ANALYTICS_EVENTS = {
     DEPOSIT_FAILED: 'deposit_failed',
     // Continue on an amount that stops before the deposit call: `reason` says what the user saw instead
     DEPOSIT_SUBMIT_BLOCKED: 'deposit_submit_blocked',
+    // What the user did with a peso order's transfer details (TASK-25101): an order nobody pays looks the
+    // same as one whose transfer failed until these say whether the details left the screen. `field` is
+    // which row was copied (cvu | alias), never its value.
+    DEPOSIT_DETAILS_COPIED: 'deposit_details_copied',
+    DEPOSIT_DETAILS_SHARED: 'deposit_details_shared',
+    DEPOSIT_TRANSFER_SENT_TAPPED: 'deposit_transfer_sent_tapped',
+    DEPOSIT_ORDER_EXPIRED_SHOWN: 'deposit_order_expired_shown',
+    DEPOSIT_RESTART_TAPPED: 'deposit_restart_tapped',
     // the progress screen while a local (ARS) account opens: `wait_ms` and `outcome` on the end
     LOCAL_ACCOUNT_WAIT_STARTED: 'local_account_wait_started',
     LOCAL_ACCOUNT_WAIT_ENDED: 'local_account_wait_ended',
@@ -695,7 +703,8 @@ export const MODAL_TYPES = {
  * Referral events also carry a `link_type` property so PostHog can compare
  * which link shape converts: 'invite_code' (/invite?code=<u>, credits the
  * inviter at signup), 'profile' (peanut.me/<u>, credits via the guest-profile
- * door), or 'none' (share carried no link, e.g. anti-dox card shares).
+ * door), 'payment_link' (a /pay or request link, credits the requester when a
+ * guest pays through it), or 'none' (share carried no link, e.g. anti-dox card shares).
  */
 export const REFERRAL_SOURCES = {
     FLOATING_BUTTON: 'floating_button',
@@ -707,13 +716,34 @@ export const REFERRAL_SOURCES = {
     BADGE_DETAIL: 'badge_detail',
     BADGE_UNLOCK: 'badge_unlock',
     QR_PAY_SUCCESS: 'qr_pay_success',
-    // Early-user announcement drawer's share button (utm_content only, no
-    // referral CTA event).
+    // early-user announcement drawer's share button: invite_link_shared only,
+    // no referral cta events.
     EARLY_USER_DRAWER: 'early_user_drawer',
+    // the one invite prompt after an invited friend's first referral v3 reward (TASK-25382): invite_link_shared only
+    FIRST_REWARD_PROMPT: 'first_reward_prompt',
     // Pre-existing wire value — the receipt used this as an inline literal
     // before it was registered here. Do not rename.
     TRANSACTION_RECEIPT: 'transaction_receipt',
+    // the scanner's "my qr" drawer, which shows and shares the /pay/<username> link
+    SCANNER_MY_QR: 'scanner_my_qr',
+    // the request link's created screen
+    REQUEST_LINK: 'request_link',
+} as const
+
+/**
+ * valid `channel` values on every share event (captureShareEvent in
+ * share-events.utils.ts), and on referral_cta_shown when the prompt shows a qr.
+ * only what the code can know: the web and native share sheets never say
+ * which app the user picked.
+ */
+export const SHARE_CHANNELS = {
+    NATIVE_SHARE: 'native_share',
+    COPY_LINK: 'copy_link',
+    // a scan is never confirmed, so a shown qr rides on referral_cta_shown only
+    // and never counts as invite_link_shared
+    QR_SHOWN: 'qr_shown',
 } as const
 
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[keyof typeof ANALYTICS_EVENTS]
+export type ShareChannel = (typeof SHARE_CHANNELS)[keyof typeof SHARE_CHANNELS]
 export type ReferralSource = (typeof REFERRAL_SOURCES)[keyof typeof REFERRAL_SOURCES]

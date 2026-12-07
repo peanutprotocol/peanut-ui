@@ -128,7 +128,6 @@ function OwnedReverificationFlow({
     onExit,
 }: FlowProps & { owner: string }) {
     const t = useTranslations('kyc.paperworkVerification')
-    const tSetup = useTranslations('kyc.setup')
     const router = useRouter()
     const routerRef = useRef(router)
     routerRef.current = router
@@ -382,11 +381,7 @@ function OwnedReverificationFlow({
                             disabled={busy || retryAt > 0}
                             data-testid="verify-reverification-start"
                         >
-                            {error
-                                ? t('loadFailed.retry')
-                                : entry.attemptId
-                                  ? t('continue')
-                                  : tSetup('verifyAgainPlain')}
+                            {error ? t('loadFailed.retry') : entry.attemptId ? t('continue') : t('reverify.start')}
                         </Button>
                     }
                 />

@@ -137,12 +137,9 @@ describe('the claim screen when the backend previewed the terms', () => {
         expect(screen.getByText(ruleText('individualNotYet'))).toBeInTheDocument()
     })
 
-    it('drops the promise that the terms come later, now that they are on screen', () => {
+    it('lists the reference rule in the conditions, with the terms on screen', () => {
         claim({ rail: DEPOSIT_RAILS.ACH_US, terms: CLAIMABLE_USD_PREVIEW })
 
-        expect(
-            screen.queryByText(messages.depositAccounts.claim.conditionTerms.replace('{currency}', 'USD'))
-        ).not.toBeInTheDocument()
         expect(screen.getByText(messages.depositAccounts.claim.conditionNoReference)).toBeInTheDocument()
     })
 
@@ -161,15 +158,13 @@ describe('the claim screen when the backend previewed the terms', () => {
         expect(screen.queryByText(messages.depositAccounts.claim.statePending)).not.toBeInTheDocument()
     })
 
-    /** an API that predates the preview: the step keeps the copy it had */
-    it('promises the terms with the account when none were previewed', () => {
+    /** an API that predates the preview: no who-can-pay section, and no promise of rules to come (TASK-25708 B4) */
+    it('shows no who-can-pay section when none were previewed', () => {
         claim()
 
         expect(screen.queryByText(messages.depositAccounts.claim.whoCanPay)).not.toBeInTheDocument()
         expect(screen.queryByText(messages.depositAccounts.claim.statePending)).not.toBeInTheDocument()
-        expect(
-            screen.getByText(messages.depositAccounts.claim.conditionTerms.replace('{currency}', 'EUR'))
-        ).toBeInTheDocument()
+        expect(screen.getByText(messages.depositAccounts.claim.conditionNoReference)).toBeInTheDocument()
     })
 })
 

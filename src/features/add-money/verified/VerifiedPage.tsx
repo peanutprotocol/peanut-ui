@@ -102,7 +102,12 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     const waitingBank = DEPOSIT_RAIL_ORDER.map((corridor) => DEPOSIT_RAILS[corridor])
         .filter((rail) => {
             const entry = report?.bank.accounts[rail.currency]
-            return rail.provider === 'bridge' && (entry?.state === 'action_required' || isBankPostalCodeStep(entry))
+            return (
+                rail.provider === 'bridge' &&
+                (entry?.state === 'action_required' ||
+                    isBankPostalCodeStep(entry) ||
+                    entry?.informationRequest?.state === 'open')
+            )
         })
         .map((rail) => rail.currency)
     const bankStepCurrency = waitingBank[0] ?? 'USD'

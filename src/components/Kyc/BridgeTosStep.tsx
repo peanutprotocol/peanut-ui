@@ -44,8 +44,6 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
     const [isLoading, setIsLoading] = useState(false)
     const [isConfirming, setIsConfirming] = useState(false)
     const [error, setError] = useState<string | null>(null)
-    // Bridge has the signature, the account still asks for terms: the step ends here (TASK-24909)
-    const [unconfirmed, setUnconfirmed] = useState(false)
     // a confirm that failed retries as a confirm: the closed page may hold a signature
     const [failedConfirm, setFailedConfirm] = useState<Exclude<IframeCloseSource, 'manual'> | null>(null)
     const [signed, setSigned] = useState(false)
@@ -69,7 +67,6 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
         setIsLoading(false)
         setTosLink(null)
         setError(null)
-        setUnconfirmed(false)
         setFailedConfirm(null)
         return () => {
             lifetime.current += 1
@@ -88,17 +85,12 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
             try {
                 const outcome = await resolveBridgeTosClose(fetchUser, source, country)
                 if (generation !== lifetime.current) return
-                if (outcome === 'accepted') {
+                // `unconfirmed`: Bridge has the signature and the account still asks for terms
+                // (TASK-24909). Another terms page cannot change it, so the step ends as accepted.
+                if (outcome === 'accepted' || outcome === 'unconfirmed') {
                     markBridgeTosAccepted(user?.user?.userId, attemptActionKey)
                     onAccepted?.()
                     onComplete()
-                    return
-                }
-                // another terms page cannot change it, so nothing here offers one
-                if (outcome === 'unconfirmed') {
-                    markBridgeTosAccepted(user?.user?.userId, attemptActionKey)
-                    onAccepted?.()
-                    setUnconfirmed(true)
                     return
                 }
                 // only a confirmed missing signature sends the next tap to a new terms page
@@ -167,34 +159,6 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
     )
 
     if (!visible) return null
-
-    // a status, not an error: the acceptance is with Bridge, and accepting again cannot speed it up
-    if (unconfirmed)
-        return (
-            <ActionModal
-                visible
-                onClose={() => {
-                    track('tos', 'dismiss')
-                    onSkip()
-                }}
-                tone="attention"
-                icon={'clock' as IconName}
-                title={t('bridgeTos.unconfirmedTitle')}
-                description={t('bridgeTos.unconfirmedDescription')}
-                ctas={[
-                    {
-                        text: tCommon('gotIt'),
-                        onClick: () => {
-                            track('got_it', 'tap')
-                            onSkip()
-                        },
-                        variant: 'primary',
-                        className: 'w-full',
-                        shadowSize: '4',
-                    },
-                ]}
-            />
-        )
 
     const busy = isLoading || isConfirming
 

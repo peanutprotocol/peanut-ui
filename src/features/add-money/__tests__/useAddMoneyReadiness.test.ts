@@ -371,7 +371,13 @@ describe('the row states', () => {
             },
         }
         const { result, rerender } = renderHook(() => useAddMoneyReadiness(false, true, true))
-        expect(result.current.rows.bank).toEqual({ kind: 'status', word: 'action_needed' })
+        expect(result.current.rows.bank).toEqual({
+            kind: 'status',
+            word: 'action_needed',
+            actionSummary: 'acceptTerms',
+            actionCurrency: 'USD',
+            actionKey: 'accept-tos',
+        })
 
         act(() => markBridgeTosAccepted('current-owner', 'accept-tos'))
         expect(result.current.rows.bank).toEqual({ kind: 'status', word: 'getting_ready' })
@@ -389,7 +395,13 @@ describe('the row states', () => {
             },
         }
         rerender()
-        expect(result.current.rows.bank).toEqual({ kind: 'status', word: 'action_needed' })
+        expect(result.current.rows.bank).toEqual({
+            kind: 'status',
+            word: 'action_needed',
+            actionSummary: 'acceptTerms',
+            actionCurrency: 'EUR',
+            actionKey: 'accept-tos:sepa',
+        })
     })
 
     it('polls deposit-accounts only when pollWhileWaiting is opted in and an account is still setting up', () => {

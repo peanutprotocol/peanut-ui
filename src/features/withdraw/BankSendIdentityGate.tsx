@@ -98,6 +98,7 @@ function IdentityGate({ children }: { children: ReactNode }) {
                 <InitiateKycModal
                     visible
                     presentation="page"
+                    source="send"
                     navTitle={tNav('send')}
                     onBack={onBack}
                     onClose={onBack}

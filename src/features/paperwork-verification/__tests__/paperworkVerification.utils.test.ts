@@ -2,6 +2,8 @@ import type {
     PaperworkVerificationField,
     PaperworkVerificationQuestions,
 } from '@/app/actions/types/kyc-paperwork-verification.types'
+import type { SumsubKycStatus } from '@/app/actions/types/sumsub.types'
+import type { IdentityVerification } from '@/types/capabilities'
 import {
     APPROVED_STATUSES,
     composeScreens,
@@ -9,6 +11,7 @@ import {
     IN_REVIEW_STATUSES,
     RETRYABLE_STATUSES,
     entryStep,
+    reviewFailed,
     fieldErrorKey,
     formatTaxId,
     initialValues,
@@ -107,6 +110,53 @@ describe('entryStep', () => {
         expect(
             entryStep({ questions: questions(), plan: { proofOfAddress: 'suggested' } as never, status: 'APPROVED' })
         ).toBe('address-proof')
+    })
+})
+
+describe('reviewFailed', () => {
+    const identities = {
+        none: undefined,
+        // support reset the ID document step: the check waits for a new upload (TASK-25678)
+        reset: { status: 'action_required', notSubmitted: true },
+        // Sumsub asked for a resubmission: a review result
+        retry: { status: 'action_required', rejectType: 'RETRY', rejectLabels: ['BAD_PROOF_OF_IDENTITY'] },
+        // the flag on any other status says nothing about this check
+        other: { status: 'processing', notSubmitted: true },
+    } satisfies Record<string, IdentityVerification | undefined>
+    // status → failed for [none, reset, retry, other]
+    const table: Array<[SumsubKycStatus | undefined, [boolean, boolean, boolean, boolean]]> = [
+        [undefined, [false, false, false, false]],
+        ['NOT_STARTED', [false, false, false, false]],
+        ['PENDING', [false, false, false, false]],
+        ['IN_REVIEW', [false, false, false, false]],
+        ['APPROVED', [false, false, false, false]],
+        ['REVERIFYING', [false, false, false, false]],
+        ['ACTION_REQUIRED', [true, false, true, true]],
+        ['REJECTED', [true, true, true, true]],
+        ['FAILED' as SumsubKycStatus, [true, true, true, true]],
+    ]
+    it.each(table)('%s', (status, expected) => {
+        expect(Object.values(identities).map((identity) => reviewFailed(status, identity))).toEqual(expected)
+    })
+})
+
+describe('entryStep after a support reset of the ID step', () => {
+    const plan = { proofOfAddress: null } as never
+    const reset: IdentityVerification = { status: 'action_required', notSubmitted: true }
+
+    it('asks the first open question, then the ID, instead of the review', () => {
+        expect(entryStep({ questions: questions(), plan, status: 'ACTION_REQUIRED', identity: reset })).toBe('money')
+        const all = questions({ firstUnanswered: null })
+        all.steps = all.steps.map((s) => ({ ...s, answered: true }))
+        expect(entryStep({ questions: all, plan, status: 'ACTION_REQUIRED', identity: reset })).toBe('id')
+    })
+
+    it('keeps the review for a resubmission request and once the upload is in', () => {
+        const retry: IdentityVerification = { status: 'action_required', rejectType: 'RETRY' }
+        expect(entryStep({ questions: questions(), plan, status: 'ACTION_REQUIRED', identity: retry })).toBe('review')
+        expect(entryStep({ questions: questions(), plan, status: 'ACTION_REQUIRED', identity: reset }, true)).toBe(
+            'review'
+        )
     })
 })
 

@@ -9,7 +9,7 @@ import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { type HistoryEntryPerkReward } from '@/services/services.types'
 import Badge from '@/components/Global/Badges/Badge'
-import { useTranslations } from 'next-intl'
+import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useReceiptDateFormatter } from '@/components/TransactionDetails/useReceiptDateFormatter'
 import { receiptDataRowCardClassName } from '@/components/TransactionDetails/receipt-data-row-layout'
 
@@ -35,7 +35,7 @@ export function PerkRewardReceipt({
     className?: string
     actions: ReactNode
 }) {
-    const t = useTranslations('transaction')
+    const t = useAppTranslations('transaction')
     const formatDate = useReceiptDateFormatter()
 
     return (

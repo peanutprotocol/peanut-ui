@@ -77,7 +77,7 @@
         "carousel": {
             "invite": {
                 "title": "Invitá amigos. Ganá recompensas",
-                "description": "Ganá recompensas cada vez que tus amigos usan Peanut."
+                "description": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
             },
             "notifications": {
                 "title": "¡Mantenete al tanto!",
@@ -107,12 +107,10 @@
             },
             "iosCopy": {
                 "invite": {
-                    "title": "Invitá amigos. Ganá puntos",
-                    "description": "Ganá puntos cada vez que tus amigos pagan con Peanut."
+                    "title": "Invitá amigos a Peanut"
                 },
                 "latamInvite": {
-                    "title": "Ganá <b>puntos</b> en pagos QR",
-                    "description": "Invitá amigos para <b>ganar más puntos</b>. ¡Cuanto más pagan, más ganás!"
+                    "title": "Invitá amigos a Peanut"
                 },
                 "qrPay": {
                     "description": "Obtené el mejor tipo de cambio, pagá como un <b>local</b> y ganá <b>puntos</b>."
@@ -254,8 +252,8 @@
                 "unverified": "Sin confirmar",
                 "change": "Cambiar",
                 "set": "Definir",
-                "supportLine": "¿Te mudaste a otro país? Contactá a soporte para cambiarlo.",
-                "supportWhy": "Vas a tener que subir un documento oficial que muestre tu dirección en tu nuevo país. Soporte te envía un enlace seguro para hacerlo.",
+                "supportLine": "¿Te mudaste de país?",
+                "supportWhy": "Vas a necesitar un documento de identidad oficial emitido por tu nuevo país, como un permiso de residencia o un pasaporte.",
                 "supportWhyLabel": "Qué necesitás para cambiarlo",
                 "supportOnlyError": "Para cambiar tu país de residencia, contactá a soporte.",
                 "moveWaiting": "Tu cambio a {country} espera tu documento.",
@@ -706,7 +704,9 @@
         },
         "invite": {
             "title": "¿Llegaste por un amigo?",
+            "titleInvited": "Te invitó @{name}",
             "desc": "Ingresá su nombre de usuario para que los dos reciban recompensas.",
+            "offer": "Recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}.",
             "placeholder": "Nombre de usuario",
             "fieldLabel": "Nombre de usuario de quien te invitó",
             "found": "Encontramos a @{name}.",
@@ -829,6 +829,12 @@
             "subCard": "Luego solicitá una tarjeta.",
             "remindSet": "Te lo vamos a recordar mañana a las {at, time, short}.",
             "remindFailed": "No pudimos programar el recordatorio. Podés verificar cuando quieras desde Inicio."
+        },
+        "iosCopy": {
+            "invite": {
+                "offer": "Pagá con la tarjeta o con QR y ganá puntos con tus pagos.",
+                "desc": "Ingresá su nombre de usuario."
+            }
         }
     },
     "loadingStates": {
@@ -1074,7 +1080,7 @@
             "success": {
                 "earnedHoldToClaim": "¡Ganaste ${amount}! Mantené presionado para abrir.",
                 "holdToClaim": "¡Recibiste una sorpresa! Mantené presionado para abrirla.",
-                "inviteFriends": "Invitá amigos para ganar aún más."
+                "inviteFriendsCta": "Invitá amigos"
             },
             "claim": {
                 "inviteQrDescription": "Compartilo donde sea. Cualquiera que lo escanee puede unirse a Peanut con vos."
@@ -1446,8 +1452,9 @@
         "pendingLinkDeviceNote": "Usá el dispositivo donde lo creaste para cancelar o volver a compartir este enlace.",
         "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar el siguiente y escribile a soporte si te vuelve a pasar.",
         "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Enviala de nuevo con el nombre exacto de los datos bancarios.",
+        "awaitingTransferNote": "Enviá la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, tocá Más acciones y luego Cancelar depósito.",
         "perk": {
-            "subtitle": "Ganá recompensas cada vez que tus amigos usan Peanut."
+            "subtitle": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
         },
         "actions": {
             "inviteFriends": "Invitá amigos y ganá más recompensas",
@@ -1477,10 +1484,10 @@
         },
         "iosCopy": {
             "perk": {
-                "subtitle": "Ganá puntos cada vez que tus amigos pagan con Peanut."
+                "subtitle": "Sumás puntos por hacer cosas copadas en Peanut."
             },
             "actions": {
-                "inviteFriends": "Invitá amigos y ganá más puntos"
+                "inviteFriends": "Invitá amigos a Peanut"
             }
         }
     },
@@ -1509,19 +1516,12 @@
         "pendingCallout": "esperándote. Empezá a gastar para reclamarlo.",
         "noPendingRewards": "No tenés recompensas pendientes por ahora.",
         "lifetimeRewards": "Recompensas totales: {amount}. Para ganar más, invitá a tus amigos.",
-        "earnWhenFriendsUse": "¡Ganás recompensas cada vez que tus amigos usan Peanut!",
+        "earnWhenFriendsUse": "Ganás recompensas cuando tus amigos pagan con la Peanut Card o QR.",
         "shareInviteLinkPrompt": "Enviá tu enlace de invitación para empezar a ganar más recompensas",
         "contactSupport": "Por favor contactá a Soporte.",
-        "howItWorks": {
-            "step1": "Invitá a tus amigos a Peanut.",
-            "step4": "Hacé cualquier pago para reclamarlo."
-        },
         "iosCopy": {
-            "earnWhenFriendsUse": "¡Ganás puntos cada vez que tus amigos pagan con Peanut!",
-            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para empezar a ganar más puntos",
-            "howItWorks": {
-                "step4": "Hacé cualquier pago para reclamarlas."
-            }
+            "earnWhenFriendsUse": "Sumás puntos por hacer cosas copadas en Peanut.",
+            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para que tus amigos se unan."
         }
     },
     "invites": {
@@ -1532,7 +1532,8 @@
         "inviterDescription": "Creá tu billetera desde este enlace y empezá a enviar y recibir dinero en todo el mundo.",
         "inviterCta": "Creá tu billetera",
         "alreadyHaveAccount": "¿Ya tenés una cuenta? ¡Iniciá sesión!",
-        "logIn": "Iniciá sesión"
+        "logIn": "Iniciá sesión",
+        "offerLine": "Recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}."
     },
     "badges": {
         "whatYouGet": "Qué desbloquea",
@@ -1540,6 +1541,18 @@
         "loadErrorDescription": "Revisá tu conexión e intentá de nuevo.",
         "shareText": "¡Gané la insignia {badge} en Peanut!\n\nUnite a Peanut y empezá a ganar puntos, desbloquear logros y mover dinero por todo el mundo\n\n{link}",
         "shareJoin": "Unite a Peanut conmigo: {link}",
+        "points": {
+            "howItWorks": {
+                "sourceFriends": "Una parte de los puntos que ganan los amigos que invitás."
+            }
+        },
+        "iosCopy": {
+            "points": {
+                "howItWorks": {
+                    "sourceFriends": "Hacer otras cosas copadas en Peanut."
+                }
+            }
+        },
         "unlock": {
             "identityVerification": "Completá la verificación de identidad.",
             "cardPurchase": "Hacé tu primera compra con la Peanut Card.",
@@ -1964,7 +1977,7 @@
                     "local": "Configurá las transferencias locales",
                     "qr": "Configurá los pagos con QR"
                 },
-                "description": "Nuestro socio revisará tu solicitud.",
+                "description": "Nuestro proveedor revisará la solicitud.",
                 "identityRequired": "Terminá de verificar tu identidad para continuar."
             },
             "policyHold": {
@@ -1989,6 +2002,10 @@
         "setup": {
             "termsDescription": "Aceptá los términos actualizados para seguir usando las transferencias bancarias.",
             "verifyAgainNote": "Iniciá una nueva verificación de identidad."
+        },
+        "bridgeTerms": {
+            "sentence": "Al hacer clic en \"Aceptar\", aceptás los <terms>Términos de servicio</terms> y la <privacy>Política de privacidad</privacy> de Bridge.",
+            "saveFailed": "No se guardó la aceptación. Intentá de nuevo."
         }
     },
     "identity": {
@@ -2104,9 +2121,11 @@
         },
         "inviteFriendsModal": {
             "title": "¡Invitá a amigos!",
-            "description": "Compartí tu enlace. Cada vez que un amigo que trajiste haga un pago, ganás recompensas.",
+            "description": "Compartí tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
-            "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+            "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+            "descriptionOffer": "En países elegibles, tu amigo recibe USD {reward} de vuelta en sus primeros USD {spend}. Vos recibís USD {inviterReward}.",
+            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}."
         },
         "confirmInviteModal": {
             "description": "Registrate para recibir el dinero en Peanut o seguí con el método que elegiste.",
@@ -2114,7 +2133,7 @@
         },
         "earlyUserModal": {
             "title": "Ganá con tus invitaciones",
-            "description": "A partir de ahora, Peanut está abierto a cualquiera. Podés seguir invitando a tus amigos para ganar recompensas si se registran.",
+            "description": "A partir de ahora, Peanut está abierto a cualquiera. Podés seguir invitando amigos y ganar recompensas cuando paguen con la Peanut Card o QR.",
             "shareSheetTitle": "Compartir enlace de invitación"
         },
         "noMoreJailModal": {
@@ -2195,7 +2214,13 @@
         },
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Compartí tu enlace. Cada vez que un amigo que trajiste haga un pago, ganás puntos."
+                "description": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+                "shareTextOffer": "Sumate a Peanut conmigo.",
+                "descriptionOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+            },
+            "earlyUserModal": {
+                "title": "Invitá amigos a Peanut",
+                "description": "A partir de ahora, Peanut está abierto a cualquiera. Podés seguir invitando a tus amigos."
             }
         },
         "countryCombobox": {
@@ -2495,12 +2520,27 @@
             }
         }
     },
+    "referralRewards": {
+        "youHave": "Tenés",
+        "inviteFriends": "Invitá amigos",
+        "underReviewBody": "Peanut revisa cada recompensa por invitación. Esta necesita una revisión más detallada del equipo. No tenés que hacer nada por ahora.",
+        "seasonLine": "Temporada {name}. Invitá hasta el {day}.",
+        "offerHeadline": "Ganá {amount} por cada amigo",
+        "offerNone": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+        "howReviewBody": "Algunas recompensas necesitan una revisión más detallada del equipo de Peanut. No tiene un plazo fijo. No tenés que hacer nada por ahora.",
+        "iosCopy": {
+            "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora."
+        }
+    },
     "verification": {
         "drawers": {
             "arsPayNote": "Pagá un QR de Mercado Pago",
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
+        },
+        "actionSummary": {
+            "takeSelfie": "Sacar una selfie"
         }
     },
     "informationRequest": {

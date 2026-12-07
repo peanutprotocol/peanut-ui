@@ -59,7 +59,14 @@ export function useCardFlow() {
     const { user, fetchUser } = useAuth()
     const userId = user?.user?.userId
     const activation = useKycFeatureActivation('card', { automatic: false })
-    const { balance, availableSpendableBalance, hasSufficientSpendableBalance } = useWallet()
+    const {
+        balance,
+        availableSpendableBalance,
+        hasSufficientSpendableBalance,
+        spendableBalanceState,
+        isSpendableBalanceUnavailable,
+        retryBalance,
+    } = useWallet()
     const isCardFunded = hasSufficientSpendableBalance(CARD_MIN_BALANCE_USD)
     const [fundingRequired, setFundingRequired] = useState(false)
     useEffect(() => {
@@ -87,9 +94,14 @@ export function useCardFlow() {
     } = useRainCardOverview({
         pendingApplication: pendingApplication === 'pending',
     })
-    // `isCardFunded` sums the smart account and Rain collateral. Both must be read
-    // values: a failed first read or an unavailable Rain balance counts as 0 there.
-    const isBalanceKnown = balance !== undefined && isRainBalanceKnown(overview)
+    const isBalanceUnavailable =
+        Boolean(isSpendableBalanceUnavailable) ||
+        spendableBalanceState?.status === 'unavailable' ||
+        (spendableBalanceState?.status === 'stale' && spendableBalanceState.failed)
+    // `isCardFunded` sums the smart account and Rain collateral. Both must be fresh
+    // read values: a failed first read, a failed refetch over retained query data, or
+    // an unavailable Rain balance must not read as a known current funding gap.
+    const isBalanceKnown = !isBalanceUnavailable && balance !== undefined && isRainBalanceKnown(overview)
     const needsFundingBeforeApply =
         !overview?.status.hasApplication && overview?.status.railStatus !== 'ENABLED' && !isCardFunded
     // Grant-only here: the Home prompt owns the funding state read.
@@ -1182,6 +1194,8 @@ export function useCardFlow() {
         user,
         isCardFunded,
         isBalanceKnown,
+        isBalanceUnavailable,
+        retryBalance,
         /**
          * The spendable dollars the funding step names the gap from: the same live total `isCardFunded`
          * gates on, so the gap reaches 0 exactly when the step counts as funded. Undefined until known.

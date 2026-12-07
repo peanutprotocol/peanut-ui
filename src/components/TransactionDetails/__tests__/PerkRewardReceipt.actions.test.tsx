@@ -66,6 +66,16 @@ describe('PerkRewardReceipt status badge', () => {
         expect(screen.queryByText('Completed')).not.toBeInTheDocument()
     })
 
+    // every perk kind (cashback, grants, referral) shares this line, so it states the
+    // referral v3 promise as an invitation and never the v2 "every time your friends use Peanut"
+    test('the subtitle states the v3 referral promise', () => {
+        renderWithStatus('completed')
+        expect(
+            screen.getByText('Invite friends and earn rewards when they pay with the Peanut Card or QR.')
+        ).toBeInTheDocument()
+        expect(screen.queryByText(/every time your friends use Peanut/)).not.toBeInTheDocument()
+    })
+
     // QA 2026-09-25: the reward star sat on green; rewards are the star on yellow
     test('the head draws the rewards star on yellow', () => {
         const { container } = renderWithStatus('completed')

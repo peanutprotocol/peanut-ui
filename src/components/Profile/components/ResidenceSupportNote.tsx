@@ -18,17 +18,11 @@ const SUPPORT_PREFILL: Record<ResidenceMove['state'] | 'none', string> = {
 const MOVE_LINE = { waiting: 'moveWaiting', in_review: 'moveInReview', refused: 'moveRefused' } as const
 
 /**
- * The residence the verification provider approved, the move support opened (waiting, under review or refused),
- * and the one way to change it: support. The tooltip holds only the "why" detail; the line above it
- * stands alone. `country` is null when the approval is not on record (missing, ended).
+ * The move support opened (waiting, under review or refused) and the one way to change the residence:
+ * support. The tooltip holds only the "why" detail; the line above it stands alone. The approved country
+ * heads the drawer around this note.
  */
-export default function ResidenceSupportNote({
-    country,
-    move = null,
-}: {
-    country: string | null
-    move?: ResidenceMove | null
-}) {
+export default function ResidenceSupportNote({ move = null }: { move?: ResidenceMove | null }) {
     const t = useTranslations('profile.unlockPayments.residence')
     const tCommon = useTranslations('common')
     const locale = useLocale()
@@ -36,11 +30,6 @@ export default function ResidenceSupportNote({
 
     return (
         <div className="flex w-full flex-col items-center gap-3 text-center" data-testid="residence-support-note">
-            {country && (
-                <p className="text-heading-xs" data-testid="residence-approved-country">
-                    {localizedCountryName(locale, country, country)}
-                </p>
-            )}
             {move && (
                 <p className="text-body-s" data-testid="residence-move">
                     {t(MOVE_LINE[move.state], { country: localizedCountryName(locale, move.country, move.country) })}

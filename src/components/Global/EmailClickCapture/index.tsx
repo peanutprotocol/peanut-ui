@@ -14,9 +14,10 @@ import { useEffect } from 'react'
  * click twice; the UTM tags stay for the page view. Renders nothing.
  */
 const EmailClickCapture = () => {
-    const [{ msg, utm_medium }, setQuery] = useQueryStates({
+    const [{ msg, utm_medium, support }, setQuery] = useQueryStates({
         [MESSAGE_PARAM]: parseAsString,
         utm_medium: parseAsString,
+        support: parseAsString,
     })
 
     useEffect(() => {
@@ -25,8 +26,10 @@ const EmailClickCapture = () => {
         if (message && utm_medium === UTM_MEDIUMS.EMAIL) {
             posthog.capture(ANALYTICS_EVENTS.NOTIFICATION_CLICKED, { msg: message, channel: UTM_MEDIUMS.EMAIL })
         }
+        // SupportDeepLink removes msg with support=open in one router write; a write here would cancel it
+        if (support === 'open') return
         void setQuery({ [MESSAGE_PARAM]: null })
-    }, [msg, utm_medium, setQuery])
+    }, [msg, utm_medium, support, setQuery])
 
     return null
 }
