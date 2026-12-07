@@ -61,6 +61,9 @@ export const MAX_PLAY_REFERRER_LENGTH = 512
 export const CONSUMED_KEY = 'deferredLinkConsumed'
 // android only: the referrer read may stay open for later launches, the clipboard read never does
 export const CLIPBOARD_READ_KEY = 'deferredClipboardRead'
+// android only: when the clip metadata check missed after an unmarked referrer consumed the one-shot. android hides
+// the clip description until the app has input focus, so later launches retry the clipboard for the hand-off lifetime.
+export const CLIPBOARD_RETRY_SINCE_KEY = 'deferredClipboardRetrySince'
 
 // the key the in-app i18n reads (src/i18n/app/locale-store.ts — Preferences
 // on native, cookie/localStorage on web); the restored preference is persisted
@@ -666,8 +669,15 @@ export function restoreDeferredContext(): Promise<RestoredContext | null> {
 }
 
 async function doRestore(): Promise<RestoredContext | null> {
+    // the referrer outcome was reported on the launch that consumed; a retry reads only the clipboard
+    let clipboardRetry = false
     try {
-        if (localStorage.getItem(CONSUMED_KEY)) return null
+        if (localStorage.getItem(CONSUMED_KEY)) {
+            const since = Number(localStorage.getItem(CLIPBOARD_RETRY_SINCE_KEY))
+            if (!since || Date.now() - since > CLIPBOARD_HANDOFF_TTL_MS || localStorage.getItem(CLIPBOARD_READ_KEY))
+                return null
+            clipboardRetry = true
+        }
     } catch {
         return null
     }
@@ -694,7 +704,7 @@ async function doRestore(): Promise<RestoredContext | null> {
     let clipboardUnavailable = false
     let clipboardMiss: DeferredLinkOutcome | null = null
     if (isAndroidNative()) {
-        raw = await readInstallReferrer()
+        raw = clipboardRetry ? null : await readInstallReferrer()
         // the android read is prompt-free and the referrer stays readable for
         // ~90 days — a transient failure (5s timeout, service unavailable on
         // a busy first boot) resolves null and must NOT burn the one-shot;
@@ -717,6 +727,10 @@ async function doRestore(): Promise<RestoredContext | null> {
                     clipboard.stale || (clipboard.raw && parseDeferredPayload(clipboard.raw))
                         ? DEFERRED_LINK_OUTCOMES.CLIPBOARD_REJECTED
                         : DEFERRED_LINK_OUTCOMES.CLIPBOARD_NOT_OURS
+            } else if (raw !== null && !clipboard.unavailable) {
+                try {
+                    localStorage.setItem(CLIPBOARD_RETRY_SINCE_KEY, String(Date.now()))
+                } catch {}
             }
         }
     } else if (isIOSNative()) {
@@ -750,8 +764,13 @@ async function doRestore(): Promise<RestoredContext | null> {
         // per install, and a null referrer is the case the read exists for.
         // a later launch can still send a referrer outcome for the same
         // install; referrer_pending marks this miss for the dashboard to drop.
+        // a clipboard_retry miss follows the referrer outcome of an earlier launch.
         if (clipboardMiss) {
-            captureRestore('clipboard', clipboardMiss, consumed ? undefined : { referrer_pending: true })
+            captureRestore(
+                'clipboard',
+                clipboardMiss,
+                clipboardRetry ? { clipboard_retry: true } : consumed ? undefined : { referrer_pending: true }
+            )
         } else if (consumed) {
             captureRestore(
                 channel,
@@ -781,6 +800,7 @@ async function doRestore(): Promise<RestoredContext | null> {
     // Keep the legacy event shape for old payloads, while making attribution
     // presence observable for the new hand-off contract.
     if (payload.attribution) restoreFields.has_attribution = true
+    if (clipboardRetry) restoreFields.clipboard_retry = true
     // The web visitor's id rides as a property, never as an alias: the
     // referrer and the clipboard can carry an id somebody else chose, and an
     // alias would merge that person into this one. A property only lets

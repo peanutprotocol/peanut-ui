@@ -605,7 +605,10 @@ export const ANALYTICS_EVENTS = {
     // Fired once per fresh install, on the one-shot restore. An android
     // clipboard miss adds one event: before a campaign referrer's
     // `utm_referrer`, or, marked `referrer_pending`, before a later launch's
-    // referrer outcome, which then supersedes it. `outcome` is a
+    // referrer outcome, which then supersedes it. A launch within a day that
+    // retries a clipboard the first launch could not check (no input focus)
+    // adds one event marked `clipboard_retry` after that referrer outcome.
+    // `outcome` is a
     // DEFERRED_LINK_OUTCOMES value and is the whole point of the event: it's the
     // only way to tell a working store→install hand-off from one that silently
     // matches nothing, since a declined iOS paste prompt and an organic install

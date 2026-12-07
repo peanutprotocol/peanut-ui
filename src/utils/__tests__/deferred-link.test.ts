@@ -1141,6 +1141,80 @@ describe('restoreDeferredContext', () => {
         expect(clipboardRead).toHaveBeenCalledTimes(1)
     })
 
+    describe('android: an unmarked referrer with a clipboard check that missed for lack of input focus', () => {
+        const restoreEvents = () =>
+            posthogCapture.mock.calls.filter((c) => c[0] === 'deferred_link_restored').map((c) => c[1])
+        const firstLaunchWithoutFocus = async (referrer: string) => {
+            mockIsAndroidNative.mockReturnValue(true)
+            getReferrer.mockResolvedValue({ referrer })
+            mockClipboardHasStrings.mockResolvedValue(false)
+            clipboardRead.mockResolvedValue({
+                value: clipboardHandoffString(androidClipboardHandoff('pnutdl=1&invite=clara')!),
+            })
+            await expect(restoreDeferredContext()).resolves.toBeNull()
+            expect(clipboardRead).not.toHaveBeenCalled()
+            mockClipboardHasStrings.mockResolvedValue(true)
+            mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        }
+        afterEach(() => jest.useRealTimers())
+
+        it('reads the hand-off once on a focused launch within a day, and reports the referrer once', async () => {
+            await firstLaunchWithoutFocus('utm_source=google-play&utm_medium=organic')
+
+            await restoreDeferredContext()
+            expect(readInviteCode()).toBe('clara')
+            expect(readInviteSource()).toBe('clipboard')
+
+            await restoreDeferredContext()
+            expect(getReferrer).toHaveBeenCalledTimes(1)
+            expect(clipboardRead).toHaveBeenCalledTimes(1)
+            expect(restoreEvents()).toEqual([
+                { channel: 'referrer', outcome: 'marker_missing' },
+                expect.objectContaining({ channel: 'clipboard', outcome: 'restored', clipboard_retry: true }),
+            ])
+        })
+
+        it('keeps the campaign the referrer restored and adds only the inviter', async () => {
+            await firstLaunchWithoutFocus('utm_source=twitter&utm_medium=cpm&utm_campaign=launch-films-ar')
+
+            await restoreDeferredContext()
+            expect(readInviteCode()).toBe('clara')
+            expect(readSignupAttribution()?.firstTouch).toMatchObject({ utmCampaign: 'launch-films-ar' })
+            expect(restoreEvents().map((e) => e.outcome)).toEqual(['utm_referrer', 'restored'])
+        })
+
+        it('reports a retry that reads text not ours once, and never reads the clipboard again', async () => {
+            await firstLaunchWithoutFocus('utm_source=google-play&utm_medium=organic')
+            clipboardRead.mockResolvedValue({ value: 'https://example.com/unrelated' })
+
+            await restoreDeferredContext()
+            clipboardRead.mockResolvedValue({
+                value: clipboardHandoffString(androidClipboardHandoff('pnutdl=1&invite=clara')!),
+            })
+            await restoreDeferredContext()
+
+            expect(clipboardRead).toHaveBeenCalledTimes(1)
+            expect(readInviteCode()).toBe('')
+            expect(restoreEvents()).toEqual([
+                { channel: 'referrer', outcome: 'marker_missing' },
+                { channel: 'clipboard', outcome: 'clipboard_not_ours', clipboard_retry: true },
+            ])
+        })
+
+        it('stops checking the clipboard a day after the first launch', async () => {
+            jest.useFakeTimers({ now: Date.now(), doNotFake: ['nextTick', 'setImmediate'] })
+            await firstLaunchWithoutFocus('utm_source=google-play&utm_medium=organic')
+            mockClipboardHasStrings.mockClear()
+
+            jest.setSystemTime(Date.now() + CLIPBOARD_HANDOFF_TTL_MS + 1000)
+            await expect(restoreDeferredContext()).resolves.toBeNull()
+
+            expect(mockClipboardHasStrings).not.toHaveBeenCalled()
+            expect(clipboardRead).not.toHaveBeenCalled()
+            expect(restoreEvents()).toHaveLength(1)
+        })
+    })
+
     it('android: rejects a clipboard hand-off without an issue time, since every android hand-off carries one', async () => {
         mockIsAndroidNative.mockReturnValue(true)
         getReferrer.mockResolvedValue({ referrer: 'utm_source=google-play&utm_medium=organic' })
