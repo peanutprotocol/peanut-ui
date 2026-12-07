@@ -5692,7 +5692,11 @@
             "title": "Rede",
             "underReviewBody": "O Peanut está verificando isso. Nada a fazer por enquanto.",
             "loadFailed": "Não foi possível carregar esta página."
-        }
+        },
+        "circleTitle": "Círculo de amigos",
+        "invitedLabel": "Convidou",
+        "invitedPeople": "{count, plural, one {# pessoa} other {# pessoas}}",
+        "circleNewest": "Mostrando seus {count} mais recentes"
     },
     "verification": {
         "screen": {

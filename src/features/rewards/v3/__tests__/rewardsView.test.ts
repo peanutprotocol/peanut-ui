@@ -8,6 +8,12 @@ import ptBR from '@/i18n/app/messages/pt-BR.json'
 import { REWARDS_ALL_STATES, REWARDS_EXAMPLE, REWARDS_LEGACY, REWARDS_NEW_INVITER } from '../__fixtures__/rewards'
 import {
     balanceExpiry,
+    CIRCLE_CENTRE_ID,
+    CIRCLE_DOTS_PER_FRIEND,
+    CIRCLE_MAX_FRIENDS,
+    CIRCLE_MAX_NODES,
+    circleGraph,
+    circleHiddenFriends,
     friendFacts,
     friendRewardTotals,
     friendStatusKey,
@@ -296,5 +302,70 @@ describe('REWARDS_EXAMPLE', () => {
     it('is the example the api contract publishes', () => {
         const spec = JSON.parse(readFileSync(join(process.cwd(), 'src/types/api.openapi.json'), 'utf8'))
         expect(REWARDS_EXAMPLE).toEqual(spec.paths['/rewards'].get.responses['200'].content['application/json'].example)
+    })
+})
+
+describe('circleGraph', () => {
+    const friend = (id: string, handle: string, invitedCount: number) => ({
+        ...REWARDS_EXAMPLE.friends[0],
+        id,
+        handle,
+        invitedCount,
+    })
+
+    it('is null with no friends, so no lone centre is drawn', () => {
+        expect(circleGraph([])).toBeNull()
+    })
+
+    it('draws the centre, each friend, and one dot per person the friend invited', () => {
+        const graph = circleGraph([friend('inv-a', 'sam', 2), friend('inv-b', 'tom', 0)])!
+        expect(graph.nodes.map((n) => n.id)).toEqual([CIRCLE_CENTRE_ID, 'inv-a', 'inv-b', 'inv-a:0', 'inv-a:1'])
+        expect(graph.edges.map((e) => [e.source, e.target])).toEqual([
+            [CIRCLE_CENTRE_ID, 'inv-a'],
+            [CIRCLE_CENTRE_ID, 'inv-b'],
+            ['inv-a', 'inv-a:0'],
+            ['inv-a', 'inv-a:1'],
+        ])
+        expect(graph.stats).toMatchObject({ totalNodes: 5, totalEdges: 4 })
+    })
+
+    it("a friend with hundreds of invites draws at most 10 dots and never pushes a later friend out of the graph's 200", () => {
+        const friends = [
+            friend('inv-big', 'sam', 250),
+            ...Array.from({ length: 30 }, (_, i) => friend(`inv-${i}`, `f${i}`, 6)),
+        ]
+        const graph = circleGraph(friends)!
+        // InvitesGraph keeps the first 200 nodes when none has points (a stable sort by 0)
+        const kept = new Set(graph.nodes.slice(0, 200).map((n) => n.id))
+        for (const f of friends) expect(kept.has(f.id)).toBe(true)
+        expect(graph.nodes.filter((n) => n.id.startsWith('inv-big:'))).toHaveLength(CIRCLE_DOTS_PER_FRIEND)
+        // 1 + 31 + 10 + 30 * 6 = 222 would pass the cut: the dot budget stops at 200
+        expect(graph.nodes).toHaveLength(CIRCLE_MAX_NODES)
+    })
+
+    it('with 200 or more friends draws the first 150 and stays inside the 200 nodes InvitesGraph keeps', () => {
+        const friends = Array.from({ length: 1_000 }, (_, i) => friend(`inv-${i}`, `f${i}`, 3))
+        const graph = circleGraph(friends)!
+        expect(graph.nodes.length).toBe(CIRCLE_MAX_NODES)
+        const ids = new Set(graph.nodes.map((n) => n.id))
+        expect(friends.filter((f) => ids.has(f.id))).toEqual(friends.slice(0, CIRCLE_MAX_FRIENDS))
+        // every edge joins two drawn nodes, so InvitesGraph's own cut drops nothing
+        expect(graph.edges.every((e) => ids.has(e.source) && ids.has(e.target))).toBe(true)
+        // one edge from the centre to every drawn friend
+        expect(graph.edges.filter((e) => e.source === CIRCLE_CENTRE_ID).map((e) => e.target)).toEqual(
+            friends.slice(0, CIRCLE_MAX_FRIENDS).map((f) => f.id)
+        )
+        expect(circleHiddenFriends(friends)).toBe(850)
+        expect(circleHiddenFriends(friends.slice(0, 150))).toBe(0)
+    })
+
+    it('names no node, and marks the centre, friends and dots apart', () => {
+        const graph = circleGraph([friend('inv-a', 'sam', 1)])!
+        const [centre, sam, dot] = graph.nodes
+        expect(centre).toMatchObject({ username: '', radius: 16, outlined: true, fx: 0, fy: 0 })
+        expect(sam.radius).toBeUndefined()
+        expect(dot).toMatchObject({ username: '', radius: 5 })
+        expect(graph.nodes.filter((n) => n.username !== '')).toEqual([])
+        expect(JSON.stringify(graph)).not.toMatch(/sam|lastActiveAt|createdAt":"2/)
     })
 })

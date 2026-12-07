@@ -194,7 +194,7 @@ export function useInvitesGraphRendering({
             // In other modes: size based on points
             let size: number
             if (currentMode === 'user') {
-                size = 12 // Fixed size for user graph - all nodes equal
+                size = node.radius ?? 12 // Fixed size for user graph unless the node sets its own
             } else {
                 const baseSize = hasAccess ? 6 : 3
                 const pointsMultiplier = Math.sqrt(getNodePoints(node)) / 10
@@ -286,8 +286,8 @@ export function useInvitesGraphRendering({
                     ctx.strokeStyle = '#FFC900'
                     ctx.lineWidth = 3
                     ctx.stroke()
-                } else if (!hasAccess) {
-                    // Jailed (no app access): black outline
+                } else if (!hasAccess || node.outlined) {
+                    // Jailed (no app access), or a node that asks for it: black outline
                     ctx.strokeStyle = '#000000'
                     ctx.lineWidth = 2
                     ctx.stroke()
@@ -382,7 +382,8 @@ export function useInvitesGraphRendering({
             const source = link.source
             const target = link.target
 
-            if (!source.x || !target.x) return
+            // a node at x = 0 (the circle's pinned centre) is placed, so only a missing position skips the edge
+            if (source.x == null || target.x == null) return
 
             // Check visibility for external nodes only (filtered at data level for edges)
             if (link.isExternal && !extConfig.enabled) return

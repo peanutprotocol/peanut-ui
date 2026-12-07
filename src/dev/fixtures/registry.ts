@@ -44,6 +44,9 @@ import {
     REWARDS_FIRST_FRIEND_REWARD,
     REWARDS_FRIEND_STEP,
     REWARDS_ALL_STATES,
+    REWARDS_CIRCLE_BUSY,
+    REWARDS_CIRCLE_CROWDED,
+    REWARDS_CIRCLE_NO_INVITES,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
     REWARDS_ONE_IN_REVIEW,
@@ -4260,6 +4263,49 @@ export const FIXTURES: Record<string, Fixture> = {
                 expectSelector: '[data-testid="rewards-friend-sheet"]',
             },
         ],
+    },
+    // "Circle of friends" (TASK-25297): rewards-v3-example is the circle with invite counts, rewards-v3-new-inviter the empty one
+    'rewards-v3-circle-no-invites': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards, Circle of friends: four friends around the centre, none of them invited anyone yet.',
+        responses: { 'GET /rewards': REWARDS_CIRCLE_NO_INVITES },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-circle-busy': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards, Circle of friends: six friends, four with people they invited; ben invited 250, drawn as 10 dots, and his sheet says 250 people.',
+        responses: { 'GET /rewards': REWARDS_CIRCLE_BUSY },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-circle-friend-invited',
+                name: 'Rewards: the sheet of a friend who invited 250 people, with the exact count',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-ben'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+        ],
+    },
+    'rewards-v3-circle-crowded': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards, Circle of friends past its bound: 220 friends, the circle draws the newest 150, the list the newest 10 and See all.',
+        responses: { 'GET /rewards': REWARDS_CIRCLE_CROWDED },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-friends-page',
+                name: 'Rewards: People invited, every friend, from See all',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                expectSelector: '[data-testid="rewards-friend-friend220"]',
+            },
+        ],
+    },
+    'rewards-v3-load-failed': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards when GET /rewards fails: the error state with Try again, and no circle.',
+        fails: ['GET /rewards'],
     },
     'rewards-v3-offer-stopped': {
         route: '/rewards',
