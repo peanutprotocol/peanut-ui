@@ -45,19 +45,18 @@ jest.mock('@/utils/api-fetch', () => ({
     apiFetch: (...args: unknown[]) => mockApiFetch(...args),
     serverFetch: jest.fn(),
 }))
-const mockSocketHandlers: Record<string, Array<(data: unknown) => void>> = {}
-jest.mock('@/services/websocket', () => ({
-    getWebSocketInstance: () => ({
-        on: (event: string, cb: (data: unknown) => void) => {
-            ;(mockSocketHandlers[event] ??= []).push(cb)
-        },
-        off: (event: string, cb: (data: unknown) => void) => {
-            mockSocketHandlers[event] = (mockSocketHandlers[event] ?? []).filter((h) => h !== cb)
-        },
-        connect: () => undefined,
-        disconnect: () => undefined,
-    }),
-}))
+// the app's real socket client, on a fake transport: a test delivers the frames the API sends
+jest.mock('@/services/websocket', () => {
+    const actual = jest.requireActual<typeof import('@/services/websocket')>('@/services/websocket')
+    const socket = new actual.PeanutWebSocket('https://api.peanut.test', '/ws/charges/demo')
+    return { ...actual, getWebSocketInstance: () => socket }
+})
+const mockTransport = {
+    readyState: 1,
+    send: jest.fn(),
+    close: jest.fn(),
+    onmessage: null as null | ((event: { data: string }) => void),
+}
 jest.mock('@/hooks/useRainCardOverview', () => ({ RAIN_CARD_OVERVIEW_QUERY_KEY: 'rain-card-overview' }))
 // the shared success view's media and side effects, which jsdom cannot render
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
@@ -240,10 +239,20 @@ describe('PixWithdrawOutcome reads the payout until it ends', () => {
             </QueryClientProvider>
         )
 
+    // the socket client opens its transport once and keeps it across these tests
+    const realWebSocket = global.WebSocket
+    beforeAll(() => {
+        global.WebSocket = Object.assign(
+            jest.fn(() => mockTransport),
+            { OPEN: 1, CONNECTING: 0 }
+        ) as unknown as typeof WebSocket
+    })
+    afterAll(() => {
+        global.WebSocket = realWebSocket
+    })
     beforeEach(() => {
         jest.clearAllMocks()
         jest.useFakeTimers()
-        for (const event of Object.keys(mockSocketHandlers)) delete mockSocketHandlers[event]
         mockEntry.mockImplementation(useHistoryEntry)
     })
     afterEach(() => jest.useRealTimers())
@@ -273,12 +282,10 @@ describe('PixWithdrawOutcome reads the payout until it ends', () => {
         await advance(0)
         expect(historyReads()).toBe(1)
 
-        // the API's push when the intent's status moves: no kind, so the app reads again
+        // the frame the API sends when the intent's status moves: no kind, so the app reads again
         const pushedAt = Date.now()
         act(() => {
-            mockSocketHandlers.history_entry?.forEach((cb) =>
-                cb({ uuid: 'w1', type: 'TRANSACTION_INTENT', status: 'COMPLETED' })
-            )
+            mockTransport.onmessage?.({ data: JSON.stringify({ type: 'history_entry', data: { uuid: 'w1' } }) })
         })
         expect(await screen.findByText(en.payment.success.withdrew)).toBeInTheDocument()
         // well before the next 3 s read
