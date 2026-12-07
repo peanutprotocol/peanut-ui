@@ -51,6 +51,7 @@ export const rainCollateralErrorMessage = (error: unknown): string | null => {
  *  copy-free — it only classifies. */
 export type FriendlyErrorCode =
     | 'mantecaAccountRejected'
+    | 'mantecaFundOriginRequired'
     | 'bankAccountNotUsable'
     | 'belowMinBridgeAmount'
     | 'transferTemporarilyUnavailable'
@@ -133,6 +134,7 @@ const passthrough = (text: string): FriendlyError => ({ kind: 'text', text })
  */
 const WIRE_CODE_MAP: Partial<Record<ApiErrorCode, FriendlyErrorCode>> = {
     [API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED]: 'mantecaAccountRejected',
+    [API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED]: 'mantecaFundOriginRequired',
     [API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE]: 'transferTemporarilyUnavailable',
     [API_ERROR_CODES.USER_OP_REVERTED]: 'userOpReverted',
     [API_ERROR_CODES.STALE_CARD_APPROVAL]: 'staleCardApproval',

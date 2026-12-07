@@ -50,6 +50,7 @@
         "rainCooldownRetryNow": "El enfriamiento de la tarjeta terminó. Ya podés volver a intentarlo.",
         "staleCardApproval": "Necesitás volver a habilitar tu tarjeta antes de retirar. Solo toma un toque con tu passkey.",
         "providerRejected": "Nuestro socio de pagos no pudo aceptar esta operación para tu cuenta. No se movió plata. Contactá a soporte.",
+        "mantecaFundOriginRequired": "Este monto requiere comprobante de origen de fondos. Probá con un monto menor o contactá a soporte para aumentar tu límite.",
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agregala de nuevo.",
         "belowMinBridgeAmount": "Este monto está por debajo del mínimo para esta red. Probá con un monto mayor o con otra red.",
         "cardRateLimited": "Demasiadas solicitudes con la tarjeta. Esperá un momento e intentalo de nuevo.",

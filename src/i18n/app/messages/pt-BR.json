@@ -2359,7 +2359,9 @@
             "shareOwnAccountOnly": "Envie somente de uma conta bancária no meu nome. Transferências de contas de terceiros não podem ser creditadas.",
             "minDepositAmount": "O valor do depósito precisa ser de pelo menos USD {amount}",
             "etaInstant": "Normalmente em minutos",
-            "seeTransferDetails": "Ver detalhes"
+            "seeTransferDetails": "Ver detalhes",
+            "fundOriginLimit": "Este valor exige comprovante de origem dos fundos. Tente até {currency} {amount} ou fale com o suporte para aumentar seu limite.",
+            "fundOriginLimitReached": "Você atingiu seu limite de {currency} e precisa de comprovante de origem dos fundos para adicionar mais. Fale com o suporte para aumentar seu limite."
         },
         "processingDepositTitle": "Processando o depósito",
         "processingDepositBody": "Estamos confirmando seu depósito.",
@@ -4974,6 +4976,7 @@
         "providerRejected": "Nosso parceiro de pagamentos não pôde aceitar esta operação na sua conta. Nenhum dinheiro foi movimentado. Fale com o suporte.",
         "mantecaAccountRejected": "Depósitos e saques neste país não estão disponíveis para sua conta. Você pode continuar pagando com QR. O suporte pode ajudar.",
         "mantecaAccountRejectedForCountry": "Você não pode adicionar ou sacar dinheiro em {country}. Você ainda pode pagar com QR.",
+        "mantecaFundOriginRequired": "Este valor exige comprovante de origem dos fundos. Tente um valor menor ou fale com o suporte para aumentar seu limite.",
         "bankAccountNotUsable": "Esta conta bancária não pode mais ser usada. Adicione-a novamente.",
         "belowMinBridgeAmount": "Este valor está abaixo do mínimo para esta rede. Tente um valor maior ou outra rede.",
         "cardRateLimited": "Muitas solicitações com o cartão. Aguarde um momento e tente novamente.",

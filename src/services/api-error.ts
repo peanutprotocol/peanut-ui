@@ -66,6 +66,11 @@ export const API_ERROR_CODES = {
     MERCHANT_BLOCKED: WireCode.MERCHANT_BLOCKED,
     PIX_RESIDENCE_NOT_SUPPORTED: WireCode.PIX_RESIDENCE_NOT_SUPPORTED,
     MANTECA_TEMPORARILY_UNAVAILABLE: WireCode.MANTECA_TEMPORARILY_UNAVAILABLE,
+    /** Manteca refused the deposit because the amount requires proof of fund
+     *  origin (`BLOCKED_UIF`). Sent with 422 before any money moved; optional
+     *  `availableLimit` and `limitCurrency` carry the remaining cap when it
+     *  explains the refusal. */
+    MANTECA_FUND_ORIGIN_REQUIRED: WireCode.MANTECA_FUND_ORIGIN_REQUIRED,
     /** The provider refused a Manteca deposit or withdrawal for a reason of the
      *  user's account (a document it still needs, a bank account it does not
      *  accept). Sent with 422 before any money moved. Deterministic: a retry
@@ -142,6 +147,8 @@ export class ApiError extends Error {
     readonly reason: string | undefined
     /** The least amount a refusal names (`minAmount` and `currency` beside `code`), when it names one. */
     readonly minimum: { amount: string; currency: string } | undefined
+    /** The remaining limit a refusal names (`availableLimit` and `limitCurrency` beside `code`), when it explains the refusal. */
+    readonly limit: { amount: string; currency: string } | undefined
     /** The payment a refusal names (`PIX_PAYMENT_EXISTS`), to read instead of opening another. */
     readonly intentId: string | undefined
 
@@ -153,6 +160,7 @@ export class ApiError extends Error {
             retryAfterSec?: number
             reason?: string
             minimum?: { amount: string; currency: string }
+            limit?: { amount: string; currency: string }
             intentId?: string
             cause?: unknown
         }
@@ -164,6 +172,7 @@ export class ApiError extends Error {
         this.retryAfterSec = opts.retryAfterSec
         this.reason = opts.reason
         this.minimum = opts.minimum
+        this.limit = opts.limit
         this.intentId = opts.intentId
     }
 }
@@ -202,6 +211,22 @@ export function apiErrorStatus(error: unknown): number | undefined {
     return typeof status === 'number' && Number.isFinite(status) ? status : undefined
 }
 
+/**
+ * Reads the remaining limit (`{ amount, currency }`) off our own ApiError
+ * (name-guarded like `apiErrorStatus`, to survive serialization boundaries).
+ */
+export function apiErrorLimit(error: unknown): { amount: string; currency: string } | undefined {
+    if (!error || typeof error !== 'object') return undefined
+    if ((error as { name?: unknown }).name !== 'ApiError') return undefined
+    const limit = (error as { limit?: unknown }).limit
+    if (!limit || typeof limit !== 'object') return undefined
+    const { amount, currency } = limit as { amount?: unknown; currency?: unknown }
+    if (typeof amount !== 'string' || !amount.trim() || typeof currency !== 'string' || !currency.trim()) {
+        return undefined
+    }
+    return { amount: amount.trim(), currency: currency.trim() }
+}
+
 /** Builds an ApiError from a failed Response, best-effort parsing the body for
  *  the backend's `userMessage`/`message`/`code`. Never throws. */
 export async function apiErrorFromResponse(response: Response, fallbackMessage: string): Promise<ApiError> {
@@ -209,6 +234,7 @@ export async function apiErrorFromResponse(response: Response, fallbackMessage: 
     let code: string | undefined
     let retryAfterSec: number | undefined
     let minimum: { amount: string; currency: string } | undefined
+    let limit: { amount: string; currency: string } | undefined
     let intentId: string | undefined
     try {
         const body = await response.text()
@@ -220,6 +246,8 @@ export async function apiErrorFromResponse(response: Response, fallbackMessage: 
             retryAfterSec?: unknown
             minAmount?: unknown
             currency?: unknown
+            availableLimit?: unknown
+            limitCurrency?: unknown
             intentId?: unknown
         }
         // `userMessage` is the copy written for users (the residence refusals,
@@ -241,9 +269,18 @@ export async function apiErrorFromResponse(response: Response, fallbackMessage: 
         if (typeof parsed.minAmount === 'string' && parsed.minAmount && typeof parsed.currency === 'string') {
             minimum = { amount: parsed.minAmount, currency: parsed.currency }
         }
+        // a fund-origin refusal names the binding remaining limit when it explains the refusal
+        if (
+            typeof parsed.availableLimit === 'string' &&
+            parsed.availableLimit.trim().length > 0 &&
+            typeof parsed.limitCurrency === 'string' &&
+            parsed.limitCurrency.trim().length > 0
+        ) {
+            limit = { amount: parsed.availableLimit.trim(), currency: parsed.limitCurrency.trim() }
+        }
         if (typeof parsed.intentId === 'string' && parsed.intentId) intentId = parsed.intentId
     } catch {
         // unreadable or non-JSON body — keep the fallback message
     }
-    return new ApiError(message, { status: response.status, code, retryAfterSec, minimum, intentId })
+    return new ApiError(message, { status: response.status, code, retryAfterSec, minimum, limit, intentId })
 }

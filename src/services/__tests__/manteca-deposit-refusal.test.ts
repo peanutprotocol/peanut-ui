@@ -31,6 +31,41 @@ describe('mantecaApi.deposit refusals', () => {
         await expect(mantecaApi.deposit(params)).rejects.toMatchObject({ status: 422, code: 'PROVIDER_REJECTED' })
     })
 
+    it('passes MANTECA_FUND_ORIGIN_REQUIRED with remaining limit fields', async () => {
+        respond(422, {
+            error: 'This amount requires proof of fund origin.',
+            message: 'Failed to create manteca on ramp: Needs fund origin.',
+            userMessage:
+                'This amount requires proof of fund origin. Try up to ARS 1,500,000, or contact support to raise your limit.',
+            code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+            availableLimit: '1500000',
+            limitCurrency: 'ARS',
+        })
+
+        await expect(mantecaApi.deposit(params)).rejects.toMatchObject({
+            name: 'ApiError',
+            status: 422,
+            code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+            limit: { amount: '1500000', currency: 'ARS' },
+        })
+    })
+
+    it('omits limit when availableLimit or limitCurrency is missing or blank', async () => {
+        respond(422, {
+            error: 'This amount requires proof of fund origin.',
+            code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+            availableLimit: '   ',
+            limitCurrency: 'ARS',
+        })
+
+        await expect(mantecaApi.deposit(params)).rejects.toMatchObject({
+            name: 'ApiError',
+            status: 422,
+            code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+            limit: undefined,
+        })
+    })
+
     it('an untyped failure carries no code', async () => {
         respond(500, { error: 'Unexpected error', message: 'boom' })
 

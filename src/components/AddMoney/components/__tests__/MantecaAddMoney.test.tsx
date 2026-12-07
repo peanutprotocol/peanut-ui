@@ -1406,3 +1406,99 @@ describe('no-token verification status handoff', () => {
         }
     )
 })
+
+describe('fund-origin refusal during deposit', () => {
+    test('shows the remaining ARS limit and support prompt, without retrying open-order lookup or leaking limit to analytics', async () => {
+        setCountry('argentina')
+        mockQueryState.amount = '2500000'
+        mockDeposit.mockRejectedValueOnce(
+            new ApiError('This amount requires proof of fund origin.', {
+                status: 422,
+                code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+                limit: { amount: '1500000', currency: 'ARS' },
+            })
+        )
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe(
+            'This amount requires proof of fund origin. Try up to ARS 1,500,000, or contact support to raise your limit.'
+        )
+        expect(mockGetOpenDeposit).not.toHaveBeenCalled()
+        expect(lastKycModalProps!.visible).toBe(false)
+        expect(posthog.capture).toHaveBeenCalledWith(
+            'deposit_failed',
+            expect.objectContaining({
+                method_type: 'manteca',
+                country: 'argentina',
+                error_message: 'MANTECA_FUND_ORIGIN_REQUIRED',
+            })
+        )
+    })
+
+    test('shows limit-reached copy when remaining limit is 0 instead of suggesting up to 0', async () => {
+        setCountry('argentina')
+        mockQueryState.amount = '50000'
+        mockDeposit.mockRejectedValueOnce(
+            new ApiError('Limit reached', {
+                status: 422,
+                code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+                limit: { amount: '0', currency: 'ARS' },
+            })
+        )
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe(
+            'You reached your ARS limit and need proof of fund origin to add more. Contact support to raise your limit.'
+        )
+        expect(lastInputStepProps!.error).not.toContain('up to')
+    })
+
+    test('falls back to generic fund-origin copy when the API omits a limit', async () => {
+        setCountry('argentina')
+        mockQueryState.amount = '2500000'
+        mockDeposit.mockRejectedValueOnce(
+            new ApiError('Failed to create manteca on ramp: Needs fund origin.', {
+                status: 422,
+                code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+            })
+        )
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe(en.errors.mantecaFundOriginRequired)
+    })
+
+    test('lowering the amount after a fund-origin refusal clears the error and opens deposit details', async () => {
+        setCountry('argentina')
+        mockQueryState.amount = '2500000'
+        mockDeposit
+            .mockRejectedValueOnce(
+                new ApiError('Fund origin required', {
+                    status: 422,
+                    code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+                    limit: { amount: '1500000', currency: 'ARS' },
+                })
+            )
+            .mockResolvedValueOnce({ id: 'ars-order-smaller' })
+        const view = render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+        expect(lastInputStepProps!.error).toContain('ARS 1,500,000')
+
+        mockQueryState.amount = '1000000'
+        view.rerender(<MantecaAddMoney />)
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(mockDeposit).toHaveBeenLastCalledWith({
+            amount: '1000000',
+            isUsdDenominated: false,
+            currency: 'ARS',
+        })
+        expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
+    })
+})
