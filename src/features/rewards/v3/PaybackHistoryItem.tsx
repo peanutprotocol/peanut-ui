@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
+import { type CardPosition } from '@/components/Global/Card/card.utils'
 import Badge from '@/components/Global/Badges/Badge'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { resolveInAppNavigation } from '@/utils/native-routes'
@@ -10,11 +11,13 @@ import { useRewardsFormat } from './useRewardsFormat'
 
 interface PaybackHistoryItemProps {
     row: PaybackHistoryRow
+    /** ListGroup sets it, so the rows share borders instead of doubling them */
+    position?: CardPosition
     'data-testid'?: string
 }
 
 /** a payment Rewards paid back: what Rewards did to which payment on the first line, its money-movement badge below, a tap opens its receipt */
-export function PaybackHistoryItem({ row, 'data-testid': testId }: PaybackHistoryItemProps) {
+export function PaybackHistoryItem({ row, position, 'data-testid': testId }: PaybackHistoryItemProps) {
     const t = useAppTranslations('referralRewards')
     const router = useRouter()
     const { money } = useRewardsFormat()
@@ -28,6 +31,7 @@ export function PaybackHistoryItem({ row, 'data-testid': testId }: PaybackHistor
     return (
         <ListItem
             data-testid={testId}
+            position={position}
             // the title says what the amount is: Rewards paying back a payment, not the payment and not a reward earned
             title={t(row.state === 'PAID' ? 'paybackPaid' : 'paybackPending', { kind: row.paymentKind })}
             // a payback is a money movement: the Badge default words (design.md status words), not the reward words

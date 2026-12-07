@@ -132,6 +132,22 @@ describe('the history', () => {
         expect(within(sheet).queryByText('Spent')).not.toBeInTheDocument()
     })
 
+    it('joins the rows into one bordered list in the preview and the sheet: no double border between two rows', async () => {
+        await renderScreen(REWARDS_EXAMPLE)
+        fireEvent.click(screen.getByRole('button', { name: 'See all' }))
+        for (const list of [
+            screen.getAllByTestId(/^rewards-history-row-/),
+            screen.getAllByTestId(/^rewards-history-sheet-row-/),
+        ]) {
+            // a payback row and a reward row each take the position ListGroup gives them
+            expect(list.length).toBeGreaterThan(2)
+            expect(list[0]).toHaveClass('rounded-t-sm')
+            expect(list[0]).not.toHaveClass('border-t-0')
+            for (const row of list.slice(1)) expect(row).toHaveClass('border-t-0')
+            expect(list[list.length - 1]).toHaveClass('rounded-b-sm')
+        }
+    })
+
     it('reads the old v2 lots as one "Old balance" row, Available, $12.40', async () => {
         await renderScreen(REWARDS_LEGACY)
         const row = screen.getByTestId('rewards-history-row-legacy-stateAvailable')
