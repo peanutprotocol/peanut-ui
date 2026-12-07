@@ -1183,7 +1183,10 @@
             "clearAria": "Limpar",
             "suggestOne": "Você quis dizer {a}?",
             "suggestTwo": "Você quis dizer {a} ou {b}?",
-            "checkFailed": "Não conseguimos verificar esse nome de usuário. Tente de novo."
+            "checkFailed": "Não conseguimos verificar esse nome de usuário. Tente de novo.",
+            "pasteAria": "Colar link de convite",
+            "pasteHelper": "Tem um link de convite? Toque em colar.",
+            "pasteMiss": "Esse link não tem convite. Digite o nome de usuário."
         },
         "accounts": {
             "title": "Dados bancários em USD e EUR.",
@@ -3077,6 +3080,7 @@
         "vanityCta": "Criar conta",
         "inviterTitle": "{username} convidou você para o Peanut",
         "inviterDescription": "Crie sua carteira por este link e comece a enviar e receber dinheiro no mundo todo.",
+        "iosTypeInviter": "Quando o app perguntar quem convidou você, digite @{username}.",
         "inviterCta": "Crie sua carteira",
         "alreadyHaveAccount": "Já tem uma conta? Faça login!",
         "logIn": "Faça login",
