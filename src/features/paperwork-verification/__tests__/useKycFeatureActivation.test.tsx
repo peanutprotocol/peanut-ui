@@ -1,12 +1,14 @@
 /** Spec-only acceptance: provider activation must precede feature access. */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { activateKycFeature } from '@/app/actions/kyc-feature-activation'
+import { findKycDocumentPlan } from '@/app/actions/kyc-workflow'
 import { useAuth } from '@/context/authContext'
 import { useKycFeatureActivation } from '../useKycFeatureActivation'
 
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('@/app/actions/kyc-feature-activation', () => ({ activateKycFeature: jest.fn() }))
+jest.mock('@/app/actions/kyc-workflow', () => ({ findKycDocumentPlan: jest.fn(() => Promise.resolve(null)) }))
 jest.mock('@/context/authContext', () => ({ useAuth: jest.fn() }))
 jest.mock('../paperworkVerificationEntry', () => ({
     paperworkVerificationFeaturePath: (feature: string) => '/verify?feature=' + feature,
@@ -403,4 +405,26 @@ it("pix activates on mount even where the report's BRL account reads on, and ask
     expect(result.current.allowed).toBe(false)
     expect(result.current.result).toMatchObject({ kind: 'conflict', code: 'questions_missing', step: 'address' })
     expect(mockPush).not.toHaveBeenCalled()
+})
+
+// TASK-25749: legacy verified users on the residence address step must not probe /users/kyc/plan?feature=...
+it.each([
+    { state: 'action_required', action: 'sumsub:address_of_residence', reason: 'residence_unresolved' },
+    { state: 'setting_up', reason: 'residence_address_in_review' },
+    { state: 'setting_up', reason: 'residence_unresolved' },
+])('skips the mount plan read when the feature is waiting on residence address (%o)', async (cardEntry) => {
+    jest.mocked(findKycDocumentPlan).mockClear()
+    jest.mocked(useAuth).mockReturnValue({
+        user: {
+            user: { userId: 'legacy-addr-user' },
+            identityVerification: { oneShot: false, status: 'verified' },
+            capabilities: { features: { card: cardEntry } },
+        },
+        isFetchingUser: false,
+    } as unknown as ReturnType<typeof useAuth>)
+
+    renderHook(() => useKycFeatureActivation('card', { automatic: false }))
+    await flush()
+
+    expect(findKycDocumentPlan).not.toHaveBeenCalled()
 })

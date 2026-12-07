@@ -162,7 +162,8 @@ export type KycPlanReadSource = 'home' | 'verify' | 'initiate' | 'status-sync' |
 export class KycPlanUnavailableError extends Error {
     constructor(
         readonly attempts: number,
-        readonly status: number | undefined
+        readonly status: number | undefined,
+        readonly code?: string
     ) {
         super('KYC plan unavailable')
     }
@@ -190,7 +191,7 @@ export async function findKycDocumentPlan(
             const { status, code } = error as { status?: number; code?: string }
             if (code === API_CONTRACT_ERROR) {
                 if (!isTestApiBuild()) return null
-                throw new KycPlanUnavailableError(attempt, status)
+                throw new KycPlanUnavailableError(attempt, status, code)
             }
             if (status === 404) return null
             if (status === 403 && code === 'residence_not_supported') throw error
@@ -200,7 +201,7 @@ export async function findKycDocumentPlan(
                     http_status: status ?? null,
                     source: source ?? null,
                 })
-                throw new KycPlanUnavailableError(attempt, status)
+                throw new KycPlanUnavailableError(attempt, status, code)
             }
             await new Promise((resolve) => setTimeout(resolve, KYC_PLAN_RETRY_DELAYS_MS[attempt - 1]))
         }
