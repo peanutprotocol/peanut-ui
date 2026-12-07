@@ -1961,7 +1961,9 @@
             "geoBlockedPolicyLink": "See which regions are restricted",
             "pendingIdentityBody": "We’ll set up your card once your ID check is done.",
             "setupHoldTitle": "Card on hold",
-            "setupHoldBody": "A check on your account is still open. Come back once it is done to get the card."
+            "setupHoldIdCheckBody": "Finish your ID check to get the card.",
+            "setupHoldReviewBody": "We're checking your details. Come back once we're done to get the card.",
+            "setupHoldSupportBody": "Our team needs to look at something on your account before you can get the card. Contact support and we'll sort it out."
         },
         "cancel": {
             "title": "Cancel card?",

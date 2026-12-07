@@ -7,9 +7,12 @@ import NavHeader from '@/components/Global/NavHeader'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import Loading from '@/components/Global/Loading'
 import { Button } from '@/components/0_Bruddle/Button'
+import { Callout } from '@/components/0_Bruddle/Callout'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { DocumentRequestState } from '@/components/Kyc/DocumentRequestState'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
+import type { IdCheckGate } from '@/features/verification/idCheckStage'
+import type { CardHoldReason } from '@/services/rain'
 
 type Variant =
     | 'pending'
@@ -45,6 +48,11 @@ interface Props {
     /** Inline failure from starting the upload (a silent primary CTA on a
      *  stuck-application screen reads as broken). */
     uploadError?: string
+    /** setup-hold: why the card gate holds the card. Unset from an API that does not say. */
+    holdReason?: CardHoldReason
+    /** setup-hold for an ID check restart: where the check stands and its start (`useIdCheckGate`), with the
+     *  start's own wait and failure once tapped (a restart that fails opens nothing, so it must say so). */
+    idCheck?: { gate: IdCheckGate | null; open: () => void; loading?: boolean; error?: string | null }
     onPrev?: () => void
 }
 
@@ -58,7 +66,8 @@ const COPY_KEYS = {
     pending: { title: 'status.pendingTitle', body: 'status.pendingBody' },
     'pending-identity': { title: 'status.pendingTitle', body: 'status.pendingIdentityBody' },
     // Work on the account holds the card and nothing re-applies by itself: no spinner, no promise.
-    'setup-hold': { title: 'status.setupHoldTitle', body: 'status.setupHoldBody' },
+    // A step or a wait has its own body; every other hold, and one from an API that gives no reason, is for support.
+    'setup-hold': { title: 'status.setupHoldTitle', body: 'status.setupHoldSupportBody' },
     'manual-review': { title: 'status.manualReviewTitle', body: 'status.manualReviewBody' },
     'requires-info': { title: 'status.requiresInfoTitle', body: 'status.requiresInfoBody' },
     'requires-support': { title: 'status.requiresSupportTitle', body: 'status.requiresSupportBody' },
@@ -119,6 +128,8 @@ const ApplicationStatusScreen: FC<Props> = ({
     onUploadIdentity,
     informationActions = [],
     uploadError,
+    holdReason,
+    idCheck,
     onPrev,
 }) => {
     const isProviderRequest = variant === 'requires-info'
@@ -135,6 +146,7 @@ const ApplicationStatusScreen: FC<Props> = ({
     const t = useTranslations('card')
     const tCommon = useTranslations('common')
     const tIdentity = useTranslations('identity')
+    const tRoot = useTranslations()
     const copyKeys = COPY_KEYS[variant]
     const reasonKey = reasonCodeKey(reasonCode)
     const reasonText = reasonKey ? tIdentity(reasonKey) : reasonMessage
@@ -153,15 +165,31 @@ const ApplicationStatusScreen: FC<Props> = ({
             selfServeAction = informationActions[0]
         }
     }
+    // An ID check restart holds the card: the start the Verification screen's ID check uses, while the check can
+    // start or go on. Once it is sent the check is in review; while the identity still reads verified, support.
+    const idCheckLabel =
+        variant !== 'setup-hold' || holdReason !== 'identity-restart'
+            ? null
+            : idCheck?.gate === 'start'
+              ? tRoot('home.gettingStarted.verifyIdentity')
+              : idCheck?.gate === 'resume'
+                ? tCommon('continue')
+                : null
     // requires-info's default body points at support; the step on screen, or a wait, is the way forward instead
     const bodyKey =
-        variant !== 'requires-info'
-            ? copyKeys.body
-            : selfServeAction
-              ? REQUIRES_INFO_BODY_KEYS[selfServeAction.kind]
-              : reasonCode && AWAITING_DOCUMENT_REVIEW.has(reasonCode)
-                ? 'status.requiresInfoWaitBody'
-                : copyKeys.body
+        variant === 'setup-hold'
+            ? idCheckLabel
+                ? 'status.setupHoldIdCheckBody'
+                : holdReason === 'in-review' || (holdReason === 'identity-restart' && idCheck?.gate === 'wait')
+                  ? 'status.setupHoldReviewBody'
+                  : copyKeys.body
+            : variant !== 'requires-info'
+              ? copyKeys.body
+              : selfServeAction
+                ? REQUIRES_INFO_BODY_KEYS[selfServeAction.kind]
+                : reasonCode && AWAITING_DOCUMENT_REVIEW.has(reasonCode)
+                  ? 'status.requiresInfoWaitBody'
+                  : copyKeys.body
     // A document Rain asks for gets the one document-request look the Add money screens share.
     if (
         variant === 'requires-info' &&
@@ -195,6 +223,36 @@ const ApplicationStatusScreen: FC<Props> = ({
                         {reasonText && <p className="text-foreground-secondary">{reasonText}</p>}
                         <p className="text-foreground-secondary">{t(bodyKey)}</p>
                     </div>
+                    {idCheckLabel && idCheck && (
+                        <Button
+                            variant="primary"
+                            className="w-full"
+                            loading={idCheck.loading}
+                            disabled={idCheck.loading}
+                            onClick={() => {
+                                track('id_check', 'tap')
+                                idCheck.open()
+                            }}
+                        >
+                            {idCheckLabel}
+                        </Button>
+                    )}
+                    {/* a flow failure (design.md, error display) */}
+                    {idCheckLabel && idCheck?.error && (
+                        <Callout priority="error" className="w-full text-left">
+                            {idCheck.error}
+                        </Callout>
+                    )}
+                    {variant === 'setup-hold' && onContactSupport && (
+                        <LinkButton
+                            onClick={() => {
+                                track('support', 'tap')
+                                onContactSupport()
+                            }}
+                        >
+                            {tCommon('contactSupport')}
+                        </LinkButton>
+                    )}
                 </div>
             ) : (
                 <PageStack.Center>

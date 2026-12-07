@@ -23098,6 +23098,40 @@
 									"anyOf": [
 										{
 											"properties": {
+												"holdReason": {
+													"anyOf": [
+														{
+															"enum": [
+																"identity-restart"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"in-review"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"sent-back"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"residence-change"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"unknown"
+															],
+															"type": "string"
+														}
+													]
+												},
 												"message": {
 													"type": "string"
 												},
