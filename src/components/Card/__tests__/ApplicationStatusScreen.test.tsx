@@ -193,19 +193,98 @@ describe('ApplicationStatusScreen — pending', () => {
     })
 })
 
-// TASK-24764: work on the account holds the card and nothing re-applies by itself. The screen says so
-// and promises neither progress nor an automatic setup.
+// TASK-24764: work on the account holds the card and nothing re-applies by itself. The screen says so,
+// promises neither progress nor an automatic setup, and always gives the person something to do.
 describe('ApplicationStatusScreen — setup hold', () => {
+    const status = en.card.status
+    const VERIFY_IDENTITY = en.home.gettingStarted.verifyIdentity
+    const CONTINUE = en.common.continue
+    const SUPPORT = en.common.contactSupport
+    const offered = () =>
+        screen
+            .queryAllByRole('button')
+            .map((button) => button.textContent?.trim())
+            .filter((label) => label && label !== SUPPORT)
+    const gate = (value: 'start' | 'resume' | 'wait' | null) => ({ gate: value, open: jest.fn() })
+
     it('states the hold without a spinner or a promise, and keeps the way back', () => {
         const onPrev = jest.fn()
-        render(<ApplicationStatusScreen variant="setup-hold" onPrev={onPrev} />)
-        expect(screen.getByRole('heading', { name: en.card.status.setupHoldTitle })).toBeInTheDocument()
-        expect(screen.getByText(en.card.status.setupHoldBody)).toBeInTheDocument()
+        render(<ApplicationStatusScreen variant="setup-hold" onContactSupport={jest.fn()} onPrev={onPrev} />)
+        expect(screen.getByRole('heading', { name: status.setupHoldTitle })).toBeInTheDocument()
         expect(screen.queryByRole('status')).not.toBeInTheDocument()
-        expect(screen.queryByText(en.card.status.pendingIdentityBody)).not.toBeInTheDocument()
+        expect(screen.queryByText(status.pendingIdentityBody)).not.toBeInTheDocument()
         fireEvent.click(screen.getByTestId('nav-back'))
         expect(onPrev).toHaveBeenCalledTimes(1)
     })
+
+    it.each([
+        ['start', VERIFY_IDENTITY],
+        ['resume', CONTINUE],
+    ] as const)('an ID check restart the person can %s offers it', (value, label) => {
+        const idCheck = gate(value)
+        render(
+            <ApplicationStatusScreen
+                variant="setup-hold"
+                holdReason="identity-restart"
+                idCheck={idCheck}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByText(status.setupHoldIdCheckBody)).toBeInTheDocument()
+        expect(offered()).toEqual([label])
+        expect(screen.getByRole('button', { name: label })).toHaveClass('btn-primary')
+        fireEvent.click(screen.getByRole('button', { name: label }))
+        expect(idCheck.open).toHaveBeenCalledTimes(1)
+        expect(screen.getByRole('button', { name: SUPPORT })).toBeInTheDocument()
+    })
+
+    // a sent check, or an identity that still reads verified in the restart's grace window
+    it.each(['wait', null] as const)('an ID check restart the gate reads as %s is a support case', (value) => {
+        render(
+            <ApplicationStatusScreen
+                variant="setup-hold"
+                holdReason="identity-restart"
+                idCheck={gate(value)}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByText(status.setupHoldSupportBody)).toBeInTheDocument()
+        expect(screen.queryByText(status.setupHoldIdCheckBody)).not.toBeInTheDocument()
+        expect(offered()).toEqual([])
+    })
+
+    it('a review asks the person to come back, with no button', () => {
+        render(
+            <ApplicationStatusScreen
+                variant="setup-hold"
+                holdReason="in-review"
+                idCheck={gate('start')}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByText(status.setupHoldReviewBody)).toBeInTheDocument()
+        expect(offered()).toEqual([])
+        expect(screen.getByRole('button', { name: SUPPORT })).toBeInTheDocument()
+    })
+
+    it.each(['sent-back', 'residence-change', 'unknown', undefined] as const)(
+        'the hold %s sends the person to support, with no button',
+        (holdReason) => {
+            const onContactSupport = jest.fn()
+            render(
+                <ApplicationStatusScreen
+                    variant="setup-hold"
+                    holdReason={holdReason}
+                    idCheck={gate('start')}
+                    onContactSupport={onContactSupport}
+                />
+            )
+            expect(screen.getByText(status.setupHoldSupportBody)).toBeInTheDocument()
+            expect(offered()).toEqual([])
+            fireEvent.click(screen.getByRole('button', { name: SUPPORT }))
+            expect(onContactSupport).toHaveBeenCalledTimes(1)
+        }
+    )
 })
 
 describe('ApplicationStatusScreen — upload error', () => {

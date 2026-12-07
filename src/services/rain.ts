@@ -447,6 +447,9 @@ export const RAIN_STALE_APPROVAL_EVENT = 'rain:stale-card-approval'
  *  a totally unrelated screen. */
 const RAIN_COOLDOWN_PATH = '/rain/cards/withdraw/prepare'
 
+/** Why the card gate holds the card: the hold screen's step follows it. */
+export type CardHoldReason = 'identity-restart' | 'in-review' | 'sent-back' | 'residence-change' | 'unknown'
+
 /**
  * Response shapes for `POST /rain/cards` — apply for a Rain card.
  * - `incomplete`: card-application action is missing data; returned token
@@ -494,6 +497,8 @@ export type ApplyForCardResponse =
           status: 'pending'
           rainUserId?: string
           message?: string
+          /** Set only when the card gate holds the card: nothing reached Rain (TASK-24764). */
+          holdReason?: CardHoldReason
       }
     | { status: 'pending-identity' }
     | {

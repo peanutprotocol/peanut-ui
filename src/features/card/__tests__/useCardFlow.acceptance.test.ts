@@ -176,6 +176,8 @@ describe('Rain identity waiting acceptance', () => {
         })
 
         expect(first.result.current.pendingApplication).toBe('setup-hold')
+        // an API that gives no reason: the hold sends the person to support
+        expect(first.result.current.holdReason).toBeNull()
         expect(first.result.current.applyError).toBeNull()
         expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_APPLY_FAILED, expect.anything())
         expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_APPLY_SUCCEEDED, expect.anything())
@@ -195,6 +197,44 @@ describe('Rain identity waiting acceptance', () => {
         expect(mockApplyForCard).toHaveBeenCalledTimes(2)
         expect(mockCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_APPLY_SUCCEEDED, { outcome: 'pending' })
         expect(window.localStorage.getItem('card_issuance_celebration_pending_v1:user-1')).toBe('1')
+    })
+
+    // TASK-24764: the card gate says why it holds the card. A one-shot user with an ID check restart open saw a
+    // "being processed" spinner for a card nothing would issue; every user now sees the hold and its step.
+    it.each([
+        ['a one-shot user', true],
+        ['a user verified before Smart Paperwork', false],
+    ])('%s held by the card gate sees the hold with its reason', async (_label, oneShot) => {
+        mockOneShot = oneShot
+        mockApplyForCard.mockResolvedValue({
+            status: 'pending',
+            message: 'Your card application is being processed',
+            holdReason: 'identity-restart',
+        })
+        const { result } = renderHook(() => useCardFlow())
+
+        await act(async () => {
+            await result.current.handleApply(true)
+        })
+
+        expect(result.current.pendingApplication).toBe('setup-hold')
+        expect(result.current.holdReason).toBe('identity-restart')
+        expect(result.current.applyError).toBeNull()
+        expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_APPLY_SUCCEEDED, expect.anything())
+        expect(window.localStorage.getItem('card_issuance_celebration_pending_v1:user-1')).toBeNull()
+    })
+
+    it('a one-shot user held without a reason keeps the wait for the replayed claim', async () => {
+        mockOneShot = true
+        mockApplyForCard.mockResolvedValue({ status: 'pending', message: 'Your card application is being processed' })
+        const { result } = renderHook(() => useCardFlow())
+
+        await act(async () => {
+            await result.current.handleApply(true)
+        })
+
+        expect(result.current.pendingApplication).toBe('pending')
+        expect(result.current.holdReason).toBeNull()
     })
 
     it('shows the lease retry message without losing the terms step', async () => {

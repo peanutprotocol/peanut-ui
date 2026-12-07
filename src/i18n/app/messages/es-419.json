@@ -1961,7 +1961,9 @@
             "geoBlockedPolicyLink": "Ver qué regiones están restringidas",
             "pendingIdentityBody": "Vamos a configurar tu tarjeta cuando termine la verificación de identidad.",
             "setupHoldTitle": "Tarjeta en espera",
-            "setupHoldBody": "Hay una revisión abierta en tu cuenta. Vuelve cuando termine para pedir la tarjeta."
+            "setupHoldIdCheckBody": "Termina tu verificación de identidad para pedir la tarjeta.",
+            "setupHoldReviewBody": "Estamos revisando tus datos. Vuelve cuando terminemos para pedir la tarjeta.",
+            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta antes de que puedas pedir la tarjeta. Contacta a soporte y lo resolvemos."
         },
         "cancel": {
             "title": "¿Cancelar la tarjeta?",
