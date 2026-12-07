@@ -1346,7 +1346,7 @@ const CARD_DECLINE_LOW_BALANCE_ENTRY = {
     },
 }
 
-// A card payment Rewards paid back after it settled (TASK-25308): the owner's receipt names the payback.
+// A card payment Rewards paid back after it settled (TASK-25308): the owner's receipt splits it into Rewards and balance.
 const CARD_SPEND_PAID_BACK_ENTRY = {
     ...CARD_SPEND_ENTRY,
     uuid: '00000000-0000-4000-8000-000000000312',
@@ -4916,7 +4916,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'qr-receipt-rewards-pending': {
         route: `/history?tx=${AVENIA_QR_PAYMENT_ID}`,
-        about: "The owner's receipt of a QR payment that Rewards pay back: the $2.50 is still Pending (TASK-25308).",
+        about: "The owner's receipt of a QR payment that Rewards pay back: Total $8.06, Spent from Rewards $2.50 Pending, Spent from balance ≈ $5.56 (TASK-25308).",
         responses: {
             'GET /users/history': {
                 entries: [
@@ -5939,7 +5939,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'card-receipt-rewards-paid-back': {
         route: `/history?tx=${CARD_SPEND_PAID_BACK_ENTRY.uuid}`,
-        about: "The owner's receipt of a card payment that Rewards paid back: $20 paid back from Rewards (TASK-25308).",
+        about: "The owner's receipt of a card payment that Rewards paid back: Total $24.50, Spent from Rewards $20, Spent from balance $4.50 (TASK-25308).",
         responses: {
             'GET /users/history': { entries: [CARD_SPEND_PAID_BACK_ENTRY], hasMore: false },
             [`GET /history/${CARD_SPEND_PAID_BACK_ENTRY.uuid}`]: CARD_SPEND_PAID_BACK_ENTRY,

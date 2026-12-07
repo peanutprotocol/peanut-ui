@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useHistoryEntry } from '@/hooks/useHistoryEntry'
 import { apiFetch } from '@/utils/api-fetch'
 import { isSettling, type HistoryEntry, type RewardsPaidBackView } from '@/utils/history.utils'
-import { RewardsPaidBackRow } from '@/components/TransactionDetails/RewardsPaidBackRow'
+import { RewardsPaidBackRows } from '@/components/TransactionDetails/RewardsPaidBackRows'
 import { renderWithIntl } from '@/test-utils/intl'
 
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
@@ -226,7 +226,7 @@ describe('useHistoryEntry: a Rewards payback that lands after the payment comple
     function Receipt() {
         const { data } = useHistoryEntry('qr-payment-1', 'QR_PAY')
         const paidBack = data?.extraData?.rewardsPaidBack
-        return paidBack ? <RewardsPaidBackRow paidBack={paidBack} /> : null
+        return data && paidBack ? <RewardsPaidBackRows paidBack={paidBack} paymentUsd={Number(data.amount)} /> : null
     }
 
     beforeEach(() => {

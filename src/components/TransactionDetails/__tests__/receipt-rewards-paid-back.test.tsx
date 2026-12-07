@@ -62,12 +62,12 @@ const cardPayment = (rewardsPaidBack?: RewardsPaidBackView) =>
         },
     }) as unknown as HistoryEntry
 
-const qrPayment = (rewardsPaidBack?: RewardsPaidBackView) =>
+const qrPayment = (rewardsPaidBack?: RewardsPaidBackView, usdAmount = '8.06') =>
     ({
         uuid: 'qr-payment-1',
         type: 'TRANSACTION_INTENT',
         timestamp: new Date('2026-12-14T21:00:00.000Z'),
-        amount: '8.06',
+        amount: usdAmount,
         chainId: '42161',
         tokenSymbol: 'USDC',
         status: 'COMPLETED',
@@ -78,7 +78,7 @@ const qrPayment = (rewardsPaidBack?: RewardsPaidBackView) =>
         extraData: {
             kind: 'QR_PAY',
             provider: 'AVENIA',
-            usdAmount: '8.06',
+            usdAmount,
             paymentMethod: 'PIX',
             ...(rewardsPaidBack ? { rewardsPaidBack } : {}),
         },
@@ -87,52 +87,82 @@ const qrPayment = (rewardsPaidBack?: RewardsPaidBackView) =>
 const renderReceipt = (entry: HistoryEntry) =>
     renderWithIntl(<Card transaction={mapTransactionDataForDrawer(entry).transactionDetails} />)
 
-/** the row's value cell, read through its label */
-const paidBackValue = (label: string) => screen.getByText(label).closest('.ds-data-row')?.textContent
+/** a row's text, read through its label */
+const row = (label: string) => screen.getByText(label).closest('.ds-data-row')?.textContent
+/** the three rows of the Rewards group, in order */
+const paybackRows = (labels: string[]) =>
+    labels.map((label) => screen.getByText(label).closest('.ds-data-row')).map((el) => el?.textContent)
 
 beforeEach(() => {
     mockIOS = false
 })
 
-describe('receipt "Paid back from Rewards" row', () => {
-    it('shows what Rewards paid back on a card payment, with no badge once it is PAID (completed is the base state)', () => {
+describe('receipt Rewards rows: Total, Spent from Rewards, Spent from balance', () => {
+    it('splits a card payment Rewards PAID back into the Total and its two parts, with no badge (completed is the base state)', () => {
         renderReceipt(cardPayment({ amountUsd: 20, state: 'PAID' }))
 
-        expect(paidBackValue('Paid back from Rewards')).toContain('$20')
+        expect(paybackRows(['Total', 'Spent from Rewards', 'Spent from balance'])).toEqual([
+            'Total$24.50',
+            'Spent from Rewards$20',
+            'Spent from balance$4.50',
+        ])
         expect(screen.queryByText('Pending')).not.toBeInTheDocument()
+        expect(screen.queryByText(/-\$/)).not.toBeInTheDocument()
     })
 
-    it('marks the payback on a QR payment Pending while it is PENDING, and never says it was paid back', () => {
+    it('marks the Rewards part of a QR payment Pending and the balance part an estimate while the payback is PENDING', () => {
         renderReceipt(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
 
-        expect(paidBackValue('Paying back from Rewards')).toContain('$2.50')
-        expect(paidBackValue('Paying back from Rewards')).toContain('Pending')
-        expect(screen.queryByText(/paid back/i)).not.toBeInTheDocument()
+        expect(row('Total')).toBe('Total$8.06')
+        expect(row('Spent from Rewards')).toBe('Spent from RewardsPending$2.50')
+        expect(row('Spent from balance')).toBe('Spent from balance≈ $5.56')
+    })
+
+    it('rounds the Total and the Rewards part to the cent first, so the two parts add up to the Total', () => {
+        renderReceipt(qrPayment({ amountUsd: 1.005, state: 'PAID' }, '8.062211'))
+
+        // half-up as every amount rounds, though 1.005 * 100 is 100.49999999999999 in floating point: $8.06 = $1.01 + $7.05
+        expect(row('Total')).toBe('Total$8.06')
+        expect(row('Spent from Rewards')).toBe('Spent from Rewards$1.01')
+        expect(row('Spent from balance')).toBe('Spent from balance$7.05')
+    })
+
+    it('shows only the Rewards part when the payment has no USD amount to split', () => {
+        renderReceipt(qrPayment({ amountUsd: 2.5, state: 'PAID' }, ''))
+
+        expect(row('Spent from Rewards')).toBe('Spent from Rewards$2.50')
+        expect(screen.queryByText('Total')).not.toBeInTheDocument()
+        expect(screen.queryByText('Spent from balance')).not.toBeInTheDocument()
     })
 
     it.each([
         ['card', cardPayment()],
         ['QR', qrPayment()],
-    ])('shows no row on a %s payment without the field: not paid back, or the shared receipt', (_kind, entry) => {
-        renderReceipt(entry)
+    ])(
+        'shows no Rewards rows on a %s payment without the field: not paid back, or the shared receipt',
+        (_kind, entry) => {
+            renderReceipt(entry)
 
-        expect(screen.queryByText(/paid back|paying back/i)).not.toBeInTheDocument()
-        expect(screen.queryByText('Pending')).not.toBeInTheDocument()
-    })
+            expect(screen.queryByText(/spent from/i)).not.toBeInTheDocument()
+            expect(screen.queryByText('Total')).not.toBeInTheDocument()
+            expect(screen.queryByText('Pending')).not.toBeInTheDocument()
+        }
+    )
 
-    it('on iOS states the dollar payout without calling it a reward (App Store 3.1.5)', () => {
+    it('on iOS states what Peanut spent without calling it a reward (App Store 3.1.5)', () => {
         mockIOS = true
         renderReceipt(cardPayment({ amountUsd: 20, state: 'PAID' }))
 
-        expect(paidBackValue('Paid back by Peanut')).toContain('$20')
+        expect(row('Spent from Peanut')).toBe('Spent from Peanut$20')
+        expect(row('Spent from balance')).toBe('Spent from balance$4.50')
         expect(screen.queryByText(/rewards/i)).not.toBeInTheDocument()
     })
 
-    it('on iOS says Peanut is still paying back a PENDING payback', () => {
+    it('on iOS marks a PENDING payback Pending too', () => {
         mockIOS = true
         renderReceipt(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
 
-        expect(paidBackValue('Paying back by Peanut')).toContain('Pending')
-        expect(screen.queryByText(/paid back|rewards/i)).not.toBeInTheDocument()
+        expect(row('Spent from Peanut')).toBe('Spent from PeanutPending$2.50')
+        expect(screen.queryByText(/rewards/i)).not.toBeInTheDocument()
     })
 })

@@ -36,7 +36,7 @@ import {
 } from './receipt-conversion.utils'
 import { usesCompletedTimestampLabel } from './transaction-predicates'
 import { CardPaymentRows } from './provider-rows/CardPaymentRows'
-import { RewardsPaidBackRow } from './RewardsPaidBackRow'
+import { RewardsPaidBackRows } from './RewardsPaidBackRows'
 import { MantecaDepositInfo } from './provider-rows/MantecaDepositInfo'
 import { BridgeDepositInstructions } from './provider-rows/BridgeDepositInstructions'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
@@ -126,6 +126,14 @@ export function ReceiptDetailsCard({
     const depositFee = receiptDepositFee(transaction)
 
     const feeDisplay = transaction.fee !== undefined ? formatBankAmount(transaction.fee, 'USD') : 'N/A'
+    const rewardsPaidBack = transaction.extraDataForDrawer?.rewardsPaidBack
+    const providerRow = rowVisibilityConfig.provider && vm.providerId && (
+        <ProviderRow
+            providerId={vm.providerId}
+            label={vm.providerId === 'third-national' ? 'cardProvider' : 'provider'}
+            nested={inDrawer}
+        />
+    )
 
     return (
         <Card position={shouldShowQrShare ? 'top' : 'solo'} className={receiptDataRowCardClassName}>
@@ -271,18 +279,16 @@ export function ReceiptDetailsCard({
 
                 {rowVisibilityConfig.cardPayment && <CardPaymentRows transaction={transaction} group="money" />}
 
-                {transaction.extraDataForDrawer?.rewardsPaidBack && (
-                    <RewardsPaidBackRow paidBack={transaction.extraDataForDrawer.rewardsPaidBack} />
-                )}
-
-                {rowVisibilityConfig.provider && vm.providerId && (
-                    <ProviderRow
-                        providerId={vm.providerId}
-                        label={vm.providerId === 'third-national' ? 'cardProvider' : 'provider'}
-                        nested={inDrawer}
-                    />
-                )}
+                {!rewardsPaidBack && providerRow}
             </DataRowGroup>
+
+            {/* what Rewards and the balance each spent: its own group between the amounts and the provider (Kush, 7 Dec 2026) */}
+            {rewardsPaidBack && (
+                <>
+                    <RewardsPaidBackRows paidBack={rewardsPaidBack} paymentUsd={Number(transaction.amount)} />
+                    <DataRowGroup>{providerRow}</DataRowGroup>
+                </>
+            )}
 
             {/* trace: dates, ids and status notes */}
             <DataRowGroup>
