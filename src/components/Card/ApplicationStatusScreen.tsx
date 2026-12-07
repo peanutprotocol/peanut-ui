@@ -164,7 +164,7 @@ const ApplicationStatusScreen: FC<Props> = ({
         }
     }
     // An ID check restart holds the card: the start the Verification screen's ID check uses, while the check can
-    // start or go on. Once it is sent, or while the identity still reads verified, the hold is a support case.
+    // start or go on. Once it is sent the check is in review; while the identity still reads verified, support.
     const idCheckLabel =
         variant !== 'setup-hold' || holdReason !== 'identity-restart'
             ? null
@@ -178,7 +178,7 @@ const ApplicationStatusScreen: FC<Props> = ({
         variant === 'setup-hold'
             ? idCheckLabel
                 ? 'status.setupHoldIdCheckBody'
-                : holdReason === 'in-review'
+                : holdReason === 'in-review' || (holdReason === 'identity-restart' && idCheck?.gate === 'wait')
                   ? 'status.setupHoldReviewBody'
                   : copyKeys.body
             : variant !== 'requires-info'

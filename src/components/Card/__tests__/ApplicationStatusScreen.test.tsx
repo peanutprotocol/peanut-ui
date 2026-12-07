@@ -238,13 +238,29 @@ describe('ApplicationStatusScreen — setup hold', () => {
         expect(screen.getByRole('button', { name: SUPPORT })).toBeInTheDocument()
     })
 
-    // a sent check, or an identity that still reads verified in the restart's grace window
-    it.each(['wait', null] as const)('an ID check restart the gate reads as %s is a support case', (value) => {
+    // the restart's new check is sent: it is in review, so the screen asks the person to come back
+    it('an ID check restart whose check is sent reads as a review, with no button', () => {
         render(
             <ApplicationStatusScreen
                 variant="setup-hold"
                 holdReason="identity-restart"
-                idCheck={gate(value)}
+                idCheck={gate('wait')}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByText(status.setupHoldReviewBody)).toBeInTheDocument()
+        expect(screen.queryByText(status.setupHoldIdCheckBody)).not.toBeInTheDocument()
+        expect(offered()).toEqual([])
+        expect(screen.getByRole('button', { name: SUPPORT })).toBeInTheDocument()
+    })
+
+    // the identity still reads verified in the restart's grace window: nothing to start, so support
+    it('an ID check restart the gate cannot start is a support case', () => {
+        render(
+            <ApplicationStatusScreen
+                variant="setup-hold"
+                holdReason="identity-restart"
+                idCheck={gate(null)}
                 onContactSupport={jest.fn()}
             />
         )
