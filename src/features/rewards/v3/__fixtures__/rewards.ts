@@ -136,6 +136,22 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
     legacyEarnedUsd: 23.18,
     legacyPendingUsd: 12.4,
     offerStopped: false,
+    paybacks: [
+        {
+            paymentId: '00000000-0000-4000-8000-000000000301',
+            paymentKind: 'QR_PAY',
+            amountUsd: 2.5,
+            state: 'PENDING',
+            at: '2026-12-14T21:05:00.000Z',
+        },
+        {
+            paymentId: '00000000-0000-4000-8000-000000000302',
+            paymentKind: 'CARD_SPEND_AUTH',
+            amountUsd: 20,
+            state: 'PAID',
+            at: '2026-12-12T20:15:30.000Z',
+        },
+    ],
 }
 
 const [SAM_FRIEND, MIA_FRIEND, TOM_FRIEND, BEN_FRIEND] = REWARDS_EXAMPLE.friends
@@ -194,6 +210,7 @@ export const REWARDS_SCREEN_DEFAULT: RewardsResponse = {
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 23.18,
     offerStopped: false,
+    paybacks: [],
 }
 
 /** one reward per history badge the 6 dec design lists: On the way, Under review, Available, Expired, Not approved */
@@ -245,6 +262,7 @@ export const REWARDS_ALL_STATES: RewardsResponse = {
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
     offerStopped: false,
+    paybacks: [],
 }
 
 /** a new inviter: nothing earned, nobody invited, no old earnings */
@@ -255,6 +273,7 @@ export const REWARDS_NEW_INVITER: RewardsResponse = {
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
     offerStopped: false,
+    paybacks: [],
 }
 
 /** one friend's first step is held for review: nothing spendable yet */
@@ -265,6 +284,7 @@ export const REWARDS_ONE_IN_REVIEW: RewardsResponse = {
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
     offerStopped: false,
+    paybacks: [],
 }
 
 /** an invited friend whose own first-spend reward just unlocked: what opens the invite prompt (TASK-25382) */
@@ -293,6 +313,7 @@ export const REWARDS_FIRST_FRIEND_REWARD: RewardsResponse = {
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
     offerStopped: false,
+    paybacks: [],
 }
 
 // assumed cutover 1 dec 2026; migrated v2 lots expire 30 days later (api LEGACY_REWARD_EXPIRY_DAYS, kush 4 dec)
@@ -339,6 +360,32 @@ export const REWARDS_LEGACY: RewardsResponse = {
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 23.18,
     offerStopped: false,
+    paybacks: [],
+}
+
+/**
+ * the default screen after Rewards paid back two payments (TASK-25308). each is the payment a receipt fixture
+ * shows, so the screens agree: the qr payment of qr-receipt-rewards-pending ($2.50, Pending) and the card
+ * payment of card-receipt-rewards-paid-back ($20, Completed)
+ */
+export const REWARDS_PAYBACKS: RewardsResponse = {
+    ...REWARDS_SCREEN_DEFAULT,
+    paybacks: [
+        {
+            paymentId: 'fixture-qr-avenia',
+            paymentKind: 'QR_PAY',
+            amountUsd: 2.5,
+            state: 'PENDING',
+            at: '2026-12-03T09:30:00.000Z',
+        },
+        {
+            paymentId: '00000000-0000-4000-8000-000000000312',
+            paymentKind: 'CARD_SPEND_AUTH',
+            amountUsd: 20,
+            state: 'PAID',
+            at: '2026-12-02T10:00:00.000Z',
+        },
+    ],
 }
 
 /** an inviter whose friend sam just reached a step: the reward passed review, so it opens the invite prompt (TASK-25297) */
@@ -356,6 +403,7 @@ export const REWARDS_FRIEND_STEP: RewardsResponse = {
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
     offerStopped: false,
+    paybacks: [],
 }
 
 /** "Circle of friends" with friends who invited nobody yet: the centre and the four friends, no further dots */

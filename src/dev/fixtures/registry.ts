@@ -50,6 +50,7 @@ import {
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
     REWARDS_ONE_IN_REVIEW,
+    REWARDS_PAYBACKS,
 } from '@/features/rewards/v3/__fixtures__/rewards'
 
 const ROUTES = {
@@ -1346,6 +1347,22 @@ const CARD_DECLINE_LOW_BALANCE_ENTRY = {
         cardSettledAmount: null,
         declineReason: 'account credit limit exceeded',
         declineCategory: 'insufficient_balance',
+    },
+}
+
+// A card payment Rewards paid back after it settled (TASK-25308): the owner's receipt splits it into Rewards and balance.
+const CARD_SPEND_PAID_BACK_ENTRY = {
+    ...CARD_SPEND_ENTRY,
+    uuid: '00000000-0000-4000-8000-000000000312',
+    amount: '24.5',
+    currency: { amount: '24.50', code: 'USD' },
+    extraData: {
+        ...CARD_SPEND_ENTRY.extraData,
+        kind: 'CARD_SPEND_AUTH',
+        usdAmount: '24.5',
+        cardAuthAmount: '24.50',
+        cardSettledAmount: '24.50',
+        rewardsPaidBack: { amountUsd: 20, state: 'PAID' },
     },
 }
 
@@ -4264,6 +4281,22 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         ],
     },
+    'rewards-v3-paybacks': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards after Rewards paid back the payments of the two receipt fixtures: the QR payment $2.50 Pending, the card payment $20 Completed.',
+        responses: { 'GET /rewards': REWARDS_PAYBACKS },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-paybacks-history-sheet',
+                name: 'Rewards: the history sheet with the payments paid back',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-history'],
+                expectSelector: '[data-testid="rewards-history-sheet"]',
+            },
+        ],
+    },
     // "Circle of friends" (TASK-25297): rewards-v3-example is the circle with invite counts, rewards-v3-new-inviter the empty one
     'rewards-v3-circle-no-invites': {
         route: '/rewards',
@@ -5026,6 +5059,32 @@ export const FIXTURES: Record<string, Fixture> = {
         fails: ['GET /users/me'],
         responses: { [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('public') },
         completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],
+    },
+    'qr-receipt-rewards-pending': {
+        route: `/history?tx=${AVENIA_QR_PAYMENT_ID}`,
+        about: "The owner's receipt of a QR payment that Rewards pay back: Total $8.06 and Spent from Rewards $2.50 Pending, with no balance row until the payback is PAID (TASK-25308).",
+        responses: {
+            'GET /users/history': {
+                entries: [
+                    {
+                        ...aveniaQrEntry('COMPLETED'),
+                        extraData: {
+                            ...aveniaQrEntry('COMPLETED').extraData,
+                            rewardsPaidBack: { amountUsd: 2.5, state: 'PENDING' },
+                        },
+                    },
+                ],
+                hasMore: false,
+            },
+            [`GET /history/${AVENIA_QR_PAYMENT_ID}`]: {
+                ...aveniaQrEntry('COMPLETED'),
+                extraData: {
+                    ...aveniaQrEntry('COMPLETED').extraData,
+                    rewardsPaidBack: { amountUsd: 2.5, state: 'PENDING' },
+                },
+            },
+        },
+        completeResponses: [`GET /history/${AVENIA_QR_PAYMENT_ID}`],
     },
     'pix-receipt-public-qr-pay': {
         route: `/receipt/${AVENIA_QR_PAYMENT_ID}?kind=QR_PAY`,
@@ -6023,6 +6082,15 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/history',
         about: 'Activity row for a request paid from an external wallet, named by its address.',
         responses: { 'GET /users/history': { entries: [REQUEST_PAID_EXTERNAL_ENTRY], hasMore: false } },
+    },
+    'card-receipt-rewards-paid-back': {
+        route: `/history?tx=${CARD_SPEND_PAID_BACK_ENTRY.uuid}`,
+        about: "The owner's receipt of a card payment that Rewards paid back: Total $24.50, Spent from Rewards $20, Spent from balance $4.50 (TASK-25308).",
+        responses: {
+            'GET /users/history': { entries: [CARD_SPEND_PAID_BACK_ENTRY], hasMore: false },
+            [`GET /history/${CARD_SPEND_PAID_BACK_ENTRY.uuid}`]: CARD_SPEND_PAID_BACK_ENTRY,
+        },
+        completeResponses: [`GET /history/${CARD_SPEND_PAID_BACK_ENTRY.uuid}`],
     },
     // Activity after an in-person card tap (star LP /peanut-card capture).
     'history-card-spend': {

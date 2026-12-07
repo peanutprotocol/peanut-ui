@@ -4,17 +4,18 @@ import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { Section } from '@/components/0_Bruddle/Section'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { PaybackHistoryItem } from './PaybackHistoryItem'
 import { RewardHistoryItem } from './RewardHistoryItem'
-import type { RewardHistoryRow } from './rewardsView'
+import type { RewardHistoryRow, RewardsHistoryRow } from './rewardsView'
 
 interface RewardsHistorySheetProps {
-    rows: RewardHistoryRow[]
+    rows: RewardsHistoryRow[]
     open: boolean
     onClose: () => void
     onExplain: (row: RewardHistoryRow, explainer: 'howItWorks' | 'notApproved') => void
 }
 
-/** every reward, in the screen's order: waiting ones first, then the latest */
+/** every reward and every payment paid back, in the screen's order: waiting ones first, then the latest */
 export function RewardsHistorySheet({ rows, open, onClose, onExplain }: RewardsHistorySheetProps) {
     const t = useAppTranslations('referralRewards')
 
@@ -23,14 +24,22 @@ export function RewardsHistorySheet({ rows, open, onClose, onExplain }: RewardsH
             <DrawerContent accessibleTitle={t('history')} className="py-4">
                 <Section title={t('history')} data-testid="rewards-history-sheet">
                     <ListGroup>
-                        {rows.map((row) => (
-                            <RewardHistoryItem
-                                key={row.id}
-                                row={row}
-                                onExplain={onExplain}
-                                data-testid={`rewards-history-sheet-row-${row.id}`}
-                            />
-                        ))}
+                        {rows.map((row) =>
+                            row.kind === 'reward' ? (
+                                <RewardHistoryItem
+                                    key={row.id}
+                                    row={row}
+                                    onExplain={onExplain}
+                                    data-testid={`rewards-history-sheet-row-${row.id}`}
+                                />
+                            ) : (
+                                <PaybackHistoryItem
+                                    key={row.id}
+                                    row={row}
+                                    data-testid={`rewards-history-sheet-row-${row.id}`}
+                                />
+                            )
+                        )}
                     </ListGroup>
                 </Section>
             </DrawerContent>

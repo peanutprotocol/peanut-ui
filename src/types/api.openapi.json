@@ -160,6 +160,13 @@
 				],
 				"type": "string"
 			},
+			"RewardPaybackState": {
+				"enum": [
+					"PENDING",
+					"PAID"
+				],
+				"type": "string"
+			},
 			"RewardReason": {
 				"enum": [
 					"REFERRAL_INVITER",
@@ -4554,6 +4561,9 @@
 											"type": "array"
 										},
 										"pixBrazilOnrampMaintenance": {
+											"type": "boolean"
+										},
+										"referralV3OfferLive": {
 											"type": "boolean"
 										}
 									},
@@ -12021,6 +12031,29 @@
 												"providerFeeBrl": {
 													"description": "On a settled Avenia Pix deposit, withdrawal, send or QR payment: Avenia’s flat fee per Pix, in reais to the centavo. Sent only with `receipt.exchange_rate` (BRL per USD, every variable fee of the providers inside), and only when both reconcile with the amounts. Deposit: (currency.amount − providerFeeBrl) ÷ rate = amount. Payout: amount × rate − providerFeeBrl = currency.amount.",
 													"type": "string"
+												},
+												"rewardsPaidBack": {
+													"description": "On a card or QR payment that Rewards pay back, for a participant only (TASK-25308). Absent otherwise, and on a payback cancelled before it was sent: its cents went back to the Rewards.",
+													"properties": {
+														"amountUsd": {
+															"description": "What Rewards paid back.",
+															"minimum": 0,
+															"type": "number"
+														},
+														"state": {
+															"description": "PENDING while the USDC is on its way to the wallet, PAID once it is confirmed.",
+															"enum": [
+																"PENDING",
+																"PAID"
+															],
+															"type": "string"
+														}
+													},
+													"required": [
+														"amountUsd",
+														"state"
+													],
+													"type": "object"
 												}
 											},
 											"type": "object"
@@ -12629,7 +12662,7 @@
 											"type": "boolean"
 										},
 										"referralOfferEligible": {
-											"description": "True when the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair.",
+											"description": "True when the offer is live (kill_switch.referralV3OfferLive), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair.",
 											"type": "boolean"
 										},
 										"username": {
@@ -30487,6 +30520,22 @@
 									"legacyEarnedUsd": 23.18,
 									"legacyPendingUsd": 12.4,
 									"offerStopped": false,
+									"paybacks": [
+										{
+											"amountUsd": 2.5,
+											"at": "2026-12-14T21:05:00.000Z",
+											"paymentId": "00000000-0000-4000-8000-000000000301",
+											"paymentKind": "QR_PAY",
+											"state": "PENDING"
+										},
+										{
+											"amountUsd": 20,
+											"at": "2026-12-12T20:15:30.000Z",
+											"paymentId": "00000000-0000-4000-8000-000000000302",
+											"paymentKind": "CARD_SPEND_AUTH",
+											"state": "PAID"
+										}
+									],
 									"rewards": [
 										{
 											"amountUsd": 20,
@@ -30769,6 +30818,50 @@
 											"description": "True when Peanut stopped the referral offer by hand.",
 											"type": "boolean"
 										},
+										"paybacks": {
+											"description": "Card and QR payments paid back from Rewards, newest first. A payback cancelled before it was sent is left out: its cents went back to the Rewards.",
+											"items": {
+												"properties": {
+													"amountUsd": {
+														"description": "What Rewards paid back on this payment.",
+														"minimum": 0,
+														"type": "number"
+													},
+													"at": {
+														"description": "When the payback was confirmed (PAID), or reserved (PENDING).",
+														"format": "date-time",
+														"type": "string"
+													},
+													"paymentId": {
+														"description": "The card or QR payment paid back: its history entry id, read with GET /history/:entryId.",
+														"type": "string"
+													},
+													"paymentKind": {
+														"enum": [
+															"CARD_SPEND_AUTH",
+															"QR_PAY"
+														],
+														"type": "string"
+													},
+													"state": {
+														"enum": [
+															"PENDING",
+															"PAID"
+														],
+														"type": "string"
+													}
+												},
+												"required": [
+													"paymentId",
+													"paymentKind",
+													"amountUsd",
+													"state",
+													"at"
+												],
+												"type": "object"
+											},
+											"type": "array"
+										},
 										"rewards": {
 											"description": "Open Rewards first, then history; newest first in each.",
 											"items": {
@@ -30915,7 +31008,8 @@
 										"friends",
 										"season",
 										"legacyEarnedUsd",
-										"offerStopped"
+										"offerStopped",
+										"paybacks"
 									],
 									"type": "object"
 								}

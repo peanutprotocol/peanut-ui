@@ -1,10 +1,13 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useHistoryEntry } from '@/hooks/useHistoryEntry'
 import { apiFetch } from '@/utils/api-fetch'
-import { isSettling, type HistoryEntry } from '@/utils/history.utils'
+import { isSettling, type HistoryEntry, type RewardsPaidBackView } from '@/utils/history.utils'
+import { RewardsPaidBackRows } from '@/components/TransactionDetails/RewardsPaidBackRows'
+import { renderWithIntl } from '@/test-utils/intl'
 
+jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 jest.mock('@/utils/api-fetch', () => ({ apiFetch: jest.fn() }))
 jest.mock('@/assets/payment-apps', () => ({ MERCADO_PAGO: '', PIX: '' }))
 
@@ -202,5 +205,108 @@ describe('useHistoryEntry', () => {
 
         await waitFor(() => expect(result.current.isError).toBe(true))
         expect(result.current.data).toBeUndefined()
+    })
+})
+
+describe('useHistoryEntry: a Rewards payback that lands after the payment completed', () => {
+    const qrPayment = (rewardsPaidBack?: RewardsPaidBackView) => ({
+        ok: true,
+        json: () =>
+            Promise.resolve({
+                uuid: 'qr-payment-1',
+                type: 'TRANSACTION_INTENT',
+                timestamp: '2026-12-14T21:00:00.000Z',
+                amount: '8.06',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                extraData: { kind: 'QR_PAY', ...(rewardsPaidBack ? { rewardsPaidBack } : {}) },
+            }),
+    })
+
+    function Receipt() {
+        const { data } = useHistoryEntry('qr-payment-1', 'QR_PAY')
+        const paidBack = data?.extraData?.rewardsPaidBack
+        return data && paidBack ? <RewardsPaidBackRows paidBack={paidBack} paymentUsd={Number(data.amount)} /> : null
+    }
+
+    beforeEach(() => {
+        jest.useFakeTimers()
+        mockApiFetch.mockReset()
+    })
+    afterEach(() => jest.useRealTimers())
+
+    it('polls a completed payment while its payback is PENDING, until the row reads PAID', async () => {
+        mockApiFetch
+            .mockResolvedValueOnce(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
+            .mockResolvedValue(qrPayment({ amountUsd: 2.5, state: 'PAID' }))
+        renderWithIntl(wrapper({ children: <Receipt /> }))
+
+        await waitFor(() => expect(screen.getByText('Pending')).toBeInTheDocument())
+        await act(() => jest.advanceTimersByTimeAsync(15_000))
+        await waitFor(() => expect(screen.queryByText('Pending')).not.toBeInTheDocument())
+        expect(screen.getByText('$2.50')).toBeInTheDocument()
+        expect(mockApiFetch).toHaveBeenCalledTimes(2)
+
+        // PAID is final: no more reads
+        await act(() => jest.advanceTimersByTimeAsync(60_000))
+        expect(mockApiFetch).toHaveBeenCalledTimes(2)
+    })
+
+    it('stops polling a PENDING payback after ten minutes of reads', async () => {
+        mockApiFetch.mockResolvedValue(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
+        renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY'), { wrapper })
+
+        await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1))
+        await act(() => jest.advanceTimersByTimeAsync(20 * 60_000))
+        expect(mockApiFetch).toHaveBeenCalledTimes(40)
+    })
+
+    it('starts the payback budget at the first PENDING read, so 39 settling reads before it do not spend it', async () => {
+        const settling = {
+            ...qrPayment(),
+            json: () =>
+                qrPayment()
+                    .json()
+                    .then((e) => ({ ...e, status: 'PENDING' })),
+        }
+        for (let read = 0; read < 39; read++) mockApiFetch.mockResolvedValueOnce(settling)
+        mockApiFetch
+            .mockResolvedValueOnce(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
+            .mockResolvedValueOnce(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
+            .mockResolvedValue(qrPayment({ amountUsd: 2.5, state: 'PAID' }))
+        const { result } = renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY'), { wrapper })
+
+        // PAID is final, so the extra minute adds no read
+        await act(() => jest.advanceTimersByTimeAsync(41 * 15_000 + 60_000))
+        expect(result.current.data?.extraData?.rewardsPaidBack?.state).toBe('PAID')
+        expect(mockApiFetch).toHaveBeenCalledTimes(42)
+    })
+
+    it('still stops a PENDING payback after ten minutes of reads when settling reads came first', async () => {
+        const settling = {
+            ...qrPayment(),
+            json: () =>
+                qrPayment()
+                    .json()
+                    .then((e) => ({ ...e, status: 'PENDING' })),
+        }
+        for (let read = 0; read < 39; read++) mockApiFetch.mockResolvedValueOnce(settling)
+        mockApiFetch.mockResolvedValue(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
+        renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY'), { wrapper })
+
+        await act(() => jest.advanceTimersByTimeAsync(40 * 60_000))
+        expect(mockApiFetch).toHaveBeenCalledTimes(39 + 40)
+    })
+
+    it.each([
+        ['a PAID payback', qrPayment({ amountUsd: 2.5, state: 'PAID' })],
+        ['no payback', qrPayment()],
+    ])('does not poll a completed payment with %s', async (_name, response) => {
+        mockApiFetch.mockResolvedValue(response)
+        const { result } = renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY'), { wrapper })
+
+        await waitFor(() => expect(result.current.data).toBeDefined())
+        await act(() => jest.advanceTimersByTimeAsync(60_000))
+        expect(mockApiFetch).toHaveBeenCalledTimes(1)
     })
 })

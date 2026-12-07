@@ -2288,6 +2288,7 @@ export interface paths {
                             kycVerificationDown?: boolean;
                             maintenanceBannerPaths?: string[];
                             pixBrazilOnrampMaintenance?: boolean;
+                            referralV3OfferLive?: boolean;
                         };
                     };
                 };
@@ -6591,6 +6592,16 @@ export interface paths {
                                 pixReturned?: true;
                                 /** @description On a settled Avenia Pix deposit, withdrawal, send or QR payment: Avenia’s flat fee per Pix, in reais to the centavo. Sent only with `receipt.exchange_rate` (BRL per USD, every variable fee of the providers inside), and only when both reconcile with the amounts. Deposit: (currency.amount − providerFeeBrl) ÷ rate = amount. Payout: amount × rate − providerFeeBrl = currency.amount. */
                                 providerFeeBrl?: string;
+                                /** @description On a card or QR payment that Rewards pay back, for a participant only (TASK-25308). Absent otherwise, and on a payback cancelled before it was sent: its cents went back to the Rewards. */
+                                rewardsPaidBack?: {
+                                    /** @description What Rewards paid back. */
+                                    amountUsd: number;
+                                    /**
+                                     * @description PENDING while the USDC is on its way to the wallet, PAID once it is confirmed.
+                                     * @enum {string}
+                                     */
+                                    state: "PENDING" | "PAID";
+                                };
                             } & {
                                 [key: string]: unknown;
                             };
@@ -6925,7 +6936,7 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
-                            /** @description True when the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
+                            /** @description True when the offer is live (kill_switch.referralV3OfferLive), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
                             referralOfferEligible: boolean;
                             username: string;
                         };
@@ -15529,6 +15540,22 @@ export interface paths {
                          *       "legacyEarnedUsd": 23.18,
                          *       "legacyPendingUsd": 12.4,
                          *       "offerStopped": false,
+                         *       "paybacks": [
+                         *         {
+                         *           "amountUsd": 2.5,
+                         *           "at": "2026-12-14T21:05:00.000Z",
+                         *           "paymentId": "00000000-0000-4000-8000-000000000301",
+                         *           "paymentKind": "QR_PAY",
+                         *           "state": "PENDING"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "at": "2026-12-12T20:15:30.000Z",
+                         *           "paymentId": "00000000-0000-4000-8000-000000000302",
+                         *           "paymentKind": "CARD_SPEND_AUTH",
+                         *           "state": "PAID"
+                         *         }
+                         *       ],
                          *       "rewards": [
                          *         {
                          *           "amountUsd": 20,
@@ -15697,6 +15724,22 @@ export interface paths {
                             legacyPendingUsd?: number;
                             /** @description True when Peanut stopped the referral offer by hand. */
                             offerStopped: boolean;
+                            /** @description Card and QR payments paid back from Rewards, newest first. A payback cancelled before it was sent is left out: its cents went back to the Rewards. */
+                            paybacks: {
+                                /** @description What Rewards paid back on this payment. */
+                                amountUsd: number;
+                                /**
+                                 * Format: date-time
+                                 * @description When the payback was confirmed (PAID), or reserved (PENDING).
+                                 */
+                                at: string;
+                                /** @description The card or QR payment paid back: its history entry id, read with GET /history/:entryId. */
+                                paymentId: string;
+                                /** @enum {string} */
+                                paymentKind: "CARD_SPEND_AUTH" | "QR_PAY";
+                                /** @enum {string} */
+                                state: "PENDING" | "PAID";
+                            }[];
                             /** @description Open Rewards first, then history; newest first in each. */
                             rewards: {
                                 /** @description The Reward amount. */
@@ -23704,6 +23747,8 @@ export interface components {
         RequestPaymentStatus: "PENDING" | "SUCCESSFUL" | "FAILED";
         /** @enum {string} */
         RewardDisplayState: "LOCKED" | "AVAILABLE" | "EXPIRING" | "IN_REVIEW" | "SPENT" | "EXPIRED" | "FORFEITED";
+        /** @enum {string} */
+        RewardPaybackState: "PENDING" | "PAID";
         /** @enum {string} */
         RewardReason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK" | "LEGACY_REFERRAL" | "LEGACY_AIRDROP";
         /** @enum {string} */

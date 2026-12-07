@@ -5688,10 +5688,15 @@
         "howReviewBody": "Algunas recompensas necesitan una revisión más detallada del equipo de Peanut. No tiene un plazo fijo. No tienes que hacer nada por ahora.",
         "notApprovedTitle": "{amount} no aprobado",
         "notApprovedBody": "Esta recompensa no pasó la revisión de Peanut, así que no está en el saldo. Soporte puede decirte por qué.",
+        "spentFromRewards": "Con Recompensas",
+        "spentFromBalance": "Con saldo",
+        "paybackPaid": "Devuelto en un {kind, select, QR_PAY {pago QR} other {pago con tarjeta}}",
+        "paybackPending": "A devolver en un {kind, select, QR_PAY {pago QR} other {pago con tarjeta}}",
         "iosCopy": {
             "title": "Red",
             "underReviewBody": "Peanut está revisando esto. No tienes que hacer nada por ahora.",
-            "loadFailed": "No se pudo cargar esta página."
+            "loadFailed": "No se pudo cargar esta página.",
+            "spentFromRewards": "Con Peanut"
         },
         "circleTitle": "Círculo de amigos",
         "invitedLabel": "Invitó a",

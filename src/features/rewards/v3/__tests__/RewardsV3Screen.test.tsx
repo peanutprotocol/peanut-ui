@@ -118,14 +118,14 @@ describe('the balance card', () => {
 })
 
 describe('the history', () => {
-    it('shows the three latest rewards, waiting ones first, each with one badge and its amount', async () => {
+    it('shows the three latest rows, waiting ones first: a pending payback, then rewards with one badge each', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         const rows = within(screen.getByTestId('rewards-history-preview')).getAllByRole('button')
         expect(rows).toHaveLength(3)
         expect(rows.map((row) => row.textContent)).toEqual([
+            'Paying back on a QR paymentPending$2.50',
             'Invite: miaUnder review$20',
             'Invite: miaOn the way$10',
-            'Invite: samOn the way$20',
         ])
     })
 
@@ -138,6 +138,22 @@ describe('the history', () => {
         for (const word of ['On the way', 'Under review', 'Available', 'Expired', 'Not approved'])
             expect(within(sheet).getAllByText(word)).toHaveLength(1)
         expect(within(sheet).queryByText('Spent')).not.toBeInTheDocument()
+    })
+
+    it('joins the rows into one bordered list in the preview and the sheet: no double border between two rows', async () => {
+        await renderScreen(REWARDS_EXAMPLE)
+        fireEvent.click(screen.getByRole('button', { name: 'See all' }))
+        for (const list of [
+            screen.getAllByTestId(/^rewards-history-row-/),
+            screen.getAllByTestId(/^rewards-history-sheet-row-/),
+        ]) {
+            // a payback row and a reward row each take the position ListGroup gives them
+            expect(list.length).toBeGreaterThan(2)
+            expect(list[0]).toHaveClass('rounded-t-sm')
+            expect(list[0]).not.toHaveClass('border-t-0')
+            for (const row of list.slice(1)) expect(row).toHaveClass('border-t-0')
+            expect(list[list.length - 1]).toHaveClass('rounded-b-sm')
+        }
     })
 
     it('reads the old v2 lots as one "Old balance" row, Available, $12.40', async () => {
@@ -205,7 +221,8 @@ describe('people invited', () => {
     })
 
     it('shows a locked reward as "$20 reward" with On the way, the word history uses, never as earned (F2)', async () => {
-        await renderScreen(REWARDS_EXAMPLE)
+        // no payback, so sam's reward stays among the three rows the history preview shows
+        await renderScreen({ ...REWARDS_EXAMPLE, paybacks: [] })
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(sheet).toHaveTextContent('ActivityActive')

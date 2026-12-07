@@ -152,6 +152,12 @@ export const RewardDisplayState = {
 } as const
 export type RewardDisplayState = (typeof RewardDisplayState)[keyof typeof RewardDisplayState]
 
+export const RewardPaybackState = {
+    PENDING: 'PENDING',
+    PAID: 'PAID',
+} as const
+export type RewardPaybackState = (typeof RewardPaybackState)[keyof typeof RewardPaybackState]
+
 export const RewardReason = {
     REFERRAL_INVITER: 'REFERRAL_INVITER',
     REFERRAL_FRIEND: 'REFERRAL_FRIEND',

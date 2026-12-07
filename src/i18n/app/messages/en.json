@@ -5688,10 +5688,15 @@
         "howReviewBody": "Some rewards need a closer look by the Peanut team. This has no set time. Nothing to do for now.",
         "notApprovedTitle": "{amount} not approved",
         "notApprovedBody": "This reward did not pass Peanut's review, so it is not in the balance. Support can say why.",
+        "spentFromRewards": "Spent from Rewards",
+        "spentFromBalance": "Spent from balance",
+        "paybackPaid": "Paid back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
+        "paybackPending": "Paying back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
         "iosCopy": {
             "title": "Network",
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",
-            "loadFailed": "This page did not load."
+            "loadFailed": "This page did not load.",
+            "spentFromRewards": "Spent from Peanut"
         },
         "circleTitle": "Circle of friends",
         "invitedLabel": "Invited",
