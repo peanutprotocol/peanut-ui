@@ -209,6 +209,18 @@ describe('useZeroDev registration invite boundary', () => {
         expect(mockLogXSignup).toHaveBeenCalledWith('registered-user')
     })
 
+    it('enrols X app measurement even when a step after the account exists throws', async () => {
+        mockMarkSignupAttributionPending.mockRejectedValue(new Error('storage unavailable'))
+        const { result } = renderHook(() => useZeroDev())
+
+        await act(async () => {
+            await result.current.handleRegister('new-user').catch(() => undefined)
+        })
+
+        expect(mockAttachSignupAttribution).not.toHaveBeenCalled()
+        expect(mockLogXSignup.mock.calls).toEqual([['registered-user']])
+    })
+
     it('pins the newly registered Android key before publishing the wallet client', async () => {
         mockAndroidNative = true
         const key = { authenticatorId: 'fresh-credential', rpID: 'peanut.me' }

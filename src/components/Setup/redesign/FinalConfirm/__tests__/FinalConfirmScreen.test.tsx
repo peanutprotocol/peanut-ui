@@ -49,6 +49,8 @@ jest.mock('@/components/Setup/redesign/Celebration/useCelebrationVerify', () => 
     useCelebrationVerify: () => ({ start: jest.fn(), starting: false, kycFlow: {}, modals: null }),
 }))
 jest.mock('@/services/signup-geo', () => ({ attachSignupGeo: jest.fn() }))
+const mockLogXSignup = jest.fn(async (_userId: string) => undefined)
+jest.mock('@/services/x-app-measurement', () => ({ logXSignup: (userId: string) => mockLogXSignup(userId) }))
 // 12's verify start has its own suite (CelebrationScreen.test); here 12 is the plain celebration
 jest.mock('@/components/Setup/redesign/Celebration/useVerifyStartEligible', () => ({
     useVerifyStartEligible: () => false,
@@ -943,6 +945,15 @@ describe('11 Final confirm: dev behaviour kept (ported from SignTestTransaction.
         await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
         expect(readSignupTestTransaction('user-1')).toBeNull()
         expect(events(ANALYTICS_EVENTS.SIGNUP_COMPLETED)).toEqual([expect.objectContaining({ test_tx: 'confirmed' })])
+    })
+
+    // TASK-25637: registration enrols first; this backstop covers a registration that threw after the account existed.
+    it('a completed sign-up enrols X app measurement for the account again', async () => {
+        const onComplete = jest.fn()
+        const { container } = render({ onComplete })
+        confirm(container)
+        await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+        expect(mockLogXSignup.mock.calls).toEqual([['user-1']])
     })
 
     it('P4-39 while the network is busy one Try again runs at a time, and a later one recovers', async () => {
