@@ -26,6 +26,7 @@ import { isDemoMode } from '@/utils/demo'
 import { peekActiveFixture } from '@/dev/fixtures/active'
 import { useDemoBalanceUnits } from '@/utils/demo-balance'
 import { readLastKnownSpendable, writeLastKnownSpendable } from './lastKnownSpendable'
+import { resolveSpendableBalanceState } from './spendableBalanceState'
 
 type OwnedSpendable = { owner: string | undefined; value: bigint }
 
@@ -62,14 +63,17 @@ export const useWallet = () => {
     // check if address matches user's wallet address
     const userAddress = user?.accounts.find((account) => account.type === AccountType.PEANUT_WALLET)?.identifier
 
-    // only fetch balance if both address and userAddress are defined AND they match
+    // signing / spending still require a validated kernel address that matches the profile
     const isAddressReady = !!address && !!userAddress && userAddress.toLowerCase() === address.toLowerCase()
+    const hasAddressMismatch = !!address && !!userAddress && userAddress.toLowerCase() !== address.toLowerCase()
+    // Read-only balance lookup uses the authenticated profile's wallet address as soon as
+    // it is loaded (unless a mismatched kernel address is present), so a slow or failed
+    // ZeroDev kernel init cannot silence balance reads for up to 60s.
+    const balanceAddress = userAddress && !hasAddressMismatch ? (userAddress as Address) : undefined
 
-    // Dev-only diagnostic: if the gate refuses to fetch balance even though
-    // the user has loaded, log WHY exactly once. This was the silent-$0 bug
-    // shape we hit during the 2026-04-27 card playtest — without this log
-    // the only symptom is "balance shows 0 even though chain has funds",
-    // and you have to read four hooks deep to find which condition failed.
+    // Dev-only diagnostic: if signing/balance is blocked even though the user
+    // has loaded, log WHY once so an address mismatch or missing wallet row
+    // surfaces immediately.
     const loggedReasonRef = useRef<string | null>(null)
     useEffect(() => {
         if (process.env.NODE_ENV === 'production') return
@@ -84,23 +88,32 @@ export const useWallet = () => {
               ? "no PEANUT_WALLET account in user.accounts (BE didn't return it)"
               : `address mismatch: kernel=${address} db=${userAddress}`
         if (loggedReasonRef.current !== reason) {
-            console.warn('[useWallet] balance gate is blocked → showing $0 silently. reason:', reason)
+            console.warn('[useWallet] wallet address not ready for signing. reason:', reason)
             loggedReasonRef.current = reason
         }
     }, [address, userAddress, isAddressReady, user?.user?.userId])
 
     // Use TanStack Query for auto-refreshing balance
-    // only fetch balance when the validated address is ready
-    const shouldFetchBalance = isAddressReady
     const {
         data: balanceFromQuery,
         isLoading: isFetchingBalance,
+        isFetching: isSmartQueryFetching,
+        isError: isSmartBalanceError,
+        errorUpdatedAt: smartErrorUpdatedAt = 0,
+        dataUpdatedAt: smartDataUpdatedAt = 0,
         refetch: refetchBalance,
-    } = useBalance(shouldFetchBalance ? (address as Address) : undefined)
+    } = useBalance(balanceAddress)
 
     // Rain collateral overview — loaded here so `sendTransactions` can consult
     // the current `spendingPower` when callers opt into collateral top-up.
-    const { overview: rainOverview } = useRainCardOverview()
+    const {
+        overview: rainOverview,
+        error: rainOverviewError,
+        isFetching: isRainQueryFetching,
+        errorUpdatedAt: rainErrorUpdatedAt = 0,
+        dataUpdatedAt: rainDataUpdatedAt = 0,
+        refetch: refetchRainOverview,
+    } = useRainCardOverview()
 
     // Mutation for sending money with optimistic updates
     const sendMoneyMutation = useSendMoneyMutation({ address: address as Address | undefined })
@@ -199,14 +212,21 @@ export const useWallet = () => {
     // Legacy fetchBalance function for backward compatibility
     // now it just triggers a refetch of the tanstack query
     const fetchBalance = useCallback(async () => {
-        // guard: need a validated, matching address before fetching
-        if (!isAddressReady) {
+        if (!balanceAddress) {
             console.warn('Skipping fetch balance, wallet address not ready or does not match user address.')
             return
         }
 
         await refetchBalance()
-    }, [isAddressReady, refetchBalance])
+    }, [balanceAddress, refetchBalance])
+
+    // Refetch both balance legs in parallel (used by UI retry controls when a read fails).
+    const retryBalance = useCallback(async () => {
+        const tasks: Promise<unknown>[] = []
+        if (balanceAddress) tasks.push(refetchBalance())
+        if (refetchRainOverview) tasks.push(refetchRainOverview())
+        await Promise.allSettled(tasks)
+    }, [balanceAddress, refetchBalance, refetchRainOverview])
 
     // demo mode: mutable, persisted balance overlay (utils/demo-balance.ts) —
     // debited on each simulated send so the displayed balance updates and
@@ -229,8 +249,8 @@ export const useWallet = () => {
     // never as headroom.
     const balance = demoMode ? demoBalanceUnits : balanceFromQuery
 
-    // consider balance as fetching until: address is validated and query has resolved
-    const isBalanceLoading = demoMode ? false : !isAddressReady || isFetchingBalance
+    // consider balance as fetching until: wallet address is known and query has resolved
+    const isBalanceLoading = demoMode ? false : !balanceAddress || isFetchingBalance
 
     // Total spendable balance: smart-account balance + Rain collateral. What we
     // show, what useSpendBundle can route this instant, and what every
@@ -280,32 +300,52 @@ export const useWallet = () => {
     // the settled total actually moved, not on every 30s poll.
     const persistedSpendableRef = useRef<OwnedSpendable | undefined>(undefined)
     const rainBalanceUnavailable = !!rainOverview?.balanceUnavailable
+    // TanStack Query v5 resets `isError` / `error` back to pending while refetching a
+    // query that failed with no prior data. Compare `errorUpdatedAt > dataUpdatedAt` so
+    // background or manual retries keep the explicit unavailable state on screen instead
+    // of flashing back to a bare loading spinner.
+    const smartReadFailed =
+        Boolean(isSmartBalanceError) || (smartErrorUpdatedAt > 0 && smartErrorUpdatedAt > smartDataUpdatedAt)
+    const rainReadFailed =
+        Boolean(rainOverviewError) ||
+        (rainErrorUpdatedAt > 0 && rainErrorUpdatedAt > rainDataUpdatedAt) ||
+        rainBalanceUnavailable
+    const hasReadError = !demoMode && (smartReadFailed || rainReadFailed)
+    const isRetryingBalance = anyFetching || Boolean(isSmartQueryFetching) || Boolean(isRainQueryFetching)
     useEffect(() => {
-        if (anyFetching || !isRainReady || rawSpendableBalance === undefined || demoMode) return
+        if (anyFetching || !isRainReady || rawSpendableBalance === undefined || demoMode || hasReadError) return
         setStableSpendable((prev) =>
             prev !== undefined && prev.owner === userId && prev.value === rawSpendableBalance
                 ? prev
                 : { owner: userId, value: rawSpendableBalance }
         )
-        // A served-stale Rain value (balanceUnavailable) may paint, but must not
-        // seed the last-known-good cache — that is reserved for live reads.
-        if (rainBalanceUnavailable) return
         const persisted = persistedSpendableRef.current
         if (persisted !== undefined && persisted.owner === userId && persisted.value === rawSpendableBalance) return
         persistedSpendableRef.current = { owner: userId, value: rawSpendableBalance }
         writeLastKnownSpendable(userId, rawSpendableBalance)
-    }, [anyFetching, isRainReady, rawSpendableBalance, userId, demoMode, rainBalanceUnavailable])
+    }, [anyFetching, isRainReady, rawSpendableBalance, userId, demoMode, hasReadError])
 
-    // Show the stable value once we have one, then the live sum once Rain has
-    // answered, then the persisted last-known-good — so a cold start paints the
-    // previous number immediately and corrects it in the background rather than
-    // flashing $0. Cache is DISPLAY only; the gates below stay on the live
-    // `availableSpendableBalance`.
-    const spendableBalance = stableForUser ?? (isRainReady ? rawSpendableBalance : lastKnownForUser)
-    const isSpendableBalanceLoading = demoMode ? false : spendableBalance === undefined
-    // True while the number on screen came from cache and the live sum is still
-    // pending — lets the UI mark it as refreshing instead of asserting it.
-    const isSpendableBalanceStale = !demoMode && stableForUser === undefined && !isRainReady && !!lastKnownForUser
+    const spendableBalanceState = useMemo(
+        () =>
+            resolveSpendableBalanceState({
+                demoMode,
+                liveTotal: rawSpendableBalance,
+                isRainKnown: isRainReady,
+                hasReadError,
+                stableTotal: stableForUser,
+                lastKnownTotal: lastKnownForUser,
+                isRetrying: isRetryingBalance,
+            }),
+        [demoMode, rawSpendableBalance, isRainReady, hasReadError, stableForUser, lastKnownForUser, isRetryingBalance]
+    )
+
+    const spendableBalance =
+        spendableBalanceState.status === 'ready' || spendableBalanceState.status === 'stale'
+            ? spendableBalanceState.amount
+            : undefined
+    const isSpendableBalanceLoading = spendableBalanceState.status === 'loading'
+    const isSpendableBalanceStale = spendableBalanceState.status === 'stale'
+    const isSpendableBalanceUnavailable = spendableBalanceState.status === 'unavailable'
     // True once `hasSufficientSpendableBalance` can give a real answer: both live
     // terms have arrived. The display cache plays no part, so a cached total on
     // screen never reads as spendable. Not `!isBalanceLoading`: a balance query
@@ -318,18 +358,20 @@ export const useWallet = () => {
 
     // formatted balance for display (e.g. "1,234.56"). Smart-account only —
     // use `formattedSpendableBalance` below for user-facing widgets that
-    // should reflect total spendable (smart + Rain collateral).
+    // should reflect total spendable (smart + Rain collateral). Returns '' when
+    // unknown so an unreadable balance never renders as a confident "$0".
     const formattedBalance = useMemo(() => {
-        if (balance === undefined) return '0'
+        if (balance === undefined) return ''
         return formatUsdcBalance(balance)
     }, [balance])
 
     // Total spendable (smart + Rain collateral) formatted for display. All
     // payment-input forms show THIS rather than the smart-only number — otherwise
     // a user with funds split across smart and collateral sees a smaller balance
-    // than they actually have (2026-05-08 jotest097 report TASK-19573).
+    // than they actually have (2026-05-08 jotest097 report TASK-19573). Returns ''
+    // when unknown so AmountInput never prints a confident "Balance: $0".
     const formattedSpendableBalance = useMemo(() => {
-        if (spendableBalance === undefined) return '0'
+        if (spendableBalance === undefined) return ''
         return formatUsdcBalance(spendableBalance)
     }, [spendableBalance])
 
@@ -367,9 +409,12 @@ export const useWallet = () => {
         sendTransactions,
         sendMoney,
         fetchBalance,
+        retryBalance,
+        spendableBalanceState,
         isFetchingBalance: isBalanceLoading,
         isFetchingSpendableBalance: isSpendableBalanceLoading,
         isSpendableBalanceStale,
+        isSpendableBalanceUnavailable,
         isSpendableBalanceReady,
         isSpendableBalanceSettled,
     }

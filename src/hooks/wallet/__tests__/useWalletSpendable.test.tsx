@@ -33,18 +33,40 @@ let mockRainOverview:
     | undefined
 let mockAnyFetching: boolean
 let mockSmartLoading: boolean
+let mockSmartFetching: boolean
+let mockSmartError: boolean
+let mockSmartErrorUpdatedAt: number
+let mockSmartDataUpdatedAt: number
+let mockRainError: Error | null
+let mockRainErrorUpdatedAt: number
+let mockRainDataUpdatedAt: number
+let mockRainFetching: boolean
 let mockKernelAddress: string | undefined
+const mockRefetchBalance = jest.fn().mockResolvedValue({})
+const mockRefetchRain = jest.fn().mockResolvedValue({})
 
 jest.mock('../useBalance', () => ({
     useBalance: (address: string | undefined) => ({
         data: address ? mockSmartBalance : undefined,
         isLoading: !!address && mockSmartLoading,
-        refetch: jest.fn(),
+        isFetching: !!address && mockSmartFetching,
+        isError: !!address && mockSmartError,
+        errorUpdatedAt: address ? mockSmartErrorUpdatedAt : 0,
+        dataUpdatedAt: address ? mockSmartDataUpdatedAt : 0,
+        refetch: mockRefetchBalance,
     }),
 }))
 
 jest.mock('../../useRainCardOverview', () => ({
-    useRainCardOverview: () => ({ overview: mockRainOverview, isLoading: false }),
+    useRainCardOverview: () => ({
+        overview: mockRainOverview,
+        isLoading: false,
+        isFetching: mockRainFetching,
+        error: mockRainError,
+        errorUpdatedAt: mockRainErrorUpdatedAt,
+        dataUpdatedAt: mockRainDataUpdatedAt,
+        refetch: mockRefetchRain,
+    }),
     RAIN_CARD_OVERVIEW_QUERY_KEY: 'rain-card-overview',
 }))
 
@@ -86,9 +108,19 @@ beforeEach(() => {
     mockRainOverview = undefined
     mockAnyFetching = false
     mockSmartLoading = false
+    mockSmartFetching = false
+    mockSmartError = false
+    mockSmartErrorUpdatedAt = 0
+    mockSmartDataUpdatedAt = 0
+    mockRainError = null
+    mockRainErrorUpdatedAt = 0
+    mockRainDataUpdatedAt = 0
+    mockRainFetching = false
     mockKernelAddress = WALLET_ADDRESS
     mockDemoMode = false
     mockDemoBalanceUnits = undefined
+    mockRefetchBalance.mockClear()
+    mockRefetchRain.mockClear()
 })
 
 describe('useWallet spendable balance', () => {
@@ -152,7 +184,8 @@ describe('useWallet spendable balance', () => {
         expect(readLastKnownSpendable(USER_ID)).toBe(usd(80)) // not overwritten with 0
     })
 
-    // A stale-but-present balance is still better than the FE's own older cache.
+    // A stale-but-present balance is still better than the FE's own older cache,
+    // and stays flagged stale so the UI shows it is refreshing instead of live.
     it('uses a stale served balance when the backend flags it unavailable', async () => {
         writeLastKnownSpendable(USER_ID, usd(80))
         mockSmartBalance = usd(5)
@@ -161,7 +194,13 @@ describe('useWallet spendable balance', () => {
         const { result } = renderHook(() => useWallet())
 
         await waitFor(() => expect(result.current.spendableBalance).toBe(usd(35)))
-        expect(result.current.isSpendableBalanceStale).toBe(false)
+        expect(result.current.isSpendableBalanceStale).toBe(true)
+        expect(result.current.spendableBalanceState).toEqual({
+            status: 'stale',
+            amount: usd(35),
+            failed: true,
+            isRetrying: false,
+        })
         // ...but a served-stale value must never refresh the last-known-good
         // cache — that is reserved for authoritative live reads.
         expect(readLastKnownSpendable(USER_ID)).toBe(usd(80))
@@ -278,7 +317,9 @@ describe('useWallet spendable balance', () => {
 
             const { result } = renderHook(() => useWallet())
 
-            await waitFor(() => expect(result.current.isFetchingSpendableBalance).toBe(true))
+            await waitFor(() => expect(result.current.spendableBalance).toBe(usd(cached)))
+            expect(result.current.isSpendableBalanceStale).toBe(true)
+            expect(result.current.isFetchingSpendableBalance).toBe(false)
             expect(result.current.isSpendableBalanceReady).toBe(false)
         })
 
@@ -337,5 +378,154 @@ describe('useWallet spendable balance', () => {
         } finally {
             nowSpy.mockRestore()
         }
+    })
+
+    describe('failed balance reads — never show 0 when unknown', () => {
+        it('returns ready on success and writes the live total to the display cache', async () => {
+            mockSmartBalance = usd(415.25)
+            mockRainOverview = { balance: { spendingPower: 0 }, balanceUnavailable: false }
+
+            const { result } = renderHook(() => useWallet())
+
+            await waitFor(() =>
+                expect(result.current.spendableBalanceState).toEqual({ status: 'ready', amount: usd(415.25) })
+            )
+            expect(result.current.isSpendableBalanceStale).toBe(false)
+            expect(result.current.isSpendableBalanceUnavailable).toBe(false)
+            expect(result.current.formattedSpendableBalance).toBe('415.25')
+            await waitFor(() => expect(readLastKnownSpendable(USER_ID)).toBe(usd(415.25)))
+        })
+
+        it('shows the last known balance as stale when wallet RPC fails after Rain answered', async () => {
+            // Exact 7 Dec 03:10Z shape: wallet RPC failed (unavailable), Rain answered card $0.
+            writeLastKnownSpendable(USER_ID, usd(420))
+            mockSmartBalance = undefined
+            mockSmartError = true
+            mockRainOverview = { balance: { spendingPower: 0 }, balanceUnavailable: false }
+
+            const { result } = renderHook(() => useWallet())
+
+            await waitFor(() => expect(result.current.spendableBalance).toBe(usd(420)))
+            expect(result.current.spendableBalanceState).toEqual({
+                status: 'stale',
+                amount: usd(420),
+                failed: true,
+                isRetrying: false,
+            })
+            expect(result.current.isSpendableBalanceStale).toBe(true)
+            expect(result.current.isSpendableBalanceUnavailable).toBe(false)
+            expect(result.current.isSpendableBalanceReady).toBe(false)
+            expect(result.current.formattedSpendableBalance).toBe('420')
+        })
+
+        it('enters unavailable (never 0) when wallet RPC fails with no previous balance', async () => {
+            mockSmartBalance = undefined
+            mockSmartError = true
+            mockRainOverview = { balance: { spendingPower: 0 }, balanceUnavailable: false }
+
+            const { result } = renderHook(() => useWallet())
+
+            await waitFor(() =>
+                expect(result.current.spendableBalanceState).toEqual({ status: 'unavailable', isRetrying: false })
+            )
+            expect(result.current.spendableBalance).toBeUndefined()
+            expect(result.current.formattedSpendableBalance).toBe('')
+            expect(result.current.formattedBalance).toBe('')
+            expect(result.current.isFetchingSpendableBalance).toBe(false)
+            expect(result.current.isSpendableBalanceUnavailable).toBe(true)
+            expect(result.current.isSpendableBalanceReady).toBe(false)
+        })
+
+        it('enters unavailable (never 0) when Rain fails with no previous balance', async () => {
+            mockSmartBalance = 0n
+            mockRainOverview = undefined
+            mockRainError = new Error('Rain timeout')
+
+            const { result } = renderHook(() => useWallet())
+
+            await waitFor(() =>
+                expect(result.current.spendableBalanceState).toEqual({ status: 'unavailable', isRetrying: false })
+            )
+            expect(result.current.spendableBalance).toBeUndefined()
+            expect(result.current.formattedSpendableBalance).toBe('')
+            expect(result.current.isSpendableBalanceUnavailable).toBe(true)
+        })
+
+        it('keeps the previous session balance as stale when a later refetch fails', async () => {
+            mockSmartBalance = usd(420)
+            mockRainOverview = { balance: { spendingPower: 0 }, balanceUnavailable: false }
+
+            const { result, rerender } = renderHook(() => useWallet())
+            await waitFor(() =>
+                expect(result.current.spendableBalanceState).toEqual({ status: 'ready', amount: usd(420) })
+            )
+
+            // Later RPC refetch fails — keep the previous value and mark it stale/failed.
+            mockSmartError = true
+            rerender()
+
+            await waitFor(() =>
+                expect(result.current.spendableBalanceState).toEqual({
+                    status: 'stale',
+                    amount: usd(420),
+                    failed: true,
+                    isRetrying: false,
+                })
+            )
+            expect(result.current.spendableBalance).toBe(usd(420))
+            expect(result.current.isSpendableBalanceStale).toBe(true)
+        })
+
+        it('reads the balance from the profile address while kernel init is pending, keeping signing gated', async () => {
+            mockKernelAddress = undefined
+            mockSmartBalance = usd(420)
+            mockRainOverview = { balance: { spendingPower: 0 }, balanceUnavailable: false }
+
+            const { result } = renderHook(() => useWallet())
+
+            await waitFor(() => expect(result.current.spendableBalance).toBe(usd(420)))
+            expect(result.current.address).toBeUndefined()
+            expect(result.current.isSpendableBalanceReady).toBe(false)
+        })
+
+        it('refetches both balance legs on retryBalance', async () => {
+            mockSmartBalance = undefined
+            mockSmartError = true
+            mockRainOverview = undefined
+            mockRainError = new Error('timeout')
+
+            const { result } = renderHook(() => useWallet())
+            await result.current.retryBalance()
+
+            expect(mockRefetchBalance).toHaveBeenCalledTimes(1)
+            expect(mockRefetchRain).toHaveBeenCalledTimes(1)
+        })
+
+        it('stays unavailable (retrying) instead of flashing back to loading when TanStack resets isError on refetch', async () => {
+            mockSmartBalance = undefined
+            mockSmartError = false
+            mockSmartFetching = true
+            mockSmartErrorUpdatedAt = 1000
+            mockSmartDataUpdatedAt = 0
+            mockRainOverview = { balance: { spendingPower: 0 }, balanceUnavailable: false }
+
+            const { result, rerender } = renderHook(() => useWallet())
+
+            await waitFor(() =>
+                expect(result.current.spendableBalanceState).toEqual({ status: 'unavailable', isRetrying: true })
+            )
+            expect(result.current.isFetchingSpendableBalance).toBe(false)
+            expect(result.current.isSpendableBalanceUnavailable).toBe(true)
+
+            // Once the retry succeeds, dataUpdatedAt catches up and state resolves to ready.
+            mockSmartBalance = usd(125)
+            mockSmartFetching = false
+            mockSmartDataUpdatedAt = 2000
+            rerender()
+
+            await waitFor(() =>
+                expect(result.current.spendableBalanceState).toEqual({ status: 'ready', amount: usd(125) })
+            )
+        })
     })
 })
