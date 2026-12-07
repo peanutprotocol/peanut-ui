@@ -743,6 +743,7 @@ async function doRestore(): Promise<RestoredContext | null> {
         const clipboard = await readClipboardHandoff()
         raw = clipboard.raw
         clipboardUnavailable = clipboard.unavailable
+        if (clipboard.stale) clipboardMiss = DEFERRED_LINK_OUTCOMES.CLIPBOARD_REJECTED
     } else {
         markConsumed()
     }
@@ -824,17 +825,20 @@ async function doRestore(): Promise<RestoredContext | null> {
 
     registerWebDistinctId(payload)
 
-    // privacy: clear the consumed hand-off off the clipboard. after the flag —
-    // an interrupted clear can't cause a re-read. single space: some platforms
-    // reject writing an empty string.
-    if (channel === 'clipboard') {
-        try {
-            const { Clipboard } = await import('@capacitor/clipboard')
-            await Clipboard.write({ string: ' ' })
-        } catch {}
-    }
+    if (channel === 'clipboard') await clearClipboardHandoff()
 
     return restored
+}
+
+/**
+ * Privacy: takes a read hand-off off the clipboard. Called after the read flag, so an interrupted clear can't cause a
+ * re-read. Single space: some platforms reject writing an empty string.
+ */
+async function clearClipboardHandoff(): Promise<void> {
+    try {
+        const { Clipboard } = await import('@capacitor/clipboard')
+        await Clipboard.write({ string: ' ' })
+    } catch {}
 }
 
 /**
@@ -868,7 +872,7 @@ export function closeAndroidClipboardHandoff(): void {
  * The clipboard text, read only when it probably holds a url: the hand-off is
  * always one, so most unrelated text never raises the iOS paste prompt or the
  * Android "pasted from your clipboard" notice. Both checks read metadata only.
- * A stale hand-off reads as nothing.
+ * A stale hand-off reads as nothing and is cleared, so it cannot surface on a later read.
  */
 async function readClipboardHandoff(
     claimRead: () => boolean = () => true
@@ -879,8 +883,11 @@ async function readClipboardHandoff(
             return { raw: null, stale: false, unavailable: false, read: false }
         const { Clipboard } = await import('@capacitor/clipboard')
         const raw = (await Clipboard.read()).value ?? null
-        if (raw && isStaleClipboardHandoff(raw))
-            return { raw: null, stale: !!parseDeferredPayload(raw), unavailable: false, read: true }
+        if (raw && isStaleClipboardHandoff(raw)) {
+            const stale = !!parseDeferredPayload(raw)
+            if (stale) await clearClipboardHandoff()
+            return { raw: null, stale, unavailable: false, read: true }
+        }
         return { raw, stale: false, unavailable: false, read: true }
     } catch {
         // user declined the paste prompt, or clipboard unavailable

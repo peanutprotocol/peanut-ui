@@ -1058,7 +1058,7 @@ describe('restoreDeferredContext', () => {
         })
     })
 
-    it('ignores a clipboard hand-off older than a day, so an earlier visit cannot credit its inviter', async () => {
+    it('ios: rejects and clears a clipboard hand-off older than a day, so an earlier visit cannot credit its inviter', async () => {
         mockIsIOSNative.mockReturnValue(true)
         mockClipboardHasStrings.mockResolvedValue(true)
         mockClipboardHasProbableWebUrl.mockResolvedValue(true)
@@ -1067,6 +1067,27 @@ describe('restoreDeferredContext', () => {
 
         await expect(restoreDeferredContext()).resolves.toBeNull()
         expect(readInviteCode()).toBe('')
+        expect(clipboardWrite).toHaveBeenCalledWith({ string: ' ' })
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'clipboard_rejected',
+        })
+    })
+
+    it('ios: restores and clears a clipboard hand-off younger than a day', async () => {
+        mockIsIOSNative.mockReturnValue(true)
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        const issuedAt = Date.now() - CLIPBOARD_HANDOFF_TTL_MS + 60_000
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=fresh', issuedAt) })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('fresh')
+        expect(clipboardWrite).toHaveBeenCalledWith({ string: ' ' })
+        expect(posthogCapture).toHaveBeenCalledWith(
+            'deferred_link_restored',
+            expect.objectContaining({ channel: 'clipboard', outcome: 'restored' })
+        )
     })
 
     it('accepts a clipboard hand-off without an issue time, as older web pages wrote it', async () => {
@@ -1279,7 +1300,7 @@ describe('restoreDeferredContext', () => {
         })
     })
 
-    it('android: reports a hand-off older than a day as clipboard_rejected, apart from clipboard text that is not ours', async () => {
+    it('android: reports a hand-off older than a day as clipboard_rejected and clears it, apart from clipboard text that is not ours', async () => {
         mockIsAndroidNative.mockReturnValue(true)
         getReferrer.mockResolvedValue({ referrer: null })
         mockClipboardHasStrings.mockResolvedValue(true)
@@ -1289,6 +1310,7 @@ describe('restoreDeferredContext', () => {
 
         await expect(restoreDeferredContext()).resolves.toBeNull()
         expect(readInviteCode()).toBe('')
+        expect(clipboardWrite).toHaveBeenCalledWith({ string: ' ' })
         expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
             channel: 'clipboard',
             outcome: 'clipboard_rejected',
