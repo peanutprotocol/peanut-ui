@@ -15,6 +15,7 @@ let mockGate: 'start' | 'resume' | 'wait' | null = 'start'
 
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ openSupportWithMessage: mockOpenSupportWithMessage }),
+    useModalsContextOptional: () => ({ openSupportWithMessage: mockOpenSupportWithMessage }),
 }))
 jest.mock('@/features/verification/useIdCheckGate', () => ({
     useIdCheckGate: (...args: unknown[]) => {

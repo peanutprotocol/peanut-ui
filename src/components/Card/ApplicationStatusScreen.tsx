@@ -7,6 +7,7 @@ import NavHeader from '@/components/Global/NavHeader'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import Loading from '@/components/Global/Loading'
 import { Button } from '@/components/0_Bruddle/Button'
+import { Callout } from '@/components/0_Bruddle/Callout'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { DocumentRequestState } from '@/components/Kyc/DocumentRequestState'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
@@ -236,10 +237,11 @@ const ApplicationStatusScreen: FC<Props> = ({
                             {idCheckLabel}
                         </Button>
                     )}
+                    {/* a flow failure (design.md, error display) */}
                     {idCheckLabel && idCheck?.error && (
-                        <p role="alert" className="text-body-s text-foreground-error">
+                        <Callout priority="error" className="w-full text-left">
                             {idCheck.error}
-                        </p>
+                        </Callout>
                     )}
                     {variant === 'setup-hold' && onContactSupport && (
                         <LinkButton
