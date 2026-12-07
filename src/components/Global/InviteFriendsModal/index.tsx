@@ -11,6 +11,7 @@ import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { useAuth } from '@/context/authContext'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
 import { useLocale } from 'next-intl'
 import { useEffect, useRef } from 'react'
@@ -35,9 +36,10 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
     const t = useAppTranslations('global')
     const tOffer = useReferralOfferTranslations('global')
     const locale = useLocale()
+    const offerLive = useReferralOfferLive()
     const { user } = useAuth()
     const { inviteLink } = generateInviteCodeLink(username, REFERRAL_SOURCES.INVITE_MODAL, origin)
-    const offer = sharerSeesReferralOffer(user?.residence) ? referralOfferValues(locale) : null
+    const offer = sharerSeesReferralOffer(user?.residence, offerLive) ? referralOfferValues(locale) : null
     const showRewardsV3 = useRewardsV3Screen()
     // outside the offer the v3 rewards screen promises nothing per friend payment, so neither does its modal
     const noOfferDescription = showRewardsV3

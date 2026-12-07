@@ -43,6 +43,13 @@ jest.mock('@/components/Global/Drawer', () => ({
 
 import { RewardsV3Screen } from '../RewardsV3Screen'
 
+// the money switch is on unless a test turns it off; kill-switches-store.test.ts covers off, missing and failed answers
+let mockOfferLive = true
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => mockOfferLive,
+}))
+
 const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
 
 async function renderScreen(data: RewardsResponse) {
@@ -75,6 +82,7 @@ beforeAll(() => {
 afterAll(() => jest.useRealTimers())
 beforeEach(() => {
     mockCountry = 'AR'
+    mockOfferLive = true
     mockOpenSupport.mockClear()
 })
 
@@ -244,5 +252,14 @@ describe('empty', () => {
         const card = await renderScreen(REWARDS_NEW_INVITER)
         expect(within(card).getByText('Share your link so friends can join you on Peanut.')).toBeInTheDocument()
         expect(screen.queryByText(/Get \$/)).not.toBeInTheDocument()
+    })
+
+    it('keeps the heading when the money switch is off, and never names money', async () => {
+        mockOfferLive = false
+        const card = await renderScreen(REWARDS_NEW_INVITER)
+        const offer = within(card).getByTestId('rewards-offer')
+        expect(within(offer).getByText('Invite your friends')).toHaveClass('text-heading-s')
+        expect(within(offer).getByText('Share your link so friends can join you on Peanut.')).toBeInTheDocument()
+        expect(offer).not.toHaveTextContent('$')
     })
 })

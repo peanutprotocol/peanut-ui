@@ -9,9 +9,10 @@ import {
 } from '@/constants/referral-v3.consts'
 import type { ResidenceProfile } from '@/interfaces/interfaces'
 
-// the season window and the stop switch; a friend's market comes from the api (referralOfferEligible)
-export function referralOfferOpen(now: Date = new Date()): boolean {
-    if (REFERRAL_V3_OFFER_STOPPED) return false
+// the money switch (useReferralOfferLive), the season window and the stop switch; a friend's market
+// comes from the api (referralOfferEligible)
+export function referralOfferOpen(offerLive: boolean, now: Date = new Date()): boolean {
+    if (!offerLive || REFERRAL_V3_OFFER_STOPPED) return false
     const today = now.toISOString().slice(0, 10)
     return today >= REFERRAL_V3_SEASON_START && today <= REFERRAL_V3_OFFER_END
 }
@@ -20,11 +21,14 @@ export function referralOfferOpen(now: Date = new Date()): boolean {
 // geo observations never count as residence (guess, konrad q5)
 export function sharerSeesReferralOffer(
     residence: ResidenceProfile | null | undefined,
+    offerLive: boolean,
     now: Date = new Date()
 ): boolean {
     const country = residence?.verified?.country || residence?.declared?.country
     return (
-        referralOfferOpen(now) && !!country && REFERRAL_V3_SHARER_OFFER_COUNTRIES.includes(country.trim().toUpperCase())
+        referralOfferOpen(offerLive, now) &&
+        !!country &&
+        REFERRAL_V3_SHARER_OFFER_COUNTRIES.includes(country.trim().toUpperCase())
     )
 }
 

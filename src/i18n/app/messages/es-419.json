@@ -5669,6 +5669,7 @@
         "offerHeadline": "Gana {amount} por cada amigo",
         "offerFriend": "Para amigos en países elegibles. Ellos también reciben {amount} de vuelta.",
         "offerNone": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
+        "offerNoneHeading": "Invita a tus amigos",
         "seeAll": "Ver todo",
         "reasonLegacy": "Saldo anterior",
         "rewardAmount": "Recompensa de {amount}",

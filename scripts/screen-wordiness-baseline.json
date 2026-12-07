@@ -94,7 +94,7 @@
         "features/rates-fees/FeesScheduleView.tsx": 85,
         "features/rates-fees/RatesAndFeesScreen.tsx": 105,
         "features/rewards/v3/RewardsHowItWorksSheet.tsx": 102,
-        "features/rewards/v3/RewardsV3Screen.tsx": 72,
+        "features/rewards/v3/RewardsV3Screen.tsx": 75,
         "features/verification/components/AccountDrawer.tsx": 71,
         "features/verification/components/AccountsDrawer.tsx": 76,
         "features/verification/components/CardDrawer.tsx": 76,

@@ -2653,6 +2653,8 @@ const USERNAME_TAKEN_ANSWER = {}
 
 /** A day inside the referral v3 friend offer window (REFERRAL_V3_SEASON_START to REFERRAL_V3_OFFER_END). */
 const INVITE_OFFER_WINDOW_NOW = '2026-12-15T12:00:00.000Z'
+/** The money switch for the friend offer; the demo api answers {} (off), so offer fixtures turn it on. */
+const REFERRAL_OFFER_LIVE = { referralV3OfferLive: true }
 /**
  * The invite page's lookup of a link from alice, a demo contact whose public profile the demo api serves. The api
  * decides the friend's offer by the visitor's country (here: residence answer or ip), so each fixture names it.
@@ -2812,6 +2814,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
                     onboardingResolved: true,
                     referralOfferEligible: true,
                 },
+                'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             },
             // inside the referral v3 offer window; the capture's own day is before the season
             now: INVITE_OFFER_WINDOW_NOW,
@@ -2830,6 +2833,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
                     onboardingResolved: true,
                     referralOfferEligible: true,
                 },
+                'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             },
             now: INVITE_OFFER_WINDOW_NOW,
             capture: { expectSelector: '[data-setup-stage][data-setup-state="found"]' },
@@ -3892,6 +3896,7 @@ export const FIXTURES: Record<string, Fixture> = {
             // a visitor in Argentina: the api finds the friend's market
             'POST /invites/validate': invitedByAlice(true),
             'GET /users/username/alice': { badges: [ALICE_BETA_TESTER_BADGE] },
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
         },
         now: INVITE_OFFER_WINDOW_NOW,
         capture: { expectSelector: '[data-testid="shared-badge-row"]' },
@@ -4154,6 +4159,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 Rewards for a new inviter where the offer runs: only the balance card, with the offer.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_NEW_INVITER,
             'GET /users/me': {
                 residence: {
@@ -4256,6 +4262,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home: an invited friend just earned their first reward.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FIRST_FRIEND_REWARD,
             // the prompt waits for a session with no other interrupt and no open to-do list; the server's policy lets a capture's first one open it
             'GET /users/me/attention': {
@@ -7059,6 +7066,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Early-user reward drawer over home, opened by the user flag.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /users/me': { showEarlyUserModal: true },
             // the announcement waits for a quiet third session; the server's policy lets a capture's first one open it
             'GET /users/me/attention': {
