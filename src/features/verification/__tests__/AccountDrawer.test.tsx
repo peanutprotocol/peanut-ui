@@ -160,7 +160,7 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
 })
 
 describe('working route and accept-terms CTA (Release 172)', () => {
-    it('keeps Got it primary on an under_review account per design.md (action: none) with late support link', () => {
+    const renderReview = (daysAgo: number) => {
         const onOpenWorking = jest.fn()
         const onContactSupport = jest.fn()
         renderWithIntl(
@@ -171,19 +171,35 @@ describe('working route and accept-terms CTA (Release 172)', () => {
                 word="under_review"
                 providerId="bridge"
                 addressStep={false}
-                since={new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString()}
+                since={new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString()}
                 workingRoute={{ kind: 'crypto', onOpen: onOpenWorking }}
                 onStep={jest.fn()}
                 onOtherWays={jest.fn()}
                 onContactSupport={onContactSupport}
             />
         )
-        expect(screen.queryByTestId('account-drawer-working-route')).toBeNull()
-        expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
-        const support = screen.getByRole('button', { name: messages.verification.late.messageUs })
-        fireEvent.click(support)
+        return { drawer: screen.getByTestId('verification-account-drawer'), onOpenWorking, onContactSupport }
+    }
+
+    it('leads with the working route on an under_review account, without "Nothing to do for now."', () => {
+        const { drawer, onOpenWorking } = renderReview(2)
+        expect(drawer).toHaveTextContent(messages.verification.drawers.reviewing)
+        expect(drawer).not.toHaveTextContent(messages.verification.drawers.nothingToDo)
+        expect(screen.queryByRole('button', { name: messages.common.gotIt })).toBeNull()
+        const cta = screen.getByTestId('account-drawer-working-route')
+        expect(cta).toHaveTextContent('Add money with crypto')
+        fireEvent.click(cta)
+        expect(onOpenWorking).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the late support link beside the working route on a review over a week old', () => {
+        const { drawer, onContactSupport } = renderReview(9)
+        expect(drawer).toHaveTextContent(
+            `${messages.verification.drawers.reviewing} ${messages.verification.late.body}`
+        )
+        expect(screen.getByTestId('account-drawer-working-route')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: messages.verification.late.messageUs }))
         expect(onContactSupport).toHaveBeenCalledTimes(1)
-        expect(onOpenWorking).not.toHaveBeenCalled()
     })
 
     it('keeps a closed account on Contact support alone with no add-money link', () => {

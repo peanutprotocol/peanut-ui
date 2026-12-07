@@ -175,7 +175,7 @@ describe('the Accounts drawer', () => {
         expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
     })
 
-    it('keeps Got it on an under_review Accounts drawer with no add-money primary', () => {
+    it('routes from an under_review Accounts drawer with no working account to the working route (crypto)', async () => {
         mockDrawer = 'accounts'
         mockAccountsModel = {
             word: 'under_review',
@@ -184,12 +184,64 @@ describe('the Accounts drawer', () => {
             transfers: [],
             arsPay: null,
             pixSend: null,
-            otherWays: false,
+            otherWays: true,
             hasWorkingBank: false,
             lateWait: false,
         }
         renderWithIntl(<VerificationDrawerHost />)
-        expect(screen.queryByTestId('verification-working-route-cta')).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull()
+        fireEvent.click(screen.getByTestId('verification-working-route-cta'))
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+})
+
+describe('the one-account drawer under review', () => {
+    const reviewing = (currency: 'USD' | 'EUR') => {
+        mockDrawer = 'account'
+        mockSubject = currency
+        mockCapabilities = {
+            features: {
+                qr: { state: 'on' },
+                card: { state: 'ready' },
+                bank: {
+                    state: 'setting_up',
+                    accounts: { USD: { state: 'on' }, [currency]: { state: 'setting_up', inReview: true } },
+                },
+                local: { state: 'refused', accounts: {} },
+            },
+        }
+    }
+    const accounts = (hasWorkingBank: boolean): AccountsDrawerModel => ({
+        word: hasWorkingBank ? 'available' : 'under_review',
+        mine: [],
+        holders: { user: [], provider: [] },
+        transfers: [],
+        arsPay: null,
+        pixSend: null,
+        otherWays: !hasWorkingBank,
+        hasWorkingBank,
+        lateWait: false,
+    })
+
+    it('offers the working route while no bank account works', async () => {
+        reviewing('USD')
+        mockAccountsModel = accounts(false)
+        renderWithIntl(<VerificationDrawerHost />)
+        const drawer = screen.getByTestId('verification-account-drawer')
+        expect(drawer).toHaveTextContent('Under review')
+        expect(drawer).not.toHaveTextContent('Nothing to do for now.')
+        fireEvent.click(screen.getByTestId('account-drawer-working-route'))
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+
+    it('keeps Got it when another bank account works', () => {
+        reviewing('EUR')
+        mockAccountsModel = accounts(true)
+        renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.getByTestId('verification-account-drawer')).toHaveTextContent('Nothing to do for now.')
+        expect(screen.queryByTestId('account-drawer-working-route')).toBeNull()
         expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
     })
 })
