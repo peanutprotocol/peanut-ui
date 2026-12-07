@@ -973,7 +973,10 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             receipt: entry.extraData?.receipt as DrawerReceipt | undefined,
             providerFeeBrl: (entry.extraData?.receipt && entry.extraData.providerFeeBrl) || undefined,
             depositFeeEur: entry.extraData?.depositFeeEur || undefined,
-            rewardsPaidBack: entry.extraData?.rewardsPaidBack,
+            // only a PENDING or PAID payback has rows; the api drops a cancelled one, and any other state reads as none (Kush K5, 7 Dec 2026)
+            rewardsPaidBack: ['PENDING', 'PAID'].includes(entry.extraData?.rewardsPaidBack?.state ?? '')
+                ? entry.extraData?.rewardsPaidBack
+                : undefined,
         },
         sourceView: 'history',
         points: entry.points,

@@ -110,12 +110,14 @@ describe('receipt Rewards rows: Total, Spent from Rewards, Spent from balance', 
         expect(screen.queryByText(/-\$/)).not.toBeInTheDocument()
     })
 
-    it('marks the Rewards part of a QR payment Pending and the balance part an estimate while the payback is PENDING', () => {
+    it('shows only the Total and the Pending Rewards part of a QR payment while the payback is PENDING', () => {
         renderReceipt(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
 
+        // the balance paid the whole charge and the payback may never land, so no balance row until it is PAID (Kush K5)
         expect(row('Total')).toBe('Total$8.06')
         expect(row('Spent from Rewards')).toBe('Spent from RewardsPending$2.50')
-        expect(row('Spent from balance')).toBe('Spent from balance≈ $5.56')
+        expect(screen.queryByText('Spent from balance')).not.toBeInTheDocument()
+        expect(screen.queryByText(/≈/)).not.toBeInTheDocument()
     })
 
     it('rounds the Total and the Rewards part to the cent first, so the two parts add up to the Total', () => {
@@ -127,12 +129,26 @@ describe('receipt Rewards rows: Total, Spent from Rewards, Spent from balance', 
         expect(row('Spent from balance')).toBe('Spent from balance$7.05')
     })
 
-    it('shows only the Rewards part when the payment has no USD amount to split', () => {
-        renderReceipt(qrPayment({ amountUsd: 2.5, state: 'PAID' }, ''))
+    it.each([
+        ['PAID', 'Spent from Rewards$2.50'],
+        ['PENDING', 'Spent from RewardsPending$2.50'],
+    ] as const)(
+        'shows only the Rewards part of a %s payback when the payment has no USD amount to split',
+        (state, text) => {
+            renderReceipt(qrPayment({ amountUsd: 2.5, state }, ''))
 
-        expect(row('Spent from Rewards')).toBe('Spent from Rewards$2.50')
+            expect(row('Spent from Rewards')).toBe(text)
+            expect(screen.queryByText('Total')).not.toBeInTheDocument()
+            expect(screen.queryByText('Spent from balance')).not.toBeInTheDocument()
+        }
+    )
+
+    it.each(['FAILED', 'CANCELLED'])('shows no Rewards rows for a %s payback, as if there were none', (state) => {
+        renderReceipt(qrPayment({ amountUsd: 2.5, state } as unknown as RewardsPaidBackView))
+
+        expect(screen.queryByText(/spent from/i)).not.toBeInTheDocument()
         expect(screen.queryByText('Total')).not.toBeInTheDocument()
-        expect(screen.queryByText('Spent from balance')).not.toBeInTheDocument()
+        expect(screen.queryByText('Pending')).not.toBeInTheDocument()
     })
 
     it.each([

@@ -4916,7 +4916,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'qr-receipt-rewards-pending': {
         route: `/history?tx=${AVENIA_QR_PAYMENT_ID}`,
-        about: "The owner's receipt of a QR payment that Rewards pay back: Total $8.06, Spent from Rewards $2.50 Pending, Spent from balance ≈ $5.56 (TASK-25308).",
+        about: "The owner's receipt of a QR payment that Rewards pay back: Total $8.06 and Spent from Rewards $2.50 Pending, with no balance row until the payback is PAID (TASK-25308).",
         responses: {
             'GET /users/history': {
                 entries: [
