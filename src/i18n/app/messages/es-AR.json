@@ -1099,7 +1099,15 @@
             "failed": {
                 "title": "El pago no se completó",
                 "description": "Antes de volver a intentarlo, revisá el pago y cualquier reembolso en Actividad."
+            },
+            "processing": {
+                "notifiesOnSettle": "Nuestro proveedor todavía lo está confirmando. No vuelvas a pagar: si no se completa, la plata vuelve a tu saldo. Te vamos a avisar en cualquier caso."
             }
+        },
+        "repeatPayee": {
+            "title": "¿Pagarle de nuevo a este comercio?",
+            "description": "Tu pago de {amount} a este comercio todavía se está confirmando. Si se completan los dos, el comercio cobra dos veces.",
+            "payAgain": "Pagar de nuevo"
         }
     },
     "card": {

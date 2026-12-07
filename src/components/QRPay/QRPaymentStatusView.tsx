@@ -18,12 +18,15 @@ export interface PendingQrPayment {
 export function QRPaymentStatusView({
     status,
     payment,
+    notifiesOnSettle = false,
     onViewActivity,
     onContactSupport,
 }: {
     status: 'cancelled' | 'refunded' | 'failed' | 'processing'
     /** Shown on the processing screen only. */
     payment?: PendingQrPayment | null
+    /** The API notifies when this pending payment settles: the screen says not to pay again and that a notice follows. */
+    notifiesOnSettle?: boolean
     onViewActivity: () => void
     /** A person at Peanut is looking at the payment: support is the way on, in place of Activity. */
     onContactSupport?: () => void
@@ -49,7 +52,9 @@ export function QRPaymentStatusView({
                             <p className="text-body-s text-foreground-secondary">{payment.usdAmount}</p>
                         </Card>
                     )}
-                    <p className="text-body-s text-foreground-secondary">{t('result.processing.description')}</p>
+                    <p className="text-body-s text-foreground-secondary">
+                        {t(notifiesOnSettle ? 'result.processing.notifiesOnSettle' : 'result.processing.description')}
+                    </p>
                     {onContactSupport ? (
                         <Button variant="primary" className="w-full" onClick={onContactSupport}>
                             {tCommon('contactSupport')}

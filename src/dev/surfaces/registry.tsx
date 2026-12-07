@@ -78,6 +78,7 @@ import ResidenceChangeDrawer from '@/components/Profile/views/ResidenceChangeDra
 import BalanceWarningDrawer from '@/components/Global/BalanceWarningDrawer'
 import CancelSendLinkDrawer from '@/components/Global/CancelSendLinkDrawer'
 import CameraPermissionDrawer from '@/components/Global/QRScanner/CameraPermissionDrawer'
+import { QRPaymentStatusView } from '@/components/QRPay/QRPaymentStatusView'
 import { SuccessViewDetailsCard } from '@/components/Global/SuccessViewComponents/SuccessViewDetailsCard'
 import OfflineScreen from '@/components/Global/OfflineScreen'
 import BackendErrorScreen from '@/components/Global/BackendErrorScreen'
@@ -1683,6 +1684,20 @@ export const SURFACES: Record<string, Surface> = {
     '94-n-pix-withdraw-past-arrival-unnamed': {
         ...SURFACE_META['94-n-pix-withdraw-past-arrival-unnamed'],
         render: () => <PixWithdrawOutcomeSurface unnamed pastArrival />,
+    },
+    // release 172: the Manteca QR pay pending screen after the API's completion wait ends PROCESSING
+    '94-o-qr-pay-pending': {
+        ...SURFACE_META['94-o-qr-pay-pending'],
+        render: () => (
+            <AppPageSurface>
+                <QRPaymentStatusView
+                    status="processing"
+                    payment={{ merchantName: 'PADARIA CENTRAL', amount: 'R$ 55', usdAmount: '$10' }}
+                    notifiesOnSettle
+                    onViewActivity={noop}
+                />
+            </AppPageSurface>
+        ),
     },
     '70-d-activationctas-outbound': {
         // the first-payment chooser opens on the row tap — the shot spec (or a

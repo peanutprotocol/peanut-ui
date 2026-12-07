@@ -87,6 +87,7 @@ import {
     type QrPaymentStageOutcome,
 } from './qr-payment-telemetry'
 import type { PaymentProcessor, QrPayFlowBag, QrPayScanParams } from './qr-pay-flow.types'
+import { ASKS_REPEAT } from './qr-pay-flow.types'
 import type { QrPaymentLock } from '@/services/manteca'
 import { isLockExpired, receiveLock } from '@/utils/price-lock.utils'
 import { QrKycState } from '@/constants/kyc.consts'
@@ -382,6 +383,7 @@ export function useQrPayFlowController(
     // The attempt whose stages are still being reported. Set at Pay; read by
     // the success-commit effect, which runs after the Pay callback returns.
     const attemptTelemetryRef = useRef<QrPaymentAttemptTelemetry | null>(null)
+    const repeatConfirmedRef = useRef(false)
 
     /*
      * Refusals decided BEFORE the query runs (recurring Pix, unparseable QR).
@@ -1000,7 +1002,10 @@ export function useQrPayFlowController(
         onBack()
     }, [cancelQuoteRecovery, onBack])
 
-    const handleMantecaPayment = useCallback(async () => {
+    const handleMantecaPayment = useCallback(async (): Promise<typeof ASKS_REPEAT | void> => {
+        // Pay again on "Pay this merchant again?" confirms this one tap only.
+        const repeatConfirmed = repeatConfirmedRef.current
+        repeatConfirmedRef.current = false
         if (!paymentLock || !qrCode || !currencyAmount || isBrazilPaused || amountEntryRejection) return
         // A refresh already owns the flow (cooldown wait or init in flight).
         if (isQuoteRecovering) return
@@ -1101,6 +1106,15 @@ export function useQrPayFlowController(
             return
         }
         telemetry.stage('lock_ready', { outcome: 'success' })
+
+        // The lock about to be signed names a payment to this payee still confirming: the payer
+        // decides first (release 172). Checked here, on the lock this tap signs, so an open-amount
+        // code (its lock arrives on this tap) and a payment that began after the scan both ask.
+        if (finalPaymentLock.unsettledPayeePayment && !repeatConfirmed) {
+            setLoadingState('Idle')
+            finishAttempt('cancelled')
+            return ASKS_REPEAT
+        }
 
         setLoadingState('Preparing transaction')
         // Direct collateral funding needs one admin signature. Mixed funding
@@ -1479,16 +1493,25 @@ export function useQrPayFlowController(
     // a re-quote is awaited inside the attempt, so the latch also covers it
     const payInFlightRef = useRef(false)
     const { pay: payThroughPixRoutes } = pixPayment
-    const payQR = useCallback(async () => {
+    const payQR = useCallback(async (): Promise<typeof ASKS_REPEAT | void> => {
         if (!paymentProcessor || payInFlightRef.current || isPriceRechecking) return
         payInFlightRef.current = true
         try {
             if (paymentProcessor === 'PIX_PAY') await payThroughPixRoutes()
-            else await handleMantecaPayment()
+            else return await handleMantecaPayment()
         } finally {
             payInFlightRef.current = false
         }
     }, [paymentProcessor, payThroughPixRoutes, handleMantecaPayment, isPriceRechecking])
+    /** Pay after the payer chose Pay again on "Pay this merchant again?". */
+    const payAgain = useCallback(async () => {
+        repeatConfirmedRef.current = true
+        try {
+            return await payQR()
+        } finally {
+            repeatConfirmedRef.current = false
+        }
+    }, [payQR])
 
     // The Pix pay routes report where the payment stands; the shared screens read it the way they
     // read Manteca's: the app-wide loading state while it opens, signs and pays, then success or status.
@@ -1514,6 +1537,22 @@ export function useQrPayFlowController(
     useEffect(() => {
         if (isSuccess || isPaymentSettling) savePixKeyAfterPayment()
     }, [isSuccess, isPaymentSettling, savePixKeyAfterPayment])
+
+    // A payment the provider had not confirmed when the pay request answered stays on its pending
+    // screen until it ends: Activity's entry, read every 15 s while it settles, brings the outcome
+    // (paid, or cancelled and refunded), so a payer at the till does not pay again blind.
+    const { data: settlingEntry } = useHistoryEntry(qrPayment?.id, 'QR_PAY', { enabled: isPaymentSettling })
+    const settledStatus =
+        isPaymentSettling && settlingEntry && qrPaymentDisplayStatus(settlingEntry.status) !== 'processing'
+            ? settlingEntry.status
+            : null
+    useEffect(() => {
+        if (!qrPayment || !settledStatus) return
+        setQrPayment({ ...qrPayment, status: settledStatus })
+        // the attempt already finished as pending when the pay request answered
+        attemptTelemetryRef.current = null
+        if (qrPaymentDisplayStatus(settledStatus) === 'completed') setIsSuccess(true)
+    }, [qrPayment, settledStatus, setQrPayment, setIsSuccess])
 
     /*
      * Balance and floor/cap validation, derived — the old effect-and-state pair
@@ -1819,6 +1858,8 @@ export function useQrPayFlowController(
         /** No rate row: Avenia's review names no rate of its own yet (`pixRateAndFee`). */
         hideRate,
         paymentStatus,
+        /** Manteca's pending payment: the API notifies when it settles, so the screen can say so. */
+        pendingNotifiesOnSettle: !isPixPay,
         /** A person at Peanut is looking at the payment: the status view offers support. */
         paymentNeedsSupport: isPixPay && pixPayOutcome === 'needs-support',
         /** Who was paid and the reais they got, for the success view. */
@@ -1848,6 +1889,7 @@ export function useQrPayFlowController(
         // actions
         onBack: onBackFromQrPay,
         payQR,
+        payAgain,
         handleCurrencyAmountChange,
         retryOrderNotReady,
     }
