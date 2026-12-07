@@ -42,6 +42,9 @@ jest.mock('@/hooks/useNotifications', () => ({
         isPermissionDenied: mockDenied,
     }),
 }))
+jest.mock('@/components/Settings/AdMeasurementSetting', () => ({
+    AdMeasurementSetting: () => <div data-testid="ad-measurement" />,
+}))
 jest.mock('@/utils/native-settings', () => ({
     canOpenAppSettings: () => mockCanOpenSettings,
     openAppSettings: () => mockOpenSettings(),
@@ -98,6 +101,15 @@ it('groups the push switches and the email switch under their own headings', asy
     const blocked = screen.getByText('Notifications are off in your device settings.')
     expect(push.compareDocumentPosition(blocked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(blocked.compareDocumentPosition(mail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+// TASK-25637: the ad measurement switch answers late, so it is the last element and moves nothing.
+it('puts the ad measurement switch last on the page, below every notification switch', async () => {
+    renderWithIntl(<NotificationsView />)
+    await waitFor(() => expect(email()).toBeEnabled())
+    const adMeasurement = screen.getByTestId('ad-measurement')
+    expect(adMeasurement.nextElementSibling).toBeNull()
+    expect(email().compareDocumentPosition(adMeasurement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 it('turns Offers and perks on with Important off, asking the OS in the same tap', async () => {

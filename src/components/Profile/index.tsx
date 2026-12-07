@@ -25,7 +25,6 @@ import { AVATAR_PICKER_PARAM, avatarPickerParser } from '@/components/Avatar/ava
 import { useOtaUpdate } from '@/context/OtaUpdateContext'
 import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
 import dynamic from 'next/dynamic'
-import { AdMeasurementSetting } from '@/components/Settings/AdMeasurementSetting'
 
 const AvatarPicker = dynamic(() => import('@/components/Avatar/AvatarPicker').then((m) => m.AvatarPicker), {
     ssr: false,
@@ -177,9 +176,6 @@ export const Profile = () => {
                             comingSoon
                         /> */}
                     </ListGroup>
-
-                    {/* Last before log out: the switch answers late, and nothing else moves when it appears */}
-                    <AdMeasurementSetting />
 
                     {/* Log out (this device), then the rarer everywhere switch */}
                     <div className="flex w-full flex-col items-center gap-6 pb-2">
