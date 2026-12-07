@@ -123,12 +123,15 @@ export function AccountsDrawer({
 
     const allRows = [...model.mine, ...model.transfers]
     const isUnderReview = allRows.some((row) => row.word === 'under_review')
+    const workingRouteLeads = model.otherWays && !model.hasWorkingBank && !!workingRoute
+    // with the working route as the button, "Nothing to do for now." would contradict it
+    const wait = (sentence: string) => (workingRouteLeads ? sentence : `${sentence} ${t('nothingToDo')}`)
     const waitMessage = model.lateWait
         ? null
         : isUnderReview
-          ? `${t('reviewing')} ${t('nothingToDo')}`
+          ? wait(t('reviewing'))
           : allRows.some((row) => row.word === 'getting_ready')
-            ? `${t('settingUp')} ${t('nothingToDo')}`
+            ? wait(t('settingUp'))
             : null
 
     return (
@@ -204,7 +207,7 @@ export function AccountsDrawer({
                             {t('providersAndLimits')}
                         </LinkButton>
                     </div>
-                    {model.otherWays && !model.hasWorkingBank && workingRoute ? (
+                    {workingRouteLeads && workingRoute ? (
                         <Button
                             variant="primary"
                             className="w-full"

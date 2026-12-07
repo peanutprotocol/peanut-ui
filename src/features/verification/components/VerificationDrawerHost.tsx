@@ -303,15 +303,17 @@ function VerificationDrawers() {
                             onAnswer={() => go(informationRequestHref(request.id))}
                         />
                     )
-                const route = capabilitiesLoading
-                    ? null
-                    : workingAddMoneyRoute({
-                          report,
-                          routes: capabilities.routes,
-                          residenceIso2s,
-                          excludeCurrency: subject,
-                          disabledMantecaCurrencies,
-                      })
+                // a review next to a working bank account needs no other way in, as in the Accounts drawer
+                const route =
+                    capabilitiesLoading || (word === 'under_review' && accountsModel?.hasWorkingBank)
+                        ? null
+                        : workingAddMoneyRoute({
+                              report,
+                              routes: capabilities.routes,
+                              residenceIso2s,
+                              excludeCurrency: subject,
+                              disabledMantecaCurrencies,
+                          })
                 return (
                     <AccountDrawer
                         open
