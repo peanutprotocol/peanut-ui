@@ -846,13 +846,9 @@ async function readClipboardHandoff(
             return { raw: null, stale: false, unavailable: false, read: false }
         const { Clipboard } = await import('@capacitor/clipboard')
         const raw = (await Clipboard.read()).value ?? null
-        const stale = !!raw && isStaleClipboardHandoff(raw)
-        return {
-            raw: stale ? null : raw,
-            stale: !!raw && stale && !!parseDeferredPayload(raw),
-            unavailable: false,
-            read: true,
-        }
+        if (raw && isStaleClipboardHandoff(raw))
+            return { raw: null, stale: !!parseDeferredPayload(raw), unavailable: false, read: true }
+        return { raw, stale: false, unavailable: false, read: true }
     } catch {
         // user declined the paste prompt, or clipboard unavailable
         return { raw: null, stale: false, unavailable: true, read: false }
