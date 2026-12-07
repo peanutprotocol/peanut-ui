@@ -90,12 +90,14 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
     }, [state, failed, cannot, message])
 
     // Allow the Passkey stuck buddy only while PasskeyScreenView is live without a dedicated failure or recovery view.
+    const hasDedicatedHelp =
+        failed || cannot || state === 'taken' || helpDrawer || Boolean(passkey.recoveryDrawer?.visible)
     useEffect(() => {
-        const hasDedicatedHelp =
-            failed || cannot || state === 'taken' || helpDrawer || Boolean(passkey.recoveryDrawer?.visible)
         setPasskeyStepState(hasDedicatedHelp ? 'dedicated_help' : 'ready')
-        return () => setPasskeyStepState('inactive')
-    }, [failed, cannot, state, helpDrawer, passkey.recoveryDrawer?.visible])
+    }, [hasDedicatedHelp])
+
+    // Reset passkey step state only on unmount (leaving the screen), never on in-screen error/help transitions.
+    useEffect(() => () => setPasskeyStepState('inactive'), [])
 
     // Treat an in-flight passkey ceremony as busy so the buddy never walks in behind the OS sheet.
     useEffect(() => {

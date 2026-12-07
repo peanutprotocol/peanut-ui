@@ -821,5 +821,26 @@ describe('StuckBuddyHost invariants', () => {
             )
             expect(eligibleEvents()).toHaveLength(0)
         })
+
+        it('does not double-log stuck_buddy_eligible when active_issue reason upgrades mid-impression', () => {
+            mockFlagEnabled = true
+            mockPathname = '/withdraw/crypto'
+            renderHost()
+
+            act(() => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.WITHDRAW_FAILED)
+            })
+            expect(eligibleEvents()).toHaveLength(1)
+            expect(eligibleEvents()[0][1]).toEqual(
+                expect.objectContaining({ surface: 'active_issue', reason: 'active_money_failed', arm: 'treatment' })
+            )
+
+            // A second failure right after upgrades `matchSurfaceRule` to `repeat_error_retry` on the same active impression.
+            act(() => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.WITHDRAW_FAILED)
+            })
+            expect(eligibleEvents()).toHaveLength(1)
+            expect(checkpoints().filter((r) => r.trigger === 'eligible')).toHaveLength(1)
+        })
     })
 })

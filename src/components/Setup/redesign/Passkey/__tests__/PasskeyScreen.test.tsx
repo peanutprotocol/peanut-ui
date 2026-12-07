@@ -13,6 +13,13 @@ import type { ReactElement } from 'react'
 import { PasskeyScreen } from '@/components/Setup/redesign/Passkey/PasskeyScreen'
 import { SetupDocsProvider, type SetupDocuments } from '@/components/Setup/components/SetupDocsDrawer'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import {
+    getStuckRuntimeSnapshot,
+    resetStuckRuntimeForTests,
+    setStuckRoute,
+    subscribeStuckRuntime,
+} from '@/features/stuck-detector/signalStore'
+import { noteStuckAnalyticsEvent } from '@/features/stuck-detector/signalTap'
 import type { PasskeyHelpReason } from '@/features/setup/useSignupPasskey'
 import { dispatchBackPress, resetBackHandlersForTests } from '@/utils/back-handler'
 import {
@@ -632,5 +639,45 @@ describe('03 Passkey — es-AR', () => {
         )
         await flush()
         expect(button(P('browser', {}, 'es-AR'))).toBeInTheDocument()
+    })
+})
+
+describe('03 Passkey — stuck-helper lifecycle', () => {
+    it('preserves passkeyCancelCount across inline-error and dedicated-help transitions and clears it on unmount', async () => {
+        resetStuckRuntimeForTests()
+        const unsubscribe = subscribeStuckRuntime(() => {})
+        setStuckRoute('/setup')
+
+        const view = show()
+        await flush()
+        expect(getStuckRuntimeSnapshot().passkeyStepState).toBe('ready')
+
+        act(() => {
+            noteStuckAnalyticsEvent(ANALYTICS_EVENTS.SIGNUP_PASSKEY_FAILED)
+        })
+        expect(getStuckRuntimeSnapshot().passkeyCancelCount).toBe(1)
+
+        // Transition prompt -> inline error (still ready): cancel count must survive.
+        Object.assign(mockPasskey, { inlineError: 'Cancelled', inlineErrorCode: 'cancelled' as const })
+        view.rerenderInShell(<PasskeyScreen />)
+        expect(getStuckRuntimeSnapshot().passkeyStepState).toBe('ready')
+        expect(getStuckRuntimeSnapshot().passkeyCancelCount).toBe(1)
+
+        // Transition into dedicated help and back to ready: cancel count must survive.
+        Object.assign(mockPasskey, { isHelpOpen: true, helpReason: 'no_credential' as PasskeyHelpReason })
+        view.rerenderInShell(<PasskeyScreen />)
+        expect(getStuckRuntimeSnapshot().passkeyStepState).toBe('dedicated_help')
+        expect(getStuckRuntimeSnapshot().passkeyCancelCount).toBe(1)
+
+        Object.assign(mockPasskey, { isHelpOpen: false, helpReason: null })
+        view.rerenderInShell(<PasskeyScreen />)
+        expect(getStuckRuntimeSnapshot().passkeyStepState).toBe('ready')
+        expect(getStuckRuntimeSnapshot().passkeyCancelCount).toBe(1)
+
+        // Unmounting the screen clears passkey state so a later visit starts fresh.
+        view.unmount()
+        expect(getStuckRuntimeSnapshot().passkeyStepState).toBe('inactive')
+        expect(getStuckRuntimeSnapshot().passkeyCancelCount).toBe(0)
+        unsubscribe()
     })
 })
