@@ -13,7 +13,9 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { entryAction } from '@/features/kyc-features/report'
 import type { FeatureReport, FeatureReportEntry, NextAction } from '@/types/capabilities'
 
-export const BRIDGE_TOS_ACCEPTED_WINDOW_MS = 2 * 60_000
+// Matches `WAITING_ACCOUNTS_POLL_MAX_MS` in useAddMoneyReadiness so a bank row never
+// flips back from "Getting ready" to "Action needed" mid-wait while provisioning polls.
+export const BRIDGE_TOS_ACCEPTED_WINDOW_MS = 4 * 60_000
 
 interface AcceptedKeyEntry {
     userId: string

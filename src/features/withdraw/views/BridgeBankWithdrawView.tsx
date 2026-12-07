@@ -54,6 +54,7 @@ export default function BridgeBankWithdrawView() {
         countryFromPath,
         fromSendFlow,
         gate,
+        nextActions,
         sumsubFlow,
         pendingModal,
         bankAmount,
@@ -214,6 +215,7 @@ export default function BridgeBankWithdrawView() {
                 providerMessage={getGateUserMessage(gate)}
                 reasonCode={getGateReasonCode(gate)}
                 nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
+                nextActions={nextActions}
                 pendingSince={gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined}
             />
             <ProvideEmailStep

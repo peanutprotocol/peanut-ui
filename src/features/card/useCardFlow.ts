@@ -67,7 +67,11 @@ export function useCardFlow() {
         isSpendableBalanceUnavailable,
         retryBalance,
     } = useWallet()
-    const isCardFunded = hasSufficientSpendableBalance(CARD_MIN_BALANCE_USD)
+    const isBalanceUnavailable =
+        Boolean(isSpendableBalanceUnavailable) ||
+        spendableBalanceState?.status === 'unavailable' ||
+        (spendableBalanceState?.status === 'stale' && spendableBalanceState.failed)
+    const isCardFunded = !isBalanceUnavailable && hasSufficientSpendableBalance(CARD_MIN_BALANCE_USD)
     const [fundingRequired, setFundingRequired] = useState(false)
     useEffect(() => {
         if (isCardFunded) setFundingRequired(false)
@@ -94,10 +98,6 @@ export function useCardFlow() {
     } = useRainCardOverview({
         pendingApplication: pendingApplication === 'pending',
     })
-    const isBalanceUnavailable =
-        Boolean(isSpendableBalanceUnavailable) ||
-        spendableBalanceState?.status === 'unavailable' ||
-        (spendableBalanceState?.status === 'stale' && spendableBalanceState.failed)
     // `isCardFunded` sums the smart account and Rain collateral. Both must be fresh
     // read values: a failed first read, a failed refetch over retained query data, or
     // an unavailable Rain balance must not read as a known current funding gap.

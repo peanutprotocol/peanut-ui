@@ -59,6 +59,14 @@ describe('useAcceptedBridgeTosKeys', () => {
         expect(result.current.size).toBe(0)
     })
 
+    it('covers the full 4-minute verified-page provisioning wait without expiring early', () => {
+        expect(BRIDGE_TOS_ACCEPTED_WINDOW_MS).toBeGreaterThanOrEqual(4 * 60_000)
+        const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-a'))
+        act(() => markBridgeTosAccepted('user-a', 'accept-tos'))
+        act(() => jest.advanceTimersByTime(3 * 60_000))
+        expect(result.current.has('accept-tos')).toBe(true)
+    })
+
     it('clearBridgeTosAccepted clears only the matching user and optional action key', () => {
         const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-a'))
         act(() => {

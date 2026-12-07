@@ -12,7 +12,11 @@ export async function collectionRequest(env, path, options = {}) {
         })
     )
     const body = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(body.error || `Collection service failed (${response.status})`)
+    if (!response.ok) {
+        const error = new Error(body.error || `Collection service failed (${response.status})`)
+        error.status = response.status
+        throw error
+    }
     return body
 }
 

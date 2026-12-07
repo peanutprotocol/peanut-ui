@@ -254,7 +254,7 @@ export function useBridgeOfframpFlow() {
     // add-money/[country]/bank page: scope to the rail jurisdiction this page
     // actually withdraws to (PT/DE/… → EU SEPA; US → ACH; etc.) so a stuck
     // PENDING rail in an unrelated jurisdiction can't block this page.
-    const { gateFor } = useCapabilities()
+    const { gateFor, nextActions } = useCapabilities()
     const bankCountry = useMemo(() => railJurisdictionForBank(getCountryFromPath(country)?.id), [country])
     const countryFromPath = getCountryFromPath(country)
 
@@ -773,6 +773,7 @@ export function useBridgeOfframpFlow() {
             : undefined,
         // gate + modal surface
         gate,
+        nextActions,
         sumsubFlow,
         showKycModal,
         setShowKycModal,
