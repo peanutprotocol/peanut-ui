@@ -875,32 +875,22 @@ test.describe('sign-up redesign journeys', () => {
             await expectScreen(page, 'passkey', 'default')
         })
 
-        test('invite link: Username goes straight to Passkey, Invite never renders (P2-07)', async ({
+        test('invite link: Invite shows the inviter found, one tap on Continue reaches Passkey (TASK-25479)', async ({
             page,
             context,
             baseURL,
         }) => {
             await addAuthenticator(page)
             await openSetup(page, context, baseURL!, '/setup?code=fulano')
-            const seen = new Set<string>()
-            const watch = setInterval(
-                () =>
-                    void current(page)
-                        .then((c) => c.screen && seen.add(c.screen))
-                        .catch(() => {}),
-                100
-            )
-            try {
-                await anyEntryToUsername(page, 'en')
-                await claimUsername(page, 'en', 'luckyotter')
-                await expectScreen(page, 'passkey', 'default')
-                // Back from Passkey goes to Username when Invite is hidden (C-62)
-                await goBack(page).click()
-                await expectScreen(page, 'signup')
-            } finally {
-                clearInterval(watch)
-            }
-            expect([...seen]).not.toContain('invite')
+            await anyEntryToUsername(page, 'en')
+            await claimUsername(page, 'en', 'luckyotter')
+            await expectScreen(page, 'invite', 'found')
+            await expect(panelOf(page).locator('input').first()).toHaveValue('fulano')
+            await expect(
+                footer(page).getByRole('button', { name: copy('en', 'setupRedesign.common.skip'), exact: true })
+            ).toHaveCount(0)
+            await primary(page, copy('en', 'setupRedesign.common.continue')).click()
+            await expectScreen(page, 'passkey', 'default')
         })
 
         test('claim link: the last screen carries the claim copy and the app returns to the link (P4-57)', async ({

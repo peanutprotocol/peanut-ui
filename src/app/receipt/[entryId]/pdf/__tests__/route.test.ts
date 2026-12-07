@@ -338,18 +338,32 @@ describe('GET /receipt/[entryId]/pdf — receipt freshness', () => {
     })
 })
 
-describe('GET /receipt/[entryId]/pdf — bridge entity from the owner residence', () => {
+describe('GET /receipt/[entryId]/pdf — the owner profile: bridge entity and Pix sender', () => {
     const bridgeOfframp = (flow = 'OFFRAMP') => ({
         status: 'COMPLETED',
         extraData: { provider: 'BRIDGE', bridgeFlow: flow },
         senderAccount: { userId: 'owner-1' },
         recipientAccount: {},
     })
+    const aveniaPixPayout = () => ({
+        status: 'COMPLETED',
+        extraData: {
+            kind: 'OFFRAMP',
+            provider: 'AVENIA',
+            pixPayout: { pixKey: '11144477735', holderName: null, bankName: null, ownAccount: true, endToEndId: null },
+        },
+        senderAccount: { userId: 'owner-1', username: 'owner', fullName: 'Owner Legal Name' },
+        recipientAccount: {},
+    })
     const me = (userId: string) => ({
         ok: true,
-        json: async () => ({ user: { userId }, residence: normalizeResidence({ verified: 'DE' }) }),
+        json: async () => ({
+            user: { userId, username: 'owner', fullName: 'Owner Legal Name', showFullName: false },
+            residence: normalizeResidence({ verified: 'DE' }),
+        }),
     })
-    const residencePassed = () => mockBuildModel.mock.calls[0][3]
+    const ownerPassed = () => mockBuildModel.mock.calls[0][3]
+    const residencePassed = () => ownerPassed()?.residence ?? null
 
     beforeEach(() => {
         jest.clearAllMocks()
@@ -399,5 +413,30 @@ describe('GET /receipt/[entryId]/pdf — bridge entity from the owner residence'
         const response = await get('entry-down', 'kind=OFFRAMP&locale=en', { cookieToken: 'tok' })
         expect(response.status).toBe(200)
         expect(residencePassed()).toBeNull()
+    })
+
+    test('the owner of a Pix payout passes their profile, read once', async () => {
+        mockGetHistoryEntry.mockResolvedValue(aveniaPixPayout())
+        mockServerFetch.mockResolvedValue(me('owner-1'))
+        await get('entry-pix', 'kind=OFFRAMP&locale=en', { cookieToken: 'tok' })
+        expect(mockServerFetch).toHaveBeenCalledTimes(1)
+        expect(ownerPassed().person).toEqual(expect.objectContaining({ username: 'owner', showFullName: false }))
+    })
+
+    test('a failed read names the Pix sender by username alone', async () => {
+        mockGetHistoryEntry.mockResolvedValue(aveniaPixPayout())
+        mockServerFetch.mockResolvedValue({ ok: false })
+        await get('entry-pix-down', 'kind=OFFRAMP&locale=en', { cookieToken: 'tok' })
+        expect(ownerPassed()).toEqual({ residence: null, person: { username: 'owner' } })
+    })
+
+    test('an entry with neither a bridge entity nor a Pix sender never asks who is viewing', async () => {
+        mockGetHistoryEntry.mockResolvedValue({
+            ...aveniaPixPayout(),
+            extraData: { kind: 'OFFRAMP', provider: 'MANTECA' },
+        })
+        await get('entry-manteca', 'kind=OFFRAMP&locale=en', { cookieToken: 'tok' })
+        expect(mockServerFetch).not.toHaveBeenCalled()
+        expect(ownerPassed()).toBeNull()
     })
 })

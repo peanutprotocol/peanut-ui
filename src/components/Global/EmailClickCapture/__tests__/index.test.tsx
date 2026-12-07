@@ -29,6 +29,16 @@ describe('EmailClickCapture (TASK-22683)', () => {
         expect(params.get('utm_medium')).toBe('email')
     })
 
+    it('records a support email click but leaves msg to SupportDeepLink, which removes it with support=open', async () => {
+        const onUrlUpdate = mount('?support=open&msg=support.message.received&utm_medium=email')
+        expect(posthog.capture).toHaveBeenCalledWith('notification_clicked', {
+            msg: 'support.message.received',
+            channel: 'email',
+        })
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        expect(onUrlUpdate).not.toHaveBeenCalled()
+    })
+
     it('records nothing for a push open, which the click listener already counts', () => {
         mount('?msg=kyc.approved')
         expect(posthog.capture).not.toHaveBeenCalled()

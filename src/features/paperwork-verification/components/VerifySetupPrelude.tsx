@@ -5,12 +5,13 @@ import { criticalFlowTags } from '@/utils/sentry-critical-flow'
 import { type MutableRefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { useQueryState } from 'nuqs'
+import { useQuery } from '@tanstack/react-query'
 import { useToast } from '@/components/0_Bruddle/Toast'
 import { setupSteps } from '@/components/Setup/Setup.consts'
 import type { ScreenId } from '@/components/Setup/Setup.types'
 import { SetupShell } from '@/components/Setup/redesign/shell/SetupShell'
 import { updateUserById } from '@/app/actions/users'
-import { savePaperworkVerificationFeatures } from '@/app/actions/kyc-paperwork-verification'
+import { getKycDetails, savePaperworkVerificationFeatures } from '@/app/actions/kyc-paperwork-verification'
 import type { KycPlanNeed } from '@/app/actions/types/kyc-workflow.types'
 import { useAuth } from '@/context/authContext'
 import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
@@ -19,7 +20,7 @@ import { SETUP_SCREEN_PARAM, useSetupFlow } from '@/hooks/useSetupFlow'
 import { storeDeclaredResidence, storeSecondResidence } from '@/utils/declared-residence.storage'
 import { dispatchBackPress } from '@/utils/back-handler'
 import { ExitButton } from './ExitButton'
-import { VerifyLoading } from './LoadScreens'
+import { LoadFailed, VerifyLoading } from './LoadScreens'
 
 const SCREEN_FOR_NEED: Record<KycPlanNeed, ScreenId> = { residence: 'residence', features: 'payment-plan' }
 const PRELUDE_ORDER: KycPlanNeed[] = ['residence', 'features']
@@ -69,7 +70,7 @@ function PreludeScreens({
     const toast = useToast()
     const { user } = useAuth()
     const context = useSetupFlowContext()
-    const { setSteps, setResidenceCountry, residenceCountry } = context
+    const { setSteps, setResidenceCountry, residenceCountry, nationalityCountry, setNationalityCountry } = context
     const [, setScreenParam] = useQueryState(SETUP_SCREEN_PARAM)
 
     useLayoutEffect(() => setSteps(setupSteps.filter((step) => screens.includes(step.screenId))), [screens, setSteps])
@@ -78,6 +79,18 @@ function PreludeScreens({
     useLayoutEffect(() => {
         if (!needs.includes('residence') && declared && !residenceCountry) setResidenceCountry(declared)
     }, [needs, declared, residenceCountry, setResidenceCountry])
+    // A new residence keeps the nationality the user gave: a blank one saves as the residence (TASK-25678), so
+    // the residence screen waits for a successful read; a failed one must not save over the given nationality.
+    const details = useQuery({
+        queryKey: ['verify-prelude-details', user?.user?.userId],
+        queryFn: getKycDetails,
+        enabled: needs.includes('residence') && !!user?.user?.userId,
+        retry: 1,
+    })
+    const givenNationality = details.data?.nationality
+    useLayoutEffect(() => {
+        if (givenNationality && !nationalityCountry) setNationalityCountry(givenNationality)
+    }, [givenNationality, nationalityCountry, setNationalityCountry])
 
     const save = useCallback(async (): Promise<void> => {
         const failed = () => void toast.error(tCommon('genericError'))
@@ -121,6 +134,8 @@ function PreludeScreens({
         finish.current = save
     }, [finish, save])
 
+    if (details.isLoading) return <VerifyLoading onBack={onExit} />
+    if (details.isError) return <LoadFailed onRetry={() => void details.refetch()} onHome={onExit} />
     return <PreludeStep screens={screens} onExit={onExit} />
 }
 

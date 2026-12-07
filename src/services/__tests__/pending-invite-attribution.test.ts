@@ -1,6 +1,6 @@
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { EInviteType } from '@/services/services.types'
-import { settlePendingInviteAttribution } from '../pending-invite-attribution'
+import { acceptedInviteCode, settlePendingInviteAttribution } from '../pending-invite-attribution'
 
 const mockAcceptInvite = jest.fn()
 const mockBindInviteToUser = jest.fn()
@@ -63,6 +63,35 @@ describe('pending invite attribution', () => {
             invite_code: 'alice',
             invite_type: EInviteType.PAYMENT_LINK,
         })
+    })
+
+    it('remembers the credited inviter for signup_completed after the stash is cleared', async () => {
+        mockAcceptInvite.mockResolvedValue({
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            claims: [],
+        })
+        expect(acceptedInviteCode('user-credited')).toBe('')
+
+        await settlePendingInviteAttribution('user-credited', 'registration')
+
+        expect(acceptedInviteCode('user-credited')).toBe('alice')
+        expect(acceptedInviteCode('user-other')).toBe('')
+    })
+
+    it('remembers no inviter when the api did not credit one', async () => {
+        mockAcceptInvite.mockResolvedValue({
+            success: false,
+            retryable: false,
+            attributionResolved: false,
+            onboardingResolved: false,
+            claims: [],
+        })
+
+        await settlePendingInviteAttribution('user-refused', 'registration')
+
+        expect(acceptedInviteCode('user-refused')).toBe('')
     })
 
     it('keeps the inviter for the next authenticated start after a transient failure', async () => {

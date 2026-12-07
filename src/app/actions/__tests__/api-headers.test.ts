@@ -82,6 +82,15 @@ describe('action functions Content-Type headers', () => {
         expect(headers['Content-Type']).toBe('application/json')
     })
 
+    it("sends validateInviteCode's country only when one is given", async () => {
+        const { validateInviteCode } = require('@/app/actions/invites')
+        const lastBody = () => JSON.parse(mockFetchWithSentry.mock.calls.at(-1)![1]!.body as string)
+        await validateInviteCode('mike', 'AR')
+        expect(lastBody()).toEqual({ inviteCode: 'mike', country: 'AR' })
+        await validateInviteCode('mike')
+        expect(lastBody()).toEqual({ inviteCode: 'mike' })
+    })
+
     it('should include Content-Type in createGuestClaimExternalAccount', async () => {
         const { createGuestClaimExternalAccount } = require('@/app/actions/external-accounts')
         await createGuestClaimExternalAccount('0xlink', '0xsignature', {

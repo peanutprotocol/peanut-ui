@@ -1,3 +1,4 @@
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
 import { isAndroidNativeBridge, isCapacitor } from '@/utils/capacitor'
 import { saveToDocuments } from '@/utils/native-file.utils'
@@ -130,7 +131,13 @@ export async function prepareStatement(options: StatementRequest): Promise<State
             redactTelemetry: true,
         })
         if (!response.ok) {
-            const { code, refusal } = refusalFrom(await response.json().catch(() => null))
+            const decoded = await decodeApiResponse(
+                response,
+                customDecoder('GET /users/history/export', () => null),
+                { route: 'GET /users/history/export', fallbackMessage: 'EXPORT_FAILED' }
+            )
+            const body = !decoded.ok && decoded.kind === 'http' ? decoded.body : null
+            const { code, refusal } = refusalFrom(body)
             throw new StatementDownloadError(code ?? 'EXPORT_FAILED', refusal)
         }
         const type = response.headers.get('content-type') ?? ''

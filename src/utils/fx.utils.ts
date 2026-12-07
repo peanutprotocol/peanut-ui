@@ -1,3 +1,4 @@
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import type { paths } from '@/types/api.generated'
 
@@ -184,18 +185,21 @@ export async function fetchDisplayRate(
         throw new FxApiError(response.status, from, to, response.headers?.get?.('Retry-After') ?? null)
     }
 
-    let data: unknown
-    try {
-        data = await response.json()
-    } catch {
-        throw new Error(`FX API returned invalid JSON for ${from}→${to}`)
-    }
-
-    const rate = parseFxRateResponse(data, from, to, side)
-    if (rate === null) {
+    const decoded = await decodeApiResponse(
+        response,
+        customDecoder('GET /fx/rate', (body) => parseFxRateResponse(body, from, to, side)),
+        {
+            route: 'GET /fx/rate',
+            fallbackMessage: `FX API returned an invalid rate contract for ${from}→${to}`,
+        }
+    )
+    if (!decoded.ok) {
+        if (decoded.kind === 'invalid_json') {
+            throw new Error(`FX API returned invalid JSON for ${from}→${to}`)
+        }
         throw new Error(`FX API returned an invalid rate contract for ${from}→${to}`)
     }
-    return rate
+    return decoded.data
 }
 
 export interface CardMarkup {
@@ -334,16 +338,25 @@ export async function fetchCardMarkup(
         throw new FxApiError(response.status, currency, 'card-markup', response.headers?.get?.('Retry-After') ?? null)
     }
 
-    let data: unknown
-    try {
-        data = await response.json()
-    } catch {
-        throw new Error(`FX API returned invalid JSON for the ${currency} card markup`)
+    const decoded = await decodeApiResponse(
+        response,
+        customDecoder<{ markup: CardMarkup | null }>('GET /fx/card-markup', (body) => {
+            const result = parseCardMarkupResponse(body, currency, lockedPeanutRate)
+            if (result.kind === 'invalid') return null
+            return { markup: result.kind === 'none' ? null : result.markup }
+        }),
+        {
+            route: 'GET /fx/card-markup',
+            fallbackMessage: `FX API returned an invalid card-markup contract for ${currency}`,
+        }
+    )
+    if (!decoded.ok) {
+        if (decoded.kind === 'invalid_json') {
+            throw new Error(`FX API returned invalid JSON for the ${currency} card markup`)
+        }
+        throw new Error(`FX API returned an invalid card-markup contract for ${currency}`)
     }
-
-    const result = parseCardMarkupResponse(data, currency, lockedPeanutRate)
-    if (result.kind === 'invalid') throw new Error(`FX API returned an invalid card-markup contract for ${currency}`)
-    return result.kind === 'none' ? null : result.markup
+    return decoded.data.markup
 }
 
 export interface FxBulkRateEntry {
@@ -375,37 +388,42 @@ export async function fetchDisplayRates(baseCurrency = 'USD'): Promise<FxBulkRat
         throw new FxApiError(response.status, base, 'rates', response.headers?.get?.('Retry-After') ?? null)
     }
 
-    let raw: unknown
-    try {
-        raw = await response.json()
-    } catch {
-        throw new Error(`FX API returned invalid JSON for ${base} rates`)
-    }
-
-    if (!raw || typeof raw !== 'object') {
-        throw new Error(`FX API returned invalid rates payload for ${base}`)
-    }
-    const data = raw as Partial<FxRatesResponse>
-    if (data.base !== base || !Array.isArray(data.rates) || typeof data.generatedAt !== 'string') {
+    const decoded = await decodeApiResponse(
+        response,
+        customDecoder<FxBulkRatesSnapshot>('GET /fx/rates', (raw) => {
+            if (!raw || typeof raw !== 'object') return null
+            const data = raw as Partial<FxRatesResponse>
+            if (data.base !== base || !Array.isArray(data.rates) || typeof data.generatedAt !== 'string') {
+                return null
+            }
+            const rates: Record<string, FxBulkRateEntry> = {}
+            for (const row of data.rates) {
+                if (!row || typeof row.code !== 'string') continue
+                const sellRate = Number(row.unitsPerBase)
+                // Backward-compatible with pre-deploy backend where buyUnitsPerBase is absent.
+                const buyRate = typeof row.buyUnitsPerBase === 'string' ? Number(row.buyUnitsPerBase) : sellRate
+                if (!Number.isFinite(sellRate) || sellRate <= 0 || !Number.isFinite(buyRate) || buyRate <= 0) continue
+                rates[row.code.toUpperCase()] = {
+                    code: row.code.toUpperCase(),
+                    sellRate,
+                    buyRate,
+                    effectiveAt: typeof row.effectiveAt === 'string' ? row.effectiveAt : null,
+                }
+            }
+            return { base, generatedAt: data.generatedAt, rates }
+        }),
+        {
+            route: 'GET /fx/rates',
+            fallbackMessage: `FX API returned an invalid rates contract for ${base}`,
+        }
+    )
+    if (!decoded.ok) {
+        if (decoded.kind === 'invalid_json') {
+            throw new Error(`FX API returned invalid JSON for ${base} rates`)
+        }
         throw new Error(`FX API returned an invalid rates contract for ${base}`)
     }
-
-    const rates: Record<string, FxBulkRateEntry> = {}
-    for (const row of data.rates) {
-        if (!row || typeof row.code !== 'string') continue
-        const sellRate = Number(row.unitsPerBase)
-        // Backward-compatible with pre-deploy backend where buyUnitsPerBase is absent.
-        const buyRate = typeof row.buyUnitsPerBase === 'string' ? Number(row.buyUnitsPerBase) : sellRate
-        if (!Number.isFinite(sellRate) || sellRate <= 0 || !Number.isFinite(buyRate) || buyRate <= 0) continue
-        rates[row.code.toUpperCase()] = {
-            code: row.code.toUpperCase(),
-            sellRate,
-            buyRate,
-            effectiveAt: typeof row.effectiveAt === 'string' ? row.effectiveAt : null,
-        }
-    }
-
-    return { base, generatedAt: data.generatedAt, rates }
+    return decoded.data
 }
 
 export type FxFeeSchedule = FxFeesResponse
@@ -426,17 +444,26 @@ export async function fetchFeeSchedule(): Promise<FxFeeSchedule> {
         throw new FxApiError(response.status, 'FX', 'fees', response.headers?.get?.('Retry-After') ?? null)
     }
 
-    let raw: unknown
-    try {
-        raw = await response.json()
-    } catch {
-        throw new Error('FX API returned invalid JSON for fees')
-    }
-    const data = raw as Partial<FxFeeSchedule>
-    if (!data || !Array.isArray(data.bankTransfers) || !data.card || !data.crypto) {
+    const decoded = await decodeApiResponse(
+        response,
+        customDecoder<FxFeeSchedule>('GET /fx/fees', (raw) => {
+            if (!raw || typeof raw !== 'object') return null
+            const data = raw as Partial<FxFeeSchedule>
+            if (!Array.isArray(data.bankTransfers) || !data.card || !data.crypto) return null
+            return data as FxFeeSchedule
+        }),
+        {
+            route: 'GET /fx/fees',
+            fallbackMessage: 'FX API returned an invalid fees contract',
+        }
+    )
+    if (!decoded.ok) {
+        if (decoded.kind === 'invalid_json') {
+            throw new Error('FX API returned invalid JSON for fees')
+        }
         throw new Error('FX API returned an invalid fees contract')
     }
-    return data as FxFeeSchedule
+    return decoded.data
 }
 
 export async function fetchReferenceBenchmarks(currencyCode: string): Promise<FxReferenceBenchmarks | null> {
@@ -455,15 +482,26 @@ export async function fetchReferenceBenchmarks(currencyCode: string): Promise<Fx
         throw new FxApiError(response.status, currency, 'reference', response.headers?.get?.('Retry-After') ?? null)
     }
 
-    let raw: unknown
-    try {
-        raw = await response.json()
-    } catch {
-        throw new Error(`FX API returned invalid JSON for ${currency} benchmarks`)
-    }
-    const data = raw as Partial<FxReferenceBenchmarks>
-    if (!data || data.currency !== currency || !Array.isArray(data.benchmarks) || data.benchmarks.length === 0) {
+    const decoded = await decodeApiResponse(
+        response,
+        customDecoder<FxReferenceBenchmarks>('GET /fx/reference', (raw) => {
+            if (!raw || typeof raw !== 'object') return null
+            const data = raw as Partial<FxReferenceBenchmarks>
+            if (data.currency !== currency || !Array.isArray(data.benchmarks) || data.benchmarks.length === 0) {
+                return null
+            }
+            return data as FxReferenceBenchmarks
+        }),
+        {
+            route: 'GET /fx/reference',
+            fallbackMessage: `FX API returned an invalid benchmarks contract for ${currency}`,
+        }
+    )
+    if (!decoded.ok) {
+        if (decoded.kind === 'invalid_json') {
+            throw new Error(`FX API returned invalid JSON for ${currency} benchmarks`)
+        }
         throw new Error(`FX API returned an invalid benchmarks contract for ${currency}`)
     }
-    return data as FxReferenceBenchmarks
+    return decoded.data
 }

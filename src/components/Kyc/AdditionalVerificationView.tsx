@@ -14,9 +14,10 @@ import { PeanutDoesntStoreAnyPersonalInformation } from '@/components/Kyc/Peanut
 import { useHostedVerification } from '@/hooks/useHostedVerification'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { hasNativeBridgeStep, selectBridgeTasks } from '@/utils/bridge-tasks.utils'
+import { hasNativeBridgeStep, selectBridgeSelfie, selectBridgeTasks } from '@/utils/bridge-tasks.utils'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 import { BANK_ACCOUNT_HREF } from '@/utils/unlock-payments.utils'
+import { BRIDGE_HOSTED_SELFIE_PURPOSE } from '@/constants/kyc.consts'
 
 /**
  * "What to expect" screen in front of Bridge's hosted verification (Persona).
@@ -47,6 +48,10 @@ import { BANK_ACCOUNT_HREF } from '@/utils/unlock-payments.utils'
  * pending when the window ends the screen says so instead of re-offering the
  * same button in silence — that silence is what sent users through the check
  * again and again (TASK-22818).
+ *
+ * It also hosts the selfie Bridge takes in place of a proof of address
+ * (TASK-25642): the upload stays the app's step, and this screen is the other
+ * way, opened from "Take a selfie" on the step's choice screen.
  */
 const IDENTITY_ROUTE = BANK_ACCOUNT_HREF
 
@@ -54,6 +59,7 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
     const { track } = useKycControl('hosted-check', 'kyc_provider_request')
     const t = useTranslations('kyc.hostedPrep')
     const tPrep = useTranslations('kyc.prep')
+    const tKyc = useTranslations('kyc')
     const tCommon = useTranslations('common')
     const router = useRouter()
     const onBack = useSafeBack(IDENTITY_ROUTE)
@@ -64,9 +70,10 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
     const { nextActions, capabilities, isLoading: isLoadingCapabilities } = useCapabilities()
     // Same selection as the Home card: a hosted task stands down while a Bridge
     // rail carries a native step, so a deep link here reads the same truth.
-    const hostedTask = selectBridgeTasks(nextActions, capabilities.features).find(
-        (action) => action.kind === 'bridge-hosted'
-    )
+    const hostedTask =
+        selectBridgeTasks(nextActions, capabilities.features).find((action) => action.kind === 'bridge-hosted') ??
+        selectBridgeSelfie(nextActions)
+    const isSelfie = hostedTask?.purpose === BRIDGE_HOSTED_SELFIE_PURPOSE
     // The hosted task stood down because a Bridge rail carries a Sumsub step:
     // the document Bridge asked for is collected in the app, not at the vendor.
     const nativeStepPending = !hostedTask && hasNativeBridgeStep(nextActions, capabilities.features)
@@ -125,9 +132,10 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
                 <Card className="gap-3 p-4">
                     <IconBubble {...CONCEPT_ICONS.verification} size="l" className="self-center" />
                     <p className="text-body-s text-foreground-secondary">
-                        {isAdvisory ? t('descriptionAdvisory') : t('description')}
+                        {isSelfie ? t('descriptionSelfie') : isAdvisory ? t('descriptionAdvisory') : t('description')}
                     </p>
-                    <KycPrepChecklist />
+                    {/* The selfie replaces the proof of address: the only thing to have ready is the selfie. */}
+                    <KycPrepChecklist items={isSelfie ? ['selfie'] : undefined} />
                     {/* Callout, not a bare <p>: it carries role="alert", so a
                         screen reader hears the failure instead of leaving focus on
                         a CTA that silently did nothing. */}
@@ -157,7 +165,7 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
                             void start()
                         }}
                     >
-                        {isStarting ? tCommon('loading') : tPrep('startCta')}
+                        {isStarting ? tCommon('loading') : isSelfie ? tKyc('continueVerification') : tPrep('startCta')}
                     </Button>
                 </Card>
             </PageStack.Center>

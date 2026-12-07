@@ -296,8 +296,9 @@ export function DrawerCryptoDepositView({
                 return
             }
             if (cancelled) return
+            const startedShort = (addMoneyGapUsd(targetUsd, hold.from) ?? 0) > 0
             const gap = addMoneyGapUsd(targetUsd, value) ?? 0
-            if (roseAbove(hold.from, value) || gap <= 0) {
+            if (roseAbove(hold.from, value) || (startedShort && gap <= 0)) {
                 // a short landing is forgotten (or kept as an early one) with its notice, below
                 const address = depositAddressRef.current
                 if (gap <= 0 && address) {
@@ -401,8 +402,15 @@ export function DrawerCryptoDepositView({
         const timer = setInterval(
             () =>
                 void readLive().then(
-                    // the earlier deposit covered the gap: done, as on the main path
-                    (value) => (addMoneyGapUsd(targetUsd, value) ?? 1) <= 0 && setDone(true),
+                    // the earlier deposit covered the gap (or rose above baseline when opened without a gap): done
+                    (value) => {
+                        const baseline = landedRef.current
+                        const startedShort = baseline === undefined || (addMoneyGapUsd(targetUsd, baseline) ?? 0) > 0
+                        const satisfied = startedShort
+                            ? (addMoneyGapUsd(targetUsd, value) ?? 1) <= 0
+                            : roseAbove(baseline, value)
+                        if (satisfied) setDone(true)
+                    },
                     () => undefined
                 ),
             15_000

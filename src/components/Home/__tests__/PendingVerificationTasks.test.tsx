@@ -90,10 +90,16 @@ jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockRouterPush }),
 }))
 const mockHandleSelfHealResubmit = jest.fn()
-let mockKycFlow: { isLoading: boolean; error: string | null; handleSelfHealResubmit: jest.Mock }
+let mockKycFlow: {
+    isLoading: boolean
+    error: string | null
+    handleSelfHealResubmit: jest.Mock
+    handleFixableRejection?: jest.Mock
+}
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
     useMultiPhaseKycFlow: () => mockKycFlow,
 }))
+const mockHandleFixableRejection = jest.fn()
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({
     SumsubKycModals: () => null,
 }))
@@ -290,7 +296,7 @@ describe('PendingVerificationTasks', () => {
             expect(container).toBeEmptyDOMElement()
         })
 
-        it('a blocking sumsub step (no date) is not a Home task — its rail gate owns it', () => {
+        it('an undated sumsub step that no report entry names shows no card', () => {
             mockNextActions = [{ ...documentTask, effectiveDate: undefined }]
             const { container } = render(<PendingVerificationTasks />)
             expect(container).toBeEmptyDOMElement()
@@ -555,5 +561,151 @@ describe('PendingVerificationTasks — a card application waiting on a document'
         mockRails = [cardRail([rainPoa.key])]
         const { container } = render(<PendingVerificationTasks />)
         expect(container).toBeEmptyDOMElement()
+    })
+})
+
+describe('PendingVerificationTasks — the selfie Bridge takes in place of the proof of address (TASK-25642)', () => {
+    const upload: NextAction = {
+        key: 'sumsub:proof_of_address',
+        kind: 'sumsub',
+        purpose: 'unlock-bridge',
+        levelKey: 'proof_of_address',
+    }
+    const selfie: NextAction = {
+        key: 'bridge-hosted',
+        kind: 'bridge-hosted',
+        purpose: 'bridge-hosted-selfie',
+        requirementKey: 'selfie_verification',
+        currency: 'EUR',
+    }
+    const sepaRail: RailCapability = {
+        id: 'bridge.sepa_eu',
+        provider: 'bridge',
+        method: 'SEPA_EU',
+        channel: 'bank',
+        country: 'EU',
+        currency: 'EUR',
+        status: 'requires-info',
+        blockingActions: [upload.key],
+    }
+    beforeEach(() => {
+        mockRails = [sepaRail]
+        mockStoredDismissal = []
+        mockHandleFixableRejection.mockClear()
+        mockKycFlow = {
+            isLoading: false,
+            error: null,
+            handleSelfHealResubmit: jest.fn(),
+            handleFixableRejection: mockHandleFixableRejection,
+        }
+    })
+
+    it('reads as one more step with one Continue and no links; Continue opens the selfie and the upload', () => {
+        mockNextActions = [upload, selfie]
+        render(<PendingVerificationTasks placement="home" />)
+
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.getByText(en.verification.drawers.stepBody)).toBeInTheDocument()
+        expect(screen.queryAllByRole('link')).toEqual([])
+
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        // the choice, not the upload: the upload starts only from its own button
+        expect(mockHandleFixableRejection).not.toHaveBeenCalled()
+        fireEvent.click(screen.getByRole('button', { name: en.kyc.takeSelfie }))
+        expect(mockRouterPush).toHaveBeenCalledWith('/profile/accounts/additional')
+    })
+
+    it('an open choice survives a refresh that drops its task, and its upload still starts', () => {
+        mockNextActions = [upload, selfie]
+        const { rerender } = render(<PendingVerificationTasks placement="home" />)
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+
+        // the ~4s user refresh answers for a moment without the task
+        mockNextActions = []
+        mockRails = []
+        rerender(<PendingVerificationTasks placement="home" />)
+
+        expect(screen.queryByText(en.kyc.documentRequest.title)).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: en.kyc.takeSelfie })).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.card.uploadProofOfAddress }))
+        expect(mockHandleFixableRejection).toHaveBeenCalledWith(
+            expect.objectContaining({ provider: 'BRIDGE', actionKey: upload.key })
+        )
+    })
+
+    it("the upload in the choice starts today's upload", () => {
+        mockNextActions = [upload, selfie]
+        render(<PendingVerificationTasks placement="home" />)
+
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        fireEvent.click(screen.getByRole('button', { name: en.card.uploadProofOfAddress }))
+        expect(mockHandleFixableRejection).toHaveBeenCalledWith(
+            expect.objectContaining({ provider: 'BRIDGE', actionKey: upload.key })
+        )
+    })
+
+    it('keeps the document request when Bridge takes only the upload', () => {
+        mockNextActions = [upload]
+        render(<PendingVerificationTasks placement="home" />)
+
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByText(en.verification.drawers.stepBody)).not.toBeInTheDocument()
+    })
+})
+
+// TASK-25673: the tap went to the Bridge resubmit route, which has nothing open for a Manteca step,
+// answered 404 and showed "No documents to upload right now" under a card asking for one.
+describe('PendingVerificationTasks — the Manteca bank step (TASK-25673)', () => {
+    const mantecaStep: NextAction = { key: 'manteca-kyc-action:AR', kind: 'sumsub', purpose: 'unlock-manteca-bank' }
+    const arsRail = (code: string): RailCapability => ({
+        id: 'manteca.bank_transfer_ar',
+        provider: 'manteca',
+        method: 'BANK_TRANSFER_AR',
+        channel: 'bank',
+        country: 'AR',
+        currency: 'ARS',
+        status: 'requires-info',
+        blockingActions: [mantecaStep.key],
+        reason: { code, userMessage: 'Finish the short verification to unlock local deposits and withdrawals.' },
+    })
+    beforeEach(() => {
+        mockNextActions = [mantecaStep]
+        mockStoredDismissal = []
+        mockRouterPush.mockReset()
+        mockHandleSelfHealResubmit.mockReset()
+        mockHandleFixableRejection.mockClear()
+        mockKycFlow = {
+            isLoading: false,
+            error: null,
+            handleSelfHealResubmit: mockHandleSelfHealResubmit,
+            handleFixableRejection: mockHandleFixableRejection,
+        }
+    })
+
+    // the step is a short verification (questionnaire and phone check), not a document upload
+    it.each([
+        ['manteca_action_incomplete', en.kyc.initiate.titleBankSetup],
+        ['manteca_action_expired', en.kyc.initiate.titleBankSetup],
+        ['manteca_action_correction_required', en.kyc.correction.title],
+    ])('Home titles the Manteca step for what it is (%s)', (code, title) => {
+        mockRails = [arsRail(code)]
+        render(<PendingVerificationTasks placement="home" />)
+
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.queryByText(en.kyc.documentRequest.title)).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['manteca_action_expired', en.kyc.continueVerification],
+        ['manteca_action_correction_required', en.kyc.correction.correct],
+    ])('Home starts the Manteca step itself (%s), never the Bridge resubmit', (code, cta) => {
+        mockRails = [arsRail(code)]
+        render(<PendingVerificationTasks placement="home" />)
+
+        fireEvent.click(screen.getByRole('button', { name: cta }))
+        expect(mockHandleFixableRejection).toHaveBeenCalledWith(
+            expect.objectContaining({ provider: 'MANTECA', actionKey: mantecaStep.key })
+        )
+        expect(mockHandleSelfHealResubmit).not.toHaveBeenCalled()
     })
 })

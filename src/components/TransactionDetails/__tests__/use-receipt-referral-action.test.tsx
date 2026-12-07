@@ -5,10 +5,21 @@ import type { TransactionDetails } from '../transactionTransformer'
 import { useReceiptReferralAction } from '../useReceiptReferralAction'
 import type { ShareActionOptions } from '@/components/Global/ShareButton/useShareAction'
 
+// the money switch is on here; InvitesPage.test.tsx shows it off hiding a real surface, and
+// kill-switches-store.test.ts covers off, missing and failed answers
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 jest.mock('@/i18n/app/useAppTranslations', () => ({ useAppTranslations: () => (key: string) => key }))
+jest.mock('@/hooks/useReferralOfferTranslations', () => ({
+    useReferralOfferTranslations: () => (key: string) => key,
+}))
+jest.mock('next-intl', () => ({ useLocale: () => 'en' }))
 
-const mockUser = { user: { username: 'kush' } }
+const mockUser: { user: { username: string }; residence?: unknown } = { user: { username: 'kush' } }
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: mockUser }) }))
 
 let mockIsActivated = true
@@ -68,12 +79,31 @@ describe('useReceiptReferralAction', () => {
         jest.clearAllMocks()
         mockIsActivated = true
         lastShareOptions = null
+        delete mockUser.residence
     })
 
     test('eligible completed private outbound payment returns the drawer row', () => {
         const { action } = run(tx())
         expect(action).toMatchObject({ icon: 'invite-heart', title: 'actions.inviteFriends' })
         expect(lastShareOptions?.url).toContain('kush')
+    })
+
+    test('share text names the offer only when the sharer lives in a paid market (TASK-25478)', () => {
+        jest.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), doNotFake: ['nextTick', 'queueMicrotask'] })
+        try {
+            expect(run(tx()).action).not.toBeNull()
+            expect(lastShareOptions?.text).toBeUndefined()
+
+            mockUser.residence = { verified: null, declared: { country: 'US' } }
+            run(tx())
+            expect(lastShareOptions?.text).toBeUndefined()
+
+            mockUser.residence = { verified: null, declared: { country: 'AR' } }
+            run(tx())
+            expect(lastShareOptions?.text).toBe('inviteFriendsModal.shareTextOffer')
+        } finally {
+            jest.useRealTimers()
+        }
     })
 
     test('never on the public receipt', () => {
@@ -124,14 +154,14 @@ describe('useReceiptReferralAction', () => {
         expect(mockShare).toHaveBeenCalledTimes(1)
         expect(mockCapture).not.toHaveBeenCalled()
 
-        lastShareOptions?.onSuccess?.()
+        lastShareOptions?.onSuccess?.('copy_link')
         expect(mockCapture).toHaveBeenCalledWith(
             'referral_cta_clicked',
-            expect.objectContaining({ variant: 'drawer_row' })
+            expect.objectContaining({ variant: 'drawer_row', channel: 'copy_link' })
         )
         expect(mockCapture).toHaveBeenCalledWith(
             'invite_link_shared',
-            expect.objectContaining({ variant: 'drawer_row' })
+            expect.objectContaining({ variant: 'drawer_row', channel: 'copy_link' })
         )
     })
 })

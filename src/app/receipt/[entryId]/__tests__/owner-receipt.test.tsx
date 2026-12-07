@@ -55,7 +55,15 @@ const ENTRY_ID = 'b27d2f1a-0000-4000-8000-000000000001'
 /** the retired crypto-link entry every non-owner reads */
 const PUBLIC_ENTRY = { uuid: ENTRY_ID, status: 'CANCELED' }
 /** the canonical virtual-account receipt the API aliases to for the owner */
-const OWNER_ENTRY = { uuid: 'va-onramp-1', status: 'COMPLETED' }
+const OWNER_ENTRY = {
+    uuid: 'va-onramp-1',
+    type: 'TRANSACTION_INTENT',
+    status: 'COMPLETED',
+    amount: '100',
+    userRole: 'RECIPIENT',
+    timestamp: '2026-10-22T12:00:00.000Z',
+    extraData: { kind: 'BRIDGE_ONRAMP' },
+}
 
 const details = (id: string) => ({ id }) as TransactionDetails
 

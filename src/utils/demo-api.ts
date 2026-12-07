@@ -645,6 +645,7 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
     { method: 'GET', pattern: '/users/history', handler: () => ({ entries: DEMO_HISTORY_ENTRIES, hasMore: false }) },
     { method: 'GET', pattern: '/users/bridge-tos-link', handler: () => ({ tosLink: '' }) },
     { method: 'POST', pattern: '/users/bridge-tos-confirm', handler: () => ({ accepted: true }) },
+    { method: 'POST', pattern: '/users/kyc/bridge-terms', handler: () => ({ accepted: true }) },
     // The demo user verified before Smart Paperwork Verification, so the API keeps them on today's flow.
     ...Object.entries(KYC_USER_READS).map(([key, read]) => {
         const [method, pattern] = key.split(' ')
@@ -787,6 +788,26 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
             paymentReference: params.uuid.slice(0, 8),
         }),
     },
+
+    // A provider's request for more information (TASK-25645). The demo user has none open: the read answers one
+    // already in review, with no questions, and a send is accepted. A fixture states its own request.
+    {
+        method: 'GET',
+        pattern: '/users/information-requests/:id',
+        handler: ({ params }) => ({
+            id: params.id,
+            provider: 'bridge',
+            state: 'in_review',
+            deadline: '2027-01-04T00:00:00.000Z',
+            onExpiry: 'close_request',
+            itemCount: 0,
+            since: '2026-12-01T09:00:00.000Z',
+            version: 'demo',
+            items: [],
+            submission: { status: 'accepted', at: '2026-12-01T09:00:00.000Z' },
+        }),
+    },
+    { method: 'POST', pattern: '/users/information-requests/:id/answers', handler: () => ({ status: 'accepted' }) },
 
     // send links
     { method: 'GET', pattern: '/send-links', handler: () => demoSendLink('demo-pubkey') },

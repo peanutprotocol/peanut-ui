@@ -14,12 +14,15 @@ export type OgImageParams = {
     amount?: string | number
     /** Token symbol, e.g. USDC. */
     token?: string
+    /** ISO currency of a fiat amount, e.g. BRL: the receipt card prints it as money ("R$503"). */
+    currency?: string
     /** Render the already-paid / claimed "receipt" variant. */
     isReceipt?: boolean
     /** Mark the recipient as a Peanut handle (profile styling). */
     isPeanutUsername?: boolean
     /** Render the invite variant. */
     isInvite?: boolean
+    badgeCode?: string
 }
 
 /** Build an absolute `/api/og` image URL from the given params and site origin. */
@@ -32,9 +35,12 @@ export function buildOgImageUrl(params: OgImageParams, siteUrl: string): string 
         url.searchParams.set('amount', String(params.amount))
     }
     if (params.token) url.searchParams.set('token', params.token)
+    if (params.currency) url.searchParams.set('currency', params.currency)
     if (params.isReceipt) url.searchParams.set('isReceipt', 'true')
     if (params.isPeanutUsername) url.searchParams.set('isPeanutUsername', 'true')
     if (params.isInvite) url.searchParams.set('isInvite', 'true')
+    // the image route looks the badge up again, so the url never carries its name
+    if (params.badgeCode) url.searchParams.set('badge', params.badgeCode)
 
     return url.toString()
 }

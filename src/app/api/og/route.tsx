@@ -12,6 +12,8 @@ import { isAddress } from 'viem'
 import { ProfileCardOG } from '@/components/og/ProfileCardOG'
 import { InviteCardOG } from '@/components/og/InviteCardOG'
 import { BASE_URL } from '@/constants/general.consts'
+import { fetchPreviewBadge } from '@/components/og/preview-badge'
+import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 
 export const runtime = 'nodejs' //node.js instead of edge!
 
@@ -77,6 +79,7 @@ export async function GET(req: NextRequest) {
     let username = searchParams.get('username') || 'someone'
     const amount = Number(searchParams.get('amount') ?? 0)
     const token = searchParams.get('token') || null
+    const currency = searchParams.get('currency') || undefined
     const isReceipt = searchParams.get('isReceipt') || 'false'
     const isPeanutUsername = searchParams.get('isPeanutUsername') || 'false'
     const isInvite = searchParams.get('isInvite') || 'false'
@@ -91,9 +94,26 @@ export async function GET(req: NextRequest) {
     }
 
     if (isInvite === 'true') {
+        const badgeParam = searchParams.get('badge')
+        // captures need the badge sticker without a live inviter, so dev and preview builds can read the
+        // demo user's badges instead; DEV_TOOLS_ENABLED is false on a production build, which ignores the param
+        const demoBadges = DEV_TOOLS_ENABLED && searchParams.get('demoBadges') === 'true'
+        const previewBadge = await fetchPreviewBadge(
+            username,
+            badgeParam,
+            demoBadges ? async () => (await import('@/constants/demo-data')).DEMO_USER.user.badges ?? [] : undefined
+        )
+        // a badge card reads live profile data, so it must not take next's year-long immutable cache;
+        // a rejected or failed lookup is not cached at all. the plain card keeps today's caching.
+        const badgeHeaders = badgeParam
+            ? { 'Cache-Control': previewBadge ? 'public, max-age=300, s-maxage=300' : 'no-store' }
+            : undefined
         return new ImageResponse(
             <InviteCardOG
                 username={username}
+                badge={
+                    previewBadge ? { name: previewBadge.name, artSrc: `${origin}${previewBadge.artPath}` } : undefined
+                }
                 scribbleSrc={`${origin}/scribble.svg`}
                 iconSrc={`${origin}/icons/peanut-icon.svg`}
                 logoSrc={wordmark}
@@ -102,6 +122,7 @@ export async function GET(req: NextRequest) {
             {
                 width: 1200,
                 height: 630,
+                ...(badgeHeaders ? { headers: badgeHeaders } : {}),
                 fonts: [
                     { name: 'Montserrat Medium', data: montserratMedium, style: 'normal' },
                     { name: 'Montserrat SemiBold', data: montserratSemibold, style: 'normal' },
@@ -160,6 +181,7 @@ export async function GET(req: NextRequest) {
         return new ImageResponse(
             <ReceiptCardOG
                 link={link}
+                currency={currency}
                 iconSrc={`${origin}/icons/peanut-icon.svg`}
                 logoSrc={wordmark}
                 scribbleSrc={`${origin}/scribble.svg`}

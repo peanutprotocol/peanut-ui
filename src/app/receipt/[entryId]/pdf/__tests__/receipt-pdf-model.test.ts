@@ -46,21 +46,17 @@ const labels = (model: ReturnType<typeof buildReceiptPdfModel>) => model.rows.ma
 const row = (model: ReturnType<typeof buildReceiptPdfModel>, label: string) =>
     model.rows.find((r) => r.label === label)?.value
 
-// review finding 8: a Pix payout to another person's key reads as a send (TASK-24947) and is still
-// a payout, whose Transfer ID support asks for; a bank send-link claimed by a Peanut user is not
-describe('buildReceiptPdfModel — the Transfer ID of a payout that reads as a send', () => {
-    test('prints it for a Pix payout to another person', () => {
-        const model = buildReceiptPdfModel(withOverrides({ direction: 'send' }, { provider: 'AVENIA' }), t, 'en')
-        expect(row(model, 'transaction.rows.transferId')).toBe(baseTx.id)
-    })
-
-    test('leaves it out of a bank send-link claimed by a Peanut user', () => {
-        const model = buildReceiptPdfModel(
-            withOverrides({ direction: 'send' }, { bridgeFlow: 'BANK_SEND_LINK_CLAIM' }),
-            t,
-            'en'
-        )
-        expect(labels(model)).not.toContain('transaction.rows.transferId')
+// No receipt prints the intent id as a "Transfer ID" (Aleks, 2026-12-03, TASK-25651): it replaced
+// the TASK-24141 ruling that kept it on bank payouts.
+describe('buildReceiptPdfModel — no Transfer ID row', () => {
+    test.each([
+        ['a bank withdrawal', withOverrides({})],
+        ['a Pix payout to another person', withOverrides({ direction: 'send' }, { provider: 'AVENIA' })],
+        ['a Manteca withdrawal', withOverrides({}, { provider: 'MANTECA' })],
+        ['a bank send-link claim', withOverrides({ direction: 'send' }, { bridgeFlow: 'BANK_SEND_LINK_CLAIM' })],
+    ])('prints no intent id on %s', (_case, transaction) => {
+        const model = buildReceiptPdfModel(transaction, t, 'en')
+        expect(model.rows.map((r) => r.value)).not.toContain(baseTx.id)
     })
 })
 
@@ -82,7 +78,7 @@ describe('buildReceiptPdfModel — completed bank withdraw', () => {
     test('keeps a mixed-case receipt id verbatim', () => {
         const mixed = { ...baseTx, id: 'MaNtEcA-Qr-7f3B-AbCd' }
         const m = buildReceiptPdfModel(mixed, t, 'en')
-        expect(row(m, 'transaction.rows.transferId')).toBe('MaNtEcA-Qr-7f3B-AbCd')
+        expect(m.fileName).toBe('peanut-receipt-MaNtEcA-Qr-7f3B-AbCd.pdf')
     })
 
     test('carries the official-document header and footer facts', () => {
@@ -111,8 +107,7 @@ describe('buildReceiptPdfModel — completed bank withdraw', () => {
         expect(row(model, 'transaction.rows.to')).toBe('kkonrad')
         expect(row(model, 'transaction.rows.fee')).toBe('$0.50')
         expect(row(model, 'transaction.rows.txId')).toBe(baseTx.txHash)
-        expect(row(model, 'transaction.rows.transferId')).toBe(baseTx.id)
-        expect(labels(model).slice(-2)).toEqual(['transaction.rows.txId', 'transaction.rows.transferId'])
+        expect(labels(model).at(-1)).toBe('transaction.rows.txId')
         expect(labels(model)).not.toContain('transaction.rows.pointsEarned')
     })
 
@@ -200,12 +195,11 @@ describe('buildReceiptPdfModel — variants', () => {
         expect(value).not.toBe('ES9121000418450200051332')
         expect(value).toContain('1332')
         // who, then money, then trace (receipt-rows ruling)
-        expect(labels(model).slice(-5)).toEqual([
+        expect(labels(model).slice(-4)).toEqual([
             'IBAN',
             'common.exchangeRate',
             'transaction.rows.fee',
             'transaction.rows.txId',
-            'transaction.rows.transferId',
         ])
     })
 
@@ -427,24 +421,24 @@ describe('buildReceiptPdfModel — app locales', () => {
     // the leading row is the status date: one "Date", from the same rule as
     // the screen's status row
     const localizedCopy: ReadonlyArray<[AppLocale, string, string, string]> = [
-        ['en', 'Transaction Receipt', 'Date', 'Transfer ID'],
-        ['es-419', 'Comprobante de la transacción', 'Fecha', 'ID de transferencia'],
-        ['es-AR', 'Comprobante de la transacción', 'Fecha', 'ID de transferencia'],
-        ['pt-BR', 'Comprovante da transação', 'Data', 'ID da transferência'],
+        ['en', 'Transaction Receipt', 'Date', 'Transaction ID'],
+        ['es-419', 'Comprobante de la transacción', 'Fecha', 'ID de transacción'],
+        ['es-AR', 'Comprobante de la transacción', 'Fecha', 'ID de transacción'],
+        ['pt-BR', 'Comprovante da transação', 'Data', 'ID da transação'],
     ]
 
     test('covers every supported app locale', () => {
         expect(localizedCopy.map(([locale]) => locale)).toEqual(APP_LOCALES)
     })
 
-    test.each(localizedCopy)('renders receipt copy in %s', async (locale, title, dateLabel, transferLabel) => {
+    test.each(localizedCopy)('renders receipt copy in %s', async (locale, title, dateLabel, txIdLabel) => {
         const messages = await loadMessages(locale)
         const translate = createTranslator({ locale, messages }) as PdfTranslate
         const model = buildReceiptPdfModel(baseTx, translate, locale)
 
         expect(model.title).toBe(title)
         expect(model.rows[0].label).toBe(dateLabel)
-        expect(model.rows.at(-1)?.label).toBe(transferLabel)
+        expect(model.rows.at(-1)?.label).toBe(txIdLabel)
     })
 })
 
@@ -552,12 +546,10 @@ describe('buildReceiptPdfModel — provider', () => {
     })
 
     test("with the owner's residence a bridge receipt prints the serving entity", () => {
-        const model = buildReceiptPdfModel(
-            withOverrides({}, { provider: 'BRIDGE', bridgeFlow: 'OFFRAMP' }),
-            t,
-            'en',
-            'DE'
-        )
+        const model = buildReceiptPdfModel(withOverrides({}, { provider: 'BRIDGE', bridgeFlow: 'OFFRAMP' }), t, 'en', {
+            residence: 'DE',
+            person: { username: 'kkonrad' },
+        })
         expect(model.provider?.name).toBe('Bridge Building S.A.')
         expect(model.provider?.addressLines).toEqual(['33, Boulevard Prince Henri', 'L-1724 Luxembourg'])
     })
@@ -589,5 +581,118 @@ describe('buildReceiptPdfModel — provider', () => {
         const model = buildReceiptPdfModel(baseTx, t, 'en')
         expect(labels(model)).not.toContain('provider.label.provider')
         expect(model.provider).toBeUndefined()
+    })
+})
+
+// TASK-25651: the PDF of an Avenia Pix payout takes its rows from the same config as the screen
+describe('buildReceiptPdfModel — Pix payout', () => {
+    const E2E = 'E18236120202611061000Fx0Peanut01'
+    const pixSend = (pixPayout: Record<string, unknown>, overrides: Record<string, unknown> = {}) =>
+        withOverrides(
+            {
+                direction: 'send',
+                userName: 'Bruno Lima',
+                nameDetail: '***.444.777-**',
+                amount: 18.87,
+                currency: { amount: '100.00', code: 'BRL' },
+                bankAccountDetails: { identifier: '11144477735', type: 'BANK_PIX' },
+                ...overrides,
+            },
+            {
+                provider: 'AVENIA',
+                isPix: true,
+                transactionCardType: 'send',
+                senderName: 'Demo User',
+                pixPayout: {
+                    pixKey: '11144477735',
+                    holderName: 'BRUNO LIMA',
+                    bankName: 'Nubank',
+                    ownAccount: false,
+                    endToEndId: E2E,
+                    ...pixPayout,
+                },
+            }
+        )
+    const owner = (showFullName: boolean) => ({
+        residence: null,
+        person: { username: 'demo', fullName: 'Demo User', showFullName },
+    })
+
+    test('leads with the reais and keeps the dollars on the Converted line', () => {
+        const model = buildReceiptPdfModel(pixSend({}), t, 'en', owner(false))
+        expect(model.amountDisplay).toBe('-R$100')
+        expect(model.convertedAmountDisplay).toBe('18.87 USD → BRL 100')
+    })
+
+    test('prints From, To, the masked CPF key, Bank and the Pix transaction ID', () => {
+        const model = buildReceiptPdfModel(pixSend({}), t, 'en', owner(false))
+        expect(row(model, 'transaction.officialReceipt.pdf.from')).toBe('demo')
+        expect(row(model, 'transaction.rows.to')).toBe('Bruno Lima')
+        expect(row(model, 'withdraw.pixKey.placeholder')).toBe('***.444.777-**')
+        expect(row(model, 'transaction.rows.bank')).toBe('Nubank')
+        expect(row(model, 'transaction.rows.pixTransactionId')).toBe(E2E)
+    })
+
+    test("the owner's PDF names the sender by full name when Show full name is on", () => {
+        const model = buildReceiptPdfModel(pixSend({}), t, 'en', owner(true))
+        expect(row(model, 'transaction.officialReceipt.pdf.from')).toBe('Demo User')
+    })
+
+    test('a shared PDF names the sender as the API sent it', () => {
+        const model = buildReceiptPdfModel(pixSend({}), t, 'en')
+        expect(row(model, 'transaction.officialReceipt.pdf.from')).toBe('Demo User')
+    })
+
+    test("a withdrawal to the user's own key names the sender in To, never the lookup's legal name", () => {
+        const own = buildReceiptPdfModel(pixSend({ ownAccount: true, holderName: 'DEMO LEGAL' }), t, 'en', owner(false))
+        expect(row(own, 'transaction.rows.to')).toBe('demo')
+        // the shared copy arrives without the holder
+        const shared = buildReceiptPdfModel(pixSend({ ownAccount: true, holderName: null }, {}), t, 'en')
+        expect(row(shared, 'transaction.rows.to')).toBe('Demo User')
+        expect(JSON.stringify(own)).not.toContain('DEMO LEGAL')
+    })
+
+    test('a pending payout leads with its creation date and has no Pix transaction ID yet', () => {
+        const model = buildReceiptPdfModel(
+            pixSend({ endToEndId: null }, { status: 'pending', completedAt: undefined }),
+            t,
+            'en',
+            owner(false)
+        )
+        expect(row(model, 'transaction.officialReceipt.pdf.date')).toContain('2026 - 14:05')
+        expect(labels(model)).not.toContain('transaction.rows.pixTransactionId')
+        expect(model.convertedAmountDisplay).toBe('≈ 18.87 USD → BRL 100')
+    })
+
+    test('a QR payment names the merchant and its bank, and no key', () => {
+        const model = buildReceiptPdfModel(
+            pixSend(
+                { pixKey: null, holderName: 'PADARIA PAO DOURADO LTDA', bankName: 'Banco do Brasil', ownAccount: null },
+                { direction: 'qr_payment', bankAccountDetails: undefined }
+            ),
+            t,
+            'en'
+        )
+        expect(row(model, 'transaction.rows.to')).toBe('Padaria Pao Dourado Ltda')
+        expect(row(model, 'transaction.rows.bank')).toBe('Banco do Brasil')
+        expect(labels(model)).not.toContain('withdraw.pixKey.placeholder')
+    })
+
+    test('a Manteca Pix payout keeps its rows: no payout block, the counterparty row as before', () => {
+        const model = buildReceiptPdfModel(
+            withOverrides(
+                {
+                    direction: 'send',
+                    userName: 'Maria Da Silva',
+                    bankAccountDetails: { identifier: '•••• 8909', type: 'BANK_PIX' },
+                },
+                { provider: 'MANTECA', isPix: true }
+            ),
+            t,
+            'en'
+        )
+        expect(row(model, 'transaction.rows.to')).toBe('Maria Da Silva')
+        expect(row(model, 'withdraw.pixKey.placeholder')).toBe('•••• 8909')
+        expect(labels(model)).not.toContain('transaction.rows.bank')
     })
 })

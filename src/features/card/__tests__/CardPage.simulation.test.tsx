@@ -60,7 +60,6 @@ function baseFlow(overrides: Record<string, unknown> = {}) {
         residenceAddressStep: false,
         planRefusal: null,
         geoBlocked: false,
-        pendingResidenceBlocked: false,
         fundingRequired: false,
         pendingTerms: null,
         pendingCountryConfirmation: null,

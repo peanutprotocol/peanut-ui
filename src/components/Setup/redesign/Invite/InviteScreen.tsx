@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useId, useState } from 'react'
 import { FieldError } from '@/components/0_Bruddle/FieldError'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
@@ -10,10 +10,15 @@ import type { StepComponentProps } from '@/components/Setup/Setup.types'
 import { SetupScreen } from '@/components/Setup/redesign/shell/SetupScreen'
 import { useSetupShell } from '@/components/Setup/redesign/shell/SetupShellContext'
 import { useShellDevice } from '@/components/Setup/redesign/shell/useShellDevice'
+import { REFERRAL_V3_IOS_SHOWS_MONEY } from '@/constants/referral-v3.consts'
+import { showsReferralOfferLine } from '@/features/setup/referral-offer-line'
+import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import { type InviteStatus, useInviteStep } from '@/features/setup/useInviteStep'
+import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { notifyHaptic } from '@/utils/haptics'
+import { referralOfferValues } from '@/utils/referral-offer.utils'
 import { InviteArt } from './InviteArt'
 import { InviteField } from './InviteField'
 import { InviterSuggestions } from './InviterSuggestions'
@@ -27,24 +32,44 @@ const ERROR_KEY = { 'not-found': 'notFound', self: 'isSelf', 'check-failed': 'ch
 
 /**
  * 04 Invite (step `invite`): who invited you, before the account exists. Optional: Continue only after the
- * lookup finds the person; Skip always works. Mock: scaffold screens/04-invite; contract: mono
+ * lookup finds the person; Skip works unless an invite link names the inviter. Mock: scaffold screens/04-invite; contract: mono
  * _temp/signup-redesign/r2/r9/build/contract/P2.md. Behaviour lives in useInviteStep.
  */
 export function InviteScreen(_props: StepComponentProps) {
-    const t = useTranslations('setupRedesign')
+    const t = useAppTranslations('setupRedesign')
+    // ios shows points, not dollars (guess, konrad q4), unless the config allows the money line there
+    const tMoney = useTranslations('setupRedesign')
+    const tOffer = REFERRAL_V3_IOS_SHOWS_MONEY ? tMoney : t
+    const locale = useLocale()
+    const offerLive = useReferralOfferLive()
     const { reducedMotion } = useSetupShell()
     const device = useShellDevice()
     const { username } = useSetupFlowContext()
     const { track } = useSignupControl()
     const errorId = useId()
-    const { draft, code, status, missConfirmed, canContinue, busy, onChange, onClear, onContinue, onSkip } =
-        useInviteStep()
+    const {
+        draft,
+        code,
+        locked,
+        status,
+        missConfirmed,
+        showsOffer: offerEligible,
+        canContinue,
+        busy,
+        onChange,
+        onClear,
+        onContinue,
+        onSkip,
+    } = useInviteStep()
     const suggestions = useInviterSuggestions(code, missConfirmed)
     const [foundBeat, setFoundBeat] = useState(0)
     const [missBeat, setMissBeat] = useState(0)
 
     const found = status === 'found'
     const missed = MISS.includes(status)
+    const showsInviter = locked && found
+    // the api decides the friend's market (residence answer, else ip); the line keeps the season window here
+    const showsOffer = offerEligible && showsReferralOfferLine(new Date(), offerLive)
 
     // Found and miss are events: one beat each time the answer arrives, with its haptic.
     useEffect(() => {
@@ -74,7 +99,7 @@ export function InviteScreen(_props: StepComponentProps) {
             artTop={212}
             smArtTop={236}
             state={busy ? 'continuing' : status}
-            title={t('invite.title')}
+            title={showsInviter ? t('invite.titleInvited', { name: code }) : t('invite.title')}
             art={
                 <InviteArt
                     friendHandle={found ? code : SAMPLE_FRIEND_HANDLE}
@@ -91,14 +116,16 @@ export function InviteScreen(_props: StepComponentProps) {
                     loading: busy,
                     onClick: () => void onContinue(),
                 },
-                slot: (
+                slot: locked ? undefined : (
                     <LinkButton onClick={onSkip} disabled={busy}>
                         {t('common.skip')}
                     </LinkButton>
                 ),
             }}
         >
-            <p className={SETUP_LEAD_CLASS}>{t('invite.desc')}</p>
+            <p className={SETUP_LEAD_CLASS}>
+                {showsOffer ? tOffer('invite.offer', referralOfferValues(locale)) : t('invite.desc')}
+            </p>
             <InviteField
                 value={draft}
                 status={status}
@@ -110,6 +137,7 @@ export function InviteScreen(_props: StepComponentProps) {
                 missBeat={missBeat}
                 foundBeat={foundBeat}
                 reducedMotion={reducedMotion}
+                readOnly={locked}
                 onChange={onChange}
                 onClear={onClear}
                 // as the Continue button: only while it is on (review R2-10)

@@ -12,31 +12,11 @@ import { OwnerReceiptView } from './OwnerReceiptView'
 import { generateMetadata as generateBaseMetadata } from '@/app/metadata'
 import { type Metadata } from 'next'
 import { BASE_URL } from '@/constants/general.consts'
-import { formatCurrency } from '@/utils/general.utils'
 import { buildOgImageUrl } from '@/utils/og.utils'
 import getOrigin from '@/lib/hosting/get-origin'
-import { generateReceiptTitle, generateReceiptDescription } from './receipt-metadata.utils'
+import { generateReceiptTitle, generateReceiptDescription, receiptOgImageParams } from './receipt-metadata.utils'
 import { getReceiptAuthorization } from './receipt-auth'
 import { PublicReceiptPage } from './PublicReceiptPage'
-
-// Helper function to map transaction card type to OG image type
-function mapTransactionTypeToOGType(transactionType: string): 'send' | 'request' {
-    switch (transactionType) {
-        case 'request':
-            return 'request'
-        case 'send':
-        case 'receive':
-        case 'withdraw':
-        case 'bank_withdraw':
-        case 'bank_deposit':
-        case 'bank_claim':
-        case 'claim_external':
-        case 'add':
-        case 'pay':
-        default:
-            return 'send'
-    }
-}
 
 export async function generateMetadata({
     params,
@@ -78,26 +58,7 @@ export async function generateMetadata({
 
     // Generate dynamic OG image URL
     const origin = (await getOrigin()) || BASE_URL
-    const ogType = mapTransactionTypeToOGType(transactionDetails.extraDataForDrawer?.transactionCardType || 'send')
-    const hasAmount = transactionDetails.amount > 0
-    // include username only when present and not an address-like string
-    const hasUsername = Boolean(
-        transactionDetails.userName &&
-        transactionDetails.userName.length < 20 &&
-        !transactionDetails.userName.startsWith('0x')
-    )
-
-    const ogImageUrl = buildOgImageUrl(
-        {
-            type: ogType,
-            isReceipt: true,
-            username: hasUsername ? transactionDetails.userName : undefined,
-            // always denominate the receipt amount in USD
-            amount: hasAmount ? formatCurrency(Number(transactionDetails.amount).toString()) : undefined,
-            token: hasAmount ? 'USDC' : undefined,
-        },
-        origin
-    )
+    const ogImageUrl = buildOgImageUrl(receiptOgImageParams(transactionDetails), origin)
 
     return generateBaseMetadata({
         title,

@@ -165,6 +165,11 @@ export const useZeroDev = () => {
             )
 
             void clearUsernameHoldToken().catch(() => {})
+            // the passkey server has created the account, so install attribution is closed
+            if (isAndroidNative()) {
+                const { closeAndroidClipboardHandoff } = await import('@/utils/deferred-link')
+                closeAndroidClipboardHandoff()
+            }
 
             // Pin signup signing just like restored Android credentials. Otherwise
             // the OS can select a different peanut.me passkey for the test UserOp.

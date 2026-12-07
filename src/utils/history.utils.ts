@@ -94,7 +94,7 @@ export type HistoryIntentStatus = NonNullable<
     >['intentStatus']
 >
 
-/** Who a Pix payout paid, as `GET /history/:entryId` sends it, to its owner only (API-CONTRACT-M3 section 8). */
+/** Who a Pix payout paid, as `GET /history/:entryId` sends it: raw to its owner, viewer-safe to anyone else (TASK-25651). */
 export type PixPayoutView = NonNullable<
     NonNullable<
         paths['/history/{entryId}']['get']['responses'][200]['content']['application/json']['extraData']
@@ -113,6 +113,13 @@ export type PixDepositView = NonNullable<
     NonNullable<
         paths['/history/{entryId}']['get']['responses'][200]['content']['application/json']['extraData']
     >['pixDeposit']
+>
+
+/** What Rewards paid back on a card or QR payment, to its owner only (TASK-25308). */
+export type RewardsPaidBackView = NonNullable<
+    NonNullable<
+        paths['/history/{entryId}']['get']['responses'][200]['content']['application/json']['extraData']
+    >['rewardsPaidBack']
 >
 
 /** A Pix withdrawal's or QR payment's recovery as the history sends it; null when it has none. */
@@ -143,8 +150,10 @@ export interface HistoryEntryExtraData {
     /** On a Pix deposit the provider received and gave back, to every viewer (the shared receipt
      *  too); absent otherwise. Why it went back (`returnReason`) goes to the owner only. */
     pixReturned?: true
-    /** On an Avenia Pix withdrawal only, to its owner: the raw key it paid and who was paid.
-     *  `ownAccount` false: a send to another person. */
+    /** On an Avenia Pix payout (a withdrawal, a send or a QR payment), to every viewer: the key it
+     *  paid, who was paid, their bank and the Pix transaction ID. The owner reads raw values; anyone
+     *  else gets a CPF key masked and no holder name on an own-account payout. `ownAccount` false: a
+     *  send to another person. */
     pixPayout?: PixPayoutView
     /** On an Avenia Pix withdrawal, send or QR payment only: its recovery, null when it has none. */
     pixRecovery?: PixRecoveryView
@@ -220,6 +229,8 @@ export interface HistoryEntryExtraData {
     providerFeeBrl?: string | null
     /** A Bridge EUR deposit: Peanut's EUR deposit fee as Bridge withheld it, in euros; absent when none. */
     depositFeeEur?: string | null
+    /** A card or QR payment that Rewards pay back; absent on an older API and on the shared receipt. */
+    rewardsPaidBack?: RewardsPaidBackView
     /** Server-authenticated delivery proof from Rhino's BRIDGE_EXECUTED
      *  webhook. Both fields appear together and only after destination finality. */
     destinationTxHash?: string
@@ -391,9 +402,9 @@ export function isFinalState(transaction: Pick<HistoryEntry, 'status'>): boolean
     return FINAL_STATES.includes(transaction.status)
 }
 
-/** How long a completed withdrawal waits for its network fee to settle before
- *  a receipt stops asking. Some legacy routes never report the delivery. */
-const NETWORK_FEE_SETTLE_WINDOW_MS = 10 * 60_000
+/** How long a receipt keeps asking for a late change on a completed entry (a
+ *  network fee, a Rewards payback). Some updates never arrive. */
+export const SETTLE_WINDOW_MS = 10 * 60_000
 
 /**
  * True while an entry can still change what its receipt says: it is not in a
@@ -405,7 +416,7 @@ export function isSettling(entry: Pick<HistoryEntry, 'status' | 'completedAt' | 
     if (!isFinalState(entry)) return true
     if (entry.extraData?.networkFeeStatus !== 'pending' || !entry.completedAt) return false
     const completedAt = new Date(entry.completedAt).getTime()
-    return Number.isFinite(completedAt) && now - completedAt < NETWORK_FEE_SETTLE_WINDOW_MS
+    return Number.isFinite(completedAt) && now - completedAt < SETTLE_WINDOW_MS
 }
 
 /** The public receipt page of an entry, or undefined when the API serves the

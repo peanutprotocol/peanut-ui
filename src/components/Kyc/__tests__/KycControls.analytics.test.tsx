@@ -176,14 +176,17 @@ jest.mock('@/hooks/useCapabilities', () => ({
 jest.mock('@/utils/bridge-tasks.utils', () => ({
     selectBridgeTasks: (actions: unknown[]) => actions,
     hasNativeBridgeStep: () => false,
+    selectBridgeSelfie: () => undefined,
+    offersBridgeSelfie: () => false,
 }))
-jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({
+jest.mock('@/context/authContext', () => {
+    const auth = () => ({
         user: { user: { userId: 'private-user', email: 'saved-private@example.com' } },
         fetchUser: jest.fn(),
         logoutUser: jest.fn(),
-    }),
-}))
+    })
+    return { useAuth: auth, useOptionalAuth: auth }
+})
 const mockTosLink = { data: { tosLink: 'https://private-provider.example/secret-token' } }
 const mockGetTosLink = jest.fn()
 jest.mock('@/app/actions/users', () => ({
@@ -708,15 +711,7 @@ it('records Rain information continue/support/back, policy and residence control
     capture.mockClear()
     view.rerender(<ApplicationStatusScreen variant="geo-blocked" />)
     fireEvent.click(screen.getByRole('link'))
-    view.rerender(<ApplicationStatusScreen variant="pending-residence-blocked" />)
-    fireEvent.click(screen.getByRole('link'))
-    expectControls(
-        [
-            ['policy', 'tap'],
-            ['change_residence', 'tap'],
-        ],
-        'kyc_status'
-    )
+    expectControls([['policy', 'tap']], 'kyc_status')
     expect(controls().every((props) => props.screen_id === 'card-status')).toBe(true)
     cleanup()
 })

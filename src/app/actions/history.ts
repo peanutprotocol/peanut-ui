@@ -1,7 +1,12 @@
 import { cache } from 'react'
 import { completeHistoryEntry } from '@/utils/history.utils'
 import type { HistoryEntry } from '@/utils/history.utils'
+import { parseHistoryEntry } from '@/services/history-response'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
+
+const historyEntryDecoder = customDecoder<HistoryEntry>('HistoryEntry', parseHistoryEntry)
 
 /**
  * Fetches a single history entry from the API. Used for receipt pages.
@@ -32,21 +37,28 @@ export const getHistoryEntry = cache(
             throw new Error(`Unexpected error fetching history entry: ${error}`)
         }
 
-        if (!response.ok) {
-            if (response.status === 404) {
-                return null
-            }
-            if (response.status === 400) {
-                const errorData = await response.json()
-                throw new Error(
-                    `Sent invalid params when fetching history entry: ${errorData.message ?? errorData.error}`
-                )
-            }
-            throw new Error(`Failed to fetch history entry: ${response.statusText}`)
+        if (!response.ok && response.status === 404) {
+            return null
         }
 
-        const data = await response.json()
-        const entry = await completeHistoryEntry(data)
+        const decoded = await decodeApiResponse(response, historyEntryDecoder, {
+            route: '/history/:entryId',
+            method: 'GET',
+            fallbackMessage: `Failed to fetch history entry: ${response.statusText}`,
+        })
+
+        if (!decoded.ok) {
+            if (decoded.kind === 'http' && decoded.status === 400) {
+                const body = isRecord(decoded.body) ? decoded.body : null
+                throw new Error(`Sent invalid params when fetching history entry: ${body?.message ?? body?.error}`)
+            }
+            if (decoded.kind === 'http') {
+                throw new Error(`Failed to fetch history entry: ${response.statusText}`)
+            }
+            throw new Error(decoded.error)
+        }
+
+        const entry = await completeHistoryEntry(decoded.data)
         return entry
     }
 )

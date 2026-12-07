@@ -41,6 +41,8 @@ export const CardPage: FC = () => {
         cardInfo,
         isCardFunded,
         isBalanceKnown,
+        isBalanceUnavailable,
+        retryBalance,
         spendableUsd,
         needsFundingBeforeApply,
         termsFundingPath,
@@ -71,7 +73,6 @@ export const CardPage: FC = () => {
         setPendingCountryConfirmation,
         isIssuing,
         geoBlocked,
-        pendingResidenceBlocked,
         planRefusal,
         setPlanRefusal,
         pendingQuestions,
@@ -146,7 +147,6 @@ export const CardPage: FC = () => {
         isIssuing,
         pendingApplication,
         geoBlocked,
-        pendingResidenceBlocked,
         terminalKycError: kycFlow.isTerminalError && kycFlow.error ? kycFlow.error : null,
         hasPendingQuestions: !!pendingQuestions,
         planRefusal,
@@ -276,8 +276,6 @@ export const CardPage: FC = () => {
             case 'geo-blocked-overlay':
             case 'geo-blocked':
                 return <ApplicationStatusScreen variant="geo-blocked" onPrev={onBack} />
-            case 'pending-residence-blocked':
-                return <ApplicationStatusScreen variant="pending-residence-blocked" onPrev={onBack} />
             case 'terminal-kyc-error':
                 return (
                     <ApplicationStatusScreen
@@ -331,6 +329,8 @@ export const CardPage: FC = () => {
                         eligible={true}
                         funded={isCardFunded}
                         balanceKnown={isBalanceKnown}
+                        balanceUnavailable={isBalanceUnavailable}
+                        onRetryBalance={retryBalance ? () => void retryBalance() : undefined}
                         spendableUsd={spendableUsd}
                         needsFundingBeforeApply={needsFundingBeforeApply}
                         fundingRequired
@@ -379,6 +379,8 @@ export const CardPage: FC = () => {
                         }
                         funded={isCardFunded}
                         balanceKnown={isBalanceKnown}
+                        balanceUnavailable={isBalanceUnavailable}
+                        onRetryBalance={retryBalance ? () => void retryBalance() : undefined}
                         spendableUsd={spendableUsd}
                         needsFundingBeforeApply={needsFundingBeforeApply}
                         fundingRequired={fundingRequired}
@@ -464,6 +466,7 @@ export const CardPage: FC = () => {
                         }
                         verificationBusy={cardVerification.busy}
                         verificationError={cardVerification.error}
+                        onRetryBalance={() => void refetchOverview({ cancelRefetch: false })}
                     />
                 )
         }

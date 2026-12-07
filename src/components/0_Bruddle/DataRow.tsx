@@ -11,10 +11,15 @@ interface DataRowProps {
     loading?: boolean
     allowCopy?: boolean
     copyValue?: string
+    /** Runs after the value reached the clipboard. */
+    onCopy?: () => void
     onClick?: () => void
     trailing?: React.ReactNode
     /** A long label (the Profile details rows) wraps instead of pushing the value out. */
     wrapLabel?: boolean
+    /** A copyable value the reader must see whole (a Pix key, a Pix transaction ID) wraps; the
+     *  receipt card otherwise cuts a copyable value to one line. */
+    wrapValue?: boolean
     /** A sentence value (a card decline reason) sits under the label, full width and left-aligned, instead of a narrow right column. */
     stacked?: boolean
 }
@@ -34,9 +39,11 @@ export const DataRow = ({
     loading,
     allowCopy,
     copyValue,
+    onCopy,
     onClick,
     trailing,
     wrapLabel = false,
+    wrapValue = false,
     stacked = false,
 }: DataRowProps) => (
     <div
@@ -87,7 +94,7 @@ export const DataRow = ({
                 <span
                     className={twMerge(
                         'min-w-0 break-words',
-                        allowCopy && typeof value === 'string' && 'ds-data-row-copyable-value'
+                        allowCopy && typeof value === 'string' && !wrapValue && 'ds-data-row-copyable-value'
                     )}
                 >
                     {value}
@@ -95,6 +102,7 @@ export const DataRow = ({
                 {allowCopy && typeof value === 'string' && (
                     <CopyToClipboard
                         textToCopy={copyValue ?? value}
+                        onCopy={onCopy}
                         fill="black"
                         iconSize="4"
                         className="shrink-0 print:hidden"

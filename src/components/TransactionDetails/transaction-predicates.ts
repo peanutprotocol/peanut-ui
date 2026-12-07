@@ -9,6 +9,7 @@
  */
 
 import { isCryptoAddress, isUuid } from '@/utils/general.utils'
+import { declineReasonCode } from '@/utils/cardDeclineReason'
 import { type TransactionDetails } from './transactionTransformer'
 import type { TransactionDirection } from './transaction-types'
 import type { IntentKind } from './strategies/registry'
@@ -23,6 +24,15 @@ function isKind(transaction: TransactionDetails, kind: IntentKind): boolean {
 
 export function isQRPayment(transaction: TransactionDetails): boolean {
     return isKind(transaction, 'QR_PAY')
+}
+
+/**
+ * Money paid out by Pix, through any provider: a withdrawal, a send to a key or a QR payment. Its
+ * receipt leads with the reais and prints one date (TASK-25651).
+ */
+export function isPixPayout(transaction: Pick<TransactionDetails, 'extraDataForDrawer'>): boolean {
+    const drawer = transaction.extraDataForDrawer
+    return !!drawer?.isPix && (drawer.kind === 'OFFRAMP' || drawer.kind === 'QR_PAY')
 }
 
 /** A Rain card *spend* (not a refund or reversal). Kind-based so refunds
@@ -75,20 +85,6 @@ export function payoutAgainDestination(
     if (transaction.direction !== 'bank_withdraw' && transaction.direction !== 'send') return null
     const identifier = transaction.bankAccountDetails?.identifier
     return identifier ? { identifier, isSend: transaction.direction === 'send' } : null
-}
-
-/**
- * A payout to a bank account or a Pix key, whose intent id the receipt prints as the Transfer ID
- * support asks for. A Pix payout to another person's key reads as a send (TASK-24947) and keeps
- * it; a bank send-link claimed by a Peanut user is a send to them, not a payout.
- */
-export function isFiatPayout(transaction: TransactionDetails): boolean {
-    if (transaction.direction === 'bank_withdraw' || transaction.direction === 'bank_claim') return true
-    return (
-        transaction.direction === 'send' &&
-        isKind(transaction, 'OFFRAMP') &&
-        transaction.extraDataForDrawer?.bridgeFlow !== 'BANK_SEND_LINK_CLAIM'
-    )
 }
 
 /** Kinds that move money across a fiat rail: bank on/off-ramps + QR pays.
@@ -147,6 +143,22 @@ export function usesCompletedTimestampLabel(transaction: TransactionDetails): bo
  *  `extraDataForDrawer.cardPayment` for both — that's the discriminator. */
 export function isCardPaymentEntry(transaction: TransactionDetails): boolean {
     return transaction.extraDataForDrawer?.cardPayment != null
+}
+
+/**
+ * True when a failed card spend declined for low balance (`account credit limit
+ * exceeded`, `insufficient_funds`, etc.) — never for spending limits, locked
+ * cards, merchant/MCC blocks, CVV/expiry/PIN errors, wallet allowance failures,
+ * or refunds. Drives the one-tap Add money primary action on the receipt.
+ */
+export function isInsufficientBalanceCardDecline(transaction: TransactionDetails): boolean {
+    if (transaction.status !== 'failed') return false
+    const card = transaction.extraDataForDrawer?.cardPayment
+    if (!card || card.isRefund) return false
+    const trimmed = card.declineReason?.trim()
+    const cleanReason = trimmed && !/^[-_]{1,3}$/.test(trimmed) ? trimmed : null
+    if (!cleanReason && !card.declineCategory) return false
+    return declineReasonCode(cleanReason, card.declineCategory, card.merchantMcc) === 'insufficientBalance'
 }
 
 /** Flows that cross fiat ↔ USD and therefore carry an FX rate worth showing:

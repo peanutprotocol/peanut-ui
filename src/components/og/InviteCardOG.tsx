@@ -9,6 +9,7 @@ export function InviteCardOG({
     iconSrc,
     logoSrc,
     arrowSrcs,
+    badge,
 }: {
     username: string
     scribbleSrc: string
@@ -18,6 +19,7 @@ export function InviteCardOG({
         topLeft: string
         topRight2: string
     }
+    badge?: { name: string; artSrc: string }
 }) {
     /* ----- palette ----- */
     const pink = '#fe91e6'
@@ -38,6 +40,18 @@ export function InviteCardOG({
                 color: '#000',
             }}
         >
+            {/* a shared badge sits on today's card as a sticker, so the card stays the same (S-8 option A);
+                the link title names the badge */}
+            {badge && (
+                <img
+                    src={badge.artSrc}
+                    width={196}
+                    height={196}
+                    alt={badge.name}
+                    style={{ position: 'absolute', top: 24, right: 40, transform: 'rotate(10deg)' }}
+                />
+            )}
+
             {/*  username  */}
             <div
                 style={{

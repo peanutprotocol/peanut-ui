@@ -39,6 +39,7 @@ import { getBankRegionIntent, providerForRegionIntent } from '@/utils/regions.ut
 export function BridgeBankOnrampView() {
     const {
         urlState,
+        nextActions,
         user,
         selectedCountry,
         onBack,
@@ -161,6 +162,7 @@ export function BridgeBankOnrampView() {
                     providerMessage={getGateUserMessage(gate)}
                     reasonCode={getGateReasonCode(gate)}
                     nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
+                    nextActions={nextActions}
                     pendingSince={gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined}
                     providerId={kycProviderId}
                     verifyEntry={verifyEntry}
@@ -298,6 +300,7 @@ export function BridgeBankOnrampView() {
                     providerMessage={getGateUserMessage(gate)}
                     reasonCode={getGateReasonCode(gate)}
                     nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
+                    nextActions={nextActions}
                     pendingSince={gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined}
                     providerId={kycProviderId}
                     verifyEntry={verifyEntry}

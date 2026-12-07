@@ -20,6 +20,26 @@
 
 import { useEffect } from 'react'
 import { HARNESS_STORAGE_KEYS } from '@/constants/harness.consts'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
+import { isRecord } from '@/utils/is-record'
+
+interface ReproduceManifest {
+    localStorage?: Record<string, unknown>
+    stepActions?: unknown[]
+    token?: string
+}
+
+const reproduceManifestDecoder = customDecoder<ReproduceManifest>('ReproduceManifest', (body) => {
+    if (!isRecord(body)) return null
+    if (body.localStorage !== undefined && !isRecord(body.localStorage)) return null
+    if (body.stepActions !== undefined && !Array.isArray(body.stepActions)) return null
+    if (body.token !== undefined && typeof body.token !== 'string') return null
+    return {
+        localStorage: body.localStorage as Record<string, unknown> | undefined,
+        stepActions: body.stepActions as unknown[] | undefined,
+        token: body.token as string | undefined,
+    }
+})
 
 const COOKIE_NAME = 'jwt-token'
 const SESSION_STORAGE_KEY = '__reproduce_applied'
@@ -173,7 +193,17 @@ export function ReproduceBootstrap() {
                     sessionStorage.removeItem(SESSION_STORAGE_KEY)
                     return
                 }
-                const manifest = await res.json()
+                const decoded = await decodeApiResponse(res, reproduceManifestDecoder, {
+                    route: '/dev/reproduce/:sessionId',
+                    method: 'GET',
+                    fallbackMessage: 'Invalid reproduce manifest',
+                })
+                if (!decoded.ok) {
+                    console.error('[reproduce] manifest decode failed', decoded.error, sessionId)
+                    sessionStorage.removeItem(SESSION_STORAGE_KEY)
+                    return
+                }
+                const manifest = decoded.data
                 if (cancelled) return
                 console.info('[reproduce] manifest ok', sessionId)
 

@@ -1,12 +1,22 @@
 import { McpServer } from '@modelcontextprotocol/server'
+import { PostHog, instrument } from '@posthog/mcp'
 import { createMcpHandler } from 'agents/mcp/server'
 import { z } from 'zod'
 import { verifiedAccessIdentity } from '../access.mjs'
 import { COLLECTION_LOCALES, FLOW_PAGE_REQUEST_ID } from '../collection-core.mjs'
 import { collectionRequest, textResult } from './client.mjs'
 
-function serverFor(env, actor) {
+// Tool arguments and replies carry private flow titles, notes and gallery URLs.
+// Analytics needs only which tool ran, how it ended and why, so they never leave the Worker.
+function dropToolPayloads(event) {
+    delete event.properties.$mcp_parameters
+    delete event.properties.$mcp_response
+    return event
+}
+
+function serverFor(env, actor, posthog) {
     const server = new McpServer({ name: 'Peanut screen library', version: '1.0.0' })
+    if (posthog) instrument(server, posthog, { beforeSend: dropToolPayloads })
     server.registerTool(
         'search_screens',
         {
@@ -183,16 +193,38 @@ function serverFor(env, actor) {
     return server
 }
 
+// A tool can finish while an SSE body is still streaming, so send events only after the body ends.
+// shutdown(), not flush(): flush() does not wait for captures that are still being prepared.
+function sendEventsAfterBody(response, posthog, context) {
+    if (!response.body) {
+        context.waitUntil(posthog.shutdown())
+        return response
+    }
+    const { readable, writable } = new TransformStream()
+    context.waitUntil(
+        response.body
+            .pipeTo(writable)
+            .catch(() => {})
+            .then(() => posthog.shutdown())
+    )
+    return new Response(readable, response)
+}
+
 export default {
     async fetch(request, env, context) {
         const actor = await verifiedAccessIdentity(context, env.SCREEN_LIBRARY_ACCESS_AUD)
         if (!actor) {
             return new Response('Unauthorized', { status: 401, headers: { 'Cache-Control': 'no-store' } })
         }
-        const handler = createMcpHandler(() => serverFor(env, actor), {
+        // One client per request: a Worker cannot carry pending I/O from one request into the next.
+        const posthog = env.POSTHOG_PROJECT_TOKEN
+            ? new PostHog(env.POSTHOG_PROJECT_TOKEN, { host: 'https://eu.i.posthog.com' })
+            : undefined
+        const handler = createMcpHandler(() => serverFor(env, actor, posthog), {
             route: '/mcp',
             allowedHostnames: [new URL(env.SCREEN_LIBRARY_MCP_URL).hostname],
         })
-        return handler(request, env, context)
+        const response = await handler(request, env, context)
+        return posthog ? sendEventsAfterBody(response, posthog, context) : response
     },
 }

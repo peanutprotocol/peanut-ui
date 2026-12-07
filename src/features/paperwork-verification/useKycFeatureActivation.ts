@@ -15,6 +15,7 @@ import type { FeatureReportEntry } from '@/types/capabilities'
 import { paperworkVerificationFeaturePath } from './paperworkVerificationEntry'
 import { markVerifySource } from './verifySource'
 import { findKycDocumentPlan } from '@/app/actions/kyc-workflow'
+import { bankTermsToAccept } from '@/utils/bridge-terms.utils'
 import type { FeatureReverificationEntry } from '@/app/actions/types/kyc-reverification.types'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 
@@ -67,6 +68,11 @@ export function useKycFeatureActivation(
     const routerRef = useRef(router)
     routerRef.current = router
     const userId = user?.user?.userId
+    // The bank account opens with Bridge's terms accepted on the set-up screen (TASK-25694): its tap is the
+    // acceptance, so a start on arrival waits for it.
+    const bridgeTerms =
+        feature === 'bank' ? bankTermsToAccept(user?.capabilities?.features?.bank?.state, user?.residence) : null
+    const startsOnArrival = startOnArrival && !bridgeTerms
     const oneShot = user?.identityVerification?.oneShot === true
     const identityStatus = user?.identityVerification?.status
     const features = user?.capabilities?.features
@@ -152,11 +158,13 @@ export function useKycFeatureActivation(
     currentScope.current = scope
     const mounted = useRef(true)
     const inFlight = useRef<{ scope: string; token: object; promise: Promise<boolean> } | null>(null)
+    const reportedState = useRef<string | null>(null)
     const [saved, setSaved] = useState<{ scope: string; result: KycFeatureActivationResult } | null>(null)
     const [planEntry, setPlanEntry] = useState<{ scope: string; entry: FeatureReverificationEntry } | null>(null)
     const [loadingScope, setLoadingScope] = useState<string | null>(null)
     // only where the caller knows the account opens in seconds; the wait reads the user, so it needs the currency
-    const settles = startOnArrival && !!selectedCurrency
+    // Bridge does not open an account in seconds: a bank start on arrival has no progress wait
+    const settles = startsOnArrival && !!selectedCurrency && feature !== 'bank'
     const [settleSpent, setSettleSpent] = useState(false)
     const result: KycFeatureActivationResult | null = arsProvisioning
         ? { kind: 'report', report: { state: ars.state } }
@@ -265,7 +273,15 @@ export function useKycFeatureActivation(
                     }
                     if (!mounted.current || currentScope.current !== scope || inFlight.current?.token !== token)
                         return false
+                } else if (
+                    next.kind === 'report' &&
+                    !options?.onArrival &&
+                    next.report.state !== reportedState.current
+                ) {
+                    // a tap from a row: the row reads its new state ("Getting ready") from the user, once per change
+                    void Promise.resolve(fetchUserRef.current?.()).catch(() => {})
                 }
+                if (next.kind === 'report') reportedState.current = next.report.state
                 setSaved({ scope, result: next })
                 if (next.kind === 'conflict' && next.code === 'feature_reverification_required') {
                     recovery.current.waiting = false
@@ -326,7 +342,7 @@ export function useKycFeatureActivation(
     )
 
     // A start on arrival waits for the screen the tap would have come from: nothing answered yet.
-    const startsNow = automatic || (startOnArrival && !allowed && !result && !hasSelectedStatus && !reverification)
+    const startsNow = automatic || (startsOnArrival && !allowed && !result && !hasSelectedStatus && !reverification)
     // once per scope: a failure or a missing answer stays on screen until the user acts
     const autoStarted = useRef<string | null>(null)
     useEffect(() => {
@@ -395,5 +411,7 @@ export function useKycFeatureActivation(
         // startsNow covers the first frame, before the start's effect has set isLoading
         settling: settleWindow || (settles && (startsNow || (isLoading && !result))),
         activate,
+        /** Bridge's documents while the bank set-up owes their acceptance (`BankSetupDrawer`). */
+        bridgeTerms,
     }
 }

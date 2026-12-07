@@ -7,7 +7,7 @@ import { HoldToClaimButton } from '@/components/Global/HoldToClaimButton'
 import { Icon } from '@/components/Global/Icons/Icon'
 import NavHeader from '@/components/Global/NavHeader'
 import type { ShakeIntensity } from '@/hooks/useHoldToClaim'
-import { useTranslations } from 'next-intl'
+import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 
 interface QrClaimViewProps {
     shakeClass: string
@@ -18,7 +18,7 @@ interface QrClaimViewProps {
 }
 
 export function QrClaimView({ shakeClass, isLoading, error, onClaim, onShakeChange }: QrClaimViewProps) {
-    const t = useTranslations('qrPay')
+    const t = useAppTranslations('qrPay')
 
     return (
         <PageStack className={shakeClass}>

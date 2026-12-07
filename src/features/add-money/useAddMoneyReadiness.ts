@@ -17,11 +17,16 @@ import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s
 import { residenceAllows } from '@/features/deposit-accounts/residenceGate'
 import type { UnavailableCause } from '@/features/deposit-accounts/types'
 import { accountEntry, heldAccountWord, type StatusWord } from '@/features/kyc-features/report'
+import { applyBridgeTosAccepted, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { fetchDepositAccounts } from '@/services/deposit-accounts'
 import type { GateState } from '@/utils/capability-gate'
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { addMoneyRowStates, arsRowShown, resolveAddMoneyMethods } from './addMoneyMethods'
+
+const WAITING_ACCOUNTS_POLL_MS = 10_000
+const WAITING_ACCOUNTS_POLL_MAX_MS = 4 * 60_000
 
 /**
  * Each corridor's deposit gate, narrowed by the feature report (`accountGates`), and the top-up's, which a
@@ -66,20 +71,36 @@ export function useArsLeadsAddMoney(): boolean {
 }
 
 /**
- * One owner-scoped read shared by the Home button and drawer, without polling. `identityVerified`
+ * One owner-scoped read shared by the Home button and drawer, without polling by default. `identityVerified`
  * overrides the user's ID check state where the screen knows it passed (the page after the ID check,
- * before the user is read again).
+ * before the user is read again). `pollWhileWaiting` opts in to a capped poll while accounts are still
+ * being set up (used on `/verified` so newly opened bank accounts become tappable without a reload).
  */
-export function useAddMoneyReadiness(cryptoReady: boolean, readAccounts = true, identityVerified?: boolean) {
+export function useAddMoneyReadiness(
+    cryptoReady: boolean,
+    readAccounts = true,
+    identityVerified?: boolean,
+    pollWhileWaiting = false
+) {
     const { user, userId } = useAuth()
     const { capabilities, isLoading: capabilitiesLoading } = useCapabilities()
+    const acceptedTosKeys = useAcceptedBridgeTosKeys(userId)
+    const hasAcceptedTos = acceptedTosKeys.size > 0
     const standingEnabled = useDepositAccountsEnabled()
     const residenceIso2s = useResidenceIso2s()
+    const shouldPollRef = useRef(false)
+    const pollUntilRef = useRef(Date.now() + WAITING_ACCOUNTS_POLL_MAX_MS)
+    useEffect(() => {
+        if (hasAcceptedTos) pollUntilRef.current = Date.now() + WAITING_ACCOUNTS_POLL_MAX_MS
+    }, [hasAcceptedTos])
     const query = useQuery({
         queryKey: [...DEPOSIT_ACCOUNTS_QUERY_KEY, userId],
         queryFn: fetchDepositAccounts,
         enabled: !!userId && readAccounts && standingEnabled,
         staleTime: 5 * 60 * 1000,
+        refetchInterval: pollWhileWaiting
+            ? () => (shouldPollRef.current && Date.now() < pollUntilRef.current ? WAITING_ACCOUNTS_POLL_MS : false)
+            : false,
     })
     const { accountGates, topUpGates } = useDepositGates(
         (railId) =>
@@ -115,7 +136,7 @@ export function useAddMoneyReadiness(cryptoReady: boolean, readAccounts = true, 
         pixDepositRouteOpen: pixRouteOpen(pixDepositRoute) && pixDepositRoute?.state !== 'paused',
         arsTopUpOpen: arsTopUpOpen(topUpGates.BANK_TRANSFER_AR),
     })
-    const report = capabilities.features
+    const report = applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, acceptedTosKeys)
     // a held account's own status decides its word (spec 7.1, layer 2)
     const held: Partial<Record<string, StatusWord>> = {}
     for (const account of accounts) {
@@ -129,7 +150,13 @@ export function useAddMoneyReadiness(cryptoReady: boolean, readAccounts = true, 
         report,
         held,
         identityVerified: identityVerified ?? user?.identityVerification?.status === 'verified',
+        nextActions: capabilities.nextActions,
     })
+    shouldPollRef.current =
+        hasAcceptedTos ||
+        (rows.bank.kind === 'status' && (rows.bank.word === 'getting_ready' || rows.bank.word === 'under_review')) ||
+        rows.ars.word === 'getting_ready' ||
+        rows.pix.word === 'getting_ready'
     const isLoading = !userId || capabilitiesLoading || (readAccounts && standingEnabled && query.isLoading)
     return {
         ...resolved,

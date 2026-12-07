@@ -40,6 +40,9 @@ export const useRainCardOverview = ({ pendingApplication = false }: { pendingApp
             // A rejected session stays rejected: every 30s poll would only repeat
             // the 401 (PEANUT-UI-R6Y). Focus and socket invalidations still refetch.
             if (query.state.error instanceof ApiError && query.state.error.status === 401) return false
+            // A transient refetch failure on a non-cardholder still retries so the
+            // balance display recovers instead of staying flagged stale until focus.
+            if (query.state.error) return 30_000
             return !pendingApplication && query.state.data?.status?.hasApplication === false ? false : 30_000
         },
         refetchOnWindowFocus: true,
@@ -51,6 +54,8 @@ export const useRainCardOverview = ({ pendingApplication = false }: { pendingApp
         isLoading: query.isLoading,
         isFetching: query.isFetching,
         error: query.error,
+        errorUpdatedAt: query.errorUpdatedAt,
+        dataUpdatedAt: query.dataUpdatedAt,
         refetch: query.refetch,
     }
 }

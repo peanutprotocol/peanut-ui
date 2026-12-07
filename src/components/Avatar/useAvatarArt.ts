@@ -2,10 +2,16 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { AVATAR_ART } from '@/constants/query.consts'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
+import { isRecord } from '@/utils/is-record'
 import type { AvatarArtUrls } from './avatar.utils'
 
 const NO_ART: AvatarArtUrls = {}
+
+const avatarArtDecoder = customDecoder<AvatarArtUrls>('GET /avatars/art', (body) =>
+    isRecord(body) ? (body as AvatarArtUrls) : null
+)
 
 /**
  * The API's avatar art map (GET /avatars/art), fetched once per session. Every
@@ -22,8 +28,11 @@ async function getAvatarArt(): Promise<AvatarArtUrls> {
             callerReportsFailures: true,
         })
         if (!response.ok) return NO_ART
-        const body: unknown = await response.json()
-        return body && typeof body === 'object' && !Array.isArray(body) ? (body as AvatarArtUrls) : NO_ART
+        const decoded = await decodeApiResponse(response, avatarArtDecoder, {
+            route: 'GET /avatars/art',
+            fallbackMessage: 'Failed to load avatar art',
+        })
+        return decoded.ok ? decoded.data : NO_ART
     } catch {
         return NO_ART
     }

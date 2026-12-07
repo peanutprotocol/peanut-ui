@@ -15,8 +15,15 @@ import { useBalanceVisibility } from './useBalanceVisibility'
  * stay dumb (same model as features/payments/flows/semantic-request).
  */
 export function useHomeFlow() {
-    const { address, spendableBalance, isFetchingSpendableBalance, isSpendableBalanceStale, isSpendableBalanceReady } =
-        useWallet()
+    const {
+        address,
+        spendableBalance,
+        spendableBalanceState,
+        isFetchingSpendableBalance,
+        isSpendableBalanceStale,
+        isSpendableBalanceReady,
+        retryBalance,
+    } = useWallet()
     const { user, isFetchingUser, fetchUser } = useAuth()
     const { isActivated, onboarding, isOnboardingComplete } = useActivationStatus()
     const { identityVerified: isIdentityVerified } = useVerification()
@@ -52,6 +59,13 @@ export function useHomeFlow() {
         }
     }, [isWagmiConnected, disconnectWagmi])
 
+    const isBalanceUnavailable =
+        spendableBalanceState?.status === 'unavailable' ||
+        (spendableBalanceState?.status === 'stale' && spendableBalanceState.failed)
+    const isBalanceRetrying =
+        (spendableBalanceState?.status === 'unavailable' || spendableBalanceState?.status === 'stale') &&
+        spendableBalanceState.isRetrying
+
     return {
         address,
         isPageLoading,
@@ -63,6 +77,9 @@ export function useHomeFlow() {
         spendableBalance,
         isFetchingSpendableBalance,
         isSpendableBalanceStale,
+        isBalanceUnavailable,
+        isBalanceRetrying,
+        retryBalance,
         isSpendableBalanceReady,
         isBalanceHidden,
         toggleBalanceVisibility,

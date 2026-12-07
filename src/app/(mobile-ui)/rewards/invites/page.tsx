@@ -24,7 +24,7 @@ import { type PointsInvite } from '@/services/services.types'
 import { formatPoints } from '@/utils/format.utils'
 import { useCountUp } from '@/hooks/useCountUp'
 import { useInView } from 'framer-motion'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/0_Bruddle/Button'
 import InviteFriendsModal from '@/components/Global/InviteFriendsModal'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
@@ -33,6 +33,7 @@ import InviteePointsBadge from '@/components/Points/InviteePointsBadge'
 import { profileUrl } from '@/utils/native-routes'
 import { inviteeDisplayName } from '@/features/rewards/utils'
 import { personFrom } from '@/lib/person/person'
+import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
 
 const InvitesPage = () => {
     const nativePlatform = useNativePlatform()
@@ -126,40 +127,44 @@ const InvitesPage = () => {
             <NavHeader title={t('invitesTitle')} onPrev={onBack} />
 
             <section className="mx-auto space-y-4 mt-10 mb-auto w-full">
-                <Card className="flex flex-col items-center justify-center gap-2 p-4">
-                    {invites?.summary?.totalLifetimeEarnedUsd !== undefined &&
-                    (invites.summary.totalLifetimeEarnedUsd > 0 ||
-                        !Number.isFinite(invites.summary.totalLifetimeEarnedUsd)) ? (
-                        <>
-                            <h2 className="text-center text-body-m text-foreground-primary">{t('friendsEarnedYou')}</h2>
-                            <span className="text-heading-m text-foreground-primary">
-                                $
-                                {formatFiniteDisplay(invites.summary.totalLifetimeEarnedUsd, 'en-US', {
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 2,
-                                    useGrouping: false,
-                                })}
-                            </span>
-                            {nativePlatform.isIOSNative && (
-                                <span className="text-body-s text-foreground-secondary">{t('lifetimeCaption')}</span>
-                            )}
-                            <span className="flex items-center gap-1 text-body-s text-foreground-secondary">
-                                <Image src={STAR_STRAIGHT_ICON} alt={t('starAlt')} width={14} height={14} />
-                                {formatPoints(totalPointsEarned)} {t('pointsLabel', { count: totalPointsEarned })}
-                            </span>
-                        </>
-                    ) : (
-                        <>
-                            <h2 className="text-center text-body-m text-foreground-primary">{t('friendsEarnedYou')}</h2>
-                            <span className="flex items-center gap-2">
-                                <Image src={STAR_STRAIGHT_ICON} alt={t('starAlt')} width={20} height={20} />
+                {/* ios shows no money or points earned from invites (app store guideline 3.1.5, review A10) */}
+                {!nativePlatform.isIOSNative && (
+                    <Card className="flex flex-col items-center justify-center gap-2 p-4">
+                        {invites?.summary?.totalLifetimeEarnedUsd !== undefined &&
+                        (invites.summary.totalLifetimeEarnedUsd > 0 ||
+                            !Number.isFinite(invites.summary.totalLifetimeEarnedUsd)) ? (
+                            <>
+                                <h2 className="text-center text-body-m text-foreground-primary">
+                                    {t('friendsEarnedYou')}
+                                </h2>
                                 <span className="text-heading-m text-foreground-primary">
-                                    {formatPoints(animatedTotal)} {t('pointsLabel', { count: totalPointsEarned })}
+                                    $
+                                    {formatFiniteDisplay(invites.summary.totalLifetimeEarnedUsd, 'en-US', {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2,
+                                        useGrouping: false,
+                                    })}
                                 </span>
-                            </span>
-                        </>
-                    )}
-                </Card>
+                                <span className="flex items-center gap-1 text-body-s text-foreground-secondary">
+                                    <Image src={STAR_STRAIGHT_ICON} alt={t('starAlt')} width={14} height={14} />
+                                    {formatPoints(totalPointsEarned)} {t('pointsLabel', { count: totalPointsEarned })}
+                                </span>
+                            </>
+                        ) : (
+                            <>
+                                <h2 className="text-center text-body-m text-foreground-primary">
+                                    {t('friendsEarnedYou')}
+                                </h2>
+                                <span className="flex items-center gap-2">
+                                    <Image src={STAR_STRAIGHT_ICON} alt={t('starAlt')} width={20} height={20} />
+                                    <span className="text-heading-m text-foreground-primary">
+                                        {formatPoints(animatedTotal)} {t('pointsLabel', { count: totalPointsEarned })}
+                                    </span>
+                                </span>
+                            </>
+                        )}
+                    </Card>
+                )}
 
                 <h2 className="font-bold">{t('peopleYouInvited')}</h2>
 
@@ -202,11 +207,14 @@ const InvitesPage = () => {
                                             isVerified={isVerified}
                                         />
                                     </div>
-                                    <InviteePointsBadge
-                                        points={pointsEarned}
-                                        inView={listInView}
-                                        lifetimeEarnedUsd={invite.lifetimeEarnedUsd}
-                                    />
+                                    {/* ios ties no money or points to a friend (app store guideline 3.1.5, review A10) */}
+                                    {!nativePlatform.isIOSNative && (
+                                        <InviteePointsBadge
+                                            points={pointsEarned}
+                                            inView={listInView}
+                                            lifetimeEarnedUsd={invite.lifetimeEarnedUsd}
+                                        />
+                                    )}
                                 </div>
                             </Card>
                         )
@@ -217,4 +225,14 @@ const InvitesPage = () => {
     )
 }
 
-export default InvitesPage
+// the referral v3 rewards screen and its people invited page list every friend, so this points list closes with it
+const InvitesRoute = () => {
+    const showRewardsV3 = useRewardsV3Screen()
+    const router = useRouter()
+    useEffect(() => {
+        if (showRewardsV3) router.replace('/rewards')
+    }, [showRewardsV3, router])
+    return showRewardsV3 ? null : <InvitesPage />
+}
+
+export default InvitesRoute

@@ -7,6 +7,7 @@ import { Section } from '@/components/0_Bruddle/Section'
 import Card from '@/components/Global/Card'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { Icon } from '@/components/Global/Icons/Icon'
+import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
 import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
@@ -32,9 +33,11 @@ export function AccountsDrawer({
     providers,
     onLink,
     onOtherWays,
+    workingRoute,
     onContactSupport,
     mantecaHelp,
     onLateWait,
+    nestedDrawer,
 }: {
     open: boolean
     onClose: () => void
@@ -43,11 +46,15 @@ export function AccountsDrawer({
     /** a row's link: set up, the step, support, a held account's details, or a paused rail's drawer */
     onLink: (link: Exclude<AccountLink, 'ask-support'>, row: AccountRow) => void
     onOtherWays: () => void
+    /** the one add-money route that works for this user now (crypto deposit, or enabled local rail) */
+    workingRoute?: { kind: WorkingRouteKind; onOpen: () => void }
     onContactSupport: () => void
     /** added to Manteca's info drawer in "Providers and limits" */
     mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean; onSheetChange?: () => void }
     /** a wait of over a week: support chases it */
     onLateWait: () => void
+    /** a drawer the host opens over this one, nested in it (Bridge's terms, `BankSetupDrawer`) */
+    nestedDrawer?: ReactNode
 }) {
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
@@ -61,7 +68,8 @@ export function AccountsDrawer({
                 return tRoot('depositAccounts.list.badgeSetUp')
             case 'step':
                 if (row.addressStep) return tRoot('kyc.supplement.proofOfAddressCta')
-                return row.postalStep ? tRoot('depositAccounts.postalCorrection.title') : t('stepCta')
+                if (row.postalStep) return tRoot('depositAccounts.postalCorrection.title')
+                return t('stepCta')
             case 'support':
             case 'ask-support':
                 return tCommon('contactSupport')
@@ -113,6 +121,16 @@ export function AccountsDrawer({
         </Section>
     )
 
+    const allRows = [...model.mine, ...model.transfers]
+    const isUnderReview = allRows.some((row) => row.word === 'under_review')
+    const waitMessage = model.lateWait
+        ? null
+        : isUnderReview
+          ? `${t('reviewing')} ${t('nothingToDo')}`
+          : allRows.some((row) => row.word === 'getting_ready')
+            ? `${t('settingUp')} ${t('nothingToDo')}`
+            : null
+
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent className="py-4" accessibleTitle={tRoot('depositAccounts.list.heldTitle')}>
@@ -157,20 +175,49 @@ export function AccountsDrawer({
                         ])}
 
                     {model.lateWait && (
-                        <p className="text-body-m text-foreground-primary">{tRoot('verification.late.body')}</p>
+                        <p className="text-body-m text-foreground-primary">
+                            {isUnderReview
+                                ? `${t('reviewing')} ${tRoot('verification.late.body')}`
+                                : tRoot('verification.late.body')}
+                        </p>
+                    )}
+                    {waitMessage && (
+                        <p
+                            className={
+                                isUnderReview
+                                    ? 'text-body-m text-foreground-primary'
+                                    : 'text-body-m text-foreground-secondary'
+                            }
+                            data-testid="verification-accounts-wait"
+                        >
+                            {waitMessage}
+                        </p>
                     )}
                     <div className="flex flex-col items-start gap-1">
                         {model.lateWait && (
                             <LinkButton onClick={onLateWait}>{tRoot('verification.late.messageUs')}</LinkButton>
                         )}
-                        {model.otherWays && <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>}
+                        {model.otherWays && (model.hasWorkingBank || !workingRoute) && (
+                            <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>
+                        )}
                         <LinkButton data-testid="verification-providers-link" onClick={() => setNested('providers')}>
                             {t('providersAndLimits')}
                         </LinkButton>
                     </div>
-                    <Button variant="primary" className="w-full" onClick={onClose}>
-                        {tCommon('gotIt')}
-                    </Button>
+                    {model.otherWays && !model.hasWorkingBank && workingRoute ? (
+                        <Button
+                            variant="primary"
+                            className="w-full"
+                            onClick={workingRoute.onOpen}
+                            data-testid="verification-working-route-cta"
+                        >
+                            {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
+                        </Button>
+                    ) : (
+                        <Button variant="primary" className="w-full" onClick={onClose}>
+                            {tCommon('gotIt')}
+                        </Button>
+                    )}
                 </div>
                 <AccountLimitDrawer
                     open={nested === 'limit'}
@@ -185,6 +232,7 @@ export function AccountsDrawer({
                     transferProviders={providers.transfers}
                     mantecaHelp={mantecaHelp}
                 />
+                {nestedDrawer}
             </DrawerContent>
         </Drawer>
     )

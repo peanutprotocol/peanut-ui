@@ -212,6 +212,7 @@ public class MainActivity extends BridgeActivity {
                 });
         // app-local plugin, not auto-discovered — must register before super.onCreate
         registerPlugin(InstallReferrerPlugin.class);
+        registerPlugin(ClipboardDetectPlugin.class);
         registerPlugin(StoreCountryPlugin.class);
         registerPlugin(PasskeyAvailabilityPlugin.class);
         registerPlugin(ReceiptSharePlugin.class);

@@ -5,27 +5,27 @@ interface ClipboardDetectPlugin {
     hasProbableWebUrl(options?: undefined): Promise<{ value: boolean }>
 }
 
-// App-local iOS plugin (ios/App/App/ClipboardDetectPlugin.swift); no web/Android
-// implementation exists — callers must treat "unavailable" as false.
-const ClipboardDetect = nativeCapability<ClipboardDetectPlugin>('ClipboardDetect', { platforms: ['ios'] })
+// App-local native plugins (ios/App/App/ClipboardDetectPlugin.swift and
+// android/.../ClipboardDetectPlugin.java); no web implementation exists, so
+// callers must treat "unavailable" as false.
+const ClipboardDetect = nativeCapability<ClipboardDetectPlugin>('ClipboardDetect', { platforms: ['ios', 'android'] })
 
 /**
- * iOS-native only: prompt-free "is there text on the clipboard?" check via
- * UIPasteboard.hasStrings — metadata only, so it never raises the iOS 16+
- * "Allow Paste" alert the way an un-gestured Clipboard.read() does. Returns
- * false on every other platform and on older binaries without the plugin
- * (OTA'd JS), so the caller simply doesn't offer the paste shortcut there.
+ * Native only: prompt-free "is there text on the clipboard?" check. It reads
+ * metadata only (UIPasteboard.hasStrings, ClipDescription), so it never raises
+ * the iOS 16+ "Allow Paste" alert or the Android 12+ paste notice. Returns
+ * false on the web and on older binaries without the plugin (OTA'd JS).
  */
 export async function clipboardHasStrings(): Promise<boolean> {
     return (await ClipboardDetect.call('hasStrings', undefined, () => ({ value: false }))).value
 }
 
 /**
- * iOS-native only: prompt-free "does the clipboard probably contain a web
- * url?" via UIPasteboard.detectPatterns — pattern confidence only, content is
+ * Native only: prompt-free "does the clipboard probably contain a web url?"
+ * (UIPasteboard.detectPatterns, Android's clip classification). Content is
  * never read, so no paste alert. Gates the deferred-deep-link clipboard read
- * (the hand-off is always a url) so unrelated clipboard text never triggers
- * the prompt. False on other platforms and binaries without the method.
+ * (the hand-off is always a url) so unrelated clipboard text is never read.
+ * False on the web and on binaries without the method.
  */
 export async function clipboardHasProbableWebUrl(): Promise<boolean> {
     return (await ClipboardDetect.call('hasProbableWebUrl', undefined, () => ({ value: false }))).value

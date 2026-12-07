@@ -11,7 +11,10 @@ import { isDemoMode } from '@/utils/demo'
 import { DEMO_HISTORY_ENTRIES } from '@/constants/demo-data'
 import { getDemoTransactions } from '@/utils/demo-transactions'
 import { parseHistoryPage } from '@/services/history-response'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import * as Sentry from '@/utils/sentry-lazy'
+
+const historyPageDecoder = customDecoder('HistoryPage', parseHistoryPage)
 
 //TODO: remove and import all from utils everywhere
 export { EHistoryUserRole } from '@/utils/history.utils'
@@ -300,8 +303,12 @@ export function useTransactionHistory({
             throw new Error(`Failed to fetch history: ${response.statusText}`)
         }
 
-        const page = parseHistoryPage(await response.json())
-        if (!page) {
+        const decoded = await decodeApiResponse(response, historyPageDecoder, {
+            route: '/users/history',
+            method: 'GET',
+            fallbackMessage: 'The history has the wrong shape.',
+        })
+        if (!decoded.ok) {
             // the screens show their history error state for a thrown read
             Sentry.captureMessage('History page has the wrong shape', {
                 level: 'warning',
@@ -311,8 +318,8 @@ export function useTransactionHistory({
         }
 
         return {
-            ...page,
-            entries: await Promise.all(page.entries.map(completeHistoryEntry)),
+            ...decoded.data,
+            entries: await Promise.all(decoded.data.entries.map(completeHistoryEntry)),
         }
     }
 

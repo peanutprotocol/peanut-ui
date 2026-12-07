@@ -1,6 +1,11 @@
 'use client'
 import { useRef } from 'react'
-import { copyIOSHandoff, playStoreUrlWithReferrer, trackDeferredHandoffCreated } from '@/utils/deferred-link'
+import {
+    copyAndroidClipboardHandoff,
+    copyClipboardHandoff,
+    playStoreUrlWithReferrer,
+    trackDeferredHandoffCreated,
+} from '@/utils/deferred-link'
 import { Button } from '@/components/0_Bruddle/Button'
 import { STORE_NAME, STORE_URL, type MigrationSurface } from '@/constants/migration.consts'
 import { storeForDevice, storeIcon, trackStoreClick } from '@/utils/migration.utils'
@@ -39,9 +44,11 @@ export default function StoreBadges({
                         const handoff = s === 'ios' ? (iosPayload ?? payload) : payload
                         trackStoreClick(s, surface, !!handoff)
                         if (!handoff) return
-                        if (s === 'android') countHandoff(s, handoff)
-                        else
-                            void copyIOSHandoff(handoff)
+                        if (s === 'android') {
+                            countHandoff(s, handoff)
+                            copyAndroidClipboardHandoff(handoff)
+                        } else
+                            void copyClipboardHandoff(handoff)
                                 .then(() => countHandoff(s, handoff))
                                 .catch(() => {})
                     }}

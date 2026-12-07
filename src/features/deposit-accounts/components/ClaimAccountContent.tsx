@@ -211,9 +211,6 @@ export function ClaimAccountContent({
                             // a user who reached it by picking, say, France is not
                             // surprised by a non-French IBAN.
                             ...(rail.corridor === 'SEPA_EU' ? [t('claim.faqSepaShared')] : []),
-                            // The terms are on the screen now, so promising
-                            // them later would contradict the lines above.
-                            ...(rules ? [] : [t('claim.conditionTerms', { currency: rail.currency })]),
                             // "No reference to remember" was promised on every
                             // corridor, and the Colombian account is credited
                             // by key AND reference: a transfer without it is

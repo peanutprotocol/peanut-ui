@@ -1,0 +1,298 @@
+import { RewardDisplayState } from '@/constants/api-enums.generated'
+import type { InvitedFriendStatus, RewardReason, SpendBand } from '@/constants/api-enums.generated'
+import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
+import type { GraphData, GraphEdge, GraphNode } from '@/components/Global/InvitesGraph/types'
+import type { InvitedFriend, Reward, RewardPayback, RewardsBalance, RewardsResponse } from '@/services/rewards'
+import { printableUsdc } from '@/utils/balance.utils'
+import { parseUnits } from 'viem'
+
+// the pure view decisions of the referral v3 rewards screen; the components only translate and lay them out
+
+/** the balance card's expiry line: the amount that expires first and when; null when nothing expires */
+export function balanceExpiry(balance: RewardsBalance): { amountUsd: number; at: string } | null {
+    if (!balance.nextExpiry) return null
+    // floored like the balance above it, so "$20 expires" never sits under "You have $19.99"
+    const amountUsd = spendableUsd(balance.nextExpiry.amountUsd)
+    return amountUsd > 0 ? { amountUsd, at: balance.nextExpiry.expiresAt } : null
+}
+
+/**
+ * a spendable amount never shows more than the user can spend (design.md amounts): the usdc floor of
+ * printableUsdc, read at usdc precision so float error (8.2 * 100 = 819.99…) cannot take a cent away
+ */
+export const spendableUsd = (usd: number): number =>
+    Number(printableUsdc(parseUnits(usd.toFixed(PEANUT_WALLET_TOKEN_DECIMALS), PEANUT_WALLET_TOKEN_DECIMALS)))
+
+const SPEND_BAND_KEYS: Record<SpendBand, 'spendUnder100' | 'spend100To10k' | 'spend10kPlus'> = {
+    UNDER_100: 'spendUnder100',
+    FROM_100_TO_10K: 'spend100To10k',
+    FROM_10K: 'spend10kPlus',
+}
+export const spendBandKey = (band: SpendBand) => SPEND_BAND_KEYS[band]
+
+const FRIEND_STATUS_KEYS: Record<InvitedFriendStatus, 'statusSignedUp' | 'statusActive' | 'statusDormant'> = {
+    SIGNED_UP: 'statusSignedUp',
+    ACTIVE: 'statusActive',
+    DORMANT: 'statusDormant',
+}
+export const friendStatusKey = (status: InvitedFriendStatus) => FRIEND_STATUS_KEYS[status]
+
+// the api's friends[].earnedUsd counts every state but FORFEITED, waiting ones included; the sheet splits it by
+// state so a locked reward reads "On the way" there as it does in the history (round 6 F2)
+const EARNED_STATES: ReadonlySet<RewardDisplayState> = new Set([
+    RewardDisplayState.AVAILABLE,
+    RewardDisplayState.EXPIRING,
+    RewardDisplayState.SPENT,
+    RewardDisplayState.EXPIRED,
+])
+
+export type FriendRewardTotals = { earnedUsd: number; onTheWayUsd: number; inReviewUsd: number }
+
+/** what one friend brought the inviter, by state: unlocked (earned), on the way and held; floored like the balance */
+export function friendRewardTotals(friendId: string, rewards: Reward[]): FriendRewardTotals {
+    const sum = (match: (state: RewardDisplayState) => boolean) =>
+        spendableUsd(
+            rewards
+                .filter((reward) => reward.friendId === friendId && match(reward.state))
+                .reduce((total, reward) => total + reward.amountUsd, 0)
+        )
+    return {
+        earnedUsd: sum((state) => EARNED_STATES.has(state)),
+        onTheWayUsd: sum((state) => state === RewardDisplayState.LOCKED),
+        inReviewUsd: sum((state) => state === RewardDisplayState.IN_REVIEW),
+    }
+}
+
+/** the one status badge of a reward in the history: its word and its design.md badge colour */
+export type RewardBadge = {
+    status: 'neutral' | 'processing' | 'completed' | 'failed'
+    key: 'stateLocked' | 'underReview' | 'stateAvailable' | 'stateSpent' | 'stateExpired' | 'stateForfeited'
+}
+
+// "On the way" and "Spent" have no row in the design.md status tables yet: grey neutral, flagged for a ruling
+const REWARD_BADGES: Record<RewardDisplayState, RewardBadge> = {
+    LOCKED: { status: 'neutral', key: 'stateLocked' },
+    IN_REVIEW: { status: 'processing', key: 'underReview' },
+    AVAILABLE: { status: 'completed', key: 'stateAvailable' },
+    // a date is not a status (design.md badges): the expiry shows once, on the balance card
+    EXPIRING: { status: 'completed', key: 'stateAvailable' },
+    SPENT: { status: 'neutral', key: 'stateSpent' },
+    EXPIRED: { status: 'neutral', key: 'stateExpired' },
+    FORFEITED: { status: 'failed', key: 'stateForfeited' },
+}
+export const rewardBadge = (state: RewardDisplayState): RewardBadge => REWARD_BADGES[state]
+
+/** what a tap on a history row opens: the waiting states explain the steps, a refusal says why */
+export function rewardExplainer(state: RewardDisplayState): 'howItWorks' | 'notApproved' | null {
+    if (state === 'LOCKED' || state === 'IN_REVIEW') return 'howItWorks'
+    if (state === 'FORFEITED') return 'notApproved'
+    return null
+}
+
+export type RewardReasonLabel =
+    | { key: 'reasonInvite'; handle: string }
+    | {
+          key:
+              | 'reasonInviteNoFriend'
+              | 'reasonFriend'
+              | 'reasonBugBounty'
+              | 'reasonApology'
+              | 'reasonWinBack'
+              | 'reasonLegacy'
+      }
+
+/** why a reward was given (decision 16), naming the friend when the reward came from one */
+export function rewardReasonLabel(
+    reward: Pick<Reward, 'reason' | 'friendId'>,
+    friends: Pick<InvitedFriend, 'id' | 'handle'>[]
+): RewardReasonLabel {
+    const handle = friends.find((friend) => friend.id === reward.friendId)?.handle
+    const byReason: Record<RewardReason, RewardReasonLabel> = {
+        REFERRAL_INVITER: handle ? { key: 'reasonInvite', handle } : { key: 'reasonInviteNoFriend' },
+        REFERRAL_FRIEND: { key: 'reasonFriend' },
+        BUG_BOUNTY: { key: 'reasonBugBounty' },
+        APOLOGY: { key: 'reasonApology' },
+        WIN_BACK: { key: 'reasonWinBack' },
+        // the v2 cutover moves old invite balances and airdrops here; the user knew both as one old balance
+        LEGACY_REFERRAL: { key: 'reasonLegacy' },
+        LEGACY_AIRDROP: { key: 'reasonLegacy' },
+    }
+    return byReason[reward.reason]
+}
+
+/** one row of the rewards history: why, its one badge and the amount */
+export interface RewardHistoryRow {
+    kind: 'reward'
+    id: string
+    reason: RewardReasonLabel
+    state: RewardDisplayState
+    amountUsd: number
+}
+
+/** a card or QR payment Rewards paid back, in the same history; its id is the payment's history entry id */
+export interface PaybackHistoryRow {
+    kind: 'payback'
+    id: string
+    paymentKind: RewardPayback['paymentKind']
+    state: RewardPayback['state']
+    amountUsd: number
+}
+
+export type RewardsHistoryRow = RewardHistoryRow | PaybackHistoryRow
+
+/** the receipt of the payment a payback row stands for */
+export const paybackReceiptPath = (row: Pick<PaybackHistoryRow, 'id' | 'paymentKind'>): string =>
+    `/receipt/${encodeURIComponent(row.id)}?kind=${row.paymentKind}`
+
+/** the history screen shows this many rows; "See all" opens every row */
+export const REWARDS_HISTORY_PREVIEW = 3
+
+/** rewards lists this many friends, newest first as the api sends them; "See all" opens the people invited page */
+export const REWARDS_FRIENDS_PREVIEW = 10
+
+// a payback still on its way waits like a reward that has not unlocked
+const isWaiting = (row: RewardsHistoryRow) =>
+    row.kind === 'reward' ? row.state === 'LOCKED' || row.state === 'IN_REVIEW' : row.state === 'PENDING'
+const isLegacy = (reason: RewardReason) => reason === 'LEGACY_REFERRAL' || reason === 'LEGACY_AIRDROP'
+
+/**
+ * the rewards history: each reward and each payment Rewards paid back, waiting rows first, then the latest
+ * (a reward by when it was earned, a payback by its date). the old v2 lots read as one "Old balance"
+ * row per badge, because the user knew them as one balance, not as separate lots
+ */
+export function rewardHistoryRows(
+    rewards: Pick<Reward, 'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'earnedAt'>[],
+    friends: Pick<InvitedFriend, 'id' | 'handle'>[],
+    paybacks: RewardPayback[]
+): RewardsHistoryRow[] {
+    const rows: (RewardsHistoryRow & { earnedAt: string })[] = paybacks.map(
+        ({ paymentId, paymentKind, state, amountUsd, at }) => ({
+            kind: 'payback',
+            id: paymentId,
+            paymentKind,
+            state,
+            amountUsd,
+            earnedAt: at,
+        })
+    )
+    const legacyByBadge = new Map<string, RewardHistoryRow & { earnedAt: string }>()
+    for (const reward of rewards) {
+        if (!isLegacy(reward.reason)) {
+            const { id, state, amountUsd, earnedAt } = reward
+            rows.push({ kind: 'reward', id, state, amountUsd, earnedAt, reason: rewardReasonLabel(reward, friends) })
+            continue
+        }
+        const badgeKey = rewardBadge(reward.state).key
+        const row = legacyByBadge.get(badgeKey)
+        if (row) {
+            // cents, so 8.4 + 4 reads 12.4 and not 12.400000000000002
+            row.amountUsd = Math.round((row.amountUsd + reward.amountUsd) * 100) / 100
+            if (reward.earnedAt > row.earnedAt) row.earnedAt = reward.earnedAt
+            continue
+        }
+        const legacyRow: RewardHistoryRow & { earnedAt: string } = {
+            kind: 'reward',
+            id: `legacy-${badgeKey}`,
+            state: reward.state,
+            amountUsd: reward.amountUsd,
+            earnedAt: reward.earnedAt,
+            reason: rewardReasonLabel(reward, friends),
+        }
+        legacyByBadge.set(badgeKey, legacyRow)
+        rows.push(legacyRow)
+    }
+    return rows
+        .sort(
+            (a, b) =>
+                Number(isWaiting(b)) - Number(isWaiting(a)) ||
+                (a.earnedAt < b.earnedAt ? 1 : a.earnedAt > b.earnedAt ? -1 : 0)
+        )
+        .map(({ earnedAt: _earnedAt, ...row }) => row)
+}
+
+/** nothing earned and nobody invited: the screen is only the balance card and the offer */
+export const rewardsEmpty = (data: Pick<RewardsResponse, 'rewards' | 'friends'>): boolean =>
+    data.rewards.length === 0 && data.friends.length === 0
+
+/** ios shows no dollars on rewards until the store allows it (guess, konrad q4) */
+export const rewardsShowMoney = (isIOSNative: boolean, iosShowsMoney: boolean): boolean => !isIOSNative || iosShowsMoney
+
+/** peanut stopped the offer by hand, from the api or from the config stand-in */
+export const rewardsOfferStopped = (apiOfferStopped: boolean, configOfferStopped: boolean): boolean =>
+    apiOfferStopped || configOfferStopped
+
+/**
+ * which facts a friend's sheet shows besides activity and the "Under review" badge. ios shows none
+ * of them (q4, TASK-25403: nothing that ties money or points to invites); a stopped offer shows no step
+ */
+export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
+    spendBand: showMoney,
+    nextStep: showMoney && !offerStopped,
+    earned: showMoney,
+})
+
+export const CIRCLE_CENTRE_ID = 'you'
+
+// the circle is a bounded preview: InvitesGraph's minimal mode keeps only 200 nodes (by points, and circle nodes
+// have none), and prod has users with over 1,000 friends and friends with over 1,000 invites. so it draws the
+// first CIRCLE_MAX_FRIENDS friends (the newest, in api order), then up to CIRCLE_DOTS_PER_FRIEND dots each while the
+// node budget lasts. the people invited page holds every friend and the friend sheet every exact count
+export const CIRCLE_MAX_NODES = 200
+export const CIRCLE_MAX_FRIENDS = 150
+export const CIRCLE_DOTS_PER_FRIEND = 10
+
+/** friends the circle leaves out; when there are any, the screen says the circle shows the newest */
+export const circleHiddenFriends = (friends: InvitedFriend[]): number =>
+    Math.max(0, friends.length - CIRCLE_MAX_FRIENDS)
+
+/**
+ * "Circle of friends" (decisions.md, invite graph): the user at the centre, each friend, and one unnamed dot per person
+ * that friend invited, within the bounds above. no node carries a name (the friend sheet names a tapped
+ * friend). no status or spend marks yet.
+ * the api sends only a count for friends of friends, so their dots get ids from the friend's invite id
+ */
+export function circleGraph(friends: InvitedFriend[]): GraphData | null {
+    if (friends.length === 0) return null
+    const node = (id: string, extra: Partial<GraphNode>): GraphNode => ({
+        id,
+        username: '',
+        hasAppAccess: true,
+        kycRegions: null,
+        ...extra,
+    })
+    const edge = (source: string, target: string): GraphEdge => ({
+        id: `${source}>${target}`,
+        source,
+        target,
+        type: 'DIRECT',
+        createdAt: '',
+    })
+    // the centre is pinned at the origin, bigger and outlined; friends are the renderer's usual 12; invitee
+    // dots are small. no node has a name: decisions.md keeps names off the canvas until a friend is tapped
+    const nodes = [node(CIRCLE_CENTRE_ID, { radius: 16, outlined: true, fx: 0, fy: 0 })]
+    const edges: GraphEdge[] = []
+    const drawn = friends.slice(0, CIRCLE_MAX_FRIENDS)
+    for (const friend of drawn) {
+        nodes.push(node(friend.id, {}))
+        edges.push(edge(CIRCLE_CENTRE_ID, friend.id))
+    }
+    for (const friend of drawn) {
+        const dots = Math.min(friend.invitedCount, CIRCLE_DOTS_PER_FRIEND, CIRCLE_MAX_NODES - nodes.length)
+        for (let i = 0; i < dots; i++) {
+            nodes.push(node(`${friend.id}:${i}`, { radius: 5 }))
+            edges.push(edge(friend.id, `${friend.id}:${i}`))
+        }
+    }
+    return {
+        nodes,
+        edges,
+        p2pEdges: [],
+        stats: {
+            totalNodes: nodes.length,
+            totalEdges: edges.length,
+            totalP2PEdges: 0,
+            usersWithAccess: nodes.length,
+            orphans: 0,
+        },
+    }
+}

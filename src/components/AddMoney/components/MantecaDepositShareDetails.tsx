@@ -33,6 +33,8 @@ import { useLocale, useTranslations } from 'next-intl'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ProviderFinePrint } from '@/components/Provider/ProviderFinePrint'
 import { RateHelpTrigger } from '@/features/rates-fees/RateInfoDrawer'
+import posthog from 'posthog-js'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 
 const MantecaDepositShareDetails = ({
     depositDetails,
@@ -138,6 +140,16 @@ const MantecaDepositShareDetails = ({
     const countdown = useExpiryCountdown(expiresAtMs, arsStatus === 'pending')
     const isLapsedUnconfirmed = arsStatus === 'pending' && countdown.isExpired
 
+    // the same properties as the flow's deposit_confirmed, so these events join it on person and country
+    const countryPath = currentCountryDetails?.path
+    const track = (event: string, properties?: Record<string, string>) =>
+        posthog.capture(event, { method_type: 'manteca', country: countryPath, ...properties })
+    const orderExpired = arsStatus === 'expired'
+    useEffect(() => {
+        if (!orderExpired) return
+        posthog.capture(ANALYTICS_EVENTS.DEPOSIT_ORDER_EXPIRED_SHOWN, { method_type: 'manteca', country: countryPath })
+    }, [orderExpired, countryPath])
+
     if (isLapsedUnconfirmed)
         return (
             <PageStack>
@@ -175,7 +187,14 @@ const MantecaDepositShareDetails = ({
                         them first, so no new order is offered (a second transfer could follow) */}
                     {expired
                         ? onStartOver && (
-                              <Button variant="primary" className="w-full" onClick={onStartOver}>
+                              <Button
+                                  variant="primary"
+                                  className="w-full"
+                                  onClick={() => {
+                                      track(ANALYTICS_EVENTS.DEPOSIT_RESTART_TAPPED)
+                                      onStartOver()
+                                  }}
+                              >
                                   {t('manteca.startNewDeposit')}
                               </Button>
                           )
@@ -253,9 +272,17 @@ const MantecaDepositShareDetails = ({
                                 value={shortenedAddress}
                                 copyValue={depositAddress}
                                 allowCopy
+                                onCopy={() => track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: 'cvu' })}
                             />
                         )}
-                        {depositAlias && <DataRow label={t('manteca.alias')} value={depositAlias} allowCopy />}
+                        {depositAlias && (
+                            <DataRow
+                                label={t('manteca.alias')}
+                                value={depositAlias}
+                                allowCopy
+                                onCopy={() => track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: 'alias' })}
+                            />
+                        )}
                         {currentCountryDetails?.id === 'AR' && (
                             <>
                                 <DataRow label={t('manteca.razonSocial')} value={MANTECA_ARG_DEPOSIT_NAME} />
@@ -306,11 +333,19 @@ const MantecaDepositShareDetails = ({
                     title={t('manteca.shareTitle')}
                     variant="primary"
                     className="w-full"
+                    onClick={() => track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_SHARED)}
                 >
                     {t('manteca.shareDetails')}
                 </ShareButton>
                 {onSent && (
-                    <Button variant="secondary" className="w-full" onClick={onSent}>
+                    <Button
+                        variant="secondary"
+                        className="w-full"
+                        onClick={() => {
+                            track(ANALYTICS_EVENTS.DEPOSIT_TRANSFER_SENT_TAPPED)
+                            onSent()
+                        }}
+                    >
                         {t('bankDetails.sentTransfer')}
                     </Button>
                 )}

@@ -20,6 +20,7 @@ import { CLICK_MAX_DISTANCE_PX, CLICK_MAX_DURATION_MS } from './utils'
 
 interface UseInvitesGraphInteractionsParams {
     isMinimal: boolean
+    onUserNodeClick?: (node: GraphNode) => void
     graphRef: React.MutableRefObject<any>
     filteredGraphData: GraphData | null
     initialFocusUsername?: string
@@ -39,6 +40,7 @@ interface UseInvitesGraphInteractionsParams {
  */
 export function useInvitesGraphInteractions({
     isMinimal,
+    onUserNodeClick,
     graphRef,
     filteredGraphData,
     initialFocusUsername,
@@ -168,6 +170,11 @@ export function useInvitesGraphInteractions({
                 return
             }
 
+            if (isMinimal && onUserNodeClick) {
+                onUserNodeClick(node)
+                return
+            }
+
             // User node → profile. window.open('/<user>','_blank') was dead on
             // iOS (no popup support) and a full app reset on Android.
             if (isMinimal && node.username) {
@@ -178,7 +185,7 @@ export function useInvitesGraphInteractions({
             // Full/Payment mode: User node → Select (camera follows)
             setSelectedUserId(node.id)
         },
-        [isMinimal, router]
+        [isMinimal, onUserNodeClick, router]
     )
 
     // Right-click selects the node (camera follows)

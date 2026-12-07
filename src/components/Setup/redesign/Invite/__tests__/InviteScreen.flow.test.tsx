@@ -137,7 +137,7 @@ describe('04 Invite in the step flow', () => {
         renderFlow('alice')
         expect(field()).toHaveValue('alice')
         await settle()
-        expect(mockValidateInviter).toHaveBeenCalledWith('alice')
+        expect(mockValidateInviter).toHaveBeenCalledWith('alice', undefined)
         expect(primary()).toBeEnabled()
     })
 

@@ -101,7 +101,7 @@ export function MinimalGraphView({
                         nodePointerAreaPaint={(node: any, color: string, ctx: CanvasRenderingContext2D) => {
                             // Draw hit detection area matching actual rendered node size
                             // In user mode (minimal): fixed size of 12
-                            const nodeRadius = 12
+                            const nodeRadius = node.radius ?? 12
                             ctx.fillStyle = color
                             ctx.beginPath()
                             ctx.arc(node.x, node.y, nodeRadius + 2, 0, 2 * Math.PI) // +2 for easier hover

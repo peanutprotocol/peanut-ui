@@ -6,6 +6,7 @@ import type { CapabilityRoute } from '@/types/capabilities'
 
 let mockRoutes: CapabilityRoute[] = []
 jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: { routes: mockRoutes } }) }))
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => ({ banking: false, card: false }),
 }))
@@ -27,8 +28,7 @@ const refused = (code: string, userMessage: string): CapabilityRoute => ({
     reason: { code, userMessage },
     candidates: [],
 })
-const open = () =>
-    renderWithIntl(<ClosedRowDrawer closed={{ kind: 'pix-route' }} onClose={jest.fn()} onChangeResidence={jest.fn()} />)
+const open = () => renderWithIntl(<ClosedRowDrawer closed={{ kind: 'pix-route' }} onClose={jest.fn()} />)
 
 // Aleks on staging (Avenia unconfigured): the BRL row's drawer said "Bank transfers aren't available for residents of
 // your country." A refused Pix route says its own reason, as the Pix pages do; never a residence rule it is not

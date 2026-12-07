@@ -10,12 +10,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
 import { act } from '@testing-library/react'
 import { renderHookWithIntl as renderHook } from '@/test-utils/intl'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
-import {
-    getVerificationSession,
-    initiateSumsubKyc,
-    restartIdentityVerification,
-    startResidenceChangeVerification,
-} from '@/app/actions/sumsub'
+import { getVerificationSession, initiateSumsubKyc, restartIdentityVerification } from '@/app/actions/sumsub'
 
 // Pins the KYC_REJECTED capture + user-store refresh effect: it must be
 // edge-triggered on the status (its other deps churn during resubmit rounds)
@@ -35,7 +30,6 @@ jest.mock('@/app/actions/sumsub', () => ({
     refreshVerificationSession: jest.fn(),
     initiateSelfHealResubmission: jest.fn(),
     restartIdentityVerification: jest.fn(),
-    startResidenceChangeVerification: jest.fn(),
     startKycAction: jest.fn(),
 }))
 jest.mock('@/hooks/useWebSocket', () => ({
@@ -56,9 +50,6 @@ jest.mock('@/utils/capability-gate', () => ({ deriveGate: () => ({ kind: 'none' 
 jest.mock('@/app/actions/users', () => ({ getBridgeTosLink: jest.fn(), confirmBridgeTos: jest.fn() }))
 
 const mockInitiate = initiateSumsubKyc as jest.MockedFunction<typeof initiateSumsubKyc>
-const mockResidenceChange = startResidenceChangeVerification as jest.MockedFunction<
-    typeof startResidenceChangeVerification
->
 const mockRestartIdentity = restartIdentityVerification as jest.MockedFunction<typeof restartIdentityVerification>
 
 // Spec extension: correction copy follows the current session/action only.
@@ -103,14 +94,6 @@ describe('CUIT correction reason belongs to the active verification session', ()
         mockFetchUser.mockReset()
         mockFetchUser.mockResolvedValue(null)
         mockWs.handler = undefined
-        mockResidenceChange.mockResolvedValue({
-            data: {
-                token: 'fixture-residence-token',
-                applicantId: 'fixture-applicant',
-                levelName: 'peanut-residence-change',
-                targetCountry: 'PT',
-            },
-        })
         mockRestartIdentity.mockResolvedValue({ data: { token: 'fixture-restart-token' } } as never)
     })
     afterEach(() => jest.useRealTimers())
@@ -140,24 +123,6 @@ describe('CUIT correction reason belongs to the active verification session', ()
         })
         expect(result.current.taxIdCorrection).toBe(true)
         expect(result.current.showCorrection).toBe(true)
-    })
-
-    it('launching residence change clears a prior tax-ID correction reason', async () => {
-        const { result } = await openCorrection()
-        await act(async () => {
-            await result.current.handleResidenceChange('PT')
-        })
-        expect(mockResidenceChange).toHaveBeenCalledWith('PT')
-        expect(result.current.showWrapper).toBe(true)
-        expect(result.current.taxIdCorrection).toBe(false)
-        await act(async () => {
-            await jest.advanceTimersByTimeAsync(12000)
-        })
-        expect(result.current.taxIdCorrection).toBe(false)
-        act(() => result.current.handleSdkComplete())
-        expect(result.current.taxIdCorrection).toBe(false)
-        expect(result.current.showWrapper).toBe(false)
-        expect(result.current.isModalOpen).toBe(false)
     })
 
     it('restart identity clears a prior tax-ID correction reason', async () => {

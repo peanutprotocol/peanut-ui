@@ -32,6 +32,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { DEMO_PIX_BR_CODE } from '@/constants/demo-data'
 import { useTranslations } from 'next-intl'
 import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
+import { EInviteType } from '@/services/services.types'
+import { clearInvite, stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
 import { SetupNotificationsPrompt } from '@/components/Notifications/SetupNotificationsModal'
 import { setupScreenIds, setupSteps } from '@/components/Setup/Setup.consts'
 import { SetupShell } from '@/components/Setup/redesign/shell/SetupShell'
@@ -229,6 +231,10 @@ type RedesignSeed = {
     fundingChannel?: SetupFundingChannel
     paymentChannel?: SetupPaymentChannel
     inviteSelection?: string
+    /** An invite link the person opened before sign-up: the inviter it names. */
+    inviteLink?: string
+    /** An invite page the person only viewed (a passive stash): the inviter it names. */
+    acquisitionLink?: string
     notificationEmail?: string
     signupCompleted?: boolean
     signupEntryFlow?: SignupEntryFlow
@@ -266,6 +272,13 @@ function RedesignStepBody({
 }) {
     const flow = useSetupFlowContext()
     const [seeded, setSeeded] = useState(false)
+    // the stash lives in localStorage, so it leaves with the surface and the next surface starts clean
+    React.useLayoutEffect(() => {
+        if (seed.inviteLink) stashInvite(seed.inviteLink, EInviteType.PAYMENT_LINK)
+        else if (seed.acquisitionLink) stashAcquisitionInvite(seed.acquisitionLink)
+        else return
+        return clearInvite
+    }, [seed.inviteLink, seed.acquisitionLink])
     // Seed once, before the first paint of the step: a step that reads an empty flow on mount (02's check, 07's
     // prefill) would otherwise start from the wrong state.
     React.useLayoutEffect(() => {
@@ -592,6 +605,8 @@ import RateUnavailable from '@/components/Global/RateUnavailable'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
 import { SETUP_REDESIGN_SURFACES, SURFACE_META, type SurfaceMeta } from './list'
 import { PasskeyHelpA, PasskeyHelpB, PasskeyHelpC, PasskeyHelpD } from './options/PasskeyHelpOptions'
+import QRBottomDrawer from '@/components/Global/QRBottomDrawer'
+import { REFERRAL_SOURCES } from '@/constants/analytics.consts'
 
 export type Surface = SurfaceMeta & {
     /** Mounted open. Absent when `blocked` explains why it cannot be. */
@@ -642,12 +657,12 @@ export const SURFACES: Record<string, Surface> = {
     'deposit-card-state-blocked': {
         ...SURFACE_META['deposit-card-state-blocked'],
         render: () => (
-            <ClosedRowDrawer
-                closed={{ kind: 'card-restricted', reason: 'geo-blocked' }}
-                onClose={() => {}}
-                onChangeResidence={() => {}}
-            />
+            <ClosedRowDrawer closed={{ kind: 'card-restricted', reason: 'geo-blocked' }} onClose={() => {}} />
         ),
+    },
+    'deposit-residence-door': {
+        ...SURFACE_META['deposit-residence-door'],
+        render: () => <ClosedRowDrawer closed={{ kind: 'residence', corridor: 'PIX_BR' }} onClose={() => {}} />,
     },
     'deposit-account-limit-held': {
         ...SURFACE_META['deposit-account-limit-held'],
@@ -655,7 +670,6 @@ export const SURFACES: Record<string, Surface> = {
             <ClosedRowDrawer
                 closed={{ kind: 'account-limit', limit: 2 }}
                 onClose={() => {}}
-                onChangeResidence={() => {}}
                 heldAccounts={['SEPA_EU', 'ACH_US']}
                 onOpenAccount={() => {}}
             />
@@ -1171,45 +1185,22 @@ export const SURFACES: Record<string, Surface> = {
                 visible
                 onClose={noop}
                 userId="demo-user"
-                declared="ESP"
-                verified="ESP"
+                declared="ES"
+                approved={null}
                 onSaved={asyncNoop}
-                onReverify={noop}
             />
         ),
     },
-    '45-d-residence-review': {
-        ...SURFACE_META['45-d-residence-review'],
+    '45-d-residence-support-note': {
+        ...SURFACE_META['45-d-residence-support-note'],
         render: () => (
             <ResidenceChangeDrawer
                 visible
                 onClose={noop}
                 userId="demo-user"
                 declared="ES"
-                verified="BR"
-                pending="ES"
-                pendingStatus="REVIEW_PENDING"
+                approved="ES"
                 onSaved={asyncNoop}
-                onReverify={noop}
-                onContactSupport={noop}
-            />
-        ),
-    },
-    '45-e-residence-manual-review': {
-        ...SURFACE_META['45-e-residence-manual-review'],
-        render: () => (
-            <ResidenceChangeDrawer
-                visible
-                onClose={noop}
-                userId="demo-user"
-                declared="ES"
-                verified="BR"
-                pending="ES"
-                pendingStatus="REVIEW_PENDING"
-                pendingManualReview
-                onSaved={asyncNoop}
-                onReverify={noop}
-                onContactSupport={noop}
             />
         ),
     },
@@ -1276,6 +1267,20 @@ export const SURFACES: Record<string, Surface> = {
     '54-d-qrbottomdrawer': {
         ...SURFACE_META['54-d-qrbottomdrawer'],
         modalsContextFlag: 'qrScanner',
+    },
+    // the scanner's own drawer peeks under the camera; standalone and expanded, the share button the referral pr wired shows
+    '54-e-qrbottomdrawer-share': {
+        ...SURFACE_META['54-e-qrbottomdrawer-share'],
+        render: () => (
+            <QRBottomDrawer
+                url="https://peanut.me/pay/demo"
+                title="QR code"
+                text="Let others scan this to pay you"
+                buttonText="Share profile"
+                source={REFERRAL_SOURCES.SCANNER_MY_QR}
+                initiallyExpanded
+            />
+        ),
     },
     '55-d-supportdrawer': {
         ...SURFACE_META['55-d-supportdrawer'],
@@ -1791,6 +1796,24 @@ export const SURFACES: Record<string, Surface> = {
         ...SETUP_REDESIGN_SURFACES['setup-redesign-invite-found'],
         render: () => (
             <RedesignStepSurface screenId="invite" seed={{ username: 'luckyotter', inviteSelection: 'fulano' }} />
+        ),
+    },
+    'setup-redesign-invite-invited': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-invite-invited'],
+        render: () => (
+            <RedesignStepSurface
+                screenId="invite"
+                seed={{ username: 'luckyotter', residenceCountry: 'AR', inviteLink: 'fulano' }}
+            />
+        ),
+    },
+    'setup-redesign-invite-acquisition': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-invite-acquisition'],
+        render: () => (
+            <RedesignStepSurface
+                screenId="invite"
+                seed={{ username: 'luckyotter', residenceCountry: 'AR', acquisitionLink: 'fulano' }}
+            />
         ),
     },
     'setup-redesign-accounts': {

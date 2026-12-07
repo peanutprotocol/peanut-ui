@@ -26,7 +26,8 @@ import { isCapacitor } from '@/utils/capacitor'
 import { mayHoldSession } from '@/utils/auth-token'
 import { hasKeepWebCookie, isKeepWebLink } from '@/utils/migration.utils'
 import { KEEP_WEB_COOKIE } from '@/constants/migration.consts'
-import { getStoredRedirect, getValidRedirectUrl, toInviteCode } from '@/utils/general.utils'
+import { getStoredRedirect, getValidRedirectUrl } from '@/utils/general.utils'
+import { handoffInviteCode } from '@/utils/invite-handoff'
 import { useSearchParams } from 'next/navigation'
 import { useSetupCountrySignals } from '@/features/setup/useSetupCountrySignals'
 import { useAuth } from '@/context/authContext'
@@ -788,11 +789,11 @@ function SetupPageContent() {
              * signup and reaches registration. A bare code is DIRECT; the
              * browser handoff also names a PAYMENT_LINK invite's type.
              */
-            const codeFromUrl = inviteCodeParam
-            if (codeFromUrl && toInviteCode(codeFromUrl)) {
+            const codeFromUrl = handoffInviteCode(inviteCodeParam)
+            if (codeFromUrl) {
                 const inviteType =
                     inviteTypeParam === EInviteType.PAYMENT_LINK ? EInviteType.PAYMENT_LINK : EInviteType.DIRECT
-                stashInvite(toInviteCode(codeFromUrl), inviteType)
+                stashInvite(codeFromUrl, inviteType, 'deep_link')
             }
             stashAcquisitionInvite(acquisitionInviteParam)
             // Only a chosen invite skips Landing's Log In; a passive tracked-link inviter does not.

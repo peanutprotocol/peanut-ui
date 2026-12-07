@@ -10,7 +10,12 @@ import NavHeader from '@/components/Global/NavHeader'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
-import { closedOpenRow, virtualAccountRows, type ClosedRow } from '@/features/deposit-accounts/hubRows'
+import {
+    closedOpenRow,
+    closedRowCurrency,
+    virtualAccountRows,
+    type ClosedRow,
+} from '@/features/deposit-accounts/hubRows'
 import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
@@ -18,6 +23,9 @@ import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccounts'
 import { accountEntry, heldAccountWord, statusWord, UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
+import { isBlockedOrReviewWord } from './addMoneyMethods'
+import { workingAddMoneyRoute } from './workingRoute'
+import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useReturnTo } from '@/hooks/useSafeBack'
@@ -29,7 +37,6 @@ import { useEffect, useRef, useState } from 'react'
 import { trackAddMoney } from './analytics'
 import { corridorTopUpHref } from './countryRoutes'
 import { useAddMoneyReadiness } from './useAddMoneyReadiness'
-import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 
 // The bank accounts a user holds or can open. The one-time transfer has no chooser of its own (the owner,
 // 25 Nov): the picker's one bank row opens the bank hub, so a stale `?method=transfer` link returns to the picker.
@@ -53,6 +60,7 @@ export function AddMoneyOptions() {
     const deposit = useDepositAccounts({ enabled: method === 'account' })
     const { isTerminalFailure } = useIdentityVerification()
     const { capabilities } = useCapabilities()
+    const { disabledMantecaCurrencies } = useKillSwitches()
     const { residenceIso2s, standingEnabled } = readiness
     const viewed = useRef(false)
     const [accountClosed, setAccountClosed] = useState<ClosedRow | null>(null)
@@ -75,7 +83,6 @@ export function AddMoneyOptions() {
 
     const chooser = `/add-money/options?method=${method}${readyOnly ? '&ready=1' : ''}`
     const returnHere = origin ? withReturnTo(chooser, origin) : chooser
-    const changeResidence = () => router.push(withReturnTo(RESIDENCE_CHANGE_HREF, returnHere))
     const trackCurrency = (corridor: DepositCorridor, href?: string) => {
         const slug = href?.split('/')[2]
         const country = countryData.find(
@@ -97,6 +104,18 @@ export function AddMoneyOptions() {
     // one word per account (TASK-25133): a held account reads its own status, one to open its currency's entry
     const currencyEntry = (corridor: DepositCorridor) =>
         accountEntry(capabilities.features ?? UNKNOWN_REPORT, 'bank', DEPOSIT_RAILS[corridor].currency)
+    const closedRoute = accountClosed
+        ? workingAddMoneyRoute({
+              report: capabilities.features,
+              routes: capabilities.routes,
+              residenceIso2s,
+              excludeCurrency: closedRowCurrency(accountClosed),
+              disabledMantecaCurrencies,
+          })
+        : undefined
+    const closedWorkingRoute = closedRoute
+        ? { kind: closedRoute.kind, onOpen: () => router.push(closedRoute.href) }
+        : undefined
     return (
         <PageStack>
             <NavHeader
@@ -116,17 +135,15 @@ export function AddMoneyOptions() {
                         {heldRows.map((corridor) => {
                             const rail = DEPOSIT_RAILS[corridor]
                             const account = deposit.accounts[corridor]
-                            const badge = account && (
-                                <StatusPill word={heldAccountWord(account.status, currencyEntry(corridor))} />
-                            )
+                            const word = account ? heldAccountWord(account.status, currencyEntry(corridor)) : null
                             return (
                                 <ListItem
                                     key={corridor}
                                     data-testid={`deposit-account-${corridor}`}
                                     title={rail.currency}
                                     leading={<CorridorFlag iso2={rail.flagIso2} />}
-                                    trailing={badge}
-                                    chevron
+                                    trailing={word ? <StatusPill word={word} /> : null}
+                                    chevron={!isBlockedOrReviewWord(word)}
                                     onClick={() => openAccount(corridor)}
                                 />
                             )
@@ -134,22 +151,17 @@ export function AddMoneyOptions() {
                         {open.map((row) => {
                             const rail = DEPOSIT_RAILS[row.corridor]
                             const gate = deposit.gates[row.corridor]
+                            const word = isPausedCorridor(deposit.unavailable[row.corridor])
+                                ? 'paused'
+                                : statusWord(currencyEntry(row.corridor))
                             return (
                                 <ListItem
                                     key={row.corridor}
                                     data-testid={`deposit-account-${row.corridor}`}
                                     title={rail.currency}
                                     leading={<CorridorFlag iso2={rail.flagIso2} />}
-                                    trailing={
-                                        <StatusPill
-                                            word={
-                                                isPausedCorridor(deposit.unavailable[row.corridor])
-                                                    ? 'paused'
-                                                    : statusWord(currencyEntry(row.corridor))
-                                            }
-                                        />
-                                    }
-                                    chevron
+                                    trailing={<StatusPill word={word} />}
+                                    chevron={!isBlockedOrReviewWord(word)}
                                     onClick={() => {
                                         if (row.openable) return openAccount(row.corridor)
                                         setAccountClosed(
@@ -169,8 +181,9 @@ export function AddMoneyOptions() {
                     <ClosedRowDrawer
                         closed={accountClosed}
                         onClose={() => setAccountClosed(null)}
-                        onChangeResidence={changeResidence}
+                        returnTo={returnHere}
                         onRetry={deposit.refetch}
+                        workingRoute={closedWorkingRoute}
                     />
                 )}
             </div>
