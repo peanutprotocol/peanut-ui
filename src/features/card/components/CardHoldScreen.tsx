@@ -1,4 +1,5 @@
 'use client'
+import { useState } from 'react'
 import ApplicationStatusScreen from '@/components/Card/ApplicationStatusScreen'
 import { useModalsContext } from '@/context/ModalsContext'
 import { useIdCheckGate } from '@/features/verification/useIdCheckGate'
@@ -21,12 +22,23 @@ export function CardHoldScreen({
 }) {
     const { openSupportWithMessage } = useModalsContext()
     const idCheck = useIdCheckGate(kycFlow, 'card')
+    // The card flow's KYC state is shared with the rest of the card page: show its wait and failure only after a
+    // tap here, so an older failure elsewhere on the page never reads as this start's.
+    const [tapped, setTapped] = useState(false)
     return (
         <>
             <ApplicationStatusScreen
                 variant="setup-hold"
                 holdReason={holdReason ?? undefined}
-                idCheck={idCheck}
+                idCheck={{
+                    gate: idCheck.gate,
+                    open: () => {
+                        setTapped(true)
+                        idCheck.open()
+                    },
+                    loading: tapped && kycFlow.isLoading,
+                    error: tapped ? kycFlow.error : null,
+                }}
                 // English on purpose: the line is for the support agent
                 onContactSupport={() => openSupportWithMessage(`Card on hold: ${holdReason ?? 'unknown'}`)}
                 onPrev={onPrev}

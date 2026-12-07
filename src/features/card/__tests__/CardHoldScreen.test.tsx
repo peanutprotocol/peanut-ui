@@ -48,6 +48,21 @@ describe('CardHoldScreen (TASK-24764)', () => {
         expect(mockOpenIdCheck).toHaveBeenCalledTimes(1)
     })
 
+    // A restart whose plan read or request fails opens nothing: the hold says so instead of a silent tap (Chip, ui#4514).
+    it("a failed start says why under the button, and only after this screen's own tap", () => {
+        const failing = {
+            handleRestartIdentity: jest.fn(),
+            isLoading: false,
+            error: 'We could not start your ID check. Please try again.',
+        } as unknown as ReturnType<typeof useMultiPhaseKycFlow>
+        renderWithIntl(<CardHoldScreen holdReason="identity-restart" kycFlow={failing} onPrev={jest.fn()} />)
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.home.gettingStarted.verifyIdentity }))
+        expect(mockOpenIdCheck).toHaveBeenCalledTimes(1)
+        expect(screen.getByRole('alert')).toHaveTextContent('We could not start your ID check. Please try again.')
+    })
+
     it.each([
         ['identity-restart', status.setupHoldIdCheckBody, 'Card on hold: identity-restart'],
         ['in-review', status.setupHoldReviewBody, 'Card on hold: in-review'],

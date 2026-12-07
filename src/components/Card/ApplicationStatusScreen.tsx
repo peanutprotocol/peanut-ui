@@ -49,8 +49,9 @@ interface Props {
     uploadError?: string
     /** setup-hold: why the card gate holds the card. Unset from an API that does not say. */
     holdReason?: CardHoldReason
-    /** setup-hold for an ID check restart: where the check stands and its start (`useIdCheckGate`). */
-    idCheck?: { gate: IdCheckGate | null; open: () => void }
+    /** setup-hold for an ID check restart: where the check stands and its start (`useIdCheckGate`), with the
+     *  start's own wait and failure once tapped (a restart that fails opens nothing, so it must say so). */
+    idCheck?: { gate: IdCheckGate | null; open: () => void; loading?: boolean; error?: string | null }
     onPrev?: () => void
 }
 
@@ -225,6 +226,8 @@ const ApplicationStatusScreen: FC<Props> = ({
                         <Button
                             variant="primary"
                             className="w-full"
+                            loading={idCheck.loading}
+                            disabled={idCheck.loading}
                             onClick={() => {
                                 track('id_check', 'tap')
                                 idCheck.open()
@@ -232,6 +235,11 @@ const ApplicationStatusScreen: FC<Props> = ({
                         >
                             {idCheckLabel}
                         </Button>
+                    )}
+                    {idCheckLabel && idCheck?.error && (
+                        <p role="alert" className="text-body-s text-foreground-error">
+                            {idCheck.error}
+                        </p>
                     )}
                     {variant === 'setup-hold' && onContactSupport && (
                         <LinkButton
