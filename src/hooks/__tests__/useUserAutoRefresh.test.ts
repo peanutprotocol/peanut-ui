@@ -1,5 +1,11 @@
 import { act, renderHook } from '@testing-library/react'
-import { hasPreparingCapability, USER_AUTO_REFRESH_INTERVAL_MS, useUserAutoRefresh } from '@/hooks/useUserAutoRefresh'
+import {
+    hasPreparingCapability,
+    USER_AUTO_REFRESH_FAST_WINDOW_MS,
+    USER_AUTO_REFRESH_INTERVAL_MS,
+    USER_AUTO_REFRESH_SLOW_INTERVAL_MS,
+    useUserAutoRefresh,
+} from '@/hooks/useUserAutoRefresh'
 import { markSubmitted, __resetSubmissionWindowForTests } from '@/hooks/useSubmissionWindow'
 import type { IUserProfile } from '@/interfaces/interfaces'
 
@@ -39,6 +45,37 @@ describe('useUserAutoRefresh', () => {
             await Promise.resolve()
         })
         expect(fetchUser).toHaveBeenCalledTimes(2)
+    })
+
+    it('polls fast for the first 5 minutes of preparing, then slows to 4s, and resets when preparing ends', async () => {
+        const fetchUser = jest.fn().mockResolvedValue(null)
+        const advance = async (ms: number) => {
+            await act(async () => {
+                jest.advanceTimersByTime(ms)
+                await Promise.resolve()
+                await Promise.resolve()
+            })
+        }
+        const { rerender } = renderHook(({ user }) => useUserAutoRefresh({ user, fetchUser }), {
+            initialProps: { user: userWithPendingRail },
+        })
+
+        await advance(USER_AUTO_REFRESH_INTERVAL_MS)
+        expect(fetchUser).toHaveBeenCalledTimes(1)
+
+        // past the fast window: a 2.5s gap no longer fetches, a 4s gap does
+        await advance(USER_AUTO_REFRESH_FAST_WINDOW_MS - USER_AUTO_REFRESH_INTERVAL_MS)
+        const callsAtFiveMinutes = fetchUser.mock.calls.length
+        await advance(USER_AUTO_REFRESH_INTERVAL_MS)
+        expect(fetchUser).toHaveBeenCalledTimes(callsAtFiveMinutes)
+        await advance(USER_AUTO_REFRESH_SLOW_INTERVAL_MS - USER_AUTO_REFRESH_INTERVAL_MS)
+        expect(fetchUser).toHaveBeenCalledTimes(callsAtFiveMinutes + 1)
+
+        // preparing ends, then starts again: a fresh fast window
+        rerender({ user: userAllSettled })
+        rerender({ user: userWithPendingRail })
+        await advance(USER_AUTO_REFRESH_INTERVAL_MS)
+        expect(fetchUser).toHaveBeenCalledTimes(callsAtFiveMinutes + 2)
     })
 
     it('does not stack a second poll while the first is still in flight', async () => {

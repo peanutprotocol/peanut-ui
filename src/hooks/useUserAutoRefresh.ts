@@ -15,7 +15,9 @@ import type { FeatureReport, FeatureReportEntry } from '@/types/capabilities'
  * guard are still per-instance — a CodeRabbit MAJOR finding on the original
  * landing of `useSubmissionWindow`).
  *
- * Polls every {@link USER_AUTO_REFRESH_INTERVAL_MS} and refetches immediately on
+ * Polls every {@link USER_AUTO_REFRESH_INTERVAL_MS} for the first
+ * {@link USER_AUTO_REFRESH_FAST_WINDOW_MS} of a continuous polling episode, then every
+ * {@link USER_AUTO_REFRESH_SLOW_INTERVAL_MS}, and refetches immediately on
  * tab visibility / window focus while either:
  *   - any rail, route, or feature is still provisioning ({@link hasPreparingCapability}), OR
  *   - a post-submission window is active (recent Sumsub/ToS/etc. write —
@@ -27,6 +29,9 @@ import type { FeatureReport, FeatureReportEntry } from '@/types/capabilities'
  */
 
 export const USER_AUTO_REFRESH_INTERVAL_MS = 2_500
+// some setting_up states last days (e.g. address required), so fast polling is capped
+export const USER_AUTO_REFRESH_FAST_WINDOW_MS = 5 * 60_000
+export const USER_AUTO_REFRESH_SLOW_INTERVAL_MS = 4_000
 
 function hasSettingUpFeature(report: FeatureReport | undefined): boolean {
     if (!report) return false
@@ -74,6 +79,11 @@ export function useUserAutoRefresh({
     const hasPreparingRef = useRef(hasPreparing)
     hasPreparingRef.current = hasPreparing
 
+    // start of the current polling episode; survives effect restarts, resets when polling stops
+    const pollingSinceRef = useRef<number | null>(null)
+    if (!shouldPoll) pollingSinceRef.current = null
+    else pollingSinceRef.current ??= Date.now()
+
     // Prevent overlapping fetches: if one round-trip is slower than
     // USER_AUTO_REFRESH_INTERVAL_MS, or focus + visibilitychange fire back-to-back,
     // the second trigger is skipped.
@@ -93,6 +103,7 @@ export function useUserAutoRefresh({
             if (skipWhenHidden && typeof document !== 'undefined' && document.hidden) return
             if (!hasPreparingRef.current && !isInSubmissionWindow()) {
                 if (timer) clearInterval(timer)
+                timer = null
                 return
             }
             if (inFlightRef.current) return
@@ -107,7 +118,17 @@ export function useUserAutoRefresh({
                 })
         }
 
-        timer = setInterval(() => triggerRefresh(true), USER_AUTO_REFRESH_INTERVAL_MS)
+        const tick = () => triggerRefresh(true)
+        const fastMsLeft = (pollingSinceRef.current ?? Date.now()) + USER_AUTO_REFRESH_FAST_WINDOW_MS - Date.now()
+        timer = setInterval(tick, fastMsLeft > 0 ? USER_AUTO_REFRESH_INTERVAL_MS : USER_AUTO_REFRESH_SLOW_INTERVAL_MS)
+        const slowDownTimer =
+            fastMsLeft > 0
+                ? setTimeout(() => {
+                      if (!timer) return
+                      clearInterval(timer)
+                      timer = setInterval(tick, USER_AUTO_REFRESH_SLOW_INTERVAL_MS)
+                  }, fastMsLeft)
+                : null
 
         const handleFocus = () => triggerRefresh(true)
         const handleVisibilityChange = () => {
@@ -120,6 +141,7 @@ export function useUserAutoRefresh({
         return () => {
             cancelled = true
             if (timer) clearInterval(timer)
+            if (slowDownTimer) clearTimeout(slowDownTimer)
             if (typeof window !== 'undefined') window.removeEventListener('focus', handleFocus)
             if (typeof document !== 'undefined')
                 document.removeEventListener('visibilitychange', handleVisibilityChange)
