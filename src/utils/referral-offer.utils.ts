@@ -2,7 +2,6 @@ import {
     REFERRAL_V3_FRIEND_REWARD_USD,
     REFERRAL_V3_FRIEND_SPEND_USD,
     REFERRAL_V3_INVITER_FIRST_STEP_USD,
-    REFERRAL_V3_OFFER_END,
     REFERRAL_V3_OFFER_STOPPED,
     REFERRAL_V3_SHARER_OFFER_COUNTRIES,
     REFERRAL_V3_SIGNUP_BEFORE,
@@ -42,19 +41,11 @@ export function withoutTrailingPeriod(formattedDate: string): string {
     return formattedDate.replace(/\.$/, '')
 }
 
-// the end date takes the locale's own order ("Jan 7" in en), as the rewards screen prints its dates (S-4)
-export function referralOfferValues(locale: string) {
-    const endDate = withoutTrailingPeriod(
-        new Intl.DateTimeFormat(locale, {
-            day: 'numeric',
-            month: 'short',
-            timeZone: 'UTC',
-        }).format(new Date(`${REFERRAL_V3_OFFER_END}T00:00:00Z`))
-    )
+// the offer's amounts, as the share text, the invite page and the sign-up invite step print them
+export function referralOfferValues() {
     return {
         reward: REFERRAL_V3_FRIEND_REWARD_USD,
         spend: REFERRAL_V3_FRIEND_SPEND_USD,
         inviterReward: REFERRAL_V3_INVITER_FIRST_STEP_USD,
-        endDate,
     }
 }

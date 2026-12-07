@@ -1,14 +1,22 @@
 'use client'
 
-import { UserAvatar } from '@/components/Avatar/UserAvatar'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { Card } from '@/components/0_Bruddle/Card'
+import ProgressBar from '@/components/0_Bruddle/ProgressBar'
 import Badge from '@/components/Global/Badges/Badge'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
-import { friendFacts, friendStatusKey, rewardBadge, spendBandKey, type FriendRewardTotals } from './rewardsView'
+import {
+    friendFacts,
+    friendRingProgress,
+    friendStatusKey,
+    rewardBadge,
+    spendBandKey,
+    type FriendRewardTotals,
+} from './rewardsView'
+import { FriendProgressAvatar } from './FriendProgressAvatar'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface FriendSheetProps {
@@ -20,7 +28,7 @@ interface FriendSheetProps {
     onClose: () => void
 }
 
-/** one friend's facts, each once: activity, spend band, next step, what the inviter earned and what still waits */
+/** one friend's facts, each once: activity, spend band, what the inviter earned, what still waits and, last, the next step */
 export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useAppTranslations('referralRewards')
     const { money } = useRewardsFormat()
@@ -31,28 +39,20 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
             <DrawerContent accessibleTitle={friend?.handle ?? ''} className="py-4">
                 {friend && (
                     <div className="flex flex-col items-center gap-4" data-testid="rewards-friend-sheet">
-                        <UserAvatar
+                        <FriendProgressAvatar
                             person={personFrom({
                                 username: friend.handle,
                                 avatarKey: friend.avatarKey,
                             })}
                             size="xl"
-                            decorative
+                            progress={friendRingProgress(friend, showMoney, offerStopped)}
+                            activeLabel={friend.status === 'ACTIVE' ? t('statusActive') : null}
                         />
                         <p className="text-heading-card text-foreground-primary">{friend.handle}</p>
                         <Card className="w-full divide-y divide-dashed divide-border-default px-4 py-0">
                             <DataRow label={t('activityLabel')} value={t(friendStatusKey(friend.status))} />
                             {facts.spendBand && (
                                 <DataRow label={t('spentLabel')} value={t(spendBandKey(friend.spendBand))} />
-                            )}
-                            {facts.nextStep && friend.nextStep && (
-                                <DataRow
-                                    label={t('nextStepLabel')}
-                                    value={t('nextStepValue', {
-                                        spend: money(friend.nextStep.spendUsd),
-                                        reward: money(friend.nextStep.inviterRewardUsd),
-                                    })}
-                                />
                             )}
                             {friend.invitedCount > 0 && (
                                 <DataRow
@@ -86,6 +86,19 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
                                         />
                                     }
                                 />
+                            )}
+                            {/* the next step closes the card: its bar shows how close the friend is, never the spend */}
+                            {facts.nextStep && friend.nextStep && (
+                                <div className="pb-3" data-testid="rewards-friend-next-step">
+                                    <DataRow
+                                        label={t('friendNextLabel', { spend: money(friend.nextStep.spendUsd) })}
+                                        value={t('stepRewardMore', { reward: money(friend.nextStep.inviterRewardUsd) })}
+                                    />
+                                    <ProgressBar
+                                        value={friend.nextStep.progress * 100}
+                                        fillClassName="bg-action-primary"
+                                    />
+                                </div>
                             )}
                         </Card>
                         {friend.inReview && (

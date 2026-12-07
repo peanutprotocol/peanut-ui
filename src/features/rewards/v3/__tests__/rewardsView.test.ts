@@ -22,6 +22,8 @@ import {
     circleHiddenFriends,
     friendFacts,
     friendRewardTotals,
+    friendRingProgress,
+    friendRowLine,
     friendStatusKey,
     paybackReceiptPath,
     rewardBadge,
@@ -169,13 +171,13 @@ describe('rewardBadge', () => {
         expect(catalog[rewardBadge(state).key]).toEqual(expect.any(String))
     })
 
-    it('takes the design.md colours: grey on the way, blue under review, green available, grey expired, red refused', () => {
+    it('takes the design.md colours: grey on the way, blue pending, green available, grey expired, red refused', () => {
         const badge = (state: RewardDisplayState) => {
             const { status, key } = rewardBadge(state)
             return [status, catalog[key]]
         }
         expect(badge('LOCKED')).toEqual(['neutral', 'On the way'])
-        expect(badge('IN_REVIEW')).toEqual(['processing', 'Under review'])
+        expect(badge('IN_REVIEW')).toEqual(['processing', 'Pending'])
         expect(badge('AVAILABLE')).toEqual(['completed', 'Available'])
         expect(badge('EXPIRING')).toEqual(['completed', 'Available'])
         expect(badge('EXPIRED')).toEqual(['neutral', 'Expired'])
@@ -328,7 +330,10 @@ describe('copy', () => {
         ['es-AR', esAR],
         ['pt-BR', ptBR],
     ])('%s never promises an instant reward and never mentions points', (_locale, messages) => {
-        const strings = JSON.stringify((messages as { referralRewards?: unknown }).referralRewards ?? {}).toLowerCase()
+        // the friend row's "Next: $250 spent → +$10" keeps its arrow: Konrad asked for that string (review, TASK-25297)
+        const { friendNext: _friendNext, ...rest } =
+            (messages as { referralRewards?: Record<string, unknown> }).referralRewards ?? {}
+        const strings = JSON.stringify(rest).toLowerCase()
         expect(strings).not.toMatch(/instant|immediately|right away|point|inmediat|al instante|na hora|punto|ponto/)
     })
 
@@ -338,7 +343,10 @@ describe('copy', () => {
         ['es-AR', esAR],
         ['pt-BR', ptBR],
     ])('%s has no en dash, em dash or arrow (handoff 6 dec)', (_locale, messages) => {
-        const strings = JSON.stringify((messages as { referralRewards?: unknown }).referralRewards ?? {})
+        // the friend row's "Next: $250 spent → +$10" keeps its arrow: Konrad asked for that string (review, TASK-25297)
+        const { friendNext: _friendNext, ...rest } =
+            (messages as { referralRewards?: Record<string, unknown> }).referralRewards ?? {}
+        const strings = JSON.stringify(rest)
         expect(strings).not.toMatch(/[\u2013\u2014\u2192]/)
     })
 
@@ -416,5 +424,29 @@ describe('circleGraph', () => {
         expect(dot).toMatchObject({ username: '', radius: 5 })
         expect(graph.nodes.filter((n) => n.username !== '')).toEqual([])
         expect(JSON.stringify(graph)).not.toMatch(/sam|lastActiveAt|createdAt":"2/)
+    })
+})
+
+describe('friend row line and ring', () => {
+    const next = { spendUsd: 250, inviterRewardUsd: 10, progress: 0.5 }
+
+    it('reads the next step while the offer runs, or that every step is done', () => {
+        expect(friendRowLine({ status: 'ACTIVE', nextStep: next }, true, false)).toEqual({
+            key: 'friendNext',
+            ...next,
+        })
+        expect(friendRowLine({ status: 'DORMANT', nextStep: null }, true, false)).toEqual({ key: 'friendAllStepsDone' })
+    })
+
+    it('falls back to the activity once the offer stops, and on ios', () => {
+        expect(friendRowLine({ status: 'ACTIVE', nextStep: next }, true, true)).toEqual({ key: 'statusActive' })
+        expect(friendRowLine({ status: 'SIGNED_UP', nextStep: next }, false, false)).toEqual({ key: 'statusSignedUp' })
+    })
+
+    it('draws the ring only for a next step with progress, and never without money or offer', () => {
+        expect(friendRingProgress({ nextStep: next }, true, false)).toBe(0.5)
+        expect(friendRingProgress({ nextStep: null }, true, false)).toBe(0)
+        expect(friendRingProgress({ nextStep: next }, true, true)).toBe(0)
+        expect(friendRingProgress({ nextStep: next }, false, false)).toBe(0)
     })
 })

@@ -14,7 +14,7 @@ const toCents = (amountUsd: number) => Math.round(Number((amountUsd * 100).toPre
 
 /**
  * how a card or QR payment was paid, after Rewards paid part of it back (model A, TASK-25308): the Total, then what
- * Rewards and the balance each spent, with no minus signs (Kush, 7 Dec 2026). until the USDC lands the Rewards part
+ * Rewards paid back and the balance spent, with no minus signs (Kush, 7 Dec 2026). until the USDC lands the Rewards part
  * wears a Pending badge and the balance part is hidden: the balance paid the whole charge, and a pending payback can
  * still be cancelled (Kush K5, 7 Dec 2026)
  */
@@ -29,22 +29,31 @@ export function RewardsPaidBackRows({ paidBack, paymentUsd }: { paidBack: Reward
     const hasTotal = totalCents >= rewardsCents
 
     return (
-        <DataRowGroup>
-            {hasTotal && <DataRow label={tWithdraw('confirm.youPay')} value={usd(totalCents)} />}
-            <DataRow
-                label={t('spentFromRewards')}
-                value={
-                    pending ? (
-                        <span className="flex items-center gap-2">
-                            <Badge status="pending" />
-                            <span>{usd(rewardsCents)}</span>
-                        </span>
-                    ) : (
-                        usd(rewardsCents)
-                    )
-                }
-            />
-            {hasTotal && !pending && <DataRow label={t('spentFromBalance')} value={usd(totalCents - rewardsCents)} />}
-        </DataRowGroup>
+        <>
+            {/* the Total is its own group; the two parts that add up to it are the next one (Konrad's review, TASK-25297) */}
+            {hasTotal && (
+                <DataRowGroup>
+                    <DataRow label={tWithdraw('confirm.youPay')} value={usd(totalCents)} />
+                </DataRowGroup>
+            )}
+            <DataRowGroup>
+                <DataRow
+                    label={t('paidBackFromRewards')}
+                    value={
+                        pending ? (
+                            <span className="flex items-center gap-2">
+                                <Badge status="pending" />
+                                <span>{usd(rewardsCents)}</span>
+                            </span>
+                        ) : (
+                            usd(rewardsCents)
+                        )
+                    }
+                />
+                {hasTotal && !pending && (
+                    <DataRow label={t('spentFromBalance')} value={usd(totalCents - rewardsCents)} />
+                )}
+            </DataRowGroup>
+        </>
     )
 }

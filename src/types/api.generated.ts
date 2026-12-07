@@ -15492,6 +15492,7 @@ export interface paths {
                          *           "invitedCount": 2,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 10,
+                         *             "progress": 0.5,
                          *             "spendUsd": 250
                          *           },
                          *           "spendBand": "FROM_100_TO_10K",
@@ -15506,6 +15507,7 @@ export interface paths {
                          *           "invitedCount": 0,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 10,
+                         *             "progress": 0.25,
                          *             "spendUsd": 250
                          *           },
                          *           "spendBand": "FROM_100_TO_10K",
@@ -15520,6 +15522,7 @@ export interface paths {
                          *           "invitedCount": 0,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 20,
+                         *             "progress": 0,
                          *             "spendUsd": 100
                          *           },
                          *           "spendBand": "UNDER_100",
@@ -15710,6 +15713,8 @@ export interface paths {
                                 nextStep: {
                                     /** @description What the inviter gets at that step. */
                                     inviterRewardUsd: number;
+                                    /** @description How far the friend is from the previous step (or $0) to this one, floored to a quarter: 0, 0.25, 0.5 or 0.75. Coarse on purpose, so it never gives the friend's exact spend. */
+                                    progress: number;
                                     /** @description The friend's lifetime card and QR spend that reaches the step. */
                                     spendUsd: number;
                                 } | null;

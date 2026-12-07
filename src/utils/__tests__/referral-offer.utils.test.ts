@@ -72,39 +72,36 @@ describe('sharerSeesReferralOffer', () => {
 
 describe('referralOfferValues', () => {
     it('takes the amounts from the config', () => {
-        expect(referralOfferValues('en')).toEqual({ reward: 10, spend: 100, inviterReward: 20, endDate: 'Jan 7' })
+        expect(referralOfferValues()).toEqual({ reward: 10, spend: 100, inviterReward: 20 })
     })
 
-    // the full sentences each locale renders, so a doubled period from a date format shows up here
+    // the full sentences each locale renders, so a doubled period shows up here
     const RENDERED: Record<AppLocale, { offerLine: string; shareTextOffer: string }> = {
         en: {
-            offerLine: 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.',
+            offerLine: 'Get $10 back on your first $100 spent with the Peanut Card or QR.',
             shareTextOffer:
-                'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.',
+                'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR.',
         },
         'es-419': {
-            offerLine:
-                'Recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
+            offerLine: 'Recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
             shareTextOffer:
-                'Únete a mí en Peanut. En países elegibles, recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
+                'Únete a mí en Peanut. En países elegibles, recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
         },
         'es-AR': {
-            offerLine:
-                'Recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
+            offerLine: 'Recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
             shareTextOffer:
-                'Sumate a Peanut conmigo. En países elegibles, recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR. La oferta termina el 7 ene.',
+                'Sumate a Peanut conmigo. En países elegibles, recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
         },
         'pt-BR': {
-            offerLine:
-                'Receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR. A oferta termina em 7 de jan.',
+            offerLine: 'Receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR.',
             shareTextOffer:
-                'Vem pro Peanut comigo. Em países elegíveis, receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR. A oferta termina em 7 de jan.',
+                'Vem pro Peanut comigo. Em países elegíveis, receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR.',
         },
     }
 
     it.each(APP_LOCALES)('renders the offer sentences in %s with one closing period', async (locale) => {
         const messages = await loadMessages(locale)
-        const values = referralOfferValues(locale)
+        const values = referralOfferValues()
         const tInvites = createTranslator({ locale, messages, namespace: 'invites' })
         const tGlobal = createTranslator({ locale, messages, namespace: 'global' })
 
@@ -120,13 +117,14 @@ describe('referralOfferValues', () => {
     // S-3: a friend reads one offer sentence from the invite page through sign-up
     it.each(APP_LOCALES)('the sign-up invite step says the offer in the invite page words, in %s', async (locale) => {
         const messages = await loadMessages(locale)
-        const values = referralOfferValues(locale)
+        const values = referralOfferValues()
         const tInvites = createTranslator({ locale, messages, namespace: 'invites' })
         const tSetup = createTranslator({ locale, messages, namespace: 'setupRedesign' })
         expect(tSetup('invite.offer', values)).toBe(tInvites('offerLine', values))
     })
 
-    // the sharer's country picks the offer, so a friend in an excluded country can receive it (ui#4489)
+    // the sharer's country picks the offer, so a friend in an excluded country can receive it (ui#4489). the
+    // sharer's own modal says only "Give $10 back, get $20." (Konrad's review, TASK-25297); the text the friend reads keeps it
     const ELIGIBLE: Record<AppLocale, string> = {
         en: 'In eligible countries',
         'es-419': 'En países elegibles',
@@ -137,9 +135,9 @@ describe('referralOfferValues', () => {
     it.each(APP_LOCALES)('says the sharer-side offer applies in eligible countries only, in %s', async (locale) => {
         const messages = await loadMessages(locale)
         const tGlobal = createTranslator({ locale, messages, namespace: 'global' })
-        const values = referralOfferValues(locale)
-        for (const key of ['inviteFriendsModal.shareTextOffer', 'inviteFriendsModal.descriptionOffer'] as const) {
-            expect(tGlobal(key, values).toLowerCase()).toContain(ELIGIBLE[locale].toLowerCase())
-        }
+        const values = referralOfferValues()
+        expect(tGlobal('inviteFriendsModal.shareTextOffer', values).toLowerCase()).toContain(
+            ELIGIBLE[locale].toLowerCase()
+        )
     })
 })

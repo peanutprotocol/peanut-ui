@@ -72,7 +72,7 @@ class TestResponse {
     }
 }
 
-const OFFER = 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
+const OFFER = 'Get $10 back on your first $100 spent with the Peanut Card or QR.'
 const PLAIN = 'Create your wallet through this link and start sending and receiving money globally.'
 const originalResponse = global.Response
 

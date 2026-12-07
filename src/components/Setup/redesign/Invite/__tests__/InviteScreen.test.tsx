@@ -722,14 +722,7 @@ describe('04 Invite: "Did you mean" chips (flag signup-rollout-inviter-suggestio
 })
 
 describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
-    const rawEnd: Record<TestLocale, string> = {
-        en: 'Jan 7',
-        'es-419': '7 ene',
-        'es-AR': '7 ene',
-        'pt-BR': '7 de jan',
-    }
-    const offer = (locale: TestLocale = 'en') =>
-        k('invite.offer', { spend: 100, reward: 10, endDate: rawEnd[locale] }, locale)
+    const offer = (locale: TestLocale = 'en') => k('invite.offer', { spend: 100, reward: 10 }, locale)
     const title = () => screen.getByRole('heading', { level: 1 })
 
     beforeEach(() => {
@@ -928,27 +921,26 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         expect(screen.getByText(loose(offer()))).toBeInTheDocument()
     })
 
-    // S-3, S-4: the invite page's own sentence, and the end date in the order the rewards screen prints
-    it('says the offer in the invite page words, with the end date the other offer surfaces use', async () => {
+    // S-3: the invite page's own sentence; no end date since Konrad's review (TASK-25297)
+    it('says the offer in the invite page words, with no end date', async () => {
         stashInvite('mike', EInviteType.DIRECT)
         renderInvite({ residence: 'BR' })
         await advance(0)
         expect(screen.getByText(loose(offer()))).toHaveTextContent(
-            'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
+            'Get $10 back on your first $100 spent with the Peanut Card or QR.'
         )
     })
 
     it.each([
-        ['es-419', 'USD 100', '7 ene'],
-        ['es-AR', 'USD 100', '7 ene'],
-        ['pt-BR', 'USD 100', '7 de jan'],
-    ] as const)('(%s) writes dollars as USD and the end date in the short form', async (locale, money, end) => {
+        ['es-419', 'USD 100'],
+        ['es-AR', 'USD 100'],
+        ['pt-BR', 'USD 100'],
+    ] as const)('(%s) writes dollars as USD', async (locale, money) => {
         stashInvite('mike', EInviteType.DIRECT)
         renderInvite({ residence: 'BR', locale })
         await advance(0)
         const line = screen.getByText(loose(offer(locale)))
         expect(line).toHaveTextContent(money)
-        expect(line).toHaveTextContent(`${end}.`)
         expect(line.textContent).not.toContain('US$')
     })
 

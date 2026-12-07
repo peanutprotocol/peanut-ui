@@ -10,10 +10,22 @@ export const REFERRAL_V3_OFFER_END = '2027-01-07'
 export const REFERRAL_V3_SIGNUP_FROM = '2026-11-30T00:00:00-03:00'
 export const REFERRAL_V3_SIGNUP_BEFORE = '2027-01-08T00:00:00-03:00'
 
+// the last day a friend's card and qr spend counts toward a step, in utc-3 (api REFERRAL_SEASON_1.spendBefore,
+// exclusive at 7 feb 00:00; guess, konrad q6)
+export const REFERRAL_V3_SPEND_LAST_DAY = '2027-02-06'
+
 // decided 20 nov: friend gets $10 back after $100 card or qr spend; inviter gets $20 at that step
 export const REFERRAL_V3_FRIEND_REWARD_USD = 10
 export const REFERRAL_V3_FRIEND_SPEND_USD = 100
 export const REFERRAL_V3_INVITER_FIRST_STEP_USD = 20
+
+// the inviter's steps as the api's step sweep pays them (peanut-api-ts src/rewards/referral-v3.config.ts
+// REFERRAL_STEPS): what the friend's lifetime card and qr spend reaches, and what the inviter gets there.
+// the season sheet lists every step here, so a new step is one line in both repos
+export const REFERRAL_V3_INVITER_STEPS: readonly { spendUsd: number; inviterRewardUsd: number }[] = [
+    { spendUsd: REFERRAL_V3_FRIEND_SPEND_USD, inviterRewardUsd: REFERRAL_V3_INVITER_FIRST_STEP_USD },
+    { spendUsd: 250, inviterRewardUsd: 10 },
+]
 
 // guess, konrad q5: the sharer's share text names the friend's offer only when the sharer lives in latin america.
 // the friend's own surfaces (invite page, sign-up invite step) never read this: the api owns the friend's market
@@ -50,10 +62,6 @@ export const REFERRAL_V3_OFFER_STOPPED = false
 
 // guess, konrad q4: ios copy shows points, not dollars
 export const REFERRAL_V3_IOS_SHOWS_MONEY = false
-
-// guess, konrad q6: when the new rewards screen goes live (money-on)
-// off until the rewards api answers; the fixture path renders the new rewards screen regardless
-export const REFERRAL_V3_REWARDS_SCREEN = false
 
 // the one in-app invite prompt (TASK-25382, TASK-25297) opens after a recent trigger: the invited friend's
 // own $10 (REFERRAL_FRIEND), a friend's step (REFERRAL_INVITER), a deposit of at least

@@ -97,15 +97,19 @@ beforeEach(() => {
     mockIOS = false
 })
 
-describe('receipt Rewards rows: Total, Spent from Rewards, Spent from balance', () => {
+describe('receipt Rewards rows: Total, Paid back from Rewards, Spent from balance', () => {
     it('splits a card payment Rewards PAID back into the Total and its two parts, with no badge (completed is the base state)', () => {
         renderReceipt(cardPayment({ amountUsd: 20, state: 'PAID' }))
 
-        expect(paybackRows(['Total', 'Spent from Rewards', 'Spent from balance'])).toEqual([
+        expect(paybackRows(['Total', 'Paid back from Rewards', 'Spent from balance'])).toEqual([
             'Total$24.50',
-            'Spent from Rewards$20',
+            'Paid back from Rewards$20',
             'Spent from balance$4.50',
         ])
+        // the Total is its own group; the two parts share the next one (Konrad's review, TASK-25297)
+        const group = (label: string) => screen.getByText(label).closest('.ds-data-row-group')
+        expect(group('Total')).not.toBe(group('Paid back from Rewards'))
+        expect(group('Paid back from Rewards')).toBe(group('Spent from balance'))
         expect(screen.queryByText('Pending')).not.toBeInTheDocument()
         expect(screen.queryByText(/-\$/)).not.toBeInTheDocument()
     })
@@ -115,7 +119,7 @@ describe('receipt Rewards rows: Total, Spent from Rewards, Spent from balance', 
 
         // the balance paid the whole charge and the payback may never land, so no balance row until it is PAID (Kush K5)
         expect(row('Total')).toBe('Total$8.06')
-        expect(row('Spent from Rewards')).toBe('Spent from RewardsPending$2.50')
+        expect(row('Paid back from Rewards')).toBe('Paid back from RewardsPending$2.50')
         expect(screen.queryByText('Spent from balance')).not.toBeInTheDocument()
         expect(screen.queryByText(/≈/)).not.toBeInTheDocument()
     })
@@ -125,19 +129,19 @@ describe('receipt Rewards rows: Total, Spent from Rewards, Spent from balance', 
 
         // half-up as every amount rounds, though 1.005 * 100 is 100.49999999999999 in floating point: $8.06 = $1.01 + $7.05
         expect(row('Total')).toBe('Total$8.06')
-        expect(row('Spent from Rewards')).toBe('Spent from Rewards$1.01')
+        expect(row('Paid back from Rewards')).toBe('Paid back from Rewards$1.01')
         expect(row('Spent from balance')).toBe('Spent from balance$7.05')
     })
 
     it.each([
-        ['PAID', 'Spent from Rewards$2.50'],
-        ['PENDING', 'Spent from RewardsPending$2.50'],
+        ['PAID', 'Paid back from Rewards$2.50'],
+        ['PENDING', 'Paid back from RewardsPending$2.50'],
     ] as const)(
         'shows only the Rewards part of a %s payback when the payment has no USD amount to split',
         (state, text) => {
             renderReceipt(qrPayment({ amountUsd: 2.5, state }, ''))
 
-            expect(row('Spent from Rewards')).toBe(text)
+            expect(row('Paid back from Rewards')).toBe(text)
             expect(screen.queryByText('Total')).not.toBeInTheDocument()
             expect(screen.queryByText('Spent from balance')).not.toBeInTheDocument()
         }

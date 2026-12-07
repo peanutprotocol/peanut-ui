@@ -23,7 +23,7 @@ import { useToast } from '@/components/0_Bruddle/Toast'
 import UnsupportedBrowserModal from '../Global/UnsupportedBrowserModal'
 import { isLikelyWebview } from '@/components/Setup/Setup.utils'
 import posthog from 'posthog-js'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { profileUrl } from '@/utils/native-routes'
 import { captureException } from '@sentry/nextjs'
@@ -52,7 +52,6 @@ function InvitePageContent() {
     )
     const isInAppBrowser = useHydrationSnapshot(isLikelyWebview, () => true)
     const t = useTranslations('invites')
-    const locale = useLocale()
     const offerLive = useReferralOfferLive()
     const tSetup = useTranslations('setup')
     const tMigration = useTranslations('migration')
@@ -377,7 +376,7 @@ function InvitePageContent() {
     const description = isBadgeCampaignOnly
         ? t('vanityDescription')
         : showsOffer
-          ? t('offerLine', referralOfferValues(locale))
+          ? t('offerLine', referralOfferValues())
           : t('inviterDescription')
     // A web guest's tap opens the store, so the buttons match the web landing: the phone's
     // store leads and Log in is a text link. A computer gets the QR modal behind Download.

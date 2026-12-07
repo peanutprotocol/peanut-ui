@@ -27,6 +27,10 @@ jest.mock('@tanstack/react-query', () => ({
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('next/image', () => () => null)
 jest.mock('posthog-js', () => ({ capture: jest.fn() }))
+jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({
+    useRewardsV3ScreenState: () => 'off',
+    useRewardsV3Screen: () => false,
+}))
 jest.mock('framer-motion', () => ({ useInView: () => false }))
 jest.mock('@/i18n/app/useAppTranslations', () => ({ useAppTranslations: () => (key: string) => key }))
 jest.mock('@/context/authContext', () => ({

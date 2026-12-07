@@ -1,0 +1,83 @@
+'use client'
+
+import Image from 'next/image'
+import { SANTA_HAT } from '@/assets/mascot'
+import { BulletList } from '@/components/0_Bruddle/BulletList'
+import { Card } from '@/components/0_Bruddle/Card'
+import { DataRow } from '@/components/0_Bruddle/DataRow'
+import { Section } from '@/components/0_Bruddle/Section'
+import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
+import { Drawer, DrawerContent } from '@/components/Global/Drawer'
+import {
+    REFERRAL_V3_FRIEND_REWARD_USD,
+    REFERRAL_V3_FRIEND_SPEND_USD,
+    REFERRAL_V3_INVITER_STEPS,
+    REFERRAL_V3_REWARD_LIFE_MONTHS,
+    REFERRAL_V3_SPEND_LAST_DAY,
+    REFERRAL_V3_UNLOCK_WAIT_DAYS,
+} from '@/constants/referral-v3.consts'
+import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import type { RewardsResponse } from '@/services/rewards'
+import { useRewardsFormat } from './useRewardsFormat'
+
+interface RewardsSeasonSheetProps {
+    season: NonNullable<RewardsResponse['season']>
+    open: boolean
+    onClose: () => void
+}
+
+/**
+ * the running season: until when to invite, what each step pays the inviter (every step in the config, the
+ * first in full and each later one as "+"), and the friend's side. no terms link yet: the season terms do not
+ * exist (TASK-25702), and the general terms still describe the old revenue share
+ */
+export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheetProps) {
+    const t = useAppTranslations('referralRewards')
+    const { money, calendarDay } = useRewardsFormat()
+    const title = t('seasonTitle', { name: season.name })
+
+    return (
+        <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+            <DrawerContent accessibleTitle={title} className="py-4">
+                <div className="flex flex-col gap-4" data-testid="rewards-season-sheet">
+                    <div className="flex flex-col items-center gap-1">
+                        <Image src={SANTA_HAT} alt="" className="size-12 object-contain" />
+                        <TitleBlock
+                            align="center"
+                            title={title}
+                            description={t('seasonSheetBody', { day: calendarDay(season.endDate) })}
+                        />
+                    </div>
+                    <Section title={t('seasonStepsTitle')}>
+                        <Card className="w-full divide-y divide-dashed divide-border-default px-4 py-0">
+                            {REFERRAL_V3_INVITER_STEPS.map((step, i) => (
+                                <DataRow
+                                    key={step.spendUsd}
+                                    label={t('stepSpent', { spend: money(step.spendUsd) })}
+                                    value={
+                                        i === 0
+                                            ? money(step.inviterRewardUsd)
+                                            : t('stepRewardMore', { reward: money(step.inviterRewardUsd) })
+                                    }
+                                />
+                            ))}
+                        </Card>
+                    </Section>
+                    <BulletList
+                        items={[
+                            t('seasonFriendGets', {
+                                reward: money(REFERRAL_V3_FRIEND_REWARD_USD),
+                                spend: money(REFERRAL_V3_FRIEND_SPEND_USD),
+                            }),
+                            t('seasonSpendUntil', { day: calendarDay(REFERRAL_V3_SPEND_LAST_DAY) }),
+                            t('seasonRewardLife', {
+                                days: REFERRAL_V3_UNLOCK_WAIT_DAYS,
+                                months: REFERRAL_V3_REWARD_LIFE_MONTHS,
+                            }),
+                        ]}
+                    />
+                </div>
+            </DrawerContent>
+        </Drawer>
+    )
+}
