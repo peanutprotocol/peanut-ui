@@ -135,7 +135,12 @@ export function RewardsV3Screen() {
                                         </p>
                                     </>
                                 ) : (
-                                    <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
+                                    <>
+                                        <p className="text-heading-s text-foreground-primary">
+                                            {t('offerNoneHeading')}
+                                        </p>
+                                        <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
+                                    </>
                                 )}
                             </div>
                         ) : (

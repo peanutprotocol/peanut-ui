@@ -5661,6 +5661,7 @@
         "offerHeadline": "Get {amount} for each friend",
         "offerFriend": "For friends in eligible countries. They get {amount} back too.",
         "offerNone": "Share your link so friends can join you on Peanut.",
+        "offerNoneHeading": "Invite your friends",
         "seeAll": "See all",
         "reasonLegacy": "Old balance",
         "rewardAmount": "{amount} reward",
