@@ -28,6 +28,7 @@ import { qrInitIdempotencyKey } from '@/utils/qr-payment.utils'
 import { rhinoDepositWithIdCalls } from '@/utils/rhino-deposit.utils'
 import { sleepUnlessCancelled } from '@/utils/cancellable-wait'
 import { QR_INIT_CODE } from './init-error-classifier'
+import { isPixPaymentOpen } from './pixPaymentOpen'
 import {
     createQrPaymentAttemptTelemetry,
     trackPixQrInitResult,
@@ -59,8 +60,6 @@ export type PixPayOutcome = 'processing' | 'paid' | 'refunded' | 'cancelled' | '
 
 /** What this session did with the payment: nothing yet, its open or signature in flight, or sent. */
 type PayPhase = 'idle' | 'opening' | 'signing' | 'sent' | 'unconfirmed'
-
-const TERMINAL_STATES: ReadonlySet<PixPayment['state']> = new Set(['paid', 'refunded', 'cancelled', 'needs_support'])
 
 export function pixPayOutcome(
     payment: Pick<PixPayment, 'state'> | undefined,
@@ -502,17 +501,13 @@ export function usePixPayment({
     // ---- the outcome ---------------------------------------------------------------------------
     const signedHere = phase === 'sent' || phase === 'unconfirmed'
     const mayHaveSent = signedHere || (!!intentId && depositMaybeSent(intentId))
-    // A history push for the payment refetches this read at once (SocketQueryRefresh); the poll is the fallback.
+    // A history push refetches an open payment's read at once (SocketQueryRefresh); the poll is the fallback.
     const read = useQuery({
         queryKey: [PIX_PAY, intentId],
         queryFn: () => pixApi.readPayment(intentId!),
         enabled: enabled && !!intentId && phase !== 'opening' && phase !== 'signing',
-        refetchInterval: (query) => {
-            const state = query.state.data?.state
-            // read until the payment can no longer be funded: the API ends an unfunded one (cancelled)
-            if (state && TERMINAL_STATES.has(state)) return false
-            return READ_POLL_MS
-        },
+        // read until the payment can no longer be funded: the API ends an unfunded one (cancelled)
+        refetchInterval: (query) => (isPixPaymentOpen(query.state.data) ? READ_POLL_MS : false),
     })
     // While this session waits for the passkey on the payment it just opened, that payment has no
     // outcome yet: the review stays with Pay loading. An outcome this page does not know (a reload,

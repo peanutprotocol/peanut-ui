@@ -648,16 +648,16 @@ describe('usePixPayment', () => {
     }, 10_000)
 
     // TASK-25776: the API pushes a history ping with no kind when the payment's intent moves
-    it('a history push reads the open payment at once, before its next 4 s poll', async () => {
-        const inApp = ({ children }: { children: ReactNode }) => (
-            <NuqsTestingAdapter searchParams="?intentId=pay-1">
-                <QueryClientProvider client={queryClient}>
-                    <SocketQueryRefresh />
-                    {children}
-                </QueryClientProvider>
-            </NuqsTestingAdapter>
-        )
-        const { result } = renderHook(
+    const inApp = ({ children }: { children: ReactNode }) => (
+        <NuqsTestingAdapter searchParams="?intentId=pay-1">
+            <QueryClientProvider client={queryClient}>
+                <SocketQueryRefresh />
+                {children}
+            </QueryClientProvider>
+        </NuqsTestingAdapter>
+    )
+    const renderInApp = () =>
+        renderHook(
             () =>
                 usePixPayment({
                     brCode: FIXED_CODE,
@@ -669,18 +669,43 @@ describe('usePixPayment', () => {
                 }),
             { wrapper: inApp }
         )
-        await waitFor(() => expect(result.current.outcome).toBe('processing'))
-        expect(mockRead).toHaveBeenCalledTimes(1)
-
-        mockRead.mockResolvedValue({ provider: 'avenia', intentId: 'pay-1', state: 'paid', status: 'COMPLETED' })
-        const pushedAt = Date.now()
+    const push = () =>
         act(() => {
             mockSocketHandlers.history_entry?.forEach((cb) =>
                 cb({ uuid: 'pay-1', type: 'TRANSACTION_INTENT', status: 'COMPLETED' })
             )
         })
+
+    it('a history push reads the open payment at once, before its next 4 s poll', async () => {
+        const { result } = renderInApp()
+        await waitFor(() => expect(result.current.outcome).toBe('processing'))
+        expect(mockRead).toHaveBeenCalledTimes(1)
+
+        mockRead.mockResolvedValue({ provider: 'avenia', intentId: 'pay-1', state: 'paid', status: 'COMPLETED' })
+        const pushedAt = Date.now()
+        push()
         await waitFor(() => expect(result.current.outcome).toBe('paid'))
         expect(mockRead).toHaveBeenCalledTimes(2)
         expect(Date.now() - pushedAt).toBeLessThan(4_000)
     })
+
+    // a ping can be for any entry: a final payment is not read again (its reward has its own one re-read)
+    it.each(['paid', 'refunded', 'cancelled', 'needs_support'])(
+        'a history push does not read a %s payment again',
+        async (state) => {
+            mockRead.mockResolvedValue({
+                provider: 'avenia',
+                intentId: 'pay-1',
+                state,
+                status: 'COMPLETED',
+                perk: null,
+            })
+            const { result } = renderInApp()
+            await waitFor(() => expect(result.current.payment?.state).toBe(state))
+
+            push()
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            expect(mockRead).toHaveBeenCalledTimes(1)
+        }
+    )
 })

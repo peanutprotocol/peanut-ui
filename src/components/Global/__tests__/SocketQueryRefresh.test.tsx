@@ -102,7 +102,7 @@ describe('SocketQueryRefresh', () => {
         expect(invalidateSpy).toHaveBeenCalledTimes(4)
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['request-fulfillment'] })
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [TRANSACTIONS] })
-        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [PIX_PAY] })
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [PIX_PAY], predicate: expect.any(Function) })
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['balance'] })
     })
 
