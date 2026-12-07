@@ -193,6 +193,21 @@ describe('ApplicationStatusScreen — pending', () => {
     })
 })
 
+// TASK-24764: work on the account holds the card and nothing re-applies by itself. The screen says so
+// and promises neither progress nor an automatic setup.
+describe('ApplicationStatusScreen — setup hold', () => {
+    it('states the hold without a spinner or a promise, and keeps the way back', () => {
+        const onPrev = jest.fn()
+        render(<ApplicationStatusScreen variant="setup-hold" onPrev={onPrev} />)
+        expect(screen.getByRole('heading', { name: en.card.status.setupHoldTitle })).toBeInTheDocument()
+        expect(screen.getByText(en.card.status.setupHoldBody)).toBeInTheDocument()
+        expect(screen.queryByRole('status')).not.toBeInTheDocument()
+        expect(screen.queryByText(en.card.status.pendingIdentityBody)).not.toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('nav-back'))
+        expect(onPrev).toHaveBeenCalledTimes(1)
+    })
+})
+
 describe('ApplicationStatusScreen — upload error', () => {
     it('renders the inline error under the upload CTA', () => {
         render(

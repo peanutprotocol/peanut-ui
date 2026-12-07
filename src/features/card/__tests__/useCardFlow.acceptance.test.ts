@@ -165,7 +165,7 @@ describe('Rain identity waiting acceptance', () => {
     })
     // TASK-24764: the API answers this while work holds the card of a user verified before Smart Paperwork
     // (an identity check, a residence change). "Failed to apply for card" was false and its retry never worked.
-    it('a user verified before Smart Paperwork waits on the ID check, then applies when they come back', async () => {
+    it('a user verified before Smart Paperwork sees the card on hold, then applies when they come back', async () => {
         mockApplyForCard
             .mockResolvedValueOnce({ status: 'pending' })
             .mockResolvedValueOnce({ status: 'pending', rainUserId: 'rain-1' })
@@ -175,14 +175,14 @@ describe('Rain identity waiting acceptance', () => {
             await first.result.current.handleApply(true)
         })
 
-        expect(first.result.current.pendingApplication).toBe('pending-identity')
+        expect(first.result.current.pendingApplication).toBe('setup-hold')
         expect(first.result.current.applyError).toBeNull()
         expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_APPLY_FAILED, expect.anything())
         expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_APPLY_SUCCEEDED, expect.anything())
         expect(window.localStorage.getItem('card_issuance_celebration_pending_v1:user-1')).toBeNull()
 
-        // The wait screen has no apply control and nothing re-applies by itself: the person leaves and
-        // opens the card page again, which starts without the wait.
+        // The hold has no apply control and nothing re-applies by itself: the person leaves and opens
+        // the card page again, which starts without the hold.
         first.unmount()
         const { result } = renderHook(() => useCardFlow())
         expect(result.current.pendingApplication).toBeNull()

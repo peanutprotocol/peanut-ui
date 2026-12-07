@@ -1959,7 +1959,9 @@
             "geoBlockedTitle": "Tarjetas aún no disponibles en esta región",
             "geoBlockedBody": "La disponibilidad de la tarjeta depende de dónde vives. Puedes seguir usando las otras funciones de Peanut disponibles para ti.",
             "geoBlockedPolicyLink": "Ver qué regiones están restringidas",
-            "pendingIdentityBody": "Vamos a configurar tu tarjeta cuando termine la verificación de identidad."
+            "pendingIdentityBody": "Vamos a configurar tu tarjeta cuando termine la verificación de identidad.",
+            "setupHoldTitle": "Tarjeta en espera",
+            "setupHoldBody": "Hay una revisión abierta en tu cuenta. Vuelve cuando termine para pedir la tarjeta."
         },
         "cancel": {
             "title": "¿Cancelar la tarjeta?",

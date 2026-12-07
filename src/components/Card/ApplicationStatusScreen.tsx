@@ -15,6 +15,7 @@ type Variant =
     | 'pending'
     | 'creating-card'
     | 'pending-identity'
+    | 'setup-hold'
     | 'manual-review'
     | 'requires-info'
     | 'requires-support'
@@ -56,6 +57,8 @@ const COPY_KEYS = {
     'creating-card': { title: 'status.creatingCardTitle', body: 'status.creatingCardBody' },
     pending: { title: 'status.pendingTitle', body: 'status.pendingBody' },
     'pending-identity': { title: 'status.pendingTitle', body: 'status.pendingIdentityBody' },
+    // Work on the account holds the card and nothing re-applies by itself: no spinner, no promise.
+    'setup-hold': { title: 'status.setupHoldTitle', body: 'status.setupHoldBody' },
     'manual-review': { title: 'status.manualReviewTitle', body: 'status.manualReviewBody' },
     'requires-info': { title: 'status.requiresInfoTitle', body: 'status.requiresInfoBody' },
     'requires-support': { title: 'status.requiresSupportTitle', body: 'status.requiresSupportBody' },
@@ -182,7 +185,7 @@ const ApplicationStatusScreen: FC<Props> = ({
     return (
         <PageStack>
             <NavHeader title={t('navAddCard')} onPrev={handleBack} />
-            {['pending', 'pending-identity', 'manual-review', 'creating-card'].includes(variant) ? (
+            {['pending', 'pending-identity', 'setup-hold', 'manual-review', 'creating-card'].includes(variant) ? (
                 <div className="my-auto flex flex-col items-center gap-6 text-center">
                     {(variant === 'pending' || variant === 'pending-identity' || variant === 'creating-card') && (
                         <Loading />

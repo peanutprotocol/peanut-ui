@@ -1959,7 +1959,9 @@
             "geoBlockedTitle": "Cards aren't available in this region yet",
             "geoBlockedBody": "Card availability depends on where you live. You can keep using the other features available to you in Peanut.",
             "geoBlockedPolicyLink": "See which regions are restricted",
-            "pendingIdentityBody": "We’ll set up your card once your ID check is done."
+            "pendingIdentityBody": "We’ll set up your card once your ID check is done.",
+            "setupHoldTitle": "Card on hold",
+            "setupHoldBody": "A check on your account is still open. Come back once it is done to get the card."
         },
         "cancel": {
             "title": "Cancel card?",

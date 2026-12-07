@@ -45,6 +45,7 @@ import {
 import { markVerifySource } from '@/features/paperwork-verification/verifySource'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 import { CARD_MIN_BALANCE_USD } from '@/features/card/cardAddMoney'
+import type { CardPendingApplication } from '@/features/card/cardViewState'
 
 const CARD_ISSUANCE_WAIT_MS = 12_000
 const CARD_ISSUANCE_POLL_MS = 2_000
@@ -89,7 +90,7 @@ export function useCardFlow() {
         staleTime: 30_000,
     })
 
-    const [pendingApplication, setPendingApplication] = useState<'pending-identity' | 'pending' | null>(null)
+    const [pendingApplication, setPendingApplication] = useState<CardPendingApplication | null>(null)
     const {
         overview,
         isLoading: overviewLoading,
@@ -468,13 +469,16 @@ export function useCardFlow() {
             if (res.status === 'pending-identity' || pendingWithoutProvider) {
                 setPendingTerms(null)
                 setPendingCountryConfirmation(null)
-                // Nothing reached Rain. A one-shot user's held claim is replayed by a job. Anyone else waits
-                // on work that holds the card (an identity check, a residence change, a Rain delivery); no
-                // retry here can help, and the person applies again when they come back (TASK-24764).
+                // Nothing reached Rain. A one-shot user's held claim is replayed by a job. For anyone else,
+                // work on the account holds the card (an identity check, a residence change, a Rain delivery)
+                // and nothing re-applies by itself: the hold says so, and the person applies again when they
+                // come back (TASK-24764).
                 setPendingApplication(
-                    res.status === 'pending-identity' || user?.identityVerification?.oneShot !== true
+                    res.status === 'pending-identity'
                         ? 'pending-identity'
-                        : 'pending'
+                        : user?.identityVerification?.oneShot === true
+                          ? 'pending'
+                          : 'setup-hold'
                 )
                 awaitingIssuanceRef.current = false
                 invalidateOverview()
