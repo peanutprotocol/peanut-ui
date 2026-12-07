@@ -53,7 +53,7 @@ export function RewardsOfferCard({ offer, seasonName, inviter, me, onInvite }: R
                 title={t('emptyTitle')}
                 description={
                     inviter
-                        ? t('emptyInvitedOffer', { inviter, ...amounts })
+                        ? t('emptyInvitedOffer', { inviter, season: seasonName, ...amounts })
                         : t('emptyOffer', { season: seasonName, ...amounts })
                 }
             />

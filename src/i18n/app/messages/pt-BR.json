@@ -5714,7 +5714,7 @@
         "stepRewardMore": "+{reward}",
         "seasonFriendGets": "Seu amigo recebe {reward} de volta nos primeiros {spend}.",
         "seasonSpendUntil": "Os gastos contam até {day}.",
-        "seasonRewardLife": "As recompensas são liberadas após {days, plural, one {# dia} other {# dias}} e duram {months, plural, one {# mês} other {# meses}}.",
+        "seasonRewardLife": "As recompensas são liberadas após {days, plural, one {# dia} other {# dias}} e vencem {months, plural, one {# mês} other {# meses}} depois.",
         "nextSeasonTitle": "Próxima temporada",
         "nextSeasonBody": "Em breve",
         "friendNext": "Próximo: {spend} gastos → +{reward}",
@@ -5722,7 +5722,7 @@
         "friendNextLabel": "Próximo: {spend} gastos",
         "emptyTitle": "Melhor com amigos",
         "emptyOffer": "Dê {reward} de volta e ganhe {inviterReward} na temporada {season}.",
-        "emptyInvitedOffer": "{inviter} convidou você. Dê {reward} de volta e ganhe {inviterReward}.",
+        "emptyInvitedOffer": "{inviter} convidou você. Dê {reward} de volta e ganhe {inviterReward} na temporada {season}.",
         "chainYou": "você",
         "chainYourFriend": "seu amigo"
     },

@@ -143,7 +143,7 @@ describe('the season', () => {
         ).toEqual(['$100 spent$20', '$250 spent+$10'])
         expect(sheet).toHaveTextContent('Your friend gets $10 back on their first $100.')
         expect(sheet).toHaveTextContent('Their spend counts until Feb 6.')
-        expect(sheet).toHaveTextContent('Rewards unlock after 1 day and last 3 months.')
+        expect(sheet).toHaveTextContent('Rewards unlock after 1 day and expire 3 months later.')
     })
 
     it('becomes a "Next season" row, with no tap and no date, once the offer is stopped', async () => {
@@ -342,7 +342,7 @@ describe('empty', () => {
     it('names the inviter and draws the chain to the next friend for an invited user', async () => {
         mockInvitedBy = 'marce'
         const card = await renderScreen(REWARDS_NEW_INVITER)
-        expect(within(card).getByText('marce invited you. Give $10 back, get $20.')).toBeInTheDocument()
+        expect(within(card).getByText('marce invited you. Give $10 back, get $20 this Navidad.')).toBeInTheDocument()
         expect(within(card).getByTestId('rewards-invite-chain')).toHaveTextContent(/^marceyouyour friend$/)
     })
 

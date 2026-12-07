@@ -12,12 +12,15 @@ interface FriendProgressAvatarProps {
     size?: AvatarSize
 }
 
-// the ring box is the avatar plus a gap of 1/8 of it on each side, so the 40-unit svg keeps its 2-unit stroke in
-// scale; the dot sits on the circle's 45 degree point
-const RING_CLASSES: Record<AvatarSize, string> = { s: '-inset-1 size-10', xl: '-inset-3 size-30' }
+// the ring has its own box: the wrapper pads the avatar by 1/8 of its size, so the ring is part of the layout and
+// no ancestor can clip it (a negative inset was cut off at the top of the sheet). in the 40-unit svg the stroke
+// (r 19, width 2) leaves a gap of 1/16 of the avatar to the art. the dot's centre is on the ring's 45 degree
+// point or just outside it, so it never covers the art: 32px avatar, dot centre 21px from the middle (art 16);
+// 96px avatar, 62px (art 48)
+const BOX_CLASSES: Record<AvatarSize, string> = { s: 'p-1', xl: 'p-3' }
 const DOT_CLASSES: Record<AvatarSize, string> = {
-    s: '-right-0.5 -bottom-0.5 size-2.5 border',
-    xl: 'right-0.5 bottom-0.5 size-6 border-2',
+    s: 'right-0 bottom-0 size-2.5 border',
+    xl: 'right-1 bottom-1 size-6 border-2',
 }
 
 /**
@@ -27,13 +30,13 @@ const DOT_CLASSES: Record<AvatarSize, string> = {
  */
 export function FriendProgressAvatar({ person, progress, activeLabel, size = 's' }: FriendProgressAvatarProps) {
     return (
-        <span className="relative inline-flex shrink-0">
+        <span className={`relative inline-flex shrink-0 ${BOX_CLASSES[size]}`} data-testid="friend-progress-avatar">
             <UserAvatar person={person} size={size} decorative />
             {progress > 0 && (
                 <svg
                     aria-hidden
                     viewBox="0 0 40 40"
-                    className={`pointer-events-none absolute -rotate-90 ${RING_CLASSES[size]}`}
+                    className="pointer-events-none absolute inset-0 size-full -rotate-90"
                     data-testid="friend-progress-ring"
                 >
                     <circle
