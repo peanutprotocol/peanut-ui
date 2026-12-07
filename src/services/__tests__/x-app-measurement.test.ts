@@ -179,6 +179,17 @@ it('enrols at sign-up with the installation and never throws', async () => {
     await expect(measurement.logXSignup('user-a')).resolves.toBeUndefined()
 })
 
+it.each([
+    ['web or iOS', () => (mockNative = false)],
+    ['a preview build', () => (mockCapture = false)],
+    ['demo mode', () => (mockDemo = true)],
+])('stores and sends nothing at sign-up on %s', async (_label, setUp) => {
+    setUp()
+    await measurement.logXSignup('user-a')
+    expect(mockApiFetch).not.toHaveBeenCalled()
+    expect(mockStore.has(KEY)).toBe(false)
+})
+
 it('sends a lost sign-up enrollment again on a later cold start, only to the same signed-in user', async () => {
     await measurement.startXAppMeasurement()
     mockApiFetch.mockRejectedValueOnce(new Error('offline'))
