@@ -54,6 +54,14 @@ describe('what opens the invite prompt', () => {
         expect(trigger({ history: [deposit('50', { timestamp: new Date(ago(8)) })] })).toBe(false)
     })
 
+    // a later write to a bridge row moves its completedAt to that write; the deposit is still old
+    it('dates a deposit by its own time, not completedAt', () => {
+        const bridge = (createdDaysAgo: number) =>
+            deposit('50', { timestamp: new Date(ago(createdDaysAgo)), completedAt: new Date(NOW).toISOString() })
+        expect(trigger({ history: [bridge(30)] })).toBe(false)
+        expect(trigger({ history: [bridge(0)] })).toBe('deposit')
+    })
+
     it('the third payment, not the second', () => {
         expect(trigger({ history: [payment(1), payment(2)] })).toBe(false)
         expect(trigger({ history: [payment(1), payment(2), payment(3)] })).toBe('third-payment')

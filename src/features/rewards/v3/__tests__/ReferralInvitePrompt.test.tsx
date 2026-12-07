@@ -181,6 +181,20 @@ describe('referral v3 invite prompt', () => {
         expect(screen.getByRole('heading').textContent).toBe(title)
     })
 
+    // without a trigger the prompt must not claim the first reward
+    it('reads the neutral title when it opens without a trigger', async () => {
+        renderWithIntl(
+            <ReferralInvitePrompt
+                presentation="modal"
+                askId="referral-invite"
+                onActed={jest.fn()}
+                onDismissed={jest.fn()}
+                onSnoozed={jest.fn()}
+            />
+        )
+        expect(screen.getByRole('heading').textContent).toBe('Peanut is better with friends')
+    })
+
     it('keeps the title it opened with when a refetch names a newer trigger', async () => {
         mockState = withTrigger('deposit')
         const view = await openApp()

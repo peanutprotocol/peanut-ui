@@ -32,12 +32,13 @@ const TITLE_KEY = {
  */
 const ReferralInvitePrompt = ({ presentation, onAction, onSnoozed }: AskSurfaceProps) => {
     const t = useAppTranslations('global')
-    // ios has one neutral twin title (no money or payment words), so every trigger reads it there
+    // ios reads the neutral title for every trigger (no money or payment words); so does a missing
+    // trigger, so the prompt never claims a reward the user did not earn
     const { isIOSNative } = useNativePlatform()
     // the trigger at open: a history refetch must not change the title on screen
     const attention = useAttentionOptional()
     const [askedFor] = useState(() => attention?.state.referralInviteTrigger)
-    const trigger = (!isIOSNative && askedFor) || 'friend-reward'
+    const title = !isIOSNative && askedFor ? t(TITLE_KEY[askedFor]) : t('iosCopy.referralInvitePrompt.title')
     const snooze = () => onSnoozed(Date.now() + REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS * DAY_MS)
     const tOffer = useReferralOfferTranslations('global')
     const locale = useLocale()
@@ -52,7 +53,7 @@ const ReferralInvitePrompt = ({ presentation, onAction, onSnoozed }: AskSurfaceP
             presentation={presentation}
             onClose={snooze}
             concept="friends"
-            title={t(TITLE_KEY[trigger])}
+            title={title}
             description={
                 offer
                     ? tOffer('inviteFriendsModal.descriptionOffer', offer)

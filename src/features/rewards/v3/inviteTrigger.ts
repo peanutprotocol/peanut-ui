@@ -30,7 +30,9 @@ const PAYMENT_KINDS = new Set([
 // a bridge onramp shows its own final state, a claimed send link shows CLAIMED; every other kind shows COMPLETED
 const SETTLED = new Set(['COMPLETED', 'PAYMENT_PROCESSED', 'CLAIMED'])
 
-const timeOf = (entry: HistoryEntry): number => new Date(entry.completedAt ?? entry.timestamp).getTime()
+// the entry's own time (creation or arrival), never completedAt: for a bridge onramp the api fills
+// completedAt from the row's updatedAt, so any later write would make an old deposit look new
+const timeOf = (entry: HistoryEntry): number => new Date(entry.timestamp).getTime()
 
 /**
  * the newest recent trigger, or false. "recent" is the cooldown: an answer snoozes the prompt that
