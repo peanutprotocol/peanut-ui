@@ -602,7 +602,13 @@ export const ANALYTICS_EVENTS = {
     MIGRATION_QR_SHOWN: 'migration_qr_shown',
     MIGRATION_KEEP_WEB_USED: 'migration_keep_web_used',
     // ── Deferred deep linking (TASK-20772) ──
-    // Fired once per fresh install, on the one-shot restore. `outcome` is a
+    // Fired once per fresh install, on the one-shot restore. An android
+    // clipboard miss adds one event: before a campaign referrer's
+    // `utm_referrer`, or, marked `referrer_pending`, before a later launch's
+    // referrer outcome, which then supersedes it. A launch within a day that
+    // retries a clipboard the first launch could not check (no input focus)
+    // adds one event marked `clipboard_retry` after that referrer outcome.
+    // `outcome` is a
     // DEFERRED_LINK_OUTCOMES value and is the whole point of the event: it's the
     // only way to tell a working store→install hand-off from one that silently
     // matches nothing, since a declined iOS paste prompt and an organic install
@@ -679,6 +685,14 @@ export const DEFERRED_LINK_OUTCOMES = {
     // link that skipped the website. Only the campaign is restored.
     UTM_REFERRER: 'utm_referrer',
     CLIPBOARD_UNAVAILABLE: 'clipboard_unavailable',
+    // Android read the clipboard (the OS showed its paste notice) and found no
+    // Peanut hand-off: the cost of the clipboard fallback on organic installs.
+    CLIPBOARD_NOT_OURS: 'clipboard_not_ours',
+    // The app read a Peanut hand-off and refused it: older than a day (both
+    // platforms), or on Android without an issue time or from the future.
+    // Counted apart so a hand-off that came too late does not read as an
+    // organic install.
+    CLIPBOARD_REJECTED: 'clipboard_rejected',
 } as const
 
 export type DeferredLinkOutcome = (typeof DEFERRED_LINK_OUTCOMES)[keyof typeof DEFERRED_LINK_OUTCOMES]

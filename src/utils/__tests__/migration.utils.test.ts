@@ -31,12 +31,14 @@ jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 // wiring-level mock: buildDeferredPayload's own behavior is pinned in
 // deferred-link.test.ts; here we only assert openStore routes it correctly
 const mockBuildPayload = jest.fn()
-const mockCopyIOSHandoff = jest.fn().mockResolvedValue(undefined)
+const mockCopyClipboardHandoff = jest.fn().mockResolvedValue(undefined)
+const mockCopyAndroidClipboardHandoff = jest.fn()
 const mockTrackHandoffCreated = jest.fn()
 jest.mock('@/utils/deferred-link', () => ({
     buildDeferredPayload: (...args: unknown[]) => mockBuildPayload(...args),
     playStoreUrlWithReferrer: (payload: string) => `play://listing?referrer=${encodeURIComponent(payload)}`,
-    copyIOSHandoff: (...args: unknown[]) => mockCopyIOSHandoff(...args),
+    copyClipboardHandoff: (...args: unknown[]) => mockCopyClipboardHandoff(...args),
+    copyAndroidClipboardHandoff: (...args: unknown[]) => mockCopyAndroidClipboardHandoff(...args),
     trackDeferredHandoffCreated: (...args: unknown[]) => mockTrackHandoffCreated(...args),
 }))
 
@@ -101,18 +103,19 @@ describe('openStore deferred hand-off', () => {
         mockBuildPayload.mockReturnValue('pnutdl=1&dest=%2Fclaim%2FXYZ')
     })
 
-    it('android rides the payload on the play install referrer', () => {
+    it('android rides the payload on the play install referrer, and on the clipboard as its fallback', () => {
         openStore('android', MIGRATION_SURFACES.GUEST_FLOW)
         expect(mockOpenExternalUrl).toHaveBeenCalledWith(
             `play://listing?referrer=${encodeURIComponent('pnutdl=1&dest=%2Fclaim%2FXYZ')}`
         )
-        expect(mockCopyIOSHandoff).not.toHaveBeenCalled()
+        expect(mockCopyAndroidClipboardHandoff).toHaveBeenCalledWith('pnutdl=1&dest=%2Fclaim%2FXYZ')
+        expect(mockCopyClipboardHandoff).not.toHaveBeenCalled()
     })
 
     it('ios copies the hand-off then opens the plain store url', () => {
         openStore('ios', MIGRATION_SURFACES.GUEST_FLOW)
         expect(mockBuildPayload).toHaveBeenCalledWith(undefined, undefined, 'ios')
-        expect(mockCopyIOSHandoff).toHaveBeenCalledWith('pnutdl=1&dest=%2Fclaim%2FXYZ')
+        expect(mockCopyClipboardHandoff).toHaveBeenCalledWith('pnutdl=1&dest=%2Fclaim%2FXYZ')
         expect(mockOpenExternalUrl).toHaveBeenCalledWith(STORE_URL.ios)
     })
 
@@ -133,7 +136,7 @@ describe('openStore deferred hand-off', () => {
         mockIsCapacitor = true
         openStore('ios', MIGRATION_SURFACES.GUEST_FLOW)
         expect(mockBuildPayload).not.toHaveBeenCalled()
-        expect(mockCopyIOSHandoff).not.toHaveBeenCalled()
+        expect(mockCopyClipboardHandoff).not.toHaveBeenCalled()
         expect(mockOpenInOsApp).toHaveBeenCalledWith(STORE_URL.ios)
     })
 
@@ -154,7 +157,7 @@ describe('openStore deferred hand-off', () => {
 
     it('an ios hand-off counts only after the clipboard write resolves', async () => {
         let resolveCopy!: () => void
-        mockCopyIOSHandoff.mockReturnValue(new Promise<void>((r) => (resolveCopy = r)))
+        mockCopyClipboardHandoff.mockReturnValue(new Promise<void>((r) => (resolveCopy = r)))
         openStore('ios', MIGRATION_SURFACES.GUEST_FLOW)
         expect(mockTrackHandoffCreated).not.toHaveBeenCalled()
         resolveCopy()
@@ -163,7 +166,7 @@ describe('openStore deferred hand-off', () => {
     })
 
     it('a declined/failed ios clipboard write is not counted', async () => {
-        mockCopyIOSHandoff.mockRejectedValue(new Error('denied'))
+        mockCopyClipboardHandoff.mockRejectedValue(new Error('denied'))
         openStore('ios', MIGRATION_SURFACES.GUEST_FLOW)
         await Promise.resolve()
         await Promise.resolve()
@@ -192,17 +195,18 @@ describe('store anchor helpers (self-navigating CTAs)', () => {
     it('ios anchor href stays bare — the clipboard rides on click instead', () => {
         expect(storeAnchorHref('ios')).toBe(STORE_URL.ios)
         onStoreAnchorClick('ios', MIGRATION_SURFACES.LANDING_HERO)
-        expect(mockCopyIOSHandoff).toHaveBeenCalledWith('pnutdl=1')
+        expect(mockCopyClipboardHandoff).toHaveBeenCalledWith('pnutdl=1')
     })
 
-    it('android click only tracks — the href already carries the payload', () => {
+    it('android click tracks and writes the clipboard fallback — the href already carries the referrer', () => {
         onStoreAnchorClick('android', MIGRATION_SURFACES.LANDING_HERO)
-        expect(mockCopyIOSHandoff).not.toHaveBeenCalled()
+        expect(mockCopyClipboardHandoff).not.toHaveBeenCalled()
+        expect(mockCopyAndroidClipboardHandoff).toHaveBeenCalledWith('pnutdl=1')
         expect(mockTrackHandoffCreated).toHaveBeenCalledWith('android')
     })
 
     it('ios anchor click counts the hand-off once the clipboard write resolves', async () => {
-        mockCopyIOSHandoff.mockResolvedValue(undefined)
+        mockCopyClipboardHandoff.mockResolvedValue(undefined)
         onStoreAnchorClick('ios', MIGRATION_SURFACES.LANDING_HERO)
         await Promise.resolve()
         expect(mockTrackHandoffCreated).toHaveBeenCalledWith('ios')

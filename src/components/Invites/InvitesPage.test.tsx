@@ -751,6 +751,12 @@ describe('invite and badge campaign routing boundaries', () => {
             fireEvent.click(claim)
             expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'alice', dest: undefined })
             expect(screen.queryByRole('dialog')).toBeNull()
+            // the claim names the phone it happened on, so claims and sign-ups split by platform
+            const posthog = jest.requireMock('posthog-js') as { capture: jest.Mock }
+            expect(posthog.capture).toHaveBeenCalledWith(
+                'invite_claim_clicked',
+                expect.objectContaining({ inviter_username: 'alice', device_platform: 'ios' })
+            )
 
             fireEvent.click(screen.getByRole('button', { name: 'Log in on web instead' }))
             expect(mockLogin).not.toHaveBeenCalled()
@@ -982,11 +988,14 @@ describe('invite and badge campaign routing boundaries', () => {
                 invite_code: 'konrad',
                 inviter_username: 'konrad',
                 badge_code: 'BETA_TESTER',
+                device_platform: 'web',
             })
             expect(posthog.capture).toHaveBeenCalledWith('invite_claim_clicked', {
                 invite_code: 'konrad',
+                inviter_username: 'konrad',
                 campaign_tags: [],
                 badge_code: 'BETA_TESTER',
+                device_platform: 'web',
             })
             expect(mockQueuePendingBadgeCampaigns).not.toHaveBeenCalled()
             expect(mockClaimBadgeCampaigns).not.toHaveBeenCalled()

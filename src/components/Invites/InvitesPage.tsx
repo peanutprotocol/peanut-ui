@@ -151,9 +151,10 @@ function InvitePageContent() {
                 invite_code: inviteCode,
                 inviter_username: inviteCodeData.username,
                 badge_code: badgeCode,
+                device_platform: deviceType,
             })
         }
-    }, [shouldShowContent, inviteCodeData, inviteCode, badgeCode])
+    }, [shouldShowContent, inviteCodeData, inviteCode, badgeCode, deviceType])
 
     // determine if we should show content based on user state
     useEffect(() => {
@@ -278,8 +279,11 @@ function InvitePageContent() {
     const handleClaim = () => {
         posthog.capture(ANALYTICS_EVENTS.INVITE_CLAIM_CLICKED, {
             invite_code: inviteCode,
+            inviter_username: inviterUsername || undefined,
             campaign_tags: acquisitionBadgeCampaigns,
             badge_code: badgeCode,
+            // the `platform` super property says only "web" here; this names the phone the friend installs on
+            device_platform: deviceType,
         })
 
         const hasBackendLegacyAcceptance = !!inviteCode && !!inviteCodeData?.success && !!legacyAcquisition
