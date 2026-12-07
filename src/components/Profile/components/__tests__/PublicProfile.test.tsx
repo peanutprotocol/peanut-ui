@@ -229,6 +229,19 @@ describe('PublicProfile guest door', () => {
         expect(mockStashInvite).not.toHaveBeenCalled()
     })
 
+    it('sends the guest to /invite instead of the store when the owner check failed, so no stashed inviter rides', async () => {
+        mockInterceptGuestCta.mockReturnValue(true)
+        mockValidateInviteCode.mockRejectedValue(new Error('network down'))
+        renderProfile(<PublicProfile username="Satoshi" />)
+        await waitFor(() => expect(screen.getByRole('button', { name: JOIN_CTA })).toBeEnabled())
+
+        fireEvent.click(screen.getByRole('button', { name: JOIN_CTA }))
+
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/invite?code=satoshi'))
+        expect(mockInterceptGuestCta).not.toHaveBeenCalled()
+        expect(mockStashInvite).not.toHaveBeenCalled()
+    })
+
     it('shows no join cta to a logged-in visitor', async () => {
         mockAuth = { user: { user: { username: 'hal', hasAppAccess: true } }, isFetchingUser: false }
         renderProfile(<PublicProfile username="satoshi" isLoggedIn />)

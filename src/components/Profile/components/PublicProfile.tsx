@@ -86,7 +86,11 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
     // The store opens inside the click gesture, before a click-time check could answer, so the owner check runs
     // ahead of the tap and the hand-off names the inviter only once it passed (same query as /invite).
     const inviteCode = toInviteCode(username)
-    const { data: inviteValidation, isLoading: ownerCheckPending } = useQuery({
+    const {
+        data: inviteValidation,
+        isLoading: ownerCheckPending,
+        isError: ownerCheckFailed,
+    } = useQuery({
         queryKey: ['validateInviteCode', inviteCode],
         queryFn: () => invitesApi.validateInviteCode(inviteCode),
         enabled: !isFetchingUser && !isLoggedIn,
@@ -109,7 +113,10 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
         // opens `_blank`, so this tab lives on and the cookie write below lands
         // (true store-hop attribution: TASK-21044).
         const validation = inviteValidation ? Promise.resolve(inviteValidation) : invitesApi.validateInviteCode(code)
-        const intercepted = interceptGuestCta(ownerVerified ? { invite: code } : undefined)
+        // A failed check leaves the owner unknown, and a hand-off without an inviter would name the stashed one, so
+        // the guest goes to /invite, which validates again and hands off the owner. A negative answer still hands
+        // off: the owner cannot be credited, and the stash keeps an earlier inviter, as the web signup does.
+        const intercepted = !ownerCheckFailed && interceptGuestCta(ownerVerified ? { invite: code } : undefined)
         try {
             const { onboardingResolved, username: inviterUsername } = await validation.catch(() => ({
                 onboardingResolved: false,
