@@ -2,6 +2,7 @@ import {
     findPixRoute,
     pixCorridorGate,
     pixDepositOffered,
+    pixDepositProviderRefused,
     pixKeySend,
     pixPayBlock,
     pixRefusalCopy,
@@ -260,6 +261,42 @@ describe('the BRL account from the Pix route', () => {
         })
         expect(pixRouteGate(route({ state: 'pending' })).kind).toBe('waiting-on-provider')
         expect(pixRouteGate(route({ state: 'refused' })).kind).toBe('blocked-rejection')
+    })
+
+    it('distinguishes Avenia provider refusals from residence or rollout refusals', () => {
+        expect(
+            pixDepositProviderRefused(
+                route({ provider: null, state: 'refused', reason: { code: 'provider_setup_failed', userMessage: '' } })
+            )
+        ).toBe(true)
+        expect(
+            pixDepositProviderRefused(
+                route({ provider: null, state: 'refused', reason: { code: 'provider_rejected', userMessage: '' } })
+            )
+        ).toBe(true)
+        expect(
+            pixDepositProviderRefused(
+                route({
+                    provider: null,
+                    state: 'refused',
+                    reason: { code: 'method_not_served', userMessage: '' },
+                    candidates: [
+                        {
+                            provider: 'avenia',
+                            state: 'refused',
+                            reason: { code: 'provider_setup_failed', userMessage: '' },
+                        },
+                    ],
+                })
+            )
+        ).toBe(true)
+        expect(
+            pixDepositProviderRefused(
+                route({ provider: null, state: 'refused', reason: { code: 'residence_not_served', userMessage: '' } })
+            )
+        ).toBe(false)
+        expect(pixDepositProviderRefused(route({ state: 'ready' }))).toBe(false)
+        expect(pixDepositProviderRefused(undefined)).toBe(false)
     })
 })
 
