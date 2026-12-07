@@ -90,6 +90,10 @@ export function resolveAddMoneyMethods(input: {
     pixDepositRouteOpen?: boolean
     /** The peso top-up's gate has loaded and is not refused (`topUpGates.BANK_TRANSFER_AR`). */
     arsTopUpOpen?: boolean
+    /** The provider refused or failed the ARS rail for an AR resident (keeps the row visible as Not approved). */
+    arsProviderRefused?: boolean
+    /** The provider refused or failed the Pix rail for a BR resident (keeps the row visible as Not approved). */
+    pixProviderRefused?: boolean
 }) {
     const ready = {
         account: [] as string[],
@@ -136,13 +140,44 @@ export function resolveAddMoneyMethods(input: {
         pixRow === null &&
         input.brazilPaused &&
         (input.residenceIso2s.includes('BR') || input.readyTopUps.includes('BRL'))
+    // A provider failure/refusal keeps the local row visible as Not approved (opening AccountDrawer with a
+    // working route + support), while staying out of pickerMethods so it never counts as usable or returning.
+    const arsRefused =
+        !arsRow && !!input.arsProviderRefused && residenceAllows('BANK_TRANSFER_AR', [...input.residenceIso2s])
+    const pixRefused =
+        pixRow === null && !pixPaused && !!input.pixProviderRefused && input.residenceIso2s.includes('BR')
     return {
         // the Home drawer lists the same rows as the picker (Kush, 27 Nov); `entry` only says which one opens
         entry: usable && returning ? ('drawer' as const) : ('picker' as const),
         ready,
         pickerMethods,
         pixPaused,
+        arsRefused,
+        pixRefused,
     }
+}
+
+/**
+ * The rows shown on the Add money lists (`/verified`, `/add-money`, Home's Add drawer): usable
+ * `pickerMethods` plus any local method kept visible in a non-usable state (`arsRefused`, `pixRefused`,
+ * `pixPaused`) so a provider failure or pause never makes the row vanish silently.
+ */
+export function displayedAddMoneyMethods(input: {
+    pickerMethods: readonly AddMoneyPickerMethod[]
+    arsRefused?: boolean
+    pixRefused?: boolean
+    pixPaused?: boolean
+}): AddMoneyPickerMethod[] {
+    let methods: AddMoneyPickerMethod[] = [...input.pickerMethods]
+    if (input.arsRefused && !methods.includes('ars')) {
+        methods = ['ars', ...methods]
+    }
+    if (input.pixRefused && !input.pixPaused && !methods.includes('pix')) {
+        methods = methods.flatMap((key) => (key === 'bank' ? (['pix', 'bank'] as const) : [key]))
+    } else if (input.pixPaused && !methods.includes('pix')) {
+        methods = methods.flatMap((key) => (key === 'bank' ? (['bank', 'pix'] as const) : [key]))
+    }
+    return methods
 }
 
 /**

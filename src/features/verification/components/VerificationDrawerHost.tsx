@@ -9,6 +9,8 @@ import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { closedRowCurrency, type ClosedRow } from '@/features/deposit-accounts/hubRows'
 import { isPausedCorridor, pauseReasonOf } from '@/features/deposit-accounts/pausedCorridor'
+import { railIdFor } from '@/features/deposit-accounts/rails'
+import { findPixRoute, pixDepositProviderRefused } from '@/features/pix/pixRoute.utils'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
 import { useCapNudge } from '@/features/limits/useCapNudge'
@@ -174,6 +176,44 @@ function VerificationDrawers() {
     /** before the ID check, what has no state of its own yet opens the "after the ID check" drawer */
     const lockedOut = (word: StatusWord | null) => locked && (word === null || word === 'not_set_up')
 
+    const resolveAccountDrawerWord = (subjectCurrency: AccountCurrency) => {
+        const feature = isTransfer(subjectCurrency) ? ('local' as const) : ('bank' as const)
+        const entry = accountEntry(report, feature, subjectCurrency)
+        const corridor = corridorOf(subjectCurrency)
+        const account = deposit.accounts[corridor]
+        const rawWord = accountWord(account?.status, entry)
+        const pixRoute = subjectCurrency === 'BRL' ? findPixRoute(capabilities.routes, 'deposit') : undefined
+        const arsBlockedRail =
+            subjectCurrency === 'ARS' &&
+            entry.offered !== false &&
+            (capabilities.rails?.some(
+                (rail) =>
+                    rail.id === railIdFor('BANK_TRANSFER_AR') && (rail.operations?.deposit ?? rail.status) === 'blocked'
+            ) ??
+                false)
+        // A FAILED / provider-refused local rail must never read as "Getting ready" in the drawer either.
+        const word: StatusWord | null =
+            rawWord !== 'available' &&
+            ((subjectCurrency === 'BRL' && pixDepositProviderRefused(pixRoute)) || arsBlockedRail)
+                ? 'not_approved'
+                : rawWord
+        return { feature, entry, corridor, word }
+    }
+
+    // If a preparing rail finishes and becomes Available while the user has its waiting drawer open,
+    // close the drawer cleanly (clearing URL params) so the ready row underneath is immediately tappable.
+    const openAccountBecameAvailable = (() => {
+        if (drawer !== 'account' || !isAccountCurrency(subject) || deposit.isLoading || capabilitiesLoading)
+            return false
+        const { corridor, word } = resolveAccountDrawerWord(subject)
+        if (isPausedCorridor(deposit.unavailable?.[corridor]) || lockedOut(word)) return false
+        return word === 'available'
+    })()
+
+    useEffect(() => {
+        if (openAccountBecameAvailable) void close()
+    }, [openAccountBecameAvailable, close])
+
     /** Show a loading sheet immediately while standing accounts are still fetching, so a tap never feels dead. */
     const loadingDrawer = (accessibleTitle: string) => (
         <Drawer open onOpenChange={(isOpen) => !isOpen && close()}>
@@ -225,9 +265,7 @@ function VerificationDrawers() {
             case 'account': {
                 if (!isAccountCurrency(subject)) return null
                 if (deposit.isLoading) return loadingDrawer(lockedTitle(subject))
-                const feature = isTransfer(subject) ? 'local' : 'bank'
-                const entry = accountEntry(report, feature, subject)
-                const corridor = corridorOf(subject)
+                const { feature, entry, corridor, word } = resolveAccountDrawerWord(subject)
                 // a paused rail's accounts are not listed: a holder's account reads the pause, not "Not set up"
                 if (isPausedCorridor(deposit.unavailable?.[corridor])) {
                     const route = workingAddMoneyRoute({
@@ -249,8 +287,6 @@ function VerificationDrawers() {
                         />
                     )
                 }
-                const account = deposit.accounts[corridor]
-                const word = accountWord(account?.status, entry)
                 if (lockedOut(word)) return afterIdCheck(subject)
                 if (!isAccountDrawerWord(word)) return null
                 const request = entry.informationRequest

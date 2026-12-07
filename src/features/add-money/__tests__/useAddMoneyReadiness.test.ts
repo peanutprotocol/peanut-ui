@@ -411,6 +411,106 @@ describe('the row states', () => {
         renderHook(() => useAddMoneyReadiness(false, true, true, true))
         const intervalFn = mockQuery.mock.calls.at(-1)?.[0].refetchInterval as () => number | false
         expect(typeof intervalFn).toBe('function')
-        expect(intervalFn()).toBe(10_000)
+        expect(intervalFn()).toBe(3_000)
+    })
+
+    it('switches ARS from getting_ready to available when Manteca enables, and stops polling', () => {
+        mockResidence = ['AR']
+        mockGateFor.mockImplementation((_: string, scope: { railId: string }) =>
+            scope.railId === 'manteca.bank_transfer_ar' ? { kind: 'pending' } : { kind: 'not-offered' }
+        )
+        mockReport = {
+            bank: { state: 'ready', accounts: {} },
+            local: { state: 'setting_up', accounts: { ARS: { state: 'setting_up', offered: true } } },
+            card: { state: 'ready' },
+            qr: { state: 'on' },
+        }
+
+        const { result, rerender } = renderHook(() => useAddMoneyReadiness(true, true, true, true))
+        expect(result.current.pickerMethods).toEqual(['ars', 'bank', 'crypto'])
+        expect(result.current.rows.ars).toEqual({ word: 'getting_ready', beforeIdCheck: false })
+        const intervalFn = mockQuery.mock.calls.at(-1)?.[0].refetchInterval as () => number | false
+        expect(intervalFn()).toBe(3_000)
+
+        mockGateFor.mockImplementation((_: string, scope: { railId: string }) =>
+            scope.railId === 'manteca.bank_transfer_ar' ? { kind: 'ready' } : { kind: 'not-offered' }
+        )
+        mockReport = {
+            ...mockReport,
+            local: { state: 'on', accounts: { ARS: { state: 'on', offered: true } } },
+        }
+        rerender()
+        expect(result.current.rows.ars).toEqual({ word: 'available', beforeIdCheck: false })
+        expect(result.current.arsRefused).toBe(false)
+        expect(intervalFn()).toBe(false)
+    })
+
+    it('never shows getting_ready for a FAILED ARS rail and keeps the row visible via arsRefused', () => {
+        mockResidence = ['AR']
+        mockGateFor.mockImplementation((_: string, scope: { railId: string }) =>
+            scope.railId === 'manteca.bank_transfer_ar'
+                ? { kind: 'blocked-rejection', userMessage: null }
+                : { kind: 'not-offered' }
+        )
+        mockReport = {
+            bank: { state: 'ready', accounts: {} },
+            local: {
+                state: 'refused',
+                accounts: { ARS: { state: 'refused', offered: true, action: 'contact-support' } },
+            },
+            card: { state: 'ready' },
+            qr: { state: 'on' },
+        }
+
+        const { result } = renderHook(() => useAddMoneyReadiness(true, true, true, true))
+        expect(result.current.arsRefused).toBe(true)
+        expect(result.current.rows.ars).toEqual({ word: 'not_approved', beforeIdCheck: false })
+        expect(result.current.rows.ars.word).not.toBe('getting_ready')
+        const intervalFn = mockQuery.mock.calls.at(-1)?.[0].refetchInterval as () => number | false
+        expect(intervalFn()).toBe(false)
+    })
+
+    it('never shows getting_ready for a FAILED Pix rail and keeps the row visible via pixRefused', () => {
+        mockResidence = ['BR']
+        mockRoutes = pixDeposit({
+            provider: null,
+            state: 'refused',
+            reason: { code: 'provider_setup_failed', userMessage: 'Setup failed.' },
+        })
+        mockReport = {
+            bank: { state: 'ready', accounts: {} },
+            local: {
+                state: 'refused',
+                accounts: { BRL: { state: 'refused', offered: true, action: 'contact-support' } },
+            },
+            card: { state: 'ready' },
+            qr: { state: 'on' },
+        }
+
+        const { result } = renderHook(() => useAddMoneyReadiness(true, true, true, true))
+        expect(result.current.pixRefused).toBe(true)
+        expect(result.current.rows.pix).toEqual({ word: 'not_approved', beforeIdCheck: false })
+        expect(result.current.rows.pix.word).not.toBe('getting_ready')
+    })
+
+    it('keeps residence-unsupported refusals hidden (offered: false)', () => {
+        mockResidence = ['BR']
+        mockRoutes = pixDeposit({
+            provider: null,
+            state: 'refused',
+            reason: { code: 'residence_not_served', userMessage: 'Not served.' },
+        })
+        mockReport = {
+            bank: { state: 'ready', accounts: {} },
+            local: {
+                state: 'refused',
+                accounts: { BRL: { state: 'refused', offered: false, reason: 'local_residence_unsupported' } },
+            },
+            card: { state: 'ready' },
+            qr: { state: 'on' },
+        }
+
+        const { result } = renderHook(() => useAddMoneyReadiness(true, true, true, false))
+        expect(result.current.pixRefused).toBe(false)
     })
 })

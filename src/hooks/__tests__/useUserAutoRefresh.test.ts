@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { useUserAutoRefresh } from '@/hooks/useUserAutoRefresh'
+import { hasPreparingCapability, USER_AUTO_REFRESH_INTERVAL_MS, useUserAutoRefresh } from '@/hooks/useUserAutoRefresh'
 import { markSubmitted, __resetSubmissionWindowForTests } from '@/hooks/useSubmissionWindow'
 import type { IUserProfile } from '@/interfaces/interfaces'
 
@@ -22,19 +22,19 @@ describe('useUserAutoRefresh', () => {
         __resetSubmissionWindowForTests()
     })
 
-    it('refetches the user every ~4s while a rail is pending', async () => {
+    it('refetches the user every 2.5s while a rail is pending', async () => {
         const fetchUser = jest.fn().mockResolvedValue(null)
         renderHook(() => useUserAutoRefresh({ user: userWithPendingRail, fetchUser }))
 
         expect(fetchUser).not.toHaveBeenCalled()
         await act(async () => {
-            jest.advanceTimersByTime(4000)
+            jest.advanceTimersByTime(USER_AUTO_REFRESH_INTERVAL_MS)
             await Promise.resolve()
             await Promise.resolve()
         })
         expect(fetchUser).toHaveBeenCalledTimes(1)
         await act(async () => {
-            jest.advanceTimersByTime(4000)
+            jest.advanceTimersByTime(USER_AUTO_REFRESH_INTERVAL_MS)
             await Promise.resolve()
             await Promise.resolve()
         })
@@ -52,14 +52,14 @@ describe('useUserAutoRefresh', () => {
         renderHook(() => useUserAutoRefresh({ user: userWithPendingRail, fetchUser }))
 
         await act(async () => {
-            jest.advanceTimersByTime(4000)
+            jest.advanceTimersByTime(USER_AUTO_REFRESH_INTERVAL_MS)
             await Promise.resolve()
         })
         expect(fetchUser).toHaveBeenCalledTimes(1)
 
         // Tick 2 while the first is still pending → in-flight guard blocks it.
         await act(async () => {
-            jest.advanceTimersByTime(4000)
+            jest.advanceTimersByTime(USER_AUTO_REFRESH_INTERVAL_MS)
             await Promise.resolve()
         })
         expect(fetchUser).toHaveBeenCalledTimes(1)
@@ -69,7 +69,7 @@ describe('useUserAutoRefresh', () => {
             resolveFetch()
             await Promise.resolve()
             await Promise.resolve()
-            jest.advanceTimersByTime(4000)
+            jest.advanceTimersByTime(USER_AUTO_REFRESH_INTERVAL_MS)
             await Promise.resolve()
         })
         expect(fetchUser).toHaveBeenCalledTimes(2)
@@ -159,5 +159,117 @@ describe('useUserAutoRefresh', () => {
             await Promise.resolve()
         })
         expect(fetchUser.mock.calls.length).toBe(callsAfterExpiry)
+    })
+
+    it('polls when a local feature is setting_up before any pending rail exists, and stops on refused or inReview', async () => {
+        const fetchUser = jest.fn().mockResolvedValue(null)
+        const settingUpUser = {
+            capabilities: {
+                rails: [],
+                nextActions: [],
+                restrictions: [],
+                features: {
+                    qr: { state: 'on' },
+                    card: { state: 'ready' },
+                    bank: { state: 'ready', accounts: {} },
+                    local: { state: 'setting_up', accounts: { ARS: { state: 'setting_up' } } },
+                },
+            },
+        } as unknown as IUserProfile
+
+        const { rerender } = renderHook(({ user }) => useUserAutoRefresh({ user, fetchUser }), {
+            initialProps: { user: settingUpUser },
+        })
+
+        await act(async () => {
+            jest.advanceTimersByTime(USER_AUTO_REFRESH_INTERVAL_MS)
+            await Promise.resolve()
+            await Promise.resolve()
+        })
+        expect(fetchUser).toHaveBeenCalledTimes(1)
+
+        // Manual review (`inReview: true`) or terminal refusal (`refused` + `blocked` rail) stops fast polling.
+        const refusedUser = {
+            capabilities: {
+                rails: [{ status: 'blocked' }],
+                nextActions: [],
+                restrictions: [],
+                features: {
+                    qr: { state: 'on' },
+                    card: { state: 'ready' },
+                    bank: {
+                        state: 'setting_up',
+                        inReview: true,
+                        accounts: { USD: { state: 'setting_up', inReview: true } },
+                    },
+                    local: { state: 'refused', accounts: { ARS: { state: 'refused' } } },
+                },
+            },
+        } as unknown as IUserProfile
+        expect(hasPreparingCapability(refusedUser)).toBe(false)
+
+        rerender({ user: refusedUser })
+        await act(async () => {
+            jest.advanceTimersByTime(USER_AUTO_REFRESH_INTERVAL_MS * 4)
+            await Promise.resolve()
+        })
+        expect(fetchUser).toHaveBeenCalledTimes(1)
+    })
+
+    it('polls when a deposit route is pending', async () => {
+        const fetchUser = jest.fn().mockResolvedValue(null)
+        const pendingRouteUser = {
+            capabilities: {
+                rails: [],
+                routes: [{ operation: 'deposit', method: 'PIX_BR', state: 'pending', provider: 'avenia' }],
+                nextActions: [],
+                restrictions: [],
+            },
+        } as unknown as IUserProfile
+
+        renderHook(() => useUserAutoRefresh({ user: pendingRouteUser, fetchUser }))
+        await act(async () => {
+            jest.advanceTimersByTime(USER_AUTO_REFRESH_INTERVAL_MS)
+            await Promise.resolve()
+        })
+        expect(fetchUser).toHaveBeenCalledTimes(1)
+    })
+
+    it('refetches immediately on window focus and visibilitychange while preparing, and skips ticks while hidden', async () => {
+        const fetchUser = jest.fn().mockResolvedValue(null)
+        const hiddenSpy = jest.spyOn(document, 'hidden', 'get')
+        const visibilitySpy = jest.spyOn(document, 'visibilityState', 'get')
+        hiddenSpy.mockReturnValue(true)
+        visibilitySpy.mockReturnValue('hidden')
+
+        renderHook(() => useUserAutoRefresh({ user: userWithPendingRail, fetchUser }))
+
+        // Backgrounded: interval ticks do not fire.
+        await act(async () => {
+            jest.advanceTimersByTime(USER_AUTO_REFRESH_INTERVAL_MS * 3)
+            await Promise.resolve()
+        })
+        expect(fetchUser).not.toHaveBeenCalled()
+
+        // Returning to the tab triggers an immediate catch-up fetch.
+        hiddenSpy.mockReturnValue(false)
+        visibilitySpy.mockReturnValue('visible')
+        await act(async () => {
+            document.dispatchEvent(new Event('visibilitychange'))
+            await Promise.resolve()
+            await Promise.resolve()
+        })
+        expect(fetchUser).toHaveBeenCalledTimes(1)
+
+        // Window focus while visible also refreshes immediately once the prior fetch finished.
+        await act(async () => {
+            window.dispatchEvent(new Event('focus'))
+            await Promise.resolve()
+            await Promise.resolve()
+        })
+        expect(fetchUser).toHaveBeenCalledTimes(2)
+
+        hiddenSpy.mockRestore()
+        visibilitySpy.mockRestore()
     })
 })
