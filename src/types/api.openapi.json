@@ -12662,7 +12662,7 @@
 											"type": "boolean"
 										},
 										"referralOfferEligible": {
-											"description": "True when the offer is live (kill_switch.referralV3OfferLive), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair.",
+											"description": "True when the offer is live (kill_switch.referralV3Mode is live), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair, and in the team phase (kill_switch.referralV3TeamUsers) when the inviter is not on the team list.",
 											"type": "boolean"
 										},
 										"username": {
@@ -49128,6 +49128,10 @@
 										"profileNameLocked": {
 											"type": "boolean"
 										},
+										"referralV3OfferLive": {
+											"description": "True when referral v3 money is live for this user: kill_switch.referralV3Mode is live and, in the team phase (kill_switch.referralV3TeamUsers), the user is on the list.",
+											"type": "boolean"
+										},
 										"residence": {
 											"anyOf": [
 												{
@@ -49570,7 +49574,8 @@
 										"residenceRestrictions",
 										"residence",
 										"depositAccounts",
-										"supportLinkedAccounts"
+										"supportLinkedAccounts",
+										"referralV3OfferLive"
 									],
 									"type": "object"
 								}

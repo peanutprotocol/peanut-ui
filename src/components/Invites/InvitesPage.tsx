@@ -40,7 +40,6 @@ import {
 import { getPasskeyErrorCode, getPasskeyErrorSetupKey } from '@/utils/webauthn.utils'
 import { stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
 import { referralOfferOpen, referralOfferValues } from '@/utils/referral-offer.utils'
-import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import { findSharedBadge, SHARED_BADGE_PARAM, sharedBadgeCode } from '@/components/Badges/badge.utils'
 import { BadgeImage } from '@/components/Badges/BadgeImage'
 import { personQuery } from '@/lib/person/personQuery'
@@ -52,7 +51,6 @@ function InvitePageContent() {
     )
     const isInAppBrowser = useHydrationSnapshot(isLikelyWebview, () => true)
     const t = useTranslations('invites')
-    const offerLive = useReferralOfferLive()
     const tSetup = useTranslations('setup')
     const tMigration = useTranslations('migration')
     const toast = useToast()
@@ -369,9 +367,9 @@ function InvitePageContent() {
     const title = isBadgeCampaignOnly
         ? t('vanityTitle')
         : t('inviterTitle', { username: inviteCodeData?.username ?? '' })
-    // no country is sent, so the api decides the visitor's market by the request's ip
-    const showsOffer =
-        !isBadgeCampaignOnly && inviteCodeData?.referralOfferEligible === true && referralOfferOpen(offerLive)
+    // no country is sent, so the api decides the visitor's market by the request's ip. its answer already holds
+    // the money switch and the team phase (only a listed inviter offers it), so the global switch is not read here
+    const showsOffer = !isBadgeCampaignOnly && inviteCodeData?.referralOfferEligible === true && referralOfferOpen(true)
     const sharedBadge = isBadgeCampaignOnly ? null : findSharedBadge(inviterProfile?.badges, badgeCode)
     const description = isBadgeCampaignOnly
         ? t('vanityDescription')

@@ -14,7 +14,7 @@ import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { generateInviteCodeLink } from '@/utils/general.utils'
 import { useNativePlatform } from '@/utils/native-platform'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
-import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
+import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { captureShareEvent } from '@/utils/share-events.utils'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -41,7 +41,7 @@ const ReferralInvitePrompt = ({ presentation, onAction, onSnoozed }: AskSurfaceP
     const title = !isIOSNative && askedFor ? t(TITLE_KEY[askedFor]) : t('iosCopy.referralInvitePrompt.title')
     const snooze = () => onSnoozed(Date.now() + REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS * DAY_MS)
     const tOffer = useReferralOfferTranslations('global')
-    const offerLive = useReferralOfferLive()
+    const offerLive = useReferralOfferForMe()
     const origin = useAppOrigin()
     const { user } = useAuth()
     const username = user?.user.username ?? ''

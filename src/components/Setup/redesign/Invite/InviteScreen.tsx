@@ -12,7 +12,6 @@ import { useSetupShell } from '@/components/Setup/redesign/shell/SetupShellConte
 import { useShellDevice } from '@/components/Setup/redesign/shell/useShellDevice'
 import { REFERRAL_V3_IOS_SHOWS_MONEY } from '@/constants/referral-v3.consts'
 import { showsReferralOfferLine } from '@/features/setup/referral-offer-line'
-import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import { type InviteStatus, useInviteStep } from '@/features/setup/useInviteStep'
@@ -40,7 +39,6 @@ export function InviteScreen(_props: StepComponentProps) {
     // ios shows points, not dollars (guess, konrad q4), unless the config allows the money line there
     const tMoney = useTranslations('setupRedesign')
     const tOffer = REFERRAL_V3_IOS_SHOWS_MONEY ? tMoney : t
-    const offerLive = useReferralOfferLive()
     const { reducedMotion } = useSetupShell()
     const device = useShellDevice()
     const { username } = useSetupFlowContext()
@@ -67,8 +65,9 @@ export function InviteScreen(_props: StepComponentProps) {
     const found = status === 'found'
     const missed = MISS.includes(status)
     const showsInviter = locked && found
-    // the api decides the friend's market (residence answer, else ip); the line keeps the season window here
-    const showsOffer = offerEligible && showsReferralOfferLine(new Date(), offerLive)
+    // the api decides the friend's market (residence answer, else ip), the money switch and the team phase (only a
+    // listed inviter offers it); the line keeps the season window here
+    const showsOffer = offerEligible && showsReferralOfferLine(new Date())
 
     // Found and miss are events: one beat each time the answer arrives, with its haptic.
     useEffect(() => {

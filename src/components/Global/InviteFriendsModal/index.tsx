@@ -11,7 +11,7 @@ import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { useAuth } from '@/context/authContext'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
-import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
+import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
 import { useEffect, useRef } from 'react'
 import QRCode from 'react-qr-code'
@@ -34,7 +34,7 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
     const origin = useAppOrigin()
     const t = useAppTranslations('global')
     const tOffer = useReferralOfferTranslations('global')
-    const offerLive = useReferralOfferLive()
+    const offerLive = useReferralOfferForMe()
     const { user } = useAuth()
     const { inviteLink } = generateInviteCodeLink(username, REFERRAL_SOURCES.INVITE_MODAL, origin)
     const offer = sharerSeesReferralOffer(user?.residence, offerLive) ? referralOfferValues() : null

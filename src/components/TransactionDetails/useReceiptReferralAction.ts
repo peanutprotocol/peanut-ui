@@ -12,7 +12,7 @@ import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
-import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
+import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { hasReferralNudge } from './transaction-predicates'
 import { type ReceiptMoreAction } from './ReceiptMoreActionsDrawer'
 import { type TransactionDetails } from './transactionTransformer'
@@ -49,7 +49,7 @@ export function useReceiptReferralAction(
     const origin = useAppOrigin()
     const t = useAppTranslations('transaction')
     const tOffer = useReferralOfferTranslations('global')
-    const offerLive = useReferralOfferLive()
+    const offerLive = useReferralOfferForMe()
     const { user } = useAuth()
     const { isActivated } = useActivationStatus()
 
