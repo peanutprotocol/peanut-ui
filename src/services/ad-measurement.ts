@@ -9,10 +9,11 @@ import { installReferrerCapability as installInfo } from '@/utils/install-referr
 import { isAnalyticsCaptureBuild } from '@/utils/posthog-setup'
 import { captureSessionFence } from '@/utils/session-fence'
 
-// Direct X app events, TASK-25637. The API owns eligibility, identifiers and
-// delivery, and enforces every rule; no X token lives here. The app reports
-// the Android install once, enrols once at sign-up, and flips the preference.
-const INSTALL_KEY = 'peanut.x-app-events.installation'
+// Unified Android ad measurement (TASK-25637). The API owns eligibility,
+// identifiers and delivery, and enforces every rule; no ad-network token lives
+// here. The app reports the Android install once, enrols once at sign-up, and
+// flips the preference.
+const INSTALL_KEY = 'peanut.ad-measurement.installation'
 // The API never accepts a new install report older than this (policy.ts INSTALL_MAX_AGE_MS),
 // and never binds an install older than ENROLLMENT_WINDOW_MS to an account.
 const INSTALL_REPORT_WINDOW_MS = 24 * 60 * 60_000
@@ -25,7 +26,7 @@ export type AdMeasurement = paths['/users/me/ad-measurement']['get']['responses'
 // An opt-out always replaces a pending sign-up enrollment.
 type Stored = { id?: string; accepted?: boolean; pending?: Record<string, boolean> }
 
-export const supportsXAppMeasurement = () =>
+export const supportsAdMeasurement = () =>
     isAndroidNative() && isNativeBridge() && isAnalyticsCaptureBuild() && !isDemoMode()
 
 const meta = (route: string, method: string) => ({ route, method, fallbackMessage: 'App measurement request failed' })
@@ -58,8 +59,8 @@ let writing: Promise<unknown> = Promise.resolve()
  * Never throws. Web, iOS, preview builds and binaries without the native
  * method get null and make no request.
  */
-export function startXAppMeasurement(): Promise<string | null> {
-    if (!supportsXAppMeasurement()) return Promise.resolve(null)
+export function startAdMeasurement(): Promise<string | null> {
+    if (!supportsAdMeasurement()) return Promise.resolve(null)
     registering ??= registerInstall()
         .catch((error) => {
             if (error instanceof ApiError && error.status === 429) refused = true
@@ -76,16 +77,17 @@ export function startXAppMeasurement(): Promise<string | null> {
 async function registerInstall(): Promise<string | null> {
     const stored = await readStored()
     if (stored.id && stored.accepted) return stored.id
-    const {
-        installedAt,
-        advertisingIdState = 'unknown',
-        advertisingId,
-    } = await installInfo.call('getInstallInfo', undefined, () => ({ installedAt: null }))
+    const [info, playRef] = await Promise.all([
+        installInfo.call('getInstallInfo', undefined, () => ({ installedAt: null })),
+        installInfo.call('getReferrer', undefined, () => ({ referrer: null })),
+    ])
+    const { installedAt, advertisingIdState = 'unknown', advertisingId } = info
     // Settled without a request: an old binary, or an install the API can no longer use. A stored id was
     // already offered, and the API answers a known id whatever its age, so it retries until it cannot bind.
     if (!installedAt || installedAt < Date.now() - (stored.id ? ENROLLMENT_WINDOW_MS : INSTALL_REPORT_WINDOW_MS))
         return null
     const id = stored.id ?? crypto.randomUUID()
+    let metaAppId: string | null = null
     if (!stored.id) {
         const config = await decodeApiResponseOrThrow(
             await apiFetch('/app-events/config', { includeAuth: false, redactTelemetry: true }),
@@ -94,9 +96,33 @@ async function registerInstall(): Promise<string | null> {
         )
         // An update of an app installed before the rollout is never a new install.
         if (!config.enabled || !config.startedAt || !(installedAt >= Date.parse(config.startedAt))) return null
+        metaAppId = typeof config.metaAppId === 'string' && config.metaAppId.length > 0 ? config.metaAppId : null
         // Persist before the request, so a lost response retries the same installation.
         await updateStored((s) => ({ ...s, id, accepted: false }))
     }
+    const metaRef = metaAppId
+        ? await installInfo.call('getMetaInstallReferrer', { appId: metaAppId }, () => ({ installReferrer: null }))
+        : null
+    const playInstallReferrer =
+        typeof playRef?.referrer === 'string' && playRef.referrer.length > 0 ? playRef.referrer : undefined
+    const playReferrerClickTimestampSeconds =
+        typeof playRef?.referrerClickTimestampSeconds === 'number' && playRef.referrerClickTimestampSeconds > 0
+            ? playRef.referrerClickTimestampSeconds
+            : undefined
+    const playInstallBeginTimestampSeconds =
+        typeof playRef?.installBeginTimestampSeconds === 'number' && playRef.installBeginTimestampSeconds > 0
+            ? playRef.installBeginTimestampSeconds
+            : undefined
+    const metaInstallReferrer =
+        metaRef && typeof metaRef.installReferrer === 'string' && metaRef.installReferrer.length > 0
+            ? {
+                  installReferrer: metaRef.installReferrer,
+                  ...(typeof metaRef.actualTimestamp === 'number' && { actualTimestamp: metaRef.actualTimestamp }),
+                  ...(typeof metaRef.isCt === 'number' && { isCt: metaRef.isCt }),
+                  ...(metaRef.provider && { provider: metaRef.provider }),
+              }
+            : undefined
+
     const receipt = await decodeApiResponseOrThrow(
         await apiFetch('/app-events/install', {
             method: 'POST',
@@ -111,6 +137,10 @@ async function registerInstall(): Promise<string | null> {
                 // 'none' (deleted or limited) and 'unknown' (the read failed) tell the API why no ID came.
                 advertisingIdState,
                 ...(advertisingIdState === 'present' && advertisingId && { advertisingId }),
+                ...(playInstallReferrer && { playInstallReferrer }),
+                ...(playReferrerClickTimestampSeconds !== undefined && { playReferrerClickTimestampSeconds }),
+                ...(playInstallBeginTimestampSeconds !== undefined && { playInstallBeginTimestampSeconds }),
+                ...(metaInstallReferrer && { metaInstallReferrer }),
             }),
         }),
         installReceipt,
@@ -166,7 +196,7 @@ const settle = (userId: string, enabled: boolean) =>
 
 /** The stored choice and whether it can be turned on now. Throws when unknown (offline, or an API without the route). */
 export async function getAdMeasurement(userId: string): Promise<AdMeasurement> {
-    const installationId = await startXAppMeasurement()
+    const installationId = await startAdMeasurement()
     const [answer, { pending }] = await Promise.all([
         preferenceRequest(userId, 'GET', installationId ? `?installationId=${installationId}` : ''),
         readStored(),
@@ -194,7 +224,7 @@ export function setAdMeasurement(userId: string, enabled: boolean): Promise<AdMe
 }
 
 async function sendSetting(userId: string, enabled: boolean): Promise<AdMeasurement> {
-    const installationId = enabled ? await startXAppMeasurement() : null
+    const installationId = enabled ? await startAdMeasurement() : null
     const answer = await preferenceRequest(userId, 'PUT', '', {
         enabled,
         source: 'settings',
@@ -221,7 +251,7 @@ export async function resendPendingPreference(): Promise<void> {
             return
         }
         // Waits for the install report this launch makes, so an enrollment stored before it was accepted goes out.
-        const id = await startXAppMeasurement()
+        const id = await startAdMeasurement()
         if (id) await enrol(userId, id)
     } catch {
         // Sent again on the next launch or reconnect.
@@ -235,11 +265,11 @@ export async function resendPendingPreference(): Promise<void> {
  * launch with that user signed in sends it again. On the server a stored choice
  * always wins, so a repeat is harmless.
  */
-export async function logXSignup(userId: string): Promise<void> {
+export async function logAdSignup(userId: string): Promise<void> {
     try {
-        if (!supportsXAppMeasurement()) return
+        if (!supportsAdMeasurement()) return
         await updateStored((s) => (s.pending?.[userId] === false ? s : withPending(s, userId, true)))
-        const id = await startXAppMeasurement()
+        const id = await startAdMeasurement()
         if (id) await enrol(userId, id)
     } catch {
         // Retried on a later cold start.

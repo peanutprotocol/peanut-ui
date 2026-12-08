@@ -52,7 +52,7 @@ import {
     signupAnalyticsState,
 } from '@/utils/signup-attribution'
 import { settlePendingInviteAttribution } from '@/services/pending-invite-attribution'
-import { logXSignup } from '@/services/x-app-measurement'
+import { logAdSignup } from '@/services/ad-measurement'
 import {
     clearUsernameHoldToken,
     getUsernameHoldToken,
@@ -183,9 +183,9 @@ export const useZeroDev = () => {
             // Bind the ceremony key to the fresh API session, never the render's previous user.
             // Native cookies may disappear on restart; persist before any RPC-dependent build.
             const registeredUser = await hydrateLoginSession()
-            // Enrol X app measurement as soon as the account exists, before any step below can throw.
+            // Enrol Android ad measurement as soon as the account exists, before any step below can throw.
             // FinalConfirm enrols again for an account whose registration failed after it was created.
-            void logXSignup(registeredUser.user.userId)
+            void logAdSignup(registeredUser.user.userId)
             updateUserPreferences(registeredUser.user.userId, { webAuthnKey })
             await bindSignupDraft(registeredUser.user.userId)
             // Arm delivery only after hydration supplies the authoritative

@@ -50,7 +50,7 @@ jest.mock('@/components/Setup/redesign/Celebration/useCelebrationVerify', () => 
 }))
 jest.mock('@/services/signup-geo', () => ({ attachSignupGeo: jest.fn() }))
 const mockLogXSignup = jest.fn(async (_userId: string) => undefined)
-jest.mock('@/services/x-app-measurement', () => ({ logXSignup: (userId: string) => mockLogXSignup(userId) }))
+jest.mock('@/services/ad-measurement', () => ({ logAdSignup: (userId: string) => mockLogXSignup(userId) }))
 let mockAcceptedInviteCode = ''
 jest.mock('@/services/pending-invite-attribution', () => ({
     acceptedInviteCode: (userId: string) => (userId === 'user-1' ? mockAcceptedInviteCode : ''),

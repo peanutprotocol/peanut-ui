@@ -6,7 +6,7 @@ import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Toggle } from '@/components/0_Bruddle/Toggle'
 import { useAuth } from '@/context/authContext'
-import { type AdMeasurement, getAdMeasurement, setAdMeasurement } from '@/services/x-app-measurement'
+import { type AdMeasurement, getAdMeasurement, setAdMeasurement } from '@/services/ad-measurement'
 import { isDemoMode } from '@/utils/demo'
 
 /** On every client, so an enrolled account can always opt out. */

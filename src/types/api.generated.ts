@@ -113,12 +113,14 @@ export interface paths {
                         /**
                          * @example {
                          *       "enabled": true,
-                         *       "startedAt": "2026-01-01T00:00:00.000Z"
+                         *       "startedAt": "2026-01-01T00:00:00.000Z",
+                         *       "metaAppId": null
                          *     }
                          */
                         "application/json": {
                             enabled: boolean;
                             startedAt: string | null;
+                            metaAppId: string | null;
                         };
                     };
                 };
@@ -161,6 +163,16 @@ export interface paths {
                         installedAt: string;
                         platform: string;
                         userAgent: string;
+                        playInstallReferrer?: string;
+                        playReferrerClickTimestampSeconds?: number;
+                        playInstallBeginTimestampSeconds?: number;
+                        metaInstallReferrer?: {
+                            installReferrer: string;
+                            actualTimestamp?: number;
+                            isCt?: number;
+                            /** @enum {string} */
+                            provider?: "facebook" | "instagram" | "facebook_lite";
+                        };
                     };
                 };
             };
@@ -22199,6 +22211,72 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/ad-measurement/skan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    firstLaunchAt?: string;
+                };
+                header: {
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "eligible": true,
+                         *       "fineValue": 10,
+                         *       "coarseValue": "low",
+                         *       "lockWindow": false,
+                         *       "schemaVersion": 1
+                         *     }
+                         */
+                        "application/json": {
+                            eligible: boolean;
+                            fineValue?: number;
+                            /** @enum {string} */
+                            coarseValue?: "low" | "medium" | "high";
+                            lockWindow?: boolean;
+                            schemaVersion?: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;

@@ -142,7 +142,7 @@ jest.mock('@/services/signup-attribution', () => ({
     attachSignupAttribution: (...args: unknown[]) => mockAttachSignupAttribution(...args),
 }))
 const mockLogXSignup = jest.fn()
-jest.mock('@/services/x-app-measurement', () => ({ logXSignup: (...args: unknown[]) => mockLogXSignup(...args) }))
+jest.mock('@/services/ad-measurement', () => ({ logAdSignup: (...args: unknown[]) => mockLogXSignup(...args) }))
 
 describe('useZeroDev registration invite boundary', () => {
     beforeEach(() => {

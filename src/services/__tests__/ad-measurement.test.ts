@@ -32,21 +32,36 @@ const ID = 'a1111111-1111-4111-8111-111111111111'
 const CANONICAL = 'b2222222-2222-4222-8222-222222222222'
 const AD_ID = 'c3333333-3333-4333-8333-333333333333'
 const WEBVIEW_UA = 'Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'
-const KEY = 'peanut.x-app-events.installation'
+const KEY = 'peanut.ad-measurement.installation'
 const rollout = Date.parse('2026-12-01T00:00:00.000Z')
 let now = Date.parse('2026-12-02T12:00:00.000Z')
 let installedAt = now - 60 * 60_000
-let config = { enabled: true, startedAt: new Date(rollout).toISOString() as string | null }
+let config: { enabled: boolean; startedAt: string | null; metaAppId: string | null } = {
+    enabled: true,
+    startedAt: new Date(rollout).toISOString(),
+    metaAppId: null,
+}
 let accepted = true
 let installStatus = 202
 let canonicalId: string | undefined
 let advertisingId: string | null = AD_ID
 let advertisingIdState: string | undefined = 'present'
-let measurement: typeof import('../x-app-measurement')
+let playReferrer: {
+    referrer: string | null
+    referrerClickTimestampSeconds?: number | null
+    installBeginTimestampSeconds?: number | null
+} = { referrer: null }
+let metaReferrer: {
+    installReferrer: string | null
+    actualTimestamp?: number | null
+    isCt?: number | null
+    provider?: 'facebook' | 'instagram' | 'facebook_lite' | null
+} = { installReferrer: null }
+let measurement: typeof import('../ad-measurement')
 const calls = (path: string) => mockApiFetch.mock.calls.filter(([p]) => p.startsWith(path))
 const coldStart = () => {
     jest.resetModules()
-    measurement = require('../x-app-measurement')
+    measurement = require('../ad-measurement')
 }
 
 beforeEach(() => {
@@ -57,15 +72,22 @@ beforeEach(() => {
     mockTokenUser = 'user-a'
     now = Date.parse('2026-12-02T12:00:00.000Z')
     installedAt = now - 60 * 60_000
-    config = { enabled: true, startedAt: new Date(rollout).toISOString() }
+    config = { enabled: true, startedAt: new Date(rollout).toISOString(), metaAppId: null }
     accepted = true
     installStatus = 202
     canonicalId = undefined
     advertisingId = AD_ID
     advertisingIdState = 'present'
+    playReferrer = { referrer: null }
+    metaReferrer = { installReferrer: null }
     Object.defineProperty(navigator, 'userAgent', { configurable: true, value: WEBVIEW_UA })
     jest.spyOn(Date, 'now').mockImplementation(() => now)
-    mockNativeCall.mockImplementation(async () => ({ installedAt, advertisingIdState, advertisingId }))
+    mockNativeCall.mockImplementation(async (method: string) => {
+        if (method === 'getInstallInfo') return { installedAt, advertisingIdState, advertisingId }
+        if (method === 'getReferrer') return playReferrer
+        if (method === 'getMetaInstallReferrer') return metaReferrer
+        return null
+    })
     Object.defineProperty(globalThis.crypto, 'randomUUID', { configurable: true, value: () => ID })
     mockApiFetch.mockImplementation(async (path: string, options?: Options) => {
         if (options?.beforeDispatch && !options.beforeDispatch()) throw new Error('Session changed')
@@ -85,8 +107,8 @@ it.each(['web/ios', 'preview', 'demo'])('reports no install and enrols nobody on
     mockNative = scenario !== 'web/ios'
     mockCapture = scenario !== 'preview'
     mockDemo = scenario === 'demo'
-    expect(await measurement.startXAppMeasurement()).toBeNull()
-    await measurement.logXSignup('user-a')
+    expect(await measurement.startAdMeasurement()).toBeNull()
+    await measurement.logAdSignup('user-a')
     expect(mockNativeCall).not.toHaveBeenCalled()
     expect(mockApiFetch).not.toHaveBeenCalled()
 })
@@ -96,18 +118,18 @@ it.each([
     ['an install older than the report window', () => (installedAt = now - 25 * 60 * 60_000)],
 ])('makes no request for %s', async (_name, arrange) => {
     arrange()
-    expect(await measurement.startXAppMeasurement()).toBeNull()
+    expect(await measurement.startAdMeasurement()).toBeNull()
     expect(mockApiFetch).not.toHaveBeenCalled()
 })
 
 it('never reports an update of an app installed before the rollout', async () => {
     installedAt = rollout - 60_000
-    expect(await measurement.startXAppMeasurement()).toBeNull()
+    expect(await measurement.startAdMeasurement()).toBeNull()
     expect(calls('/app-events/install')).toHaveLength(0)
 })
 
 it('reports once, shares the request across callers and makes no request once accepted', async () => {
-    const ids = await Promise.all([measurement.startXAppMeasurement(), measurement.startXAppMeasurement()])
+    const ids = await Promise.all([measurement.startAdMeasurement(), measurement.startAdMeasurement()])
     expect(ids).toEqual([ID, ID])
     expect(calls('/app-events/install')).toHaveLength(1)
     expect(JSON.parse(calls('/app-events/install')[0][1].body)).toEqual({
@@ -118,10 +140,70 @@ it('reports once, shares the request across callers and makes no request once ac
         advertisingIdState: 'present',
         advertisingId: AD_ID,
     })
+    expect(mockNativeCall.mock.calls.some(([m]) => m === 'getMetaInstallReferrer')).toBe(false)
     coldStart()
     mockApiFetch.mockClear()
-    expect(await measurement.startXAppMeasurement()).toBe(ID)
+    expect(await measurement.startAdMeasurement()).toBe(ID)
     expect(mockApiFetch).not.toHaveBeenCalled()
+})
+
+it('includes Play referrer timestamps and Meta install referrer when configured', async () => {
+    config = { enabled: true, startedAt: new Date(rollout).toISOString(), metaAppId: '123456789012345' }
+    playReferrer = {
+        referrer: 'pnutdl=1&invite=juanacervio',
+        referrerClickTimestampSeconds: 1764676000,
+        installBeginTimestampSeconds: 1764676060,
+    }
+    metaReferrer = {
+        installReferrer: 'utm_source=apps.facebook.com&utm_content={"source":{"data":"deadbeef","nonce":"cafebabe"}}',
+        actualTimestamp: 1764675990,
+        isCt: 1,
+        provider: 'instagram',
+    }
+    expect(await measurement.startAdMeasurement()).toBe(ID)
+    expect(mockNativeCall).toHaveBeenCalledWith(
+        'getMetaInstallReferrer',
+        { appId: '123456789012345' },
+        expect.any(Function)
+    )
+    expect(JSON.parse(calls('/app-events/install')[0][1].body)).toEqual({
+        installationId: ID,
+        installedAt: new Date(installedAt).toISOString(),
+        platform: 'ANDROID',
+        userAgent: WEBVIEW_UA,
+        advertisingIdState: 'present',
+        advertisingId: AD_ID,
+        playInstallReferrer: 'pnutdl=1&invite=juanacervio',
+        playReferrerClickTimestampSeconds: 1764676000,
+        playInstallBeginTimestampSeconds: 1764676060,
+        metaInstallReferrer: {
+            installReferrer:
+                'utm_source=apps.facebook.com&utm_content={"source":{"data":"deadbeef","nonce":"cafebabe"}}',
+            actualTimestamp: 1764675990,
+            isCt: 1,
+            provider: 'instagram',
+        },
+    })
+})
+
+it('omits zeroed Play timestamps and null Meta referrer from the install payload', async () => {
+    config = { enabled: true, startedAt: new Date(rollout).toISOString(), metaAppId: '123456789012345' }
+    playReferrer = {
+        referrer: 'utm_source=google-play&utm_medium=organic',
+        referrerClickTimestampSeconds: 0,
+        installBeginTimestampSeconds: null,
+    }
+    metaReferrer = { installReferrer: null }
+    expect(await measurement.startAdMeasurement()).toBe(ID)
+    expect(JSON.parse(calls('/app-events/install')[0][1].body)).toEqual({
+        installationId: ID,
+        installedAt: new Date(installedAt).toISOString(),
+        platform: 'ANDROID',
+        userAgent: WEBVIEW_UA,
+        advertisingIdState: 'present',
+        advertisingId: AD_ID,
+        playInstallReferrer: 'utm_source=google-play&utm_medium=organic',
+    })
 })
 
 it.each([
@@ -131,7 +213,7 @@ it.each([
 ])('sends the state and no advertising ID for %s', async (_name, nativeState, nativeId, sentState) => {
     advertisingIdState = nativeState
     advertisingId = nativeId
-    expect(await measurement.startXAppMeasurement()).toBe(ID)
+    expect(await measurement.startAdMeasurement()).toBe(ID)
     const body = JSON.parse(calls('/app-events/install')[0][1].body)
     expect(body).toEqual({
         installationId: ID,
@@ -144,10 +226,10 @@ it.each([
 
 it('keeps the canonical installation the API answers with, for a re-report of a known install', async () => {
     canonicalId = CANONICAL
-    expect(await measurement.startXAppMeasurement()).toBe(CANONICAL)
+    expect(await measurement.startAdMeasurement()).toBe(CANONICAL)
     expect(JSON.parse(calls('/app-events/install')[0][1].body).installationId).toBe(ID)
     expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: CANONICAL, accepted: true })
-    await measurement.logXSignup('user-a')
+    await measurement.logAdSignup('user-a')
     expect(JSON.parse(calls('/users/me/ad-measurement')[0][1].body).installationId).toBe(CANONICAL)
 })
 
@@ -156,38 +238,38 @@ it.each([
     ['a rate limit', () => (installStatus = 429)],
 ])('holds %s until the next launch, so a capped IP is not asked again', async (_name, arrange) => {
     arrange()
-    expect(await measurement.startXAppMeasurement()).toBeNull()
-    expect(await measurement.startXAppMeasurement()).toBeNull()
-    await measurement.logXSignup('user-a')
+    expect(await measurement.startAdMeasurement()).toBeNull()
+    expect(await measurement.startAdMeasurement()).toBeNull()
+    await measurement.logAdSignup('user-a')
     expect(calls('/app-events/install')).toHaveLength(1)
     expect(calls('/users/me/ad-measurement')).toHaveLength(0)
     accepted = true
     installStatus = 202
     coldStart()
-    expect(await measurement.startXAppMeasurement()).toBe(ID)
+    expect(await measurement.startAdMeasurement()).toBe(ID)
     expect(calls('/app-events/install')).toHaveLength(2)
 })
 
 it('retries a paused rollout later in the session', async () => {
-    config = { enabled: false, startedAt: null }
-    expect(await measurement.startXAppMeasurement()).toBeNull()
-    config = { enabled: true, startedAt: new Date(rollout).toISOString() }
-    expect(await measurement.startXAppMeasurement()).toBe(ID)
+    config = { enabled: false, startedAt: null, metaAppId: null }
+    expect(await measurement.startAdMeasurement()).toBeNull()
+    config = { enabled: true, startedAt: new Date(rollout).toISOString(), metaAppId: null }
+    expect(await measurement.startAdMeasurement()).toBe(ID)
     expect(calls('/app-events/install')).toHaveLength(1)
 })
 
 it('retries a lost response with the same installation past the report window, until it can no longer bind', async () => {
     const normal = mockApiFetch.getMockImplementation()!
     mockApiFetch.mockImplementationOnce(normal).mockRejectedValueOnce(new Error('offline'))
-    expect(await measurement.startXAppMeasurement()).toBeNull()
+    expect(await measurement.startAdMeasurement()).toBeNull()
     accepted = false
-    expect(await measurement.startXAppMeasurement()).toBeNull()
+    expect(await measurement.startAdMeasurement()).toBeNull()
     // 30 hours later the API still answers a known id; the client asks without its own age or config check.
     accepted = true
     now = installedAt + 30 * 60 * 60_000
     coldStart()
     mockApiFetch.mockClear()
-    expect(await measurement.startXAppMeasurement()).toBe(ID)
+    expect(await measurement.startAdMeasurement()).toBe(ID)
     expect(mockApiFetch.mock.calls.map(([path, o]) => [path, JSON.parse(o.body).installationId])).toEqual([
         ['/app-events/install', ID],
     ])
@@ -197,12 +279,12 @@ it('retries a lost response with the same installation past the report window, u
     now = installedAt + 8 * 24 * 60 * 60_000
     coldStart()
     mockApiFetch.mockClear()
-    expect(await measurement.startXAppMeasurement()).toBeNull()
+    expect(await measurement.startAdMeasurement()).toBeNull()
     expect(mockApiFetch).not.toHaveBeenCalled()
 })
 
 it('enrols at sign-up with the installation and never throws', async () => {
-    await measurement.logXSignup('user-a')
+    await measurement.logAdSignup('user-a')
     expect(JSON.parse(calls('/users/me/ad-measurement')[0][1].body)).toEqual({
         enabled: true,
         installationId: ID,
@@ -210,7 +292,7 @@ it('enrols at sign-up with the installation and never throws', async () => {
         userAgent: WEBVIEW_UA,
     })
     mockApiFetch.mockRejectedValue(new Error('offline'))
-    await expect(measurement.logXSignup('user-a')).resolves.toBeUndefined()
+    await expect(measurement.logAdSignup('user-a')).resolves.toBeUndefined()
 })
 
 it.each([
@@ -219,15 +301,15 @@ it.each([
     ['demo mode', () => (mockDemo = true)],
 ])('stores and sends nothing at sign-up on %s', async (_label, setUp) => {
     setUp()
-    await measurement.logXSignup('user-a')
+    await measurement.logAdSignup('user-a')
     expect(mockApiFetch).not.toHaveBeenCalled()
     expect(mockStore.has(KEY)).toBe(false)
 })
 
 it('sends a lost sign-up enrollment again on a later cold start, only to the same signed-in user', async () => {
-    await measurement.startXAppMeasurement()
+    await measurement.startAdMeasurement()
     mockApiFetch.mockRejectedValueOnce(new Error('offline'))
-    await measurement.logXSignup('user-a')
+    await measurement.logAdSignup('user-a')
     expect(JSON.parse(mockStore.get(KEY)!)).toEqual({
         id: ID,
         accepted: true,
@@ -252,7 +334,7 @@ it('sends a lost sign-up enrollment again on a later cold start, only to the sam
 it('keeps a sign-up without an accepted install pending, and enrols once the install is accepted', async () => {
     const normal = mockApiFetch.getMockImplementation()!
     mockApiFetch.mockImplementationOnce(normal).mockRejectedValueOnce(new Error('offline'))
-    await measurement.logXSignup('user-a')
+    await measurement.logAdSignup('user-a')
     expect(calls('/users/me/ad-measurement')).toHaveLength(0)
     expect(JSON.parse(mockStore.get(KEY)!)).toEqual({
         id: ID,
@@ -263,7 +345,7 @@ it('keeps a sign-up without an accepted install pending, and enrols once the ins
     // The next launch: the bootstrap reports the install and resends in parallel.
     coldStart()
     mockApiFetch.mockClear()
-    await Promise.all([measurement.startXAppMeasurement(), measurement.resendPendingPreference()])
+    await Promise.all([measurement.startAdMeasurement(), measurement.resendPendingPreference()])
     expect(calls('/app-events/install')).toHaveLength(1)
     expect(calls('/users/me/ad-measurement').map(([, o]) => JSON.parse(o.body))).toEqual([
         { enabled: true, installationId: ID, source: 'signup', userAgent: WEBVIEW_UA },
@@ -272,8 +354,8 @@ it('keeps a sign-up without an accepted install pending, and enrols once the ins
 })
 
 it('keeps a sign-up pending while the rollout is paused', async () => {
-    config = { enabled: false, startedAt: null }
-    await measurement.logXSignup('user-a')
+    config = { enabled: false, startedAt: null, metaAppId: null }
+    await measurement.logAdSignup('user-a')
     expect(calls('/users/me/ad-measurement')).toHaveLength(0)
     expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ pending: { 'user-a': true } })
 })
@@ -370,9 +452,9 @@ describe('a failed opt-out', () => {
     })
 
     it('wins over a pending sign-up enrollment', async () => {
-        await measurement.startXAppMeasurement()
+        await measurement.startAdMeasurement()
         mockApiFetch.mockRejectedValueOnce(new Error('offline'))
-        await measurement.logXSignup('user-a')
+        await measurement.logAdSignup('user-a')
         mockApiFetch.mockRejectedValueOnce(new Error('offline'))
         await expect(measurement.setAdMeasurement('user-a', false)).rejects.toThrow('offline')
         coldStart()

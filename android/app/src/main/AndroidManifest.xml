@@ -164,10 +164,17 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_QUERY_CANDIDATE_CREDENTIALS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Android advertising ID for the X install report (TASK-25637); Play needs the App content declaration -->
+    <!-- Android advertising ID for Android ad measurement (TASK-25637); Play needs the App content declaration -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
     <!-- Android 13+ runtime push permission; OneSignal's requestPermission() drives the prompt -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Meta Install Referrer content providers (Android 11+ package visibility, TASK-25637). -->
+    <queries>
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.facebook.lite" />
+    </queries>
 </manifest>

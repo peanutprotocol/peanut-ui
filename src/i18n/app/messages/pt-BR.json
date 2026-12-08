@@ -689,8 +689,8 @@
     },
     "settings": {
         "adMeasurement": {
-            "title": "Compartilhar atividade com o X",
-            "body": "Usar sua atividade no app, e-mail e dados do dispositivo para medir e melhorar nossos anúncios no X.",
+            "title": "Medição de anúncios",
+            "body": "Usar sua atividade no aplicativo, e-mail e dados do dispositivo para medir e melhorar nossos anúncios.",
             "saveFailed": "Não foi possível salvar sua escolha. Tente novamente."
         },
         "language": {

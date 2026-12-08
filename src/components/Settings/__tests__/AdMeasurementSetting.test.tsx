@@ -5,7 +5,7 @@ import { AdMeasurementSetting } from '../AdMeasurementSetting'
 const mockGet = jest.fn()
 const mockSet = jest.fn()
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'user-a' } } }) }))
-jest.mock('@/services/x-app-measurement', () => ({
+jest.mock('@/services/ad-measurement', () => ({
     getAdMeasurement: (...args: unknown[]) => mockGet(...args),
     setAdMeasurement: (...args: unknown[]) => mockSet(...args),
 }))
@@ -28,7 +28,7 @@ it('lets an enrolled account opt out where it cannot opt back in', async () => {
     let finish!: (value: object) => void
     mockSet.mockReturnValue(new Promise((resolve) => (finish = resolve)))
     renderWithIntl(<AdMeasurementSetting />)
-    const toggle = await screen.findByRole('switch', { name: 'Share app activity with X' })
+    const toggle = await screen.findByRole('switch', { name: 'Ad measurement' })
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-checked', 'true')
     expect(toggle).toBeDisabled()
