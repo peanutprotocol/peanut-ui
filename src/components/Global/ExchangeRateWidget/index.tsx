@@ -9,7 +9,6 @@ import {
 } from '@/constants/exchange-currencies.consts'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useExchangeRate } from '@/hooks/useExchangeRate'
-import { applyBridgeCrossCurrencyFee, reverseBridgeCrossCurrencyFee } from '@/utils/bridge.utils'
 import Image from 'next/image'
 import { parseAsFloat, parseAsString, useQueryStates } from 'nuqs'
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -125,28 +124,21 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
 
     const debouncedSourceAmount = useDebounce(sourceAmount, 500)
 
-    // Cross-currency (non-USD ↔ non-USD) transfers carry the Peanut developer fee —
-    // currently 0, so this is an identity pass kept for the planned FX-margin
-    // re-enable. The hook returns gross `source × rate`; we display net so
-    // "Recipient Gets" tracks what a transfer actually delivers if the fee returns.
-    const netDestinationAmount = useMemo<number | ''>(() => {
-        if (typeof destinationAmount !== 'number') return destinationAmount
-        return applyBridgeCrossCurrencyFee(destinationAmount, sourceCurrency, destinationCurrency)
-    }, [destinationAmount, sourceCurrency, destinationCurrency])
-
     // Track whether the user is actively typing in the destination field so we can
-    // echo their input verbatim instead of formatting a net value over it.
+    // echo their input verbatim instead of formatting a computed value over it.
     const [isEditingDestination, setIsEditingDestination] = useState(false)
 
-    const netDestinationDisplayValue = useMemo<string>(() => {
+    // "Recipient Gets" is `source × rate` at the API's rate, which already
+    // carries any Peanut FX margin (TASK-25700); the widget adds nothing to it.
+    const destinationDisplayValue = useMemo<string>(() => {
         if (isEditingDestination) return getDestinationDisplayValue()
-        if (netDestinationAmount === '' || typeof netDestinationAmount !== 'number') return ''
-        return formatFiniteDisplay(netDestinationAmount, 'en-US', {
+        if (destinationAmount === '' || typeof destinationAmount !== 'number') return ''
+        return formatFiniteDisplay(destinationAmount, 'en-US', {
             useGrouping: false,
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
         })
-    }, [isEditingDestination, getDestinationDisplayValue, netDestinationAmount])
+    }, [isEditingDestination, getDestinationDisplayValue, destinationAmount])
 
     const updateUrlParams = useCallback(
         (params: { from?: string; to?: string; amount?: number }) => {
@@ -202,14 +194,14 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
         setIsSwapping(true)
         setIsEditingDestination(false)
         skipNextDebounceSyncRef.current = true
-        // Use the displayed net amount as the new source so post-swap values match
+        // Use the displayed amount as the new source so post-swap values match
         // what the user saw in "Recipient Gets" before swapping.
         const newAmount =
-            typeof netDestinationAmount === 'number' && netDestinationAmount > 0
-                ? Math.round(netDestinationAmount * 100) / 100
+            typeof destinationAmount === 'number' && destinationAmount > 0
+                ? Math.round(destinationAmount * 100) / 100
                 : undefined
         updateUrlParams({ from: destinationCurrency, to: sourceCurrency, amount: newAmount })
-    }, [sourceCurrency, destinationCurrency, netDestinationAmount, updateUrlParams])
+    }, [sourceCurrency, destinationCurrency, destinationAmount, updateUrlParams])
 
     // clear swapping state once exchange rate hook finishes recalculating
     useEffect(() => {
@@ -346,7 +338,7 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
                         <input
                             min={0}
                             placeholder="0"
-                            value={netDestinationDisplayValue}
+                            value={destinationDisplayValue}
                             onChange={(e) => {
                                 const inputValue = e.target.value
                                 setIsEditingDestination(true)
@@ -354,14 +346,7 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
                                     handleDestinationAmountChange('', '')
                                 } else {
                                     const value = parseFiniteNumber(inputValue)
-                                    // User typed a net "Recipient Gets" value — gross it up
-                                    // before handing to the hook so the source amount is
-                                    // computed from the gross equivalent (net / (1 - fee) / rate).
-                                    const grossValue =
-                                        value === null
-                                            ? ''
-                                            : reverseBridgeCrossCurrencyFee(value, sourceCurrency, destinationCurrency)
-                                    handleDestinationAmountChange(inputValue, grossValue)
+                                    handleDestinationAmountChange(inputValue, value ?? '')
                                 }
                             }}
                             type="number"

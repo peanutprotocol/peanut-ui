@@ -38,7 +38,26 @@ jest.mock('@/components/Provider/ProviderFinePrint', () => ({
     ProviderFinePrint: ({ providerId }: { providerId: string }) => <div>provider {providerId}</div>,
 }))
 const mockEntry = jest.fn()
-jest.mock('@/hooks/useHistoryEntry', () => ({ useHistoryEntry: () => mockEntry() }))
+jest.mock('@/hooks/useHistoryEntry', () => ({ useHistoryEntry: (...args: unknown[]) => mockEntry(...args) }))
+// the real read, for the tests of how the screen reads the payout: GET /history/:id and the app's socket
+const mockApiFetch = jest.fn()
+jest.mock('@/utils/api-fetch', () => ({
+    apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+    serverFetch: jest.fn(),
+}))
+// the app's real socket client, on a fake transport: a test delivers the frames the API sends
+jest.mock('@/services/websocket', () => {
+    const actual = jest.requireActual<typeof import('@/services/websocket')>('@/services/websocket')
+    const socket = new actual.PeanutWebSocket('https://api.peanut.test', '/ws/charges/demo')
+    return { ...actual, getWebSocketInstance: () => socket }
+})
+const mockTransport = {
+    readyState: 1,
+    send: jest.fn(),
+    close: jest.fn(),
+    onmessage: null as null | ((event: { data: string }) => void),
+}
+jest.mock('@/hooks/useRainCardOverview', () => ({ RAIN_CARD_OVERVIEW_QUERY_KEY: 'rain-card-overview' }))
 // the shared success view's media and side effects, which jsdom cannot render
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/TransactionDetails/TransactionDetailsDrawer', () => ({
@@ -70,6 +89,7 @@ jest.mock('@/components/Common/PointsCard', () => ({
 }))
 
 import { PixWithdrawOutcome } from '../components/PixWithdrawOutcome'
+import { SocketQueryRefresh } from '@/components/Global/SocketQueryRefresh'
 
 const display = {
     amountBrl: '503.00',
@@ -190,6 +210,145 @@ describe('PixWithdrawOutcome while the provider pays', () => {
 
         expect(screen.getByText(en.payment.success.withdrew)).toBeInTheDocument()
         expect(screen.queryByTestId('mascot-loader')).toBeNull()
+    })
+})
+
+// TASK-25776: once the provider paid, the result shows within about 3 s, or at once on the API's history push
+describe('PixWithdrawOutcome reads the payout until it ends', () => {
+    const { useHistoryEntry } = jest.requireActual<typeof import('@/hooks/useHistoryEntry')>('@/hooks/useHistoryEntry')
+    // GET /history/:id, as the API answers it
+    const read = (status: string, intentStatus?: string) => ({
+        ok: true,
+        json: () => Promise.resolve({ ...entry(status, intentStatus).data, timestamp: '2026-11-12T10:00:00.000Z' }),
+    })
+    const historyReads = () => mockApiFetch.mock.calls.filter(([path]) => String(path).startsWith('/history/w1')).length
+    const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms))
+    // the app shell: the one socket listener that answers a history push, and the screen
+    const renderInApp = (sent: Parameters<typeof PixWithdrawOutcome>[0]['sent'] = funded) =>
+        renderWithIntl(
+            <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+                <SocketQueryRefresh />
+                <PixWithdrawOutcome
+                    title="Withdraw"
+                    intentId="w1"
+                    providerId="avenia-br"
+                    sent={sent}
+                    onStartAgain={jest.fn()}
+                    onDone={jest.fn()}
+                />
+            </QueryClientProvider>
+        )
+
+    // the socket client opens its transport once and keeps it across these tests
+    const realWebSocket = global.WebSocket
+    beforeAll(() => {
+        global.WebSocket = Object.assign(
+            jest.fn(() => mockTransport),
+            { OPEN: 1, CONNECTING: 0 }
+        ) as unknown as typeof WebSocket
+    })
+    afterAll(() => {
+        global.WebSocket = realWebSocket
+    })
+    beforeEach(() => {
+        jest.clearAllMocks()
+        jest.useFakeTimers()
+        mockEntry.mockImplementation(useHistoryEntry)
+    })
+    afterEach(() => jest.useRealTimers())
+
+    it('reads an open payout every 3 s, shows the success view once it completed, then stops reading', async () => {
+        mockApiFetch.mockResolvedValueOnce(read('PENDING', 'PROCESSING')).mockResolvedValue(read('COMPLETED'))
+        renderInApp()
+        await advance(0)
+        expect(historyReads()).toBe(1)
+        expect(screen.getByTestId('mascot-loader')).toBeInTheDocument()
+
+        await advance(2_999)
+        expect(historyReads()).toBe(1)
+        await advance(1)
+        expect(historyReads()).toBe(2)
+        expect(await screen.findByText(en.payment.success.withdrew)).toBeInTheDocument()
+
+        // the success view refreshes history once as it opens; after that nothing reads the completed payout
+        const reads = historyReads()
+        await advance(60_000)
+        expect(historyReads()).toBe(reads)
+    })
+
+    it('shows the result at once when the history push for the withdrawal arrives', async () => {
+        mockApiFetch.mockResolvedValueOnce(read('PENDING', 'PROCESSING')).mockResolvedValue(read('COMPLETED'))
+        renderInApp()
+        await advance(0)
+        expect(historyReads()).toBe(1)
+
+        // the frame the API sends when the intent's status moves: no kind, so the app reads again
+        const pushedAt = Date.now()
+        act(() => {
+            mockTransport.onmessage?.({ data: JSON.stringify({ type: 'history_entry', data: { uuid: 'w1' } }) })
+        })
+        expect(await screen.findByText(en.payment.success.withdrew)).toBeInTheDocument()
+        // well before the next 3 s read
+        expect(Date.now() - pushedAt).toBeLessThan(3_000)
+    })
+
+    // the loader's window: past the quoted arrival time the screen says "on its way" with Done, and the
+    // read goes back to 15 s; a history push still shows a late result at once
+    it.each([
+        ['on its way (funded)', funded, read('PENDING', 'PROCESSING')],
+        ['unconfirmed (no receipt)', { phase: 'unconfirmed' as const, display }, read('PENDING')],
+    ])('%s: reads every 3 s within the 60 s arrival time, then every 15 s', async (_name, sent, pending) => {
+        mockApiFetch.mockResolvedValue(pending)
+        renderInApp(sent)
+        await advance(0)
+        await advance(57_000)
+        expect(historyReads()).toBe(20)
+
+        await advance(3_000)
+        const reads = historyReads()
+        await advance(14_000)
+        expect(historyReads()).toBe(reads)
+        await advance(2_000)
+        expect(historyReads()).toBe(reads + 1)
+    })
+
+    it('stops reading once the payout ended: a refund reads no more', async () => {
+        mockApiFetch.mockResolvedValueOnce(read('PENDING', 'PROCESSING')).mockResolvedValue(read('REFUNDED'))
+        renderInApp()
+        await advance(3_000)
+        expect(await screen.findByText(en.pix.withdraw.refunded)).toBeInTheDocument()
+        expect(historyReads()).toBe(2)
+
+        await advance(60_000)
+        expect(historyReads()).toBe(2)
+    })
+
+    // FAILED is not a final history state, so the hook keeps its own 15 s read; the screen asks for no faster one
+    it('a payout that ended for support is read at the 15 s default, not every 3 s', async () => {
+        mockApiFetch.mockResolvedValueOnce(read('PENDING', 'PROCESSING')).mockResolvedValue(read('FAILED'))
+        renderInApp()
+        await advance(3_000)
+        expect(await screen.findByText(en.pix.withdraw.stuck)).toBeInTheDocument()
+        expect(historyReads()).toBe(2)
+
+        await advance(11_000)
+        expect(historyReads()).toBe(2)
+        await advance(4_000)
+        expect(historyReads()).toBe(3)
+    })
+
+    it('reads again after a failed first read, and shows the result once a read succeeds', async () => {
+        mockApiFetch
+            .mockResolvedValueOnce({ ok: false, status: 503, json: () => Promise.resolve({}) })
+            .mockResolvedValue(read('COMPLETED'))
+        renderInApp()
+        await advance(0)
+        expect(historyReads()).toBe(1)
+        expect(screen.getByTestId('mascot-loader')).toBeInTheDocument()
+
+        await advance(3_000)
+        expect(historyReads()).toBe(2)
+        expect(await screen.findByText(en.payment.success.withdrew)).toBeInTheDocument()
     })
 })
 

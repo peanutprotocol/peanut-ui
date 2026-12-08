@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { countryData } from '@/components/AddMoney/consts'
 import { formatAmountNumber, formatBankAmount } from '@/utils/currency'
 import { shortDepositReference } from '@/utils/format.utils'
-import { applyBridgeCrossCurrencyFee, getCurrencySymbol } from '@/utils/bridge.utils'
+import { getCurrencySymbol } from '@/utils/bridge.utils'
 import { bankDepositAccountRows, bankDepositCurrency, bankDepositRail } from '@/utils/bank-deposit.utils'
 import { bankPayoutMinimum } from '@/features/withdraw/amount-validation'
 import { readReturnTo, RETURN_TO_PARAM } from '@/utils/return-to.utils'
@@ -30,27 +30,6 @@ import { useDepositSuccessEntry } from '@/features/add-money/useDepositSuccessEn
 import { BankDepositSuccessView } from '@/features/add-money/components/BankDepositSuccessView'
 import { formatDepositFee } from '@/utils/fee-percent'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
-
-/**
- * TODO(architecture): Quote math is computed client-side instead of trusting backend.
- *
- * This file (and ExchangeRate component, MantecaDepositShareDetails, etc.) each
- * re-derive "amount user will receive" by multiplying raw exchange rate by amount.
- * This caused a production bug where UI promised more than Bridge actually delivered
- * because the then-active 0.5% developer fee was not baked into the displayed rate.
- * (The fee has since been zeroed — BRIDGE_DEVELOPER_FEE_RATE = 0 — but the
- * client-side-derivation hazard this note describes remains.)
- *
- * PROPER FIX: Add backend /bridge/onramp/quote and /bridge/offramp/quote endpoints
- * that return { gross, fee, net, exchangeRate }. UI displays `net`. This makes fee
- * changes propagate automatically and eliminates this whole class of bugs.
- *
- * Related: backend BRIDGE_DEVELOPER_FEE_PERCENT constant in peanut-api-ts must be
- * kept in sync manually with BRIDGE_DEVELOPER_FEE_RATE in payment.consts.ts.
- * A shared types package / OpenAPI spec would enforce this at compile time.
- *
- * See PR description of fix/bridge-fee-display-quote for full writeup.
- */
 
 type AddMoneyBankDetailsProps = {
     onBack: () => void
@@ -169,27 +148,12 @@ export default function AddMoneyBankDetails({ onBack }: AddMoneyBankDetailsProps
             const baseAmount = parseAmountToNumber(amount)
             if (baseAmount === null) return amount
             if (isNonUsdCurrency) {
-                // for non-usd deposits, show the approximate amount in usd
-                // pass through the cross-currency fee helper (currently identity —
-                // fee is 0; kept so a re-enabled FX margin propagates here)
-                const grossUsd = baseAmount * exchangeRate
-                // NOTE: pass 'USDC' (the real Bridge destination) not 'USD' — the helper
-                // mirrors backend `getBridgeDeveloperFeeParams` which treats 'usd' as the
-                // fiat rail (fee-free USD↔USDC) and 'usdc' as the stablecoin. The "$" shown
-                // to the user is just display; the on-chain transfer is EUR/GBP/MXN → USDC.
-                const netUsd = applyBridgeCrossCurrencyFee(grossUsd, onrampCurrency, 'USDC')
-                return '≈ ' + usdCurrencySymbol + ' ' + formatAmountNumber(netUsd)
+                // for non-usd deposits, show the approximate amount in usd at the quote's net rate
+                return '≈ ' + usdCurrencySymbol + ' ' + formatAmountNumber(baseAmount * exchangeRate)
             }
             return '≈ ' + currencySymbolBasedOnCountry + ' ' + formatAmountNumber(baseAmount * exchangeRate)
         },
-        [
-            exchangeRate,
-            isNonUsdCurrency,
-            usdCurrencySymbol,
-            currencySymbolBasedOnCountry,
-            parseAmountToNumber,
-            onrampCurrency,
-        ]
+        [exchangeRate, isNonUsdCurrency, usdCurrencySymbol, currencySymbolBasedOnCountry, parseAmountToNumber]
     )
 
     useEffect(() => {

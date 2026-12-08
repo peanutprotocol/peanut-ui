@@ -16,7 +16,7 @@ import { computeCardState, type CardTopLevelState } from '@/components/Card/card
 import { servedCardState } from '@/components/Card/servedCardState'
 import { pollUntilApplyAdvances, pollUntilReady } from '@/components/Card/cardApply.utils'
 import { initiateSelfHealResubmission, startKycAction } from '@/app/actions/sumsub'
-import { rainApi, type ApplyForCardResponse, type RainFundingAccess } from '@/services/rain'
+import { rainApi, type ApplyForCardResponse, type CardHoldReason, type RainFundingAccess } from '@/services/rain'
 import { useRainFunding } from '@/hooks/wallet/useRainFunding'
 import { useGrantSessionKey } from '@/hooks/wallet/useGrantSessionKey'
 import { fundingAccessQueryKey, useCardFundingAccess } from '@/hooks/useCardFundingAccess'
@@ -45,6 +45,7 @@ import {
 import { markVerifySource } from '@/features/paperwork-verification/verifySource'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 import { CARD_MIN_BALANCE_USD } from '@/features/card/cardAddMoney'
+import type { CardPendingApplication } from '@/features/card/cardViewState'
 
 const CARD_ISSUANCE_WAIT_MS = 12_000
 const CARD_ISSUANCE_POLL_MS = 2_000
@@ -89,7 +90,9 @@ export function useCardFlow() {
         staleTime: 30_000,
     })
 
-    const [pendingApplication, setPendingApplication] = useState<'pending-identity' | 'pending' | null>(null)
+    const [pendingApplication, setPendingApplication] = useState<CardPendingApplication | null>(null)
+    // Why the card gate holds the card; read only while the hold shows.
+    const [holdReason, setHoldReason] = useState<CardHoldReason | null>(null)
     const {
         overview,
         isLoading: overviewLoading,
@@ -465,21 +468,22 @@ export function useCardFlow() {
             }
             setSupportRequired(null)
             const pendingWithoutProvider = res.status === 'pending' && !('rainUserId' in res && res.rainUserId)
-            if (pendingWithoutProvider && user?.identityVerification?.oneShot !== true) {
-                // An older API uses this response for a held legacy claim.
-                // Keep the current apply or terms screen available for retry.
-                const message = t('page.applyFailed')
-                setPendingApplication(null)
-                setApplyError(message)
-                awaitingIssuanceRef.current = false
-                invalidateOverview()
-                posthog.capture(ANALYTICS_EVENTS.CARD_APPLY_FAILED, { error_message: message })
-                return false
-            }
+            const heldFor = res.status === 'pending' && 'holdReason' in res ? res.holdReason : undefined
             if (res.status === 'pending-identity' || pendingWithoutProvider) {
                 setPendingTerms(null)
                 setPendingCountryConfirmation(null)
-                setPendingApplication(res.status === 'pending-identity' ? 'pending-identity' : 'pending')
+                // Nothing reached Rain. When the card gate holds the card it says why, and the hold shows the
+                // person's step, one-shot users included (TASK-24764). Without a reason, a one-shot user's held
+                // claim is replayed by a job; for anyone else work on the account holds the card and nothing
+                // re-applies by itself: the person applies again when they come back.
+                setHoldReason(heldFor ?? null)
+                setPendingApplication(
+                    res.status === 'pending-identity'
+                        ? 'pending-identity'
+                        : heldFor || user?.identityVerification?.oneShot !== true
+                          ? 'setup-hold'
+                          : 'pending'
+                )
                 awaitingIssuanceRef.current = false
                 invalidateOverview()
                 return !pendingWithoutProvider
@@ -571,7 +575,6 @@ export function useCardFlow() {
             user?.identityVerification?.oneShot,
             userId,
             connectedAddress,
-            t,
         ]
     )
 
@@ -1241,6 +1244,7 @@ export function useCardFlow() {
         setPlanRefusal,
         pendingQuestions,
         pendingApplication,
+        holdReason: pendingApplication === 'setup-hold' ? holdReason : null,
         setPendingQuestions,
         handleQuestionsDone,
         kycFlow,

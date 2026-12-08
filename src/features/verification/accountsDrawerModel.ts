@@ -239,7 +239,9 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         transfers,
         arsPay,
         pixSend,
-        otherWays: allWords.includes('not_approved'),
+        // a review has no set time: while no bank account works, the working route keeps the user able to add money
+        otherWays:
+            allWords.includes('not_approved') || (allWords.includes('under_review') && !words.includes('available')),
         hasWorkingBank: words.includes('available'),
         lateWait: [...mine, ...transfers].some(late),
     }

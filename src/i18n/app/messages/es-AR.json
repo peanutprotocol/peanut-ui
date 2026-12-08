@@ -1137,7 +1137,10 @@
             "requiresInfoWaitBody": "No tenés que hacer nada más por ahora. Tu solicitud va a avanzar cuando nuestro socio de tarjetas revise tu documento.",
             "requiresSupportBody": "Tuvimos un problema al procesar tu solicitud de tarjeta. Nuestro equipo necesita revisarlo. Escribile a soporte y lo resolvemos.",
             "rejectedBody": "Podés seguir usando Peanut sin problema para depositar, retirar y pagar con cripto.",
-            "geoBlockedBody": "La disponibilidad de la tarjeta depende de dónde vivís. Podés seguir usando las otras funciones de Peanut disponibles para vos."
+            "geoBlockedBody": "La disponibilidad de la tarjeta depende de dónde vivís. Podés seguir usando las otras funciones de Peanut disponibles para vos.",
+            "setupHoldIdCheckBody": "Terminá tu verificación de identidad para pedir la tarjeta.",
+            "setupHoldReviewBody": "Estamos revisando tus datos. Volvé cuando terminemos para pedir la tarjeta.",
+            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta antes de que puedas pedir la tarjeta. Contactá a soporte y lo resolvemos."
         },
         "cancel": {
             "body": "No vas a poder volver a usarla.",
@@ -1933,7 +1936,8 @@
                 "title": "Agregá un comprobante de domicilio"
             },
             "loadFailed": {
-                "description": "Revisá tu conexión e intentá de nuevo. Tus respuestas hasta ahora están guardadas."
+                "description": "Revisá tu conexión e intentá de nuevo. Tus respuestas hasta ahora están guardadas.",
+                "updatingDescription": "Tu verificación se está actualizando, intentá de nuevo en un minuto."
             },
             "pickerTitle": {
                 "actingAsIntermediary": "En nombre de quién enviás dinero"

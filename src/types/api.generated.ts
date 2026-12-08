@@ -11782,6 +11782,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            holdReason?: "identity-restart" | "in-review" | "sent-back" | "residence-change" | "unknown";
                             message: string;
                             rainUserId?: string;
                             /** @enum {string} */

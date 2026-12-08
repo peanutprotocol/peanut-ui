@@ -4918,7 +4918,8 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     // TASK-23054: a UK IBAN is paid EUR over SEPA; a UK sort-code account GBP.
     // Pick one, type 50 in its currency (or toggle to USD) and continue to the
-    // review. The quote answers 0.8955 per USD, and 55.84 USDC for a typed 50.
+    // review. The quote answers 0.8955 per USD, 55.84 USDC for a typed 50, and
+    // a payout of 44.77 for a typed $50.
     'withdraw-payout-currency': {
         route: '/withdraw',
         about: 'Withdraw to a UK IBAN (paid EUR) or a UK sort-code account (paid GBP): the review currency.',
@@ -4942,7 +4943,7 @@ export const FIXTURES: Record<string, Fixture> = {
                     },
                 ],
             },
-            'GET /bridge/offramp/quote': { rate: '0.8955', sourceAmount: '55.84' },
+            'GET /bridge/offramp/quote': { rate: '0.8955', sourceAmount: '55.84', destinationAmount: '44.77' },
         },
     },
     // TASK-23054: a USD withdrawal goes by bank transfer (ACH, with a free

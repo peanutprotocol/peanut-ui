@@ -48,13 +48,15 @@ export function RequestBankInstructions({
 
     // The API's figure knows the rate it used and whether it is exact, so it
     // beats a client-side conversion. The client rate is read only for an API
-    // that sends no figure for this account's currency.
+    // that sends no figure for this account's currency. The payer's transfer is
+    // a deposit, so it is the buy side (TASK-25700).
     const serverAmount = readServerPayerAmount(instructions.payerAmount)
     const hasServerAmount = serverAmount?.currency === accountCurrency
     const { exchangeRate } = useExchangeRate({
         sourceCurrency: 'USD',
         destinationCurrency: accountCurrency,
         enabled: !hasServerAmount && accountCurrency !== 'USD',
+        side: 'buy',
     })
 
     const rows = account.instructions ? instructionRows(account.instructions, rowLabels, railLabels) : []

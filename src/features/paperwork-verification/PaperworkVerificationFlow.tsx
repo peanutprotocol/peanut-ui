@@ -332,7 +332,7 @@ function PaperworkVerificationAccount({
     identityRef.current = user?.identityVerification
     const [state, setState] = useState<
         | { kind: 'loading' }
-        | { kind: 'failed' }
+        | { kind: 'failed'; updating?: boolean }
         | { kind: 'residence-not-supported' }
         | { kind: 'rejected'; status?: SumsubKycStatus }
         | { kind: 'setup'; needs: KycPlanNeed[] }
@@ -474,7 +474,10 @@ function PaperworkVerificationAccount({
                 },
                 ANALYTICS_EVENTS.KYC_PV_LOAD_FAILED
             )
-            setState({ kind: 'failed' })
+            setState({
+                kind: 'failed',
+                updating: failure?.status === 503 || failure?.code === 'feature_setup_unavailable',
+            })
         }
     }, [])
 
@@ -497,7 +500,11 @@ function PaperworkVerificationAccount({
                 {state.kind === 'loading' ? (
                     <VerifyLoading onBack={exit} />
                 ) : (
-                    <LoadFailed onRetry={() => void load()} onHome={() => router.push('/home')} />
+                    <LoadFailed
+                        updating={state.updating}
+                        onRetry={() => void load()}
+                        onHome={() => router.push('/home')}
+                    />
                 )}
             </PaperworkVerificationTrackingProvider>
         )

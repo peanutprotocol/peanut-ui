@@ -13,14 +13,23 @@ export function VerifyLoading({ onBack }: { onBack: () => void }) {
     return <StepsScreen phase="loading" onBack={onBack} />
 }
 
-export function LoadFailed({ onRetry, onHome }: { onRetry: () => void; onHome: () => void }) {
+export function LoadFailed({
+    onRetry,
+    onHome,
+    updating = false,
+}: {
+    onRetry: () => void
+    onHome: () => void
+    /** True when the API returned 503 (verification state temporarily updating). */
+    updating?: boolean
+}) {
     const t = useTranslations('kyc.paperworkVerification')
     const controls = useKycControl('load-failed')
     return (
         <VerifyHeroLayout
-            pose="sad"
-            title={t('loadFailed.title')}
-            description={t('loadFailed.description')}
+            pose={updating ? 'thinking' : 'sad'}
+            title={t(updating ? 'loadFailed.updatingTitle' : 'loadFailed.title')}
+            description={t(updating ? 'loadFailed.updatingDescription' : 'loadFailed.description')}
             footer={
                 <VerifyFooter
                     actions={

@@ -1959,7 +1959,11 @@
             "geoBlockedTitle": "Tarjetas aún no disponibles en esta región",
             "geoBlockedBody": "La disponibilidad de la tarjeta depende de dónde vives. Puedes seguir usando las otras funciones de Peanut disponibles para ti.",
             "geoBlockedPolicyLink": "Ver qué regiones están restringidas",
-            "pendingIdentityBody": "Vamos a configurar tu tarjeta cuando termine la verificación de identidad."
+            "pendingIdentityBody": "Vamos a configurar tu tarjeta cuando termine la verificación de identidad.",
+            "setupHoldTitle": "Tarjeta en espera",
+            "setupHoldIdCheckBody": "Termina tu verificación de identidad para pedir la tarjeta.",
+            "setupHoldReviewBody": "Estamos revisando tus datos. Vuelve cuando terminemos para pedir la tarjeta.",
+            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta antes de que puedas pedir la tarjeta. Contacta a soporte y lo resolvemos."
         },
         "cancel": {
             "title": "¿Cancelar la tarjeta?",
@@ -4254,6 +4258,8 @@
             "loadFailed": {
                 "title": "No pudimos cargar esto",
                 "description": "Revisa tu conexión e inténtalo de nuevo. Tus respuestas hasta ahora están guardadas.",
+                "updatingTitle": "Tu verificación se está actualizando",
+                "updatingDescription": "Tu verificación se está actualizando, inténtalo de nuevo en un minuto.",
                 "retry": "Intentar de nuevo"
             },
             "toggleNotes": {

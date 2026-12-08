@@ -33,7 +33,7 @@ export type WithdrawBankStep = (typeof WITHDRAW_BANK_STEPS)[number]
  * What a Bridge bank withdrawal pays out, for the review and success screens
  * (TASK-23054). `currency` is what the transfer sends (lowercase ISO, from the
  * account type). `amount` is the bank amount: typed by the user when
- * `enteredInBankCurrency`, else the USD amount at the quote `rate`. Both are
+ * `enteredInBankCurrency`, else the quote's payout for the USD amount. Both are
  * absent for a USD payout, and `amount` until the first quote loads.
  */
 export interface ReviewPayout {
