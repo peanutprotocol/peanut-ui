@@ -23,6 +23,7 @@ const APP_DIR = path.join(__dirname, '..', 'src', 'app')
 // everything else (marketing, blog, locale pages) is web-only.
 const ITEMS_TO_DISABLE = [
     { path: 'api', type: 'dir' },
+    { path: '.well-known', type: 'dir' }, // web-only SKAN/AdAttributionKit postback-copy receivers
     { path: 'go', type: 'dir' }, // web-only redirect map
     { path: 'c', type: 'dir' }, // web-only creator landing pages
     { path: 'q', type: 'dir' }, // marketing QR handoff is web-only

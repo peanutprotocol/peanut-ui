@@ -7,7 +7,8 @@ import {
     trackDeferredHandoffCreated,
 } from '@/utils/deferred-link'
 import { Button } from '@/components/0_Bruddle/Button'
-import { STORE_NAME, STORE_URL, type MigrationSurface } from '@/constants/migration.consts'
+import { STORE_NAME, STORE_URL, iosStoreUrlWithCampaign, type MigrationSurface } from '@/constants/migration.consts'
+import { currentCampaignToken } from '@/utils/in-app-handoff'
 import { storeForDevice, storeIcon, trackStoreClick } from '@/utils/migration.utils'
 import { useDeviceType } from '@/hooks/useGetDeviceType'
 
@@ -37,7 +38,13 @@ export default function StoreBadges({
             {stores.map((s, i) => (
                 <a
                     key={s}
-                    href={payload && s === 'android' ? playStoreUrlWithReferrer(payload) : STORE_URL[s]}
+                    href={
+                        s === 'android'
+                            ? payload
+                                ? playStoreUrlWithReferrer(payload)
+                                : STORE_URL.android
+                            : iosStoreUrlWithCampaign(currentCampaignToken())
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => {

@@ -30,10 +30,20 @@ export const useCopyLinkActions = (
         if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current)
 
         try {
+            const currentUrl = new URL(window.location.href)
+            const hasAcquisitionContext =
+                currentUrl.pathname.startsWith('/invite') ||
+                currentUrl.pathname.startsWith('/c/') ||
+                currentUrl.searchParams.has('code') ||
+                currentUrl.searchParams.has('badge_campaign')
             const redirectUri = searchParams.get('redirect_uri')
-            const urlToCopy = redirectUri
-                ? `${window.location.origin}${decodeURIComponent(redirectUri)}`
-                : window.location.href
+            let urlToCopy = window.location.href
+            if (redirectUri && !hasAcquisitionContext) {
+                const decoded = decodeURIComponent(redirectUri)
+                if (decoded.startsWith('/') && !/^\/[\\/]/.test(decoded)) {
+                    urlToCopy = `${window.location.origin}${decoded}`
+                }
+            }
 
             if (!(await copyTextToClipboard(urlToCopy))) {
                 toast.error(t('unsupportedBrowserModal.copyErrorToast'))
