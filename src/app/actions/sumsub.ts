@@ -323,7 +323,12 @@ export const initiateSumsubKyc = async (
         })
 
         if (!decoded.ok) {
+            if (signal?.aborted) throw signal.reason
             if (decoded.kind !== 'http') {
+                // An undecodable 2xx body (truncated JSON or invalid shape) cannot prove the
+                // API did not commit. When a signal is bound, throw so the entry flow reconciles
+                // before retrying instead of treating it as a definite refusal.
+                if (signal) throw new Error(decoded.error)
                 return { error: decoded.error, code: 'invalid_response' }
             }
             const responseJson = errorBodyOf(decoded.body)
