@@ -16,6 +16,7 @@ import { installReferrerCapability as InstallReferrer } from './install-referrer
 import { sanitizeRedirectURL } from './cookie-url.utils'
 import { toInviteCode } from './invite-code.utils'
 import { deepLinkToNativePath } from './native-routes'
+import { stripAdClickIds } from './ad-click-id-privacy'
 import {
     readInviteCode,
     readInviteIntent,
@@ -293,40 +294,9 @@ function stripLocalePrefix(path: string): string {
     return first && isValidLocale(first) ? '/' + rest.join('/') + suffix : path
 }
 
-/**
- * ad click identifiers that must never cross from web to app
- * (TASK-23382, decision 2). campaign source/medium/campaign/content may cross;
- * a per-click identifier may not. keep lowercase; matching is case-insensitive.
- */
-const CLICK_ID_PARAMS = [
-    'gclid',
-    'gbraid',
-    'wbraid',
-    'dclid',
-    'fbclid',
-    'twclid',
-    'ttclid',
-    'msclkid',
-    'li_fat_id',
-    'sc_click_id',
-    'rdt_cid',
-    'yclid',
-    'epik',
-]
-
 /** removes every ad click identifier from a dest's query; path and hash stay. */
 function stripClickIds(dest: string): string {
-    const queryStart = dest.indexOf('?')
-    if (queryStart < 0) return dest
-    const hashStart = dest.indexOf('#', queryStart)
-    const query = hashStart >= 0 ? dest.slice(queryStart + 1, hashStart) : dest.slice(queryStart + 1)
-    const hash = hashStart >= 0 ? dest.slice(hashStart) : ''
-    const params = new URLSearchParams(query)
-    for (const key of [...params.keys()]) {
-        if (CLICK_ID_PARAMS.includes(key.toLowerCase())) params.delete(key)
-    }
-    const kept = params.toString()
-    return dest.slice(0, queryStart) + (kept ? '?' + kept : '') + hash
+    return stripAdClickIds(dest)
 }
 
 /**
@@ -793,11 +763,15 @@ async function restorePayload(
     extraFields?: Record<string, boolean>
 ): Promise<RestoredContext> {
     const restored = applyDeferredPayload(payload, channel === 'referrer' ? 'install_referrer' : 'clipboard')
+    let restoredAttribution: SignupAttributionContext | null = null
     if (payload.attribution && deferredAnalyticsAllowed(payload)) {
         // WKWebView can discard the cookie immediately. Await the native
         // write using the decoded evidence before registration or a restart.
-        const persisted = readSignupAttribution() ?? { ...payload.attribution, captureMethod: 'deferred_link' as const }
-        await persistSignupAttribution(persisted)
+        restoredAttribution = readSignupAttribution() ?? {
+            ...payload.attribution,
+            captureMethod: 'deferred_link' as const,
+        }
+        await persistSignupAttribution(restoredAttribution)
     }
     const restoreFields: Record<string, boolean | string> = {
         has_dest: !!restored.dest,
@@ -822,9 +796,10 @@ async function restorePayload(
     // Register only after the privacy-preserving restore event above. The
     // journey id is useful on subsequent native events, but must not turn the
     // restore telemetry into a payload dump.
-    if (payload.attribution && deferredAnalyticsAllowed(payload) && typeof posthog.register === 'function') {
+    // Not a cookie re-read: on iOS it returns null and registers nothing.
+    if (restoredAttribution && typeof posthog.register === 'function') {
         try {
-            posthog.register(signupAttributionPosthogProperties(readSignupAttribution()))
+            posthog.register(signupAttributionPosthogProperties(restoredAttribution))
         } catch {}
     }
 
