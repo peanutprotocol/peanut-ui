@@ -4,6 +4,15 @@ import InvitesPage from './InvitesPage'
 
 import { refreshKillSwitches } from '@/features/kill-switches/kill-switches-store'
 
+// the money switch is on unless a test reads the real store; kill-switches-store.test.ts covers its answers
+let mockRealOfferSwitch = false
+jest.mock('@/features/kill-switches/useKillSwitches', () => {
+    const actual = jest.requireActual('@/features/kill-switches/useKillSwitches')
+    return {
+        ...actual,
+        useReferralOfferLive: () => (mockRealOfferSwitch ? actual.useReferralOfferLive() : true),
+    }
+})
 // only the kill-switch route is answered here; every other call keeps the real fetch
 const mockKillSwitchesAnswer = jest.fn()
 jest.mock('@/utils/api-fetch', () => {
@@ -890,14 +899,30 @@ describe('invite and badge campaign routing boundaries', () => {
             expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
         })
 
-        // the team phase (TASK-25295): the global switch stays off and only a listed inviter's lookup says eligible
-        it('follows the api answer alone, with the global money switch off', async () => {
-            mockKillSwitchesAnswer.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) })
-            await act(() => refreshKillSwitches())
+        it('hides the offer until the api turns the money switch on', async () => {
+            mockRealOfferSwitch = true
+            const answer = async (body: unknown) => {
+                mockKillSwitchesAnswer.mockResolvedValueOnce({ ok: true, status: 200, json: async () => body })
+                await act(() => refreshKillSwitches())
+            }
             try {
                 renderGuestInvite(true)
+                // before any answer
+                expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
+                expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+
+                // also the team phase (TASK-25295): eligible for a listed inviter, global switch off
+                await answer({})
+                expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+
+                await answer({ referralV3OfferLive: false })
+                expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+
+                await answer({ referralV3OfferLive: true })
                 expect(await screen.findByText(OFFER)).toBeInTheDocument()
             } finally {
+                // the store keeps no reset, so later tests go back to the mocked switch
+                mockRealOfferSwitch = false
                 localStorage.clear()
             }
         })
