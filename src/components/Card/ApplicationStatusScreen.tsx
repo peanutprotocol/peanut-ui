@@ -247,10 +247,10 @@ const ApplicationStatusScreen: FC<Props> = ({
                                 {idCheck.error}
                             </Callout>
                         )}
-                        {/* a review leaves nothing to do: a primary support button would invite "still waiting?" tickets */}
+                        {/* support is secondary only beside the ID check button (design.md: a lone button is primary) */}
                         {onContactSupport && (
                             <Button
-                                variant={idCheckLabel || isReview ? 'secondary' : 'primary'}
+                                variant={idCheckLabel ? 'secondary' : 'primary'}
                                 className="w-full"
                                 onClick={() => {
                                     track('support', 'tap')
