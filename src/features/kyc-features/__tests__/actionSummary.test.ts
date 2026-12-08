@@ -158,6 +158,34 @@ describe('actionSummaryKey', () => {
             'finishVerification',
         ],
         [
+            'generic requirements_missing does not override specific levelKey (tax_identification_number)',
+            { state: 'action_required', reason: 'requirements_missing', action: 'sumsub:tin' },
+            [{ key: 'sumsub:tin', kind: 'sumsub', purpose: 'bridge', levelKey: 'tax_identification_number' }],
+            'addTaxId',
+        ],
+        [
+            'generic requirements_missing does not override specific levelKey (source_of_funds)',
+            { state: 'action_required', reason: 'requirements_missing', action: 'sumsub:sof' },
+            [{ key: 'sumsub:sof', kind: 'sumsub', purpose: 'bridge', levelKey: 'source_of_funds' }],
+            'addSourceOfFunds',
+        ],
+        [
+            'generic requirements_missing does not override specific levelKey (pep_documentation)',
+            { state: 'action_required', reason: 'requirements_missing', action: 'sumsub:pep' },
+            [{ key: 'sumsub:pep', kind: 'sumsub', purpose: 'bridge', levelKey: 'pep_documentation' }],
+            'addDeclaration',
+        ],
+        [
+            'specific supplement:tax_identification_number action beats generic requirements_missing',
+            {
+                state: 'action_required',
+                reason: 'requirements_missing',
+                action: 'supplement:tax_identification_number',
+            },
+            [],
+            'addTaxId',
+        ],
+        [
             'unknown action_required shows no summary line',
             { state: 'action_required', reason: 'future_api_reason' },
             [],

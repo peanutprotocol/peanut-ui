@@ -208,6 +208,12 @@ function refusalOf(status: number, data: unknown): SendOutcome {
     }
     if (status === 404 || status === 409) return { kind: 'changed' }
     if (status === 422) return { kind: 'refused' }
+    // Only the API's own typed 502/503 refusals prove Bridge did not receive the answers.
+    // Gateway 502/504 timeouts and untyped 5xx errors may arrive after forwarding, so treat them
+    // as unknown and let the UI reconcile submission status before resending.
+    if (status === 502 && code === 'provider_unavailable') return { kind: 'failed' }
+    if (status === 503 && code === 'unavailable') return { kind: 'failed' }
+    if (status >= 500) return { kind: 'unknown' }
     return { kind: 'failed' }
 }
 

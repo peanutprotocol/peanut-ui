@@ -221,7 +221,10 @@ export type StatusWord = (typeof STATUS_WORDS)[number]
 export function statusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
     const word = entryWord(entry)
     const request = entry?.informationRequest
-    return request && word && HELD_BY_REQUEST.has(word) ? requestWord(request.state) : word
+    if (!request || !word || !HELD_BY_REQUEST.has(word)) return word
+    // Do not let a preparing or in_review information request hide the user's own pending action step.
+    if (word === 'action_needed' && request.state !== 'open') return word
+    return requestWord(request.state)
 }
 
 /**

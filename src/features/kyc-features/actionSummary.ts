@@ -41,7 +41,6 @@ export type ActionSummaryKey = (typeof ACTION_SUMMARY_KEYS)[number]
 
 const TOS_REASONS: ReadonlySet<string> = new Set(['bridge_tos_required', 'bridge_tos_v2_required'])
 const HOME_ADDRESS_REASONS: ReadonlySet<string> = new Set(['residence_unresolved', 'address_of_residence'])
-const PROOF_OF_ADDRESS_REASONS: ReadonlySet<string> = new Set(['requirements_missing', 'proof_of_address'])
 const TAX_ID_REASONS: ReadonlySet<string> = new Set([
     'tax_identification_number',
     'eea_tin_reupload',
@@ -67,6 +66,26 @@ const LOCAL_VERIFY_REASONS: ReadonlySet<string> = new Set([
     'manteca_action_correction_required',
 ])
 
+function classifySpecificCode(code: string | undefined): ActionSummaryKey | null {
+    if (!code) return null
+    if (TOS_REASONS.has(code)) return 'acceptTerms'
+    if (code === 'email_required') return 'addEmail'
+    if (HOME_ADDRESS_REASONS.has(code)) return 'addHomeAddress'
+    if (code === 'proof_of_address') return 'addProofOfAddress'
+    if (TAX_ID_REASONS.has(code)) return 'addTaxId'
+    if (SOURCE_OF_FUNDS_REASONS.has(code)) return 'addSourceOfFunds'
+    if (DECLARATION_REASONS.has(code)) return 'addDeclaration'
+    if (QUESTION_REASONS.has(code)) return 'answerQuestions'
+    if (code === 'birth_details') return 'addBirthDetails'
+    if (EXTRA_DETAILS_REASONS.has(code)) return 'addDetails'
+    if (code === 'id_expired') return 'idExpired'
+    if (code === 'bridge_id_photo_replica') return 'retakeIdPhoto'
+    if (DIFFERENT_ID_REASONS.has(code)) return 'verifyDifferentId'
+    if (RESTART_ID_REASONS.has(code)) return 'verifyAgain'
+    if (LOCAL_VERIFY_REASONS.has(code)) return 'finishVerification'
+    return null
+}
+
 /**
  * Returns the one-line action summary key for an `action_needed` feature report entry, or `null`
  * when the entry does not ask the user for an action.
@@ -80,32 +99,26 @@ export function actionSummaryKey(
     if (isBankPostalCodeStep(entry)) return 'correctPostalCode'
 
     const action = entryAction(entry, nextActions)
-    // Check both the entry's reason and the matched action's levelKey so an unfamiliar or generic
-    // reason code still resolves to the specific Sumsub RFI ask when levelKey names it.
-    const reasons = [entry.reason, action?.levelKey].filter((value): value is string => !!value)
-    const hasReason = (allowed: ReadonlySet<string>) => reasons.some((value) => allowed.has(value))
-    const hasExactReason = (expected: string) => reasons.includes(expected)
+    if (action?.kind === 'accept-tos') return 'acceptTerms'
+    if (action?.kind === 'provide-email') return 'addEmail'
+    if (entry.action === RESIDENCE_ADDRESS_ACTION_KEY) return 'addHomeAddress'
 
-    if (action?.kind === 'accept-tos' || hasReason(TOS_REASONS)) return 'acceptTerms'
-    if (action?.kind === 'provide-email' || hasExactReason('email_required')) return 'addEmail'
-    if (entry.action === RESIDENCE_ADDRESS_ACTION_KEY || hasReason(HOME_ADDRESS_REASONS)) return 'addHomeAddress'
-    if (hasReason(PROOF_OF_ADDRESS_REASONS) || entry.action?.startsWith('supplement:')) return 'addProofOfAddress'
-    if (hasReason(TAX_ID_REASONS)) return 'addTaxId'
-    if (hasReason(SOURCE_OF_FUNDS_REASONS)) return 'addSourceOfFunds'
-    if (hasReason(DECLARATION_REASONS)) return 'addDeclaration'
-    if (hasReason(QUESTION_REASONS)) return 'answerQuestions'
-    if (hasExactReason('birth_details')) return 'addBirthDetails'
-    if (hasReason(EXTRA_DETAILS_REASONS)) return 'addDetails'
-    if (hasExactReason('id_expired')) return 'idExpired'
-    if (hasExactReason('bridge_id_photo_replica')) return 'retakeIdPhoto'
-    if (hasReason(DIFFERENT_ID_REASONS)) return 'verifyDifferentId'
-    if (action?.kind === 'restart-identity' || hasReason(RESTART_ID_REASONS)) return 'verifyAgain'
+    // Check specific action identifiers (levelKey, supplement suffix) before generic entry.reason
+    // so a generic reason such as `requirements_missing` never overrides a specific step like Tax ID.
+    const supplementKey = entry.action?.startsWith('supplement:') ? entry.action.slice('supplement:'.length) : undefined
+    const specific =
+        classifySpecificCode(action?.levelKey) ??
+        classifySpecificCode(supplementKey) ??
+        classifySpecificCode(entry.reason)
+    if (specific) return specific
+
+    if (action?.kind === 'restart-identity') return 'verifyAgain'
     if (action?.kind === 'bridge-hosted') {
         if (action.purpose === BRIDGE_HOSTED_SELFIE_PURPOSE || action.requirementKey?.toLowerCase().includes('selfie'))
             return 'takeSelfie'
         return 'providerCheck'
     }
-    if (hasReason(LOCAL_VERIFY_REASONS)) return 'finishVerification'
+    if (entry.reason === 'requirements_missing' || entry.action?.startsWith('supplement:')) return 'addProofOfAddress'
     return null
 }
 

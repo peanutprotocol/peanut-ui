@@ -69,6 +69,19 @@ describe('the request on the accounts', () => {
         )
     })
 
+    it('does not let a preparing or in_review request hide the user’s own pending action step (F0437)', () => {
+        const postalRefusal = {
+            state: 'refused' as const,
+            reason: 'invalid_bank_postal_code',
+            provider: 'bridge',
+        }
+        const pendingStep = { state: 'action_required' as const, action: 'supplement:proof_of_address' }
+        expect(statusWord(wordOf('preparing', postalRefusal as never).bank.accounts.USD)).toBe('action_needed')
+        expect(statusWord(wordOf('in_review', postalRefusal as never).bank.accounts.USD)).toBe('action_needed')
+        expect(statusWord(wordOf('preparing', pendingStep as never).bank.accounts.USD)).toBe('action_needed')
+        expect(statusWord(wordOf('in_review', pendingStep as never).bank.accounts.USD)).toBe('action_needed')
+    })
+
     it('leaves an account that works, one not asked for and the other providers alone', () => {
         const held = wordOf('open')
         expect(statusWord(held.bank.accounts.EUR)).toBe('available')
@@ -158,6 +171,10 @@ describe('sendInformationRequestAnswers', () => {
         [json(422, { code: 'refused_by_provider' }), { kind: 'refused' }],
         [json(502, { code: 'provider_unavailable' }), { kind: 'failed' }],
         [json(503, { code: 'unavailable' }), { kind: 'failed' }],
+        [json(504, {}), { kind: 'unknown' }],
+        [json(502, {}), { kind: 'unknown' }],
+        [json(500, {}), { kind: 'unknown' }],
+        [json(503, {}), { kind: 'unknown' }],
     ])('maps %#', async (response, outcome) => {
         mockApiFetch.mockResolvedValue(response)
         expect(await send()).toEqual(outcome)
