@@ -2,9 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import StoreBadges from '../StoreBadges'
 import { copyAndroidClipboardHandoff, copyClipboardHandoff, trackDeferredHandoffCreated } from '@/utils/deferred-link'
 
+let mockDeviceType: 'web' | 'ios' | 'android' = 'web'
 jest.mock('@/hooks/useGetDeviceType', () => ({
     DeviceType: { WEB: 'web', IOS: 'ios', ANDROID: 'android' },
-    useDeviceType: () => ({ deviceType: 'web' }),
+    useDeviceType: () => ({ deviceType: mockDeviceType }),
 }))
 jest.mock('@/utils/migration.utils', () => ({
     trackStoreClick: jest.fn(),
@@ -18,12 +19,14 @@ jest.mock('@/utils/deferred-link', () => ({
     playStoreUrlWithReferrer: (payload: string) => `https://play.google.com/store/apps?referrer=${payload}`,
 }))
 jest.mock('@/components/0_Bruddle/Button', () => ({
-    Button: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+    Button: ({ children, href }: { children: React.ReactNode; href?: string }) =>
+        href ? <a href={href}>{children}</a> : <span>{children}</span>,
 }))
 
 const payload = 'pnutdl=1&badge_campaign=door&dest=%2Fcard'
 beforeEach(() => {
     jest.clearAllMocks()
+    mockDeviceType = 'web'
     jest.mocked(copyClipboardHandoff).mockResolvedValue(undefined)
 })
 
@@ -86,4 +89,21 @@ it('does not count bare store links as deferred handoffs', () => {
     fireEvent.click(screen.getByRole('link', { name: 'App Store' }))
     expect(trackDeferredHandoffCreated).not.toHaveBeenCalled()
     expect(copyClipboardHandoff).not.toHaveBeenCalled()
+})
+
+it('renders a secondary Open Peanut open.peanut.me CTA on iOS when a deferred payload is present', () => {
+    mockDeviceType = 'ios'
+    render(<StoreBadges surface="landing_door" payload={payload} iosPayload={`${payload}&invite=nita&fbclid=DROP`} />)
+    const openLink = screen.getByRole('link', { name: 'Open Peanut' })
+    const href = openLink.getAttribute('href') ?? ''
+    expect(href).toContain('https://open.peanut.me/home?')
+    expect(href).toContain('pnutdl=1')
+    expect(href).toContain('invite=nita')
+    expect(href).not.toContain('fbclid')
+})
+
+it('omits Open Peanut CTA on iOS when no deferred payload is present', () => {
+    mockDeviceType = 'ios'
+    render(<StoreBadges surface="landing_hero" />)
+    expect(screen.queryByRole('link', { name: 'Open Peanut' })).not.toBeInTheDocument()
 })

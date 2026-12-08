@@ -137,11 +137,15 @@ export default function SmartStoreRedirect() {
         [payload]
     )
 
+    const isRetiredTrackedEntry = mounted && isTrackedLinkEntry(window.location)
+
     const openAppHref =
-        inSocialBrowser && targetStore && (iosPayload || payload)
+        !inNativeApp && !isRetiredTrackedEntry && targetStore && (iosPayload || payload)
             ? targetStore === 'ios'
                 ? buildIosOpenPeanutUrl(iosPayload ?? payload)
-                : buildAndroidIntentUrl(payload, typeof window !== 'undefined' ? window.location.href : undefined)
+                : inSocialBrowser
+                  ? buildAndroidIntentUrl(payload, typeof window !== 'undefined' ? window.location.href : undefined)
+                  : null
             : null
 
     // Count the automatic redirect and any fallback taps as one handoff per visit.

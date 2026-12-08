@@ -14,7 +14,7 @@ describe('in-app-handoff helpers', () => {
             'i=juanacervio&fbclid=IwAR_123',
             'https://peanut.me/app?i=juanacervio&fbclid=IwAR_123'
         )
-        expect(intent).toContain('intent://peanut.me/home?i=juanacervio&app_entry=1#Intent;')
+        expect(intent).toContain('intent://peanut.me/home?i=juanacervio&pnutdl=1&app_entry=1#Intent;')
         expect(intent).toContain('package=me.peanut.wallet;')
         expect(intent).toContain(
             `S.browser_fallback_url=${encodeURIComponent('https://peanut.me/app?i=juanacervio')};end`
@@ -24,7 +24,7 @@ describe('in-app-handoff helpers', () => {
         // Rejects off-origin fallback URLs
         const safeIntent = buildAndroidIntentUrl('i=nita', 'https://evil.com/phish')
         expect(safeIntent).not.toContain('evil.com')
-        expect(safeIntent).toContain(encodeURIComponent('https://peanut.me/app?i=nita&app_entry=1'))
+        expect(safeIntent).toContain(encodeURIComponent('https://peanut.me/app?i=nita&pnutdl=1&app_entry=1'))
     })
 
     it('reads utm_campaign from current URL for App Store ct=<campaign> token', () => {

@@ -316,6 +316,9 @@ describe('ad landing link (/app with campaign parameters)', () => {
         visit(AD_QUERY)
         renderPage()
         expect(locationReplace).not.toHaveBeenCalled()
+        const openAppLink = screen.getByRole('link', { name: 'Open Peanut' })
+        expect(openAppLink.getAttribute('href')).toContain('https://open.peanut.me/home?')
+        expect(openAppLink.getAttribute('href')).toContain('pnutdl=1')
         fireEvent.click(storeButton(/app store/i))
         expect(mockCopyClipboardHandoff).toHaveBeenCalledTimes(1)
         const payload = parseDeferredPayload(mockCopyClipboardHandoff.mock.calls[0][0])!
