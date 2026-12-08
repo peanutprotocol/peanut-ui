@@ -887,15 +887,21 @@ export function useQrPayFlowController(
           : null
     // Avenia: the review's rate and fee rows (TASK-24967: the variable fees in the rate, the flat fee as
     // the row), or neither row before a review names them; never the market rate. Another pay-route
-    // provider keeps the all-in rate and its flat fee.
+    // provider keeps the all-in rate and its flat fee. While the reais typed are reviewed, the rows load.
+    const conversionPending = isPixPay && pixPayment.isQuotingAmount
     const providerRows = isPixPay && showsProviderRateAndFee(providerId)
     const reviewedPair = providerRows ? pixRateAndFee(pixPayReviewed) : null
     const shownRate = providerRows ? (reviewedPair?.exchangeRate ?? null) : allInRate
-    const hideRate = providerRows && !reviewedPair
+    const hideRate = providerRows && !reviewedPair && !conversionPending
     const pixPayFee = providerRows ? reviewedPair?.providerFeeBrl : pixPayReviewed?.fixedFeeBrl
-    // the form's "Provider fee" row, shared with the Pix withdrawal; the Manteca lock carries none (`QrPaymentLock`)
-    const providerFee: string | null =
-        isPixPay && pixPayFee && Number(pixPayFee) > 0 ? formatBankAmount(pixPayFee, 'BRL') : null
+    // the form's "Provider fee" row, shared with the Pix withdrawal; the Manteca lock carries none (`QrPaymentLock`).
+    // null loads it while Avenia reviews the reais typed.
+    const providerFee: string | null | undefined =
+        isPixPay && pixPayFee && Number(pixPayFee) > 0
+            ? formatBankAmount(pixPayFee, 'BRL')
+            : providerRows && conversionPending
+              ? null
+              : undefined
     // a fee is shown before Pay, even when it is none: Manteca's QR carries none, and a reviewed Pix names its own
     // (a Pix not reviewed yet names nothing, so no row claims it is free)
     const noFee = !isPixPay || (pixPayFee !== undefined && pixPayFee !== null && Number(pixPayFee) === 0)
@@ -1857,11 +1863,13 @@ export function useQrPayFlowController(
         shownRate,
         /** No rate row: Avenia's review names no rate of its own yet (`pixRateAndFee`). */
         hideRate,
+        /** The reais typed are being reviewed: the field's conversion and the rate load, never an older figure. */
+        conversionPending,
         paymentStatus,
-        /** Manteca's pending payment: the API notifies when it settles, so the screen can say so. */
-        pendingNotifiesOnSettle: !isPixPay,
         /** A person at Peanut is looking at the payment: the status view offers support. */
         paymentNeedsSupport: isPixPay && pixPayOutcome === 'needs-support',
+        /** A refunded Pix pay-route payment whose money is still on its way back. */
+        refundReturning: isPixPay && pixPayment.payment?.state === 'refunding',
         /** Who was paid and the reais they got, for the success view. */
         paidTo: isPixPay
             ? (pixPayment.payment?.merchantName ?? pixPayMerchant?.merchantName ?? '')

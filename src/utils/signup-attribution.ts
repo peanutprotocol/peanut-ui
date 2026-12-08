@@ -6,6 +6,7 @@ import { getFromCookie, saveToCookie } from './cookie-url.utils'
 import posthog from 'posthog-js'
 import { isAnalyticsCaptureBuild, posthogProjectKey } from './posthog-setup'
 import { isTrackedLinkEntry, trackedLinkAnalyticsAllowed } from '@/features/tracked-links/eligibility'
+import { commitPendingAdClick } from './ad-click-attribution'
 
 export const SIGNUP_ATTRIBUTION_COOKIE = 'signupAttribution'
 export const SIGNUP_ATTRIBUTION_SCHEMA_VERSION = '1'
@@ -279,7 +280,11 @@ export function captureSignupAttribution({
     const touch = currentTouch(includeDocumentReferrer)
     if (!touch) return null
 
-    return captureTouch(touch)
+    const captured = captureTouch(touch)
+    if (captured && captured.platform === 'web') {
+        commitPendingAdClick(captured.journeyId)
+    }
+    return captured
 }
 
 /** A tracked-link opening joins the journey and keeps its last touch (a legacy link or a restored handoff). */

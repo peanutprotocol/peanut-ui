@@ -16,6 +16,7 @@ import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFl
 import { EInviteType } from '@/services/services.types'
 import { disableDemoMode, isDemoMode } from '@/utils/demo'
 import { readInviteCode, stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
+import { CLIPBOARD_URL_SEEN_KEY, clipboardHandoffString } from '@/utils/deferred-link'
 import { settlePendingInviteAttribution } from '@/services/pending-invite-attribution'
 import {
     controlsOf,
@@ -77,6 +78,12 @@ jest.mock('posthog-js', () => ({
     },
 }))
 let mockIOSNative = false
+// the capacitor platform the hook reads to tell an ios paste stash from an android launch read
+let mockCapacitorIOS = false
+jest.mock('@/utils/capacitor', () => ({
+    ...jest.requireActual('@/utils/capacitor'),
+    isIOSNative: () => mockCapacitorIOS,
+}))
 // undefined keeps the config's value; one test turns the stop switch on
 let mockOfferStopped: boolean | undefined
 jest.mock('@/constants/referral-v3.consts', () => {
@@ -96,6 +103,16 @@ jest.mock('@/utils/native-platform', () => {
     }
 })
 jest.mock('@/components/Setup/components/SetupLanguageSwitcher', () => ({ SetupLanguageSwitcher: () => null }))
+// the native clipboard: the metadata check says a url is there; the read is what the paste alert guards
+const mockClipboardRead = jest.fn()
+const mockClipboardWrite = jest.fn(async (_value: unknown) => {})
+jest.mock('@/utils/clipboard-detect', () => ({
+    clipboardHasStrings: async () => true,
+    clipboardHasProbableWebUrl: async () => true,
+}))
+jest.mock('@capacitor/clipboard', () => ({
+    Clipboard: { read: () => mockClipboardRead(), write: (value: unknown) => mockClipboardWrite(value) },
+}))
 
 const SUGGEST_PATH = '/users/username/suggest'
 const FLAG = 'signup-rollout-inviter-suggestions'
@@ -196,6 +213,7 @@ beforeEach(() => {
     disableDemoMode()
     mockIsLoading = false
     mockIOSNative = false
+    mockCapacitorIOS = false
     mockOfferStopped = undefined
     for (const key of Object.keys(mockFlags)) delete mockFlags[key]
     // stands in for the api: it finds the friend's market by the residence answer sent (argentina, brazil)
@@ -722,14 +740,7 @@ describe('04 Invite: "Did you mean" chips (flag signup-rollout-inviter-suggestio
 })
 
 describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
-    const rawEnd: Record<TestLocale, string> = {
-        en: 'Jan 7',
-        'es-419': '7 ene',
-        'es-AR': '7 ene',
-        'pt-BR': '7 de jan',
-    }
-    const offer = (locale: TestLocale = 'en') =>
-        k('invite.offer', { spend: 100, reward: 10, endDate: rawEnd[locale] }, locale)
+    const offer = (locale: TestLocale = 'en') => k('invite.offer', { spend: 100, reward: 10 }, locale)
     const title = () => screen.getByRole('heading', { level: 1 })
 
     beforeEach(() => {
@@ -928,27 +939,24 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         expect(screen.getByText(loose(offer()))).toBeInTheDocument()
     })
 
-    // S-3, S-4: the invite page's own sentence, and the end date in the order the rewards screen prints
-    it('says the offer in the invite page words, with the end date the other offer surfaces use', async () => {
+    // S-3: the invite page's own sentence; no end date since Konrad's review (TASK-25297)
+    it('says the offer in the invite page words, with no end date', async () => {
         stashInvite('mike', EInviteType.DIRECT)
         renderInvite({ residence: 'BR' })
         await advance(0)
-        expect(screen.getByText(loose(offer()))).toHaveTextContent(
-            'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
-        )
+        expect(screen.getByText(loose(offer()))).toHaveTextContent('Get $10 back when you spend $100.')
     })
 
     it.each([
-        ['es-419', 'USD 100', '7 ene'],
-        ['es-AR', 'USD 100', '7 ene'],
-        ['pt-BR', 'USD 100', '7 de jan'],
-    ] as const)('(%s) writes dollars as USD and the end date in the short form', async (locale, money, end) => {
+        ['es-419', 'USD 100'],
+        ['es-AR', 'USD 100'],
+        ['pt-BR', 'USD 100'],
+    ] as const)('(%s) writes dollars as USD', async (locale, money) => {
         stashInvite('mike', EInviteType.DIRECT)
         renderInvite({ residence: 'BR', locale })
         await advance(0)
         const line = screen.getByText(loose(offer(locale)))
         expect(line).toHaveTextContent(money)
-        expect(line).toHaveTextContent(`${end}.`)
         expect(line.textContent).not.toContain('US$')
     })
 
@@ -1090,5 +1098,160 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         expect(skip()).toBeInTheDocument()
         await typeAndSettle('mike')
         expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+    })
+})
+
+// iOS: the first launch only checks that a url is on the clipboard; the read, and the system paste alert, follow a tap
+describe('04 Invite: paste an invite link (iOS, TASK-25291)', () => {
+    const pasteButton = () => screen.queryByRole('button', { name: k('invite.pasteAria') })
+    const helper = () => screen.queryByText(loose(k('invite.pasteHelper')))
+    /** What the first launch leaves when it saw a probable url on the clipboard. */
+    const launchSawUrl = () => localStorage.setItem(CLIPBOARD_URL_SEEN_KEY, String(Date.now()))
+
+    it('no url on the clipboard: the step looks as today, with no paste icon and no helper line', async () => {
+        renderInvite()
+        await advance(0)
+        expect(pasteButton()).not.toBeInTheDocument()
+        expect(helper()).not.toBeInTheDocument()
+    })
+
+    it('a url on the clipboard: the paste icon and helper show while the field is empty, and hide while typing', async () => {
+        launchSawUrl()
+        renderInvite()
+        await advance(0)
+        expect(pasteButton()).toBeInTheDocument()
+        expect(helper()).toBeInTheDocument()
+        expect(mockClipboardRead).not.toHaveBeenCalled()
+        type('al')
+        expect(pasteButton()).not.toBeInTheDocument()
+        expect(helper()).not.toBeInTheDocument()
+        type('')
+        expect(pasteButton()).toBeInTheDocument()
+    })
+
+    it('paste with our link fills the inviter, found, editable with Skip; the icon hides and Continue credits it', async () => {
+        launchSawUrl()
+        mockClipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=mike&dest=%2Fhome') })
+        renderInvite()
+        await advance(0)
+        await tap(pasteButton()!)
+        await advance(0)
+        expect(field()).toHaveValue('mike')
+        expect(field()).not.toHaveAttribute('readonly')
+        expect(mockValidateInviter).toHaveBeenCalledWith('mike', undefined)
+        expect(setupState()).toBe('found')
+        expect(screen.getByText(loose(k('invite.found', { name: 'mike' })))).toBeInTheDocument()
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(loose(k('invite.title')))
+        expect(pasteButton()).not.toBeInTheDocument()
+        expect(helper()).not.toBeInTheDocument()
+        expect(skip()).toBeInTheDocument()
+        // the hand-off is off the clipboard, so clearing the field does not offer it again
+        expect(mockClipboardWrite).toHaveBeenCalledWith({ string: ' ' })
+        type('')
+        expect(pasteButton()).not.toBeInTheDocument()
+        await typeAndSettle('mike')
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('mike')
+        expect(readInviteCode()).toBe('mike')
+    })
+
+    it('paste, then Skip: the pasted inviter is not credited', async () => {
+        launchSawUrl()
+        mockClipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=mike') })
+        renderInvite()
+        await advance(0)
+        await tap(pasteButton()!)
+        await advance(0)
+        await tap(skip())
+        expect(probe.context.inviteSelection).toBe('')
+        expect(readInviteCode()).toBe('')
+    })
+
+    it('paste, then another inviter and Continue: the typed inviter is credited', async () => {
+        launchSawUrl()
+        mockClipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=mike') })
+        renderInvite()
+        await advance(0)
+        await tap(pasteButton()!)
+        await advance(0)
+        await typeAndSettle('bobby')
+        await tap(primary())
+        expect(probe.context.inviteSelection).toBe('bobby')
+        expect(readInviteCode()).toBe('bobby')
+    })
+
+    it('Don’t Allow: the icon and helper stay, the field takes focus and nothing else changes', async () => {
+        launchSawUrl()
+        mockClipboardRead.mockRejectedValue(new Error('user declined'))
+        renderInvite()
+        await advance(0)
+        await tap(pasteButton()!)
+        expect(field()).toHaveFocus()
+        expect(field()).toHaveValue('')
+        expect(pasteButton()).toBeInTheDocument()
+        expect(helper()).toBeInTheDocument()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(mockValidateInviter).not.toHaveBeenCalled()
+    })
+
+    it('a copied link that is not an invite: a field error, the icon stays, and typing clears the error', async () => {
+        launchSawUrl()
+        mockClipboardRead.mockResolvedValue({ value: 'https://example.com/an-article' })
+        renderInvite()
+        await advance(0)
+        await tap(pasteButton()!)
+        expect(screen.getByRole('alert')).toHaveTextContent(loose(k('invite.pasteMiss')))
+        expect(field()).toHaveAttribute('aria-invalid', 'true')
+        expect(pasteButton()).toBeInTheDocument()
+        // the error replaces the helper line
+        expect(helper()).not.toBeInTheDocument()
+        expect(readInviteCode()).toBe('')
+        type('al')
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(field()).not.toHaveAttribute('aria-invalid')
+    })
+    it('a pasted inviter stays editable with Skip after Continue and a remount', async () => {
+        mockCapacitorIOS = true
+        launchSawUrl()
+        mockClipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=mike') })
+        const first = renderInvite()
+        await advance(0)
+        await tap(pasteButton()!)
+        await advance(0)
+        await tap(primary())
+        expect(readInviteCode()).toBe('mike')
+        first.unmount()
+
+        renderInvite()
+        await advance(0)
+        expect(field()).toHaveValue('mike')
+        expect(field()).not.toHaveAttribute('readonly')
+        expect(skip()).toBeInTheDocument()
+    })
+
+    it('an android launch read of the same hand-off still locks the step', async () => {
+        stashInvite('mike', EInviteType.DIRECT, 'clipboard')
+        renderInvite()
+        await advance(0)
+        expect(field()).toHaveValue('mike')
+        expect(field()).toHaveAttribute('readonly')
+        expect(within(footer()).queryByRole('button', { name: k('common.skip') })).toBeNull()
+    })
+
+    it('our hand-off without an inviter: it is consumed, the error shows, and the icon hides', async () => {
+        launchSawUrl()
+        mockClipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&dest=%2Fhome') })
+        renderInvite()
+        await advance(0)
+        await tap(pasteButton()!)
+        expect(screen.getByRole('alert')).toHaveTextContent(loose(k('invite.pasteMiss')))
+        expect(field()).toHaveAttribute('aria-invalid', 'true')
+        // the clipboard is cleared, so a second tap has nothing to read
+        expect(mockClipboardWrite).toHaveBeenCalled()
+        expect(pasteButton()).not.toBeInTheDocument()
+        expect(helper()).not.toBeInTheDocument()
+        type('al')
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(field()).not.toHaveAttribute('aria-invalid')
     })
 })

@@ -36,6 +36,7 @@ const amount = {
     price: 5.4,
     // the minimum's quote: its rate, and a fee that is not the user's
     rateAndFee: { exchangeRate: 5.37, providerFeeBrl: '0.98' },
+    pending: false,
     isLoading: false,
     isError: false,
     onRetry: noop,
@@ -218,6 +219,23 @@ describe('PixWithdrawForm', () => {
         renderForm({ display: null, total: undefined, canConfirm: false, amount: { ...amount, rateAndFee: null } })
         expect(screen.queryByText(en.qrPay.info.exchangeRate)).toBeNull()
         expect(screen.queryByText(/^1 USD =/)).toBeNull()
+    })
+
+    // Aleks, 2026-12-08: the field showed the last amount's USD and rate, then blinked to the new ones. While the
+    // amount on screen is quoted, the conversion, the rate and the fee load; the fee row stays on screen.
+    it('loads the conversion, the rate and the fee while the amount on screen is quoted, and shows no older figure', () => {
+        const { container } = renderForm({
+            display: null,
+            total: null,
+            canConfirm: false,
+            amount: { ...amount, pending: true },
+        })
+        expect(screen.getByText(en.qrPay.info.exchangeRate)).toBeInTheDocument()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+        expect(screen.queryByText(/≈/)).toBeNull()
+        // the conversion line, the rate, the fee and the Total
+        expect(container.querySelectorAll('.animate-spin')).toHaveLength(4)
     })
 
     // the quote of the amount on screen is in flight: the Total row waits for it rather than showing an estimate

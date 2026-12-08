@@ -19,7 +19,7 @@ import { quoteMovedAgainstUser, signMatchesDisplay, toApiDecimal } from '@/featu
 import { isUnderPixMinimum } from '@/features/pix/pixQuote.utils'
 import { clearDepositMaybeSent, depositMaybeSent, markDepositMaybeSent } from '@/features/pix/pixWithdrawSent'
 import { usePixRefusalMessage } from '@/features/pix/usePixRefusalMessage'
-import { BALANCE_DECREASE, TRANSACTIONS } from '@/constants/query.consts'
+import { BALANCE_DECREASE, PIX_PAY, TRANSACTIONS } from '@/constants/query.consts'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
 import { areEvmAddressesEqual, isTxReverted } from '@/utils/general.utils'
 import { captureNetworkTriagedFailure } from '@/utils/network-triage'
@@ -28,6 +28,7 @@ import { qrInitIdempotencyKey } from '@/utils/qr-payment.utils'
 import { rhinoDepositWithIdCalls } from '@/utils/rhino-deposit.utils'
 import { sleepUnlessCancelled } from '@/utils/cancellable-wait'
 import { QR_INIT_CODE } from './init-error-classifier'
+import { isPixPaymentOpen } from './pixPaymentOpen'
 import {
     createQrPaymentAttemptTelemetry,
     trackPixQrInitResult,
@@ -46,8 +47,6 @@ const FALLBACK_ARRIVAL_SECONDS = 90
 /** A retried open that the first request still holds (`QR_INIT_IN_PROGRESS`) waits this long, this often. */
 const OPEN_IN_PROGRESS_RETRIES = 3
 const OPEN_IN_PROGRESS_WAIT_MS = 1_500
-/** The pay routes' key for one balance-decreasing payment, so no second one starts while it is pending. */
-const PIX_PAY = 'pix-pay'
 
 /**
  * Where one payment stands, for the screens the QR flow already has:
@@ -61,8 +60,6 @@ export type PixPayOutcome = 'processing' | 'paid' | 'refunded' | 'cancelled' | '
 
 /** What this session did with the payment: nothing yet, its open or signature in flight, or sent. */
 type PayPhase = 'idle' | 'opening' | 'signing' | 'sent' | 'unconfirmed'
-
-const TERMINAL_STATES: ReadonlySet<PixPayment['state']> = new Set(['paid', 'refunded', 'cancelled', 'needs_support'])
 
 export function pixPayOutcome(
     payment: Pick<PixPayment, 'state'> | undefined,
@@ -270,6 +267,7 @@ export function usePixPayment({
     }, [typedBrl])
 
     const { mutateAsync: sendDeposit } = useMutation({
+        // the pay routes' key for one balance-decreasing payment, so no second one starts while it is pending
         mutationKey: [BALANCE_DECREASE, PIX_PAY],
         // a second send of the same deposit could pay twice
         retry: false,
@@ -503,16 +501,13 @@ export function usePixPayment({
     // ---- the outcome ---------------------------------------------------------------------------
     const signedHere = phase === 'sent' || phase === 'unconfirmed'
     const mayHaveSent = signedHere || (!!intentId && depositMaybeSent(intentId))
+    // A history push refetches an open payment's read at once (SocketQueryRefresh); the poll is the fallback.
     const read = useQuery({
-        queryKey: ['pix-pay', intentId],
+        queryKey: [PIX_PAY, intentId],
         queryFn: () => pixApi.readPayment(intentId!),
         enabled: enabled && !!intentId && phase !== 'opening' && phase !== 'signing',
-        refetchInterval: (query) => {
-            const state = query.state.data?.state
-            // read until the payment can no longer be funded: the API ends an unfunded one (cancelled)
-            if (state && TERMINAL_STATES.has(state)) return false
-            return READ_POLL_MS
-        },
+        // read until the payment can no longer be funded: the API ends an unfunded one (cancelled)
+        refetchInterval: (query) => (isPixPaymentOpen(query.state.data) ? READ_POLL_MS : false),
     })
     // While this session waits for the passkey on the payment it just opened, that payment has no
     // outcome yet: the review stays with Pay loading. An outcome this page does not know (a reload,

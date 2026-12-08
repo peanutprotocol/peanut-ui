@@ -94,7 +94,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             status: 'ACTIVE',
             spendBand: 'FROM_100_TO_10K',
             earnedUsd: 20,
-            nextStep: { spendUsd: 250, inviterRewardUsd: 10 },
+            nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0.5 },
             inReview: false,
             invitedCount: 2,
         },
@@ -105,7 +105,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             status: 'ACTIVE',
             spendBand: 'FROM_100_TO_10K',
             earnedUsd: 20,
-            nextStep: { spendUsd: 250, inviterRewardUsd: 10 },
+            nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0.3 },
             inReview: true,
             invitedCount: 0,
         },
@@ -116,7 +116,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             status: 'SIGNED_UP',
             spendBand: 'UNDER_100',
             earnedUsd: 0,
-            nextStep: { spendUsd: 100, inviterRewardUsd: 20 },
+            nextStep: { spendUsd: 100, inviterRewardUsd: 20, progress: 0 },
             inReview: false,
             invitedCount: 0,
         },
@@ -132,7 +132,16 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             invitedCount: 1,
         },
     ],
-    season: { id: 'season-1', name: 'Navidad', endDate: '2027-01-07' },
+    season: {
+        id: 'season-1',
+        name: 'Navidad',
+        endDate: '2027-01-07',
+        spendEndDate: '2027-02-06',
+        steps: [
+            { spendUsd: 100, inviterRewardUsd: 20 },
+            { spendUsd: 250, inviterRewardUsd: 10 },
+        ],
+    },
     legacyEarnedUsd: 23.18,
     legacyPendingUsd: 12.4,
     offerStopped: false,
@@ -280,7 +289,13 @@ export const REWARDS_NEW_INVITER: RewardsResponse = {
 export const REWARDS_ONE_IN_REVIEW: RewardsResponse = {
     balance: { availableUsd: 0, lockedUsd: 0, inReviewUsd: 20, nextExpiry: null },
     rewards: [REWARDS_EXAMPLE.rewards[0]],
-    friends: [{ ...REWARDS_EXAMPLE.friends[1], earnedUsd: 20, nextStep: { spendUsd: 250, inviterRewardUsd: 10 } }],
+    friends: [
+        {
+            ...REWARDS_EXAMPLE.friends[1],
+            earnedUsd: 20,
+            nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0.3 },
+        },
+    ],
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
     offerStopped: false,
@@ -412,7 +427,7 @@ export const REWARDS_CIRCLE_NO_INVITES: RewardsResponse = {
     friends: REWARDS_SCREEN_DEFAULT.friends.map((f) => ({ ...f, invitedCount: 0 })),
 }
 
-/** "Circle of friends" for a busy inviter: six friends, four of whom invited people of their own; ben invited 250, drawn as 10 dots */
+/** "Circle of friends" for a busy inviter: six friends, four of whom invited people of their own; ben invited 250, drawn as 3 blank circles */
 export const REWARDS_CIRCLE_BUSY: RewardsResponse = {
     ...REWARDS_SCREEN_DEFAULT,
     friends: [
@@ -425,7 +440,7 @@ export const REWARDS_CIRCLE_BUSY: RewardsResponse = {
     ],
 }
 
-/** "Circle of friends" past its bound: 220 friends, so the circle draws the newest 150 and rewards lists the newest 10 */
+/** "Circle of friends" past its bound: 220 friends, so the circle draws the newest 10 and the list holds all 220 */
 export const REWARDS_CIRCLE_CROWDED: RewardsResponse = {
     ...REWARDS_SCREEN_DEFAULT,
     friends: Array.from({ length: 220 }, (_, i) => ({

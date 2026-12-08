@@ -430,6 +430,418 @@
 				}
 			}
 		},
+		"/app-events/click": {
+			"post": {
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"clickId": {
+										"maxLength": 512,
+										"minLength": 1,
+										"type": "string"
+									},
+									"clickIdType": {
+										"maxLength": 32,
+										"minLength": 1,
+										"type": "string"
+									},
+									"clickedAt": {
+										"format": "date-time",
+										"type": "string"
+									},
+									"country": {
+										"maxLength": 2,
+										"minLength": 2,
+										"type": "string"
+									},
+									"ipAddress": {
+										"maxLength": 64,
+										"type": "string"
+									},
+									"journeyId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"landingPath": {
+										"maxLength": 512,
+										"minLength": 1,
+										"type": "string"
+									},
+									"platform": {
+										"anyOf": [
+											{
+												"enum": [
+													"meta"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"x"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"google"
+												],
+												"type": "string"
+											}
+										]
+									},
+									"privacyOptOut": {
+										"type": "boolean"
+									},
+									"userAgent": {
+										"maxLength": 512,
+										"type": "string"
+									}
+								},
+								"required": [
+									"journeyId",
+									"platform",
+									"clickIdType",
+									"clickId",
+									"clickedAt",
+									"landingPath",
+									"country"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"202": {
+						"content": {
+							"application/json": {
+								"example": {
+									"accepted": true
+								},
+								"schema": {
+									"properties": {
+										"accepted": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"accepted"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/app-events/config": {
+			"get": {
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"enabled": true,
+									"metaAppId": "123456789012345",
+									"startedAt": "2026-12-08T00:00:00.000Z"
+								},
+								"schema": {
+									"properties": {
+										"enabled": {
+											"type": "boolean"
+										},
+										"metaAppId": {
+											"anyOf": [
+												{
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"startedAt": {
+											"anyOf": [
+												{
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										}
+									},
+									"required": [
+										"enabled",
+										"startedAt",
+										"metaAppId"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/app-events/install": {
+			"post": {
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"advertisingId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"advertisingIdState": {
+										"anyOf": [
+											{
+												"enum": [
+													"present"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"none"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"unknown"
+												],
+												"type": "string"
+											}
+										]
+									},
+									"installationId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"installedAt": {
+										"format": "date-time",
+										"type": "string"
+									},
+									"metaInstallReferrer": {
+										"properties": {
+											"actualTimestamp": {
+												"minimum": 0,
+												"type": "integer"
+											},
+											"installReferrer": {
+												"maxLength": 4096,
+												"minLength": 1,
+												"type": "string"
+											},
+											"isCt": {
+												"maximum": 1,
+												"minimum": 0,
+												"type": "integer"
+											},
+											"provider": {
+												"anyOf": [
+													{
+														"enum": [
+															"facebook"
+														],
+														"type": "string"
+													},
+													{
+														"enum": [
+															"instagram"
+														],
+														"type": "string"
+													},
+													{
+														"enum": [
+															"facebook_lite"
+														],
+														"type": "string"
+													}
+												]
+											}
+										},
+										"required": [
+											"installReferrer"
+										],
+										"type": "object"
+									},
+									"platform": {
+										"maxLength": 16,
+										"type": "string"
+									},
+									"playInstallBeginTimestampSeconds": {
+										"minimum": 0,
+										"type": "integer"
+									},
+									"playInstallReferrer": {
+										"maxLength": 2048,
+										"type": "string"
+									},
+									"playReferrerClickTimestampSeconds": {
+										"minimum": 0,
+										"type": "integer"
+									},
+									"userAgent": {
+										"maxLength": 512,
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"installationId",
+									"installedAt",
+									"platform",
+									"userAgent"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"202": {
+						"content": {
+							"application/json": {
+								"example": {
+									"accepted": true,
+									"installationId": "3f0c2a5e-8d1b-4c7a-9e2f-6b5d4a3c2b1a"
+								},
+								"schema": {
+									"properties": {
+										"accepted": {
+											"type": "boolean"
+										},
+										"installationId": {
+											"format": "uuid",
+											"type": "string"
+										}
+									},
+									"required": [
+										"accepted"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/app-events/store-tap": {
+			"post": {
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"journeyId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"landingPath": {
+										"maxLength": 512,
+										"type": "string"
+									},
+									"store": {
+										"anyOf": [
+											{
+												"enum": [
+													"android"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"ios"
+												],
+												"type": "string"
+											}
+										]
+									}
+								},
+								"required": [
+									"journeyId",
+									"store"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"202": {
+						"content": {
+							"application/json": {
+								"example": {
+									"accepted": true
+								},
+								"schema": {
+									"properties": {
+										"accepted": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"accepted"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
 		"/apple-app-site-association": {
 			"get": {
 				"responses": {
@@ -12663,7 +13075,7 @@
 											"type": "boolean"
 										},
 										"referralOfferEligible": {
-											"description": "True when the offer is live (kill_switch.referralV3OfferLive), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair.",
+											"description": "True when the offer is live (kill_switch.referralV3Mode is live), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair, and in the team phase (kill_switch.referralV3TeamUsers) when the inviter is not on the team list.",
 											"type": "boolean"
 										},
 										"username": {
@@ -23099,6 +23511,40 @@
 									"anyOf": [
 										{
 											"properties": {
+												"holdReason": {
+													"anyOf": [
+														{
+															"enum": [
+																"identity-restart"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"in-review"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"sent-back"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"residence-change"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"unknown"
+															],
+															"type": "string"
+														}
+													]
+												},
 												"message": {
 													"type": "string"
 												},
@@ -30473,6 +30919,7 @@
 											"invitedCount": 2,
 											"nextStep": {
 												"inviterRewardUsd": 10,
+												"progress": 0.5,
 												"spendUsd": 250
 											},
 											"spendBand": "FROM_100_TO_10K",
@@ -30487,6 +30934,7 @@
 											"invitedCount": 0,
 											"nextStep": {
 												"inviterRewardUsd": 10,
+												"progress": 0.3,
 												"spendUsd": 250
 											},
 											"spendBand": "FROM_100_TO_10K",
@@ -30501,6 +30949,7 @@
 											"invitedCount": 0,
 											"nextStep": {
 												"inviterRewardUsd": 20,
+												"progress": 0,
 												"spendUsd": 100
 											},
 											"spendBand": "UNDER_100",
@@ -30650,7 +31099,18 @@
 									"season": {
 										"endDate": "2027-01-07",
 										"id": "season-1",
-										"name": "Navidad"
+										"name": "Navidad",
+										"spendEndDate": "2027-02-06",
+										"steps": [
+											{
+												"inviterRewardUsd": 20,
+												"spendUsd": 100
+											},
+											{
+												"inviterRewardUsd": 10,
+												"spendUsd": 250
+											}
+										]
 									}
 								},
 								"schema": {
@@ -30755,6 +31215,12 @@
 																		"minimum": 0,
 																		"type": "number"
 																	},
+																	"progress": {
+																		"description": "How far the friend is from the previous step (or $0) to this one, floored to a tenth: 0, 0.1, ... 0.9. Coarse on purpose, so it never gives the friend's exact spend.",
+																		"maximum": 0.9,
+																		"minimum": 0,
+																		"type": "number"
+																	},
 																	"spendUsd": {
 																		"description": "The friend's lifetime card and QR spend that reaches the step.",
 																		"minimum": 0,
@@ -30763,7 +31229,8 @@
 																},
 																"required": [
 																	"spendUsd",
-																	"inviterRewardUsd"
+																	"inviterRewardUsd",
+																	"progress"
 																],
 																"type": "object"
 															},
@@ -30987,12 +31454,42 @@
 														"name": {
 															"description": "For example \"Navidad\".",
 															"type": "string"
+														},
+														"spendEndDate": {
+															"description": "The last day a friend's card and QR spend counts toward a step, inclusive, in Buenos Aires and São Paulo time (UTC-3).",
+															"format": "date",
+															"type": "string"
+														},
+														"steps": {
+															"description": "The inviter's steps in the season, lowest spend first.",
+															"items": {
+																"properties": {
+																	"inviterRewardUsd": {
+																		"description": "What the inviter gets at that step.",
+																		"minimum": 0,
+																		"type": "number"
+																	},
+																	"spendUsd": {
+																		"description": "The friend's lifetime card and QR spend that reaches the step.",
+																		"minimum": 0,
+																		"type": "number"
+																	}
+																},
+																"required": [
+																	"spendUsd",
+																	"inviterRewardUsd"
+																],
+																"type": "object"
+															},
+															"type": "array"
 														}
 													},
 													"required": [
 														"id",
 														"name",
-														"endDate"
+														"endDate",
+														"spendEndDate",
+														"steps"
 													],
 													"type": "object"
 												},
@@ -49044,6 +49541,10 @@
 										"profileNameLocked": {
 											"type": "boolean"
 										},
+										"referralV3OfferLive": {
+											"description": "True when referral v3 money is live for this user: kill_switch.referralV3Mode is live and, in the team phase (kill_switch.referralV3TeamUsers), the user is on the list.",
+											"type": "boolean"
+										},
 										"residence": {
 											"anyOf": [
 												{
@@ -49486,7 +49987,316 @@
 										"residenceRestrictions",
 										"residence",
 										"depositAccounts",
-										"supportLinkedAccounts"
+										"supportLinkedAccounts",
+										"referralV3OfferLive"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/me/ad-measurement": {
+			"get": {
+				"parameters": [
+					{
+						"in": "query",
+						"name": "installationId",
+						"required": false,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "x-peanut-client-platform",
+						"required": false,
+						"schema": {
+							"maxLength": 32,
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"available": true,
+									"enabled": true
+								},
+								"schema": {
+									"properties": {
+										"available": {
+											"type": "boolean"
+										},
+										"enabled": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"enabled",
+										"available"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			},
+			"put": {
+				"parameters": [
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "x-peanut-client-platform",
+						"required": false,
+						"schema": {
+							"maxLength": 32,
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"enabled": {
+										"type": "boolean"
+									},
+									"installationId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"source": {
+										"anyOf": [
+											{
+												"enum": [
+													"signup"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"settings"
+												],
+												"type": "string"
+											}
+										]
+									},
+									"userAgent": {
+										"maxLength": 512,
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"enabled"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"available": true,
+									"enabled": true
+								},
+								"schema": {
+									"properties": {
+										"available": {
+											"type": "boolean"
+										},
+										"enabled": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"enabled",
+										"available"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/me/ad-measurement/skan": {
+			"get": {
+				"parameters": [
+					{
+						"in": "query",
+						"name": "firstLaunchAt",
+						"required": false,
+						"schema": {
+							"format": "date-time",
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"coarseValue": "medium",
+									"eligible": true,
+									"fineValue": 40,
+									"lockWindow": false,
+									"schemaVersion": 1
+								},
+								"schema": {
+									"properties": {
+										"coarseValue": {
+											"anyOf": [
+												{
+													"enum": [
+														"low"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"medium"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"high"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"eligible": {
+											"type": "boolean"
+										},
+										"fineValue": {
+											"maximum": 63,
+											"minimum": 0,
+											"type": "integer"
+										},
+										"lockWindow": {
+											"type": "boolean"
+										},
+										"schemaVersion": {
+											"minimum": 1,
+											"type": "integer"
+										}
+									},
+									"required": [
+										"eligible"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
 									],
 									"type": "object"
 								}

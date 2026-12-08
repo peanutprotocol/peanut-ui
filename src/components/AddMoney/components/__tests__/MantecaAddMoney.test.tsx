@@ -1473,6 +1473,24 @@ describe('fund-origin refusal during deposit', () => {
         expect(lastInputStepProps!.error).toBe(en.errors.mantecaFundOriginRequired)
     })
 
+    test('falls back to generic fund-origin copy when the API limit currency does not match the deposit currency', async () => {
+        setCountry('argentina')
+        mockQueryState.amount = '2500000'
+        mockDeposit.mockRejectedValueOnce(
+            new ApiError('This amount requires proof of fund origin.', {
+                status: 422,
+                code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+                limit: { amount: '100', currency: 'USDT' },
+            })
+        )
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe(en.errors.mantecaFundOriginRequired)
+        expect(lastInputStepProps!.error).not.toContain('USDT')
+    })
+
     test('lowering the amount after a fund-origin refusal clears the error and opens deposit details', async () => {
         setCountry('argentina')
         mockQueryState.amount = '2500000'

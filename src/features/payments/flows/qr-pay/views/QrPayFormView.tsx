@@ -53,6 +53,7 @@ export function QrPayFormView() {
         amountFixed,
         shownRate,
         hideRate,
+        conversionPending,
         pixKeyLabel,
         pixKeyOwner,
         isAwaitingPixKeyOwner,
@@ -125,7 +126,7 @@ export function QrPayFormView() {
     // always set here — the guard only carries that fact to the type level.
     if (!currency) return null
 
-    // the USD a foreign card would have cost on top, when the comparison holds for this currency
+    // the USD a foreign card would have cost on top, when a live comparison holds for this currency
     const savingsInCents = hasCardMarkupComparison(currency.code)
         ? calculateSavingsInCents(usdAmount, cardMarkup?.rate)
         : 0
@@ -211,6 +212,7 @@ export function QrPayFormView() {
                         }}
                         setSecondaryAmount={setAmount}
                         disabled={!!qrPayment || isLoading || amountFixed}
+                        conversionPending={conversionPending}
                         walletBalance={balance ? formatUnits(balance, PEANUT_WALLET_TOKEN_DECIMALS) : undefined}
                         hideBalance
                         // only show balance error if limits blocking card is not displayed (warnings can coexist)
@@ -235,7 +237,13 @@ export function QrPayFormView() {
                     )}
 
                     <PaymentDetailsCard
-                        rate={hideRate ? undefined : { price: shownRate ?? currency.price, code: currency.code }}
+                        rate={
+                            conversionPending
+                                ? null
+                                : hideRate
+                                  ? undefined
+                                  : { price: shownRate ?? currency.price, code: currency.code }
+                        }
                         savings={savings}
                         providerFee={providerFee}
                         noFee={noFee}

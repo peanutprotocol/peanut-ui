@@ -5,11 +5,11 @@ import type { TransactionDetails } from '../transactionTransformer'
 import { useReceiptReferralAction } from '../useReceiptReferralAction'
 import type { ShareActionOptions } from '@/components/Global/ShareButton/useShareAction'
 
-// the money switch is on here; InvitesPage.test.tsx shows it off hiding a real surface, and
-// kill-switches-store.test.ts covers off, missing and failed answers
+// the global money switch is on unless a test turns it off; kill-switches-store.test.ts covers its answers
+let mockOfferLiveForEveryone = true
 jest.mock('@/features/kill-switches/useKillSwitches', () => ({
     ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
-    useReferralOfferLive: () => true,
+    useReferralOfferLive: () => mockOfferLiveForEveryone,
 }))
 
 jest.mock('posthog-js', () => ({ capture: jest.fn() }))
@@ -19,7 +19,9 @@ jest.mock('@/hooks/useReferralOfferTranslations', () => ({
 }))
 jest.mock('next-intl', () => ({ useLocale: () => 'en' }))
 
-const mockUser: { user: { username: string }; residence?: unknown } = { user: { username: 'kush' } }
+const mockUser: { user: { username: string }; residence?: unknown; referralV3OfferLive?: boolean } = {
+    user: { username: 'kush' },
+}
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: mockUser }) }))
 
 let mockIsActivated = true
@@ -80,6 +82,8 @@ describe('useReceiptReferralAction', () => {
         mockIsActivated = true
         lastShareOptions = null
         delete mockUser.residence
+        delete mockUser.referralV3OfferLive
+        mockOfferLiveForEveryone = true
     })
 
     test('eligible completed private outbound payment returns the drawer row', () => {
@@ -99,6 +103,26 @@ describe('useReceiptReferralAction', () => {
             expect(lastShareOptions?.text).toBeUndefined()
 
             mockUser.residence = { verified: null, declared: { country: 'AR' } }
+            run(tx())
+            expect(lastShareOptions?.text).toBe('inviteFriendsModal.shareTextOffer')
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    test('in the team phase the share text names the offer only for a listed sharer (TASK-25295)', () => {
+        jest.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), doNotFake: ['nextTick', 'queueMicrotask'] })
+        try {
+            mockOfferLiveForEveryone = false
+            mockUser.residence = { verified: null, declared: { country: 'AR' } }
+            run(tx())
+            expect(lastShareOptions?.text).toBeUndefined()
+
+            mockUser.referralV3OfferLive = false
+            run(tx())
+            expect(lastShareOptions?.text).toBeUndefined()
+
+            mockUser.referralV3OfferLive = true
             run(tx())
             expect(lastShareOptions?.text).toBe('inviteFriendsModal.shareTextOffer')
         } finally {

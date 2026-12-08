@@ -193,19 +193,118 @@ describe('ApplicationStatusScreen — pending', () => {
     })
 })
 
-// TASK-24764: work on the account holds the card and nothing re-applies by itself. The screen says so
-// and promises neither progress nor an automatic setup.
+// TASK-24764: work on the account holds the card and nothing re-applies by itself. The screen says so,
+// promises neither progress nor an automatic setup, and always gives the person something to do.
 describe('ApplicationStatusScreen — setup hold', () => {
+    const status = en.card.status
+    const VERIFY_IDENTITY = en.home.gettingStarted.verifyIdentity
+    const CONTINUE = en.common.continue
+    const SUPPORT = en.common.contactSupport
+    const offered = () =>
+        screen
+            .queryAllByRole('button')
+            .map((button) => button.textContent?.trim())
+            .filter((label) => label && label !== SUPPORT)
+    const gate = (value: 'start' | 'resume' | 'wait' | null) => ({ gate: value, open: jest.fn() })
+
     it('states the hold without a spinner or a promise, and keeps the way back', () => {
         const onPrev = jest.fn()
-        render(<ApplicationStatusScreen variant="setup-hold" onPrev={onPrev} />)
-        expect(screen.getByRole('heading', { name: en.card.status.setupHoldTitle })).toBeInTheDocument()
-        expect(screen.getByText(en.card.status.setupHoldBody)).toBeInTheDocument()
+        render(<ApplicationStatusScreen variant="setup-hold" onContactSupport={jest.fn()} onPrev={onPrev} />)
+        expect(screen.getByRole('heading', { name: status.setupHoldTitle })).toBeInTheDocument()
         expect(screen.queryByRole('status')).not.toBeInTheDocument()
-        expect(screen.queryByText(en.card.status.pendingIdentityBody)).not.toBeInTheDocument()
+        // the hold is about the person's account: no playful peanut on it
+        expect(screen.queryByTestId('peanut-mascot')).not.toBeInTheDocument()
+        expect(screen.queryByText(status.pendingIdentityBody)).not.toBeInTheDocument()
         fireEvent.click(screen.getByTestId('nav-back'))
         expect(onPrev).toHaveBeenCalledTimes(1)
     })
+
+    it.each([
+        ['start', VERIFY_IDENTITY],
+        ['resume', CONTINUE],
+    ] as const)('an ID check restart the person can %s offers it', (value, label) => {
+        const idCheck = gate(value)
+        render(
+            <ApplicationStatusScreen
+                variant="setup-hold"
+                holdReason="identity-restart"
+                idCheck={idCheck}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByText(status.setupHoldIdCheckBody)).toBeInTheDocument()
+        expect(offered()).toEqual([label])
+        expect(screen.getByRole('button', { name: label })).toHaveClass('btn-primary')
+        fireEvent.click(screen.getByRole('button', { name: label }))
+        expect(idCheck.open).toHaveBeenCalledTimes(1)
+        expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-secondary')
+    })
+
+    // the restart's new check is sent: it is in review, so the screen asks the person to come back
+    it('an ID check restart whose check is sent reads as a review, with support as the primary button', () => {
+        render(
+            <ApplicationStatusScreen
+                variant="setup-hold"
+                holdReason="identity-restart"
+                idCheck={gate('wait')}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByText(status.setupHoldReviewBody)).toBeInTheDocument()
+        expect(screen.queryByText(status.setupHoldIdCheckBody)).not.toBeInTheDocument()
+        expect(offered()).toEqual([])
+        expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-primary')
+    })
+
+    // the identity still reads verified in the restart's grace window: nothing to start, so support
+    it('an ID check restart the gate cannot start is a support case', () => {
+        render(
+            <ApplicationStatusScreen
+                variant="setup-hold"
+                holdReason="identity-restart"
+                idCheck={gate(null)}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByText(status.setupHoldSupportBody)).toBeInTheDocument()
+        expect(screen.queryByText(status.setupHoldIdCheckBody)).not.toBeInTheDocument()
+        expect(offered()).toEqual([])
+    })
+
+    // support is the only button in a review, so it is the primary one
+    it('a review asks the person to come back, with support as the primary button', () => {
+        render(
+            <ApplicationStatusScreen
+                variant="setup-hold"
+                holdReason="in-review"
+                idCheck={gate('start')}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByText(status.setupHoldReviewBody)).toBeInTheDocument()
+        expect(offered()).toEqual([])
+        expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-primary')
+    })
+
+    it.each(['sent-back', 'residence-change', 'unknown', undefined] as const)(
+        'the hold %s sends the person to support, as the primary button',
+        (holdReason) => {
+            const onContactSupport = jest.fn()
+            render(
+                <ApplicationStatusScreen
+                    variant="setup-hold"
+                    holdReason={holdReason}
+                    idCheck={gate('start')}
+                    onContactSupport={onContactSupport}
+                />
+            )
+            expect(screen.getByText(status.setupHoldSupportBody)).toBeInTheDocument()
+            expect(offered()).toEqual([])
+            expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-primary')
+            fireEvent.click(screen.getByRole('button', { name: SUPPORT }))
+            expect(onContactSupport).toHaveBeenCalledTimes(1)
+        }
+    )
 })
 
 describe('ApplicationStatusScreen — upload error', () => {

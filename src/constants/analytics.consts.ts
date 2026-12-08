@@ -685,6 +685,9 @@ export const DEFERRED_LINK_OUTCOMES = {
     // link that skipped the website. Only the campaign is restored.
     UTM_REFERRER: 'utm_referrer',
     CLIPBOARD_UNAVAILABLE: 'clipboard_unavailable',
+    // iOS first launch: a probable url is on the clipboard. launch does not read it (the read raises the paste
+    // alert); the invite step's paste tap reads it and reports its own outcome with paste_tap: true.
+    CLIPBOARD_URL_PRESENT: 'clipboard_url_present',
     // Android read the clipboard (the OS showed its paste notice) and found no
     // Peanut hand-off: the cost of the clipboard fallback on organic installs.
     CLIPBOARD_NOT_OURS: 'clipboard_not_ours',

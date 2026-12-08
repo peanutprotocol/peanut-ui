@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { useEffect, useId, useState } from 'react'
 import { FieldError } from '@/components/0_Bruddle/FieldError'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
@@ -40,7 +40,6 @@ export function InviteScreen(_props: StepComponentProps) {
     // ios shows points, not dollars (guess, konrad q4), unless the config allows the money line there
     const tMoney = useTranslations('setupRedesign')
     const tOffer = REFERRAL_V3_IOS_SHOWS_MONEY ? tMoney : t
-    const locale = useLocale()
     const offerLive = useReferralOfferLive()
     const { reducedMotion } = useSetupShell()
     const device = useShellDevice()
@@ -56,8 +55,11 @@ export function InviteScreen(_props: StepComponentProps) {
         showsOffer: offerEligible,
         canContinue,
         busy,
+        offersPaste,
+        pasteMissed,
         onChange,
         onClear,
+        onPaste,
         onContinue,
         onSkip,
     } = useInviteStep()
@@ -68,7 +70,8 @@ export function InviteScreen(_props: StepComponentProps) {
     const found = status === 'found'
     const missed = MISS.includes(status)
     const showsInviter = locked && found
-    // the api decides the friend's market (residence answer, else ip); the line keeps the season window here
+    // the api decides the friend's market (residence answer, else ip); the line keeps the season window here. the
+    // global switch stays off in the team phase (TASK-25295): a new account is on no team list, so it would earn nothing
     const showsOffer = offerEligible && showsReferralOfferLine(new Date(), offerLive)
 
     // Found and miss are events: one beat each time the answer arrives, with its haptic.
@@ -124,7 +127,7 @@ export function InviteScreen(_props: StepComponentProps) {
             }}
         >
             <p className={SETUP_LEAD_CLASS}>
-                {showsOffer ? tOffer('invite.offer', referralOfferValues(locale)) : t('invite.desc')}
+                {showsOffer ? tOffer('invite.offer', referralOfferValues()) : t('invite.desc')}
             </p>
             <InviteField
                 value={draft}
@@ -138,6 +141,8 @@ export function InviteScreen(_props: StepComponentProps) {
                 foundBeat={foundBeat}
                 reducedMotion={reducedMotion}
                 readOnly={locked}
+                paste={offersPaste ? { label: t('invite.pasteAria'), onPaste } : undefined}
+                pasteMissed={pasteMissed}
                 onChange={onChange}
                 onClear={onClear}
                 // as the Continue button: only while it is on (review R2-10)
@@ -165,6 +170,12 @@ export function InviteScreen(_props: StepComponentProps) {
                         <FieldError id={errorId}>
                             {t(`invite.${ERROR_KEY[status as keyof typeof ERROR_KEY]}`)}
                         </FieldError>
+                    )}
+                    {/* the miss outlives the paste icon when the tap consumed a hand-off without an inviter */}
+                    {pasteMissed ? (
+                        <FieldError id={errorId}>{t('invite.pasteMiss')}</FieldError>
+                    ) : (
+                        offersPaste && <span className="text-foreground-secondary">{t('invite.pasteHelper')}</span>
                     )}
                     {liftLead && <span className="text-foreground-secondary">{line.lead}</span>}
                 </motion.div>

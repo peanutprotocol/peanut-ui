@@ -14,14 +14,16 @@ import {
 } from '../__fixtures__/rewards'
 import {
     balanceExpiry,
-    CIRCLE_CENTRE_ID,
+    CIRCLE_CENTRE,
     CIRCLE_DOTS_PER_FRIEND,
     CIRCLE_MAX_FRIENDS,
-    CIRCLE_MAX_NODES,
-    circleGraph,
     circleHiddenFriends,
+    circleLayout,
+    earnedFromFriendsUsd,
     friendFacts,
     friendRewardTotals,
+    friendRingProgress,
+    friendRowLine,
     friendStatusKey,
     paybackReceiptPath,
     rewardBadge,
@@ -169,13 +171,13 @@ describe('rewardBadge', () => {
         expect(catalog[rewardBadge(state).key]).toEqual(expect.any(String))
     })
 
-    it('takes the design.md colours: grey on the way, blue under review, green available, grey expired, red refused', () => {
+    it('takes the design.md colours: grey on the way, blue pending, green available, grey expired, red refused', () => {
         const badge = (state: RewardDisplayState) => {
             const { status, key } = rewardBadge(state)
             return [status, catalog[key]]
         }
         expect(badge('LOCKED')).toEqual(['neutral', 'On the way'])
-        expect(badge('IN_REVIEW')).toEqual(['processing', 'Under review'])
+        expect(badge('IN_REVIEW')).toEqual(['processing', 'Pending'])
         expect(badge('AVAILABLE')).toEqual(['completed', 'Available'])
         expect(badge('EXPIRING')).toEqual(['completed', 'Available'])
         expect(badge('EXPIRED')).toEqual(['neutral', 'Expired'])
@@ -328,7 +330,10 @@ describe('copy', () => {
         ['es-AR', esAR],
         ['pt-BR', ptBR],
     ])('%s never promises an instant reward and never mentions points', (_locale, messages) => {
-        const strings = JSON.stringify((messages as { referralRewards?: unknown }).referralRewards ?? {}).toLowerCase()
+        // the friend row's "Next: $250 spent → +$10" keeps its arrow: Konrad asked for that string (review, TASK-25297)
+        const { friendNext: _friendNext, ...rest } =
+            (messages as { referralRewards?: Record<string, unknown> }).referralRewards ?? {}
+        const strings = JSON.stringify(rest).toLowerCase()
         expect(strings).not.toMatch(/instant|immediately|right away|point|inmediat|al instante|na hora|punto|ponto/)
     })
 
@@ -338,7 +343,10 @@ describe('copy', () => {
         ['es-AR', esAR],
         ['pt-BR', ptBR],
     ])('%s has no en dash, em dash or arrow (handoff 6 dec)', (_locale, messages) => {
-        const strings = JSON.stringify((messages as { referralRewards?: unknown }).referralRewards ?? {})
+        // the friend row's "Next: $250 spent → +$10" keeps its arrow: Konrad asked for that string (review, TASK-25297)
+        const { friendNext: _friendNext, ...rest } =
+            (messages as { referralRewards?: Record<string, unknown> }).referralRewards ?? {}
+        const strings = JSON.stringify(rest)
         expect(strings).not.toMatch(/[\u2013\u2014\u2192]/)
     })
 
@@ -354,67 +362,92 @@ describe('REWARDS_EXAMPLE', () => {
     })
 })
 
-describe('circleGraph', () => {
+describe('circleLayout', () => {
     const friend = (id: string, handle: string, invitedCount: number) => ({
         ...REWARDS_EXAMPLE.friends[0],
         id,
         handle,
         invitedCount,
     })
+    const distance = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y)
+    const centre = { x: CIRCLE_CENTRE, y: CIRCLE_CENTRE }
 
-    it('is null with no friends, so no lone centre is drawn', () => {
-        expect(circleGraph([])).toBeNull()
+    it('draws nothing with no friends', () => {
+        expect(circleLayout([])).toEqual([])
     })
 
-    it('draws the centre, each friend, and one dot per person the friend invited', () => {
-        const graph = circleGraph([friend('inv-a', 'sam', 2), friend('inv-b', 'tom', 0)])!
-        expect(graph.nodes.map((n) => n.id)).toEqual([CIRCLE_CENTRE_ID, 'inv-a', 'inv-b', 'inv-a:0', 'inv-a:1'])
-        expect(graph.edges.map((e) => [e.source, e.target])).toEqual([
-            [CIRCLE_CENTRE_ID, 'inv-a'],
-            [CIRCLE_CENTRE_ID, 'inv-b'],
-            ['inv-a', 'inv-a:0'],
-            ['inv-a', 'inv-a:1'],
+    it('puts each friend on one ring round the centre, in api order, apart from each other', () => {
+        const nodes = circleLayout([
+            friend('a', 'sam', 0),
+            friend('b', 'mia', 0),
+            friend('c', 'tom', 0),
+            friend('d', 'ben', 0),
         ])
-        expect(graph.stats).toMatchObject({ totalNodes: 5, totalEdges: 4 })
+        expect(nodes.map((n) => n.friend.handle)).toEqual(['sam', 'mia', 'tom', 'ben'])
+        const radii = nodes.map((n) => distance(n, centre))
+        for (const r of radii) expect(r).toBeCloseTo(radii[0], 1)
+        // four friends sit at the corners of a square, as in the mock
+        expect(distance(nodes[0], nodes[1])).toBeCloseTo(radii[0] * Math.SQRT2, 1)
+        for (const n of nodes) expect([n.x, n.y].every((v) => v > 0 && v < 100)).toBe(true)
     })
 
-    it("a friend with hundreds of invites draws at most 10 dots and never pushes a later friend out of the graph's 200", () => {
-        const friends = [
-            friend('inv-big', 'sam', 250),
-            ...Array.from({ length: 30 }, (_, i) => friend(`inv-${i}`, `f${i}`, 6)),
-        ]
-        const graph = circleGraph(friends)!
-        // InvitesGraph keeps the first 200 nodes when none has points (a stable sort by 0)
-        const kept = new Set(graph.nodes.slice(0, 200).map((n) => n.id))
-        for (const f of friends) expect(kept.has(f.id)).toBe(true)
-        expect(graph.nodes.filter((n) => n.id.startsWith('inv-big:'))).toHaveLength(CIRCLE_DOTS_PER_FRIEND)
-        // 1 + 31 + 10 + 30 * 6 = 222 would pass the cut: the dot budget stops at 200
-        expect(graph.nodes).toHaveLength(CIRCLE_MAX_NODES)
+    it('draws one blank circle per person a friend invited, outside the friend, up to the cap', () => {
+        const [sam, tom, ben] = circleLayout([friend('a', 'sam', 2), friend('b', 'tom', 0), friend('c', 'ben', 250)])
+        expect(sam.dots).toHaveLength(2)
+        expect(tom.dots).toHaveLength(0)
+        expect(ben.dots).toHaveLength(CIRCLE_DOTS_PER_FRIEND)
+        for (const dot of [...sam.dots, ...ben.dots]) {
+            expect(distance(dot, centre)).toBeGreaterThan(distance(sam, centre))
+            expect(dot.x > 0 && dot.x < 100 && dot.y > 0 && dot.y < 100).toBe(true)
+        }
     })
 
-    it('with 200 or more friends draws the first 150 and stays inside the 200 nodes InvitesGraph keeps', () => {
+    it('draws the newest friends only, and counts the rest', () => {
         const friends = Array.from({ length: 1_000 }, (_, i) => friend(`inv-${i}`, `f${i}`, 3))
-        const graph = circleGraph(friends)!
-        expect(graph.nodes.length).toBe(CIRCLE_MAX_NODES)
-        const ids = new Set(graph.nodes.map((n) => n.id))
-        expect(friends.filter((f) => ids.has(f.id))).toEqual(friends.slice(0, CIRCLE_MAX_FRIENDS))
-        // every edge joins two drawn nodes, so InvitesGraph's own cut drops nothing
-        expect(graph.edges.every((e) => ids.has(e.source) && ids.has(e.target))).toBe(true)
-        // one edge from the centre to every drawn friend
-        expect(graph.edges.filter((e) => e.source === CIRCLE_CENTRE_ID).map((e) => e.target)).toEqual(
-            friends.slice(0, CIRCLE_MAX_FRIENDS).map((f) => f.id)
+        expect(circleLayout(friends).map((n) => n.friend)).toEqual(friends.slice(0, CIRCLE_MAX_FRIENDS))
+        expect(circleHiddenFriends(friends)).toBe(1_000 - CIRCLE_MAX_FRIENDS)
+        expect(circleHiddenFriends(friends.slice(0, CIRCLE_MAX_FRIENDS))).toBe(0)
+    })
+})
+
+describe('earnedFromFriendsUsd', () => {
+    it('sums the friend rewards that unlocked, as the friend sheet counts Earned', () => {
+        // ben 20 + 1000 + 10 + 20, mia's spent 20; locked, in review and the bug bounty stay out
+        expect(earnedFromFriendsUsd(REWARDS_EXAMPLE.rewards)).toBe(1070)
+        const perFriend = REWARDS_EXAMPLE.friends.reduce(
+            (total, f) => total + friendRewardTotals(f.id, REWARDS_EXAMPLE.rewards).earnedUsd,
+            0
         )
-        expect(circleHiddenFriends(friends)).toBe(850)
-        expect(circleHiddenFriends(friends.slice(0, 150))).toBe(0)
+        expect(earnedFromFriendsUsd(REWARDS_EXAMPLE.rewards)).toBe(perFriend)
     })
 
-    it('names no node, and marks the centre, friends and dots apart', () => {
-        const graph = circleGraph([friend('inv-a', 'sam', 1)])!
-        const [centre, sam, dot] = graph.nodes
-        expect(centre).toMatchObject({ username: '', radius: 16, outlined: true, fx: 0, fy: 0 })
-        expect(sam.radius).toBeUndefined()
-        expect(dot).toMatchObject({ username: '', radius: 5 })
-        expect(graph.nodes.filter((n) => n.username !== '')).toEqual([])
-        expect(JSON.stringify(graph)).not.toMatch(/sam|lastActiveAt|createdAt":"2/)
+    it('keeps one season when asked', () => {
+        const rewards = REWARDS_EXAMPLE.rewards.map((r, i) => (i === 4 ? { ...r, seasonId: 'season-0' } : r))
+        expect(earnedFromFriendsUsd(rewards, 'season-1')).toBe(1050)
+        expect(earnedFromFriendsUsd(rewards, 'season-9')).toBe(0)
+    })
+})
+
+describe('friend row line and ring', () => {
+    const next = { spendUsd: 250, inviterRewardUsd: 10, progress: 0.5 }
+
+    it('reads the next step while the offer runs, or that every step is done', () => {
+        expect(friendRowLine({ status: 'ACTIVE', nextStep: next }, true, false)).toEqual({
+            key: 'friendNext',
+            ...next,
+        })
+        expect(friendRowLine({ status: 'DORMANT', nextStep: null }, true, false)).toEqual({ key: 'friendAllStepsDone' })
+    })
+
+    it('falls back to the activity once the offer stops, and on ios', () => {
+        expect(friendRowLine({ status: 'ACTIVE', nextStep: next }, true, true)).toEqual({ key: 'statusActive' })
+        expect(friendRowLine({ status: 'SIGNED_UP', nextStep: next }, false, false)).toEqual({ key: 'statusSignedUp' })
+    })
+
+    it('draws the ring only for a next step with progress, and never without money or offer', () => {
+        expect(friendRingProgress({ nextStep: next }, true, false)).toBe(0.5)
+        expect(friendRingProgress({ nextStep: null }, true, false)).toBe(0)
+        expect(friendRingProgress({ nextStep: next }, true, true)).toBe(0)
+        expect(friendRingProgress({ nextStep: next }, false, false)).toBe(0)
     })
 })

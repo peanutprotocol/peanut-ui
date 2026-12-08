@@ -768,6 +768,33 @@ describe('invite and badge campaign routing boundaries', () => {
         }
     })
 
+    it.each([
+        ['ios', true],
+        ['android', false],
+    ])('on a %s phone, tells the guest what to type when the app asks for the inviter: %s', async (device, shown) => {
+        mockHandoffActive = true
+        mockDeviceType = device
+        mockAuth.user = null
+        mockSearch = 'code=alice'
+        mockQueryResult.data = {
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'alice',
+        }
+
+        try {
+            render(<InvitesPage />)
+            await screen.findByRole('button', { name: device === 'ios' ? 'App Store' : 'Google Play' })
+            const line = screen.queryByText('When the app asks who invited you, type @alice.')
+            if (shown) expect(line).toBeTruthy()
+            else expect(line).toBeNull()
+        } finally {
+            mockHandoffActive = false
+            mockDeviceType = 'web'
+        }
+    })
+
     it('hands a guest wallet signup off to the stores during the migration window', async () => {
         mockAuth.user = null
         mockSearch = 'code=alice'
@@ -867,7 +894,7 @@ describe('invite and badge campaign routing boundaries', () => {
     })
 
     describe('friend offer line (TASK-25478)', () => {
-        const OFFER = 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
+        const OFFER = 'Get $10 back when you spend $100.'
         const DEFAULT = 'Create your wallet through this link and start sending and receiving money globally.'
         const renderGuestInvite = (referralOfferEligible: boolean | undefined) => {
             mockAuth.user = null
@@ -887,7 +914,7 @@ describe('invite and badge campaign routing boundaries', () => {
         })
         afterEach(() => jest.useRealTimers())
 
-        it('shows the offer and its end date when the api finds the visitor in a paid market', async () => {
+        it('shows the offer when the api finds the visitor in a paid market', async () => {
             renderGuestInvite(true)
             expect(await screen.findByText(OFFER)).toBeInTheDocument()
             expect(screen.queryByText(DEFAULT)).not.toBeInTheDocument()
@@ -911,6 +938,7 @@ describe('invite and badge campaign routing boundaries', () => {
                 expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
                 expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
 
+                // also the team phase (TASK-25295): eligible for a listed inviter, global switch off
                 await answer({})
                 expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
 

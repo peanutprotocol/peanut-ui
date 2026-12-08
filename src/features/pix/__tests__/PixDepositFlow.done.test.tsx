@@ -11,7 +11,13 @@ jest.mock('next/navigation', () => ({ useRouter: () => mockRouter }))
 jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ fetchUser: jest.fn() }) }))
 jest.mock('@/features/pix/usePixQuoteCurrency', () => ({
-    usePixQuoteCurrency: () => ({ code: 'BRL', price: null, rateAndFee: null, quotesTypedAmount: false }),
+    usePixQuoteCurrency: () => ({
+        code: 'BRL',
+        price: null,
+        rateAndFee: null,
+        quotesTypedAmount: false,
+        quotePending: false,
+    }),
 }))
 jest.mock('@/components/Provider/ProviderFinePrint', () => ({ ProviderFinePrint: () => null }))
 jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({ __esModule: true, default: () => null }))

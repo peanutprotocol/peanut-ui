@@ -330,7 +330,7 @@ describe('referral v3 invite prompt', () => {
         mockOfferOpen = true
         mockState = withTrigger('deposit', Date.now() + 8 * DAY)
         await reopenApp(view)
-        expect((await screen.findByRole('dialog')).textContent).toMatch(/your friend gets \$10 back/i)
+        expect((await screen.findByRole('dialog')).textContent).toMatch(/when they spend \$100, you get \$20/i)
     })
 
     // every trigger reads the one neutral ios title: the per-trigger titles name money and payments

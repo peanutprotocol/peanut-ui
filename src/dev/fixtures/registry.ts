@@ -1355,6 +1355,8 @@ const CARD_SPEND_PAID_BACK_ENTRY = {
     ...CARD_SPEND_ENTRY,
     uuid: '00000000-0000-4000-8000-000000000312',
     amount: '24.5',
+    // the points the payment earned, so the capture shows the Rewards row under Points earned (Konrad's review, 8 Dec)
+    points: 25,
     currency: { amount: '24.50', code: 'USD' },
     extraData: {
         ...CARD_SPEND_ENTRY.extraData,
@@ -2672,7 +2674,7 @@ const FREE_SUGGESTIONS = freeUsernames(...suggestionIdeas('en'), ...suggestionId
 /** HEAD /users/username/:name answering 200: the name has an account. */
 const USERNAME_TAKEN_ANSWER = {}
 
-/** A day inside the referral v3 friend offer window (REFERRAL_V3_SEASON_START to REFERRAL_V3_OFFER_END). */
+/** A day inside the referral v3 friend offer window (REFERRAL_V3_SIGNUP_FROM to REFERRAL_V3_SIGNUP_BEFORE). */
 const INVITE_OFFER_WINDOW_NOW = '2026-12-15T12:00:00.000Z'
 
 // the invite prompt waits for a session with no other interrupt and no open to-do list; this server policy
@@ -4203,10 +4205,10 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Points total, tier badge and invite list.',
         responses: { 'GET /points/cash-status': CASH_STATUS_EARNED, 'GET /points/invites': INVITES_ONE },
     },
-    // referral v3: names starting rewards-v3- open the new Rewards screen whatever REFERRAL_V3_REWARDS_SCREEN says
+    // referral v3: names starting rewards-v3- open the new Rewards screen whatever the rewards-v3-screen flag says
     'rewards-v3-example': {
         route: '/rewards',
-        about: 'Referral v3 Rewards: a $30 balance made of the two Available rows in the history, one reward under review, four friends, old earnings.',
+        about: 'Referral v3 Rewards: a $30 balance (its history behind a link), the Navidad season row, the newest 3 of four friends with their next step and See all, one reward pending.',
         responses: { 'GET /rewards': REWARDS_SCREEN_DEFAULT },
         completeResponses: ['GET /rewards'],
         fullPage: true,
@@ -4218,6 +4220,14 @@ export const FIXTURES: Record<string, Fixture> = {
                 route: '/rewards',
                 clickTestIds: ['rewards-friend-sam'],
                 expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-season-sheet',
+                name: 'Rewards: the Navidad season sheet',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-season'],
+                expectSelector: '[data-testid="rewards-season-sheet"]',
             },
             {
                 id: 'rewards-v3-friend-under-review',
@@ -4241,11 +4251,28 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/rewards',
         // inside the offer window, for a sharer in a market where the friend's offer runs
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 Rewards for a new inviter where the offer runs: only the balance card, with the offer.',
+        about: 'Referral v3 Rewards for a new inviter where the offer runs: the mascot in the santa hat on the offer card, the season row and How rewards work.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_NEW_INVITER,
             'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invited-friend': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 Rewards for an invited friend with nothing earned yet: the offer card names the inviter and draws the chain to the next friend.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/me': {
+                invitedBy: 'marce',
                 residence: {
                     verified: null,
                     declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
@@ -4288,7 +4315,7 @@ export const FIXTURES: Record<string, Fixture> = {
                 name: 'Rewards: How rewards work, from an On the way row',
                 flow: 'Rewards',
                 route: '/rewards',
-                clickTestIds: ['rewards-history-row-00000000-0000-4000-8000-000000000103'],
+                clickTestIds: ['rewards-history', 'rewards-history-sheet-row-00000000-0000-4000-8000-000000000103'],
                 expectSelector: '[data-testid="rewards-how-it-works"]',
             },
             {
@@ -4325,32 +4352,47 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         ],
     },
-    // "Circle of friends" (TASK-25297): rewards-v3-example is the circle with invite counts, rewards-v3-new-inviter the empty one
+    // "Circle of friends" (TASK-25297): it lives on People invited (/rewards/friends, from See all), not the rewards home
     'rewards-v3-circle-no-invites': {
-        route: '/rewards',
-        about: 'Referral v3 Rewards, Circle of friends: four friends around the centre, none of them invited anyone yet.',
+        route: '/rewards/friends',
+        about: 'Referral v3 People invited: the circle with four friends round the centre, none of them invited anyone yet.',
         responses: { 'GET /rewards': REWARDS_CIRCLE_NO_INVITES },
         completeResponses: ['GET /rewards'],
     },
     'rewards-v3-circle-busy': {
-        route: '/rewards',
-        about: 'Referral v3 Rewards, Circle of friends: six friends, four with people they invited; ben invited 250, drawn as 10 dots, and his sheet says 250 people.',
+        route: '/rewards/friends',
+        about: "Referral v3 People invited: Earned from friends, the circle in Konrad's style (avatars, ring, active dot, a faded dormant friend, a blank circle per person a friend invited, up to 3; ben invited 250) with the expand button, then every friend.",
         responses: { 'GET /rewards': REWARDS_CIRCLE_BUSY },
         completeResponses: ['GET /rewards'],
         views: [
             {
                 id: 'rewards-v3-circle-friend-invited',
-                name: 'Rewards: the sheet of a friend who invited 250 people, with the exact count',
+                name: 'Rewards: the sheet of a friend who invited 250 people',
                 flow: 'Rewards',
-                route: '/rewards',
+                route: '/rewards/friends',
                 clickTestIds: ['rewards-friend-ben'],
                 expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-your-circle',
+                name: 'Rewards: Your circle, the expanded graph with what you earned this season',
+                flow: 'Rewards',
+                route: '/rewards/friends/circle',
+                expectSelector: '[data-testid="rewards-circle-friends"]',
+            },
+            {
+                id: 'rewards-v3-your-circle-list',
+                name: 'Rewards: Your circle, every friend with their activity',
+                flow: 'Rewards',
+                route: '/rewards/friends/circle',
+                clickTestIds: ['rewards-circle-friends'],
+                expectSelector: '[data-testid="rewards-circle-list"]',
             },
         ],
     },
     'rewards-v3-circle-crowded': {
         route: '/rewards',
-        about: 'Referral v3 Rewards, Circle of friends past its bound: 220 friends, the circle draws the newest 150, the list the newest 10 and See all.',
+        about: 'Referral v3 Rewards past the circle bound: 220 friends, the home lists the newest 3 and See all; People invited draws the newest 10 in the circle and says so, above every friend.',
         responses: { 'GET /rewards': REWARDS_CIRCLE_CROWDED },
         completeResponses: ['GET /rewards'],
         views: [
@@ -4370,7 +4412,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-offer-stopped': {
         route: '/rewards',
-        about: 'Referral v3 Rewards after Peanut stopped the offer: no season line and no next steps.',
+        about: 'Referral v3 Rewards after Peanut stopped the offer: a Next season row instead of the season, friends by activity, no next steps.',
         responses: { 'GET /rewards': { ...REWARDS_SCREEN_DEFAULT, offerStopped: true } },
         completeResponses: ['GET /rewards'],
     },
@@ -4397,7 +4439,7 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         ],
     },
-    // the rewards-v3- prefix turns REFERRAL_V3_REWARDS_SCREEN on for this capture only
+    // the rewards-v3- prefix turns the rewards-v3-screen flag on for this capture only
     'rewards-v3-invite-prompt': {
         capture: { expectSelector: INVITE_PROMPT_SELECTOR },
         route: '/home',
@@ -6114,7 +6156,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'card-receipt-rewards-paid-back': {
         route: `/history?tx=${CARD_SPEND_PAID_BACK_ENTRY.uuid}`,
-        about: "The owner's receipt of a card payment that Rewards paid back: Total $24.50, Spent from Rewards $20, Spent from balance $4.50 (TASK-25308).",
+        about: "The owner's receipt of a card payment that Rewards paid back: one Rewards row, +$20, under Points earned (TASK-25308).",
         responses: {
             'GET /users/history': { entries: [CARD_SPEND_PAID_BACK_ENTRY], hasMore: false },
             [`GET /history/${CARD_SPEND_PAID_BACK_ENTRY.uuid}`]: CARD_SPEND_PAID_BACK_ENTRY,

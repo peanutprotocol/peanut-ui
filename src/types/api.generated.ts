@@ -88,6 +88,252 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-events/click": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        clickId: string;
+                        clickIdType: string;
+                        /** Format: date-time */
+                        clickedAt: string;
+                        country: string;
+                        ipAddress?: string;
+                        /** Format: uuid */
+                        journeyId: string;
+                        landingPath: string;
+                        platform: "meta" | "x" | "google";
+                        privacyOptOut?: boolean;
+                        userAgent?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accepted": true
+                         *     }
+                         */
+                        "application/json": {
+                            accepted: boolean;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-events/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "enabled": true,
+                         *       "metaAppId": "123456789012345",
+                         *       "startedAt": "2026-12-08T00:00:00.000Z"
+                         *     }
+                         */
+                        "application/json": {
+                            enabled: boolean;
+                            metaAppId: string | null;
+                            startedAt: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-events/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        advertisingId?: string;
+                        advertisingIdState?: "present" | "none" | "unknown";
+                        /** Format: uuid */
+                        installationId: string;
+                        /** Format: date-time */
+                        installedAt: string;
+                        metaInstallReferrer?: {
+                            actualTimestamp?: number;
+                            installReferrer: string;
+                            isCt?: number;
+                            provider?: "facebook" | "instagram" | "facebook_lite";
+                        };
+                        platform: string;
+                        playInstallBeginTimestampSeconds?: number;
+                        playInstallReferrer?: string;
+                        playReferrerClickTimestampSeconds?: number;
+                        userAgent: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accepted": true,
+                         *       "installationId": "3f0c2a5e-8d1b-4c7a-9e2f-6b5d4a3c2b1a"
+                         *     }
+                         */
+                        "application/json": {
+                            accepted: boolean;
+                            /** Format: uuid */
+                            installationId?: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-events/store-tap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        journeyId: string;
+                        landingPath?: string;
+                        store: "android" | "ios";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accepted": true
+                         *     }
+                         */
+                        "application/json": {
+                            accepted: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/apple-app-site-association": {
         parameters: {
             query?: never;
@@ -6936,7 +7182,7 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
-                            /** @description True when the offer is live (kill_switch.referralV3OfferLive), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
+                            /** @description True when the offer is live (kill_switch.referralV3Mode is live), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair, and in the team phase (kill_switch.referralV3TeamUsers) when the inviter is not on the team list. */
                             referralOfferEligible: boolean;
                             username: string;
                         };
@@ -11782,6 +12028,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            holdReason?: "identity-restart" | "in-review" | "sent-back" | "residence-change" | "unknown";
                             message: string;
                             rainUserId?: string;
                             /** @enum {string} */
@@ -15492,6 +15739,7 @@ export interface paths {
                          *           "invitedCount": 2,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 10,
+                         *             "progress": 0.5,
                          *             "spendUsd": 250
                          *           },
                          *           "spendBand": "FROM_100_TO_10K",
@@ -15506,6 +15754,7 @@ export interface paths {
                          *           "invitedCount": 0,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 10,
+                         *             "progress": 0.3,
                          *             "spendUsd": 250
                          *           },
                          *           "spendBand": "FROM_100_TO_10K",
@@ -15520,6 +15769,7 @@ export interface paths {
                          *           "invitedCount": 0,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 20,
+                         *             "progress": 0,
                          *             "spendUsd": 100
                          *           },
                          *           "spendBand": "UNDER_100",
@@ -15669,7 +15919,18 @@ export interface paths {
                          *       "season": {
                          *         "endDate": "2027-01-07",
                          *         "id": "season-1",
-                         *         "name": "Navidad"
+                         *         "name": "Navidad",
+                         *         "spendEndDate": "2027-02-06",
+                         *         "steps": [
+                         *           {
+                         *             "inviterRewardUsd": 20,
+                         *             "spendUsd": 100
+                         *           },
+                         *           {
+                         *             "inviterRewardUsd": 10,
+                         *             "spendUsd": 250
+                         *           }
+                         *         ]
                          *       }
                          *     }
                          */
@@ -15710,6 +15971,8 @@ export interface paths {
                                 nextStep: {
                                     /** @description What the inviter gets at that step. */
                                     inviterRewardUsd: number;
+                                    /** @description How far the friend is from the previous step (or $0) to this one, floored to a tenth: 0, 0.1, ... 0.9. Coarse on purpose, so it never gives the friend's exact spend. */
+                                    progress: number;
                                     /** @description The friend's lifetime card and QR spend that reaches the step. */
                                     spendUsd: number;
                                 } | null;
@@ -15778,6 +16041,18 @@ export interface paths {
                                 id: string;
                                 /** @description For example "Navidad". */
                                 name: string;
+                                /**
+                                 * Format: date
+                                 * @description The last day a friend's card and QR spend counts toward a step, inclusive, in Buenos Aires and São Paulo time (UTC-3).
+                                 */
+                                spendEndDate: string;
+                                /** @description The inviter's steps in the season, lowest spend first. */
+                                steps: {
+                                    /** @description What the inviter gets at that step. */
+                                    inviterRewardUsd: number;
+                                    /** @description The friend's lifetime card and QR spend that reaches the step. */
+                                    spendUsd: number;
+                                }[];
                             } | null;
                         };
                     };
@@ -21892,6 +22167,8 @@ export interface paths {
                                 submittedAt?: string;
                             };
                             profileNameLocked: boolean;
+                            /** @description True when referral v3 money is live for this user: kill_switch.referralV3Mode is live and, in the team phase (kill_switch.referralV3TeamUsers), the user is on the list. */
+                            referralV3OfferLive: boolean;
                             residence: {
                                 declared: {
                                     country: string | null;
@@ -21939,6 +22216,194 @@ export interface paths {
                             }[];
                         } & {
                             [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/ad-measurement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    installationId?: string;
+                };
+                header: {
+                    Authorization: string;
+                    "x-peanut-client-platform"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "available": true,
+                         *       "enabled": true
+                         *     }
+                         */
+                        "application/json": {
+                            available: boolean;
+                            enabled: boolean;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                    "x-peanut-client-platform"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        /** Format: uuid */
+                        installationId?: string;
+                        source?: "signup" | "settings";
+                        userAgent?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "available": true,
+                         *       "enabled": true
+                         *     }
+                         */
+                        "application/json": {
+                            available: boolean;
+                            enabled: boolean;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/ad-measurement/skan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    firstLaunchAt?: string;
+                };
+                header: {
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "coarseValue": "medium",
+                         *       "eligible": true,
+                         *       "fineValue": 40,
+                         *       "lockWindow": false,
+                         *       "schemaVersion": 1
+                         *     }
+                         */
+                        "application/json": {
+                            coarseValue?: "low" | "medium" | "high";
+                            eligible: boolean;
+                            fineValue?: number;
+                            lockWindow?: boolean;
+                            schemaVersion?: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
                         };
                     };
                 };

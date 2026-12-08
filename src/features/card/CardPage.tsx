@@ -21,6 +21,7 @@ import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { initiateSelfHealResubmission } from '@/app/actions/sumsub'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
 import { CardResidenceAddressScreen } from './components/CardResidenceAddressScreen'
+import { CardHoldScreen } from './components/CardHoldScreen'
 import { useCardFlow } from './useCardFlow'
 import { resolveCardViewState, type CardViewState } from './cardViewState'
 import { KycFeatureActivationStatus } from '@/features/paperwork-verification/KycFeatureActivationStatus'
@@ -77,6 +78,7 @@ export const CardPage: FC = () => {
         setPlanRefusal,
         pendingQuestions,
         pendingApplication,
+        holdReason,
         setPendingQuestions,
         handleQuestionsDone,
         kycFlow,
@@ -272,7 +274,11 @@ export const CardPage: FC = () => {
             case 'issuing':
                 return <ApplicationStatusScreen variant="pending" onPrev={onBack} />
             case 'pending-application':
-                return <ApplicationStatusScreen variant={view.variant} onPrev={onBack} />
+                return view.variant === 'setup-hold' ? (
+                    <CardHoldScreen holdReason={holdReason} kycFlow={kycFlow} onPrev={onBack} />
+                ) : (
+                    <ApplicationStatusScreen variant={view.variant} onPrev={onBack} />
+                )
             case 'geo-blocked-overlay':
             case 'geo-blocked':
                 return <ApplicationStatusScreen variant="geo-blocked" onPrev={onBack} />

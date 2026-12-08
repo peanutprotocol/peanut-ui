@@ -405,6 +405,9 @@
         }
     },
     "settings": {
+        "adMeasurement": {
+            "saveFailed": "No pudimos guardar tu elección. Probá de nuevo."
+        },
         "deleteAccount": {
             "blockedTitle": "Primero mové la plata",
             "blockedDescription": "Todavía tenés ${amount} en tu cuenta. Eliminarla es permanente: después no vas a poder volver a entrar y esa plata quedaría fuera de tu alcance. Mandásela a alguien o retirala primero.",
@@ -703,7 +706,7 @@
             "title": "¿Llegaste por un amigo?",
             "titleInvited": "Te invitó @{name}",
             "desc": "Ingresá su nombre de usuario para que los dos reciban recompensas.",
-            "offer": "Recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}.",
+            "offer": "Recibí USD {reward} de vuelta cuando gastes USD {spend}.",
             "placeholder": "Nombre de usuario",
             "fieldLabel": "Nombre de usuario de quien te invitó",
             "found": "Encontramos a @{name}.",
@@ -712,7 +715,10 @@
             "clearAria": "Borrar",
             "suggestOne": "Quisiste decir: {a}",
             "suggestTwo": "Quisiste decir: {a} o {b}",
-            "checkFailed": "No pudimos revisar este nombre de usuario. Intentá de nuevo."
+            "checkFailed": "No pudimos revisar este nombre de usuario. Intentá de nuevo.",
+            "pasteAria": "Pegar enlace de invitación",
+            "pasteHelper": "¿Tenés un enlace de invitación? Tocá pegar.",
+            "pasteMiss": "Ese enlace no tiene invitación. Escribí el nombre de usuario."
         },
         "accounts": {
             "title": "Datos bancarios en USD y EUR.",
@@ -1089,19 +1095,25 @@
         "result": {
             "viewActivity": "Ver actividad",
             "cancelled": {
-                "title": "Pago cancelado",
-                "description": "Este pago se canceló. Antes de volver a intentarlo, revisá en Actividad si se devolvió la plata."
+                "title": "Pago cancelado"
             },
             "refunded": {
                 "title": "Pago reembolsado",
-                "description": "Tu plata ya fue devuelta. Podés ver el reembolso en Actividad."
+                "description": "{amount} a {merchant} no se completó. {usdAmount} ya volvió a tu saldo.",
+                "descriptionNoAmount": "{amount} a {merchant} no se completó. La plata ya volvió a tu saldo.",
+                "descriptionUnnamed": "Este pago no se completó. La plata ya volvió a tu saldo.",
+                "returning": "{amount} a {merchant} no se completó. La plata está volviendo a tu saldo.",
+                "returningUnnamed": "Este pago no se completó. La plata está volviendo a tu saldo."
             },
             "failed": {
-                "title": "El pago no se completó",
-                "description": "Antes de volver a intentarlo, revisá el pago y cualquier reembolso en Actividad."
+                "title": "El pago falló",
+                "description": "{amount} a {merchant} no se completó. Revisá Actividad antes de volver a pagar.",
+                "descriptionUnnamed": "Este pago no se completó. Revisá Actividad antes de volver a pagar."
             },
             "processing": {
-                "notifiesOnSettle": "Nuestro proveedor todavía lo está confirmando. No vuelvas a pagar: si no se completa, la plata vuelve a tu saldo. Te vamos a avisar en cualquier caso."
+                "title": "Pago pendiente",
+                "description": "{amount} a {merchant} se está confirmando. No vuelvas a pagar: si falla, la plata vuelve.",
+                "descriptionUnnamed": "Este pago se está confirmando. No vuelvas a pagar: si falla, la plata vuelve."
             }
         },
         "repeatPayee": {
@@ -1138,7 +1150,9 @@
             "requiresSupportBody": "Tuvimos un problema al procesar tu solicitud de tarjeta. Nuestro equipo necesita revisarlo. Escribile a soporte y lo resolvemos.",
             "rejectedBody": "Podés seguir usando Peanut sin problema para depositar, retirar y pagar con cripto.",
             "geoBlockedBody": "La disponibilidad de la tarjeta depende de dónde vivís. Podés seguir usando las otras funciones de Peanut disponibles para vos.",
-            "setupHoldBody": "Hay una revisión abierta en tu cuenta. Volvé cuando termine para pedir la tarjeta."
+            "setupHoldIdCheckBody": "Terminá tu verificación de identidad para pedir la tarjeta.",
+            "setupHoldReviewBody": "Estamos revisando tus datos. Volvé pronto para pedir la tarjeta.",
+            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta. Soporte lo va a resolver."
         },
         "cancel": {
             "body": "No vas a poder volver a usarla.",
@@ -1301,7 +1315,7 @@
             "sendOnlyOwnAccountTitle": "Enviá solo desde una cuenta a tu nombre",
             "transferExpiredDescription": "Esta orden de depósito venció. ¿Ya enviaste dinero? Contactá a soporte.",
             "orderFailedDescription": "Esta orden de depósito no se completó. ¿Ya enviaste dinero? Contactá a soporte.",
-            "detailsComeNext": "Después vas a ver los datos bancarios. Sirven por 30 minutos.",
+            "detailsComeNext": "Después vas a ver los datos bancarios. Sirven por tiempo limitado.",
             "startNewDeposit": "Iniciar un nuevo depósito",
             "shareOwnAccountOnly": "Envialo solo desde una cuenta bancaria a mi nombre. Las transferencias desde cuentas de terceros no se pueden acreditar.",
             "etaInstant": "Normalmente en minutos",
@@ -1538,10 +1552,11 @@
         "vanityDescription": "Ganaste una insignia de Peanut. Para reclamarla, registrate o iniciá sesión.",
         "vanityCta": "Registrate",
         "inviterDescription": "Creá tu billetera desde este enlace y empezá a enviar y recibir dinero en todo el mundo.",
+        "iosTypeInviter": "Cuando la app te pregunte quién te invitó, escribí @{username}.",
         "inviterCta": "Creá tu billetera",
         "alreadyHaveAccount": "¿Ya tenés una cuenta? ¡Iniciá sesión!",
         "logIn": "Iniciá sesión",
-        "offerLine": "Recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}."
+        "offerLine": "Recibí USD {reward} de vuelta cuando gastes USD {spend}."
     },
     "badges": {
         "whatYouGet": "Qué desbloquea",
@@ -2133,8 +2148,8 @@
             "description": "Compartí tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
-            "descriptionOffer": "En países elegibles, tu amigo recibe USD {reward} de vuelta en sus primeros USD {spend}. Vos recibís USD {inviterReward}.",
-            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}."
+            "descriptionOffer": "Invitá a un amigo. Cuando gaste USD {spend}, ganás USD {inviterReward}.",
+            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR."
         },
         "confirmInviteModal": {
             "description": "Registrate para recibir el dinero en Peanut o seguí con el método que elegiste.",
@@ -2531,17 +2546,24 @@
         }
     },
     "referralRewards": {
-        "youHave": "Tenés",
         "inviteFriends": "Invitá amigos",
-        "underReviewBody": "Peanut revisa cada recompensa por invitación. Esta necesita una revisión más detallada del equipo. No tenés que hacer nada por ahora.",
-        "seasonLine": "Temporada {name}. Invitá hasta el {day}.",
-        "offerHeadline": "Ganá {amount} por cada amigo",
+        "underReviewBody": "Esta recompensa necesita una revisión más detallada. No tenés que hacer nada por ahora.",
         "offerNone": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
         "offerNoneHeading": "Invitá a tus amigos",
-        "howReviewBody": "Algunas recompensas necesitan una revisión más detallada del equipo de Peanut. No tiene un plazo fijo. No tenés que hacer nada por ahora.",
         "iosCopy": {
-            "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora."
-        }
+            "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora.",
+            "seasonFriendGets": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+            "emptyOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+            "emptyInvitedOffer": "{inviter} te invitó. Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+        },
+        "seasonRowBody": "Invitá hasta el {day}",
+        "seasonSheetBody": "Invitá amigos hasta el {day}.",
+        "emptyOffer": "Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
+        "emptyInvitedOffer": "{inviter} te invitó. Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
+        "chainYou": "vos",
+        "nextSeasonBody": "Próximamente",
+        "toSpend": "Tenés recompensas para gastar con tarjeta o QR.",
+        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}."
     },
     "verification": {
         "drawers": {

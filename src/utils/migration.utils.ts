@@ -1,4 +1,6 @@
 import posthog from 'posthog-js'
+import { sendStoreTapBeacon } from '@/utils/ad-click-attribution'
+import { readSignupAttribution } from '@/utils/signup-attribution'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import {
     KEEP_WEB_COOKIE,
@@ -45,6 +47,7 @@ export function storeIcon(store: StoreKind | null): 'apple-logo' | 'google-play'
 /** Track a store CTA click without navigating (for anchors that navigate themselves). */
 export function trackStoreClick(store: StoreKind, surface: MigrationSurface, handoff = false) {
     posthog.capture(ANALYTICS_EVENTS.MIGRATION_STORE_CTA_CLICKED, { surface, store, handoff })
+    sendStoreTapBeacon(readSignupAttribution()?.journeyId, store)
 }
 
 /** Invite or destination known by the CTA, before it is saved in a cookie. */

@@ -35,7 +35,7 @@ export function RewardsHowItWorksSheet({ open, onClose }: RewardsHowItWorksSheet
                             step(
                                 t('howStep2Title'),
                                 t('howStep2Body', { days: REFERRAL_V3_UNLOCK_WAIT_DAYS }),
-                                <Callout priority="info" title={t('underReview')}>
+                                <Callout priority="info" title={t('statePending')}>
                                     {t('howReviewBody')}
                                 </Callout>
                             ),

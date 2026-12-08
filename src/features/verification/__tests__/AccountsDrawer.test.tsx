@@ -104,9 +104,24 @@ describe('an Available account', () => {
 })
 
 describe('review, action and refusal states (Release 172)', () => {
-    it('explains partner review without a time promise and keeps Got it primary per design.md (no add-money primary)', () => {
+    it('a review with no working account leads with the working route, without "Nothing to do for now."', () => {
         const reviewRow: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'under_review' }
-        const { drawer } = renderDrawer(model([reviewRow]), 'crypto')
+        const { drawer, onOpenWorkingRoute } = renderDrawer(model([reviewRow], { otherWays: true }), 'crypto')
+        expect(screen.getByTestId('verification-accounts-wait')).toHaveTextContent(
+            new RegExp(`^${messages.verification.drawers.reviewing}$`)
+        )
+        expect(drawer).not.toHaveTextContent(messages.verification.drawers.nothingToDo)
+        expect(screen.queryByRole('button', { name: messages.common.gotIt })).toBeNull()
+        const cta = screen.getByTestId('verification-working-route-cta')
+        expect(cta).toHaveTextContent('Add money with crypto')
+        fireEvent.click(cta)
+        expect(onOpenWorkingRoute).toHaveBeenCalledTimes(1)
+    })
+
+    it('a review next to a working account keeps "Nothing to do for now." and Got it', () => {
+        const working: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'details' }
+        const reviewRow: AccountRow = { corridor: 'SEPA_EU', currency: 'EUR', word: 'under_review' }
+        const { drawer } = renderDrawer(model([working, reviewRow]), 'crypto')
         expect(drawer).toHaveTextContent(
             `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`
         )

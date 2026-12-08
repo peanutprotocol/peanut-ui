@@ -16,7 +16,7 @@ import { computeCardState, type CardTopLevelState } from '@/components/Card/card
 import { servedCardState } from '@/components/Card/servedCardState'
 import { pollUntilApplyAdvances, pollUntilReady } from '@/components/Card/cardApply.utils'
 import { initiateSelfHealResubmission, startKycAction } from '@/app/actions/sumsub'
-import { rainApi, type ApplyForCardResponse, type RainFundingAccess } from '@/services/rain'
+import { rainApi, type ApplyForCardResponse, type CardHoldReason, type RainFundingAccess } from '@/services/rain'
 import { useRainFunding } from '@/hooks/wallet/useRainFunding'
 import { useGrantSessionKey } from '@/hooks/wallet/useGrantSessionKey'
 import { fundingAccessQueryKey, useCardFundingAccess } from '@/hooks/useCardFundingAccess'
@@ -91,6 +91,8 @@ export function useCardFlow() {
     })
 
     const [pendingApplication, setPendingApplication] = useState<CardPendingApplication | null>(null)
+    // Why the card gate holds the card; read only while the hold shows.
+    const [holdReason, setHoldReason] = useState<CardHoldReason | null>(null)
     const {
         overview,
         isLoading: overviewLoading,
@@ -466,19 +468,21 @@ export function useCardFlow() {
             }
             setSupportRequired(null)
             const pendingWithoutProvider = res.status === 'pending' && !('rainUserId' in res && res.rainUserId)
+            const heldFor = res.status === 'pending' && 'holdReason' in res ? res.holdReason : undefined
             if (res.status === 'pending-identity' || pendingWithoutProvider) {
                 setPendingTerms(null)
                 setPendingCountryConfirmation(null)
-                // Nothing reached Rain. A one-shot user's held claim is replayed by a job. For anyone else,
-                // work on the account holds the card (an identity check, a residence change, a Rain delivery)
-                // and nothing re-applies by itself: the hold says so, and the person applies again when they
-                // come back (TASK-24764).
+                // Nothing reached Rain. When the card gate holds the card it says why, and the hold shows the
+                // person's step, one-shot users included (TASK-24764). Without a reason, a one-shot user's held
+                // claim is replayed by a job; for anyone else work on the account holds the card and nothing
+                // re-applies by itself: the person applies again when they come back.
+                setHoldReason(heldFor ?? null)
                 setPendingApplication(
                     res.status === 'pending-identity'
                         ? 'pending-identity'
-                        : user?.identityVerification?.oneShot === true
-                          ? 'pending'
-                          : 'setup-hold'
+                        : heldFor || user?.identityVerification?.oneShot !== true
+                          ? 'setup-hold'
+                          : 'pending'
                 )
                 awaitingIssuanceRef.current = false
                 invalidateOverview()
@@ -1240,6 +1244,7 @@ export function useCardFlow() {
         setPlanRefusal,
         pendingQuestions,
         pendingApplication,
+        holdReason: pendingApplication === 'setup-hold' ? holdReason : null,
         setPendingQuestions,
         handleQuestionsDone,
         kycFlow,

@@ -14,12 +14,14 @@ const mockFetchUser = jest.fn(() => Promise.resolve(null))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ fetchUser: mockFetchUser }) }))
 let mockRateAndFee: { exchangeRate: number; providerFeeBrl: string } | null | undefined = null
 let mockQuotesTypedAmount = false
+let mockQuotePending = false
 jest.mock('@/features/pix/usePixQuoteCurrency', () => ({
     usePixQuoteCurrency: () => ({
         code: 'BRL',
         price: { sell: 5.4, buy: 5.5 },
         rateAndFee: mockRateAndFee,
         quotesTypedAmount: mockQuotesTypedAmount,
+        quotePending: mockQuotePending,
     }),
 }))
 jest.mock('@/components/Provider/ProviderFinePrint', () => ({ ProviderFinePrint: () => null }))
@@ -32,17 +34,20 @@ jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
         validationError,
         error,
         details,
+        conversionPending,
     }: {
         onSubmit: () => void
         setCurrencyAmount: (v: string) => void
         validationError?: string | null
         error?: string | null
         details?: import('react').ReactNode
+        conversionPending?: boolean
     }) => {
         mockLastSubmit = onSubmit as () => Promise<void>
         return (
             <div data-testid="amount-step">
                 {details}
+                {conversionPending && <p>conversion loading</p>}
                 <button onClick={() => setCurrencyAmount('100')}>type</button>
                 <button onClick={onSubmit}>submit</button>
                 {validationError && <p>{validationError}</p>}
@@ -102,6 +107,7 @@ describe('PixDepositFlow and the URL', () => {
         jest.clearAllMocks()
         mockRateAndFee = null
         mockQuotesTypedAmount = false
+        mockQuotePending = false
     })
 
     // the amount step shows the quote's rate, the minimum's before an amount, and the fee once the
@@ -119,6 +125,29 @@ describe('PixDepositFlow and the URL', () => {
         expect(screen.getByText('1 USD = 5.80 BRL')).toBeInTheDocument()
         expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
         expect(screen.getByText('R$0.75')).toBeInTheDocument()
+    })
+
+    // Aleks, 2026-12-08: while the amount on screen is quoted, the conversion, the rate and the fee load; the fee
+    // row stays on screen and no older figure shows first
+    it('loads the conversion, the rate and the fee while the amount on screen is quoted', () => {
+        mockRateAndFee = { exchangeRate: 5.37, providerFeeBrl: '0.95' }
+        mockQuotePending = true
+        renderAt('')
+        expect(screen.getByText('conversion loading')).toBeInTheDocument()
+        expect(screen.getByText(en.common.exchangeRate)).toBeInTheDocument()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+        expect(screen.queryByText('R$0.95')).toBeNull()
+    })
+
+    // Chip on ui#4529: after a quote that sent no pair, the next amount's rows load instead of popping in
+    it('loads the rate and the fee rows for a new amount even after a quote that sent no pair', () => {
+        mockRateAndFee = null
+        mockQuotePending = true
+        renderAt('')
+        expect(screen.getByText(en.common.exchangeRate)).toBeInTheDocument()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
     })
 
     it('shows neither row when the quote carries no pair', () => {

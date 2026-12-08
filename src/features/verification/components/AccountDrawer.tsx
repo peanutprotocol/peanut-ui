@@ -76,6 +76,8 @@ export function AccountDrawer({
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
     const late = (word === 'getting_ready' || word === 'under_review') && waitIsLate(since)
+    // a review has no set time, so it offers the working route; "Nothing to do for now." would contradict that button
+    const reviewOffersRoute = word === 'under_review' && !!workingRoute
     const wait = late ? tRoot('verification.late.body') : t('nothingToDo')
     const tIdentity = useTranslations('identity')
     // A step the provider names gets its catalog line, so the person knows what to have ready (journey bet B5).
@@ -92,7 +94,7 @@ export function AccountDrawer({
           : null
     const body = {
         getting_ready: `${t('settingUp')} ${wait}`,
-        under_review: `${t('reviewing')} ${wait}`,
+        under_review: reviewOffersRoute && !late ? t('reviewing') : `${t('reviewing')} ${wait}`,
         action_needed: stepBody,
         not_approved: t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
@@ -145,6 +147,15 @@ export function AccountDrawer({
                                 <LinkButton onClick={onContactSupport}>{tCommon('contactSupport')}</LinkButton>
                             </div>
                         </>
+                    ) : reviewOffersRoute && workingRoute ? (
+                        <Button
+                            variant="primary"
+                            className="w-full"
+                            onClick={workingRoute.onOpen}
+                            data-testid="account-drawer-working-route"
+                        >
+                            {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
+                        </Button>
                     ) : word === 'not_approved' || word === 'closed' ? (
                         <Button variant="primary" className="w-full" onClick={onContactSupport}>
                             {tCommon('contactSupport')}

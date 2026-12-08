@@ -1,7 +1,6 @@
 import { RewardDisplayState } from '@/constants/api-enums.generated'
 import type { InvitedFriendStatus, RewardReason, SpendBand } from '@/constants/api-enums.generated'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
-import type { GraphData, GraphEdge, GraphNode } from '@/components/Global/InvitesGraph/types'
 import type { InvitedFriend, Reward, RewardPayback, RewardsBalance, RewardsResponse } from '@/services/rewards'
 import { printableUsdc } from '@/utils/balance.utils'
 import { parseUnits } from 'viem'
@@ -66,13 +65,13 @@ export function friendRewardTotals(friendId: string, rewards: Reward[]): FriendR
 /** the one status badge of a reward in the history: its word and its design.md badge colour */
 export type RewardBadge = {
     status: 'neutral' | 'processing' | 'completed' | 'failed'
-    key: 'stateLocked' | 'underReview' | 'stateAvailable' | 'stateSpent' | 'stateExpired' | 'stateForfeited'
+    key: 'stateLocked' | 'statePending' | 'stateAvailable' | 'stateSpent' | 'stateExpired' | 'stateForfeited'
 }
 
 // "On the way" and "Spent" have no row in the design.md status tables yet: grey neutral, flagged for a ruling
 const REWARD_BADGES: Record<RewardDisplayState, RewardBadge> = {
     LOCKED: { status: 'neutral', key: 'stateLocked' },
-    IN_REVIEW: { status: 'processing', key: 'underReview' },
+    IN_REVIEW: { status: 'processing', key: 'statePending' },
     AVAILABLE: { status: 'completed', key: 'stateAvailable' },
     // a date is not a status (design.md badges): the expiry shows once, on the balance card
     EXPIRING: { status: 'completed', key: 'stateAvailable' },
@@ -144,11 +143,8 @@ export type RewardsHistoryRow = RewardHistoryRow | PaybackHistoryRow
 export const paybackReceiptPath = (row: Pick<PaybackHistoryRow, 'id' | 'paymentKind'>): string =>
     `/receipt/${encodeURIComponent(row.id)}?kind=${row.paymentKind}`
 
-/** the history screen shows this many rows; "See all" opens every row */
-export const REWARDS_HISTORY_PREVIEW = 3
-
 /** rewards lists this many friends, newest first as the api sends them; "See all" opens the people invited page */
-export const REWARDS_FRIENDS_PREVIEW = 10
+export const REWARDS_FRIENDS_PREVIEW = 3
 
 // a payback still on its way waits like a reward that has not unlocked
 const isWaiting = (row: RewardsHistoryRow) =>
@@ -222,7 +218,7 @@ export const rewardsOfferStopped = (apiOfferStopped: boolean, configOfferStopped
     apiOfferStopped || configOfferStopped
 
 /**
- * which facts a friend's sheet shows besides activity and the "Under review" badge. ios shows none
+ * which facts a friend's sheet shows besides activity and the "Pending" badge. ios shows none
  * of them (q4, TASK-25403: nothing that ties money or points to invites); a stopped offer shows no step
  */
 export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
@@ -231,68 +227,90 @@ export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
     earned: showMoney,
 })
 
-export const CIRCLE_CENTRE_ID = 'you'
+/**
+ * the second line of a friend row: while the offer runs (and money shows), the friend's next step or
+ * that every step is done; otherwise the friend's activity
+ */
+export type FriendRowLine =
+    | { key: 'friendNext'; spendUsd: number; inviterRewardUsd: number }
+    | { key: 'friendAllStepsDone' }
+    | { key: ReturnType<typeof friendStatusKey> }
 
-// the circle is a bounded preview: InvitesGraph's minimal mode keeps only 200 nodes (by points, and circle nodes
-// have none), and prod has users with over 1,000 friends and friends with over 1,000 invites. so it draws the
-// first CIRCLE_MAX_FRIENDS friends (the newest, in api order), then up to CIRCLE_DOTS_PER_FRIEND dots each while the
-// node budget lasts. the people invited page holds every friend and the friend sheet every exact count
-export const CIRCLE_MAX_NODES = 200
-export const CIRCLE_MAX_FRIENDS = 150
-export const CIRCLE_DOTS_PER_FRIEND = 10
+export function friendRowLine(
+    friend: Pick<InvitedFriend, 'status' | 'nextStep'>,
+    showMoney: boolean,
+    offerStopped: boolean
+): FriendRowLine {
+    if (!friendFacts(showMoney, offerStopped).nextStep) return { key: friendStatusKey(friend.status) }
+    if (!friend.nextStep) return { key: 'friendAllStepsDone' }
+    return { key: 'friendNext', ...friend.nextStep }
+}
+
+/** how far the ring on a friend's avatar reaches toward the next step, 0 to 1; 0 draws no ring */
+export const friendRingProgress = (
+    friend: Pick<InvitedFriend, 'nextStep'>,
+    showMoney: boolean,
+    offerStopped: boolean
+): number => (friendFacts(showMoney, offerStopped).nextStep ? (friend.nextStep?.progress ?? 0) : 0)
+
+// the circle is a bounded preview: each friend is an avatar on one ring, so it draws the first CIRCLE_MAX_FRIENDS
+// friends (the newest, in api order) and up to CIRCLE_DOTS_PER_FRIEND blank circles each, which keeps every avatar
+// clear of its neighbours at 375px. the list under it holds every friend and the friend sheet every exact count
+export const CIRCLE_MAX_FRIENDS = 10
+export const CIRCLE_DOTS_PER_FRIEND = 3
+
+/** the user's place in the circle's 0-100 square */
+export const CIRCLE_CENTRE = 50
+const FRIEND_RADIUS = 28
+const DOT_RADIUS = 44
+const DOT_SPREAD_DEG = 20
 
 /** friends the circle leaves out; when there are any, the screen says the circle shows the newest */
 export const circleHiddenFriends = (friends: InvitedFriend[]): number =>
     Math.max(0, friends.length - CIRCLE_MAX_FRIENDS)
 
+export type CirclePoint = { x: number; y: number }
+export type CircleFriendNode = CirclePoint & { friend: InvitedFriend; dots: CirclePoint[] }
+
+const circlePoint = (radius: number, deg: number): CirclePoint => {
+    const rad = (deg * Math.PI) / 180
+    // two decimals: positions are css percentages, and stable numbers keep the tests exact
+    const round = (n: number) => Math.round(n * 100) / 100
+    return { x: round(CIRCLE_CENTRE + radius * Math.cos(rad)), y: round(CIRCLE_CENTRE + radius * Math.sin(rad)) }
+}
+
 /**
- * "Circle of friends" (decisions.md, invite graph): the user at the centre, each friend, and one unnamed dot per person
- * that friend invited, within the bounds above. no node carries a name (the friend sheet names a tapped
- * friend). no status or spend marks yet.
- * the api sends only a count for friends of friends, so their dots get ids from the friend's invite id
+ * "Your circle" (Konrad's mock, TASK-25297): each drawn friend evenly round the centre, and one blank circle per
+ * person that friend invited (the api sends only invitedCount), fanned outward within the friend's own slice
  */
-export function circleGraph(friends: InvitedFriend[]): GraphData | null {
-    if (friends.length === 0) return null
-    const node = (id: string, extra: Partial<GraphNode>): GraphNode => ({
-        id,
-        username: '',
-        hasAppAccess: true,
-        kycRegions: null,
-        ...extra,
-    })
-    const edge = (source: string, target: string): GraphEdge => ({
-        id: `${source}>${target}`,
-        source,
-        target,
-        type: 'DIRECT',
-        createdAt: '',
-    })
-    // the centre is pinned at the origin, bigger and outlined; friends are the renderer's usual 12; invitee
-    // dots are small. no node has a name: decisions.md keeps names off the canvas until a friend is tapped
-    const nodes = [node(CIRCLE_CENTRE_ID, { radius: 16, outlined: true, fx: 0, fy: 0 })]
-    const edges: GraphEdge[] = []
+export function circleLayout(friends: InvitedFriend[]): CircleFriendNode[] {
     const drawn = friends.slice(0, CIRCLE_MAX_FRIENDS)
-    for (const friend of drawn) {
-        nodes.push(node(friend.id, {}))
-        edges.push(edge(CIRCLE_CENTRE_ID, friend.id))
-    }
-    for (const friend of drawn) {
-        const dots = Math.min(friend.invitedCount, CIRCLE_DOTS_PER_FRIEND, CIRCLE_MAX_NODES - nodes.length)
-        for (let i = 0; i < dots; i++) {
-            nodes.push(node(`${friend.id}:${i}`, { radius: 5 }))
-            edges.push(edge(friend.id, `${friend.id}:${i}`))
-        }
-    }
-    return {
-        nodes,
-        edges,
-        p2pEdges: [],
-        stats: {
-            totalNodes: nodes.length,
-            totalEdges: edges.length,
-            totalP2PEdges: 0,
-            usersWithAccess: nodes.length,
-            orphans: 0,
-        },
-    }
+    const slice = 360 / Math.max(drawn.length, 1)
+    return drawn.map((friend, i) => {
+        const angle = -90 + slice * (i + 0.5)
+        const count = Math.min(friend.invitedCount, CIRCLE_DOTS_PER_FRIEND)
+        const step = Math.min(DOT_SPREAD_DEG, slice / (count + 1))
+        const dots = Array.from({ length: count }, (_, j) =>
+            circlePoint(DOT_RADIUS, angle + (j - (count - 1) / 2) * step)
+        )
+        return { friend, ...circlePoint(FRIEND_RADIUS, angle), dots }
+    })
+}
+
+/**
+ * what the inviter earned from friends: their friend rewards that unlocked (available, spent or expired), as the
+ * friend sheet counts "Earned", floored like the balance; a season id keeps only that season's rewards.
+ * the api has no total for it, so it is summed from rewards[]
+ */
+export function earnedFromFriendsUsd(rewards: Reward[], seasonId?: string): number {
+    return spendableUsd(
+        rewards
+            .filter(
+                (reward) =>
+                    reward.reason === 'REFERRAL_INVITER' &&
+                    EARNED_STATES.has(reward.state) &&
+                    (seasonId === undefined || reward.seasonId === seasonId)
+            )
+            .reduce((total, reward) => total + reward.amountUsd, 0)
+    )
 }

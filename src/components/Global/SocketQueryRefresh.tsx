@@ -8,8 +8,10 @@ import { useWebSocket } from '@/hooks/useWebSocket'
 import { RAIN_CARD_OVERVIEW_QUERY_KEY } from '@/hooks/useRainCardOverview'
 import { isInSubmissionWindow } from '@/hooks/useSubmissionWindow'
 import { hasPreparingCapability } from '@/hooks/useUserAutoRefresh'
-import { REQUEST_FULFILLMENT, TRANSACTIONS, USER } from '@/constants/query.consts'
+import { PIX_PAY, REQUEST_FULFILLMENT, TRANSACTIONS, USER } from '@/constants/query.consts'
 import type { RainCardBalanceChangedData } from '@/services/websocket'
+import type { PixPayment } from '@/services/pix'
+import { isPixPaymentOpen } from '@/features/payments/flows/qr-pay/pixPaymentOpen'
 
 // One webhook can move several rails, and each moved rail is its own push, all
 // within milliseconds. Pushes inside this window share one GET /users/me.
@@ -40,8 +42,16 @@ export function SocketQueryRefresh() {
         void queryClient.invalidateQueries({ queryKey: [REQUEST_FULFILLMENT] })
     }, [queryClient])
 
+    // [TRANSACTIONS] covers the history list and every history entry read (useHistoryEntry). A Pix QR
+    // payment's read is not under it, and its screen waits on that read: after a ping an open payment
+    // reads its result now, not at its next poll. A final one is not read again: the ping can be for
+    // any entry, and a paid read gets its own single re-read for the reward.
     const refetchHistoryAndBalance = useCallback(() => {
         queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
+        queryClient.invalidateQueries({
+            queryKey: [PIX_PAY],
+            predicate: (query) => isPixPaymentOpen(query.state.data as PixPayment | undefined),
+        })
         queryClient.invalidateQueries({ queryKey: ['balance'] })
         refetchRequestFulfillment()
     }, [queryClient, refetchRequestFulfillment])

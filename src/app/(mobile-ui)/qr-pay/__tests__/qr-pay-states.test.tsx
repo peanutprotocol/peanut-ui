@@ -1675,7 +1675,7 @@ describe('GROUP 4: Success States', () => {
     test.each([
         ['CANCELLED', 'Payment cancelled', 'cancelled'],
         ['REFUNDED', 'Payment refunded', 'refunded'],
-        ['FAILED', 'Payment did not complete', 'failed'],
+        ['FAILED', 'Payment failed', 'failed'],
         ['ACTIVE', 'Payment pending', 'processing'],
         ['UNRECOGNIZED', 'Payment pending', 'processing'],
     ])('a 200 %s result cannot show payment success', async (status, title, receiptStatus) => {
@@ -1700,7 +1700,9 @@ describe('GROUP 4: Success States', () => {
         test('tells the payer not to pay again while it is pending', async () => {
             await completeMantecaPayment({ status: 'ACTIVE' })
             await waitFor(() => expect(screen.getByText('Payment pending')).toBeInTheDocument())
-            expect(screen.getByText(en.qrPay.result.processing.notifiesOnSettle)).toBeInTheDocument()
+            expect(
+                screen.getByText(/is confirming\. Don't pay again: if it fails, the money comes back\./)
+            ).toBeInTheDocument()
         })
 
         test('completed: the pending screen turns into the success screen', async () => {

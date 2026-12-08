@@ -63,6 +63,7 @@ const QUOTED = {
     price: { sell: 5.4, buy: 5.5 },
     rateAndFee: { exchangeRate: 5.37, providerFeeBrl: '0.98' },
     quotesTypedAmount: false,
+    quotePending: false,
     isLoading: false,
     isError: false,
     refetch: jest.fn(),
@@ -790,11 +791,19 @@ describe('PixWithdrawFlow form', () => {
         expect(confirm).toBeDisabled()
         expect(screen.queryByText('$92.50')).toBeNull()
         expect(storedForm().amountBrl).toBe('300')
+        // nor do R$503's conversion, rate or fee: all three load until R$300's quote lands (Aleks, 2026-12-08)
+        expect(screen.queryByText(/≈/)).toBeNull()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+        expect(screen.queryByText('R$0.75')).toBeNull()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
 
         await act(async () => quoteNext({ ...display, amountBrl: '300.00', withdrawUsd: '55.400000' }))
 
         await waitFor(() => expect(confirm).toBeEnabled())
         expect(screen.getByText('$55.40')).toBeInTheDocument()
+        expect(screen.getByText(/≈/)).toBeInTheDocument()
+        expect(screen.getByText('1 USD = 5.45 BRL')).toBeInTheDocument()
+        expect(screen.getByText('R$0.75')).toBeInTheDocument()
     })
 
     // "Save to favorites" as the payment offers it: the key, named after its holder, saved once the funding is sent
@@ -981,6 +990,18 @@ describe('PixWithdrawFlow refused preview', () => {
         expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
         expect(screen.queryByRole('button', { name: en.common.retry })).toBeNull()
         expect(storedForm().destination).toBe(KEY)
+    })
+
+    // Chip on ui#4529: a refusal of R$503 must not leave R$503's price on the next amount while it is typed
+    it('after a refusal, a new amount being typed loads its conversion instead of the old price', async () => {
+        refuse(422, 'PIX_LIMIT_EXCEEDED')
+        renderAt(REVIEW)
+        expect(await screen.findByText(en.pix.withdraw.errors.limitExceeded)).toBeInTheDocument()
+        // the refused amount itself shows its conversion and the refusal, no spinner
+        expect(screen.getByText(/≈/)).toBeInTheDocument()
+
+        fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '300' } })
+        expect(screen.queryByText(/≈/)).toBeNull()
     })
 
     // a paused or dormant provider answers 503: the route may say so now, so the capabilities are read again

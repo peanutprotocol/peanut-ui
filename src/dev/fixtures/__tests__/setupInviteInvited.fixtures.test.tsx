@@ -13,7 +13,7 @@ import { loose, msg, renderInShell, setupState } from '@/components/Setup/redesi
 import { FIXTURES } from '@/dev/fixtures/registry'
 import { SCREENS } from '@/dev/screens/catalogue'
 import { SETUP_REDESIGN_SURFACES } from '@/dev/surfaces/list'
-import { REFERRAL_V3_OFFER_END, REFERRAL_V3_SEASON_START } from '@/constants/referral-v3.consts'
+import { REFERRAL_V3_SIGNUP_BEFORE, REFERRAL_V3_SIGNUP_FROM } from '@/constants/referral-v3.consts'
 import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { EInviteType } from '@/services/services.types'
 import { stashInvite } from '@/utils/invite-stash'
@@ -120,7 +120,8 @@ describe(NAME, () => {
     it('is captured on its own surface, inside the offer window', () => {
         expect(fixture.route).toBe(`/dev/surfaces?s=${NAME}`)
         expect(SETUP_REDESIGN_SURFACES[NAME]).toBeDefined()
-        expect(fixture.now! >= REFERRAL_V3_SEASON_START && fixture.now! <= REFERRAL_V3_OFFER_END).toBe(true)
+        const now = Date.parse(fixture.now!)
+        expect(now >= Date.parse(REFERRAL_V3_SIGNUP_FROM) && now < Date.parse(REFERRAL_V3_SIGNUP_BEFORE)).toBe(true)
         expect(SCREENS.find((entry) => entry.id === `fixture-${NAME}`)?.now).toBe(fixture.now)
     })
 
@@ -144,7 +145,7 @@ describe(NAME, () => {
         )
         const footer = document.querySelector('[data-setup-footer]') as HTMLElement
         expect(within(footer).queryByRole('button', { name: k('common.skip') })).toBeNull()
-        const offer = k('invite.offer', { spend: 100, reward: 10, endDate: 'Jan 7' })
+        const offer = k('invite.offer', { spend: 100, reward: 10 })
         expect(
             screen.getByText((_text, element) => element?.tagName === 'P' && loose(element.textContent ?? '') === offer)
         ).toBeInTheDocument()

@@ -383,9 +383,7 @@
             "yourCard": "Cartão",
             "newBadge": "Novo!",
             "badgesAndPoints": "Selos e pontos",
-            "badges": "Selos",
             "rewards": "Recompensas",
-            "points": "Pontos",
             "personalDetails": "Editar perfil",
             "accounts": "Contas",
             "payments": "Pagamentos",
@@ -688,6 +686,11 @@
         }
     },
     "settings": {
+        "adMeasurement": {
+            "title": "Medição de anúncios",
+            "body": "Usar sua atividade no aplicativo, e-mail e dados do dispositivo para medir e melhorar nossos anúncios.",
+            "saveFailed": "Não foi possível salvar sua escolha. Tente novamente."
+        },
         "language": {
             "title": "Idioma"
         },
@@ -1174,7 +1177,7 @@
             "title": "Alguém te convidou?",
             "titleInvited": "Convite de @{name}",
             "desc": "Digite o nome de usuário para vocês dois ganharem recompensas.",
-            "offer": "Receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR. A oferta termina em {endDate}.",
+            "offer": "Receba USD {reward} de volta quando gastar USD {spend}.",
             "placeholder": "Nome de usuário",
             "fieldLabel": "Nome de usuário de quem convidou você",
             "found": "Encontramos @{name}.",
@@ -1183,7 +1186,10 @@
             "clearAria": "Limpar",
             "suggestOne": "Você quis dizer {a}?",
             "suggestTwo": "Você quis dizer {a} ou {b}?",
-            "checkFailed": "Não conseguimos verificar esse nome de usuário. Tente de novo."
+            "checkFailed": "Não conseguimos verificar esse nome de usuário. Tente de novo.",
+            "pasteAria": "Colar link de convite",
+            "pasteHelper": "Tem um link de convite? Toque em colar.",
+            "pasteMiss": "Esse link não tem convite. Digite o nome de usuário."
         },
         "accounts": {
             "title": "Dados bancários em USD e EUR.",
@@ -1780,7 +1786,7 @@
         "info": {
             "exchangeRate": "Taxa de câmbio",
             "saveVsCard": "Economia vs. cartão",
-            "saveVsCardTooltipArs": "Com o Peanut, seu pagamento é processado pelo Mercado Pago à taxa de câmbio atual de mercado. Cartões estrangeiros podem usar a taxa oficial e acrescentar cerca de 3% em tarifas do emissor.",
+            "saveVsCardTooltipArs": "O Peanut paga via Mercado Pago à taxa de câmbio atual de mercado, comparada à taxa turista da Visa para cartões estrangeiros. As taxas e tarifas de cada cartão variam.",
             "noFee": "Sem taxa extra"
         },
         "success": {
@@ -1884,21 +1890,25 @@
         "result": {
             "viewActivity": "Ver atividade",
             "cancelled": {
-                "title": "Pagamento cancelado",
-                "description": "Este pagamento foi cancelado. Antes de tentar novamente, confira em Atividade se o dinheiro foi devolvido."
+                "title": "Pagamento cancelado"
             },
             "refunded": {
                 "title": "Pagamento reembolsado",
-                "description": "Seu dinheiro foi devolvido. Você pode ver o reembolso em Atividade."
+                "description": "{amount} para {merchant} não foi concluído. {usdAmount} voltou para o seu saldo.",
+                "descriptionNoAmount": "{amount} para {merchant} não foi concluído. O dinheiro voltou para o seu saldo.",
+                "descriptionUnnamed": "Este pagamento não foi concluído. O dinheiro voltou para o seu saldo.",
+                "returning": "{amount} para {merchant} não foi concluído. O dinheiro está voltando para o seu saldo.",
+                "returningUnnamed": "Este pagamento não foi concluído. O dinheiro está voltando para o seu saldo."
             },
             "failed": {
-                "title": "O pagamento não foi concluído",
-                "description": "Antes de tentar novamente, confira o pagamento e qualquer reembolso em Atividade."
+                "title": "Pagamento falhou",
+                "description": "{amount} para {merchant} não foi concluído. Confira em Atividade antes de pagar de novo.",
+                "descriptionUnnamed": "Este pagamento não foi concluído. Confira em Atividade antes de pagar de novo."
             },
             "processing": {
                 "title": "Pagamento pendente",
-                "description": "Está demorando mais que o esperado. Estamos aguardando a confirmação do nosso parceiro de pagamentos.",
-                "notifiesOnSettle": "Nosso provedor ainda está confirmando. Não pague de novo: se ele não for concluído, o dinheiro volta para o seu saldo. Vamos te avisar em qualquer caso."
+                "description": "{amount} para {merchant} está sendo confirmado. Não pague de novo: se falhar, o dinheiro volta.",
+                "descriptionUnnamed": "Este pagamento está sendo confirmado. Não pague de novo: se falhar, o dinheiro volta."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",
@@ -1961,7 +1971,9 @@
             "geoBlockedPolicyLink": "Veja quais regiões estão restritas",
             "pendingIdentityBody": "Vamos configurar seu cartão quando a verificação de identidade terminar.",
             "setupHoldTitle": "Cartão em espera",
-            "setupHoldBody": "Há uma análise aberta na sua conta. Volte quando ela terminar para pedir o cartão."
+            "setupHoldIdCheckBody": "Conclua sua verificação de identidade para pedir o cartão.",
+            "setupHoldReviewBody": "Estamos analisando seus dados. Volte em breve para pedir o cartão.",
+            "setupHoldSupportBody": "Nosso time precisa verificar algo na sua conta. O suporte vai resolver."
         },
         "cancel": {
             "title": "Cancelar o cartão?",
@@ -2334,7 +2346,7 @@
             "supportOrderPrefill": "O pedido de depósito em pesos {orderId} terminou. Posso ter enviado dinheiro.",
             "sendTo": "Enviar para",
             "validFor": "Válido por",
-            "detailsComeNext": "Os dados bancários vêm em seguida. Valem por 30 minutos.",
+            "detailsComeNext": "Os dados bancários vêm em seguida. Valem por tempo limitado.",
             "orderCheckingTitle": "Verificando o pedido",
             "orderCheckingDescription": "Estamos verificando se chegou uma transferência.",
             "startNewDeposit": "Iniciar um novo depósito",
@@ -3036,7 +3048,6 @@
         }
     },
     "rewards": {
-        "title": "Pontos",
         "youHave": "Você tem",
         "pendingCallout": "esperando por você. Comece a gastar para resgatar.",
         "noPendingRewards": "Nenhuma recompensa pendente por enquanto.",
@@ -3044,8 +3055,6 @@
         "inviteNow": "Convidar agora",
         "pointsLabel": "{count, plural, one {ponto} other {pontos}}",
         "pointsAbbrev": "{count, plural, one {pt} other {pts}}",
-        "pointsToNextTier": "{count, plural, one {# ponto} other {# pontos}} para o próximo nível",
-        "tierBadgeAlt": "Nível {tier}",
         "invitedYou": "convidou você.",
         "earnWhenFriendsUse": "Você ganha recompensas quando seus amigos pagam com o Peanut Card ou QR.",
         "peopleYouInvited": "Pessoas convidadas",
@@ -3054,7 +3063,6 @@
         "noInvitesYet": "Nenhum convite ainda",
         "shareInviteLinkPrompt": "Envie seu link de convite para começar a ganhar mais recompensas",
         "shareInviteLink": "Compartilhar link de convite",
-        "loadPointsFailed": "Erro ao carregar os pontos!",
         "loadInvitesFailed": "Erro ao carregar os convites!",
         "contactSupport": "Por favor, fale com o Suporte.",
         "friendsEarnedYou": "Ganho com amigos",
@@ -3077,10 +3085,11 @@
         "vanityCta": "Criar conta",
         "inviterTitle": "{username} convidou você para o Peanut",
         "inviterDescription": "Crie sua carteira por este link e comece a enviar e receber dinheiro no mundo todo.",
+        "iosTypeInviter": "Quando o app perguntar quem convidou você, digite @{username}.",
         "inviterCta": "Crie sua carteira",
         "alreadyHaveAccount": "Já tem uma conta? Faça login!",
         "logIn": "Faça login",
-        "offerLine": "Receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR. A oferta termina em {endDate}.",
+        "offerLine": "Receba USD {reward} de volta quando gastar USD {spend}.",
         "badgeRowTitle": "{username} conquistou {badge}"
     },
     "badges": {
@@ -3331,11 +3340,11 @@
             "tierAlt": "Nível {tier}",
             "howItWorks": {
                 "title": "Como funcionam os pontos",
-                "intro": "Pontos são uma pontuação. Eles não têm valor em dinheiro.",
+                "intro": "Os pontos marcam seu progresso no Peanut. Não têm valor em dinheiro.",
                 "sourcesTitle": "De onde vêm os pontos",
                 "sourcePayments": "Pagar e movimentar dinheiro com o Peanut.",
                 "sourceVerification": "Verificar sua identidade.",
-                "sourceFriends": "Uma parte dos pontos que os amigos que você convida ganham.",
+                "sourceFriends": "Uma parte dos pontos ganhos pelos amigos que você convidou.",
                 "ownActivity": "Atividade própria",
                 "friends": "Amigos",
                 "tiersTitle": "Níveis"
@@ -4599,8 +4608,8 @@
             "shareSheetTitle": "Compartilhar link de convite",
             "shareCta": "Compartilhar link de convite",
             "descriptionNoRewards": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
-            "descriptionOffer": "Em países elegíveis, seu amigo recebe USD {reward} de volta nos primeiros USD {spend}. Você recebe USD {inviterReward}.",
-            "shareTextOffer": "Vem pro Peanut comigo. Em países elegíveis, receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR. A oferta termina em {endDate}."
+            "descriptionOffer": "Convide um amigo. Quando a pessoa gastar USD {spend}, você ganha USD {inviterReward}.",
+            "shareTextOffer": "Vem pro Peanut comigo. Em países elegíveis, receba USD {reward} de volta nos seus primeiros USD {spend} gastos com o Peanut Card ou QR."
         },
         "confirmInviteModal": {
             "title": "{username} convidou você para o Peanut",
@@ -5649,26 +5658,20 @@
     },
     "referralRewards": {
         "title": "Recompensas",
-        "youHave": "Você tem",
-        "toSpend": "para gastar no cartão ou QR.",
+        "toSpend": "Você tem recompensas para gastar no cartão ou QR.",
         "expires": "{amount} vence em {day}.",
         "inviteFriends": "Convide amigos",
         "peopleInvited": "Pessoas convidadas",
         "statusSignedUp": "Cadastrado",
         "statusActive": "Ativo",
         "statusDormant": "Inativo",
-        "underReview": "Em análise",
-        "legacyEarned": "Ganho com convites antes de {day}: {amount}.",
+        "statePending": "Pendente",
         "history": "Histórico",
         "spendUnder100": "Menos de $100",
         "spend100To10k": "$100 - $10k",
         "spend10kPlus": "$10k+",
-        "activityLabel": "Atividade",
-        "spentLabel": "Gasto",
-        "nextStepLabel": "Próximo passo",
         "earnedLabel": "Ganho",
-        "nextStepValue": "{reward} ao gastar {spend}",
-        "underReviewBody": "O Peanut confere cada recompensa de convite. Esta precisa de uma análise mais detalhada da equipe. Nada a fazer por enquanto.",
+        "underReviewBody": "Esta recompensa precisa de uma análise mais detalhada. Nada a fazer por enquanto.",
         "stateLocked": "A caminho",
         "stateAvailable": "Disponível",
         "stateSpent": "Gasto",
@@ -5681,9 +5684,6 @@
         "reasonApology": "Do Peanut",
         "reasonWinBack": "De volta ao Peanut",
         "loadFailed": "Não foi possível carregar as recompensas.",
-        "seasonLine": "Temporada {name}. Convide até {day}.",
-        "offerHeadline": "Ganhe {amount} por cada amigo",
-        "offerFriend": "Para amigos em países elegíveis. Eles também recebem {amount} de volta.",
         "offerNone": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
         "offerNoneHeading": "Convide seus amigos",
         "seeAll": "Ver tudo",
@@ -5691,30 +5691,59 @@
         "rewardAmount": "Recompensa de {amount}",
         "howTitle": "Como as recompensas funcionam",
         "howStep1Title": "Um amigo gasta.",
-        "howStep1Body": "Um amigo convidado paga com o Peanut Card ou QR.",
+        "howStep1Body": "Paga com cartão ou QR.",
         "howStep2Title": "A caminho.",
-        "howStep2Body": "O Peanut confere cada recompensa antes. Normalmente leva cerca de {days, plural, one {# dia} other {# dias}}.",
+        "howStep2Body": "O Peanut confere cada recompensa. Cerca de {days, plural, one {# dia} other {# dias}}.",
         "howStep3Title": "Disponível.",
-        "howStep3Body": "Ela conta no saldo, para gastar no cartão ou QR. Dura {months, plural, one {# mês} other {# meses}}.",
+        "howStep3Body": "Gaste no cartão ou QR em até {months, plural, one {# mês} other {# meses}}.",
         "howStep4Title": "Gasta ou expirada.",
-        "howStep4Body": "Uma recompensa não gasta até a data expira. O histórico mostra cada uma.",
-        "howReviewBody": "Algumas recompensas precisam de uma análise mais detalhada da equipe do Peanut. Não há prazo definido. Nada a fazer por enquanto.",
+        "howStep4Body": "Recompensas não gastas expiram. O histórico mostra cada uma.",
+        "howReviewBody": "Algumas recompensas precisam de uma análise mais detalhada. Sem prazo definido, nada a fazer.",
         "notApprovedTitle": "{amount} não aprovado",
-        "notApprovedBody": "Esta recompensa não passou na análise do Peanut, então não está no saldo. O suporte pode explicar o motivo.",
-        "spentFromRewards": "Com Recompensas",
-        "spentFromBalance": "Com saldo",
+        "notApprovedBody": "Esta recompensa não passou na análise. O suporte pode explicar o motivo.",
+        "paidBackFromRewards": "Recompensas",
+        "paidBackAmount": "+{amount}",
         "paybackPaid": "Devolvido em um {kind, select, QR_PAY {pagamento QR} other {pagamento com cartão}}",
         "paybackPending": "A devolver em um {kind, select, QR_PAY {pagamento QR} other {pagamento com cartão}}",
         "iosCopy": {
             "title": "Rede",
             "underReviewBody": "O Peanut está verificando isso. Nada a fazer por enquanto.",
             "loadFailed": "Não foi possível carregar esta página.",
-            "spentFromRewards": "Com Peanut"
+            "paidBackFromRewards": "Com Peanut",
+            "seasonFriendGets": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+            "emptyOffer": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+            "emptyInvitedOffer": "{inviter} convidou você. Compartilhe seu link para que seus amigos entrem no Peanut com você.",
+            "paidBackAmount": "{amount}",
+            "earnedFromFriends": "Sua rede"
         },
         "circleTitle": "Círculo de amigos",
-        "invitedLabel": "Convidou",
-        "invitedPeople": "{count, plural, one {# pessoa} other {# pessoas}}",
-        "circleNewest": "Mostrando seus {count} mais recentes"
+        "circleNewest": "Mostrando seus {count} mais recentes",
+        "yourCircle": "Seu círculo",
+        "earnedFromFriends": "Ganho com amigos",
+        "circleExpand": "Abrir seu círculo",
+        "circleEarnedSeason": "Você ganhou {amount} nesta temporada",
+        "circleFriends": "{count, plural, one {# amigo} other {# amigos}}",
+        "circleActive": "{count, plural, one {# ativo} other {# ativos}}",
+        "seasonTitle": "Temporada {name}",
+        "seasonRowBody": "Convide até {day}",
+        "seasonSheetBody": "Convide amigos até {day}.",
+        "seasonStepsTitle": "Quando um amigo gasta",
+        "stepSpent": "{spend} gastos",
+        "stepRewardMore": "+{reward}",
+        "seasonFriendGets": "Seu amigo recebe {reward} de volta nos primeiros {spend}.",
+        "seasonSpendUntil": "Os gastos contam até {day}.",
+        "seasonRewardLife": "As recompensas são liberadas após {days, plural, one {# dia} other {# dias}} e vencem {months, plural, one {# mês} other {# meses}} depois.",
+        "nextSeasonTitle": "Próxima temporada",
+        "nextSeasonBody": "Em breve",
+        "friendNext": "Próximo: {spend} gastos → +{reward}",
+        "friendAllStepsDone": "Todos os passos concluídos",
+        "friendNextLabel": "Próximo: {spend} gastos",
+        "friendNextProgress": "{percent}% do caminho até o próximo passo",
+        "emptyTitle": "Melhor com amigos",
+        "emptyOffer": "Dê {reward} de volta e ganhe {inviterReward} na temporada {season}.",
+        "emptyInvitedOffer": "{inviter} convidou você. Dê {reward} de volta e ganhe {inviterReward} na temporada {season}.",
+        "chainYou": "você",
+        "chainYourFriend": "seu amigo"
     },
     "verification": {
         "screen": {

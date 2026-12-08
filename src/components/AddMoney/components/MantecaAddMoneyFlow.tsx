@@ -414,7 +414,10 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             if (code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED) {
                 const limit = apiErrorLimit(error)
                 const limitValue = limit ? parseFiniteNumber(limit.amount) : null
-                if (limit && limitValue !== null) {
+                // Never show a fallback currency like USDT when the user typed ARS or BRL.
+                const matchesDepositCurrency =
+                    !!limit && limit.currency.toUpperCase() === selectedCountry.currency.toUpperCase()
+                if (limit && limitValue !== null && matchesDepositCurrency) {
                     if (limitValue <= 0) {
                         setError(t('manteca.fundOriginLimitReached', { currency: limit.currency }))
                     } else {
