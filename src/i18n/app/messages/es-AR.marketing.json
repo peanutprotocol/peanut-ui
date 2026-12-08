@@ -83,7 +83,8 @@
             "logIn": "Iniciá sesión en la web"
         },
         "smartLink": {
-            "pickStore": "Elegí tu tienda y descargá la app."
+            "pickStore": "Elegí tu tienda y descargá la app.",
+            "openApp": "Abrir Peanut"
         }
     },
     "shhhhh": {
