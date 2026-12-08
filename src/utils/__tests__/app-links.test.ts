@@ -43,6 +43,13 @@ describe('App Links', () => {
         }
     })
 
+    // open.peanut.me is the iOS-only hand-off host (TASK-25790 M4); Android arrives through intent:// and the
+    // install referrer. Android 6-11 verify all autoVerify hosts together, so one host without assetlinks.json
+    // would also stop peanut.me App Links on those devices until the next store release.
+    it('keeps the iOS-only open.peanut.me host out of Android', () => {
+        expect(manifest).not.toContain('open.peanut.me')
+    })
+
     it('keeps the iOS and Android lists in parity', () => {
         const iosExact = details[0].paths.filter((p) => !p.endsWith('/*'))
         const iosWildcard = details[0].paths.filter((p) => p.endsWith('/*')).map((p) => p.replace(/\*$/, ''))
