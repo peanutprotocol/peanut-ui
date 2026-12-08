@@ -18,7 +18,11 @@ export function isUnderPixMinimum(typedBrl: string | undefined, minimumBrl: stri
     return minimumBrl !== null && typed > 0 && typed < Number(minimumBrl)
 }
 
-/** BRL per USD of one quote, flat fee included: what the reais buy (deposit) or what the USD pays out (withdraw). */
+/**
+ * BRL per USD of one quote, every fee inside: what the reais buy (deposit) or what the USD pays out
+ * (withdraw, payment). The one rate a Pix screen shows before payment, and the price its field converts
+ * with; no fee row stands beside it.
+ */
 export function pixQuotePrice(quote: Pick<PixQuote, 'amountBrl' | 'usdcAmount'>): number | null {
     const brl = Number(quote.amountBrl)
     const usd = Number(quote.usdcAmount)

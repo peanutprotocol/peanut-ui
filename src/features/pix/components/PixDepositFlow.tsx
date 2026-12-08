@@ -14,8 +14,7 @@ import { useAuth } from '@/context/authContext'
 import { toApiDecimal } from '@/features/pix/pixFlow.utils'
 import { pixDepositQueryKey } from '@/features/pix/pixDepositCode'
 import { PixQrDeposit } from '@/features/pix/components/PixQrDeposit'
-import { PixRateAndFeeCard } from '@/features/pix/components/PixRateAndFeeCard'
-import { showsProviderRateAndFee } from '@/features/pix/pixRateAndFee'
+import { PixRateCard } from '@/features/pix/components/PixRateCard'
 import { PixSetup } from '@/features/pix/components/PixSetup'
 import { usePixQuoteCurrency } from '@/features/pix/usePixQuoteCurrency'
 import { isUnderPixMinimum } from '@/features/pix/pixQuote.utils'
@@ -87,15 +86,13 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
     const currencyData = usePixQuoteCurrency('deposit', brlAmount, minimumBrl, ready && !intentId)
     const minimumLine = minimumBrl ? tDeposit('minimum', { amount: formatBankAmount(minimumBrl, 'BRL', locale) }) : null
     const validationError = isUnderPixMinimum(brlAmount, minimumBrl) ? minimumLine : null
-    // Avenia's own rate (the minimum's quote before an amount), and the fee once the amount on screen is quoted;
-    // neither row when the quote sends neither
-    const rateAndFee = currencyData.rateAndFee
+    // One rate, every fee inside, once the amount on screen is quoted; it loads while that quote is in
+    // flight and shows nothing before an amount
     const rateRows =
-        showsProviderRateAndFee(providerId) && rateAndFee !== null ? (
-            <PixRateAndFeeCard
-                rate={rateAndFee?.exchangeRate ?? null}
-                providerFeeBrl={rateAndFee && currencyData.quotesTypedAmount ? rateAndFee.providerFeeBrl : null}
-            />
+        currencyData.quotesTypedAmount && currencyData.price ? (
+            <PixRateCard rate={currencyData.price.buy} />
+        ) : currencyData.quotePending ? (
+            <PixRateCard rate={null} />
         ) : undefined
 
     // the code step belongs to one deposit; without its id there is nothing to show
@@ -208,6 +205,7 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
             error={error}
             validationError={validationError}
             currencyData={currencyData}
+            conversionPending={currencyData.quotePending}
             setCurrencyAmount={(value) => setBrlAmount(value ?? '')}
             setCurrentDenomination={(value) => void setUrlState({ currency: value === 'USD' ? 'USD' : 'BRL' })}
             initialDenomination={urlState.currency ?? 'BRL'}

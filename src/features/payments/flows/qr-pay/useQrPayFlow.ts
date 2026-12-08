@@ -92,9 +92,7 @@ import type { QrPaymentLock } from '@/services/manteca'
 import { isLockExpired, receiveLock } from '@/utils/price-lock.utils'
 import { QrKycState } from '@/constants/kyc.consts'
 import { pixMinimumBrl } from '@/features/pix/pixRoute.utils'
-import { isUnderPixMinimum } from '@/features/pix/pixQuote.utils'
-import { pixShownRate } from '@/features/pix/pixFlow.utils'
-import { pixRateAndFee, showsProviderRateAndFee } from '@/features/pix/pixRateAndFee'
+import { isUnderPixMinimum, pixQuotePrice } from '@/features/pix/pixQuote.utils'
 import { useHistoryEntry } from '@/hooks/useHistoryEntry'
 import { formatBankAmount } from '@/utils/currency'
 import { pixProviderId } from '@/utils/provider.utils'
@@ -470,12 +468,13 @@ export function useQrPayFlowController(
         setCurrencyAmount(pixPayFixedBrl)
     }, [pixPayFixedBrl, pixPayFixedUsd, setAmount, setCurrencyAmount])
 
-    // The reais convert to what leaves the wallet, every fee in, as the Pix withdrawal's field does. The
-    // rate row (`shownRate` below) is Avenia's own rate; another pay-route provider's is the all-in rate
-    // (`pixShownRate`). Before a review names them (an open amount not typed yet, a reload of an opened
-    // payment), the field converts with the market rate, as for Manteca's open-amount codes.
-    const pixPayPrice = pixPayReviewed ? Number(pixPayReviewed.amountBrl) / Number(pixPayReviewed.withdrawUsd) : null
-    const allInRate = isPixPay && pixPayReviewed ? Number(pixShownRate(pixPayReviewed)) : null
+    // The reais convert to what leaves the wallet, every fee in, as the Pix withdrawal's field does, and
+    // the rate row (`shownRate` below) shows the same price. Before a review names them (an open amount
+    // not typed yet, a reload of an opened payment), the field converts with the market rate, as for
+    // Manteca's open-amount codes.
+    const pixPayPrice = pixPayReviewed
+        ? pixQuotePrice({ amountBrl: pixPayReviewed.amountBrl, usdcAmount: pixPayReviewed.withdrawUsd })
+        : null
     // An opened payment (`?intentId=`) shows its result from its own read: the reais it paid, and the
     // USD from its history entry once paid. No live rate is asked for it, so an FX outage cannot hide
     // a settled payment; the rate stands at the entry's own until the entry loads (0 = none yet).
@@ -885,17 +884,12 @@ export function useQrPayFlowController(
               ? 'manteca-br'
               : 'manteca-ar'
           : null
-    // Avenia: the review's rate and fee rows (TASK-24967: the variable fees in the rate, the flat fee as
-    // the row), or neither row before a review names them; never the market rate. Another pay-route
-    // provider keeps the all-in rate and its flat fee.
-    const providerRows = isPixPay && showsProviderRateAndFee(providerId)
-    const reviewedPair = providerRows ? pixRateAndFee(pixPayReviewed) : null
-    const shownRate = providerRows ? (reviewedPair?.exchangeRate ?? null) : allInRate
-    const hideRate = providerRows && !reviewedPair
-    const pixPayFee = providerRows ? reviewedPair?.providerFeeBrl : pixPayReviewed?.fixedFeeBrl
-    // the form's "Provider fee" row, shared with the Pix withdrawal; the Manteca lock carries none (`QrPaymentLock`)
-    const providerFee: string | null =
-        isPixPay && pixPayFee && Number(pixPayFee) > 0 ? formatBankAmount(pixPayFee, 'BRL') : null
+    // A Pix payment's one rate, every fee inside, from its review: it loads while the reais typed are
+    // reviewed and shows nothing before a review names it; never the market rate, and no fee row beside it.
+    const shownRate = isPixPay ? pixPayPrice : null
+    const ratePending = isPixPay && !pixPayReviewed && pixPayment.isQuotingAmount
+    const hideRate = isPixPay && !pixPayReviewed && !ratePending
+    const pixPayFee = pixPayReviewed?.fixedFeeBrl
     // a fee is shown before Pay, even when it is none: Manteca's QR carries none, and a reviewed Pix names its own
     // (a Pix not reviewed yet names nothing, so no row claims it is free)
     const noFee = !isPixPay || (pixPayFee !== undefined && pixPayFee !== null && Number(pixPayFee) === 0)
@@ -1849,13 +1843,14 @@ export function useQrPayFlowController(
         merchantName,
         merchantTaxId,
         recipientBankName,
-        providerFee,
         noFee,
         providerId,
         amountFixed,
-        /** The rate row's figure where it differs from the field's price: Avenia's own rate, another pay-route provider's all-in rate. */
+        /** A Pix payment's rate, every fee inside, from its review; else the field's price. */
         shownRate,
-        /** No rate row: Avenia's review names no rate of its own yet (`pixRateAndFee`). */
+        /** The reais typed are being reviewed: the field's conversion and the rate row load. */
+        ratePending,
+        /** No rate row: a Pix payment's review names none yet. */
         hideRate,
         paymentStatus,
         /** Manteca's pending payment: the API notifies when it settles, so the screen can say so. */

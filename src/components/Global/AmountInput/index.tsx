@@ -6,6 +6,7 @@ import { formatAmountNumber, formatFiniteDisplay } from '@/utils/currency'
 import { convertDecimalAmount } from '@/lib/money'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon as IconComponent } from '@/components/Global/Icons/Icon'
+import Loading from '@/components/Global/Loading'
 import { Slider } from '../Slider'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { useTranslations } from 'next-intl'
@@ -33,6 +34,8 @@ interface AmountInputProps {
      * one cent less than the review (TASK-23054).
      */
     roundSecondaryUp?: boolean
+    /** The price for the amount on screen is still being quoted: the conversion line loads, never an older amount's figure. */
+    conversionPending?: boolean
     setCurrentDenomination?: (denomination: string) => void
     walletBalance?: string
     /**
@@ -71,6 +74,7 @@ const AmountInput = ({
     primaryDenomination = { symbol: '$', price: 1, decimals: 2 },
     secondaryDenomination,
     roundSecondaryUp = false,
+    conversionPending = false,
     setCurrentDenomination,
     walletBalance,
     balanceFillAmount,
@@ -516,13 +520,16 @@ const AmountInput = ({
                 </div>
 
                 {/* Conversion */}
-                {showConversion && (
-                    <label
-                        className={`text-heading-card ${!Number(rawAlternativeAmount) ? 'text-foreground-secondary' : ''}`}
-                    >
-                        ≈ {alternativeDisplaySymbol} {conversionLabel}{' '}
-                    </label>
-                )}
+                {showConversion &&
+                    (conversionPending ? (
+                        <Loading />
+                    ) : (
+                        <label
+                            className={`text-heading-card ${!Number(rawAlternativeAmount) ? 'text-foreground-secondary' : ''}`}
+                        >
+                            ≈ {alternativeDisplaySymbol} {conversionLabel}{' '}
+                        </label>
+                    ))}
 
                 {/* Balance */}
                 {walletBalance &&
@@ -572,7 +579,7 @@ const AmountInput = ({
                 <button
                     type="button"
                     aria-label={t('amountInput.switchCurrency')}
-                    disabled={disabled || rawAlternativeAmount === null}
+                    disabled={disabled || conversionPending || rawAlternativeAmount === null}
                     className="absolute top-1/2 right-0 -translate-x-1/2 -translate-y-1/2 transform cursor-pointer transition-opacity duration-instant focus-visible:outline-[3px] focus-visible:outline-action-focus active:opacity-60"
                     onClick={(e) => {
                         e.preventDefault()

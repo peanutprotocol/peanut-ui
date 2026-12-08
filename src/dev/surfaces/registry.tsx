@@ -497,6 +497,7 @@ function PixWithdrawFormSurface({ variant }: { variant: 'quote-moved' | 'after-i
                 amount={{
                     seed: { amount: PIX_SURFACE_DISPLAY.amountBrl, denomination: 'BRL' },
                     price: Number(PIX_SURFACE_DISPLAY.amountBrl) / Number(PIX_SURFACE_DISPLAY.withdrawUsd),
+                    pending: false,
                     isLoading: false,
                     isError: false,
                     onRetry: noop,

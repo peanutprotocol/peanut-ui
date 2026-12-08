@@ -16,11 +16,11 @@ import { formatFiatRate } from '@/utils/currency'
  * 2026-11-12, providers are cattle); each flow passes the rows it has:
  *
  * - Exchange rate (i): always, except where the provider states none (left out: no row).
+ *   On a Pix screen it is the reais per USD with every fee inside, so no fee row stands beside it.
  * - Savings vs card (i): the payment, when the card markup gives a saving.
- * - Provider fee: Avenia's flat fee per Pix (`providerFeeBrl`; its variable
- *   fees are in the rate). Where the flow knows there is none (`noFee`), a
- *   "Fee: No fee" row instead: blind QA (release 171) read a card with no fee
- *   row as a fee hidden until after paying.
+ * - Fee: where the flow knows there is none (`noFee`), a "Fee: No fee" row:
+ *   blind QA (release 171) read a card with no fee row as a fee hidden until
+ *   after paying.
  * - Bank receives / Total: the withdrawal, the exact reais and the exact
  *   wallet debit its quote names; each row waits while the quote is in flight.
  * - Provider (?): when the route names one.
@@ -28,19 +28,16 @@ import { formatFiatRate } from '@/utils/currency'
 export function PaymentDetailsCard({
     rate,
     savings,
-    providerFee,
     noFee = false,
     payout,
     total,
     providerId,
 }: {
-    /** The local currency per USD, as the quote gives it, and the currency's code; null while no quote is in hand, left out shows no row. */
+    /** The local currency per USD, as the quote gives it, and the currency's code; null loads while the quote is in flight, left out shows no row. */
     rate: { price: number; code: string } | null | undefined
     /** The USD saved against a foreign card, formatted, with the currency the comparison is for. */
     savings?: { usd: string } | null
-    /** The provider's flat fee, formatted ("R$0.75"); null or undefined shows no row. */
-    providerFee?: string | null
-    /** The flow knows the payment carries no fee: with no `providerFee`, a row says so. */
+    /** The flow knows the payment carries no fee: a row says so. */
     noFee?: boolean
     /** The exact local amount the quote pays out ("R$503"), where it was not typed; null waits for the quote, left out shows no row. */
     payout?: string | null
@@ -51,7 +48,6 @@ export function PaymentDetailsCard({
     const t = useTranslations('qrPay')
     const locale = useLocale()
     const tProvider = useTranslations('provider')
-    const tPix = useTranslations('pix.withdraw')
     const tWithdraw = useTranslations('withdraw')
 
     const rows: Array<{ key: string; label: ReactNode; value: ReactNode; moreInfoText?: string; loading?: boolean }> =
@@ -68,6 +64,7 @@ export function PaymentDetailsCard({
                 t('info.exchangeRate')
             ),
             value: rate ? `1 USD = ${formatFiatRate(rate.price, locale)} ${rate.code.toUpperCase()}` : '',
+            loading: rate === null,
         })
     if (savings) {
         rows.push({
@@ -78,8 +75,7 @@ export function PaymentDetailsCard({
             moreInfoText: t('info.saveVsCardTooltipArs'),
         })
     }
-    if (providerFee) rows.push({ key: 'provider-fee', label: tPix('fee'), value: providerFee })
-    else if (noFee) rows.push({ key: 'no-fee', label: tWithdraw('bank.fee'), value: t('info.noFee') })
+    if (noFee) rows.push({ key: 'no-fee', label: tWithdraw('bank.fee'), value: t('info.noFee') })
     if (payout !== undefined)
         rows.push({
             key: 'payout',

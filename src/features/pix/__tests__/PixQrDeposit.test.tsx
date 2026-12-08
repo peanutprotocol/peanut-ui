@@ -66,7 +66,8 @@ describe('PixQrDeposit', () => {
     // a provider that sends no expiry or payer CPF: the code alone, with no line it cannot fill
     // The first real R$20 deposit (15 Nov) under TASK-24967: conversion and gas inside the rate, the
     // flat In Fee as the row; (20.00 − 0.75) ÷ 5.796567 = 3.32 USDC
-    it('shows the rate and the flat fee row from the deposit answer', () => {
+    // the reais the code asks over the USD they credit, the flat fee inside: R$20 ÷ $3.320931 = 6.02, no fee row
+    it('shows one rate, every fee inside, from the deposit answer, and no fee row', () => {
         state(
             'pending',
             read({
@@ -79,22 +80,18 @@ describe('PixQrDeposit', () => {
         )
         renderScreen()
         expect(screen.getByText(en.common.exchangeRate)).toBeInTheDocument()
-        expect(screen.getByText('1 USD = 5.80 BRL')).toBeInTheDocument()
-        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
-        expect(screen.getByText('R$0.75')).toBeInTheDocument()
+        expect(screen.getByText('1 USD = 6.02 BRL')).toBeInTheDocument()
+        expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
+        expect(screen.queryByText('R$0.75')).toBeNull()
         expect(screen.getByText('You get ≈ $3.32')).toBeInTheDocument()
     })
 
-    it('shows neither row when the answer carries no pair, and none for another provider', () => {
+    // an unpriced bridge fee leaves the USD short of it: the API then sends no exchangeRate, and no rate shows
+    it('shows no rate where the answer does not state its fees reconcile', () => {
         state('pending', read({ fixedFeeBrl: '0.75' }))
-        const view = renderScreen()
-        expect(screen.queryByText(en.common.exchangeRate)).toBeNull()
-        expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
-        view.unmount()
-
-        state('pending', read({ provider: 'manteca', exchangeRate: '5.796567', providerFeeBrl: '0.75' }))
         renderScreen()
         expect(screen.queryByText(en.common.exchangeRate)).toBeNull()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
     })
 
     it('draws a code with no expiry or payer as the code alone', () => {

@@ -35,7 +35,7 @@ jest.mock('@/components/Provider/ProviderHelp', () => ({
 }))
 const mockOpenAddMoney = jest.fn()
 let mockBankSent: { usd: number | null } | undefined
-let mockProviderFee: string | null = null
+let mockRatePending = false
 let mockShownRate: number | null = null
 let mockHideRate = false
 let mockBalanceErrorMessage: string | null = null
@@ -51,7 +51,7 @@ jest.mock('../../QrPayFlowContext', () => ({
         merchantName: 'Ana Souza',
         merchantTaxId: null,
         recipientBankName: 'Banco Inter',
-        providerFee: mockProviderFee,
+        ratePending: mockRatePending,
         shownRate: mockShownRate,
         hideRate: mockHideRate,
         providerId: 'manteca-br',
@@ -106,7 +106,7 @@ import { QrPayFormView } from '../QrPayFormView'
 
 describe('QrPayFormView', () => {
     beforeEach(() => {
-        mockProviderFee = null
+        mockRatePending = false
         mockShownRate = null
         mockHideRate = false
         mockBalanceErrorMessage = null
@@ -137,26 +137,27 @@ describe('QrPayFormView', () => {
         expect(screen.getByRole('button', { name: en.navigation.pay })).toBeEnabled()
     })
 
-    it('shows no provider fee row: the Manteca lock carries no flat fee', () => {
+    it('shows no provider fee row: a rate holds every fee', () => {
         renderWithIntl(<QrPayFormView />)
         expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
     })
 
-    it('shows the provider fee row when the quote carries one', () => {
-        mockProviderFee = 'R$0.75'
-        renderWithIntl(<QrPayFormView />)
-        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
-        expect(screen.getByText('R$0.75')).toBeInTheDocument()
-    })
-
-    // Avenia: the rate the flow names (variable fees inside, TASK-24967), never the field's price
+    // a Pix payment: the review's rate, every fee inside, over the field's price
     it('prints the rate the flow names over the field’s price', () => {
         mockShownRate = 5.796567
-        mockProviderFee = 'R$0.75'
         renderWithIntl(<QrPayFormView />)
         expect(screen.getByText('1 USD = 5.80 BRL')).toBeInTheDocument()
         expect(screen.queryByText('1 USD = 5.40 BRL')).toBeNull()
-        expect(screen.getByText('R$0.75')).toBeInTheDocument()
+        expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
+    })
+
+    // Aleks, 2026-12-08: while the reais typed are reviewed, no earlier figure stands for them
+    it('loads the rate and the conversion while the reais typed are reviewed', () => {
+        mockRatePending = true
+        renderWithIntl(<QrPayFormView />)
+        expect(screen.getByText(en.qrPay.info.exchangeRate)).toBeInTheDocument()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+        expect(screen.queryByText(/≈/)).toBeNull()
     })
 
     it('shows no rate row where the flow hides it, and never falls back to the field’s price', () => {

@@ -12,14 +12,14 @@ jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
 const mockFetchUser = jest.fn(() => Promise.resolve(null))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ fetchUser: mockFetchUser }) }))
-let mockRateAndFee: { exchangeRate: number; providerFeeBrl: string } | null | undefined = null
 let mockQuotesTypedAmount = false
+let mockQuotePending = false
 jest.mock('@/features/pix/usePixQuoteCurrency', () => ({
     usePixQuoteCurrency: () => ({
         code: 'BRL',
         price: { sell: 5.4, buy: 5.5 },
-        rateAndFee: mockRateAndFee,
         quotesTypedAmount: mockQuotesTypedAmount,
+        quotePending: mockQuotePending,
     }),
 }))
 jest.mock('@/components/Provider/ProviderFinePrint', () => ({ ProviderFinePrint: () => null }))
@@ -32,17 +32,20 @@ jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
         validationError,
         error,
         details,
+        conversionPending,
     }: {
         onSubmit: () => void
         setCurrencyAmount: (v: string) => void
         validationError?: string | null
         error?: string | null
         details?: import('react').ReactNode
+        conversionPending?: boolean
     }) => {
         mockLastSubmit = onSubmit as () => Promise<void>
         return (
             <div data-testid="amount-step">
                 {details}
+                {conversionPending && <p>conversion loading</p>}
                 <button onClick={() => setCurrencyAmount('100')}>type</button>
                 <button onClick={onSubmit}>submit</button>
                 {validationError && <p>{validationError}</p>}
@@ -100,32 +103,30 @@ const renderAt = (
 describe('PixDepositFlow and the URL', () => {
     beforeEach(() => {
         jest.clearAllMocks()
-        mockRateAndFee = null
         mockQuotesTypedAmount = false
+        mockQuotePending = false
     })
 
-    // the amount step shows the quote's rate, the minimum's before an amount, and the fee once the
-    // amount on screen is quoted (TASK-24967); never R$5 over the USDC that pays it
-    it('shows the minimum quote’s exchangeRate and no fee before an amount, then the fee of the typed amount', () => {
-        mockRateAndFee = { exchangeRate: 5.37, providerFeeBrl: '0.95' }
-        const view = renderAt('')
-        expect(screen.getByText('1 USD = 5.37 BRL')).toBeInTheDocument()
-        expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
-        view.unmount()
-
-        mockRateAndFee = { exchangeRate: 5.796567, providerFeeBrl: '0.75' }
-        mockQuotesTypedAmount = true
-        renderAt('')
-        expect(screen.getByText('1 USD = 5.80 BRL')).toBeInTheDocument()
-        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
-        expect(screen.getByText('R$0.75')).toBeInTheDocument()
-    })
-
-    it('shows neither row when the quote carries no pair', () => {
-        mockRateAndFee = null
-        renderAt('')
+    // one rate, every fee inside, the price the field converts with: nothing before an amount, a loader
+    // while the amount on screen is quoted, then that amount's rate; never a fee row (Aleks, 2026-12-08)
+    it('shows no rate before an amount, loads while the amount is quoted, then the amount’s own rate and no fee', () => {
+        const before = renderAt('')
         expect(screen.getByTestId('amount-step')).toBeInTheDocument()
         expect(screen.queryByText(en.common.exchangeRate)).toBeNull()
+        before.unmount()
+
+        mockQuotePending = true
+        const pending = renderAt('')
+        expect(screen.getByText(en.common.exchangeRate)).toBeInTheDocument()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+        expect(screen.getByText('conversion loading')).toBeInTheDocument()
+        pending.unmount()
+
+        mockQuotePending = false
+        mockQuotesTypedAmount = true
+        renderAt('')
+        expect(screen.getByText('1 USD = 5.50 BRL')).toBeInTheDocument()
+        expect(screen.queryByText('conversion loading')).toBeNull()
         expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
     })
 

@@ -41,8 +41,10 @@ interface InputAmountStepProps {
     maintenanceBanner?: React.ReactNode
     // who provides the deposit, one line under the continue button (TASK-23295)
     providerFinePrint?: React.ReactNode
-    // the rate and fee rows a provider states for this amount, above the continue button
+    // the rate a provider states for this amount, above the continue button
     details?: React.ReactNode
+    // the amount on screen is still being quoted: its conversion loads, never an older amount's figure
+    conversionPending?: boolean
     // a dynamic Pix code carries the amount, so the "must match" helper does not apply
     amountFixedByCode?: boolean
     // replaces "Continue" where the next step is worth naming
@@ -67,6 +69,7 @@ const InputAmountStep = ({
     maintenanceBanner,
     providerFinePrint,
     details,
+    conversionPending,
     amountFixedByCode = false,
     submitLabel,
 }: InputAmountStepProps) => {
@@ -141,6 +144,7 @@ const InputAmountStep = ({
                                     : undefined
                             }
                             setCurrentDenomination={setCurrentDenomination}
+                            conversionPending={conversionPending}
                             hideBalance
                         />
                     </Field>

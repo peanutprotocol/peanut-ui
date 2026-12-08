@@ -11,12 +11,11 @@ jest.mock('@/components/Provider/ProviderHelp', () => ({
 import { PaymentDetailsCard } from '../PaymentDetailsCard'
 
 describe('PaymentDetailsCard', () => {
-    it('shows the rate (locale-formatted with help drawer trigger), savings against a card, provider fee, payout, total, and provider — omitting zero Peanut fee', () => {
+    it('shows the rate (locale-formatted with help drawer trigger), savings against a card, payout, total, and provider — omitting zero Peanut fee', () => {
         renderWithIntl(
             <PaymentDetailsCard
                 rate={{ price: 1480, code: 'ARS' }}
                 savings={{ usd: '0.93' }}
-                providerFee="ARS 750"
                 payout="ARS 136,900"
                 total="$92.50"
                 providerId="manteca-ar"
@@ -29,8 +28,7 @@ describe('PaymentDetailsCard', () => {
         expect(screen.getByText('~$0.93')).toBeInTheDocument()
         expect(screen.queryByText(en.common.peanutFee)).toBeNull()
         expect(screen.queryByText(en.common.sponsoredByPeanut)).toBeNull()
-        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
-        expect(screen.getByText('ARS 750')).toBeInTheDocument()
+        expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
         expect(screen.getByText(en.withdraw.bank.bankReceives)).toBeInTheDocument()
         expect(screen.getByText('ARS 136,900')).toBeInTheDocument()
         expect(screen.getByText(en.withdraw.confirm.youPay)).toBeInTheDocument()
@@ -52,15 +50,15 @@ describe('PaymentDetailsCard', () => {
     })
 
     // blind QA, release 171 (lucia 52): the QR form had no fee row, so the fee read as hidden until after Pay
-    it('says "No fee" where the flow knows there is none, and the fee itself where there is one', () => {
-        const { rerender } = renderWithIntl(
-            <PaymentDetailsCard rate={{ price: 5.5, code: 'BRL' }} noFee providerId={null} />
-        )
+    it('says "No fee" where the flow knows there is none', () => {
+        renderWithIntl(<PaymentDetailsCard rate={{ price: 5.5, code: 'BRL' }} noFee providerId={null} />)
         expect(screen.getByText(en.withdraw.bank.fee)).toBeInTheDocument()
         expect(screen.getByText(en.qrPay.info.noFee)).toBeInTheDocument()
-
-        rerender(<PaymentDetailsCard rate={{ price: 5.5, code: 'BRL' }} providerFee="R$0.75" noFee providerId={null} />)
-        expect(screen.getByText('R$0.75')).toBeInTheDocument()
-        expect(screen.queryByText(en.qrPay.info.noFee)).toBeNull()
+    })
+    it('loads the rate row while its quote is in flight, with no figure', () => {
+        const { container } = renderWithIntl(<PaymentDetailsCard rate={null} providerId={null} />)
+        expect(screen.getByText(en.qrPay.info.exchangeRate)).toBeInTheDocument()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+        expect(container.querySelector('.animate-spin')).not.toBeNull()
     })
 })

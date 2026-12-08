@@ -265,6 +265,10 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
           })
         : null
     const price = exactPrice ?? brl.price?.sell ?? null
+    // An amount the form quotes whose own quote is not in hand yet (still typed, or in flight): the
+    // field's conversion and the rate load until it lands, so no older amount's figure shows first.
+    const hasAmount = enteredIn === 'balance' ? !!spendableBalance : Number(entered) > 0
+    const awaitingQuote = submit.phase === 'idle' && hasAmount && !minimumError && !preview.error && !display
 
     const fundsShort = !!display && !isAmountWithinBalance(display.withdrawUsd, spendableBalance)
     // A short balance adds the gap in place (TASK-25467), against the live balance as on Send. Reais
@@ -435,7 +439,7 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
             amount={{
                 seed,
                 price,
-                rateAndFee: brl.rateAndFee,
+                pending: awaitingQuote,
                 isLoading: brl.isLoading,
                 isError: brl.isError,
                 onRetry: brl.refetch,

@@ -61,8 +61,8 @@ const QUOTED = {
     code: 'BRL',
     symbol: 'R$',
     price: { sell: 5.4, buy: 5.5 },
-    rateAndFee: { exchangeRate: 5.37, providerFeeBrl: '0.98' },
     quotesTypedAmount: false,
+    quotePending: false,
     isLoading: false,
     isError: false,
     refetch: jest.fn(),
@@ -566,7 +566,7 @@ describe('PixWithdrawFlow form', () => {
         withdrawUsd: '92.504310',
         rate: '5.445692',
         fixedFeeBrl: '0.75',
-        // the variable fees in the rate, the flat fee as the row: 92.504310 × 5.445692 − 0.75 = R$503.00
+        // the provider's split (92.504310 × 5.445692 − 0.75 = R$503.00); the form shows R$503.00 ÷ $92.504310 = 5.44
         exchangeRate: '5.445692',
         providerFeeBrl: '0.75',
         arrivalEstimateSeconds: 60,
@@ -627,7 +627,7 @@ describe('PixWithdrawFlow form', () => {
     })
 
     // the Pix-key payment form, with Withdrawing and Confirm (ruling 2026-11-12, providers are cattle)
-    it('is the payment form: Withdrawing, the holder and bank, the rate, the sponsored Peanut fee, the flat provider fee, no savings row', async () => {
+    it('is the payment form: Withdrawing, the holder and bank, one rate with every fee inside, no fee or savings row', async () => {
         mockPreview.mockResolvedValue(display)
         withForm(REVIEW_FORM)
         renderAt('?step=review')
@@ -635,10 +635,10 @@ describe('PixWithdrawFlow form', () => {
         expect(screen.getByText(en.pix.withdraw.withdrawing)).toBeInTheDocument()
         expect(await screen.findByText('Ana Souza')).toBeInTheDocument()
         expect(screen.getByText('Banco Inter')).toBeInTheDocument()
-        expect(await screen.findByText('1 USD = 5.45 BRL')).toBeInTheDocument()
+        expect(await screen.findByText('1 USD = 5.44 BRL')).toBeInTheDocument()
         expect(screen.queryByText(en.common.sponsoredByPeanut)).toBeNull()
-        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
-        expect(screen.getByText('R$0.75')).toBeInTheDocument()
+        expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
+        expect(screen.queryByText('R$0.75')).toBeNull()
         expect(screen.queryByText(en.qrPay.info.saveVsCard)).toBeNull()
         expect(screen.queryByText(en.withdraw.bank.arrives)).toBeNull()
         // "Save to favorites", as the payment form offers it, named after the holder
@@ -748,24 +748,8 @@ describe('PixWithdrawFlow form', () => {
         fireEvent.click(confirm)
         await waitFor(() => expect(mockSendTransactions).toHaveBeenCalledTimes(1))
         // the passkey prompt is open: the same figures and the same provider
-        expect(screen.getByText('1 USD = 5.45 BRL')).toBeInTheDocument()
-        expect(screen.getByText('R$0.75')).toBeInTheDocument()
+        expect(screen.getByText('1 USD = 5.44 BRL')).toBeInTheDocument()
         expect(screen.getByText(PROVIDERS['avenia-br'].brand)).toBeInTheDocument()
-    })
-
-    // the API sends the pair only where it is proven: Avenia's review then shows neither row, never the
-    // legacy rate or flat fee
-    it('shows neither the rate nor the fee row for an Avenia review without the pair', async () => {
-        const { exchangeRate: _rate, providerFeeBrl: _fee, ...withoutPair } = display
-        mockPreview.mockResolvedValue(withoutPair)
-        withForm(REVIEW_FORM)
-        renderAt('?step=review')
-
-        expect(await screen.findByText('Ana Souza')).toBeInTheDocument()
-        await waitFor(() => expect(screen.getByText('$92.50')).toBeInTheDocument())
-        expect(screen.queryByText(/^1 USD =/)).toBeNull()
-        expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
-        expect(screen.queryByText('R$0.75')).toBeNull()
     })
 
     it('holds Confirm while the amount changes and until its quote arrives, then shows the exact total and keeps the amount', async () => {
@@ -790,11 +774,16 @@ describe('PixWithdrawFlow form', () => {
         expect(confirm).toBeDisabled()
         expect(screen.queryByText('$92.50')).toBeNull()
         expect(storedForm().amountBrl).toBe('300')
+        // nor does the last amount's conversion or rate: both load until R$300's own quote (Aleks, 2026-12-08)
+        expect(screen.queryByText(/≈/)).toBeNull()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
 
         await act(async () => quoteNext({ ...display, amountBrl: '300.00', withdrawUsd: '55.400000' }))
 
         await waitFor(() => expect(confirm).toBeEnabled())
         expect(screen.getByText('$55.40')).toBeInTheDocument()
+        expect(screen.getByText('1 USD = 5.42 BRL')).toBeInTheDocument()
+        expect(screen.getByText(/≈/)).toBeInTheDocument()
     })
 
     // "Save to favorites" as the payment offers it: the key, named after its holder, saved once the funding is sent

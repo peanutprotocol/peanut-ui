@@ -1,11 +1,11 @@
 {
     "budget": 60,
     "screens": {
-        "app/(mobile-ui)/add-money/[country]/[regional-method]/page.tsx": 572,
+        "app/(mobile-ui)/add-money/[country]/[regional-method]/page.tsx": 574,
         "app/(mobile-ui)/add-money/[country]/bank/page.tsx": 235,
         "app/(mobile-ui)/add-money/[country]/page.tsx": 407,
         "app/(mobile-ui)/add-money/page.tsx": 121,
-        "app/(mobile-ui)/add-money/pix/page.tsx": 177,
+        "app/(mobile-ui)/add-money/pix/page.tsx": 175,
         "app/(mobile-ui)/badges/page.tsx": 127,
         "app/(mobile-ui)/card/page.tsx": 367,
         "app/(mobile-ui)/fix-card-signature/page.tsx": 110,
@@ -85,7 +85,7 @@
         "features/payments/flows/contribute-pot/views/ContributePotInputView.tsx": 204,
         "features/payments/flows/direct-send/views/SendInputView.tsx": 125,
         "features/payments/flows/qr-pay/views/QrPayBlockedView.tsx": 150,
-        "features/payments/flows/qr-pay/views/QrPayFormView.tsx": 239,
+        "features/payments/flows/qr-pay/views/QrPayFormView.tsx": 233,
         "features/payments/flows/qr-pay/views/QrPayKycGateView.tsx": 138,
         "features/payments/flows/qr-pay/views/QrPayProviderRejectionView.tsx": 172,
         "features/payments/flows/qr-pay/views/QrPaySuccessView.tsx": 74,

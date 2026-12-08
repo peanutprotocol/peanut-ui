@@ -1,7 +1,6 @@
 import {
     pixDepositPhase,
     pixWithdrawAmount,
-    pixShownRate,
     pixWithdrawOutcome,
     pixWithdrawRefusalKey,
     quoteMovedAgainstUser,
@@ -223,24 +222,5 @@ describe('pixWithdrawOutcome', () => {
             expect(pixWithdrawOutcome('funded', entry(status))).toBe('stuck')
         }
         expect(pixWithdrawOutcome('unconfirmed', entry('SOMETHING_NEW'))).toBe('stuck')
-    })
-})
-
-describe('pixShownRate', () => {
-    // USD × rate − fee = reais holds over the API's exact USD (api routes/avenia/withdraw.ts)
-    const display = (withdrawUsd: string, amountBrl: string) => {
-        const rate = ((Number(amountBrl) + 0.75) / Number(withdrawUsd)).toFixed(6)
-        return { withdrawUsd, amountBrl, fixedFeeBrl: '0.75', rate }
-    }
-
-    it.each([
-        ['92.504310', '503.00'],
-        ['3.552113', '20.00'],
-        ['9183.774512', '50000.00'],
-        ['1.004999', '4.71'],
-    ])('makes the shown USD, rate and fee agree to the centavo (%s USD)', (usd, brl) => {
-        const shownUsd = Math.round(Number(usd) * 100) / 100
-        const shownRate = Number(pixShownRate(display(usd, brl)))
-        expect(Math.abs(shownUsd * shownRate - 0.75 - Number(brl))).toBeLessThan(0.005)
     })
 })

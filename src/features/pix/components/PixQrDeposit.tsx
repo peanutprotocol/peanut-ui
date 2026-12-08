@@ -15,8 +15,8 @@ import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import AvatarWithBadge from '@/components/Profile/AvatarWithBadge'
 import { ProviderFinePrint } from '@/components/Provider/ProviderFinePrint'
 import { useAuth } from '@/context/authContext'
-import { PixRateAndFeeCard } from '@/features/pix/components/PixRateAndFeeCard'
-import { pixRateAndFee, showsProviderRateAndFee } from '@/features/pix/pixRateAndFee'
+import { PixRateCard } from '@/features/pix/components/PixRateCard'
+import { pixQuotePrice } from '@/features/pix/pixQuote.utils'
 import { usePixDeposit } from '@/features/pix/usePixDeposit'
 import { useExpiryCountdown } from '@/hooks/useExpiryCountdown'
 import { formatBankAmount } from '@/utils/currency'
@@ -57,8 +57,11 @@ export function PixQrDeposit({
     const { deposit, phase, isError } = usePixDeposit(intentId, onComplete)
     // the provider the deposit answer names, for its row and sheet
     const providerId = pixProviderId(deposit?.provider)
-    // Avenia's own rate and every fee, as the deposit answer states them; neither row without both
-    const rateAndFee = showsProviderRateAndFee(providerId) ? pixRateAndFee(deposit) : null
+    // the deposit's rate, every fee inside: the reais the code asks over the USD they credit; only where the
+    // API states its fees reconcile (`exchangeRate`), since an unpriced bridge fee leaves the USD short of it
+    const rate = deposit?.exchangeRate
+        ? pixQuotePrice({ amountBrl: deposit.amountBrl ?? '', usdcAmount: deposit.usdcAmount ?? '' })
+        : null
 
     const expiresAtMs = useMemo(() => (deposit?.expiresAt ? Date.parse(deposit.expiresAt) : null), [deposit?.expiresAt])
     const countdown = useExpiryCountdown(expiresAtMs, phase === 'pending')
@@ -175,9 +178,7 @@ export function PixQrDeposit({
                     <CopyToClipboard textToCopy={deposit.brCode} type="button" className="w-full" />
                 </div>
 
-                {rateAndFee && (
-                    <PixRateAndFeeCard rate={rateAndFee.exchangeRate} providerFeeBrl={rateAndFee.providerFeeBrl} />
-                )}
+                {rate !== null && <PixRateCard rate={rate} />}
 
                 {deposit.payerCpfMasked && (
                     <div className="flex items-center gap-2">
