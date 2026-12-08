@@ -69,7 +69,7 @@ export function CircleGraph({ friends, me, showMoney, offerStopped, onSelect, cl
                     onClick={() => onSelect(friend)}
                     style={at({ x, y })}
                     // the white disc keeps the line out of the ring's gap and out of a faded avatar
-                    className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-background-default after:absolute after:-inset-0.5"
+                    className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-background-default after:absolute after:-inset-0.5 focus-visible:outline-[3px] focus-visible:outline-action-focus"
                     data-testid={`rewards-circle-friend-${friend.handle}`}
                 >
                     <span className={twMerge('flex', friend.status === 'DORMANT' && 'opacity-40')}>
