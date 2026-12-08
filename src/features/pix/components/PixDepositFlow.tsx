@@ -88,13 +88,20 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
     const minimumLine = minimumBrl ? tDeposit('minimum', { amount: formatBankAmount(minimumBrl, 'BRL', locale) }) : null
     const validationError = isUnderPixMinimum(brlAmount, minimumBrl) ? minimumLine : null
     // Avenia's own rate (the minimum's quote before an amount), and the fee once the amount on screen is quoted;
-    // neither row when the quote sends neither
+    // neither row when the quote sends neither. While the amount on screen is quoted, both load.
     const rateAndFee = currencyData.rateAndFee
+    const pending = currencyData.quotePending
     const rateRows =
-        showsProviderRateAndFee(providerId) && rateAndFee !== null ? (
+        showsProviderRateAndFee(providerId) && (pending || rateAndFee !== null) ? (
             <PixRateAndFeeCard
-                rate={rateAndFee?.exchangeRate ?? null}
-                providerFeeBrl={rateAndFee && currencyData.quotesTypedAmount ? rateAndFee.providerFeeBrl : null}
+                rate={pending ? null : (rateAndFee?.exchangeRate ?? null)}
+                providerFeeBrl={
+                    pending
+                        ? null
+                        : rateAndFee && currencyData.quotesTypedAmount
+                          ? rateAndFee.providerFeeBrl
+                          : undefined
+                }
             />
         ) : undefined
 
@@ -208,6 +215,7 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
             error={error}
             validationError={validationError}
             currencyData={currencyData}
+            conversionPending={pending}
             setCurrencyAmount={(value) => setBrlAmount(value ?? '')}
             setCurrentDenomination={(value) => void setUrlState({ currency: value === 'USD' ? 'USD' : 'BRL' })}
             initialDenomination={urlState.currency ?? 'BRL'}

@@ -5,6 +5,7 @@
  * now asks to activate does not unmount the flow either.
  */
 import React from 'react'
+import { ApiError } from '@/services/api-error'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
@@ -550,7 +551,7 @@ describe('an Avenia payment waits on its review while the passkey is open', () =
                 providerId: string | null
                 shownRate: number | null
                 hideRate: boolean
-                providerFee: string | null
+                providerFee: string | undefined
             }
         renderScan()
         await screen.findByText('Payment form')
@@ -606,7 +607,7 @@ describe('an Avenia payment waits on its review while the passkey is open', () =
 // `rate` and `fixedFeeBrl` on purpose, to prove which fields the flow reads. Manteca's QR form is unchanged.
 describe("an Avenia QR review shows the review's rate and fee rows", () => {
     const rows = () =>
-        mockSurface as unknown as { shownRate: number | null; hideRate: boolean; providerFee: string | null }
+        mockSurface as unknown as { shownRate: number | null; hideRate: boolean; providerFee: string | undefined }
 
     beforeEach(() => {
         mockRoutes = [payRoute('avenia')]
@@ -622,13 +623,43 @@ describe("an Avenia QR review shows the review's rate and fee rows", () => {
         expect(rows().providerFee).toBe('R$1.04')
     })
 
+    // Chip on ui#4529: an open-amount code reviews the reais typed; meanwhile the rows load, never vanish
+    it('loads the rate, the fee and the conversion while the reais typed are reviewed', async () => {
+        mockPixApi.previewPayment.mockImplementation(({ amountBrl }: { amountBrl?: string }) =>
+            // a code without its own amount: the read is refused, and the reais typed are reviewed next
+            amountBrl
+                ? new Promise(() => {})
+                : Promise.reject(
+                      new ApiError('missing amount', { status: 422, code: 'PAYMENT_DESTINATION_MISSING_AMOUNT' })
+                  )
+        )
+        renderScan()
+        await screen.findByText('Payment form')
+        const flow = () =>
+            mockSurface as unknown as {
+                hideRate: boolean
+                providerFee: string | null | undefined
+                conversionPending: boolean
+                handleCurrencyAmountChange: (value: string) => void
+            }
+        // no amount yet: no rows, nothing loading
+        await waitFor(() => expect(mockPixApi.previewPayment).toHaveBeenCalled())
+        expect(flow().hideRate).toBe(true)
+        expect(flow().conversionPending).toBe(false)
+
+        act(() => flow().handleCurrencyAmountChange('50'))
+        await waitFor(() => expect(flow().conversionPending).toBe(true))
+        expect(flow().hideRate).toBe(false)
+        expect(flow().providerFee).toBeNull()
+    })
+
     it('neither row when the review carries no pair', async () => {
         mockPixApi.previewPayment.mockResolvedValue(review)
         renderScan()
         await screen.findByText('Payment form')
         await waitFor(() => expect(mockPixApi.previewPayment).toHaveBeenCalled())
         await waitFor(() => expect(rows().hideRate).toBe(true))
-        expect(rows().providerFee).toBeNull()
+        expect(rows().providerFee).toBeUndefined()
     })
 })
 
