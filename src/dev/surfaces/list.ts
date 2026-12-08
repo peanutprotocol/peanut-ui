@@ -561,6 +561,24 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         captureState: ['variant=requires-info', 'actions=tax_identification_number', 'uploadError=retryable'],
         expectSelector: '[data-testid="app-page-surface-content"] [role="alert"]',
     },
+    '82-k-card-hold-support': {
+        name: 'Card on hold — support has to check the account',
+        path: 'Card/ApplicationStatusScreen.tsx',
+        captureState: ['variant=setup-hold', 'holdReason=sent-back'],
+        expectSelector: '[data-testid="app-page-surface-content"] button',
+    },
+    '82-l-card-hold-review': {
+        name: 'Card on hold — details in review, come back soon',
+        path: 'Card/ApplicationStatusScreen.tsx',
+        captureState: ['variant=setup-hold', 'holdReason=in-review'],
+        expectSelector: '[data-testid="app-page-surface-content"] button',
+    },
+    '82-m-card-hold-id-check': {
+        name: 'Card on hold — finish the ID check',
+        path: 'Card/ApplicationStatusScreen.tsx',
+        captureState: ['variant=setup-hold', 'holdReason=identity-restart', 'idCheck=start'],
+        expectSelector: '[data-testid="app-page-surface-content"] button',
+    },
     '92-f-withdraw-amount-error': {
         name: 'Bank withdrawal — amount below minimum',
         path: 'features/withdraw/views/WithdrawAmountView.tsx',
@@ -679,9 +697,21 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         expectSelector: '[data-testid="app-page-surface-content"] button',
     },
     '94-o-qr-pay-pending': {
-        name: 'QR pay — the provider is still confirming: pending, do not pay again, a notice follows',
+        name: 'QR pay — the provider is still confirming: pending, do not pay again',
         path: 'components/QRPay/QRPaymentStatusView.tsx',
-        captureState: ['status=processing', 'notifiesOnSettle=true', 'payment=PADARIA CENTRAL R$ 55 / $10'],
+        captureState: ['status=processing', 'payment=PADARIA CENTRAL R$ 55 / $10'],
+        expectSelector: '[data-testid="app-page-surface-content"] button',
+    },
+    '94-p-qr-pay-refunded': {
+        name: 'QR pay — refunded: the dollars are back in the balance',
+        path: 'components/QRPay/QRPaymentStatusView.tsx',
+        captureState: ['status=refunded', 'payment=PADARIA CENTRAL R$ 55 / $10'],
+        expectSelector: '[data-testid="app-page-surface-content"] button',
+    },
+    '94-q-qr-pay-failed': {
+        name: 'QR pay — failed: check Activity before paying again',
+        path: 'components/QRPay/QRPaymentStatusView.tsx',
+        captureState: ['status=failed', 'payment=PADARIA CENTRAL R$ 55 / $10'],
         expectSelector: '[data-testid="app-page-surface-content"] button',
     },
     '70-d-activationctas-outbound': {

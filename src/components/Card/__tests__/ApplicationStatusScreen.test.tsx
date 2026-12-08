@@ -212,6 +212,8 @@ describe('ApplicationStatusScreen — setup hold', () => {
         render(<ApplicationStatusScreen variant="setup-hold" onContactSupport={jest.fn()} onPrev={onPrev} />)
         expect(screen.getByRole('heading', { name: status.setupHoldTitle })).toBeInTheDocument()
         expect(screen.queryByRole('status')).not.toBeInTheDocument()
+        // the hold is about the person's account: no playful peanut on it
+        expect(screen.queryByTestId('peanut-mascot')).not.toBeInTheDocument()
         expect(screen.queryByText(status.pendingIdentityBody)).not.toBeInTheDocument()
         fireEvent.click(screen.getByTestId('nav-back'))
         expect(onPrev).toHaveBeenCalledTimes(1)
@@ -235,11 +237,11 @@ describe('ApplicationStatusScreen — setup hold', () => {
         expect(screen.getByRole('button', { name: label })).toHaveClass('btn-primary')
         fireEvent.click(screen.getByRole('button', { name: label }))
         expect(idCheck.open).toHaveBeenCalledTimes(1)
-        expect(screen.getByRole('button', { name: SUPPORT })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-secondary')
     })
 
     // the restart's new check is sent: it is in review, so the screen asks the person to come back
-    it('an ID check restart whose check is sent reads as a review, with no button', () => {
+    it('an ID check restart whose check is sent reads as a review, with support as the secondary button', () => {
         render(
             <ApplicationStatusScreen
                 variant="setup-hold"
@@ -251,7 +253,7 @@ describe('ApplicationStatusScreen — setup hold', () => {
         expect(screen.getByText(status.setupHoldReviewBody)).toBeInTheDocument()
         expect(screen.queryByText(status.setupHoldIdCheckBody)).not.toBeInTheDocument()
         expect(offered()).toEqual([])
-        expect(screen.getByRole('button', { name: SUPPORT })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-secondary')
     })
 
     // the identity still reads verified in the restart's grace window: nothing to start, so support
@@ -269,7 +271,8 @@ describe('ApplicationStatusScreen — setup hold', () => {
         expect(offered()).toEqual([])
     })
 
-    it('a review asks the person to come back, with no button', () => {
+    // nothing to do in a review: support stays secondary so the screen does not invite "still waiting?" tickets
+    it('a review asks the person to come back, with support as the secondary button', () => {
         render(
             <ApplicationStatusScreen
                 variant="setup-hold"
@@ -280,11 +283,11 @@ describe('ApplicationStatusScreen — setup hold', () => {
         )
         expect(screen.getByText(status.setupHoldReviewBody)).toBeInTheDocument()
         expect(offered()).toEqual([])
-        expect(screen.getByRole('button', { name: SUPPORT })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-secondary')
     })
 
     it.each(['sent-back', 'residence-change', 'unknown', undefined] as const)(
-        'the hold %s sends the person to support, with no button',
+        'the hold %s sends the person to support, as the primary button',
         (holdReason) => {
             const onContactSupport = jest.fn()
             render(
@@ -297,6 +300,7 @@ describe('ApplicationStatusScreen — setup hold', () => {
             )
             expect(screen.getByText(status.setupHoldSupportBody)).toBeInTheDocument()
             expect(offered()).toEqual([])
+            expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-primary')
             fireEvent.click(screen.getByRole('button', { name: SUPPORT }))
             expect(onContactSupport).toHaveBeenCalledTimes(1)
         }
