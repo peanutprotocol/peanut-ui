@@ -241,7 +241,7 @@ describe('ApplicationStatusScreen — setup hold', () => {
     })
 
     // the restart's new check is sent: it is in review, so the screen asks the person to come back
-    it('an ID check restart whose check is sent reads as a review, with support as the secondary button', () => {
+    it('an ID check restart whose check is sent reads as a review, with support as the primary button', () => {
         render(
             <ApplicationStatusScreen
                 variant="setup-hold"
@@ -253,7 +253,7 @@ describe('ApplicationStatusScreen — setup hold', () => {
         expect(screen.getByText(status.setupHoldReviewBody)).toBeInTheDocument()
         expect(screen.queryByText(status.setupHoldIdCheckBody)).not.toBeInTheDocument()
         expect(offered()).toEqual([])
-        expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-secondary')
+        expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-primary')
     })
 
     // the identity still reads verified in the restart's grace window: nothing to start, so support
@@ -271,8 +271,8 @@ describe('ApplicationStatusScreen — setup hold', () => {
         expect(offered()).toEqual([])
     })
 
-    // nothing to do in a review: support stays secondary so the screen does not invite "still waiting?" tickets
-    it('a review asks the person to come back, with support as the secondary button', () => {
+    // support is the only button in a review, so it is the primary one
+    it('a review asks the person to come back, with support as the primary button', () => {
         render(
             <ApplicationStatusScreen
                 variant="setup-hold"
@@ -283,7 +283,7 @@ describe('ApplicationStatusScreen — setup hold', () => {
         )
         expect(screen.getByText(status.setupHoldReviewBody)).toBeInTheDocument()
         expect(offered()).toEqual([])
-        expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-secondary')
+        expect(screen.getByRole('button', { name: SUPPORT })).toHaveClass('btn-primary')
     })
 
     it.each(['sent-back', 'residence-change', 'unknown', undefined] as const)(
