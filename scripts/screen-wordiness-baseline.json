@@ -15,6 +15,7 @@
         "app/(mobile-ui)/profile/view/page.tsx": 149,
         "app/(mobile-ui)/receipt/page.tsx": 870,
         "app/(mobile-ui)/recover-funds/page.tsx": 99,
+        "app/(mobile-ui)/rewards/friends/circle/page.tsx": 75,
         "app/(mobile-ui)/rewards/friends/page.tsx": 75,
         "app/(mobile-ui)/rewards/page.tsx": 75,
         "app/(mobile-ui)/verify/page.tsx": 332,
