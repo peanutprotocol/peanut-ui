@@ -222,11 +222,9 @@ export default function SmartStoreRedirect() {
                                 </Button>
                             ))}
                             {openAppHref && !redirecting && (
-                                <a href={openAppHref} className="w-full">
-                                    <Button variant="secondary" shadowSize="4" className="w-full">
-                                        {t('smartLink.openApp')}
-                                    </Button>
-                                </a>
+                                <Button href={openAppHref} variant="secondary" shadowSize="4" className="w-full">
+                                    {t('smartLink.openApp')}
+                                </Button>
                             )}
                         </>
                     ) : (

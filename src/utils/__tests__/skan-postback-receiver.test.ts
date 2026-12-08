@@ -1,129 +1,254 @@
-/** @jest-environment node */
-const afterCallbacks: Array<() => unknown> = []
+/**
+ * @jest-environment node
+ */
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import {
+    APPLE_PRODUCTION_P256_PUBLIC_KEY_B64,
+    PEANUT_IOS_APP_ID,
+    buildSkanSignedString,
+    handleAttributionPostback,
+    verifyAdAttributionKitPostback,
+    verifySkanPostback,
+    type NormalizedAttributionPostback,
+} from '../skan-postback-receiver'
+import { POST as postAppAttribution } from '@/app/.well-known/appattribution/report-attribution/route'
+import { POST as postSkan } from '@/app/.well-known/skadnetwork/report-attribution/route'
 
-jest.mock('next/server', () => ({
-    after: (fn: () => unknown) => {
-        afterCallbacks.push(fn)
-    },
-}))
+function generateTestKeyPair() {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+    const spkiDer = publicKey.export({ type: 'spki', format: 'der' }) as Buffer
+    return { publicKeyB64: spkiDer.toString('base64'), privateKey }
+}
 
-import { GET as skanGet, POST as skanPost } from '@/app/.well-known/skadnetwork/report-attribution/route'
-import { POST as aakPost } from '@/app/.well-known/adattributionkit/report-attribution/route'
-import { captureSkanPostback, parseSkanPostbackPayload } from '@/utils/skan-postback-receiver'
+function signSkan4(payload: Record<string, unknown>, privateKey: crypto.KeyObject): Record<string, unknown> {
+    const signed = buildSkanSignedString(payload)
+    if (!signed) throw new Error('test payload failed buildSkanSignedString')
+    const sig = crypto.sign('sha256', Buffer.from(signed, 'utf8'), { key: privateKey, dsaEncoding: 'der' })
+    return { ...payload, 'attribution-signature': sig.toString('base64') }
+}
 
-describe('SKAN 4 & AdAttributionKit postback-copy receiver', () => {
-    beforeEach(() => {
-        afterCallbacks.length = 0
+function signAdAttributionKitJws(
+    payload: Record<string, unknown>,
+    privateKey: crypto.KeyObject,
+    alg = 'ES256'
+): { 'jws-string': string } {
+    const headerB64 = Buffer.from(JSON.stringify({ alg, kid: 'apple-cas-identifier/0' })).toString('base64url')
+    const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url')
+    const sig = crypto.sign('sha256', Buffer.from(`${headerB64}.${payloadB64}`, 'ascii'), {
+        key: privateKey,
+        dsaEncoding: 'ieee-p1363',
+    })
+    return { 'jws-string': `${headerB64}.${payloadB64}.${sig.toString('base64url')}` }
+}
+
+describe('SKAdNetwork 4 & AdAttributionKit postback receivers', () => {
+    const { publicKeyB64, privateKey } = generateTestKeyPair()
+
+    test('Apple production NIST P-256 SPKI public key parses cleanly', () => {
+        const key = crypto.createPublicKey({
+            key: Buffer.from(APPLE_PRODUCTION_P256_PUBLIC_KEY_B64, 'base64'),
+            format: 'der',
+            type: 'spki',
+        })
+        expect(key.asymmetricKeyType).toBe('ec')
     })
 
-    it('accepts a valid Apple SKAN 4 postback copy for app-id 6786373552 and schedules anonymous capture', async () => {
-        const res = await skanPost(
-            new Request('https://peanut.me/.well-known/skadnetwork/report-attribution', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                    version: '4.0',
-                    'ad-network-id': 'example.skadnetwork',
-                    'source-identifier': '1234',
-                    'app-id': 6786373552,
-                    'transaction-id': 'tx-skan-001',
-                    'conversion-value': 40,
-                    'coarse-conversion-value': 'medium',
-                    'postback-sequence-index': 0,
-                    'did-win': true,
-                    'fidelity-type': 1,
-                    redownload: false,
-                    'source-domain': 'x.com',
-                }),
-            })
-        )
-        expect(res.status).toBe(200)
-        expect(res.headers.get('cache-control')).toContain('no-store')
-        expect(afterCallbacks).toHaveLength(1)
+    test('AdAttributionKit route lives at Apple documented /.well-known/appattribution/report-attribution path', () => {
+        const expected = path.resolve(__dirname, '../../app/.well-known/appattribution/report-attribution/route.ts')
+        const wrong = path.resolve(__dirname, '../../app/.well-known/adattributionkit/report-attribution/route.ts')
+        expect(fs.existsSync(expected)).toBe(true)
+        expect(fs.existsSync(wrong)).toBe(false)
     })
 
-    it('accepts AdAttributionKit postback copies at /.well-known/adattributionkit/report-attribution', async () => {
-        const res = await aakPost(
-            new Request('https://peanut.me/.well-known/adattributionkit/report-attribution', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                    version: '1.0',
-                    adNetworkIdentifier: 'meta.aak',
-                    postbackIdentifier: 'aak-001',
-                    fineConversionValue: 63,
-                    coarseConversionValue: 'high',
-                    postbackSequenceIndex: 1,
-                }),
-            })
-        )
-        expect(res.status).toBe(200)
-        expect(afterCallbacks).toHaveLength(1)
-    })
-
-    it('rejects non-POST (405), wrong app-id (400), missing version (400), and oversized bodies (413)', async () => {
-        expect((await skanGet()).status).toBe(405)
-
-        const wrongApp = await skanPost(
-            new Request('https://peanut.me/.well-known/skadnetwork/report-attribution', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ version: '4.0', 'app-id': 999999999 }),
-            })
-        )
-        expect(wrongApp.status).toBe(400)
-        expect(afterCallbacks).toHaveLength(0)
-
-        const huge = await skanPost(
-            new Request('https://peanut.me/.well-known/skadnetwork/report-attribution', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ version: '4.0', pad: 'x'.repeat(5000) }),
-            })
-        )
-        expect(huge.status).toBe(413)
-    })
-
-    it('forwards aggregate non-PII skan_postback_received event to PostHog in production only', async () => {
-        const parsed = parseSkanPostbackPayload(
+    test('verifies signed SKAN 4.0 app-ad and web-ad postbacks and extracts fields', () => {
+        const appPayload = signSkan4(
             {
                 version: '4.0',
-                'ad-network-id': 'meta.skadnetwork',
-                'source-identifier': '4242',
-                'app-id': 6786373552,
-                'transaction-id': 'tx-prod-1',
-                'conversion-value': 20,
-                'coarse-conversion-value': 'medium',
-                'postback-sequence-index': 0,
+                'ad-network-id': 'example123.skadnetwork',
+                'source-identifier': '42',
+                'app-id': PEANUT_IOS_APP_ID,
+                'transaction-id': 'tx-skan-app-1',
+                redownload: false,
+                'source-app-id': 987654321,
+                'fidelity-type': 1,
                 'did-win': true,
+                'postback-sequence-index': 0,
+                'conversion-value': 40,
+                'coarse-conversion-value': 'medium',
             },
-            'skadnetwork'
-        )!
-        const fetchMock = jest.fn(async () => new Response(null, { status: 200 })) as unknown as typeof fetch
+            privateKey
+        )
+        expect(verifySkanPostback(appPayload, publicKeyB64)).toEqual({
+            scheme: 'skadnetwork',
+            version: '4.0',
+            transactionId: 'tx-skan-app-1',
+            adNetworkId: 'example123.skadnetwork',
+            sourceIdentifier: '42',
+            conversionValue: 40,
+            coarseConversionValue: 'medium',
+            postbackSequenceIndex: 0,
+            didWin: true,
+            redownload: false,
+            fidelityType: 1,
+            conversionType: null,
+            marketplaceIdentifier: null,
+        })
 
-        const prevEnv = process.env.VERCEL_ENV
-        const prevKey = process.env.NEXT_PUBLIC_POSTHOG_KEY
-        process.env.VERCEL_ENV = 'production'
-        process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test_key'
-        try {
-            await captureSkanPostback(parsed, 'https://peanut.me', fetchMock)
-        } finally {
-            process.env.VERCEL_ENV = prevEnv
-            process.env.NEXT_PUBLIC_POSTHOG_KEY = prevKey
+        const webPayload = signSkan4(
+            {
+                version: '4.0',
+                'ad-network-id': 'example123.skadnetwork',
+                'source-identifier': '0123',
+                'app-id': PEANUT_IOS_APP_ID,
+                'transaction-id': 'tx-skan-web-2',
+                redownload: false,
+                'source-domain': 'x.com',
+                'fidelity-type': 1,
+                'did-win': true,
+                'postback-sequence-index': 1,
+                'coarse-conversion-value': 'high',
+            },
+            privateKey
+        )
+        expect(verifySkanPostback(webPayload, publicKeyB64)?.postbackSequenceIndex).toBe(1)
+    })
+
+    test('rejects unsigned, forged, tampered, or wrong-app-id SKAN postbacks without emitting telemetry', async () => {
+        const emitted: NormalizedAttributionPostback[] = []
+        const emit = async (p: NormalizedAttributionPostback) => {
+            emitted.push(p)
         }
 
-        expect(fetchMock).toHaveBeenCalledTimes(1)
-        const [, init] = (fetchMock as jest.Mock).mock.calls[0]
-        const sent = JSON.parse(init.body)
-        expect(sent.event).toBe('skan_postback_received')
-        expect(sent.distinct_id).toBe('skan:tx-prod-1')
-        expect(sent.properties).toMatchObject({
-            skan_kind: 'skadnetwork',
-            skan_version: '4.0',
-            fine_conversion_value: 20,
-            coarse_conversion_value: 'medium',
-            $process_person_profile: false,
-            $geoip_disable: true,
+        // Unsigned forged minimal payload (Chip P3)
+        const forgedReq = new Request('https://peanut.me/.well-known/skadnetwork/report-attribution', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ version: '4.0', 'did-win': true }),
         })
+        const forgedRes = await handleAttributionPostback(forgedReq, 'skadnetwork', { publicKeyB64, emit })
+        expect(forgedRes.status).toBe(400)
+
+        // Signed payload tampered after signing
+        const signed = signSkan4(
+            {
+                version: '4.0',
+                'ad-network-id': 'example123.skadnetwork',
+                'source-identifier': '42',
+                'app-id': PEANUT_IOS_APP_ID,
+                'transaction-id': 'tx-tamper',
+                redownload: false,
+                'fidelity-type': 1,
+                'did-win': true,
+                'postback-sequence-index': 0,
+            },
+            privateKey
+        )
+        const tampered = { ...signed, 'source-identifier': '99' }
+        expect(verifySkanPostback(tampered, publicKeyB64)).toBeNull()
+
+        // Signed with wrong key (default Apple prod key rejects test key)
+        const wrongKeyRes = await postSkan(
+            new Request('https://peanut.me/.well-known/skadnetwork/report-attribution', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(signed),
+            })
+        )
+        expect(wrongKeyRes.status).toBe(400)
+
+        // Wrong app-id
+        expect(
+            buildSkanSignedString({
+                version: '4.0',
+                'ad-network-id': 'example123.skadnetwork',
+                'source-identifier': '42',
+                'app-id': 1111111,
+                'transaction-id': 'tx-wrong-app',
+                redownload: false,
+                'fidelity-type': 1,
+                'did-win': true,
+                'postback-sequence-index': 0,
+            })
+        ).toBeNull()
+
+        expect(emitted).toHaveLength(0)
+    })
+
+    test('verifies signed Apple AdAttributionKit JWS stanza and rejects forged or wrong-app JWS', async () => {
+        const jwsBody = signAdAttributionKitJws(
+            {
+                'postback-identifier': 'aak-postback-1',
+                'advertised-item-identifier': PEANUT_IOS_APP_ID,
+                'ad-network-identifier': 'meta.adattributionkit',
+                'source-identifier': '0077',
+                'conversion-type': 'download',
+                'conversion-value': 63,
+                'coarse-conversion-value': 'high',
+                'postback-sequence-index': 2,
+                'did-win': true,
+                'marketplace-identifier': 'com.apple.AppStore',
+            },
+            privateKey
+        )
+
+        const parsed = verifyAdAttributionKitPostback(jwsBody, publicKeyB64)
+        expect(parsed).toEqual({
+            scheme: 'adattributionkit',
+            version: 'aak',
+            transactionId: 'aak-postback-1',
+            adNetworkId: 'meta.adattributionkit',
+            sourceIdentifier: '0077',
+            conversionValue: 63,
+            coarseConversionValue: 'high',
+            postbackSequenceIndex: 2,
+            didWin: true,
+            redownload: null,
+            fidelityType: null,
+            conversionType: 'download',
+            marketplaceIdentifier: 'com.apple.AppStore',
+        })
+
+        const emitted: NormalizedAttributionPostback[] = []
+        const okRes = await handleAttributionPostback(
+            new Request('https://peanut.me/.well-known/appattribution/report-attribution', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(jwsBody),
+            }),
+            'adattributionkit',
+            {
+                publicKeyB64,
+                emit: async (p) => {
+                    emitted.push(p)
+                },
+            }
+        )
+        expect(okRes.status).toBe(200)
+        expect(emitted).toHaveLength(1)
+        expect(emitted[0].transactionId).toBe('aak-postback-1')
+
+        // Wrong advertised-item-identifier rejected
+        const wrongAppJws = signAdAttributionKitJws(
+            {
+                'postback-identifier': 'aak-bad-app',
+                'advertised-item-identifier': 999999,
+                'ad-network-identifier': 'meta.adattributionkit',
+                'did-win': true,
+            },
+            privateKey
+        )
+        expect(verifyAdAttributionKitPostback(wrongAppJws, publicKeyB64)).toBeNull()
+
+        // Default production Apple key rejects test-signed JWS on the route handler
+        const prodReject = await postAppAttribution(
+            new Request('https://peanut.me/.well-known/appattribution/report-attribution', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(jwsBody),
+            })
+        )
+        expect(prodReject.status).toBe(400)
     })
 })

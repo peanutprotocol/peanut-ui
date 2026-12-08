@@ -1,176 +1,361 @@
-import { randomUUID } from 'node:crypto'
-import { IOS_APP_STORE_ID } from '@/constants/migration.consts'
+/**
+ * Server-only receiver for Apple SKAdNetwork 4 and AdAttributionKit postback copies.
+ *
+ * Apple sends developer copies to:
+ * - SKAdNetwork: `POST /.well-known/skadnetwork/report-attribution`
+ *   (configured via `NSAdvertisingAttributionReportEndpoint = https://peanut.me`)
+ * - AdAttributionKit: `POST /.well-known/appattribution/report-attribution`
+ *   (configured via `AttributionCopyEndpoint = https://peanut.me`, JSON `{ "jws-string": "<ES256 JWS>" }`)
+ *
+ * Both endpoints cryptographically verify Apple's NIST P-256 signature before emitting
+ * anonymous PostHog telemetry (`$process_person_profile: false`, `$geoip_disable: true`)
+ * so unauthenticated internet requests cannot forge attribution counts.
+ */
+import crypto from 'node:crypto'
+import { after, NextResponse } from 'next/server'
 
-export const SKAN_POSTBACK_HEADERS: Readonly<Record<string, string>> = {
-    'Cache-Control': 'private, no-store, max-age=0',
-    'X-Robots-Tag': 'noindex, nofollow',
-    'Referrer-Policy': 'no-referrer',
-}
+export type AttributionPostbackScheme = 'skadnetwork' | 'adattributionkit'
 
-const MAX_POSTBACK_BYTES = 4096
-const PEANUT_APP_ID = Number(IOS_APP_STORE_ID)
+export const PEANUT_IOS_APP_ID = 6786373552
+const MAX_BODY_BYTES = 4096
+const INVISIBLE_SEPARATOR = '\u2063'
 
-export type SkanPostbackKind = 'skadnetwork' | 'adattributionkit'
+/**
+ * Apple's official NIST P-256 SPKI public key (base64 DER) for verifying production
+ * SKAdNetwork (2.1–4.x) and AdAttributionKit (`kid: apple-cas-identifier/0`) postbacks.
+ * Sources:
+ * - https://developer.apple.com/documentation/storekit/verifying-an-install-validation-postback
+ * - https://developer.apple.com/documentation/adattributionkit/verifying-a-postback
+ */
+export const APPLE_PRODUCTION_P256_PUBLIC_KEY_B64 =
+    'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWdp8GPcGqmhgzEFj9Z2nSpQVddayaPe4FMzqM9wib1+aHaaIzoHoLN9zW4K8y4SPykE3YVK3sVqW6Af0lfx3gg=='
 
-export interface ParsedSkanPostback {
-    kind: SkanPostbackKind
+export interface NormalizedAttributionPostback {
+    scheme: AttributionPostbackScheme
     version: string
-    adNetworkId: string | null
-    sourceIdentifier: string | null
-    campaignId: number | null
     transactionId: string
-    fineValue: number | null
-    coarseValue: 'low' | 'medium' | 'high' | null
+    adNetworkId: string
+    sourceIdentifier: string | null
+    conversionValue: number | null
+    coarseConversionValue: 'low' | 'medium' | 'high' | null
     postbackSequenceIndex: number | null
     didWin: boolean | null
-    fidelityType: number | null
     redownload: boolean | null
-    sourceDomain: string | null
+    fidelityType: number | null
+    conversionType: string | null
+    marketplaceIdentifier: string | null
 }
 
-function cleanShortString(value: unknown, maxLen: number): string | null {
-    if (typeof value !== 'string') return null
-    const trimmed = value.trim()
+function asNonEmptyString(v: unknown, maxLen = 128): string | null {
+    if (typeof v !== 'string') return null
+    const trimmed = v.trim()
     if (!trimmed || trimmed.length > maxLen) return null
     return trimmed
 }
 
-function cleanBoundedInt(value: unknown, min: number, max: number): number | null {
-    if (typeof value !== 'number' || !Number.isInteger(value)) return null
-    return value >= min && value <= max ? value : null
+function asIntInRange(v: unknown, min: number, max: number): number | null {
+    if (typeof v !== 'number' || !Number.isInteger(v)) return null
+    if (v < min || v > max) return null
+    return v
+}
+
+function asCoarse(v: unknown): 'low' | 'medium' | 'high' | null {
+    return v === 'low' || v === 'medium' || v === 'high' ? v : null
+}
+
+function matchesPeanutAppId(v: unknown): boolean {
+    if (typeof v === 'number') return v === PEANUT_IOS_APP_ID
+    if (typeof v === 'string') return v.trim() === String(PEANUT_IOS_APP_ID)
+    return false
+}
+
+function publicKeyFromBase64Der(keyB64: string): crypto.KeyObject {
+    return crypto.createPublicKey({
+        key: Buffer.from(keyB64, 'base64'),
+        format: 'der',
+        type: 'spki',
+    })
+}
+
+let cachedApplePublicKey: crypto.KeyObject | null = null
+
+function resolvePublicKey(overrideB64?: string): crypto.KeyObject {
+    if (overrideB64) return publicKeyFromBase64Der(overrideB64)
+    if (!cachedApplePublicKey) {
+        cachedApplePublicKey = publicKeyFromBase64Der(APPLE_PRODUCTION_P256_PUBLIC_KEY_B64)
+    }
+    return cachedApplePublicKey
 }
 
 /**
- * Parses and validates an Apple SKAdNetwork 4 or AdAttributionKit winning-postback copy.
- * Strictly validates `app-id` when present (must match Peanut's App Store ID `6786373552`)
- * and extracts only Apple's aggregate, non-PII attribution fields.
+ * Reconstructs Apple's UTF-8 `\u2063`-delimited string for SKAdNetwork signature verification.
+ * Excludes `conversion-value`, `coarse-conversion-value`, and `attribution-signature` per Apple spec.
  */
-export function parseSkanPostbackPayload(value: unknown, kind: SkanPostbackKind): ParsedSkanPostback | null {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-    const body = value as Record<string, unknown>
+export function buildSkanSignedString(payload: Record<string, unknown>): string | null {
+    const version = asNonEmptyString(payload['version'], 16)
+    const adNetworkId = asNonEmptyString(payload['ad-network-id'], 128)
+    const transactionId = asNonEmptyString(payload['transaction-id'], 128)
+    const redownload = payload['redownload']
+    const fidelityType = asIntInRange(payload['fidelity-type'], 0, 1)
+    if (!version || !adNetworkId || !transactionId || typeof redownload !== 'boolean' || fidelityType === null) {
+        return null
+    }
+    if (!matchesPeanutAppId(payload['app-id'])) return null
 
-    // Apple sends numeric app-id on SKAdNetwork and marketplace-item-id/app-id on AdAttributionKit.
-    if (body['app-id'] !== undefined) {
-        const appId = typeof body['app-id'] === 'string' ? Number(body['app-id']) : body['app-id']
-        if (appId !== PEANUT_APP_ID) return null
+    const sourceAppId = payload['source-app-id']
+    const sourceDomain = payload['source-domain']
+    const optionalSource: string[] = []
+    if (sourceAppId !== undefined) {
+        if (typeof sourceAppId !== 'number' && typeof sourceAppId !== 'string') return null
+        optionalSource.push(String(sourceAppId))
+    } else if (sourceDomain !== undefined) {
+        const domain = asNonEmptyString(sourceDomain, 255)
+        if (!domain) return null
+        optionalSource.push(domain)
     }
 
-    const version = cleanShortString(body.version, 16)
-    if (!version) return null
+    if (version.startsWith('4.')) {
+        const sourceId = asNonEmptyString(payload['source-identifier'], 16)
+        const didWin = payload['did-win']
+        const seq = asIntInRange(payload['postback-sequence-index'], 0, 2)
+        if (!sourceId || typeof didWin !== 'boolean' || seq === null) return null
+        return [
+            version,
+            adNetworkId,
+            sourceId,
+            String(PEANUT_IOS_APP_ID),
+            transactionId,
+            String(redownload),
+            ...optionalSource,
+            String(fidelityType),
+            String(didWin),
+            String(seq),
+        ].join(INVISIBLE_SEPARATOR)
+    }
 
-    const transactionId = cleanShortString(body['transaction-id'] ?? body.postbackIdentifier, 128) ?? randomUUID()
-    const adNetworkId = cleanShortString(body['ad-network-id'] ?? body.adNetworkIdentifier, 128)
-    const sourceIdentifier = cleanShortString(
-        body['source-identifier'] !== undefined ? String(body['source-identifier']) : undefined,
-        16
-    )
-    const campaignId = cleanBoundedInt(body['campaign-id'], 0, 100)
-    const fineValue = cleanBoundedInt(body['conversion-value'] ?? body.fineConversionValue, 0, 63)
+    if (version === '3.0' || version === '2.2') {
+        const campaignId = asIntInRange(payload['campaign-id'], 0, 9999)
+        if (campaignId === null) return null
+        const parts = [
+            version,
+            adNetworkId,
+            String(campaignId),
+            String(PEANUT_IOS_APP_ID),
+            transactionId,
+            String(redownload),
+            ...optionalSource,
+            String(fidelityType),
+        ]
+        if (version === '3.0') {
+            if (typeof payload['did-win'] !== 'boolean') return null
+            parts.push(String(payload['did-win']))
+        }
+        return parts.join(INVISIBLE_SEPARATOR)
+    }
 
-    const rawCoarse = cleanShortString(body['coarse-conversion-value'] ?? body.coarseConversionValue, 16)?.toLowerCase()
-    const coarseValue = rawCoarse === 'low' || rawCoarse === 'medium' || rawCoarse === 'high' ? rawCoarse : null
+    return null
+}
 
-    const postbackSequenceIndex = cleanBoundedInt(body['postback-sequence-index'] ?? body.postbackSequenceIndex, 0, 2)
-    const didWin = typeof body['did-win'] === 'boolean' ? body['did-win'] : null
-    const fidelityType = cleanBoundedInt(body['fidelity-type'], 0, 1)
-    const redownload = typeof body.redownload === 'boolean' ? body.redownload : null
-    const sourceDomain = cleanShortString(body['source-domain'], 255)
+/** Verifies an Apple SKAdNetwork 2.2/3.0/4.x JSON postback and its ECDSA P-256 signature. */
+export function verifySkanPostback(raw: unknown, publicKeyB64?: string): NormalizedAttributionPostback | null {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+    const obj = raw as Record<string, unknown>
+    const signatureB64 = asNonEmptyString(obj['attribution-signature'], 512)
+    if (!signatureB64) return null
+
+    const signedString = buildSkanSignedString(obj)
+    if (!signedString) return null
+
+    try {
+        const key = resolvePublicKey(publicKeyB64)
+        const signature = Buffer.from(signatureB64, 'base64')
+        if (signature.length === 0) return null
+        const valid = crypto.verify('sha256', Buffer.from(signedString, 'utf8'), { key, dsaEncoding: 'der' }, signature)
+        if (!valid) return null
+    } catch {
+        return null
+    }
+
+    const version = asNonEmptyString(obj['version'], 16)!
+    const adNetworkId = asNonEmptyString(obj['ad-network-id'], 128)!
+    const transactionId = asNonEmptyString(obj['transaction-id'], 128)!
+    const sourceIdentifier =
+        asNonEmptyString(obj['source-identifier'], 16) ??
+        (typeof obj['campaign-id'] === 'number' ? String(obj['campaign-id']) : null)
 
     return {
-        kind,
+        scheme: 'skadnetwork',
         version,
+        transactionId,
         adNetworkId,
         sourceIdentifier,
-        campaignId,
-        transactionId,
-        fineValue,
-        coarseValue,
-        postbackSequenceIndex,
-        didWin,
-        fidelityType,
-        redownload,
-        sourceDomain,
+        conversionValue: asIntInRange(obj['conversion-value'], 0, 63),
+        coarseConversionValue: asCoarse(obj['coarse-conversion-value']),
+        postbackSequenceIndex: asIntInRange(obj['postback-sequence-index'], 0, 2),
+        didWin: typeof obj['did-win'] === 'boolean' ? obj['did-win'] : null,
+        redownload: typeof obj['redownload'] === 'boolean' ? obj['redownload'] : null,
+        fidelityType: asIntInRange(obj['fidelity-type'], 0, 1),
+        conversionType: null,
+        marketplaceIdentifier: null,
     }
 }
 
-export async function readSkanPostbackBody(request: Request): Promise<{ status: number; value?: unknown }> {
-    const contentType = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
-    if (contentType !== 'application/json') return { status: 400 }
-    const declaredLen = Number(request.headers.get('content-length'))
-    if (Number.isFinite(declaredLen) && declaredLen > MAX_POSTBACK_BYTES) return { status: 413 }
-    const reader = request.body?.getReader()
-    if (!reader) return { status: 400 }
-    const chunks: Uint8Array[] = []
-    let total = 0
+function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
     try {
-        while (true) {
-            const { done, value } = await reader.read()
-            if (done) break
-            total += value.byteLength
-            if (total > MAX_POSTBACK_BYTES) {
-                await reader.cancel()
-                return { status: 413 }
-            }
-            chunks.push(value)
-        }
-        const merged = new Uint8Array(total)
-        let offset = 0
-        for (const chunk of chunks) {
-            merged.set(chunk, offset)
-            offset += chunk.byteLength
-        }
-        return { status: 200, value: JSON.parse(new TextDecoder().decode(merged)) }
+        const parsed = JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'))
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? (parsed as Record<string, unknown>)
+            : null
     } catch {
-        return { status: 400 }
+        return null
     }
 }
 
 /**
- * Forwards an aggregate, anonymous `skan_postback_received` event to PostHog inside `after()`.
- * Never retains IP/UA or creates a PostHog person profile.
+ * Verifies an Apple AdAttributionKit postback stanza (`{ "jws-string": "<ES256 JWS>" }`)
+ * using Apple's NIST P-256 public key and validates `advertised-item-identifier`.
  */
-export async function captureSkanPostback(
-    postback: ParsedSkanPostback,
-    requestOrigin: string,
+export function verifyAdAttributionKitPostback(
+    raw: unknown,
+    publicKeyB64?: string
+): NormalizedAttributionPostback | null {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+    const jwsString = asNonEmptyString((raw as Record<string, unknown>)['jws-string'], MAX_BODY_BYTES)
+    if (!jwsString) return null
+
+    const segments = jwsString.split('.')
+    if (segments.length !== 3 || segments.some((s) => !s)) return null
+    const [headerB64, payloadB64, sigB64] = segments
+
+    const header = decodeBase64UrlJson(headerB64)
+    if (!header || header['alg'] !== 'ES256') return null
+
+    try {
+        const key = resolvePublicKey(publicKeyB64)
+        const signature = Buffer.from(sigB64, 'base64url')
+        if (signature.length !== 64) return null
+        const valid = crypto.verify(
+            'sha256',
+            Buffer.from(`${headerB64}.${payloadB64}`, 'ascii'),
+            { key, dsaEncoding: 'ieee-p1363' },
+            signature
+        )
+        if (!valid) return null
+    } catch {
+        return null
+    }
+
+    const payload = decodeBase64UrlJson(payloadB64)
+    if (!payload) return null
+    if (!matchesPeanutAppId(payload['advertised-item-identifier'])) return null
+
+    const postbackId = asNonEmptyString(payload['postback-identifier'], 128)
+    const adNetworkId = asNonEmptyString(payload['ad-network-identifier'], 128)
+    const didWin = payload['did-win']
+    if (!postbackId || !adNetworkId || typeof didWin !== 'boolean') return null
+
+    return {
+        scheme: 'adattributionkit',
+        version: asNonEmptyString(payload['version'], 16) ?? 'aak',
+        transactionId: postbackId,
+        adNetworkId,
+        sourceIdentifier: asNonEmptyString(payload['source-identifier'], 16),
+        conversionValue: asIntInRange(payload['conversion-value'], 0, 63),
+        coarseConversionValue: asCoarse(payload['coarse-conversion-value']),
+        postbackSequenceIndex: asIntInRange(payload['postback-sequence-index'], 0, 2),
+        didWin,
+        redownload: typeof payload['redownload'] === 'boolean' ? payload['redownload'] : null,
+        fidelityType: null,
+        conversionType: asNonEmptyString(payload['conversion-type'], 32),
+        marketplaceIdentifier: asNonEmptyString(payload['marketplace-identifier'], 128),
+    }
+}
+
+async function emitPostbackToPostHog(
+    postback: NormalizedAttributionPostback,
     fetchImpl: typeof fetch = fetch
 ): Promise<void> {
-    const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim()
-    if (process.env.VERCEL_ENV !== 'production' || requestOrigin !== 'https://peanut.me' || !posthogKey) {
-        return
-    }
+    const apiKey = process.env.NEXT_PUBLIC_POSTHOG_KEY
+    const host = (process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://eu.i.posthog.com').replace(/\/$/, '')
+    if (!apiKey) return
+
     try {
-        await fetchImpl('https://eu.i.posthog.com/i/v0/e/', {
+        await fetchImpl(`${host}/capture/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(2000),
             body: JSON.stringify({
-                api_key: posthogKey,
-                uuid: randomUUID(),
-                timestamp: new Date().toISOString(),
+                api_key: apiKey,
                 event: 'skan_postback_received',
                 distinct_id: `skan:${postback.transactionId}`,
                 properties: {
-                    schema_version: 1,
-                    skan_kind: postback.kind,
-                    skan_version: postback.version,
-                    ...(postback.adNetworkId ? { ad_network_id: postback.adNetworkId } : {}),
-                    ...(postback.sourceIdentifier ? { source_identifier: postback.sourceIdentifier } : {}),
-                    ...(postback.campaignId !== null ? { campaign_id: postback.campaignId } : {}),
-                    ...(postback.fineValue !== null ? { fine_conversion_value: postback.fineValue } : {}),
-                    ...(postback.coarseValue ? { coarse_conversion_value: postback.coarseValue } : {}),
-                    ...(postback.postbackSequenceIndex !== null
-                        ? { postback_sequence_index: postback.postbackSequenceIndex }
-                        : {}),
-                    ...(postback.didWin !== null ? { did_win: postback.didWin } : {}),
-                    ...(postback.fidelityType !== null ? { fidelity_type: postback.fidelityType } : {}),
-                    ...(postback.redownload !== null ? { redownload: postback.redownload } : {}),
-                    ...(postback.sourceDomain ? { source_domain: postback.sourceDomain } : {}),
                     $process_person_profile: false,
                     $geoip_disable: true,
+                    scheme: postback.scheme,
+                    version: postback.version,
+                    ad_network_id: postback.adNetworkId,
+                    source_identifier: postback.sourceIdentifier,
+                    conversion_value: postback.conversionValue,
+                    coarse_conversion_value: postback.coarseConversionValue,
+                    postback_sequence_index: postback.postbackSequenceIndex,
+                    did_win: postback.didWin,
+                    redownload: postback.redownload,
+                    fidelity_type: postback.fidelityType,
+                    conversion_type: postback.conversionType,
+                    marketplace_identifier: postback.marketplaceIdentifier,
                 },
             }),
+            signal: AbortSignal.timeout(4000),
         })
     } catch {
-        // Best-effort aggregate telemetry; Apple expects 200 regardless.
+        // Never fail Apple's postback acknowledgement on telemetry transport errors.
     }
+}
+
+export async function handleAttributionPostback(
+    request: Request,
+    scheme: AttributionPostbackScheme,
+    deps?: {
+        publicKeyB64?: string
+        emit?: (postback: NormalizedAttributionPostback) => Promise<void>
+        schedule?: (fn: () => Promise<void>) => void
+    }
+): Promise<NextResponse> {
+    let rawText: string
+    try {
+        rawText = await request.text()
+    } catch {
+        return NextResponse.json({ error: 'invalid_body' }, { status: 400 })
+    }
+    if (!rawText || Buffer.byteLength(rawText, 'utf8') > MAX_BODY_BYTES) {
+        return NextResponse.json({ error: 'invalid_body' }, { status: 400 })
+    }
+
+    let parsed: unknown
+    try {
+        parsed = JSON.parse(rawText)
+    } catch {
+        return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
+    }
+
+    const postback =
+        scheme === 'skadnetwork'
+            ? verifySkanPostback(parsed, deps?.publicKeyB64)
+            : verifyAdAttributionKitPostback(parsed, deps?.publicKeyB64)
+    if (!postback) {
+        return NextResponse.json({ error: 'invalid_postback' }, { status: 400 })
+    }
+
+    const emitFn = deps?.emit ?? ((p) => emitPostbackToPostHog(p))
+    if (deps?.schedule) {
+        deps.schedule(() => emitFn(postback))
+    } else {
+        try {
+            after(() => emitFn(postback))
+        } catch {
+            // Outside Next.js request lifecycle (e.g. unit tests calling POST directly).
+            await emitFn(postback)
+        }
+    }
+
+    return NextResponse.json({ ok: true }, { status: 200, headers: { 'Cache-Control': 'no-store' } })
 }
