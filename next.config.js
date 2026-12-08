@@ -100,7 +100,7 @@ function contentSecurityPolicyReportOnly(includeReporting = true) {
         // PostHog is same-origin via the /relay rewrite, so it needs no entry here.
         // jsdelivr serves the mermaid bundle for /dev/kyc-flows. Dev-only route,
         // but it is a real violation on a real deployment.
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://client.crisp.chat https://static.sumsub.com https://cdn.onesignal.com https://api.onesignal.com https://cdn.jsdelivr.net",
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://client.crisp.chat https://static.sumsub.com https://cdn.onesignal.com https://api.onesignal.com https://cdn.jsdelivr.net https://static.ads-twitter.com",
         // Typeform injects a stylesheet from embed.typeform.com/next/css/.
         "style-src 'self' 'unsafe-inline' https://client.crisp.chat https://embed.typeform.com",
         "img-src 'self' data: blob: https:",
@@ -132,6 +132,9 @@ function contentSecurityPolicyReportOnly(includeReporting = true) {
             'https://*.analytics.google.com',
             'https://stats.g.doubleclick.net',
             'https://www.googletagmanager.com',
+            // X ads pixel (uwt.js, src/utils/x-pixel.ts) beacons
+            'https://analytics.twitter.com',
+            'https://t.co',
             // Network-failure triage probe (network-triage.ts): Android's own
             // captive-portal endpoint, used to tell "device offline" from "our
             // edge unreachable" when a fetch dies without a status.

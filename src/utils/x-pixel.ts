@@ -26,17 +26,17 @@ const storageKey = (userId: string) => `x-pixel-purchase:${userId}`
  * must not count as a new conversion on its next visit. No amount, no email.
  */
 export function reportXFirstDeposit(userId: string | null, firstDepositReceived: boolean | null | undefined): void {
-    if (!userId || typeof firstDepositReceived !== 'boolean' || !X_PURCHASE_EVENT_ID) return
-    const twq = (window as unknown as { twq?: Twq }).twq
-    if (typeof twq !== 'function') return
+    if (!userId || typeof firstDepositReceived !== 'boolean' || !X_PIXEL_ID || !X_PURCHASE_EVENT_ID) return
     try {
         const key = storageKey(userId)
         const state = localStorage.getItem(key)
         if (!firstDepositReceived) {
+            // recorded even before twq loads: the facts can arrive first
             if (!state) localStorage.setItem(key, 'seen')
             return
         }
-        if (state !== 'seen') return
+        const twq = (window as unknown as { twq?: Twq }).twq
+        if (state !== 'seen' || typeof twq !== 'function') return
         localStorage.setItem(key, 'sent')
         twq('event', X_PURCHASE_EVENT_ID, {})
     } catch {

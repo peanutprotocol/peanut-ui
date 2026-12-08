@@ -1,6 +1,7 @@
 const EVENT_ID = 'tw-test-purchase'
 
 function load(eventId: string | undefined) {
+    process.env.NEXT_PUBLIC_X_PIXEL_ID = 'test-pixel'
     if (eventId === undefined) delete process.env.NEXT_PUBLIC_X_PURCHASE_EVENT_ID
     else process.env.NEXT_PUBLIC_X_PURCHASE_EVENT_ID = eventId
     let mod!: typeof import('./x-pixel')
@@ -21,6 +22,7 @@ describe('reportXFirstDeposit', () => {
 
     afterAll(() => {
         delete process.env.NEXT_PUBLIC_X_PURCHASE_EVENT_ID
+        delete process.env.NEXT_PUBLIC_X_PIXEL_ID
         delete (window as unknown as { twq?: unknown }).twq
     })
 
@@ -59,11 +61,14 @@ describe('reportXFirstDeposit', () => {
         expect(localStorage.length).toBe(0)
     })
 
-    it('is off when the pixel did not load', () => {
+    it('remembers the pre-deposit state before the pixel loads, and sends once it has', () => {
         delete (window as unknown as { twq?: unknown }).twq
         const report = load(EVENT_ID)
         report('user-4', false)
         report('user-4', true)
-        expect(localStorage.length).toBe(0)
+        ;(window as unknown as { twq?: unknown }).twq = twq
+        report('user-4', true)
+        report('user-4', true)
+        expect(twq.mock.calls).toEqual([['event', EVENT_ID, {}]])
     })
 })
