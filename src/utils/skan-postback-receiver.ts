@@ -170,7 +170,12 @@ export function verifySkanPostback(raw: unknown, publicKeyB64?: string): Normali
         const key = resolvePublicKey(publicKeyB64)
         const signature = Buffer.from(signatureB64, 'base64')
         if (signature.length === 0) return null
-        const valid = crypto.verify('sha256', Buffer.from(signedString, 'utf8'), { key, dsaEncoding: 'der' }, signature)
+        const valid = crypto.verify(
+            'sha256',
+            new Uint8Array(Buffer.from(signedString, 'utf8')),
+            { key, dsaEncoding: 'der' },
+            new Uint8Array(signature)
+        )
         if (!valid) return null
     } catch {
         return null
@@ -236,9 +241,9 @@ export function verifyAdAttributionKitPostback(
         if (signature.length !== 64) return null
         const valid = crypto.verify(
             'sha256',
-            Buffer.from(`${headerB64}.${payloadB64}`, 'ascii'),
+            new Uint8Array(Buffer.from(`${headerB64}.${payloadB64}`, 'ascii')),
             { key, dsaEncoding: 'ieee-p1363' },
-            signature
+            new Uint8Array(signature)
         )
         if (!valid) return null
     } catch {

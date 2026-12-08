@@ -1,5 +1,5 @@
 'use client'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
     copyAndroidClipboardHandoff,
     copyClipboardHandoff,
@@ -33,6 +33,11 @@ export default function StoreBadges({
     const { deviceType } = useDeviceType()
     const thisPlatform = storeForDevice(deviceType)
     const stores = thisPlatform ? ([thisPlatform] as const) : (['ios', 'android'] as const)
+    // Resolve browser campaign token after mount so SSR and initial client href match cleanly.
+    const [campaignToken, setCampaignToken] = useState<string | undefined>(undefined)
+    useEffect(() => {
+        setCampaignToken(currentCampaignToken())
+    }, [])
     return (
         <div className="flex w-full flex-col gap-4">
             {stores.map((s, i) => (
@@ -43,7 +48,7 @@ export default function StoreBadges({
                             ? payload
                                 ? playStoreUrlWithReferrer(payload)
                                 : STORE_URL.android
-                            : iosStoreUrlWithCampaign(currentCampaignToken())
+                            : iosStoreUrlWithCampaign(campaignToken)
                     }
                     target="_blank"
                     rel="noopener noreferrer"

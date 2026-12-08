@@ -25,7 +25,10 @@ function generateTestKeyPair() {
 function signSkan4(payload: Record<string, unknown>, privateKey: crypto.KeyObject): Record<string, unknown> {
     const signed = buildSkanSignedString(payload)
     if (!signed) throw new Error('test payload failed buildSkanSignedString')
-    const sig = crypto.sign('sha256', Buffer.from(signed, 'utf8'), { key: privateKey, dsaEncoding: 'der' })
+    const sig = crypto.sign('sha256', new Uint8Array(Buffer.from(signed, 'utf8')), {
+        key: privateKey,
+        dsaEncoding: 'der',
+    })
     return { ...payload, 'attribution-signature': sig.toString('base64') }
 }
 
@@ -36,7 +39,7 @@ function signAdAttributionKitJws(
 ): { 'jws-string': string } {
     const headerB64 = Buffer.from(JSON.stringify({ alg, kid: 'apple-cas-identifier/0' })).toString('base64url')
     const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url')
-    const sig = crypto.sign('sha256', Buffer.from(`${headerB64}.${payloadB64}`, 'ascii'), {
+    const sig = crypto.sign('sha256', new Uint8Array(Buffer.from(`${headerB64}.${payloadB64}`, 'ascii')), {
         key: privateKey,
         dsaEncoding: 'ieee-p1363',
     })
