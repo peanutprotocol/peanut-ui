@@ -78,6 +78,12 @@ jest.mock('posthog-js', () => ({
     },
 }))
 let mockIOSNative = false
+// the capacitor platform the hook reads to tell an ios paste stash from an android launch read
+let mockCapacitorIOS = false
+jest.mock('@/utils/capacitor', () => ({
+    ...jest.requireActual('@/utils/capacitor'),
+    isIOSNative: () => mockCapacitorIOS,
+}))
 // undefined keeps the config's value; one test turns the stop switch on
 let mockOfferStopped: boolean | undefined
 jest.mock('@/constants/referral-v3.consts', () => {
@@ -207,6 +213,7 @@ beforeEach(() => {
     disableDemoMode()
     mockIsLoading = false
     mockIOSNative = false
+    mockCapacitorIOS = false
     mockOfferStopped = undefined
     for (const key of Object.keys(mockFlags)) delete mockFlags[key]
     // stands in for the api: it finds the friend's market by the residence answer sent (argentina, brazil)
@@ -1203,6 +1210,34 @@ describe('04 Invite: paste an invite link (iOS, TASK-25291)', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
         expect(field()).not.toHaveAttribute('aria-invalid')
     })
+    it('a pasted inviter stays editable with Skip after Continue and a remount', async () => {
+        mockCapacitorIOS = true
+        launchSawUrl()
+        mockClipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=mike') })
+        const first = renderInvite()
+        await advance(0)
+        await tap(pasteButton()!)
+        await advance(0)
+        await tap(primary())
+        expect(readInviteCode()).toBe('mike')
+        first.unmount()
+
+        renderInvite()
+        await advance(0)
+        expect(field()).toHaveValue('mike')
+        expect(field()).not.toHaveAttribute('readonly')
+        expect(skip()).toBeInTheDocument()
+    })
+
+    it('an android launch read of the same hand-off still locks the step', async () => {
+        stashInvite('mike', EInviteType.DIRECT, 'clipboard')
+        renderInvite()
+        await advance(0)
+        expect(field()).toHaveValue('mike')
+        expect(field()).toHaveAttribute('readonly')
+        expect(within(footer()).queryByRole('button', { name: k('common.skip') })).toBeNull()
+    })
+
     it('our hand-off without an inviter: it is consumed, the error shows, and the icon hides', async () => {
         launchSawUrl()
         mockClipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&dest=%2Fhome') })

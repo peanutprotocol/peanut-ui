@@ -13,7 +13,8 @@ import { invitesApi } from '@/services/invites'
 import { toInviteCode } from '@/utils/invite-code.utils'
 import { toResidenceCountryCode } from '@/utils/residence-options'
 import { EInviteType } from '@/services/services.types'
-import { clearInvite, readInviteCode, readInviteIntent, stashInvite } from '@/utils/invite-stash'
+import { clearInvite, readInviteCode, readInviteIntent, readInviteSource, stashInvite } from '@/utils/invite-stash'
+import { isIOSNative } from '@/utils/capacitor'
 import { type ClipboardPasteResult, clipboardMayHoldHandoff, pasteClipboardHandoff } from '@/utils/deferred-link'
 
 /** The lookup waits this long after the last edit (dev's ValidatedInput default). */
@@ -29,6 +30,11 @@ export const shouldCheckInviter = (value: string): boolean => toInviteCode(value
 export type InviteStatus = 'default' | 'typing' | 'checking' | 'found' | 'not-found' | 'self' | 'check-failed'
 
 const MISS_STATUSES: readonly InviteStatus[] = ['not-found', 'self', 'check-failed']
+
+/** On ios only the paste tap stashes a clipboard inviter (launch never reads it); android launch reads write it too. */
+function stashedByPaste(): boolean {
+    return isIOSNative() && readInviteSource() === 'clipboard'
+}
 
 /**
  * The optional inviter step (step `invite`), before the account exists. Continue only stores the chosen code in
@@ -65,6 +71,10 @@ export function useInviteStep() {
     const acquisitionCode = stashedCode && readInviteIntent() === 'acquisition' ? toInviteCode(stashedCode) : ''
     // set once a link inviter's lookup misses, or on a paste; the person then owns the field until a new link arrives
     const [unlocked, setUnlocked] = useState(false)
+    // a remount after Continue, or a restore, keeps a pasted step editable
+    useEffect(() => {
+        if (stashedByPaste()) setUnlocked(true)
+    }, [])
     const locked = !!invitedCode && !unlocked
     const lockedRef = useRef(locked)
     lockedRef.current = locked
@@ -115,7 +125,7 @@ export function useInviteStep() {
     // accepts the stashed code, not the field. a value equal to the stash is already shown and checked
     useEffect(() => {
         if (!invitedCode || valueRef.current === invitedCode || pastingRef.current) return
-        setUnlocked(false)
+        setUnlocked(stashedByPaste())
         valueRef.current = invitedCode
         requestRef.current++
         setDraft(invitedCode)
