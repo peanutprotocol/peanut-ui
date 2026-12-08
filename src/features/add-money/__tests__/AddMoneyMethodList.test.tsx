@@ -19,10 +19,14 @@ let mockPickerMethods: AddMoneyPickerMethod[]
 let mockRows: AddMoneyRowStates
 let mockResidence: string[]
 let mockPixPaused: boolean
+let mockArsRefused: boolean
+let mockPixRefused: boolean
 jest.mock('../useAddMoneyReadiness', () => ({
     useAddMoneyReadiness: () => ({
         pickerMethods: mockPickerMethods,
         pixPaused: mockPixPaused,
+        arsRefused: mockArsRefused,
+        pixRefused: mockPixRefused,
         isLoading: false,
         residenceIso2s: mockResidence,
         rows: mockRows,
@@ -44,6 +48,8 @@ beforeEach(() => {
     mockRows = { bank: { kind: 'not-asked' }, ars: AVAILABLE, pix: AVAILABLE }
     mockResidence = []
     mockPixPaused = false
+    mockArsRefused = false
+    mockPixRefused = false
 })
 
 const render = (returnTo = '/add-money', bankReturnTo?: string | null) =>
@@ -277,4 +283,50 @@ it('runs onNavigate only before route navigation, never when opening a verificat
     fireEvent.click(row('crypto'))
     await waitFor(() => expect(onNavigate).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money/crypto?returnTo=%2Fverified'))
+})
+
+it('switches a preparing ARS row to tappable deposit once enabled', async () => {
+    mockRows = { ...mockRows, ars: { word: 'getting_ready', beforeIdCheck: false } }
+    const view = render('/verified')
+    expect(row('ars').textContent).toBe(`${ARS}Getting ready`)
+    fireEvent.click(row('ars'))
+    await waitFor(() => expect(lastDrawer()).toEqual(['account', 'ARS']))
+    expect(mockPush).not.toHaveBeenCalled()
+
+    mockRows = { ...mockRows, ars: AVAILABLE }
+    view.rerender(
+        <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+            <AddMoneyMethodList returnTo="/verified" />
+        </NuqsTestingAdapter>
+    )
+    expect(row('ars').textContent).toBe(ARS)
+    fireEvent.click(row('ars'))
+    expect(mockPush).toHaveBeenCalledWith('/add-money/argentina/manteca?returnTo=%2Fverified')
+})
+
+it('keeps a failed ARS row visible as Not approved (never Getting ready) and opens its account drawer', async () => {
+    mockPickerMethods = ['bank', 'crypto']
+    mockArsRefused = true
+    // Even if a stale row word were getting_ready, arsRefused must render Not approved.
+    mockRows = { ...mockRows, ars: { word: 'getting_ready', beforeIdCheck: false } }
+    render('/verified')
+    const keys = screen.getAllByTestId(/^add-money-method-/).map((node) => node.dataset.testid)
+    expect(keys).toEqual(['add-money-method-ars', 'add-money-method-bank', 'add-money-method-crypto'])
+    expect(row('ars').textContent).toBe(`${ARS}Not approved`)
+    expect(row('ars').textContent).not.toContain('Getting ready')
+    fireEvent.click(row('ars'))
+    await waitFor(() => expect(lastDrawer()).toEqual(['account', 'ARS']))
+})
+
+it('keeps a failed Pix row visible before bank as Not approved (never Getting ready) and opens its account drawer', async () => {
+    mockPickerMethods = ['bank', 'crypto']
+    mockPixRefused = true
+    mockRows = { ...mockRows, pix: { word: 'getting_ready', beforeIdCheck: false } }
+    render('/verified')
+    const keys = screen.getAllByTestId(/^add-money-method-/).map((node) => node.dataset.testid)
+    expect(keys).toEqual(['add-money-method-pix', 'add-money-method-bank', 'add-money-method-crypto'])
+    expect(row('pix').textContent).toBe('PixScan or copy codeNot approved')
+    expect(row('pix').textContent).not.toContain('Getting ready')
+    fireEvent.click(row('pix'))
+    await waitFor(() => expect(lastDrawer()).toEqual(['account', 'BRL']))
 })

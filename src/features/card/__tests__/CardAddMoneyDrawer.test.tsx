@@ -135,8 +135,12 @@ jest.mock('@/features/add-money/drawer/readLiveSpendableUsd', () => ({
 // account-currency units per dollar from the client rate feed; 0 is the hook's "no rate"
 let usdRate = 0.92
 let rateLoading = false
+const mockRateArgs = jest.fn()
 jest.mock('@/hooks/useExchangeRate', () => ({
-    useExchangeRate: () => ({ exchangeRate: usdRate, isLoading: rateLoading, isError: usdRate === 0 }),
+    useExchangeRate: (args: unknown) => {
+        mockRateArgs(args)
+        return { exchangeRate: usdRate, isLoading: rateLoading, isError: usdRate === 0 }
+    },
 }))
 
 beforeAll(() => {
@@ -422,6 +426,10 @@ describe('bank views', () => {
         // $7.50 at 0.92 is €6.90, rounded up to a whole euro so a moving rate does not land short
         expect(await within(details).findByText('sendAbout(€8)')).toBeInTheDocument()
         expect(within(details).getByText('DE89370400440532013000')).toBeInTheDocument()
+        // a deposit pays the buy side, never the withdrawal rate with its margin (TASK-25700)
+        expect(mockRateArgs).toHaveBeenCalledWith(
+            expect.objectContaining({ sourceCurrency: 'USD', destinationCurrency: 'EUR', side: 'buy' })
+        )
     })
 
     it('names no euro amount when there is no rate', async () => {

@@ -32,7 +32,7 @@ import { HOME_VERIFICATION_FIXTURES } from './home-verification'
 import { INFORMATION_REQUEST_FIXTURES } from './information-requests'
 import { PARTNERS_FIXTURES } from './partners'
 import { ADDITIONAL_VERIFICATION_ROUTE, BRIDGE_HOSTED_SELFIE_PURPOSE } from '@/constants/kyc.consts'
-import { DEMO_ADDRESS, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
+import { DEMO_ADDRESS, DEMO_HISTORY_ENTRIES, DEMO_PIX_BR_CODE, DEMO_USER } from '@/constants/demo-data'
 import {
     EMPTY_PIX_WITHDRAW_DRAFT,
     pixWithdrawDraftKey,
@@ -42,10 +42,15 @@ import {
 import {
     REWARDS_SCREEN_DEFAULT,
     REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_FRIEND_STEP,
     REWARDS_ALL_STATES,
+    REWARDS_CIRCLE_BUSY,
+    REWARDS_CIRCLE_CROWDED,
+    REWARDS_CIRCLE_NO_INVITES,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
     REWARDS_ONE_IN_REVIEW,
+    REWARDS_PAYBACKS,
 } from '@/features/rewards/v3/__fixtures__/rewards'
 
 const ROUTES = {
@@ -1342,6 +1347,24 @@ const CARD_DECLINE_LOW_BALANCE_ENTRY = {
         cardSettledAmount: null,
         declineReason: 'account credit limit exceeded',
         declineCategory: 'insufficient_balance',
+    },
+}
+
+// A card payment Rewards paid back after it settled (TASK-25308): the owner's receipt splits it into Rewards and balance.
+const CARD_SPEND_PAID_BACK_ENTRY = {
+    ...CARD_SPEND_ENTRY,
+    uuid: '00000000-0000-4000-8000-000000000312',
+    amount: '24.5',
+    // the points the payment earned, so the capture shows the Rewards row under Points earned (Konrad's review, 8 Dec)
+    points: 25,
+    currency: { amount: '24.50', code: 'USD' },
+    extraData: {
+        ...CARD_SPEND_ENTRY.extraData,
+        kind: 'CARD_SPEND_AUTH',
+        usdAmount: '24.5',
+        cardAuthAmount: '24.50',
+        cardSettledAmount: '24.50',
+        rewardsPaidBack: { amountUsd: 20, state: 'PAID' },
     },
 }
 
@@ -2651,8 +2674,45 @@ const FREE_SUGGESTIONS = freeUsernames(...suggestionIdeas('en'), ...suggestionId
 /** HEAD /users/username/:name answering 200: the name has an account. */
 const USERNAME_TAKEN_ANSWER = {}
 
-/** A day inside the referral v3 friend offer window (REFERRAL_V3_SEASON_START to REFERRAL_V3_OFFER_END). */
+/** A day inside the referral v3 friend offer window (REFERRAL_V3_SIGNUP_FROM to REFERRAL_V3_SIGNUP_BEFORE). */
 const INVITE_OFFER_WINDOW_NOW = '2026-12-15T12:00:00.000Z'
+
+// the invite prompt waits for a session with no other interrupt and no open to-do list; this server policy
+// lets a capture's first session open it
+const INVITE_PROMPT_ATTENTION = {
+    catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+    settings: ATTENTION_POLICY.settings,
+    catalogue: ATTENTION_POLICY.catalogue.map((row) =>
+        row.id === 'referral-invite' ? { ...row, tier: 1, rank: 0, policy: { interrupt: 'always' } } : row
+    ),
+}
+const INVITE_PROMPT_SELECTOR = '[role="dialog"] [data-testid="referral-invite-prompt"]'
+// under the balance-backup threshold ($500): the demo's $1,250.75 opens "High balance", a T1 ask that
+// takes the session once the settle deadline passes while history still loads
+const INVITE_PROMPT_BALANCE = '20'
+// the triggers of the invite prompt (TASK-25297), each inside the week before INVITE_OFFER_WINDOW_NOW
+const DEPOSIT_COMPLETED_ENTRY = {
+    ...PENDING_EUR_DEPOSIT_ENTRY,
+    uuid: 'fixture-completed-eur-deposit',
+    // bridge onramp rows carry bridge's own final state
+    status: 'PAYMENT_PROCESSED',
+    timestamp: new Date('2026-12-14T09:00:00.000Z'),
+}
+const paymentEntry = (n: number, at: string) => ({
+    ...DEMO_HISTORY_ENTRIES[1],
+    uuid: `fixture-payment-${n}`,
+    timestamp: new Date(at),
+})
+const THIRD_PAYMENT_HISTORY = {
+    entries: [
+        paymentEntry(3, '2026-12-14T18:00:00.000Z'),
+        paymentEntry(2, '2026-12-12T18:00:00.000Z'),
+        paymentEntry(1, '2026-12-10T18:00:00.000Z'),
+    ],
+    hasMore: false,
+}
+/** The money switch for the friend offer; the demo api answers {} (off), so offer fixtures turn it on. */
+const REFERRAL_OFFER_LIVE = { referralV3OfferLive: true }
 /**
  * The invite page's lookup of a link from alice, a demo contact whose public profile the demo api serves. The api
  * decides the friend's offer by the visitor's country (here: residence answer or ip), so each fixture names it.
@@ -2812,6 +2872,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
                     onboardingResolved: true,
                     referralOfferEligible: true,
                 },
+                'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             },
             // inside the referral v3 offer window; the capture's own day is before the season
             now: INVITE_OFFER_WINDOW_NOW,
@@ -2830,6 +2891,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
                     onboardingResolved: true,
                     referralOfferEligible: true,
                 },
+                'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             },
             now: INVITE_OFFER_WINDOW_NOW,
             capture: { expectSelector: '[data-setup-stage][data-setup-state="found"]' },
@@ -3418,6 +3480,34 @@ const QR_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
             ],
         }
     ),
+    // Release 172: a payment to this payee the provider is still confirming; Pay asks first.
+    'qr-pay-repeat-payee': qrAddMoney(
+        'Pay a R$55 Pix code with $50 spendable while a R$21 payment to the same payee is still confirming: Pay opens "Pay this merchant again?" with Pay again and Cancel; nothing is paid until Pay again.',
+        {},
+        {
+            balance: '50.00',
+            responses: {
+                'POST /manteca/qr-payment/init': {
+                    ...QR_ADD_MONEY_LOCK['POST /manteca/qr-payment/init'],
+                    unsettledPayeePayment: {
+                        intentId: 'fixture-qr-unsettled',
+                        amount: '21.00',
+                        currency: 'BRL',
+                        createdAt: '2026-12-06T07:23:46.000Z',
+                    },
+                },
+            },
+            capture: { expectSelector: '[data-testid="qr-pay-confirm"]' },
+            views: [
+                qrView(
+                    'qr-pay-repeat-payee-question',
+                    'QR pay: Pay asks first while a payment to this payee is still confirming',
+                    ['qr-pay-confirm'],
+                    '[data-testid="qr-pay-repeat-confirm"]'
+                ),
+            ],
+        }
+    ),
     'qr-pay-add-money-funded': qrAddMoney(
         'Pay a R$55 Pix code with $3.20 spendable: tap Add $6.90, Crypto, EVM; a $10 deposit lands, the drawer closes and Pay turns on, not paid (wait ~15 s).',
         {},
@@ -3892,6 +3982,7 @@ export const FIXTURES: Record<string, Fixture> = {
             // a visitor in Argentina: the api finds the friend's market
             'POST /invites/validate': invitedByAlice(true),
             'GET /users/username/alice': { badges: [ALICE_BETA_TESTER_BADGE] },
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
         },
         now: INVITE_OFFER_WINDOW_NOW,
         capture: { expectSelector: '[data-testid="shared-badge-row"]' },
@@ -4114,10 +4205,10 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Points total, tier badge and invite list.',
         responses: { 'GET /points/cash-status': CASH_STATUS_EARNED, 'GET /points/invites': INVITES_ONE },
     },
-    // referral v3: names starting rewards-v3- open the new Rewards screen whatever REFERRAL_V3_REWARDS_SCREEN says
+    // referral v3: names starting rewards-v3- open the new Rewards screen whatever the rewards-v3-screen flag says
     'rewards-v3-example': {
         route: '/rewards',
-        about: 'Referral v3 Rewards: a $30 balance made of the two Available rows in the history, one reward under review, four friends, old earnings.',
+        about: 'Referral v3 Rewards: a $30 balance (its history behind a link), the Navidad season row, the newest 3 of four friends with their next step and See all, one reward pending.',
         responses: { 'GET /rewards': REWARDS_SCREEN_DEFAULT },
         completeResponses: ['GET /rewards'],
         fullPage: true,
@@ -4129,6 +4220,14 @@ export const FIXTURES: Record<string, Fixture> = {
                 route: '/rewards',
                 clickTestIds: ['rewards-friend-sam'],
                 expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-season-sheet',
+                name: 'Rewards: the Navidad season sheet',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-season'],
+                expectSelector: '[data-testid="rewards-season-sheet"]',
             },
             {
                 id: 'rewards-v3-friend-under-review',
@@ -4152,10 +4251,28 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/rewards',
         // inside the offer window, for a sharer in a market where the friend's offer runs
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 Rewards for a new inviter where the offer runs: only the balance card, with the offer.',
+        about: 'Referral v3 Rewards for a new inviter where the offer runs: the mascot in the santa hat on the offer card, the season row and How rewards work.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_NEW_INVITER,
             'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invited-friend': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 Rewards for an invited friend with nothing earned yet: the offer card names the inviter and draws the chain to the next friend.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/me': {
+                invitedBy: 'marce',
                 residence: {
                     verified: null,
                     declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
@@ -4198,7 +4315,7 @@ export const FIXTURES: Record<string, Fixture> = {
                 name: 'Rewards: How rewards work, from an On the way row',
                 flow: 'Rewards',
                 route: '/rewards',
-                clickTestIds: ['rewards-history-row-00000000-0000-4000-8000-000000000103'],
+                clickTestIds: ['rewards-history', 'rewards-history-sheet-row-00000000-0000-4000-8000-000000000103'],
                 expectSelector: '[data-testid="rewards-how-it-works"]',
             },
             {
@@ -4219,9 +4336,83 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         ],
     },
+    'rewards-v3-paybacks': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards after Rewards paid back the payments of the two receipt fixtures: the QR payment $2.50 Pending, the card payment $20 Completed.',
+        responses: { 'GET /rewards': REWARDS_PAYBACKS },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-paybacks-history-sheet',
+                name: 'Rewards: the history sheet with the payments paid back',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-history'],
+                expectSelector: '[data-testid="rewards-history-sheet"]',
+            },
+        ],
+    },
+    // "Circle of friends" (TASK-25297): it lives on People invited (/rewards/friends, from See all), not the rewards home
+    'rewards-v3-circle-no-invites': {
+        route: '/rewards/friends',
+        about: 'Referral v3 People invited: the circle with four friends round the centre, none of them invited anyone yet.',
+        responses: { 'GET /rewards': REWARDS_CIRCLE_NO_INVITES },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-circle-busy': {
+        route: '/rewards/friends',
+        about: "Referral v3 People invited: Earned from friends, the circle in Konrad's style (avatars, ring, active dot, a faded dormant friend, a blank circle per person a friend invited, up to 3; ben invited 250) with the expand button, then every friend.",
+        responses: { 'GET /rewards': REWARDS_CIRCLE_BUSY },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-circle-friend-invited',
+                name: 'Rewards: the sheet of a friend who invited 250 people',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                clickTestIds: ['rewards-friend-ben'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-your-circle',
+                name: 'Rewards: Your circle, the expanded graph with what you earned this season',
+                flow: 'Rewards',
+                route: '/rewards/friends/circle',
+                expectSelector: '[data-testid="rewards-circle-friends"]',
+            },
+            {
+                id: 'rewards-v3-your-circle-list',
+                name: 'Rewards: Your circle, every friend with their activity',
+                flow: 'Rewards',
+                route: '/rewards/friends/circle',
+                clickTestIds: ['rewards-circle-friends'],
+                expectSelector: '[data-testid="rewards-circle-list"]',
+            },
+        ],
+    },
+    'rewards-v3-circle-crowded': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards past the circle bound: 220 friends, the home lists the newest 3 and See all; People invited draws the newest 10 in the circle and says so, above every friend.',
+        responses: { 'GET /rewards': REWARDS_CIRCLE_CROWDED },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-friends-page',
+                name: 'Rewards: People invited, every friend, from See all',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                expectSelector: '[data-testid="rewards-friend-friend220"]',
+            },
+        ],
+    },
+    'rewards-v3-load-failed': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards when GET /rewards fails: the error state with Try again, and no circle.',
+        fails: ['GET /rewards'],
+    },
     'rewards-v3-offer-stopped': {
         route: '/rewards',
-        about: 'Referral v3 Rewards after Peanut stopped the offer: no season line and no next steps.',
+        about: 'Referral v3 Rewards after Peanut stopped the offer: a Next season row instead of the season, friends by activity, no next steps.',
         responses: { 'GET /rewards': { ...REWARDS_SCREEN_DEFAULT, offerStopped: true } },
         completeResponses: ['GET /rewards'],
     },
@@ -4248,22 +4439,80 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         ],
     },
-    // the rewards-v3- prefix turns REFERRAL_V3_REWARDS_SCREEN on for this capture only
+    // the rewards-v3- prefix turns the rewards-v3-screen flag on for this capture only
     'rewards-v3-invite-prompt': {
-        capture: { expectSelector: '[role="dialog"] [data-testid="referral-invite-prompt"]' },
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
         route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
         // inside the offer window, so the prompt shows the friend's offer as a real user would see it
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 invite prompt over home: an invited friend just earned their first reward.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FIRST_FRIEND_REWARD,
-            // the prompt waits for a session with no other interrupt and no open to-do list; the server's policy lets a capture's first one open it
-            'GET /users/me/attention': {
-                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
-                settings: ATTENTION_POLICY.settings,
-                catalogue: ATTENTION_POLICY.catalogue.map((row) =>
-                    row.id === 'referral-invite' ? { ...row, tier: 1, rank: 0, policy: { interrupt: 'always' } } : row
-                ),
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invite-prompt-deposit': {
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invite prompt over home after a bank deposit of $10 or more.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/history': { entries: [DEPOSIT_COMPLETED_ENTRY], hasMore: false },
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invite-prompt-third-payment': {
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: "Referral v3 invite prompt over home after the user's third payment.",
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/history': THIRD_PAYMENT_HISTORY,
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-invite-prompt-friend-step': {
+        capture: { expectSelector: INVITE_PROMPT_SELECTOR },
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invite prompt over home after an invited friend reached a step.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_STEP,
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    // the same deposit, but the user answered the prompt two days ago: the weekly cap keeps home clear
+    'rewards-v3-invite-prompt-cooldown': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invite prompt held by the weekly cap: a new deposit, no prompt.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_NEW_INVITER,
+            'GET /users/history': { entries: [DEPOSIT_COMPLETED_ENTRY], hasMore: false },
+            'GET /users/me/attention': INVITE_PROMPT_ATTENTION,
+            'GET /users/me': {
+                attention: {
+                    'referral-invite': {
+                        snoozedUntil: '2026-12-20T12:00:00.000Z',
+                        updatedAt: '2026-12-13T12:00:00.000Z',
+                    },
+                },
             },
         },
         completeResponses: ['GET /rewards'],
@@ -4669,7 +4918,8 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     // TASK-23054: a UK IBAN is paid EUR over SEPA; a UK sort-code account GBP.
     // Pick one, type 50 in its currency (or toggle to USD) and continue to the
-    // review. The quote answers 0.8955 per USD, and 55.84 USDC for a typed 50.
+    // review. The quote answers 0.8955 per USD, 55.84 USDC for a typed 50, and
+    // a payout of 44.77 for a typed $50.
     'withdraw-payout-currency': {
         route: '/withdraw',
         about: 'Withdraw to a UK IBAN (paid EUR) or a UK sort-code account (paid GBP): the review currency.',
@@ -4693,7 +4943,7 @@ export const FIXTURES: Record<string, Fixture> = {
                     },
                 ],
             },
-            'GET /bridge/offramp/quote': { rate: '0.8955', sourceAmount: '55.84' },
+            'GET /bridge/offramp/quote': { rate: '0.8955', sourceAmount: '55.84', destinationAmount: '44.77' },
         },
     },
     // TASK-23054: a USD withdrawal goes by bank transfer (ACH, with a free
@@ -4880,6 +5130,32 @@ export const FIXTURES: Record<string, Fixture> = {
         fails: ['GET /users/me'],
         responses: { [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('public') },
         completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],
+    },
+    'qr-receipt-rewards-pending': {
+        route: `/history?tx=${AVENIA_QR_PAYMENT_ID}`,
+        about: "The owner's receipt of a QR payment that Rewards pay back: Total $8.06 and Spent from Rewards $2.50 Pending, with no balance row until the payback is PAID (TASK-25308).",
+        responses: {
+            'GET /users/history': {
+                entries: [
+                    {
+                        ...aveniaQrEntry('COMPLETED'),
+                        extraData: {
+                            ...aveniaQrEntry('COMPLETED').extraData,
+                            rewardsPaidBack: { amountUsd: 2.5, state: 'PENDING' },
+                        },
+                    },
+                ],
+                hasMore: false,
+            },
+            [`GET /history/${AVENIA_QR_PAYMENT_ID}`]: {
+                ...aveniaQrEntry('COMPLETED'),
+                extraData: {
+                    ...aveniaQrEntry('COMPLETED').extraData,
+                    rewardsPaidBack: { amountUsd: 2.5, state: 'PENDING' },
+                },
+            },
+        },
+        completeResponses: [`GET /history/${AVENIA_QR_PAYMENT_ID}`],
     },
     'pix-receipt-public-qr-pay': {
         route: `/receipt/${AVENIA_QR_PAYMENT_ID}?kind=QR_PAY`,
@@ -5877,6 +6153,15 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/history',
         about: 'Activity row for a request paid from an external wallet, named by its address.',
         responses: { 'GET /users/history': { entries: [REQUEST_PAID_EXTERNAL_ENTRY], hasMore: false } },
+    },
+    'card-receipt-rewards-paid-back': {
+        route: `/history?tx=${CARD_SPEND_PAID_BACK_ENTRY.uuid}`,
+        about: "The owner's receipt of a card payment that Rewards paid back: one Rewards row, +$20, under Points earned (TASK-25308).",
+        responses: {
+            'GET /users/history': { entries: [CARD_SPEND_PAID_BACK_ENTRY], hasMore: false },
+            [`GET /history/${CARD_SPEND_PAID_BACK_ENTRY.uuid}`]: CARD_SPEND_PAID_BACK_ENTRY,
+        },
+        completeResponses: [`GET /history/${CARD_SPEND_PAID_BACK_ENTRY.uuid}`],
     },
     // Activity after an in-person card tap (star LP /peanut-card capture).
     'history-card-spend': {
@@ -7059,6 +7344,7 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Early-user reward drawer over home, opened by the user flag.',
         responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /users/me': { showEarlyUserModal: true },
             // the announcement waits for a quiet third session; the server's policy lets a capture's first one open it
             'GET /users/me/attention': {

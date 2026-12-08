@@ -160,6 +160,13 @@
 				],
 				"type": "string"
 			},
+			"RewardPaybackState": {
+				"enum": [
+					"PENDING",
+					"PAID"
+				],
+				"type": "string"
+			},
 			"RewardReason": {
 				"enum": [
 					"REFERRAL_INVITER",
@@ -4672,6 +4679,9 @@
 											"type": "array"
 										},
 										"pixBrazilOnrampMaintenance": {
+											"type": "boolean"
+										},
+										"referralV3OfferLive": {
 											"type": "boolean"
 										}
 									},
@@ -12139,6 +12149,29 @@
 												"providerFeeBrl": {
 													"description": "On a settled Avenia Pix deposit, withdrawal, send or QR payment: Avenia’s flat fee per Pix, in reais to the centavo. Sent only with `receipt.exchange_rate` (BRL per USD, every variable fee of the providers inside), and only when both reconcile with the amounts. Deposit: (currency.amount − providerFeeBrl) ÷ rate = amount. Payout: amount × rate − providerFeeBrl = currency.amount.",
 													"type": "string"
+												},
+												"rewardsPaidBack": {
+													"description": "On a card or QR payment that Rewards pay back, for a participant only (TASK-25308). Absent otherwise, and on a payback cancelled before it was sent: its cents went back to the Rewards.",
+													"properties": {
+														"amountUsd": {
+															"description": "What Rewards paid back.",
+															"minimum": 0,
+															"type": "number"
+														},
+														"state": {
+															"description": "PENDING while the USDC is on its way to the wallet, PAID once it is confirmed.",
+															"enum": [
+																"PENDING",
+																"PAID"
+															],
+															"type": "string"
+														}
+													},
+													"required": [
+														"amountUsd",
+														"state"
+													],
+													"type": "object"
 												}
 											},
 											"type": "object"
@@ -12747,7 +12780,7 @@
 											"type": "boolean"
 										},
 										"referralOfferEligible": {
-											"description": "True when the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair.",
+											"description": "True when the offer is live (kill_switch.referralV3OfferLive), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair.",
 											"type": "boolean"
 										},
 										"username": {
@@ -23183,6 +23216,40 @@
 									"anyOf": [
 										{
 											"properties": {
+												"holdReason": {
+													"anyOf": [
+														{
+															"enum": [
+																"identity-restart"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"in-review"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"sent-back"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"residence-change"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"unknown"
+															],
+															"type": "string"
+														}
+													]
+												},
 												"message": {
 													"type": "string"
 												},
@@ -30554,8 +30621,10 @@
 											"handle": "sam",
 											"id": "00000000-0000-4000-8000-000000000201",
 											"inReview": false,
+											"invitedCount": 2,
 											"nextStep": {
 												"inviterRewardUsd": 10,
+												"progress": 0.5,
 												"spendUsd": 250
 											},
 											"spendBand": "FROM_100_TO_10K",
@@ -30567,8 +30636,10 @@
 											"handle": "mia",
 											"id": "00000000-0000-4000-8000-000000000202",
 											"inReview": true,
+											"invitedCount": 0,
 											"nextStep": {
 												"inviterRewardUsd": 10,
+												"progress": 0.3,
 												"spendUsd": 250
 											},
 											"spendBand": "FROM_100_TO_10K",
@@ -30580,8 +30651,10 @@
 											"handle": "tom",
 											"id": "00000000-0000-4000-8000-000000000203",
 											"inReview": false,
+											"invitedCount": 0,
 											"nextStep": {
 												"inviterRewardUsd": 20,
+												"progress": 0,
 												"spendUsd": 100
 											},
 											"spendBand": "UNDER_100",
@@ -30593,6 +30666,7 @@
 											"handle": "ben",
 											"id": "00000000-0000-4000-8000-000000000204",
 											"inReview": false,
+											"invitedCount": 1,
 											"nextStep": null,
 											"spendBand": "FROM_10K",
 											"status": "DORMANT"
@@ -30601,6 +30675,22 @@
 									"legacyEarnedUsd": 23.18,
 									"legacyPendingUsd": 12.4,
 									"offerStopped": false,
+									"paybacks": [
+										{
+											"amountUsd": 2.5,
+											"at": "2026-12-14T21:05:00.000Z",
+											"paymentId": "00000000-0000-4000-8000-000000000301",
+											"paymentKind": "QR_PAY",
+											"state": "PENDING"
+										},
+										{
+											"amountUsd": 20,
+											"at": "2026-12-12T20:15:30.000Z",
+											"paymentId": "00000000-0000-4000-8000-000000000302",
+											"paymentKind": "CARD_SPEND_AUTH",
+											"state": "PAID"
+										}
+									],
 									"rewards": [
 										{
 											"amountUsd": 20,
@@ -30714,7 +30804,18 @@
 									"season": {
 										"endDate": "2027-01-07",
 										"id": "season-1",
-										"name": "Navidad"
+										"name": "Navidad",
+										"spendEndDate": "2027-02-06",
+										"steps": [
+											{
+												"inviterRewardUsd": 20,
+												"spendUsd": 100
+											},
+											{
+												"inviterRewardUsd": 10,
+												"spendUsd": 250
+											}
+										]
 									}
 								},
 								"schema": {
@@ -30805,12 +30906,23 @@
 														"description": "True while a Reward from this friend is IN_REVIEW.",
 														"type": "boolean"
 													},
+													"invitedCount": {
+														"description": "How many people this friend invited, for the \"Circle of friends\" graph. A count only: their names and ids never leave the api.",
+														"minimum": 0,
+														"type": "integer"
+													},
 													"nextStep": {
 														"anyOf": [
 															{
 																"properties": {
 																	"inviterRewardUsd": {
 																		"description": "What the inviter gets at that step.",
+																		"minimum": 0,
+																		"type": "number"
+																	},
+																	"progress": {
+																		"description": "How far the friend is from the previous step (or $0) to this one, floored to a tenth: 0, 0.1, ... 0.9. Coarse on purpose, so it never gives the friend's exact spend.",
+																		"maximum": 0.9,
 																		"minimum": 0,
 																		"type": "number"
 																	},
@@ -30822,7 +30934,8 @@
 																},
 																"required": [
 																	"spendUsd",
-																	"inviterRewardUsd"
+																	"inviterRewardUsd",
+																	"progress"
 																],
 																"type": "object"
 															},
@@ -30857,7 +30970,8 @@
 													"spendBand",
 													"earnedUsd",
 													"nextStep",
-													"inReview"
+													"inReview",
+													"invitedCount"
 												],
 												"type": "object"
 											},
@@ -30876,6 +30990,50 @@
 										"offerStopped": {
 											"description": "True when Peanut stopped the referral offer by hand.",
 											"type": "boolean"
+										},
+										"paybacks": {
+											"description": "Card and QR payments paid back from Rewards, newest first. A payback cancelled before it was sent is left out: its cents went back to the Rewards.",
+											"items": {
+												"properties": {
+													"amountUsd": {
+														"description": "What Rewards paid back on this payment.",
+														"minimum": 0,
+														"type": "number"
+													},
+													"at": {
+														"description": "When the payback was confirmed (PAID), or reserved (PENDING).",
+														"format": "date-time",
+														"type": "string"
+													},
+													"paymentId": {
+														"description": "The card or QR payment paid back: its history entry id, read with GET /history/:entryId.",
+														"type": "string"
+													},
+													"paymentKind": {
+														"enum": [
+															"CARD_SPEND_AUTH",
+															"QR_PAY"
+														],
+														"type": "string"
+													},
+													"state": {
+														"enum": [
+															"PENDING",
+															"PAID"
+														],
+														"type": "string"
+													}
+												},
+												"required": [
+													"paymentId",
+													"paymentKind",
+													"amountUsd",
+													"state",
+													"at"
+												],
+												"type": "object"
+											},
+											"type": "array"
 										},
 										"rewards": {
 											"description": "Open Rewards first, then history; newest first in each.",
@@ -31001,12 +31159,42 @@
 														"name": {
 															"description": "For example \"Navidad\".",
 															"type": "string"
+														},
+														"spendEndDate": {
+															"description": "The last day a friend's card and QR spend counts toward a step, inclusive, in Buenos Aires and São Paulo time (UTC-3).",
+															"format": "date",
+															"type": "string"
+														},
+														"steps": {
+															"description": "The inviter's steps in the season, lowest spend first.",
+															"items": {
+																"properties": {
+																	"inviterRewardUsd": {
+																		"description": "What the inviter gets at that step.",
+																		"minimum": 0,
+																		"type": "number"
+																	},
+																	"spendUsd": {
+																		"description": "The friend's lifetime card and QR spend that reaches the step.",
+																		"minimum": 0,
+																		"type": "number"
+																	}
+																},
+																"required": [
+																	"spendUsd",
+																	"inviterRewardUsd"
+																],
+																"type": "object"
+															},
+															"type": "array"
 														}
 													},
 													"required": [
 														"id",
 														"name",
-														"endDate"
+														"endDate",
+														"spendEndDate",
+														"steps"
 													],
 													"type": "object"
 												},
@@ -31023,7 +31211,8 @@
 										"friends",
 										"season",
 										"legacyEarnedUsd",
-										"offerStopped"
+										"offerStopped",
+										"paybacks"
 									],
 									"type": "object"
 								}

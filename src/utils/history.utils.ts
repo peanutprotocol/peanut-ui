@@ -115,6 +115,13 @@ export type PixDepositView = NonNullable<
     >['pixDeposit']
 >
 
+/** What Rewards paid back on a card or QR payment, to its owner only (TASK-25308). */
+export type RewardsPaidBackView = NonNullable<
+    NonNullable<
+        paths['/history/{entryId}']['get']['responses'][200]['content']['application/json']['extraData']
+    >['rewardsPaidBack']
+>
+
 /** A Pix withdrawal's or QR payment's recovery as the history sends it; null when it has none. */
 export type PixRecoveryView = NonNullable<
     paths['/history/{entryId}']['get']['responses'][200]['content']['application/json']['extraData']
@@ -222,6 +229,8 @@ export interface HistoryEntryExtraData {
     providerFeeBrl?: string | null
     /** A Bridge EUR deposit: Peanut's EUR deposit fee as Bridge withheld it, in euros; absent when none. */
     depositFeeEur?: string | null
+    /** A card or QR payment that Rewards pay back; absent on an older API and on the shared receipt. */
+    rewardsPaidBack?: RewardsPaidBackView
     /** Server-authenticated delivery proof from Rhino's BRIDGE_EXECUTED
      *  webhook. Both fields appear together and only after destination finality. */
     destinationTxHash?: string
@@ -393,9 +402,9 @@ export function isFinalState(transaction: Pick<HistoryEntry, 'status'>): boolean
     return FINAL_STATES.includes(transaction.status)
 }
 
-/** How long a completed withdrawal waits for its network fee to settle before
- *  a receipt stops asking. Some legacy routes never report the delivery. */
-const NETWORK_FEE_SETTLE_WINDOW_MS = 10 * 60_000
+/** How long a receipt keeps asking for a late change on a completed entry (a
+ *  network fee, a Rewards payback). Some updates never arrive. */
+export const SETTLE_WINDOW_MS = 10 * 60_000
 
 /**
  * True while an entry can still change what its receipt says: it is not in a
@@ -407,7 +416,7 @@ export function isSettling(entry: Pick<HistoryEntry, 'status' | 'completedAt' | 
     if (!isFinalState(entry)) return true
     if (entry.extraData?.networkFeeStatus !== 'pending' || !entry.completedAt) return false
     const completedAt = new Date(entry.completedAt).getTime()
-    return Number.isFinite(completedAt) && now - completedAt < NETWORK_FEE_SETTLE_WINDOW_MS
+    return Number.isFinite(completedAt) && now - completedAt < SETTLE_WINDOW_MS
 }
 
 /** The public receipt page of an entry, or undefined when the API serves the
@@ -655,6 +664,12 @@ export async function completeHistoryEntry(entry: HistoryEntry): Promise<History
 
                 if (!hasCurrencyAmount || !isFinite(currNum) || approximatelyEqual) {
                     if (isFinalState(entry)) {
+                        // A payout Peanut's FX margin priced is fixed, and the API
+                        // sends it in `currency.amount` on every status, so that
+                        // row never gets here. A final row with no payout converted
+                        // at the provider's own rate with no margin (a send-link
+                        // claim, USDT, the margin off), so it reads the raw sell
+                        // price, never the margined withdrawal rate (TASK-25700).
                         try {
                             const price = await getCachedCurrencyPrice(entry.currency.code)
                             const converted = Number.isFinite(usdNum) && price?.sell ? usdNum * price.sell : usdNum

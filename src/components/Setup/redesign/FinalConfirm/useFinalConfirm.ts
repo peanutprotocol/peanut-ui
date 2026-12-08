@@ -23,6 +23,7 @@ import { useSignupTestTransaction } from '@/features/setup/useSignupTestTransact
 import { useAccountSetup } from '@/hooks/useAccountSetup'
 import { useZeroDev } from '@/hooks/useZeroDev'
 import { AccountType } from '@/interfaces/interfaces'
+import { acceptedInviteCode } from '@/services/pending-invite-attribution'
 import { attachSignupGeo } from '@/services/signup-geo'
 import { logXSignup } from '@/services/x-app-measurement'
 import { confettiPresets } from '@/utils/confetti'
@@ -89,7 +90,8 @@ export function useFinalConfirm({ onComplete }: { onComplete?: (outcome: { defer
             completionCelebratedRef.current = true
             confettiPresets.celebration()
         }
-        const inviteCode = readInviteCode()
+        // registration's /invites/accept may already have consumed the stash
+        const inviteCode = readInviteCode() || (user?.user?.userId ? acceptedInviteCode(user.user.userId) : '')
         // Native Preferences can be the only surviving copy after a WebView process restart, so load the durable
         // context before emitting the terminal event or deleting it.
         const signupAttribution = await readSignupAttributionAsync()

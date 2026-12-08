@@ -7,8 +7,9 @@ import { useWebSocket } from '@/hooks/useWebSocket'
 import { useTransactionHistory } from '@/hooks/useTransactionHistory'
 import type { HistoryEntry } from '@/hooks/useTransactionHistory'
 import { useUserQuery } from '@/hooks/query/user'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
 import { apiFetch, serverFetch } from '@/utils/api-fetch'
-import { TRANSACTIONS } from '@/constants/query.consts'
+import { PIX_PAY, TRANSACTIONS } from '@/constants/query.consts'
 
 // Fake socket capturing event handlers so tests can push server messages.
 const handlers: Record<string, Array<(data: unknown) => void>> = {}
@@ -25,7 +26,12 @@ const fakeWs = {
 jest.mock('@/services/websocket', () => ({
     getWebSocketInstance: () => fakeWs,
 }))
-const ALICE = { user: { userId: 'user-1', username: 'alice' }, accounts: [], rails: [] }
+const ALICE: {
+    user: { userId: string; username: string }
+    accounts: unknown[]
+    rails: unknown[]
+    capabilities?: unknown
+} = { user: { userId: 'user-1', username: 'alice' }, accounts: [], rails: [] }
 let mockAuthUser: typeof ALICE | null = ALICE
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({ user: mockAuthUser }),
@@ -93,9 +99,10 @@ describe('SocketQueryRefresh', () => {
 
         emit('history_entry', ping('charge-1'))
 
-        expect(invalidateSpy).toHaveBeenCalledTimes(3)
+        expect(invalidateSpy).toHaveBeenCalledTimes(4)
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['request-fulfillment'] })
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [TRANSACTIONS] })
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [PIX_PAY], predicate: expect.any(Function) })
         expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['balance'] })
     })
 
@@ -158,6 +165,8 @@ describe('SocketQueryRefresh', () => {
         const railPush = (railId: string) => ({ railId, status: 'ENABLED', provider: 'BRIDGE' })
         const usersMeRequests = () => apiFetchMock.mock.calls.filter(([path]) => path === '/users/me').length
         const isRainOverviewKey = (filters?: InvalidateQueryFilters) => filters?.queryKey?.[0] === 'rain-card-overview'
+        const isDepositAccountsKey = (filters?: InvalidateQueryFilters) =>
+            filters?.queryKey?.[0] === DEPOSIT_ACCOUNTS_QUERY_KEY[0]
         const advance = (ms: number) =>
             act(async () => {
                 await jest.advanceTimersByTimeAsync(ms)
@@ -176,7 +185,9 @@ describe('SocketQueryRefresh', () => {
             const invalidateSpy = jest.spyOn(client, 'invalidateQueries')
             const rainOverviewInvalidations = () =>
                 invalidateSpy.mock.calls.filter(([filters]) => isRainOverviewKey(filters)).length
-            return { App, client, view, rainOverviewInvalidations }
+            const depositAccountsInvalidations = () =>
+                invalidateSpy.mock.calls.filter(([filters]) => isDepositAccountsKey(filters)).length
+            return { App, client, view, rainOverviewInvalidations, depositAccountsInvalidations }
         }
 
         beforeEach(() => {
@@ -191,21 +202,24 @@ describe('SocketQueryRefresh', () => {
             jest.useRealTimers()
         })
 
-        it('one rail push reads the user once, 500 ms later, with the card overview', async () => {
-            const { rainOverviewInvalidations } = await mountWithUser()
+        it('one rail push reads the user once, 500 ms later, with the card overview and deposit accounts', async () => {
+            const { rainOverviewInvalidations, depositAccountsInvalidations } = await mountWithUser()
 
             emit('user_rail_status_changed', railPush('r1'))
             await advance(499)
             expect(usersMeRequests()).toBe(1)
             expect(rainOverviewInvalidations()).toBe(0)
+            expect(depositAccountsInvalidations()).toBe(0)
 
             await advance(1)
             expect(usersMeRequests()).toBe(2)
             expect(rainOverviewInvalidations()).toBe(1)
+            expect(depositAccountsInvalidations()).toBe(1)
 
             await advance(5000)
             expect(usersMeRequests()).toBe(2)
             expect(rainOverviewInvalidations()).toBe(1)
+            expect(depositAccountsInvalidations()).toBe(1)
         })
 
         it('three rail pushes inside the window read the user once', async () => {
@@ -316,6 +330,45 @@ describe('SocketQueryRefresh', () => {
             await advance(1000)
             expect(usersMeRequests()).toBe(2)
             warnSpy.mockRestore()
+        })
+
+        it('refreshes user and deposit accounts on socket reconnect, and on initial connect while preparing', async () => {
+            const { depositAccountsInvalidations } = await mountWithUser()
+
+            // Initial connect while settled: no redundant /users/me fetch.
+            emit('connect', undefined)
+            await advance(500)
+            expect(usersMeRequests()).toBe(1)
+            expect(depositAccountsInvalidations()).toBe(0)
+
+            // Reconnect catches up any rail status push missed while disconnected.
+            emit('connect', undefined)
+            await advance(500)
+            expect(usersMeRequests()).toBe(2)
+            expect(depositAccountsInvalidations()).toBe(1)
+        })
+
+        it('refreshes user on initial connect when a rail or feature is still preparing', async () => {
+            mockAuthUser = {
+                ...ALICE,
+                capabilities: {
+                    rails: [],
+                    nextActions: [],
+                    restrictions: [],
+                    features: {
+                        qr: { state: 'on' },
+                        card: { state: 'ready' },
+                        bank: { state: 'ready', accounts: {} },
+                        local: { state: 'setting_up', accounts: { ARS: { state: 'setting_up' } } },
+                    },
+                },
+            }
+            const { depositAccountsInvalidations } = await mountWithUser()
+
+            emit('connect', undefined)
+            await advance(500)
+            expect(usersMeRequests()).toBe(2)
+            expect(depositAccountsInvalidations()).toBe(1)
         })
     })
 })

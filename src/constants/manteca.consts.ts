@@ -89,7 +89,8 @@ type MantecaCountryConfig = {
  */
 export const MANTECA_COUNTRIES_CONFIG: Record<string, MantecaCountryConfig> = {
     AR: {
-        depositAddressLabel: 'CBU',
+        // the deposit account manteca issues is a virtual one (CVU); the withdraw field keeps "CBU, CVU or alias"
+        depositAddressLabel: 'CVU',
         needsBankCode: false,
         needsAccountType: false,
     },

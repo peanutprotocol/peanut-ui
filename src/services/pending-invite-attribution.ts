@@ -70,6 +70,15 @@ export async function settlePendingInviteAttribution(
     return outcome
 }
 
+/**
+ * The inviter this app session's /invites/accept credited the account with, or ''. Registration clears the stash
+ * on success, so signup_completed (screens later) would otherwise report a credited friend as organic.
+ */
+export function acceptedInviteCode(userId: string): string {
+    const outcome = consumedOutcomes.get(userId)
+    return outcome?.status === 'attributed' ? (outcome.inviteCode ?? '') : ''
+}
+
 function settleShared(userId: string, trigger: InviteAttributionTrigger): Promise<PendingInviteAttributionOutcome> {
     const inviteCode = readInviteCode().trim()
     if (!inviteCode) return Promise.resolve({ status: 'none' })

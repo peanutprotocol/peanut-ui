@@ -39,17 +39,7 @@ const INVITES = new RegExp(
 const DOLLARS = /\$|\b(usd|dollars?|d[oó]lar(es)?)\b/i
 
 /** strings that match the patterns without tying earning to invites, each with its reason */
-const ALLOWED = new Map<string, string>([
-    ['badges.emptyDescription', 'earning badges, not points or money'],
-    [
-        'referralRewards.legacyEarned',
-        'dollar line the rewards screen shows only off ios (rewardsShowMoney, TASK-25297)',
-    ],
-    [
-        'referralRewards.offerHeadline',
-        'the empty rewards card shows the offer only off ios (showsOffer needs rewardsShowMoney); ios reads offerNone',
-    ],
-])
+const ALLOWED = new Map<string, string>([['badges.emptyDescription', 'earning badges, not points or money']])
 
 const tiesEarningToInvites = (text: string) => EARNING.test(text) && INVITES.test(text)
 const pointsAsDollars = (text: string) => POINTS.test(text) && DOLLARS.test(text)
@@ -62,6 +52,7 @@ const resolveIos = (node: Node): Node => {
     }
     const overlay = (target: Node, overrides: Node) => {
         for (const [key, value] of Object.entries(overrides)) {
+            if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue
             const current = target[key]
             if (typeof value !== 'string' && current && typeof current !== 'string') overlay(current, value)
             else target[key] = value

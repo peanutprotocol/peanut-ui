@@ -67,16 +67,18 @@ export async function createOfframp(
 }
 
 /**
- * Quote a withdrawal typed in the bank currency: the USDC that pays that
- * amount at the current rate. Without `destinationAmount`, only the rate.
+ * Quote a withdrawal at the current rate, Peanut's FX margin included: for a
+ * typed bank amount (`destinationAmount`) the USDC that pays it, for typed USDC
+ * (`sourceAmount`) the bank payout. Without an amount, only the rate.
  */
 export async function getOfframpQuote(
     destinationCurrency: string,
-    destinationAmount?: string
+    { destinationAmount, sourceAmount }: { destinationAmount?: string; sourceAmount?: string } = {}
 ): Promise<{ data?: OfframpQuote; error?: string }> {
     try {
         const query = new URLSearchParams({ destinationCurrency })
         if (destinationAmount) query.set('destinationAmount', destinationAmount)
+        if (sourceAmount) query.set('sourceAmount', sourceAmount)
         const response = await serverFetch(`/bridge/offramp/quote?${query.toString()}`, { method: 'GET' })
         const data = await response.json()
         if (!response.ok) {

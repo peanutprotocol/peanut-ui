@@ -1,19 +1,28 @@
 // deferred deep linking: carry context (locale, invite code, badge campaign identities,
 // destination path) from mobile web through the app-store install into the
-// native app. android rides the Play Install Referrer; iOS rides a clipboard
-// hand-off written on the store-bounce tap and read once on first launch.
+// native app. android rides the Play Install Referrer, with the clipboard as
+// its fallback; iOS rides a clipboard hand-off written on the store-bounce tap
+// and read once on first launch.
 // TASK-20772 — the download modal (TASK-20769) is the eventual web consumer.
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS, DEFERRED_LINK_OUTCOMES, type DeferredLinkOutcome } from '@/constants/analytics.consts'
 import { PLAY_STORE_URL } from '@/constants/general.consts'
 import { isValidLocale } from '@/i18n/config'
 import { type AppLocale, resolveLocaleOrNull } from '@/i18n/app/config'
+import { hasNativeSession } from './auth-token'
 import { isAndroidNative, isIOSNative } from './capacitor'
 import { installReferrerCapability as InstallReferrer } from './install-referrer-capability'
 import { sanitizeRedirectURL } from './cookie-url.utils'
 import { toInviteCode } from './invite-code.utils'
 import { deepLinkToNativePath } from './native-routes'
-import { readInviteCode, readInviteIntent, stashInvite, stashAcquisitionInvite } from '@/utils/invite-stash'
+import {
+    readInviteCode,
+    readInviteIntent,
+    readInviteSource,
+    stashInvite,
+    stashAcquisitionInvite,
+} from '@/utils/invite-stash'
+import { handoffInviteCode, handoffOutranks, type WrittenInviteSource } from '@/utils/invite-handoff'
 import { isGoCodeContent } from '@/features/tracked-links/contract'
 import { trackedLinkAnalyticsAllowed } from '@/features/tracked-links/eligibility'
 import { EInviteType } from '@/services/services.types'
@@ -51,6 +60,11 @@ const WEB_ANALYTICS_ID_PARAM = 'wid'
 const ANALYTICS_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const MAX_PLAY_REFERRER_LENGTH = 512
 export const CONSUMED_KEY = 'deferredLinkConsumed'
+// android only: the referrer read may stay open for later launches, the clipboard read never does
+export const CLIPBOARD_READ_KEY = 'deferredClipboardRead'
+// android only: when the clip metadata check missed after an unmarked referrer consumed the one-shot. android hides
+// the clip description until the app has input focus, so later launches retry the clipboard for the hand-off lifetime.
+export const CLIPBOARD_RETRY_SINCE_KEY = 'deferredClipboardRetrySince'
 
 // the key the in-app i18n reads (src/i18n/app/locale-store.ts — Preferences
 // on native, cookie/localStorage on web); the restored preference is persisted
@@ -447,20 +461,74 @@ export function playStoreUrlWithReferrer(payload: string): string {
     return `${PLAY_STORE_URL}&referrer=${encoded}`
 }
 
+// when the store tap wrote the clipboard hand-off, in epoch seconds
+const ISSUED_AT_PARAM = 'iat'
 /**
- * the iOS clipboard hand-off string — a full peanut.me url so a stray paste
- * anywhere else is still a working link.
+ * A clipboard hand-off older than this belongs to an earlier visit: the person
+ * did not install then, so a later organic install must not credit that
+ * inviter. One day, like the invite stash it feeds (invite-stash.ts).
  */
-export function iosHandoffString(payload: string): string {
-    return `https://peanut.me/?${payload}`
+export const CLIPBOARD_HANDOFF_TTL_MS = 24 * 60 * 60 * 1000
+
+/**
+ * the clipboard hand-off string (iOS, and Android's fallback) — a full
+ * peanut.me url so a stray paste anywhere else is still a working link.
+ */
+export function clipboardHandoffString(payload: string, issuedAt: number = Date.now()): string {
+    return `https://peanut.me/?${payload}&${ISSUED_AT_PARAM}=${Math.floor(issuedAt / 1000)}`
 }
 
 /**
- * copies the iOS hand-off to the clipboard. MUST be called from the store-
- * bounce tap handler — clipboard writes need a user gesture on the web.
+ * The Android clipboard fallback: the marker and the inviter only, or null
+ * without a valid inviter. Android 12+ classifies clip text only up to 400
+ * characters (ClipboardService max_classification_length), and the app reads
+ * only a clip classified as a url; the referrer carries everything else.
  */
-export async function copyIOSHandoff(payload: string): Promise<void> {
-    await navigator.clipboard.writeText(iosHandoffString(payload))
+export function androidClipboardHandoff(payload: string): string | null {
+    const params = handoffParams(payload)
+    const invite = handoffInviteCode(params?.get('invite'))
+    const acquisitionInvite = handoffInviteCode(params?.get('acq_invite'))
+    if (!invite && !acquisitionInvite) return null
+    return new URLSearchParams({
+        [MARKER]: '1',
+        ...(invite ? { invite } : { acq_invite: acquisitionInvite! }),
+    }).toString()
+}
+
+/**
+ * copies the hand-off to the clipboard. MUST be called from the store-bounce
+ * tap handler — clipboard writes need a user gesture on the web.
+ */
+export async function copyClipboardHandoff(payload: string): Promise<void> {
+    await navigator.clipboard.writeText(clipboardHandoffString(payload))
+}
+
+/**
+ * The Android store tap's clipboard fallback, written only when the hand-off names an inviter, and only on an
+ * Android phone: a desktop tap (the QR modal's Play badge) would overwrite a clipboard the app never reads.
+ */
+export function copyAndroidClipboardHandoff(payload: string): void {
+    if (!/android/i.test(navigator.userAgent)) return
+    const handoff = androidClipboardHandoff(payload)
+    if (handoff) void copyClipboardHandoff(handoff).catch(() => {})
+}
+
+/** How far ahead of this phone's clock an Android hand-off's issue time may be; the same phone wrote it. */
+export const CLIPBOARD_HANDOFF_CLOCK_SKEW_MS = 5 * 60 * 1000
+
+/**
+ * Android hand-offs always carry an issue time (androidClipboardHandoff shipped with it), so one without it, or
+ * from the future, was not written by our store tap. This narrows a forged clip to a fresh, well-formed one.
+ */
+function hasPlausibleIssuedAt(raw: string): boolean {
+    const issuedAt = Number(handoffParams(raw)?.get(ISSUED_AT_PARAM))
+    return issuedAt > 0 && issuedAt * 1000 <= Date.now() + CLIPBOARD_HANDOFF_CLOCK_SKEW_MS
+}
+
+function isStaleClipboardHandoff(raw: string): boolean {
+    const issuedAt = Number(handoffParams(raw)?.get(ISSUED_AT_PARAM))
+    // older web pages wrote no issue time; their hand-offs stay valid
+    return Number.isFinite(issuedAt) && issuedAt > 0 && Date.now() - issuedAt * 1000 > CLIPBOARD_HANDOFF_TTL_MS
 }
 
 // ---------------------------------------------------------------------------
@@ -561,7 +629,7 @@ function captureRestore(
  * Call from the store-bounce tap handler once the hand-off has been written, to
  * give DEFERRED_LINK_RESTORED a denominator — restores alone can't distinguish
  * "the hand-off is broken" from "nobody used it". Intentionally not fired inside
- * `playStoreUrlWithReferrer`/`copyIOSHandoff`: the first is a pure URL builder
+ * `playStoreUrlWithReferrer`/`copyClipboardHandoff`: the first is a pure URL builder
  * invoked on render, so it would count impressions as taps.
  * Consumers: the store-bounce handlers in migration.utils (openStore /
  * onStoreAnchorClick); the download modal (TASK-20769) joins them when built.
@@ -576,10 +644,12 @@ export function trackDeferredHandoffCreated(store: 'ios' | 'android'): void {
 
 /**
  * one-shot first-launch restore. reads the platform hand-off (android install
- * referrer / iOS clipboard), applies invite + campaign cookies, persists the
- * locale preference, and returns the destination for the caller to navigate
- * to. the consumed flag is set even when nothing is found, so the iOS paste
- * prompt can never fire twice.
+ * referrer, then the clipboard when the referrer has none / iOS clipboard),
+ * applies invite + campaign cookies, persists the locale preference, and
+ * returns the destination for the caller to navigate to. the clipboard is
+ * read at most once per install: iOS consumes the one-shot before the read,
+ * android sets its own clipboard flag, because a null referrer keeps the
+ * one-shot open for a later retry.
  */
 export function restoreDeferredContext(): Promise<RestoredContext | null> {
     // in-flight guard: overlapping calls (react strict-mode double-effect,
@@ -593,13 +663,24 @@ export function restoreDeferredContext(): Promise<RestoredContext | null> {
 }
 
 async function doRestore(): Promise<RestoredContext | null> {
+    // the referrer outcome was reported on the launch that consumed; a retry reads only the clipboard
+    let clipboardRetry = false
     try {
-        if (localStorage.getItem(CONSUMED_KEY)) return null
+        if (localStorage.getItem(CONSUMED_KEY)) {
+            const since = Number(localStorage.getItem(CLIPBOARD_RETRY_SINCE_KEY))
+            if (!since || Date.now() - since > CLIPBOARD_HANDOFF_TTL_MS || localStorage.getItem(CLIPBOARD_READ_KEY))
+                return null
+            clipboardRetry = true
+        }
     } catch {
         return null
     }
 
-    const channel = isAndroidNative() ? 'referrer' : isIOSNative() ? 'clipboard' : 'none'
+    let channel: 'referrer' | 'clipboard' | 'none' = isAndroidNative()
+        ? 'referrer'
+        : isIOSNative()
+          ? 'clipboard'
+          : 'none'
 
     let consumed = false
     const markConsumed = () => {
@@ -610,48 +691,63 @@ async function doRestore(): Promise<RestoredContext | null> {
     }
 
     let raw: string | null = null
+    let referrerCampaign: SignupAttributionContext | null = null
     // Tracked separately from `raw === null`: a declined paste prompt is a
     // broken hand-off, an empty clipboard is an organic install, and reporting
     // both as "nothing found" is what makes a 0% match rate look like success.
     let clipboardUnavailable = false
+    let clipboardMiss: DeferredLinkOutcome | null = null
     if (isAndroidNative()) {
-        raw = await readInstallReferrer()
+        raw = clipboardRetry ? null : await readInstallReferrer()
         // the android read is prompt-free and the referrer stays readable for
         // ~90 days — a transient failure (5s timeout, service unavailable on
         // a busy first boot) resolves null and must NOT burn the one-shot;
         // the next launch retries. a definitive read (incl. play's organic
         // utm string) consumes.
         if (raw !== null) markConsumed()
-    } else if (isIOSNative()) {
-        try {
-            // both gates are prompt-free metadata checks. the hand-off is
-            // always a url, so only a probable-web-url clipboard is worth the
-            // iOS 16 paste prompt — organic installs with unrelated text
-            // (a password, a message draft) are never prompted.
-            const { clipboardHasStrings, clipboardHasProbableWebUrl } = await import('./clipboard-detect')
-            if ((await clipboardHasStrings()) && (await clipboardHasProbableWebUrl())) {
-                // consume BEFORE the prompt-raising read: killing the app while
-                // the system paste prompt is up must never cause a re-prompt on
-                // the next launch (losing the hand-off is the lesser harm).
+        // play drops the referrer when the store was reached another way (a
+        // search, an in-app browser), and a timed-out read may only resolve
+        // after this launch's sign-up; the web store tap also wrote the clipboard.
+        // an account closes install attribution: a later clip is a friend's hand-off this signup did not come from
+        if (!(raw && parseDeferredPayload(raw)) && !(await hasNativeSession())) {
+            const clipboard = await readClipboardHandoff(claimAndroidClipboardRead)
+            if (clipboard.raw && hasPlausibleIssuedAt(clipboard.raw) && parseDeferredPayload(clipboard.raw)) {
+                // the clipboard names the inviter; a Play ad referrer keeps its campaign
+                referrerCampaign = raw ? parseReferrerCampaign(raw) : null
+                raw = clipboard.raw
+                channel = 'clipboard'
                 markConsumed()
-                const { Clipboard } = await import('@capacitor/clipboard')
-                raw = (await Clipboard.read()).value ?? null
-            } else {
-                markConsumed()
+            } else if (clipboard.read) {
+                clipboardMiss =
+                    clipboard.stale || (clipboard.raw && parseDeferredPayload(clipboard.raw))
+                        ? DEFERRED_LINK_OUTCOMES.CLIPBOARD_REJECTED
+                        : DEFERRED_LINK_OUTCOMES.CLIPBOARD_NOT_OURS
+            } else if (raw !== null && !clipboard.unavailable) {
+                try {
+                    localStorage.setItem(CLIPBOARD_RETRY_SINCE_KEY, String(Date.now()))
+                } catch {}
             }
-        } catch {
-            // user declined the paste prompt, or clipboard unavailable
-            markConsumed()
-            clipboardUnavailable = true
         }
+    } else if (isIOSNative()) {
+        // consume BEFORE the prompt-raising read: killing the app while the
+        // system paste prompt is up must never cause a re-prompt on the next
+        // launch (losing the hand-off is the lesser harm).
+        markConsumed()
+        const clipboard = await readClipboardHandoff()
+        raw = clipboard.raw
+        clipboardUnavailable = clipboard.unavailable
+        if (clipboard.stale) clipboardMiss = DEFERRED_LINK_OUTCOMES.CLIPBOARD_REJECTED
     } else {
         markConsumed()
     }
 
-    const payload = raw ? parseDeferredPayload(raw) : null
-    const referrerCampaign = !payload && raw && channel === 'referrer' ? parseReferrerCampaign(raw) : null
-    if (referrerCampaign) {
-        await restoreReferrerCampaign(referrerCampaign)
+    const parsed = raw ? parseDeferredPayload(raw) : null
+    const payload = parsed && referrerCampaign ? { ...parsed, attribution: referrerCampaign } : parsed
+    const unmarkedCampaign = !payload && raw && channel === 'referrer' ? parseReferrerCampaign(raw) : null
+    if (unmarkedCampaign) {
+        // an ad install raises the paste notice too, so its read is counted
+        if (clipboardMiss) captureRestore('clipboard', clipboardMiss)
+        await restoreReferrerCampaign(unmarkedCampaign)
         return null
     }
     if (!payload) {
@@ -659,8 +755,19 @@ async function doRestore(): Promise<RestoredContext | null> {
         // the next launch retries — counting it would both duplicate the
         // install and file a broken read as an organic one. `raw` present but
         // unparsed means the marker was absent: an organic Play referrer, or
-        // unrelated clipboard text that passed the url gate.
-        if (consumed) {
+        // unrelated clipboard text that passed the url gate. a clipboard read
+        // is counted even with the one-shot open: its own flag makes it once
+        // per install, and a null referrer is the case the read exists for.
+        // a later launch can still send a referrer outcome for the same
+        // install; referrer_pending marks this miss for the dashboard to drop.
+        // a clipboard_retry miss follows the referrer outcome of an earlier launch.
+        if (clipboardMiss) {
+            captureRestore(
+                'clipboard',
+                clipboardMiss,
+                clipboardRetry ? { clipboard_retry: true } : consumed ? undefined : { referrer_pending: true }
+            )
+        } else if (consumed) {
             captureRestore(
                 channel,
                 raw
@@ -673,7 +780,7 @@ async function doRestore(): Promise<RestoredContext | null> {
         return null
     }
 
-    const restored = applyDeferredPayload(payload)
+    const restored = applyDeferredPayload(payload, channel === 'referrer' ? 'install_referrer' : 'clipboard')
     if (payload.attribution && deferredAnalyticsAllowed(payload)) {
         // WKWebView can discard the cookie immediately. Await the native
         // write using the decoded evidence before registration or a restart.
@@ -689,6 +796,7 @@ async function doRestore(): Promise<RestoredContext | null> {
     // Keep the legacy event shape for old payloads, while making attribution
     // presence observable for the new hand-off contract.
     if (payload.attribution) restoreFields.has_attribution = true
+    if (clipboardRetry) restoreFields.clipboard_retry = true
     // The web visitor's id rides as a property, never as an alias: the
     // referrer and the clipboard can carry an id somebody else chose, and an
     // alias would merge that person into this one. A property only lets
@@ -710,17 +818,74 @@ async function doRestore(): Promise<RestoredContext | null> {
 
     registerWebDistinctId(payload)
 
-    // privacy: clear the consumed hand-off off the clipboard. after the flag —
-    // an interrupted clear can't cause a re-read. single space: some platforms
-    // reject writing an empty string.
-    if (isIOSNative()) {
-        try {
-            const { Clipboard } = await import('@capacitor/clipboard')
-            await Clipboard.write({ string: ' ' })
-        } catch {}
-    }
+    if (channel === 'clipboard') await clearClipboardHandoff()
 
     return restored
+}
+
+/**
+ * Privacy: takes a read hand-off off the clipboard. Called after the read flag, so an interrupted clear can't cause a
+ * re-read. Single space: some platforms reject writing an empty string.
+ */
+async function clearClipboardHandoff(): Promise<void> {
+    try {
+        const { Clipboard } = await import('@capacitor/clipboard')
+        await Clipboard.write({ string: ' ' })
+    } catch {}
+}
+
+/**
+ * Set before the content read, like the iOS one-shot: a later launch must not show the paste notice again or credit
+ * an account that finished sign-up long ago. Not set by a metadata-only miss: android returns no clip description
+ * without input focus, and a later launch must still get its read. False when storage fails, so a broken flag never
+ * reads twice.
+ */
+function claimAndroidClipboardRead(): boolean {
+    try {
+        if (localStorage.getItem(CLIPBOARD_READ_KEY)) return false
+        localStorage.setItem(CLIPBOARD_READ_KEY, '1')
+        return true
+    } catch {
+        return false
+    }
+}
+
+/**
+ * Registration closes install attribution on android: a clipboard read after it, on any later launch and even
+ * signed out, would credit a friend whose hand-off this signup did not come from.
+ */
+export function closeAndroidClipboardHandoff(): void {
+    try {
+        // the read flag ends the retry too
+        localStorage.setItem(CLIPBOARD_READ_KEY, '1')
+    } catch {}
+}
+
+/**
+ * The clipboard text, read only when it probably holds a url: the hand-off is
+ * always one, so most unrelated text never raises the iOS paste prompt or the
+ * Android "pasted from your clipboard" notice. Both checks read metadata only.
+ * A stale hand-off reads as nothing and is cleared, so it cannot surface on a later read.
+ */
+async function readClipboardHandoff(
+    claimRead: () => boolean = () => true
+): Promise<{ raw: string | null; stale: boolean; unavailable: boolean; read: boolean }> {
+    try {
+        const { clipboardHasStrings, clipboardHasProbableWebUrl } = await import('./clipboard-detect')
+        if (!(await clipboardHasStrings()) || !(await clipboardHasProbableWebUrl()) || !claimRead())
+            return { raw: null, stale: false, unavailable: false, read: false }
+        const { Clipboard } = await import('@capacitor/clipboard')
+        const raw = (await Clipboard.read()).value ?? null
+        if (raw && isStaleClipboardHandoff(raw)) {
+            const stale = !!parseDeferredPayload(raw)
+            if (stale) await clearClipboardHandoff()
+            return { raw: null, stale, unavailable: false, read: true }
+        }
+        return { raw, stale: false, unavailable: false, read: true }
+    } catch {
+        // user declined the paste prompt, or clipboard unavailable
+        return { raw: null, stale: false, unavailable: true, read: false }
+    }
 }
 
 async function restoreReferrerCampaign(attribution: SignupAttributionContext): Promise<void> {
@@ -767,7 +932,10 @@ export function registerWebDistinctId(payload: DeferredPayload): void {
  * sanitized destination + normalized locale. shared by the real restore and
  * the /dev/deferred simulator so there is exactly one apply path.
  */
-export function applyDeferredPayload(payload: DeferredPayload): RestoredContext {
+export function applyDeferredPayload(
+    payload: DeferredPayload,
+    source: WrittenInviteSource = 'deep_link'
+): RestoredContext {
     if (payload.attribution && deferredAnalyticsAllowed(payload)) restoreSignupAttribution(payload.attribution)
 
     // the invite stash routes /setup past Landing — the only screen with
@@ -775,10 +943,10 @@ export function applyDeferredPayload(payload: DeferredPayload): RestoredContext 
     // the install→open→signup funnel across restarts, short enough that an
     // existing user who installed via a friend's link is not kept off Log In
     // (the PR #2346 regression class).
-    const invite = payload.invite ? toInviteCode(payload.invite) : ''
+    const invite = handoffInviteCode(payload.invite)
     // a deferred link carries only a bare code — DIRECT, and through the one
     // writer so the type can never be a stale leftover from an earlier flow
-    if (invite) stashInvite(invite, EInviteType.DIRECT)
+    if (invite && handoffOutranks(source, readInviteSource())) stashInvite(invite, EInviteType.DIRECT, source)
     // An explicit invite in the same payload wins: a passive one never replaces it.
     // A tracked link's passive inviter is its own username, so an edited pair is dropped.
     const acquisitionInvite = payload.acquisitionInvite ? toInviteCode(payload.acquisitionInvite) : null

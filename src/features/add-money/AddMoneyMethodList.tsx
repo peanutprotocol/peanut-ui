@@ -8,6 +8,7 @@ import Badge from '@/components/Global/Badges/Badge'
 import { useAddMoneyReadiness } from './useAddMoneyReadiness'
 import {
     addMoneyMethodHref,
+    displayedAddMoneyMethods,
     isBlockedOrReviewWord,
     type AddMoneyPickerMethod,
     type BankRowState,
@@ -107,7 +108,7 @@ export function AddMoneyMethodList({
     const verificationDrawer = useVerificationDrawer()
     // a new launcher per tap: it sets bank up, or opens Bridge's terms (BankSetupLauncher)
     const [bankSetup, setBankSetup] = useState<{ tap: number; href: string } | null>(null)
-    const { pickerMethods, pixPaused, isLoading, residenceIso2s, rows } = useAddMoneyReadiness(
+    const { pickerMethods, pixPaused, arsRefused, pixRefused, isLoading, residenceIso2s, rows } = useAddMoneyReadiness(
         false,
         true,
         identityVerified
@@ -183,11 +184,13 @@ export function AddMoneyMethodList({
     const rowFor = (method: AddMoneyPickerMethod): Row => {
         switch (method) {
             case 'ars':
+                if (arsRefused) return localRow({ word: 'not_approved', beforeIdCheck: false }, 'ars', 'ARS')
                 return localRow(rows.ars, 'ars', 'ARS')
             case 'pix':
                 // the Pix page shows the pause and its reason
                 if (pixPaused)
                     return { word: 'paused', tap: { href: addMoneyMethodHref('pix', returnTo, bankReturnTo) } }
+                if (pixRefused) return localRow({ word: 'not_approved', beforeIdCheck: false }, 'pix', 'BRL')
                 return localRow(rows.pix, 'pix', 'BRL')
             case 'bank':
                 return bankRow(rows.bank)
@@ -215,10 +218,8 @@ export function AddMoneyMethodList({
         else router.push(href)
     }
 
-    // a paused Pix sits where an open one would for its user: after the bank row
-    const methods = pixPaused
-        ? pickerMethods.flatMap((key) => (key === 'bank' ? ['bank' as const, 'pix' as const] : [key]))
-        : pickerMethods
+    // Keep refused or paused local rows visible in their normal slot so a failure never looks like a missing row.
+    const methods = displayedAddMoneyMethods({ pickerMethods, arsRefused, pixRefused, pixPaused })
     const { lastUsed: lead, others } = splitLastUsed(methods, lastUsed?.method)
     const ordered = lead ? [lead, ...others] : others
 

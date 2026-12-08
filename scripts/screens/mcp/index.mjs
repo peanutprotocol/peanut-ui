@@ -5,18 +5,11 @@ import { z } from 'zod'
 import { verifiedAccessIdentity } from '../access.mjs'
 import { COLLECTION_LOCALES, FLOW_PAGE_REQUEST_ID } from '../collection-core.mjs'
 import { collectionRequest, textResult } from './client.mjs'
-
-// Tool arguments and replies carry private flow titles, notes and gallery URLs.
-// Analytics needs only which tool ran, how it ended and why, so they never leave the Worker.
-function dropToolPayloads(event) {
-    delete event.properties.$mcp_parameters
-    delete event.properties.$mcp_response
-    return event
-}
+import { MCP_INSTRUMENT_OPTIONS } from './analytics.mjs'
 
 function serverFor(env, actor, posthog) {
     const server = new McpServer({ name: 'Peanut screen library', version: '1.0.0' })
-    if (posthog) instrument(server, posthog, { beforeSend: dropToolPayloads })
+    if (posthog) instrument(server, posthog, MCP_INSTRUMENT_OPTIONS)
     server.registerTool(
         'search_screens',
         {

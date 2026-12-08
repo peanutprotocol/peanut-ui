@@ -1,6 +1,28 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl as render } from '@/test-utils/intl'
 import InvitesPage from './InvitesPage'
+
+import { refreshKillSwitches } from '@/features/kill-switches/kill-switches-store'
+
+// the money switch is on unless a test reads the real store; kill-switches-store.test.ts covers its answers
+let mockRealOfferSwitch = false
+jest.mock('@/features/kill-switches/useKillSwitches', () => {
+    const actual = jest.requireActual('@/features/kill-switches/useKillSwitches')
+    return {
+        ...actual,
+        useReferralOfferLive: () => (mockRealOfferSwitch ? actual.useReferralOfferLive() : true),
+    }
+})
+// only the kill-switch route is answered here; every other call keeps the real fetch
+const mockKillSwitchesAnswer = jest.fn()
+jest.mock('@/utils/api-fetch', () => {
+    const actual = jest.requireActual('@/utils/api-fetch')
+    return {
+        ...actual,
+        apiFetch: (path: string, ...rest: unknown[]) =>
+            path === '/config/kill-switches' ? mockKillSwitchesAnswer() : actual.apiFetch(path, ...rest),
+    }
+})
 
 const mockPush = jest.fn()
 const mockReplace = jest.fn()
@@ -729,6 +751,12 @@ describe('invite and badge campaign routing boundaries', () => {
             fireEvent.click(claim)
             expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'alice', dest: undefined })
             expect(screen.queryByRole('dialog')).toBeNull()
+            // the claim names the phone it happened on, so claims and sign-ups split by platform
+            const posthog = jest.requireMock('posthog-js') as { capture: jest.Mock }
+            expect(posthog.capture).toHaveBeenCalledWith(
+                'invite_claim_clicked',
+                expect.objectContaining({ inviter_username: 'alice', device_platform: 'ios' })
+            )
 
             fireEvent.click(screen.getByRole('button', { name: 'Log in on web instead' }))
             expect(mockLogin).not.toHaveBeenCalled()
@@ -839,7 +867,7 @@ describe('invite and badge campaign routing boundaries', () => {
     })
 
     describe('friend offer line (TASK-25478)', () => {
-        const OFFER = 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
+        const OFFER = 'Get $10 back when you spend $100.'
         const DEFAULT = 'Create your wallet through this link and start sending and receiving money globally.'
         const renderGuestInvite = (referralOfferEligible: boolean | undefined) => {
             mockAuth.user = null
@@ -859,7 +887,7 @@ describe('invite and badge campaign routing boundaries', () => {
         })
         afterEach(() => jest.useRealTimers())
 
-        it('shows the offer and its end date when the api finds the visitor in a paid market', async () => {
+        it('shows the offer when the api finds the visitor in a paid market', async () => {
             renderGuestInvite(true)
             expect(await screen.findByText(OFFER)).toBeInTheDocument()
             expect(screen.queryByText(DEFAULT)).not.toBeInTheDocument()
@@ -869,6 +897,33 @@ describe('invite and badge campaign routing boundaries', () => {
             renderGuestInvite(eligible)
             expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
             expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+        })
+
+        it('hides the offer until the api turns the money switch on', async () => {
+            mockRealOfferSwitch = true
+            const answer = async (body: unknown) => {
+                mockKillSwitchesAnswer.mockResolvedValueOnce({ ok: true, status: 200, json: async () => body })
+                await act(() => refreshKillSwitches())
+            }
+            try {
+                renderGuestInvite(true)
+                // before any answer
+                expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
+                expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+
+                await answer({})
+                expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+
+                await answer({ referralV3OfferLive: false })
+                expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+
+                await answer({ referralV3OfferLive: true })
+                expect(await screen.findByText(OFFER)).toBeInTheDocument()
+            } finally {
+                // the store keeps no reset, so later tests go back to the mocked switch
+                mockRealOfferSwitch = false
+                localStorage.clear()
+            }
         })
 
         it('keeps the plain invite after the offer ends, whatever the api answers', async () => {
@@ -933,11 +988,14 @@ describe('invite and badge campaign routing boundaries', () => {
                 invite_code: 'konrad',
                 inviter_username: 'konrad',
                 badge_code: 'BETA_TESTER',
+                device_platform: 'web',
             })
             expect(posthog.capture).toHaveBeenCalledWith('invite_claim_clicked', {
                 invite_code: 'konrad',
+                inviter_username: 'konrad',
                 campaign_tags: [],
                 badge_code: 'BETA_TESTER',
+                device_platform: 'web',
             })
             expect(mockQueuePendingBadgeCampaigns).not.toHaveBeenCalled()
             expect(mockClaimBadgeCampaigns).not.toHaveBeenCalled()

@@ -142,6 +142,23 @@ describe('findKycDocumentPlan', () => {
             source: 'initiate',
         })
     })
+
+    it('preserves the error code on KycPlanUnavailableError for 503 feature_setup_unavailable', async () => {
+        mockFetch.mockResolvedValue({
+            ok: false,
+            status: 503,
+            json: async () => ({
+                code: 'feature_setup_unavailable',
+                userMessage: 'Verification status is temporarily unavailable. Please try again.',
+            }),
+        } as Response)
+
+        await expect(read('entry')).rejects.toMatchObject({
+            attempts: 3,
+            status: 503,
+            code: 'feature_setup_unavailable',
+        })
+    })
 })
 
 describe('refreshKycIdentityStatus', () => {

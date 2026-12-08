@@ -33,7 +33,7 @@ import InviteePointsBadge from '@/components/Points/InviteePointsBadge'
 import { profileUrl } from '@/utils/native-routes'
 import { inviteeDisplayName } from '@/features/rewards/utils'
 import { personFrom } from '@/lib/person/person'
-import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
+import { useRewardsV3ScreenState } from '@/features/rewards/v3/useRewardsV3Screen'
 
 const InvitesPage = () => {
     const nativePlatform = useNativePlatform()
@@ -225,14 +225,15 @@ const InvitesPage = () => {
     )
 }
 
-// the referral v3 rewards screen lists every friend itself, so this points list closes with it
+// the referral v3 rewards screen and its people invited page list every friend, so this points list closes with it
 const InvitesRoute = () => {
-    const showRewardsV3 = useRewardsV3Screen()
+    const state = useRewardsV3ScreenState()
     const router = useRouter()
     useEffect(() => {
-        if (showRewardsV3) router.replace('/rewards')
-    }, [showRewardsV3, router])
-    return showRewardsV3 ? null : <InvitesPage />
+        if (state === 'on') router.replace('/rewards')
+    }, [state, router])
+    if (state === 'loading') return <Loading variant="mascot" />
+    return state === 'on' ? null : <InvitesPage />
 }
 
 export default InvitesRoute

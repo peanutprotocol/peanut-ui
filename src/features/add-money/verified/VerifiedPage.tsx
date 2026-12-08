@@ -24,9 +24,11 @@ import { applyBridgeTosAccepted, useAcceptedBridgeTosKeys } from '@/hooks/useBri
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useReturnTo } from '@/hooks/useSafeBack'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
+import { hasPreparingCapability } from '@/hooks/useUserAutoRefresh'
 import { getLockState } from '@/utils/app-lock-state'
 import Loading from '@/components/Global/Loading'
 import { trackAddMoney } from '../analytics'
+import { displayedAddMoneyMethods } from '../addMoneyMethods'
 import { AddMoneyMethodList, type StepSubject } from '../AddMoneyMethodList'
 import { useAddMoneyReadiness } from '../useAddMoneyReadiness'
 import { markBankReadyShown, readyAccountIds, rowAccountIds, takeReshowing } from './bankReadyReminder'
@@ -91,10 +93,16 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
 
     const report = applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, acceptedTosKeys)
     const methods = readiness.pickerMethods
+    const visibleMethods = displayedAddMoneyMethods({
+        pickerMethods: methods,
+        arsRefused: readiness.arsRefused,
+        pixRefused: readiness.pixRefused,
+        pixPaused: readiness.pixPaused,
+    })
     // the open accounts this page has a row for: named in "Your USD and EUR accounts are open", recorded as shown
     const rowReady = readiness.isLoading ? [] : rowAccountIds(readyAccountIds(report), methods)
     const readyCurrencies = rowReady.map((id) => id.split('.')[1])
-    const rows = rowStates(methods, readiness.rows)
+    const rows = rowStates(visibleMethods, readiness.rows)
     const resolved = !readiness.isLoading && (settled || rowsSettled(rows))
     const stateProps = verifiedEventStates(rows, settled)
     // the bank accounts that ask for a step, in catalogue order: the bank row starts the first one's. A postal
@@ -177,23 +185,29 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     // the step opens for its account: on the bank row, the first bank account that asks for it
     const startStep = (subject: StepSubject) => accountStep.start(subject !== 'bank' ? subject : bankStepCurrency)
 
-    // Bridge provisions a USD account in 2-4 min (longer than the 30 s submission window): keep refreshing while an
-    // account on this screen is still setting up, capped at 4 min, so the row turns ready without a reload.
+    // Keep refreshing while an account on this screen is still setting up (capped at 4 min) whenever the
+    // app-wide `useUserAutoRefresh` isn't already polling (e.g. client-only accepted Bridge terms before the
+    // backend moves the rail out of `action_required`), and catch up immediately on tab visibility or focus.
     const waitingOnAccount =
         acceptedTosKeys.size > 0 ||
         rows.bank === 'getting_ready' ||
         rows.ars === 'getting_ready' ||
         rows.pix === 'getting_ready'
+    const needsLocalPoll = waitingOnAccount && !hasPreparingCapability(user)
     const userRefreshInFlight = useRef(false)
     useEffect(() => {
-        if (access !== 'show' || !waitingOnAccount || typeof fetchUser !== 'function') return
+        if (access !== 'show' || !needsLocalPoll || typeof fetchUser !== 'function') return
         let cancelled = false
         let ticks = 0
-        const MAX_TICKS = 30
-        const timer = setInterval(() => {
+        const POLL_MS = 3_000
+        const MAX_TICKS = 80
+        let timer: ReturnType<typeof setInterval> | null = null
+
+        const triggerRefresh = (skipWhenHidden: boolean) => {
             if (cancelled || getLockState() === 'locked' || userRefreshInFlight.current) return
+            if (skipWhenHidden && typeof document !== 'undefined' && document.hidden) return
             if (ticks >= MAX_TICKS) {
-                clearInterval(timer)
+                if (timer) clearInterval(timer)
                 return
             }
             ticks += 1
@@ -203,12 +217,24 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
                 .finally(() => {
                     userRefreshInFlight.current = false
                 })
-        }, 8_000)
+        }
+
+        timer = setInterval(() => triggerRefresh(true), POLL_MS)
+        const handleFocus = () => triggerRefresh(true)
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'visible') triggerRefresh(false)
+        }
+        if (typeof window !== 'undefined') window.addEventListener('focus', handleFocus)
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisibilityChange)
+
         return () => {
             cancelled = true
-            clearInterval(timer)
+            if (timer) clearInterval(timer)
+            if (typeof window !== 'undefined') window.removeEventListener('focus', handleFocus)
+            if (typeof document !== 'undefined')
+                document.removeEventListener('visibilitychange', handleVisibilityChange)
         }
-    }, [access, waitingOnAccount, fetchUser])
+    }, [access, needsLocalPoll, fetchUser])
 
     useEffect(() => {
         if (access === 'leave') router.replace('/home')

@@ -17,6 +17,7 @@ import {
     INVITE_STASH_STORAGE_KEY,
     INVITE_STASH_TTL_MS,
     readInviteCode,
+    readInviteSource,
     readInviteType,
     readInviteUserId,
     stashInvite,
@@ -82,6 +83,43 @@ describe.each([
         expect(readInviteCode()).toBe('bob')
         expect(readInviteType()).toBe(EInviteType.DIRECT)
         expect(readInviteUserId()).toBe('')
+    })
+
+    it('keeps the hand-off source with the code, and a writer that names none leaves a stored value', () => {
+        expect(readInviteSource()).toBeNull()
+        stashInvite('alice', EInviteType.DIRECT, 'deep_link')
+        bindInviteToUser('user-a')
+        extendInviteForRetry(30)
+        expect(readInviteSource()).toBe('deep_link')
+        stashInvite('bob', EInviteType.DIRECT)
+        expect(readInviteSource()).toBe('stored')
+        clearInvite()
+        expect(readInviteSource()).toBeNull()
+    })
+
+    it('reads a tampered source as a stored value', () => {
+        localStorage.setItem(
+            INVITE_STASH_STORAGE_KEY,
+            JSON.stringify({
+                code: 'alice',
+                type: 'DIRECT',
+                userId: '',
+                expiresAt: Date.now() + DAY_MS,
+                source: 'stored',
+            })
+        )
+        expect(readInviteSource()).toBe('stored')
+        localStorage.setItem(
+            INVITE_STASH_STORAGE_KEY,
+            JSON.stringify({
+                code: 'alice',
+                type: 'DIRECT',
+                userId: '',
+                expiresAt: Date.now() + DAY_MS,
+                source: 'evil',
+            })
+        )
+        expect(readInviteSource()).toBe('stored')
     })
 
     it('stashing an empty code clears the stash', () => {

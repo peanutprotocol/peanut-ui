@@ -12,11 +12,17 @@ import {
 } from '@/features/deposit-accounts/rails'
 import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
-import { findPixRoute, pixDepositOffered, pixResidencePaused, pixRouteOpen } from '@/features/pix/pixRoute.utils'
+import {
+    findPixRoute,
+    pixDepositOffered,
+    pixDepositProviderRefused,
+    pixResidencePaused,
+    pixRouteOpen,
+} from '@/features/pix/pixRoute.utils'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { residenceAllows } from '@/features/deposit-accounts/residenceGate'
 import type { UnavailableCause } from '@/features/deposit-accounts/types'
-import { accountEntry, heldAccountWord, type StatusWord } from '@/features/kyc-features/report'
+import { accountEntry, heldAccountWord, offeredStatusWord, type StatusWord } from '@/features/kyc-features/report'
 import { applyBridgeTosAccepted, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { fetchDepositAccounts } from '@/services/deposit-accounts'
@@ -25,7 +31,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { addMoneyRowStates, arsRowShown, resolveAddMoneyMethods } from './addMoneyMethods'
 
-const WAITING_ACCOUNTS_POLL_MS = 10_000
+const WAITING_ACCOUNTS_POLL_MS = 3_000
 const WAITING_ACCOUNTS_POLL_MAX_MS = 4 * 60_000
 
 /**
@@ -121,9 +127,28 @@ export function useAddMoneyReadiness(
     const readyTopUps = DEPOSIT_RAIL_ORDER.flatMap((corridor) => {
         return topUpGates[corridor].kind === 'ready' ? [DEPOSIT_RAILS[corridor].currency] : []
     })
+    const resolvedIdentityVerified = identityVerified ?? user?.identityVerification?.status === 'verified'
     const pixDepositRoute = findPixRoute(capabilities.routes, 'deposit')
     // the Brazil pause by its reason: an outage of the provider keeps Pix, and the Pix page shows it
     const brazilPaused = pixResidencePaused(pixDepositRoute)
+    const report = applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, acceptedTosKeys)
+    const arsEntry = report ? accountEntry(report, 'local', 'ARS') : undefined
+    const brlEntry = report ? accountEntry(report, 'local', 'BRL') : undefined
+    // A provider failure/refusal keeps the local row visible as Not approved (never "Getting ready" and never
+    // silently hidden), while staying out of usable pickerMethods so it never counts as usable or returning.
+    const arsProviderRefused =
+        resolvedIdentityVerified &&
+        residenceAllows('BANK_TRANSFER_AR', [...residenceIso2s]) &&
+        arsEntry?.offered !== false &&
+        arsEntry?.action !== 'verify-identity' &&
+        (offeredStatusWord(arsEntry) === 'not_approved' || topUpGates.BANK_TRANSFER_AR.kind === 'blocked-rejection')
+    const pixProviderRefused =
+        resolvedIdentityVerified &&
+        !brazilPaused &&
+        residenceIso2s.includes('BR') &&
+        brlEntry?.offered !== false &&
+        brlEntry?.action !== 'verify-identity' &&
+        (pixDepositProviderRefused(pixDepositRoute) || offeredStatusWord(brlEntry) === 'not_approved')
     const resolved = resolveAddMoneyMethods({
         cryptoReady,
         standingEnabled,
@@ -135,8 +160,9 @@ export function useAddMoneyReadiness(
         pixDepositOffered: pixDepositOffered(pixDepositRoute),
         pixDepositRouteOpen: pixRouteOpen(pixDepositRoute) && pixDepositRoute?.state !== 'paused',
         arsTopUpOpen: arsTopUpOpen(topUpGates.BANK_TRANSFER_AR),
+        arsProviderRefused,
+        pixProviderRefused,
     })
-    const report = applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, acceptedTosKeys)
     // a held account's own status decides its word (spec 7.1, layer 2)
     const held: Partial<Record<string, StatusWord>> = {}
     for (const account of accounts) {
@@ -146,12 +172,18 @@ export function useAddMoneyReadiness(
         const feature = rail.provider === 'manteca' ? 'local' : 'bank'
         held[rail.currency] = heldAccountWord(account.status, accountEntry(report, feature, rail.currency))
     }
-    const rows = addMoneyRowStates({
+    const rawRows = addMoneyRowStates({
         report,
         held,
-        identityVerified: identityVerified ?? user?.identityVerification?.status === 'verified',
+        identityVerified: resolvedIdentityVerified,
         nextActions: capabilities.nextActions,
     })
+    const rows = {
+        ...rawRows,
+        // A FAILED / provider-refused local rail must never render as "Getting ready".
+        ars: arsProviderRefused ? { word: 'not_approved' as const, beforeIdCheck: false } : rawRows.ars,
+        pix: pixProviderRefused ? { word: 'not_approved' as const, beforeIdCheck: false } : rawRows.pix,
+    }
     shouldPollRef.current =
         hasAcceptedTos ||
         (rows.bank.kind === 'status' && (rows.bank.word === 'getting_ready' || rows.bank.word === 'under_review')) ||

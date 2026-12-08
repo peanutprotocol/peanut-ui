@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { useAppOrigin } from '@/hooks/useAppOrigin'
 import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { captureShareEvent } from '@/utils/share-events.utils'
-import { useLocale } from 'next-intl'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import * as Sentry from '@sentry/nextjs'
 import { AskShell } from '@/features/attention/AskShell'
@@ -15,6 +14,7 @@ import { useAuth } from '@/context/authContext'
 import { updateUserById } from '@/app/actions/users'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import type { AskSurfaceProps } from '@/features/attention/types'
 
 /**
@@ -27,9 +27,9 @@ const EarlyUserDrawer = ({ onDismissed, presentation }: AskSurfaceProps) => {
     const origin = useAppOrigin()
     const t = useAppTranslations('global')
     const tOffer = useReferralOfferTranslations('global')
-    const locale = useLocale()
+    const offerLive = useReferralOfferLive()
     const { user, fetchUser } = useAuth()
-    const offer = sharerSeesReferralOffer(user?.residence) ? referralOfferValues(locale) : null
+    const offer = sharerSeesReferralOffer(user?.residence, offerLive) ? referralOfferValues() : null
     const inviteLink = generateInviteCodeLink(
         user?.user.username ?? '',
         REFERRAL_SOURCES.EARLY_USER_DRAWER,

@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { useSubmissionWindow, isInSubmissionWindow } from '@/hooks/useSubmissionWindow'
 import { getLockState } from '@/utils/app-lock-state'
 import type { IUserProfile } from '@/interfaces/interfaces'
+import type { FeatureReport, FeatureReportEntry } from '@/types/capabilities'
 
 /**
  * Singleton auto-refresh poller for the `[USER]` query. Mount EXACTLY ONCE
@@ -14,8 +15,11 @@ import type { IUserProfile } from '@/interfaces/interfaces'
  * guard are still per-instance — a CodeRabbit MAJOR finding on the original
  * landing of `useSubmissionWindow`).
  *
- * Polls every {@link POLL_INTERVAL_MS} while either:
- *   - any rail is `status === 'pending'` (BE-provisioned rail not yet settled), OR
+ * Polls every {@link USER_AUTO_REFRESH_INTERVAL_MS} for the first
+ * {@link USER_AUTO_REFRESH_FAST_WINDOW_MS} of a continuous polling episode, then every
+ * {@link USER_AUTO_REFRESH_SLOW_INTERVAL_MS}, and refetches immediately on
+ * tab visibility / window focus while either:
+ *   - any rail, route, or feature is still provisioning ({@link hasPreparingCapability}), OR
  *   - a post-submission window is active (recent Sumsub/ToS/etc. write —
  *     see {@link useSubmissionWindow}).
  *
@@ -24,7 +28,36 @@ import type { IUserProfile } from '@/interfaces/interfaces'
  * so the effect itself doesn't re-create when those change.
  */
 
-const POLL_INTERVAL_MS = 4000
+export const USER_AUTO_REFRESH_INTERVAL_MS = 2_500
+// some setting_up states last days (e.g. address required), so fast polling is capped
+export const USER_AUTO_REFRESH_FAST_WINDOW_MS = 5 * 60_000
+export const USER_AUTO_REFRESH_SLOW_INTERVAL_MS = 4_000
+
+function hasSettingUpFeature(report: FeatureReport | undefined): boolean {
+    if (!report) return false
+    const entries: (FeatureReportEntry | undefined)[] = [
+        report.qr,
+        report.card,
+        report.bank,
+        report.local,
+        ...Object.values(report.bank?.accounts ?? {}),
+        ...Object.values(report.local?.accounts ?? {}),
+    ]
+    // Manual reviews (`inReview: true`) can take hours or days; only poll fast for automated provisioning.
+    return entries.some((entry) => entry?.state === 'setting_up' && !entry.inReview)
+}
+
+/**
+ * Whether any rail, deposit route, or feature is actively provisioning and expected to settle soon.
+ * Catches both created `pending` rails and post-approval `setting_up` features before a rail row exists.
+ */
+export function hasPreparingCapability(user: IUserProfile | null | undefined): boolean {
+    const capabilities = user?.capabilities
+    if (!capabilities) return false
+    if (capabilities.rails?.some((rail) => rail.status === 'pending')) return true
+    if (capabilities.routes?.some((route) => route.state === 'pending')) return true
+    return hasSettingUpFeature(capabilities.features)
+}
 
 export function useUserAutoRefresh({
     user,
@@ -38,29 +71,39 @@ export function useUserAutoRefresh({
     // (so the loop can self-terminate the tick after the window expires).
     const { isInWindow } = useSubmissionWindow()
 
-    const hasPendingRail = user?.capabilities?.rails?.some((rail) => rail.status === 'pending') ?? false
-    const shouldPoll = hasPendingRail || isInWindow
+    const hasPreparing = hasPreparingCapability(user)
+    const shouldPoll = hasPreparing || isInWindow
 
     // Latest predicate in a ref so the interval body can re-evaluate without
     // restarting the timer.
-    const hasPendingRailRef = useRef(hasPendingRail)
-    hasPendingRailRef.current = hasPendingRail
+    const hasPreparingRef = useRef(hasPreparing)
+    hasPreparingRef.current = hasPreparing
+
+    // start of the current polling episode; survives effect restarts, resets when polling stops
+    const pollingSinceRef = useRef<number | null>(null)
+    if (!shouldPoll) pollingSinceRef.current = null
+    else pollingSinceRef.current ??= Date.now()
 
     // Prevent overlapping fetches: if one round-trip is slower than
-    // POLL_INTERVAL_MS, the next tick would stack a second on top.
+    // USER_AUTO_REFRESH_INTERVAL_MS, or focus + visibilitychange fire back-to-back,
+    // the second trigger is skipped.
     const inFlightRef = useRef(false)
 
     useEffect(() => {
         if (!shouldPoll) return
 
         let cancelled = false
-        const timer = setInterval(() => {
+        let timer: ReturnType<typeof setInterval> | null = null
+
+        const triggerRefresh = (skipWhenHidden: boolean) => {
             if (cancelled) return
             // app lock engaged: the session is paused, not over — skip the
             // tick without tearing the interval down
             if (getLockState() === 'locked') return
-            if (!hasPendingRailRef.current && !isInSubmissionWindow()) {
-                clearInterval(timer)
+            if (skipWhenHidden && typeof document !== 'undefined' && document.hidden) return
+            if (!hasPreparingRef.current && !isInSubmissionWindow()) {
+                if (timer) clearInterval(timer)
+                timer = null
                 return
             }
             if (inFlightRef.current) return
@@ -73,11 +116,35 @@ export function useUserAutoRefresh({
                 .finally(() => {
                     inFlightRef.current = false
                 })
-        }, POLL_INTERVAL_MS)
+        }
+
+        const tick = () => triggerRefresh(true)
+        const fastMsLeft = (pollingSinceRef.current ?? Date.now()) + USER_AUTO_REFRESH_FAST_WINDOW_MS - Date.now()
+        timer = setInterval(tick, fastMsLeft > 0 ? USER_AUTO_REFRESH_INTERVAL_MS : USER_AUTO_REFRESH_SLOW_INTERVAL_MS)
+        const slowDownTimer =
+            fastMsLeft > 0
+                ? setTimeout(() => {
+                      if (!timer) return
+                      clearInterval(timer)
+                      timer = setInterval(tick, USER_AUTO_REFRESH_SLOW_INTERVAL_MS)
+                  }, fastMsLeft)
+                : null
+
+        const handleFocus = () => triggerRefresh(true)
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'visible') triggerRefresh(false)
+        }
+
+        if (typeof window !== 'undefined') window.addEventListener('focus', handleFocus)
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisibilityChange)
 
         return () => {
             cancelled = true
-            clearInterval(timer)
+            if (timer) clearInterval(timer)
+            if (slowDownTimer) clearTimeout(slowDownTimer)
+            if (typeof window !== 'undefined') window.removeEventListener('focus', handleFocus)
+            if (typeof document !== 'undefined')
+                document.removeEventListener('visibilitychange', handleVisibilityChange)
         }
     }, [shouldPoll, fetchUser])
 }

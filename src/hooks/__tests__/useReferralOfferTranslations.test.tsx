@@ -8,6 +8,13 @@ import InviteFriendsModal from '@/components/Global/InviteFriendsModal'
 import { referralOfferValues } from '@/utils/referral-offer.utils'
 import { useReferralOfferTranslations } from '../useReferralOfferTranslations'
 
+// the money switch is on here; InvitesPage.test.tsx shows it off hiding a real surface, and
+// kill-switches-store.test.ts covers off, missing and failed answers
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 const mockIsIOSNative = jest.fn()
 jest.mock('@/utils/capacitor', () => ({
     ...jest.requireActual('@/utils/capacitor'),
@@ -42,6 +49,8 @@ jest.mock('@/components/Global/ActionModal', () => ({
 jest.mock('react-qr-code', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/hooks/useAppOrigin', () => ({ useAppOrigin: () => 'https://peanut.me' }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() }, capture: jest.fn() }))
+// the rewards-v3-screen flag is off
+jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useRewardsV3Screen: () => false }))
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         user: { user: { username: 'mike' }, residence: { verified: null, declared: { country: 'AR' } } },
@@ -53,8 +62,8 @@ const wrapper = ({ children }: { children: ReactNode }) => (
         {children}
     </NextIntlClientProvider>
 )
-const offer = referralOfferValues('en')
-const MONEY = 'In eligible countries, your friend gets $10 back on their first $100. You get $20.'
+const offer = referralOfferValues()
+const MONEY = 'Give $10 back, get $20.'
 
 describe('useReferralOfferTranslations (TASK-25478, guess konrad q4)', () => {
     beforeEach(() => {
@@ -109,7 +118,7 @@ describe('share sheet on ios native', () => {
 
         expect(screen.getByTestId('invite-description')).toHaveTextContent(MONEY)
         expect(mockShareProps.text).toBe(
-            'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
+            'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR.'
         )
     })
 })

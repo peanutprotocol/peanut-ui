@@ -42,6 +42,7 @@ import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
 import { useCapabilities } from '@/hooks/useCapabilities'
+import type { NextAction } from '@/types/capabilities'
 import {
     capabilityStateForProfile,
     deriveGate,
@@ -267,7 +268,7 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
     // second-country enrollment, a still-provisioning rail) can't re-block
     // them. The prior unscoped `isBankRailUnderReview` check did exactly that
     // and dead-ended ready users behind a "You're all set / Go back" modal.
-    const { gateFor } = useCapabilities()
+    const { gateFor, nextActions } = useCapabilities()
     const bankRegionIntent = useBankRegionIntent()
     const bridgeProviderId = useBridgeProviderId()
     const bankCountry = useMemo(() => railJurisdictionForBank(currentCountry?.id), [currentCountry?.id])
@@ -280,13 +281,18 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
     // A submit resolves its gate from the profile it fetched. When that verdict
     // blocks, it is presented from here until the context has rendered a newer
     // user than the one the submit saw — the render gate can still say `ready`.
-    const [fetchedBlock, setFetchedBlock] = useState<{ gate: GateState; seenUser: typeof user } | null>(null)
+    const [fetchedBlock, setFetchedBlock] = useState<{
+        gate: GateState
+        nextActions: readonly NextAction[]
+        seenUser: typeof user
+    } | null>(null)
     const userRef = useRef(user)
     userRef.current = user
     useEffect(() => {
         if (fetchedBlock && user !== fetchedBlock.seenUser) setFetchedBlock(null)
     }, [user, fetchedBlock])
     const gate = fetchedBlock?.gate ?? renderGate
+    const modalNextActions = fetchedBlock?.nextActions ?? nextActions
     // `openTos`, not `guardWithTos`: the verdict is resolved here, for this
     // country and operation (or the fetched profile); the guard's own unscoped
     // deposit read can still say ready
@@ -378,12 +384,18 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
         if (!profile) return { error: tCommon('genericError') }
         if (userId && profile.user?.userId !== userId) return SUBMIT_CANCELLED
         // the fetched profile's verdict, not a render's: a render can lag the fetch
-        const settled = deriveGate(capabilityStateForProfile(profile, false), gateOp, gateScope)
+        const fetchedCapabilities = capabilityStateForProfile(profile, false)
+        const settled = deriveGate(fetchedCapabilities, gateOp, gateScope)
 
         // unified bridge gate: tos → fixable rejection → blocked → enrollment
         // return a non-visible error to prevent the form from treating this as success
         if (settled.kind !== 'ready') {
-            if (profile !== userRef.current) setFetchedBlock({ gate: settled, seenUser: userRef.current })
+            if (profile !== userRef.current)
+                setFetchedBlock({
+                    gate: settled,
+                    nextActions: fetchedCapabilities.nextActions,
+                    seenUser: userRef.current,
+                })
             if (!isVerifiableGate(settled.kind) && settled.kind !== 'accept-tos') {
                 // provider doing internal review or a rail still provisioning:
                 // no user action available — show the wait, not a KYC modal
@@ -605,6 +617,7 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                 providerMessage={getGateUserMessage(gate)}
                 reasonCode={getGateReasonCode(gate)}
                 nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
+                nextActions={modalNextActions}
                 pendingSince={gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined}
                 providerId={
                     providerForRegionIntent(bankRegionIntent(currentCountry)) === 'bridge'

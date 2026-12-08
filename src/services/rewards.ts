@@ -6,10 +6,11 @@ export type RewardsResponse = paths['/rewards']['get']['responses'][200]['conten
 export type RewardsBalance = RewardsResponse['balance']
 export type Reward = RewardsResponse['rewards'][number]
 export type InvitedFriend = RewardsResponse['friends'][number]
+export type RewardPayback = RewardsResponse['paybacks'][number]
 
 const REWARDS_DECODER = openApiDecoder('GET /rewards')
 
-/** the inviter's rewards: balance, each reward, the friends they invited and the running season */
+/** the inviter's rewards: balance, each reward, the friends they invited, the running season and the payments paid back */
 export async function getRewards(): Promise<RewardsResponse> {
     const response = await apiFetch('/rewards', { method: 'GET' })
     return decodeApiResponseOrThrow(response, REWARDS_DECODER, {

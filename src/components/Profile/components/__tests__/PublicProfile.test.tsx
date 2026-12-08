@@ -1,6 +1,6 @@
 let mockRequestContact: any = { data: null, isLoading: false, isError: false }
 jest.mock('@/hooks/useRequestContact', () => ({ useRequestContact: () => mockRequestContact }))
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NextIntlClientProvider } from 'next-intl'
 import type { ComponentProps, ReactElement, ReactNode } from 'react'
@@ -17,7 +17,7 @@ const mockBack = jest.fn()
 const mockStashInvite = jest.fn()
 const mockGetByUsername = jest.fn()
 const mockValidateInviteCode = jest.fn()
-const mockInterceptGuestCta = jest.fn(() => false)
+const mockInterceptGuestCta = jest.fn((_handoff?: unknown) => false)
 const mockUseUserInteractions = jest.fn()
 let mockAuth: { user: null | { user: { username: string; hasAppAccess: boolean } }; isFetchingUser: boolean }
 
@@ -38,7 +38,7 @@ jest.mock('@/services/invites', () => ({
 }))
 jest.mock('@/hooks/useGuestStoreHandoff', () => ({
     useGuestStoreHandoff: () => ({
-        interceptGuestCta: () => mockInterceptGuestCta(),
+        interceptGuestCta: (handoff?: unknown) => mockInterceptGuestCta(handoff),
         storeHandoffModal: <div data-testid="store-handoff" />,
     }),
 }))
@@ -170,18 +170,14 @@ describe('PublicProfile guest door', () => {
         })
     })
 
-    it('hands off to the store inside the click, and still writes the cookie after', async () => {
+    it('keeps Join disabled until the owner check answers, so a quick tap never hands off an earlier inviter', async () => {
         mockInterceptGuestCta.mockReturnValue(true)
         const settleValidation = deferValidation()
         renderProfile(<PublicProfile username="Satoshi" />)
 
+        // buildDeferredPayload falls back to the invite stash when the hand-off names no inviter
         fireEvent.click(await screen.findByRole('button', { name: JOIN_CTA }))
-
-        // gesture-first: the handoff calls window.open, which iOS blocks once it
-        // runs in a promise continuation — so it must fire before the validation
-        // response lands, not after it
-        expect(mockInterceptGuestCta).toHaveBeenCalled()
-        expect(mockStashInvite).not.toHaveBeenCalled()
+        expect(mockInterceptGuestCta).not.toHaveBeenCalled()
 
         settleValidation({
             success: true,
@@ -189,14 +185,61 @@ describe('PublicProfile guest door', () => {
             onboardingResolved: true,
             username: 'satoshi',
         })
+        await waitFor(() => expect(screen.getByRole('button', { name: JOIN_CTA })).toBeEnabled())
+        fireEvent.click(screen.getByRole('button', { name: JOIN_CTA }))
 
-        // the handoff opens `_blank`, so this tab lives on and the cookie lands
+        expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'satoshi' })
+        // the hand-off opens `_blank`, so this tab lives on and the cookie lands
         await waitFor(() => expect(mockStashInvite).toHaveBeenCalledWith('satoshi', 'DIRECT'))
         expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, {
             source: REFERRAL_SOURCES.PUBLIC_PROFILE_GUEST,
             link_type: 'invite_code',
         })
         expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it('names the owner as inviter in the store hand-off once the owner check has passed', async () => {
+        mockInterceptGuestCta.mockReturnValue(true)
+        renderProfile(<PublicProfile username="Satoshi" />)
+        await waitFor(() => expect(mockValidateInviteCode).toHaveBeenCalledWith('satoshi'))
+        // let the check settle before the tap
+        await act(async () => {})
+
+        fireEvent.click(await screen.findByRole('button', { name: JOIN_CTA }))
+
+        expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'satoshi' })
+    })
+
+    it('sends no inviter in the hand-off when the code resolves to someone else', async () => {
+        mockInterceptGuestCta.mockReturnValue(true)
+        mockValidateInviteCode.mockResolvedValue({
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'squirrel',
+        })
+        renderProfile(<PublicProfile username="Satoshi" />)
+        await waitFor(() => expect(mockValidateInviteCode).toHaveBeenCalled())
+        await act(async () => {})
+
+        fireEvent.click(await screen.findByRole('button', { name: JOIN_CTA }))
+
+        expect(mockInterceptGuestCta).toHaveBeenCalledWith(undefined)
+        await waitFor(() => expect(posthog.capture).toHaveBeenCalled())
+        expect(mockStashInvite).not.toHaveBeenCalled()
+    })
+
+    it('sends the guest to /invite instead of the store when the owner check failed, so no stashed inviter rides', async () => {
+        mockInterceptGuestCta.mockReturnValue(true)
+        mockValidateInviteCode.mockRejectedValue(new Error('network down'))
+        renderProfile(<PublicProfile username="Satoshi" />)
+        await waitFor(() => expect(screen.getByRole('button', { name: JOIN_CTA })).toBeEnabled())
+
+        fireEvent.click(screen.getByRole('button', { name: JOIN_CTA }))
+
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/invite?code=satoshi'))
+        expect(mockInterceptGuestCta).not.toHaveBeenCalled()
+        expect(mockStashInvite).not.toHaveBeenCalled()
     })
 
     it('shows no join cta to a logged-in visitor', async () => {
@@ -269,8 +312,9 @@ describe('PublicProfile guest door', () => {
             if (validation) mockValidateInviteCode.mockResolvedValue(validation)
             else mockValidateInviteCode.mockRejectedValue(new Error('network down'))
             renderProfile(<PublicProfile username={profileUsername} />)
+            await waitFor(() => expect(screen.getByRole('button', { name: JOIN_CTA })).toBeEnabled())
 
-            fireEvent.click(await screen.findByRole('button', { name: JOIN_CTA }))
+            fireEvent.click(screen.getByRole('button', { name: JOIN_CTA }))
 
             await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`/invite?code=${expectedCode}`))
             expect(mockStashInvite).not.toHaveBeenCalled()

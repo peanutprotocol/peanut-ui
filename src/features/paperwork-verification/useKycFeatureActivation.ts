@@ -18,6 +18,7 @@ import { findKycDocumentPlan } from '@/app/actions/kyc-workflow'
 import { bankTermsToAccept } from '@/utils/bridge-terms.utils'
 import type { FeatureReverificationEntry } from '@/app/actions/types/kyc-reverification.types'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
+import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 
 export const KYC_ACTIVATION_POLL_MS = 15_000
 // Manteca often opens a peso account seconds after the request (TASK-25059 replays: 4 s and 17 s after the
@@ -174,6 +175,12 @@ export function useKycFeatureActivation(
     // An automatic activation serves an identity of the older flow too: the API opens its account the same way.
     const gated = oneShot || automatic
     const hasSelectedStatus = !!selectedStatus
+    // The address step already owns the screen until Sumsub approves a residence; probing
+    // /users/kyc/plan?feature=... before then cannot offer a feature re-verification (TASK-25749).
+    const residenceAddressPending =
+        existing?.action === RESIDENCE_ADDRESS_ACTION_KEY ||
+        existing?.reason === 'residence_unresolved' ||
+        existing?.reason === 'residence_address_in_review'
     const reverification =
         alreadyOn || !enabled
             ? null
@@ -194,6 +201,7 @@ export function useKycFeatureActivation(
             alreadyOn ||
             hasSelectedStatus ||
             arsProvisioning ||
+            residenceAddressPending ||
             identityStatus !== 'verified' ||
             feature === 'qr' ||
             feature === 'pix'
@@ -215,6 +223,7 @@ export function useKycFeatureActivation(
         alreadyOn,
         hasSelectedStatus,
         arsProvisioning,
+        residenceAddressPending,
         identityStatus,
         feature,
         scope,

@@ -14,7 +14,8 @@ const mockQueryOptions: { queryKey: unknown[]; enabled?: boolean }[] = []
 jest.mock('@tanstack/react-query', () => ({
     useQuery: (options: { queryKey: unknown[]; enabled?: boolean }) => {
         mockQueryOptions.push(options)
-        return { data: undefined, isLoading: false, isError: false }
+        // the rewards gate re-renders once after mount, which can refetch the attention query
+        return { data: undefined, isLoading: false, isError: false, refetch: jest.fn() }
     },
 }))
 

@@ -77,7 +77,7 @@ export function isBankDepositPath(pathname: string): boolean {
     return false
 }
 
-/** Whether a bank deposit path is the ARS corridor (Manteca Argentina), where transfers go to an alias or the CBU shown on screen. */
+/** Whether a bank deposit path is the ARS corridor (Manteca Argentina), where transfers go to an alias or the CVU shown on screen. */
 export function isArsDepositPath(pathname: string): boolean {
     return canonicalStuckRoute(pathname) === '/add-money/argentina/manteca'
 }

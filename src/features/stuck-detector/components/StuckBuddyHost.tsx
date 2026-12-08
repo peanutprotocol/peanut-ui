@@ -476,15 +476,18 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
                   : null
         const surfaceOff = !decision.show && decision.suppressedBy === 'surface_off'
         if (!eligibleMatch) return
-        const key = `${effectiveRoute}:${eligibleMatch.surface}:${eligibleMatch.reason}:${eligibleMatch.arm}`
-        if (eligibleLoggedRef.current === key) return
-        eligibleLoggedRef.current = key
-        // The row describes the state at the match, before the cap below is spent.
-        emitCheckpoint('eligible', null, null)
         // In treatment the key keeps this buddy mounted while it walks in; control has nothing on screen.
         const impressionKey = decision.show
             ? `${effectiveRoute}:${eligibleMatch.mode === 'whimsy' ? 'home_wave' : eligibleMatch.surface}`
             : undefined
+        // A reason upgrade while this impression is already mounted (e.g. active_money_failed -> repeat_error_retry
+        // 8 ms later) belongs to the same impression and must not double-log eligibility or an extra checkpoint.
+        if (decision.show && runtime.activeImpressionKey === impressionKey) return
+        const key = `${effectiveRoute}:${eligibleMatch.surface}:${eligibleMatch.arm}`
+        if (eligibleLoggedRef.current === key) return
+        eligibleLoggedRef.current = key
+        // The row describes the state at the match, before the cap below is spent.
+        emitCheckpoint('eligible', null, null)
         if (eligibleMatch.mode === 'whimsy') {
             markSessionWhimsyShown(impressionKey)
         } else {
@@ -498,7 +501,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
             surface_off: surfaceOff,
             journey,
         })
-    }, [decision, effectiveRoute, journey, flagsLoaded, emitCheckpoint, arm])
+    }, [decision, effectiveRoute, journey, flagsLoaded, emitCheckpoint, arm, runtime.activeImpressionKey])
 
     const shownLoggedRef = useRef<string | null>(null)
     const whimsyLandedRef = useRef(false)
@@ -513,7 +516,7 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
                 markSessionNudgeShown(`${effectiveRoute}:${decision.surface}`)
             }
         }
-        const key = `${effectiveRoute}:${decision.surface}:${decision.reason}`
+        const key = `${effectiveRoute}:${decision.surface}`
         if (shownLoggedRef.current === key) return
         shownLoggedRef.current = key
         posthog.capture(ANALYTICS_EVENTS.STUCK_BUDDY_SHOWN, {

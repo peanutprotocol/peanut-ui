@@ -2392,6 +2392,7 @@ export interface paths {
                             kycVerificationDown?: boolean;
                             maintenanceBannerPaths?: string[];
                             pixBrazilOnrampMaintenance?: boolean;
+                            referralV3OfferLive?: boolean;
                         };
                     };
                 };
@@ -6695,6 +6696,16 @@ export interface paths {
                                 pixReturned?: true;
                                 /** @description On a settled Avenia Pix deposit, withdrawal, send or QR payment: Avenia’s flat fee per Pix, in reais to the centavo. Sent only with `receipt.exchange_rate` (BRL per USD, every variable fee of the providers inside), and only when both reconcile with the amounts. Deposit: (currency.amount − providerFeeBrl) ÷ rate = amount. Payout: amount × rate − providerFeeBrl = currency.amount. */
                                 providerFeeBrl?: string;
+                                /** @description On a card or QR payment that Rewards pay back, for a participant only (TASK-25308). Absent otherwise, and on a payback cancelled before it was sent: its cents went back to the Rewards. */
+                                rewardsPaidBack?: {
+                                    /** @description What Rewards paid back. */
+                                    amountUsd: number;
+                                    /**
+                                     * @description PENDING while the USDC is on its way to the wallet, PAID once it is confirmed.
+                                     * @enum {string}
+                                     */
+                                    state: "PENDING" | "PAID";
+                                };
                             } & {
                                 [key: string]: unknown;
                             };
@@ -7029,7 +7040,7 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
-                            /** @description True when the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
+                            /** @description True when the offer is live (kill_switch.referralV3OfferLive), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
                             referralOfferEligible: boolean;
                             username: string;
                         };
@@ -11875,6 +11886,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            holdReason?: "identity-restart" | "in-review" | "sent-back" | "residence-change" | "unknown";
                             message: string;
                             rainUserId?: string;
                             /** @enum {string} */
@@ -15582,8 +15594,10 @@ export interface paths {
                          *           "handle": "sam",
                          *           "id": "00000000-0000-4000-8000-000000000201",
                          *           "inReview": false,
+                         *           "invitedCount": 2,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 10,
+                         *             "progress": 0.5,
                          *             "spendUsd": 250
                          *           },
                          *           "spendBand": "FROM_100_TO_10K",
@@ -15595,8 +15609,10 @@ export interface paths {
                          *           "handle": "mia",
                          *           "id": "00000000-0000-4000-8000-000000000202",
                          *           "inReview": true,
+                         *           "invitedCount": 0,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 10,
+                         *             "progress": 0.3,
                          *             "spendUsd": 250
                          *           },
                          *           "spendBand": "FROM_100_TO_10K",
@@ -15608,8 +15624,10 @@ export interface paths {
                          *           "handle": "tom",
                          *           "id": "00000000-0000-4000-8000-000000000203",
                          *           "inReview": false,
+                         *           "invitedCount": 0,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 20,
+                         *             "progress": 0,
                          *             "spendUsd": 100
                          *           },
                          *           "spendBand": "UNDER_100",
@@ -15621,6 +15639,7 @@ export interface paths {
                          *           "handle": "ben",
                          *           "id": "00000000-0000-4000-8000-000000000204",
                          *           "inReview": false,
+                         *           "invitedCount": 1,
                          *           "nextStep": null,
                          *           "spendBand": "FROM_10K",
                          *           "status": "DORMANT"
@@ -15629,6 +15648,22 @@ export interface paths {
                          *       "legacyEarnedUsd": 23.18,
                          *       "legacyPendingUsd": 12.4,
                          *       "offerStopped": false,
+                         *       "paybacks": [
+                         *         {
+                         *           "amountUsd": 2.5,
+                         *           "at": "2026-12-14T21:05:00.000Z",
+                         *           "paymentId": "00000000-0000-4000-8000-000000000301",
+                         *           "paymentKind": "QR_PAY",
+                         *           "state": "PENDING"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "at": "2026-12-12T20:15:30.000Z",
+                         *           "paymentId": "00000000-0000-4000-8000-000000000302",
+                         *           "paymentKind": "CARD_SPEND_AUTH",
+                         *           "state": "PAID"
+                         *         }
+                         *       ],
                          *       "rewards": [
                          *         {
                          *           "amountUsd": 20,
@@ -15742,7 +15777,18 @@ export interface paths {
                          *       "season": {
                          *         "endDate": "2027-01-07",
                          *         "id": "season-1",
-                         *         "name": "Navidad"
+                         *         "name": "Navidad",
+                         *         "spendEndDate": "2027-02-06",
+                         *         "steps": [
+                         *           {
+                         *             "inviterRewardUsd": 20,
+                         *             "spendUsd": 100
+                         *           },
+                         *           {
+                         *             "inviterRewardUsd": 10,
+                         *             "spendUsd": 250
+                         *           }
+                         *         ]
                          *       }
                          *     }
                          */
@@ -15777,10 +15823,14 @@ export interface paths {
                                 id: string;
                                 /** @description True while a Reward from this friend is IN_REVIEW. */
                                 inReview: boolean;
+                                /** @description How many people this friend invited, for the "Circle of friends" graph. A count only: their names and ids never leave the api. */
+                                invitedCount: number;
                                 /** @description The friend's next step, as the step sweep would pay it. Null when no further step pays the inviter for this friend: every step done, the spend window closed, a market outside the programme or stopped, or the 10-paid-friend limit. */
                                 nextStep: {
                                     /** @description What the inviter gets at that step. */
                                     inviterRewardUsd: number;
+                                    /** @description How far the friend is from the previous step (or $0) to this one, floored to a tenth: 0, 0.1, ... 0.9. Coarse on purpose, so it never gives the friend's exact spend. */
+                                    progress: number;
                                     /** @description The friend's lifetime card and QR spend that reaches the step. */
                                     spendUsd: number;
                                 } | null;
@@ -15795,6 +15845,22 @@ export interface paths {
                             legacyPendingUsd?: number;
                             /** @description True when Peanut stopped the referral offer by hand. */
                             offerStopped: boolean;
+                            /** @description Card and QR payments paid back from Rewards, newest first. A payback cancelled before it was sent is left out: its cents went back to the Rewards. */
+                            paybacks: {
+                                /** @description What Rewards paid back on this payment. */
+                                amountUsd: number;
+                                /**
+                                 * Format: date-time
+                                 * @description When the payback was confirmed (PAID), or reserved (PENDING).
+                                 */
+                                at: string;
+                                /** @description The card or QR payment paid back: its history entry id, read with GET /history/:entryId. */
+                                paymentId: string;
+                                /** @enum {string} */
+                                paymentKind: "CARD_SPEND_AUTH" | "QR_PAY";
+                                /** @enum {string} */
+                                state: "PENDING" | "PAID";
+                            }[];
                             /** @description Open Rewards first, then history; newest first in each. */
                             rewards: {
                                 /** @description The Reward amount. */
@@ -15833,6 +15899,18 @@ export interface paths {
                                 id: string;
                                 /** @description For example "Navidad". */
                                 name: string;
+                                /**
+                                 * Format: date
+                                 * @description The last day a friend's card and QR spend counts toward a step, inclusive, in Buenos Aires and São Paulo time (UTC-3).
+                                 */
+                                spendEndDate: string;
+                                /** @description The inviter's steps in the season, lowest spend first. */
+                                steps: {
+                                    /** @description What the inviter gets at that step. */
+                                    inviterRewardUsd: number;
+                                    /** @description The friend's lifetime card and QR spend that reaches the step. */
+                                    spendUsd: number;
+                                }[];
                             } | null;
                         };
                     };
@@ -23923,6 +24001,8 @@ export interface components {
         RequestPaymentStatus: "PENDING" | "SUCCESSFUL" | "FAILED";
         /** @enum {string} */
         RewardDisplayState: "LOCKED" | "AVAILABLE" | "EXPIRING" | "IN_REVIEW" | "SPENT" | "EXPIRED" | "FORFEITED";
+        /** @enum {string} */
+        RewardPaybackState: "PENDING" | "PAID";
         /** @enum {string} */
         RewardReason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK" | "LEGACY_REFERRAL" | "LEGACY_AIRDROP";
         /** @enum {string} */

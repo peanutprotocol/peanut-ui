@@ -14,6 +14,8 @@ export const BALANCE_DECREASE = 'balance-decrease'
 export const SEND_MONEY = 'send-money'
 export const SEND_LINK = 'send-link'
 export const PIX_WITHDRAW = 'pix-withdraw'
+/** A Pix QR payment: its pay mutation, and the read of one payment by id. */
+export const PIX_PAY = 'pix-pay'
 export const OWN_ACCOUNT_IDENTITY = 'own-account-identity'
 export const VERIFIED_ADDRESS = 'verified-address'
 

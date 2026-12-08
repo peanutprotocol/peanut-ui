@@ -255,10 +255,14 @@ function handleTapSignal(kind: StuckSignalKind, eventName: string): void {
             lastErrorCode = eventName
             break
         case 'passkeyCancel':
-            passkeyCancelCount += 1
-            activeDwellSincePasskeyCancelMs = 0
-            lastErrorCode = eventName
-            rowSignal = 'passkey_cancel'
+            // Ignore login-screen or non-passkey-step errors so a failed login on `/setup`
+            // never leaks into `setup_passkey` at 0 s when the user later reaches passkey creation.
+            if (state.passkeyStepState !== 'inactive') {
+                passkeyCancelCount += 1
+                activeDwellSincePasskeyCancelMs = 0
+                lastErrorCode = eventName
+                rowSignal = 'passkey_cancel'
+            }
             break
         case 'gateBlocked':
             gateBlockedSeen = true
@@ -378,6 +382,13 @@ export function setStuckRoute(pathname: string, now = Date.now()): void {
 }
 
 /** Called on `visibilitychange`: pauses active dwell/idle clocks while the user is in another app (e.g. bank app). */
+const advancePasskeyCancelDwell = (current: StuckRuntimeSnapshot, delta: number): number => {
+    if (current.passkeyCancelCount <= 0) return 0
+    return current.passkeyStepState === 'ready'
+        ? current.activeDwellSincePasskeyCancelMs + delta
+        : current.activeDwellSincePasskeyCancelMs
+}
+
 export function setStuckDocumentVisible(visible: boolean, now = Date.now()): void {
     if (state.isDocumentVisible === visible) return
     if (visible) {
@@ -393,8 +404,7 @@ export function setStuckDocumentVisible(visible: boolean, now = Date.now()): voi
             ...state,
             isDocumentVisible: false,
             activeDwellMs: state.activeDwellMs + delta,
-            activeDwellSincePasskeyCancelMs:
-                state.passkeyCancelCount > 0 ? state.activeDwellSincePasskeyCancelMs + delta : 0,
+            activeDwellSincePasskeyCancelMs: advancePasskeyCancelDwell(state, delta),
             activeDwellSinceIdCloseMs: state.idCaptureClosedCount > 0 ? state.activeDwellSinceIdCloseMs + delta : 0,
             activeIdleMs: state.activeIdleMs + delta,
             lastTickAt: now,
@@ -413,8 +423,7 @@ export function noteUserActivity(now = Date.now()): void {
     state = {
         ...state,
         activeDwellMs: state.activeDwellMs + delta,
-        activeDwellSincePasskeyCancelMs:
-            state.passkeyCancelCount > 0 ? state.activeDwellSincePasskeyCancelMs + delta : 0,
+        activeDwellSincePasskeyCancelMs: advancePasskeyCancelDwell(state, delta),
         activeDwellSinceIdCloseMs: state.idCaptureClosedCount > 0 ? state.activeDwellSinceIdCloseMs + delta : 0,
         activeIdleMs: 0,
         lastWallInteractionAt: now,
@@ -515,8 +524,7 @@ export function evaluateIdleTick(now = Date.now()): void {
     state = {
         ...state,
         activeDwellMs: state.activeDwellMs + delta,
-        activeDwellSincePasskeyCancelMs:
-            state.passkeyCancelCount > 0 ? state.activeDwellSincePasskeyCancelMs + delta : 0,
+        activeDwellSincePasskeyCancelMs: advancePasskeyCancelDwell(state, delta),
         activeDwellSinceIdCloseMs: state.idCaptureClosedCount > 0 ? state.activeDwellSinceIdCloseMs + delta : 0,
         activeIdleMs: state.activeIdleMs + delta,
         lastTickAt: now,
@@ -564,10 +572,13 @@ export function markSeenDepositDetailsUnfundedInSession(): void {
 export function setPasskeyStepState(nextState: PasskeyStepState, now = Date.now()): void {
     if (state.passkeyStepState === nextState) return
     // A new step visit restarts dwell, so earlier `/setup` steps never count toward the passkey step.
+    // Leaving the passkey step (`inactive`) clears prior cancel counts/clocks so returning starts fresh.
+    const leftPasskeyStep = nextState === 'inactive'
     state = withStepEntry({
         ...state,
         passkeyStepState: nextState,
         lastTickAt: now,
+        ...(leftPasskeyStep ? { passkeyCancelCount: 0, activeDwellSincePasskeyCancelMs: 0 } : {}),
     })
     notify()
 }

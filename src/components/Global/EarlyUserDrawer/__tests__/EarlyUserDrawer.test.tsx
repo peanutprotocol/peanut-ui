@@ -14,6 +14,13 @@ import { AttentionProvider, resetAttentionSessionForTests } from '@/features/att
 import { AttentionInterrupt } from '@/features/attention/AttentionInterrupt'
 import EarlyUserDrawer from '..'
 
+// the money switch is on here; InvitesPage.test.tsx shows it off hiding a real surface, and
+// kill-switches-store.test.ts covers off, missing and failed answers
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => true,
+}))
+
 let mockUser: any
 let mockModals: any
 let mockJourney: ReturnType<typeof state>
@@ -263,7 +270,7 @@ describe('offer share text (TASK-25478)', () => {
         mockUser.residence = { verified: null, declared: { country: 'AR' } }
         renderDrawer()
         expect(sharedText()).toBe(
-            'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
+            'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR.'
         )
     })
 

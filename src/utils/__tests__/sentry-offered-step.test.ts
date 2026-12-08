@@ -47,14 +47,12 @@ beforeEach(() => {
 describe('fetchWithSentry with offeredStep', () => {
     it('sends one offered-step warning for a 404, and no generic report', async () => {
         await send('https://api.test/users/identity/resubmit', resubmit, 404, { error: 'No provider rejection found' })
-        expect(messages()).toEqual([
-            'Offered step refused: POST /users/identity/resubmit 404 no_provider_rejection_found',
-        ])
+        expect(messages()).toEqual(['Offered step refused: POST /users/identity/resubmit 404 unrecognised'])
         expect(mockScope.setFingerprint).toHaveBeenCalledWith([
             'offered-step-refused',
             'POST /users/identity/resubmit',
             '404',
-            'no_provider_rejection_found',
+            'unrecognised',
         ])
         expect(mockScope.setTag).toHaveBeenCalledWith('offered_step', 'resubmit')
     })

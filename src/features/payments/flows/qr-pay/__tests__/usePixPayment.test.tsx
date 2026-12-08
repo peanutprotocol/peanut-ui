@@ -43,9 +43,25 @@ jest.mock('@/services/pix', () => ({
         readPayment: (intentId: string) => mockRead(intentId),
     },
 }))
+// the app's one socket listener (SocketQueryRefresh), fed by a fake socket
+const mockSocketHandlers: Record<string, Array<(data: unknown) => void>> = {}
+jest.mock('@/services/websocket', () => ({
+    getWebSocketInstance: () => ({
+        on: (event: string, cb: (data: unknown) => void) => {
+            ;(mockSocketHandlers[event] ??= []).push(cb)
+        },
+        off: (event: string, cb: (data: unknown) => void) => {
+            mockSocketHandlers[event] = (mockSocketHandlers[event] ?? []).filter((h) => h !== cb)
+        },
+        connect: () => undefined,
+        disconnect: () => undefined,
+    }),
+}))
+jest.mock('@/hooks/useRainCardOverview', () => ({ RAIN_CARD_OVERVIEW_QUERY_KEY: 'rain-card-overview' }))
 
 import posthog from 'posthog-js'
 import { usePixPayment } from '../usePixPayment'
+import { SocketQueryRefresh } from '@/components/Global/SocketQueryRefresh'
 
 const DEPOSIT_ABI = parseAbi(['function depositWithId(address tokenAddress, uint256 amount, uint256 commitmentId)'])
 const FIXED_CODE = '000201-fixed'
@@ -630,4 +646,66 @@ describe('usePixPayment', () => {
         await waitFor(() => expect(result.current.payment?.perk).toEqual(perk), { timeout: 6_000 })
         expect(mockRead).toHaveBeenCalledTimes(2)
     }, 10_000)
+
+    // TASK-25776: the API pushes a history ping with no kind when the payment's intent moves
+    const inApp = ({ children }: { children: ReactNode }) => (
+        <NuqsTestingAdapter searchParams="?intentId=pay-1">
+            <QueryClientProvider client={queryClient}>
+                <SocketQueryRefresh />
+                {children}
+            </QueryClientProvider>
+        </NuqsTestingAdapter>
+    )
+    const renderInApp = () =>
+        renderHook(
+            () =>
+                usePixPayment({
+                    brCode: FIXED_CODE,
+                    timestamp: '1',
+                    enabled: true,
+                    canStart: true,
+                    amountBrl: undefined,
+                    minimumBrl: '5',
+                }),
+            { wrapper: inApp }
+        )
+    const push = () =>
+        act(() => {
+            mockSocketHandlers.history_entry?.forEach((cb) =>
+                cb({ uuid: 'pay-1', type: 'TRANSACTION_INTENT', status: 'COMPLETED' })
+            )
+        })
+
+    it('a history push reads the open payment at once, before its next 4 s poll', async () => {
+        const { result } = renderInApp()
+        await waitFor(() => expect(result.current.outcome).toBe('processing'))
+        expect(mockRead).toHaveBeenCalledTimes(1)
+
+        mockRead.mockResolvedValue({ provider: 'avenia', intentId: 'pay-1', state: 'paid', status: 'COMPLETED' })
+        const pushedAt = Date.now()
+        push()
+        await waitFor(() => expect(result.current.outcome).toBe('paid'))
+        expect(mockRead).toHaveBeenCalledTimes(2)
+        expect(Date.now() - pushedAt).toBeLessThan(4_000)
+    })
+
+    // a ping can be for any entry: a final payment is not read again (its reward has its own one re-read)
+    it.each(['paid', 'refunded', 'cancelled', 'needs_support'])(
+        'a history push does not read a %s payment again',
+        async (state) => {
+            mockRead.mockResolvedValue({
+                provider: 'avenia',
+                intentId: 'pay-1',
+                state,
+                status: 'COMPLETED',
+                perk: null,
+            })
+            const { result } = renderInApp()
+            await waitFor(() => expect(result.current.payment?.state).toBe(state))
+
+            push()
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            expect(mockRead).toHaveBeenCalledTimes(1)
+        }
+    )
 })

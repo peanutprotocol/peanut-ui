@@ -1,6 +1,7 @@
 'use client'
 
 import { formatFiniteDisplay } from '@/utils/currency'
+import { useState } from 'react'
 
 import { useTranslations } from 'next-intl'
 import { formatUnits } from 'viem'
@@ -9,6 +10,7 @@ import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
+import ActionModal from '@/components/Global/ActionModal'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import CooldownErrorText from '@/components/Global/RainCooldown/CooldownErrorText'
 import RateUnavailable from '@/components/Global/RateUnavailable'
@@ -27,6 +29,7 @@ import { calculateSavingsInCents, hasCardMarkupComparison } from '@/utils/qr-pay
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { formatBankAmount } from '@/utils/currency'
 import { useQrPayFlow } from '../QrPayFlowContext'
+import { ASKS_REPEAT } from '../qr-pay-flow.types'
 import { pixKeyOwnerDetails } from '@/utils/pix.utils'
 import { AmountCard } from '@/features/payments/shared/components/AmountCard'
 import { PaymentDetailsCard } from '@/features/payments/shared/components/PaymentDetailsCard'
@@ -75,9 +78,19 @@ export function QrPayFormView() {
         isQuoteRecovering,
         amountInputRevision,
         payQR,
+        payAgain,
+        paymentLock,
         handleCurrencyAmountChange,
         balance,
     } = useQrPayFlow()
+    const tCommon = useTranslations('common')
+    // A payment to this payee the provider is still confirming: Pay stops before signing and the
+    // payer decides, since both may go through. It asks, never blocks: it may be a second bill.
+    const unsettledPayeePayment = paymentLock?.unsettledPayeePayment
+    const [isRepeatPromptOpen, setIsRepeatPromptOpen] = useState(false)
+    const pay = async () => {
+        if ((await payQR()) === ASKS_REPEAT) setIsRepeatPromptOpen(true)
+    }
     const { openSupportWithMessage: openSupportForLimits } = useModalsContext()
 
     // Live card-vs-local-rail markup — same cache entry the success screen's
@@ -255,7 +268,7 @@ export function QrPayFormView() {
                         ) : (
                             <Button
                                 data-testid="qr-pay-confirm"
-                                onClick={payQR}
+                                onClick={pay}
                                 shadowSize="4"
                                 loading={isLoading || isQuoteRecovering}
                                 disabled={payBlocked || !!balanceErrorMessage}
@@ -274,6 +287,35 @@ export function QrPayFormView() {
                         )}
                     </div>
                     {addMoney.drawer}
+                    {unsettledPayeePayment && (
+                        <ActionModal
+                            visible={isRepeatPromptOpen}
+                            onClose={() => setIsRepeatPromptOpen(false)}
+                            tone="attention"
+                            icon="clock"
+                            title={t('repeatPayee.title')}
+                            description={t('repeatPayee.description', {
+                                amount: formatBankAmount(unsettledPayeePayment.amount, unsettledPayeePayment.currency),
+                            })}
+                            ctas={[
+                                {
+                                    text: t('repeatPayee.payAgain'),
+                                    variant: 'primary',
+                                    shadowSize: '4',
+                                    'data-testid': 'qr-pay-repeat-confirm',
+                                    onClick: () => {
+                                        setIsRepeatPromptOpen(false)
+                                        void payAgain()
+                                    },
+                                },
+                            ]}
+                            tertiaryCta={{
+                                text: tCommon('cancel'),
+                                onClick: () => setIsRepeatPromptOpen(false),
+                                'data-testid': 'qr-pay-repeat-cancel',
+                            }}
+                        />
+                    )}
 
                     {/* Neutral controller-rotation notice — the quote moved, the payment did not fail */}
                     {quoteUpdatedNotice && (

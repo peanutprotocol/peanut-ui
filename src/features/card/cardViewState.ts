@@ -1,6 +1,6 @@
 import type { CardTopLevelState } from '@/components/Card/cardState.utils'
 
-export type CardPendingApplication = 'pending-identity' | 'pending'
+export type CardPendingApplication = 'pending-identity' | 'pending' | 'setup-hold'
 
 export type CardViewState =
     | { kind: 'load-error' }

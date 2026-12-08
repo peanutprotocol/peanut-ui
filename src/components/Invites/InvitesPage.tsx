@@ -23,7 +23,7 @@ import { useToast } from '@/components/0_Bruddle/Toast'
 import UnsupportedBrowserModal from '../Global/UnsupportedBrowserModal'
 import { isLikelyWebview } from '@/components/Setup/Setup.utils'
 import posthog from 'posthog-js'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { profileUrl } from '@/utils/native-routes'
 import { captureException } from '@sentry/nextjs'
@@ -40,6 +40,7 @@ import {
 import { getPasskeyErrorCode, getPasskeyErrorSetupKey } from '@/utils/webauthn.utils'
 import { stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
 import { referralOfferOpen, referralOfferValues } from '@/utils/referral-offer.utils'
+import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
 import { findSharedBadge, SHARED_BADGE_PARAM, sharedBadgeCode } from '@/components/Badges/badge.utils'
 import { BadgeImage } from '@/components/Badges/BadgeImage'
 import { personQuery } from '@/lib/person/personQuery'
@@ -51,7 +52,7 @@ function InvitePageContent() {
     )
     const isInAppBrowser = useHydrationSnapshot(isLikelyWebview, () => true)
     const t = useTranslations('invites')
-    const locale = useLocale()
+    const offerLive = useReferralOfferLive()
     const tSetup = useTranslations('setup')
     const tMigration = useTranslations('migration')
     const toast = useToast()
@@ -149,9 +150,10 @@ function InvitePageContent() {
                 invite_code: inviteCode,
                 inviter_username: inviteCodeData.username,
                 badge_code: badgeCode,
+                device_platform: deviceType,
             })
         }
-    }, [shouldShowContent, inviteCodeData, inviteCode, badgeCode])
+    }, [shouldShowContent, inviteCodeData, inviteCode, badgeCode, deviceType])
 
     // determine if we should show content based on user state
     useEffect(() => {
@@ -276,8 +278,11 @@ function InvitePageContent() {
     const handleClaim = () => {
         posthog.capture(ANALYTICS_EVENTS.INVITE_CLAIM_CLICKED, {
             invite_code: inviteCode,
+            inviter_username: inviterUsername || undefined,
             campaign_tags: acquisitionBadgeCampaigns,
             badge_code: badgeCode,
+            // the `platform` super property says only "web" here; this names the phone the friend installs on
+            device_platform: deviceType,
         })
 
         const hasBackendLegacyAcceptance = !!inviteCode && !!inviteCodeData?.success && !!legacyAcquisition
@@ -365,12 +370,13 @@ function InvitePageContent() {
         ? t('vanityTitle')
         : t('inviterTitle', { username: inviteCodeData?.username ?? '' })
     // no country is sent, so the api decides the visitor's market by the request's ip
-    const showsOffer = !isBadgeCampaignOnly && inviteCodeData?.referralOfferEligible === true && referralOfferOpen()
+    const showsOffer =
+        !isBadgeCampaignOnly && inviteCodeData?.referralOfferEligible === true && referralOfferOpen(offerLive)
     const sharedBadge = isBadgeCampaignOnly ? null : findSharedBadge(inviterProfile?.badges, badgeCode)
     const description = isBadgeCampaignOnly
         ? t('vanityDescription')
         : showsOffer
-          ? t('offerLine', referralOfferValues(locale))
+          ? t('offerLine', referralOfferValues())
           : t('inviterDescription')
     // A web guest's tap opens the store, so the buttons match the web landing: the phone's
     // store leads and Log in is a text link. A computer gets the QR modal behind Download.
