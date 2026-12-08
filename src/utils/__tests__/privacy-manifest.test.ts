@@ -26,6 +26,16 @@ describe('iOS privacy manifest', () => {
         }
     })
 
+    // the web code inside the app collects these too, and Apple counts web-view collection
+    it.each([
+        ['EmailAddress', 'signup'],
+        ['PaymentInfo', 'bank account number (DynamicBankAccountForm)'],
+        ['PhysicalAddress', 'bank account street address'],
+        ['PhoneNumber', 'Colombia bank account phone'],
+    ])('declares %s for the %s', (type) => {
+        expect(manifest).toContain(`<string>NSPrivacyCollectedDataType${type}</string>`)
+    })
+
     it('gives a reason for UserDefaults when the app code uses it', () => {
         expect(swift).toMatch(/UserDefaults/)
         const entry = manifest.split('NSPrivacyAccessedAPICategoryUserDefaults')[1]?.split('</dict>')[0] ?? ''
@@ -40,5 +50,12 @@ describe('iOS privacy manifest', () => {
         ['NSPrivacyAccessedAPICategoryActiveKeyboards', /activeInputModes/],
     ])('declares %s when the app code calls it', (category, call) => {
         if (call.test(swift)) expect(manifest).toContain(category)
+    })
+    it.each([
+        'NSPrivacyCollectedDataTypePaymentInfo',
+        'NSPrivacyCollectedDataTypePhysicalAddress',
+        'NSPrivacyCollectedDataTypePhoneNumber',
+    ])('declares %s, which the bank account forms collect', (type) => {
+        expect(manifest).toContain(`<string>${type}</string>`)
     })
 })
