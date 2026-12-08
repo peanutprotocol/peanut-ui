@@ -63,7 +63,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
     </NextIntlClientProvider>
 )
 const offer = referralOfferValues()
-const MONEY = 'Give $10 back, get $20.'
+const MONEY = 'Invite a friend. When they spend $100, you get $20.'
 
 describe('useReferralOfferTranslations (TASK-25478, guess konrad q4)', () => {
     beforeEach(() => {

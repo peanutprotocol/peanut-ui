@@ -51,6 +51,7 @@
         "components/Profile/views/ProfileDetails.view.tsx": 474,
         "components/Profile/views/ResidenceChangeDrawer.tsx": 102,
         "components/Provider/ProviderSheet.tsx": 68,
+        "components/QRPay/QRPaymentStatusView.tsx": 80,
         "components/Request/direct-request/views/Initial.direct.request.view.tsx": 187,
         "components/Request/link/views/RequestCreatedView.tsx": 220,
         "components/Send/link/views/Initial.link.send.view.tsx": 152,

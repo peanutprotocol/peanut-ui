@@ -2,7 +2,6 @@
 
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
-import { useCountUp } from '@/hooks/useCountUp'
 import { invitesApi } from '@/services/invites'
 import { pointsApi } from '@/services/points'
 import { useQuery } from '@tanstack/react-query'
@@ -32,26 +31,14 @@ export function useRewardsFlow() {
         enabled: !!user?.user.userId,
     })
 
-    const {
-        data: tierInfo,
-        isPending: isTierInfoPending,
-        isError: isTierInfoError,
-        error: tierInfoError,
-    } = useQuery({
-        queryKey: ['tierInfo', user?.user.userId],
-        queryFn: () => pointsApi.getTierInfo(),
-        enabled: !!user?.user.userId,
-    })
-
     // Referral graph is now available for all users
     const { data: myGraphResult } = useQuery({
         queryKey: ['myInviteGraph', user?.user.userId],
         queryFn: () => pointsApi.getUserInvitesGraph(),
-        // The graph is below the points hero and invite summary. Do not let its
+        // The graph is below the rewards hero and invite summary. Do not let its
         // comparatively expensive tree query compete with first content.
         enabled:
             !!user?.user.userId &&
-            !!tierInfo?.data &&
             !isInvitesPending &&
             !isInvitesError &&
             ((invites?.invitees?.length ?? 0) > 0 || !!user?.invitedBy),
@@ -66,13 +53,6 @@ export function useRewardsFlow() {
     })
 
     const username = user?.user.username
-
-    // animated hero points — remembers last-seen value across visits
-    const animatedTotal = useCountUp(tierInfo?.data?.totalPoints ?? 0, {
-        storageKey: 'hero_total',
-        duration: 1.8,
-        enabled: !!tierInfo?.data,
-    })
 
     useEffect(() => {
         posthog.capture(ANALYTICS_EVENTS.POINTS_PAGE_VIEWED)
@@ -89,12 +69,7 @@ export function useRewardsFlow() {
         isInvitesPending,
         isInvitesError,
         invitesError,
-        tierInfo,
-        isTierInfoPending,
-        isTierInfoError,
-        tierInfoError,
         myGraphResult,
         cashStatus,
-        animatedTotal,
     }
 }

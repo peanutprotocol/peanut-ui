@@ -383,9 +383,7 @@
             "yourCard": "Tarjeta",
             "newBadge": "¡Nuevo!",
             "badgesAndPoints": "Insignias y puntos",
-            "badges": "Insignias",
             "rewards": "Recompensas",
-            "points": "Puntos",
             "personalDetails": "Editar perfil",
             "accounts": "Cuentas",
             "payments": "Pagos",
@@ -1892,21 +1890,25 @@
         "result": {
             "viewActivity": "Ver actividad",
             "cancelled": {
-                "title": "Pago cancelado",
-                "description": "Este pago se canceló. Antes de volver a intentarlo, revisa en Actividad si se devolvió el dinero."
+                "title": "Pago cancelado"
             },
             "refunded": {
                 "title": "Pago reembolsado",
-                "description": "Tu dinero ya fue devuelto. Puedes ver el reembolso en Actividad."
+                "description": "{amount} a {merchant} no se completó. {usdAmount} ya volvió a tu saldo.",
+                "descriptionNoAmount": "{amount} a {merchant} no se completó. El dinero ya volvió a tu saldo.",
+                "descriptionUnnamed": "Este pago no se completó. El dinero ya volvió a tu saldo.",
+                "returning": "{amount} a {merchant} no se completó. El dinero está volviendo a tu saldo.",
+                "returningUnnamed": "Este pago no se completó. El dinero está volviendo a tu saldo."
             },
             "failed": {
-                "title": "El pago no se completó",
-                "description": "Antes de volver a intentarlo, revisa el pago y cualquier reembolso en Actividad."
+                "title": "El pago falló",
+                "description": "{amount} a {merchant} no se completó. Revisa Actividad antes de volver a pagar.",
+                "descriptionUnnamed": "Este pago no se completó. Revisa Actividad antes de volver a pagar."
             },
             "processing": {
                 "title": "Pago pendiente",
-                "description": "Está tardando más de lo esperado. Estamos esperando la confirmación de nuestro socio de pagos.",
-                "notifiesOnSettle": "Nuestro proveedor todavía lo está confirmando. No vuelvas a pagar: si no se completa, el dinero vuelve a tu saldo. Te avisaremos en cualquier caso."
+                "description": "{amount} a {merchant} se está confirmando. No vuelvas a pagar: si falla, el dinero vuelve.",
+                "descriptionUnnamed": "Este pago se está confirmando. No vuelvas a pagar: si falla, el dinero vuelve."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",
@@ -1970,8 +1972,8 @@
             "pendingIdentityBody": "Vamos a configurar tu tarjeta cuando termine la verificación de identidad.",
             "setupHoldTitle": "Tarjeta en espera",
             "setupHoldIdCheckBody": "Termina tu verificación de identidad para pedir la tarjeta.",
-            "setupHoldReviewBody": "Estamos revisando tus datos. Vuelve cuando terminemos para pedir la tarjeta.",
-            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta antes de que puedas pedir la tarjeta. Contacta a soporte y lo resolvemos."
+            "setupHoldReviewBody": "Estamos revisando tus datos. Vuelve pronto para pedir la tarjeta.",
+            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta. Soporte lo va a resolver."
         },
         "cancel": {
             "title": "¿Cancelar la tarjeta?",
@@ -3044,7 +3046,6 @@
         }
     },
     "rewards": {
-        "title": "Puntos",
         "youHave": "Tienes",
         "pendingCallout": "esperándote. Empieza a gastar para reclamarlo.",
         "noPendingRewards": "No tienes recompensas pendientes por ahora.",
@@ -3052,8 +3053,6 @@
         "inviteNow": "Invitar ahora",
         "pointsLabel": "{count, plural, one {punto} other {puntos}}",
         "pointsAbbrev": "{count, plural, one {pt} other {pts}}",
-        "pointsToNextTier": "{count, plural, one {# punto} other {# puntos}} para el siguiente nivel",
-        "tierBadgeAlt": "Nivel {tier}",
         "invitedYou": "te invitó.",
         "earnWhenFriendsUse": "Ganas recompensas cuando tus amigos pagan con la Peanut Card o QR.",
         "peopleYouInvited": "Personas invitadas",
@@ -3062,7 +3061,6 @@
         "noInvitesYet": "Aún no hay invitaciones",
         "shareInviteLinkPrompt": "Envía tu enlace de invitación para empezar a ganar más recompensas",
         "shareInviteLink": "Compartir enlace de invitación",
-        "loadPointsFailed": "¡Error al cargar los puntos!",
         "loadInvitesFailed": "¡Error al cargar las invitaciones!",
         "contactSupport": "Por favor contacta a Soporte.",
         "friendsEarnedYou": "Ganado con amigos",
@@ -3340,7 +3338,7 @@
             "tierAlt": "Nivel {tier}",
             "howItWorks": {
                 "title": "Cómo funcionan los puntos",
-                "intro": "Los puntos son un puntaje. No tienen valor en dinero.",
+                "intro": "Los puntos marcan tu progreso en Peanut. No tienen valor en dinero.",
                 "sourcesTitle": "De dónde vienen los puntos",
                 "sourcePayments": "Pagar y mover dinero con Peanut.",
                 "sourceVerification": "Verificar tu identidad.",
@@ -4608,7 +4606,7 @@
             "shareSheetTitle": "Compartir enlace de invitación",
             "shareCta": "Compartir enlace de invitación",
             "descriptionNoRewards": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
-            "descriptionOffer": "Regala USD {reward} de vuelta, gana USD {inviterReward}.",
+            "descriptionOffer": "Invita a un amigo. Cuando gaste USD {spend}, ganas USD {inviterReward}.",
             "shareTextOffer": "Únete a mí en Peanut. En países elegibles, recibe USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR."
         },
         "confirmInviteModal": {

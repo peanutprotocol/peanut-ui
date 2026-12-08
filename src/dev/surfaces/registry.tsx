@@ -548,6 +548,8 @@ function WithdrawReviewSurface({ isProcessing = false }: { isProcessing?: boolea
     )
 }
 
+const QR_PAY_SURFACE_PAYMENT = { merchantName: 'PADARIA CENTRAL', amount: 'R$ 55', usdAmount: '$10' }
+
 function CardInformationSurface({
     actions,
     failed = false,
@@ -1691,11 +1693,62 @@ export const SURFACES: Record<string, Surface> = {
         ...SURFACE_META['94-o-qr-pay-pending'],
         render: () => (
             <AppPageSurface>
-                <QRPaymentStatusView
-                    status="processing"
-                    payment={{ merchantName: 'PADARIA CENTRAL', amount: 'R$ 55', usdAmount: '$10' }}
-                    notifiesOnSettle
-                    onViewActivity={noop}
+                <QRPaymentStatusView status="processing" payment={QR_PAY_SURFACE_PAYMENT} onViewActivity={noop} />
+            </AppPageSurface>
+        ),
+    },
+    '94-p-qr-pay-refunded': {
+        ...SURFACE_META['94-p-qr-pay-refunded'],
+        render: () => (
+            <AppPageSurface>
+                <QRPaymentStatusView status="refunded" payment={QR_PAY_SURFACE_PAYMENT} onViewActivity={noop} />
+            </AppPageSurface>
+        ),
+    },
+    '94-q-qr-pay-failed': {
+        ...SURFACE_META['94-q-qr-pay-failed'],
+        render: () => (
+            <AppPageSurface>
+                <QRPaymentStatusView status="failed" payment={QR_PAY_SURFACE_PAYMENT} onViewActivity={noop} />
+            </AppPageSurface>
+        ),
+    },
+    '82-k-card-hold-support': {
+        ...SURFACE_META['82-k-card-hold-support'],
+        render: () => (
+            <AppPageSurface>
+                <ApplicationStatusScreen
+                    variant="setup-hold"
+                    holdReason="sent-back"
+                    onContactSupport={noop}
+                    onPrev={noop}
+                />
+            </AppPageSurface>
+        ),
+    },
+    '82-l-card-hold-review': {
+        ...SURFACE_META['82-l-card-hold-review'],
+        render: () => (
+            <AppPageSurface>
+                <ApplicationStatusScreen
+                    variant="setup-hold"
+                    holdReason="in-review"
+                    onContactSupport={noop}
+                    onPrev={noop}
+                />
+            </AppPageSurface>
+        ),
+    },
+    '82-m-card-hold-id-check': {
+        ...SURFACE_META['82-m-card-hold-id-check'],
+        render: () => (
+            <AppPageSurface>
+                <ApplicationStatusScreen
+                    variant="setup-hold"
+                    holdReason="identity-restart"
+                    idCheck={{ gate: 'start', open: noop }}
+                    onContactSupport={noop}
+                    onPrev={noop}
                 />
             </AppPageSurface>
         ),

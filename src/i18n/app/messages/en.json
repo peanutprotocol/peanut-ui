@@ -383,9 +383,7 @@
             "yourCard": "Card",
             "newBadge": "New!",
             "badgesAndPoints": "Badges & points",
-            "badges": "Badges",
             "rewards": "Rewards",
-            "points": "Points",
             "personalDetails": "Edit profile",
             "accounts": "Accounts",
             "payments": "Payments",
@@ -1892,21 +1890,25 @@
         "result": {
             "viewActivity": "View activity",
             "cancelled": {
-                "title": "Payment cancelled",
-                "description": "This payment was cancelled. Check Activity for the status of any funds returned before trying again."
+                "title": "Payment cancelled"
             },
             "refunded": {
                 "title": "Payment refunded",
-                "description": "Your funds have been returned. You can see the refund in Activity."
+                "description": "{amount} to {merchant} didn't go through. {usdAmount} is back in your balance.",
+                "descriptionNoAmount": "{amount} to {merchant} didn't go through. The money is back in your balance.",
+                "descriptionUnnamed": "This payment didn't go through. The money is back in your balance.",
+                "returning": "{amount} to {merchant} didn't go through. The money is on its way back to your balance.",
+                "returningUnnamed": "This payment didn't go through. The money is on its way back to your balance."
             },
             "failed": {
-                "title": "Payment did not complete",
-                "description": "Check Activity for the payment and any refund before trying again."
+                "title": "Payment failed",
+                "description": "{amount} to {merchant} didn't go through. Check Activity before you pay again.",
+                "descriptionUnnamed": "This payment didn't go through. Check Activity before you pay again."
             },
             "processing": {
                 "title": "Payment pending",
-                "description": "This is taking longer than expected. We are waiting for our payment partner to confirm it.",
-                "notifiesOnSettle": "Our provider is still confirming it. Do not pay again: if it does not go through, the money comes back to your balance. We will notify you either way."
+                "description": "{amount} to {merchant} is confirming. Don't pay again: if it fails, the money comes back.",
+                "descriptionUnnamed": "This payment is confirming. Don't pay again: if it fails, the money comes back."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",
@@ -1970,8 +1972,8 @@
             "pendingIdentityBody": "We’ll set up your card once your ID check is done.",
             "setupHoldTitle": "Card on hold",
             "setupHoldIdCheckBody": "Finish your ID check to get the card.",
-            "setupHoldReviewBody": "We're checking your details. Come back once we're done to get the card.",
-            "setupHoldSupportBody": "Our team needs to look at something on your account before you can get the card. Contact support and we'll sort it out."
+            "setupHoldReviewBody": "We're checking your details. Come back soon to get the card.",
+            "setupHoldSupportBody": "Our team needs to check something on your account. Support will sort it out."
         },
         "cancel": {
             "title": "Cancel card?",
@@ -3044,7 +3046,6 @@
         }
     },
     "rewards": {
-        "title": "Points",
         "youHave": "You have",
         "pendingCallout": "waiting for you. Start spending to claim.",
         "noPendingRewards": "No pending rewards right now.",
@@ -3052,8 +3053,6 @@
         "inviteNow": "Invite now",
         "pointsLabel": "{count, plural, one {point} other {points}}",
         "pointsAbbrev": "{count, plural, one {pt} other {pts}}",
-        "pointsToNextTier": "{count, plural, one {# point} other {# points}} to next tier",
-        "tierBadgeAlt": "Tier {tier}",
         "invitedYou": "invited you.",
         "earnWhenFriendsUse": "You earn rewards when your friends pay with the Peanut Card or QR.",
         "peopleYouInvited": "People invited",
@@ -3062,7 +3061,6 @@
         "noInvitesYet": "No invites yet",
         "shareInviteLinkPrompt": "Send your invite link to start earning more rewards",
         "shareInviteLink": "Share invite link",
-        "loadPointsFailed": "Error loading points!",
         "loadInvitesFailed": "Error loading invites!",
         "contactSupport": "Please contact Support.",
         "friendsEarnedYou": "Friends earned",
@@ -4608,7 +4606,7 @@
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
             "descriptionNoRewards": "Share your link so friends can join you on Peanut.",
-            "descriptionOffer": "Give ${reward} back, get ${inviterReward}.",
+            "descriptionOffer": "Invite a friend. When they spend ${spend}, you get ${inviterReward}.",
             "shareTextOffer": "Join me on Peanut. In eligible countries, get ${reward} back on your first ${spend} spent with the Peanut Card or QR."
         },
         "confirmInviteModal": {

@@ -1095,19 +1095,25 @@
         "result": {
             "viewActivity": "Ver actividad",
             "cancelled": {
-                "title": "Pago cancelado",
-                "description": "Este pago se canceló. Antes de volver a intentarlo, revisá en Actividad si se devolvió la plata."
+                "title": "Pago cancelado"
             },
             "refunded": {
                 "title": "Pago reembolsado",
-                "description": "Tu plata ya fue devuelta. Podés ver el reembolso en Actividad."
+                "description": "{amount} a {merchant} no se completó. {usdAmount} ya volvió a tu saldo.",
+                "descriptionNoAmount": "{amount} a {merchant} no se completó. La plata ya volvió a tu saldo.",
+                "descriptionUnnamed": "Este pago no se completó. La plata ya volvió a tu saldo.",
+                "returning": "{amount} a {merchant} no se completó. La plata está volviendo a tu saldo.",
+                "returningUnnamed": "Este pago no se completó. La plata está volviendo a tu saldo."
             },
             "failed": {
-                "title": "El pago no se completó",
-                "description": "Antes de volver a intentarlo, revisá el pago y cualquier reembolso en Actividad."
+                "title": "El pago falló",
+                "description": "{amount} a {merchant} no se completó. Revisá Actividad antes de volver a pagar.",
+                "descriptionUnnamed": "Este pago no se completó. Revisá Actividad antes de volver a pagar."
             },
             "processing": {
-                "notifiesOnSettle": "Nuestro proveedor todavía lo está confirmando. No vuelvas a pagar: si no se completa, la plata vuelve a tu saldo. Te vamos a avisar en cualquier caso."
+                "title": "Pago pendiente",
+                "description": "{amount} a {merchant} se está confirmando. No vuelvas a pagar: si falla, la plata vuelve.",
+                "descriptionUnnamed": "Este pago se está confirmando. No vuelvas a pagar: si falla, la plata vuelve."
             }
         },
         "repeatPayee": {
@@ -1145,8 +1151,8 @@
             "rejectedBody": "Podés seguir usando Peanut sin problema para depositar, retirar y pagar con cripto.",
             "geoBlockedBody": "La disponibilidad de la tarjeta depende de dónde vivís. Podés seguir usando las otras funciones de Peanut disponibles para vos.",
             "setupHoldIdCheckBody": "Terminá tu verificación de identidad para pedir la tarjeta.",
-            "setupHoldReviewBody": "Estamos revisando tus datos. Volvé cuando terminemos para pedir la tarjeta.",
-            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta antes de que puedas pedir la tarjeta. Contactá a soporte y lo resolvemos."
+            "setupHoldReviewBody": "Estamos revisando tus datos. Volvé pronto para pedir la tarjeta.",
+            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta. Soporte lo va a resolver."
         },
         "cancel": {
             "body": "No vas a poder volver a usarla.",
@@ -2140,7 +2146,7 @@
             "description": "Compartí tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
-            "descriptionOffer": "Regalá USD {reward} de vuelta, ganá USD {inviterReward}.",
+            "descriptionOffer": "Invitá a un amigo. Cuando gaste USD {spend}, ganás USD {inviterReward}.",
             "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR."
         },
         "confirmInviteModal": {

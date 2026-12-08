@@ -52,7 +52,7 @@ describe('useAppTranslations', () => {
         beforeEach(() => mockIsIOSNative.mockReturnValue(false))
 
         it('renders the base vocabulary untouched', () => {
-            expect(t('rewards')('title')).toBe('Points')
+            expect(t('rewards')('invitesTitle')).toBe('Rewards')
             expect(t('rewards')('lifetimeRewards', { amount: '$10.00' })).toBe(
                 'Lifetime rewards: $10.00. To earn more, invite friends.'
             )
@@ -77,7 +77,6 @@ describe('useAppTranslations', () => {
 
         it('names the entries the same as every other platform', () => {
             expect(t('home')('rewards')).toBe('Points')
-            expect(t('rewards')('title')).toBe('Points')
         })
 
         // the profile row opens the referral page, which ios titles "Network" (review A10)
@@ -102,8 +101,6 @@ describe('useAppTranslations', () => {
         })
 
         it('resolves overrides in every locale, es-AR through the es-419 layer', () => {
-            expect(t('rewards', 'es-419')('title')).toBe('Puntos')
-            expect(t('rewards', 'pt-BR')('title')).toBe('Pontos')
             expect(t('rewards', 'es-419')('invitesTitle')).toBe('Red')
             expect(t('rewards', 'pt-BR')('invitesTitle')).toBe('Rede')
             // es-AR overrides only what voseo changes; `invitesTitle` comes from es-419
