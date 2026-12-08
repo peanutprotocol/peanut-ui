@@ -209,3 +209,18 @@ export function pixWithdrawOutcome(
         return 'not-sent'
     return phase === 'funded' ? 'on-its-way' : 'unconfirmed'
 }
+
+/**
+ * The exchange rate the withdraw review shows, in BRL per USD, to 6 decimals: the
+ * reais that arrive plus the flat fee, over the USD as the screen rounds it (half-up
+ * to the cent). The API's all-in rate is over the exact USD; over the rounded one,
+ * USD × rate − fee = reais to the centavo. The screen prints it to two decimals
+ * (`formatFiatRate`), so that sum holds for this value, not for the printed rate.
+ */
+export function pixShownRate(
+    display: Pick<PixWithdrawDisplay, 'amountBrl' | 'fixedFeeBrl' | 'withdrawUsd' | 'rate'>
+): string {
+    const shownUsd = Math.round(Number(display.withdrawUsd) * 100) / 100
+    if (!(shownUsd > 0)) return display.rate
+    return ((Number(display.amountBrl) + Number(display.fixedFeeBrl)) / shownUsd).toFixed(6)
+}

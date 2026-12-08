@@ -469,7 +469,7 @@ const AVENIA_WITHDRAW_PREVIEW = {
     withdrawUsd: '92.504310',
     rate: '5.445692',
     fixedFeeBrl: '0.75',
-    // the provider's split (92.504310 × 5.445692 − 0.75 = 503.00); the form shows 503.00 ÷ 92.504310 = 5.44
+    // the variable fees in the rate, the flat fee as the row: 92.504310 × 5.445692 − 0.75 = 503.00
     exchangeRate: '5.445692',
     providerFeeBrl: '0.75',
     arrivalEstimateSeconds: 60,
@@ -5233,7 +5233,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'pix-withdraw-review': {
         route: PIX_WITHDRAW_REVIEW_ROUTE,
         sessionStorage: PIX_WITHDRAW_REVIEW_FORM,
-        about: "Avenia Pix withdrawal: the one form, the key's holder and bank, the reais over the USD, and one rate with every fee inside.",
+        about: "Avenia Pix withdrawal: the one form, the key's holder and bank, the reais over the USD, the rate with Avenia's variable fees inside and its flat fee as the Provider fee row.",
         responses: aveniaResponses('enabled', { 'POST /pix/withdraw/preview': AVENIA_WITHDRAW_PREVIEW }),
     },
     // TASK-25467: the same R$503 ($92.50) with $40.50 spendable: "Add $52.93" (the debit plus 1%, less the
@@ -5280,7 +5280,7 @@ export const FIXTURES: Record<string, Fixture> = {
     // the code screen as ruled on 13 Nov: the amount, "You get ≈", the code, the timer badge under it
     'pix-deposit-code': {
         route: AVENIA_DEPOSIT_CODE_ROUTE,
-        about: 'A payable Avenia Pix code: the reais, what the balance gets, the code, a pending badge with the time left, then one rate with every fee inside.',
+        about: "A payable Avenia Pix code: the reais, what the balance gets, the code, a pending badge with the time left, then the rate with Avenia's variable fees inside and its flat fee as the Provider fee row.",
         responses: aveniaResponses('enabled', {
             [`GET /pix/deposit/${AVENIA_DEPOSIT_ID}`]: aveniaDepositRead({
                 codePayable: true,
@@ -5293,7 +5293,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'pix-deposit-code-unpriced': {
         route: AVENIA_DEPOSIT_CODE_ROUTE,
-        about: 'A payable Avenia Pix code whose bridge fee Rhino did not price: the API states no reconciled fees, so no rate shows.',
+        about: 'A payable Avenia Pix code whose bridge fee Rhino did not price: the API sends no rate and no fee, so neither row shows.',
         responses: aveniaResponses('enabled', {
             [`GET /pix/deposit/${AVENIA_DEPOSIT_ID}`]: aveniaDepositRead({
                 codePayable: true,
@@ -5804,7 +5804,7 @@ export const FIXTURES: Record<string, Fixture> = {
     // ---- merchant Pix QR on Avenia, through the neutral pay routes (TASK-24947 M4) ----
     'qr-pay-avenia-form': {
         route: qrPayRoute(PIX_QR_FIXED_AMOUNT),
-        about: "A Pix code with its own amount on Avenia's pay route: the merchant, bank and CNPJ, the code's reais, one rate with every fee inside, and Avenia.",
+        about: "A Pix code with its own amount on Avenia's pay route: the merchant, bank and CNPJ, the code's reais, the rate, the provider fee and Avenia.",
         responses: aveniaQrResponses(),
     },
     'qr-pay-avenia-open-amount': {

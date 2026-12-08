@@ -41,7 +41,7 @@ interface InputAmountStepProps {
     maintenanceBanner?: React.ReactNode
     // who provides the deposit, one line under the continue button (TASK-23295)
     providerFinePrint?: React.ReactNode
-    // the rate a provider states for this amount, above the continue button
+    // the rate and fee rows a provider states for this amount, above the continue button
     details?: React.ReactNode
     // the amount on screen is still being quoted: its conversion loads, never an older amount's figure
     conversionPending?: boolean

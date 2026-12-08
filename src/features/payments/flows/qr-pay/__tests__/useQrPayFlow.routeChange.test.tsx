@@ -539,17 +539,24 @@ describe('an Avenia payment waits on its review while the passkey is open', () =
         expect(mockPixApi.reportPaymentFunding).toHaveBeenCalledWith('pay-1', `0x${'ab'.repeat(32)}`)
     })
 
-    // the open must not drop the review's rate or its provider row while the passkey is open
-    it('keeps the review’s rate and the provider row while the passkey is open', async () => {
+    // Chip on ui#4106: while the passkey is open the payment read is off, so the provider must come from
+    // the open, or the review falls back to the all-in rate and the flat fee and loses its provider row
+    it('keeps Avenia’s rate, its fee and the provider row on the review while the passkey is open', async () => {
         const priced = { ...review, exchangeRate: '5.400000', providerFeeBrl: '1.04' }
         mockPixApi.previewPayment.mockResolvedValue(priced)
         mockPixApi.openPayment.mockResolvedValue({ ...opened, display: priced })
         const rows = () =>
-            mockSurface as unknown as { providerId: string | null; shownRate: number | null; hideRate: boolean }
+            mockSurface as unknown as {
+                providerId: string | null
+                shownRate: number | null
+                hideRate: boolean
+                providerFee: string | undefined
+            }
         renderScan()
         await screen.findByText('Payment form')
-        await waitFor(() => expect(rows().shownRate).toBeCloseTo(42.5 / 8.062211, 6))
-        expect(rows()).toMatchObject({ providerId: 'avenia-br', hideRate: false })
+        await waitFor(() => expect(rows().shownRate).toBe(5.4))
+        const before = { ...rows() }
+        expect(before).toMatchObject({ providerId: 'avenia-br', hideRate: false, providerFee: 'R$1.04' })
 
         act(() => {
             void mockSurface!.payQR()
@@ -558,8 +565,9 @@ describe('an Avenia payment waits on its review while the passkey is open', () =
         // the passkey prompt is open: the same figures and the same provider
         expect(surface().loadingState).toBe('Approve transaction')
         expect(rows().providerId).toBe('avenia-br')
-        expect(rows().shownRate).toBeCloseTo(42.5 / 8.062211, 6)
+        expect(rows().shownRate).toBe(5.4)
         expect(rows().hideRate).toBe(false)
+        expect(rows().providerFee).toBe('R$1.04')
     })
 
     it('a dismissed passkey returns to a usable review, and the next tap signs the same payment', async () => {
@@ -593,22 +601,33 @@ describe('an Avenia payment waits on its review while the passkey is open', () =
     })
 })
 
-// A Pix QR review shows one rate, the reais over the USD that leaves the wallet with every fee inside,
-// and no fee row (Aleks, 2026-12-08). The provider's split below differs on purpose, to prove the flow
-// does not read it.
-describe('a Pix QR review shows one rate with every fee inside', () => {
-    const rows = () => mockSurface as unknown as { shownRate: number | null; hideRate: boolean; providerFee?: unknown }
+// An Avenia QR review shows the review's rate and fee rows (TASK-24967: the variable fees in the rate, the
+// flat fee as the row), or neither row; never the market rate. The pair below differs from the legacy
+// `rate` and `fixedFeeBrl` on purpose, to prove which fields the flow reads. Manteca's QR form is unchanged.
+describe("an Avenia QR review shows the review's rate and fee rows", () => {
+    const rows = () =>
+        mockSurface as unknown as { shownRate: number | null; hideRate: boolean; providerFee: string | undefined }
 
     beforeEach(() => {
         mockRoutes = [payRoute('avenia')]
     })
 
-    it('R$42.50 over 8.062211 USD, not the split exchangeRate and providerFeeBrl', async () => {
+    it('the review’s exchangeRate and providerFeeBrl, not the legacy rate and fixedFeeBrl', async () => {
+        // 8.062211 × 5.40 − 1.04 = R$42.50
         mockPixApi.previewPayment.mockResolvedValue({ ...review, exchangeRate: '5.400000', providerFeeBrl: '1.04' })
         renderScan()
         await screen.findByText('Payment form')
-        await waitFor(() => expect(rows().shownRate).toBeCloseTo(42.5 / 8.062211, 6))
+        await waitFor(() => expect(rows().shownRate).toBe(5.4))
         expect(rows().hideRate).toBe(false)
+        expect(rows().providerFee).toBe('R$1.04')
+    })
+
+    it('neither row when the review carries no pair', async () => {
+        mockPixApi.previewPayment.mockResolvedValue(review)
+        renderScan()
+        await screen.findByText('Payment form')
+        await waitFor(() => expect(mockPixApi.previewPayment).toHaveBeenCalled())
+        await waitFor(() => expect(rows().hideRate).toBe(true))
         expect(rows().providerFee).toBeUndefined()
     })
 })

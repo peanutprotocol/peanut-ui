@@ -23,7 +23,7 @@ const display = {
     withdrawUsd: '92.504310',
     rate: '5.445692',
     fixedFeeBrl: '0.75',
-    // the provider's split (92.504310 × 5.445692 − 0.75 = R$503.00); the form shows R$503.00 ÷ $92.504310 = 5.44
+    // the variable fees in the rate, the flat fee as the row: 92.504310 × 5.445692 − 0.75 = R$503.00
     exchangeRate: '5.445692',
     providerFeeBrl: '0.75',
     arrivalEstimateSeconds: 60,
@@ -34,6 +34,8 @@ const save = { savedName: null, isOffered: false, checked: false, nickname: '', 
 const amount = {
     seed: { amount: '503', denomination: 'BRL' as const },
     price: 5.4,
+    // the minimum's quote: its rate, and a fee that is not the user's
+    rateAndFee: { exchangeRate: 5.37, providerFeeBrl: '0.98' },
     pending: false,
     isLoading: false,
     isError: false,
@@ -71,19 +73,20 @@ const renderForm = (props: Partial<Parameters<typeof PixWithdrawForm>[0]> = {}) 
 
 describe('PixWithdrawForm', () => {
     // the Pix-key payment form, with the withdrawal's lead word and button (ruling 2026-11-12)
-    it('leads with Withdrawing, the holder, their CPF and bank; then one rate with every fee inside, the exact total and the provider', () => {
+    it('leads with Withdrawing, the holder, their CPF and bank; then the rate, the sponsored Peanut fee, the flat provider fee, the exact total and the provider', () => {
         renderForm()
         expect(screen.getByText(en.pix.withdraw.withdrawing)).toBeInTheDocument()
         expect(screen.getByText('Ana Souza')).toBeInTheDocument()
         // a CPF key is the holder's own tax ID: shown once, punctuated
         expect(screen.getByText('CPF 111.444.777-35')).toBeInTheDocument()
         expect(screen.getByText('Banco Inter')).toBeInTheDocument()
-        // the reais paid out over the USD debited, the flat fee inside: no fee row beside it
-        expect(screen.getByText('1 USD = 5.44 BRL')).toBeInTheDocument()
+        // the review's rate, the variable fees inside (TASK-24967)
+        expect(screen.getByText('1 USD = 5.45 BRL')).toBeInTheDocument()
         expect(screen.queryByText(en.common.peanutFee)).toBeNull()
         expect(screen.queryByText(en.common.sponsoredByPeanut)).toBeNull()
-        expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
-        expect(screen.queryByText('R$0.75')).toBeNull()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
+        // the flat fee alone
+        expect(screen.getByText('R$0.75')).toBeInTheDocument()
         // the exact wallet debit the quote names, as the removed review showed it
         expect(screen.getByText(en.withdraw.confirm.youPay)).toBeInTheDocument()
         expect(screen.getByText('$92.50')).toBeInTheDocument()
@@ -129,8 +132,8 @@ describe('PixWithdrawForm', () => {
         expect(screen.getByText(en.pix.withdraw.withdrawing)).toBeInTheDocument()
     })
 
-    // a provider with no flat fee: the same rate rule
-    it('shows the same one rate for a provider with no flat fee', () => {
+    // a provider whose fees all sit in the rate sends a zero flat fee: no fee line, the same rate rule
+    it('shows no fee row for a provider with no flat fee', () => {
         renderForm({
             display: { ...display, fixedFeeBrl: '0', bankName: null, provider: 'Manteca' },
             providerId: 'manteca-br',
@@ -151,8 +154,8 @@ describe('PixWithdrawForm', () => {
         expect(screen.getByText('$92.50')).toBeInTheDocument()
     })
 
-    // a refused quote has no numbers: the message and its action stand under the amount, and no rate claims one
-    it('shows a refused quote as its message and action, with Confirm off and no rate, fee or total row', () => {
+    // a refused quote has no numbers: the field converts with the indicative quote, the message and its action stand under the amount
+    it('shows a refused quote as its message and action, with Confirm off and no fee or total row', () => {
         renderForm({
             display: null,
             total: undefined,
@@ -164,22 +167,63 @@ describe('PixWithdrawForm', () => {
         })
         expect(screen.getByText(en.pix.withdraw.errors.limitExceeded)).toBeInTheDocument()
         expect(screen.getByRole('button', { name: en.common.retry })).toBeInTheDocument()
-        expect(screen.queryByText(en.qrPay.info.exchangeRate)).toBeNull()
+        expect(screen.getByText('1 USD = 5.37 BRL')).toBeInTheDocument()
         expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
         expect(screen.queryByText(en.withdraw.confirm.youPay)).toBeNull()
         expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
     })
 
-    // before an amount there is no rate of the user's to show: the minimum's quote is never one
-    it('shows no rate row before an amount', () => {
-        renderForm({ display: null, total: undefined, canConfirm: false })
+    // Aleks, 2026-11-15 (staging): before an amount the row read "1 USD = 4.94 BRL", R$5 over the USDC that pays
+    // the minimum with every fee in. It is the minimum quote's own rate, to two decimals, and no fee row yet.
+    it.each([
+        [5.299417064122946, '1 USD = 5.30 BRL'],
+        [5.728962, '1 USD = 5.73 BRL'],
+        [5.4, '1 USD = 5.40 BRL'],
+    ])(
+        'before the review, prints the indicative quote’s exchangeRate %s as %s, and no fee row',
+        (exchangeRate, shown) => {
+            renderForm({
+                display: null,
+                total: undefined,
+                canConfirm: false,
+                // the field still converts with amount ÷ USDC (4.94), never shown
+                amount: { ...amount, price: 4.941639, rateAndFee: { exchangeRate, providerFeeBrl: '0.98' } },
+            })
+            expect(screen.getByText(shown)).toBeInTheDocument()
+            expect(screen.queryByText('1 USD = 4.94 BRL')).toBeNull()
+            expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
+        }
+    )
+
+    it('keeps the rate row, empty, while the indicative quote loads', () => {
+        renderForm({
+            display: null,
+            total: undefined,
+            canConfirm: false,
+            amount: { ...amount, rateAndFee: undefined },
+        })
+        expect(screen.getByText(en.qrPay.info.exchangeRate)).toBeInTheDocument()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+    })
+
+    // the API sends the pair only where it is proven: an Avenia screen then shows neither row, never a derived rate
+    it('shows neither the rate nor the fee row where Avenia’s answer carries no pair', () => {
+        const { exchangeRate: _rate, providerFeeBrl: _fee, ...withoutPair } = display
+        const view = renderForm({ display: withoutPair })
+        expect(screen.queryByText(en.qrPay.info.exchangeRate)).toBeNull()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+        expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
+        expect(screen.queryByText('R$0.75')).toBeNull()
+        view.unmount()
+
+        renderForm({ display: null, total: undefined, canConfirm: false, amount: { ...amount, rateAndFee: null } })
         expect(screen.queryByText(en.qrPay.info.exchangeRate)).toBeNull()
         expect(screen.queryByText(/^1 USD =/)).toBeNull()
     })
 
-    // Aleks, 2026-12-08: the field showed the last amount's USD and rate, then jumped once the new quote
-    // landed. While the amount on screen is quoted, the conversion and the rate load and show no figure.
-    it('loads the conversion and the rate while the amount on screen is quoted, and shows no older figure', () => {
+    // Aleks, 2026-12-08: the field showed the last amount's USD and rate, then blinked to the new ones. While the
+    // amount on screen is quoted, the conversion, the rate and the fee load; the fee row stays on screen.
+    it('loads the conversion, the rate and the fee while the amount on screen is quoted, and shows no older figure', () => {
         const { container } = renderForm({
             display: null,
             total: null,
@@ -187,10 +231,11 @@ describe('PixWithdrawForm', () => {
             amount: { ...amount, pending: true },
         })
         expect(screen.getByText(en.qrPay.info.exchangeRate)).toBeInTheDocument()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
         expect(screen.queryByText(/^1 USD =/)).toBeNull()
         expect(screen.queryByText(/≈/)).toBeNull()
-        // the conversion line, the rate row and the Total row
-        expect(container.querySelectorAll('.animate-spin')).toHaveLength(3)
+        // the conversion line, the rate, the fee and the Total
+        expect(container.querySelectorAll('.animate-spin')).toHaveLength(4)
     })
 
     // the quote of the amount on screen is in flight: the Total row waits for it rather than showing an estimate

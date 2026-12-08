@@ -49,60 +49,84 @@ describe('usePixQuoteCurrency', () => {
         mockSettled = null
     })
 
-    // Chip on ui#4106, then Aleks 2026-12-08: with R$100 quoted, typing R$200 kept R$100's figures on screen
-    it('marks the amount on screen pending as soon as it changes, until its own quote lands', async () => {
+    // Chip on ui#4106: with R$100 quoted, typing R$200 kept the R$100 fee on screen for the debounce
+    it('stops naming the quote’s fee as the user’s as soon as the amount on screen changes', async () => {
         mockQuote.mockImplementation(async (request: { amountBrl?: string }) => ({
             ...TYPED,
             amountBrl: request.amountBrl,
+            exchangeRate: '5.400000',
+            providerFeeBrl: '1.36',
         }))
         const { result, rerender } = renderHook(
             ({ typed }: { typed: string }) => usePixQuoteCurrency('deposit', typed, '20', true),
             { wrapper, initialProps: { typed: '100' } }
         )
         await waitFor(() => expect(result.current.quotesTypedAmount).toBe(true))
-        expect(result.current.quotePending).toBe(false)
 
         // R$200 typed, the debounce still holds R$100: the quote on screen is not this amount's
         mockSettled = { value: '100' }
         rerender({ typed: '200' })
+        expect(result.current.rateAndFee).toEqual({ exchangeRate: 5.4, providerFeeBrl: '1.36' })
         expect(result.current.quotesTypedAmount).toBe(false)
-        expect(result.current.quotePending).toBe(true)
+    })
 
+    // the rate row is the quote's exchangeRate; the field still converts with amount ÷ USDC
+    // (R$5 ÷ 1.0118 = 4.94), and the fee is the user's only on the typed amount's quote
+    it('names the quote’s rate and fee apart from the price the field converts with', async () => {
+        mockQuote.mockImplementation(async (request: { amountBrl?: string }) =>
+            request.amountBrl === '106.75'
+                ? { ...TYPED, exchangeRate: '5.400000', providerFeeBrl: '1.36' }
+                : { ...WITHDRAW_MINIMUM, usdcAmount: '1.011800', exchangeRate: '5.370000', providerFeeBrl: '0.43' }
+        )
+        const { result, rerender } = renderHook(
+            ({ typed }: { typed?: string }) => usePixQuoteCurrency('withdraw', typed, '5', true),
+            { wrapper, initialProps: { typed: undefined as string | undefined } }
+        )
+        await waitFor(() => expect(result.current.rateAndFee).toEqual({ exchangeRate: 5.37, providerFeeBrl: '0.43' }))
+        expect(result.current.quotesTypedAmount).toBe(false)
+        expect(result.current.price!.sell).toBeCloseTo(4.9417, 3)
+
+        rerender({ typed: '106.75' })
+        await waitFor(() => expect(result.current.quotesTypedAmount).toBe(true))
+        expect(result.current.rateAndFee).toEqual({ exchangeRate: 5.4, providerFeeBrl: '1.36' })
+        expect(result.current.price!.sell).toBeCloseTo(106.75 / 20.020325, 6)
+    })
+
+    // Aleks, 2026-12-08: with R$100 quoted, typing R$200 showed R$100's USD and rate, then blinked to R$200's
+    it('marks the amount on screen pending until its own quote lands; never under the minimum or with no amount', async () => {
+        mockQuote.mockImplementation(async (request: { amountBrl?: string }) => ({
+            ...TYPED,
+            amountBrl: request.amountBrl,
+        }))
+        const { result, rerender } = renderHook(
+            ({ typed }: { typed?: string }) => usePixQuoteCurrency('deposit', typed, '20', true),
+            { wrapper, initialProps: { typed: undefined as string | undefined } }
+        )
+        expect(result.current.quotePending).toBe(false)
+        rerender({ typed: '5' })
+        expect(result.current.quotePending).toBe(false)
+
+        rerender({ typed: '100' })
+        await waitFor(() => expect(result.current.quotesTypedAmount).toBe(true))
+        expect(result.current.quotePending).toBe(false)
+
+        // R$200 typed, the debounce still holds R$100: pending until R$200's own quote lands
+        mockSettled = { value: '100' }
+        rerender({ typed: '200' })
+        expect(result.current.quotePending).toBe(true)
         mockSettled = null
         rerender({ typed: '200' })
         await waitFor(() => expect(result.current.quotesTypedAmount).toBe(true))
         expect(result.current.quotePending).toBe(false)
     })
 
-    // the field converts with amount ÷ USDC, every fee in: the minimum's before an amount, then the typed amount's
-    it('prices the field with the quote’s amount over its USDC, every fee inside', async () => {
-        mockQuote.mockImplementation(async (request: { amountBrl?: string }) =>
-            request.amountBrl === '106.75' ? TYPED : { ...WITHDRAW_MINIMUM, usdcAmount: '1.011800' }
-        )
-        const { result, rerender } = renderHook(
-            ({ typed }: { typed?: string }) => usePixQuoteCurrency('withdraw', typed, '5', true),
-            { wrapper, initialProps: { typed: undefined as string | undefined } }
-        )
-        await waitFor(() => expect(result.current.price).not.toBeNull())
-        expect(result.current.quotesTypedAmount).toBe(false)
-        expect(result.current.quotePending).toBe(false)
-        expect(result.current.price!.sell).toBeCloseTo(4.9417, 3)
-
-        rerender({ typed: '106.75' })
-        await waitFor(() => expect(result.current.quotesTypedAmount).toBe(true))
-        expect(result.current.price!.sell).toBeCloseTo(106.75 / 20.020325, 6)
-    })
-
-    // an amount under the minimum is refused before any quote: nothing to wait for
-    it('is never pending for an amount under the minimum, or with no amount', async () => {
-        mockQuote.mockResolvedValue(WITHDRAW_MINIMUM)
-        const { result, rerender } = renderHook(
-            ({ typed }: { typed?: string }) => usePixQuoteCurrency('withdraw', typed, '5', true),
-            { wrapper, initialProps: { typed: undefined as string | undefined } }
-        )
-        expect(result.current.quotePending).toBe(false)
-        rerender({ typed: '3' })
-        expect(result.current.quotePending).toBe(false)
+    it('has no rate and fee while the quote loads, and null when it sends neither', async () => {
+        let answer!: (quote: unknown) => void
+        mockQuote.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+        const { result } = renderHook(() => usePixQuoteCurrency('withdraw', undefined, '5', true), { wrapper })
+        expect(result.current.rateAndFee).toBeUndefined()
+        answer(WITHDRAW_MINIMUM)
+        await waitFor(() => expect(result.current.rateAndFee).toBeNull())
     })
 
     it("prices the route's minimum before an amount is typed: no whole-balance quote, no eligibility read", async () => {

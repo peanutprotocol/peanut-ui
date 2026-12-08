@@ -132,7 +132,7 @@ test.describe('Pix on the Avenia route', () => {
     })
 
     // the Pix-key payment form, with Withdrawing and Confirm (ruling 2026-11-12)
-    test('the form leads with the key holder, offers to save the key, and shows one rate with every fee inside', async ({
+    test('the form leads with the key holder, offers to save the key, shows Avenia’s own rate and every fee as one row', async ({
         page,
     }) => {
         await open(
@@ -143,10 +143,12 @@ test.describe('Pix on the Avenia route', () => {
         await expect(page.getByText('Ana Souza')).toBeVisible()
         await expect(page.getByText('Banco Inter')).toBeVisible()
         await expect(page.getByText('Save to favorites')).toBeVisible()
-        // Aleks, 2026-12-08: the reais over the USD debited (R$503 ÷ $92.504310), the flat fee inside, no fee row
-        await expect(page.getByText('Provider fee', { exact: true })).toHaveCount(0)
+        await expect(page.getByText('Provider fee', { exact: true })).toHaveCount(1)
+        // the owner, 15 Nov, "Option A": every fee, not the flat R$0.75 alone, and Avenia's rate with no fee in it
+        await expect(page.getByText('R$2.07')).toBeVisible()
         await expect(page.getByText('R$0.75')).toHaveCount(0)
-        await expect(page.getByText('1 USD = 5.44 BRL')).toBeVisible()
+        await expect(page.getByText('1 USD = 5.46 BRL')).toBeVisible()
+        await expect(page.getByText('Sponsored by Peanut!')).toBeVisible()
         // the exact wallet debit the quote names, never the field's estimate
         await expect(page.getByText('$92.50')).toBeVisible()
         await expect(page.getByText('Save vs card')).toHaveCount(0)
@@ -222,16 +224,14 @@ test.describe('A merchant Pix code on the Avenia route', () => {
         })
     })
 
-    test('a code with its own amount: the QR form with the merchant, one rate with every fee inside and Avenia, and no Manteca call', async ({
+    test('a code with its own amount: the QR form with the merchant, the provider fee and Avenia, and no Manteca call', async ({
         page,
     }) => {
         await open(page, qrPay(FIXED, 'qr-pay-avenia-form'))
         await expect(page.getByText('PADARIA PAO DOURADO LTDA')).toBeVisible({ timeout: 60_000 })
         await expect(page.getByText('Paying')).toBeVisible()
-        // R$42.50 over the $8.062211 that leaves the wallet, the flat fee inside: no fee row
-        await expect(page.getByText('1 USD = 5.27 BRL')).toBeVisible()
-        await expect(page.getByText('Provider fee', { exact: true })).toHaveCount(0)
-        await expect(page.getByText('R$0.75')).toHaveCount(0)
+        await expect(page.getByText('Provider fee', { exact: true })).toBeVisible()
+        await expect(page.getByText('R$0.75')).toBeVisible()
         await expect(page.getByText('Avenia', { exact: true })).toBeVisible()
         expect(await requests(page)).toContain('POST /pix/pay/preview')
         expect((await requests(page)).some((call) => call.includes('/manteca/qr-payment'))).toBe(false)

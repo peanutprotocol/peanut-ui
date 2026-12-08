@@ -47,12 +47,13 @@ export function QrPayFormView() {
         merchantName,
         merchantTaxId,
         recipientBankName,
+        providerFee,
         noFee,
         providerId,
         amountFixed,
         shownRate,
-        ratePending,
         hideRate,
+        conversionPending,
         pixKeyLabel,
         pixKeyOwner,
         isAwaitingPixKeyOwner,
@@ -211,7 +212,7 @@ export function QrPayFormView() {
                         }}
                         setSecondaryAmount={setAmount}
                         disabled={!!qrPayment || isLoading || amountFixed}
-                        conversionPending={ratePending}
+                        conversionPending={conversionPending}
                         walletBalance={balance ? formatUnits(balance, PEANUT_WALLET_TOKEN_DECIMALS) : undefined}
                         hideBalance
                         // only show balance error if limits blocking card is not displayed (warnings can coexist)
@@ -239,11 +240,12 @@ export function QrPayFormView() {
                         rate={
                             hideRate
                                 ? undefined
-                                : ratePending
+                                : conversionPending
                                   ? null
                                   : { price: shownRate ?? currency.price, code: currency.code }
                         }
                         savings={savings}
+                        providerFee={providerFee}
                         noFee={noFee}
                         providerId={providerId}
                     />

@@ -14,9 +14,11 @@ import { AmountCard } from '@/features/payments/shared/components/AmountCard'
 import { PaymentDetailsCard } from '@/features/payments/shared/components/PaymentDetailsCard'
 import { RecipientCard } from '@/features/payments/shared/components/RecipientCard'
 import { SaveRecipientCard, type SaveRecipientState } from '@/features/payments/shared/components/SaveRecipientCard'
-import { pixQuotePrice } from '@/features/pix/pixQuote.utils'
+import { pixShownRate } from '@/features/pix/pixFlow.utils'
+import { pixRateAndFee, showsProviderRateAndFee, type PixRateAndFee } from '@/features/pix/pixRateAndFee'
 import type { PixWithdrawDisplay } from '@/services/pix'
 import type { ProviderId } from '@/types/provider.types'
+import { formatBankAmount } from '@/utils/currency'
 import { pixKeyOwnerDetails } from '@/utils/pix.utils'
 import { formatPixKey } from '@/utils/pix-key-format.utils'
 import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
@@ -34,9 +36,9 @@ export interface PixWithdrawAmountSeed {
  * another person's (`ownAccount` false), the same form is a send to them and
  * leads with "Sending" (TASK-24947). The recipient card, the save
  * card, the amount card and the details card are the payment form's own
- * parts; the details card shows the quote's rate, every fee inside, and the
- * exact reais and wallet debit the quote names. Dumb view: the flow owns the
- * quote, the preview, the draft and the confirm.
+ * parts; the details card adds the provider's flat fee where the quote
+ * carries one, and the exact reais and wallet debit the quote names. Dumb
+ * view: the flow owns the quote, the preview, the draft and the confirm.
  *
  * The save card stores the key through POST /manteca/pix-key/saved; an own key
  * lands under Withdraw once api#2129 is deployed (before it, the save stores a
@@ -74,7 +76,9 @@ export function PixWithdrawForm({
         seed: PixWithdrawAmountSeed | null
         /** BRL per USD the field converts with: the quote in hand's ratio for the amount as entered (payout per USD entered, or per USD debited for typed reais), else the indicative quote's; null while it loads. */
         price: number | null
-        /** The amount on screen is still being quoted: the conversion and the rate load, never an older amount's figures. */
+        /** The indicative quote's own rate and fee rows (`usePixQuoteCurrency`): undefined while it loads, null when it sends none. */
+        rateAndFee?: PixRateAndFee | null
+        /** The amount on screen is still being quoted: the conversion, the rate and the fee load, never an older amount's figures. */
         pending: boolean
         isLoading: boolean
         isError: boolean
@@ -111,12 +115,39 @@ export function PixWithdrawForm({
     const [seed] = useState(amount.seed)
     // as the payment form: the holder's name leads, the key and tax ID under it; an unnamed holder leaves the key as the heading
     const details = recipient.holderName ? pixKeyOwnerDetails(recipient.pixKey, recipient.taxIdMasked) : null
-    // One rate, the reais paid out per USD debited with every fee inside, once the amount on screen is
-    // quoted; it loads while that quote is in flight and shows nothing before an amount
-    const quotedPrice = display
-        ? pixQuotePrice({ amountBrl: display.amountBrl, usdcAmount: display.withdrawUsd })
-        : null
-    const rate = quotedPrice ? { price: quotedPrice, code: 'BRL' } : amount.pending ? null : undefined
+    // Avenia: the API's rate, from the review once it answers and from the minimum's quote before it,
+    // and the flat fee row once the amount on screen is reviewed (TASK-24967); neither row when the API
+    // sends neither, never a rate worked out from the amounts. While the amount on screen is quoted, both load.
+    const providerRows = showsProviderRateAndFee(providerId)
+    const reviewedPair = display ? pixRateAndFee(display) : null
+    const rate = amount.pending
+        ? null
+        : providerRows
+          ? display
+              ? reviewedPair
+                  ? { price: reviewedPair.exchangeRate, code: 'BRL' }
+                  : undefined
+              : amount.rateAndFee === undefined
+                ? null
+                : amount.rateAndFee
+                  ? { price: amount.rateAndFee.exchangeRate, code: 'BRL' }
+                  : undefined
+          : // another provider: the preview's all-in rate once it answers, before it the quote the field converts with
+            display
+            ? { price: Number(pixShownRate(display)), code: 'BRL' }
+            : amount.price !== null
+              ? { price: amount.price, code: 'BRL' }
+              : null
+    const providerFee = providerRows
+        ? reviewedPair
+            ? formatBankAmount(reviewedPair.providerFeeBrl, 'BRL')
+            : amount.pending
+              ? null
+              : undefined
+        : // the rate holds the percentage fees; a flat fee is its own line, and a provider that charges none shows no line
+          display && Number(display.fixedFeeBrl) > 0
+          ? formatBankAmount(display.fixedFeeBrl, 'BRL')
+          : undefined
 
     const confirm = (
         <Button
@@ -178,7 +209,13 @@ export function PixWithdrawForm({
                     </Callout>
                 )}
 
-                <PaymentDetailsCard rate={rate} payout={payout} total={total} providerId={providerId} />
+                <PaymentDetailsCard
+                    rate={rate}
+                    providerFee={providerFee}
+                    payout={payout}
+                    total={total}
+                    providerId={providerId}
+                />
 
                 {addMoneyActions ? (
                     <WithdrawAddMoneyActions {...addMoneyActions}>{confirm}</WithdrawAddMoneyActions>

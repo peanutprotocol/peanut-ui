@@ -12,12 +12,14 @@ jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
 const mockFetchUser = jest.fn(() => Promise.resolve(null))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ fetchUser: mockFetchUser }) }))
+let mockRateAndFee: { exchangeRate: number; providerFeeBrl: string } | null | undefined = null
 let mockQuotesTypedAmount = false
 let mockQuotePending = false
 jest.mock('@/features/pix/usePixQuoteCurrency', () => ({
     usePixQuoteCurrency: () => ({
         code: 'BRL',
         price: { sell: 5.4, buy: 5.5 },
+        rateAndFee: mockRateAndFee,
         quotesTypedAmount: mockQuotesTypedAmount,
         quotePending: mockQuotePending,
     }),
@@ -103,30 +105,46 @@ const renderAt = (
 describe('PixDepositFlow and the URL', () => {
     beforeEach(() => {
         jest.clearAllMocks()
+        mockRateAndFee = null
         mockQuotesTypedAmount = false
         mockQuotePending = false
     })
 
-    // one rate, every fee inside, the price the field converts with: nothing before an amount, a loader
-    // while the amount on screen is quoted, then that amount's rate; never a fee row (Aleks, 2026-12-08)
-    it('shows no rate before an amount, loads while the amount is quoted, then the amount’s own rate and no fee', () => {
-        const before = renderAt('')
-        expect(screen.getByTestId('amount-step')).toBeInTheDocument()
-        expect(screen.queryByText(en.common.exchangeRate)).toBeNull()
-        before.unmount()
+    // the amount step shows the quote's rate, the minimum's before an amount, and the fee once the
+    // amount on screen is quoted (TASK-24967); never R$5 over the USDC that pays it
+    it('shows the minimum quote’s exchangeRate and no fee before an amount, then the fee of the typed amount', () => {
+        mockRateAndFee = { exchangeRate: 5.37, providerFeeBrl: '0.95' }
+        const view = renderAt('')
+        expect(screen.getByText('1 USD = 5.37 BRL')).toBeInTheDocument()
+        expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
+        view.unmount()
 
-        mockQuotePending = true
-        const pending = renderAt('')
-        expect(screen.getByText(en.common.exchangeRate)).toBeInTheDocument()
-        expect(screen.queryByText(/^1 USD =/)).toBeNull()
-        expect(screen.getByText('conversion loading')).toBeInTheDocument()
-        pending.unmount()
-
-        mockQuotePending = false
+        mockRateAndFee = { exchangeRate: 5.796567, providerFeeBrl: '0.75' }
         mockQuotesTypedAmount = true
         renderAt('')
-        expect(screen.getByText('1 USD = 5.50 BRL')).toBeInTheDocument()
-        expect(screen.queryByText('conversion loading')).toBeNull()
+        expect(screen.getByText('1 USD = 5.80 BRL')).toBeInTheDocument()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
+        expect(screen.getByText('R$0.75')).toBeInTheDocument()
+    })
+
+    // Aleks, 2026-12-08: while the amount on screen is quoted, the conversion, the rate and the fee load; the fee
+    // row stays on screen and no older figure shows first
+    it('loads the conversion, the rate and the fee while the amount on screen is quoted', () => {
+        mockRateAndFee = { exchangeRate: 5.37, providerFeeBrl: '0.95' }
+        mockQuotePending = true
+        renderAt('')
+        expect(screen.getByText('conversion loading')).toBeInTheDocument()
+        expect(screen.getByText(en.common.exchangeRate)).toBeInTheDocument()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+        expect(screen.queryByText('R$0.95')).toBeNull()
+    })
+
+    it('shows neither row when the quote carries no pair', () => {
+        mockRateAndFee = null
+        renderAt('')
+        expect(screen.getByTestId('amount-step')).toBeInTheDocument()
+        expect(screen.queryByText(en.common.exchangeRate)).toBeNull()
         expect(screen.queryByText(en.pix.withdraw.fee)).toBeNull()
     })
 
