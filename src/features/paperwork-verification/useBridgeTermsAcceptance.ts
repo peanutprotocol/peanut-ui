@@ -18,6 +18,7 @@ export function useBridgeTermsAcceptance() {
         setFailed(false)
         const promise = acceptBridgeTerms()
             .then((outcome) => outcome.accepted || !!outcome.nothingToAccept)
+            .catch(() => false)
             .then((ok) => {
                 setFailed(!ok)
                 return ok
