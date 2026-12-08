@@ -35,7 +35,7 @@ jest.mock('@/components/Provider/ProviderHelp', () => ({
 }))
 const mockOpenAddMoney = jest.fn()
 let mockBankSent: { usd: number | null } | undefined
-let mockProviderFee: string | undefined = undefined
+let mockProviderFee: string | null | undefined = undefined
 let mockShownRate: number | null = null
 let mockHideRate = false
 let mockConversionPending = false
@@ -163,10 +163,14 @@ describe('QrPayFormView', () => {
     })
 
     // Aleks, 2026-12-08: while the reais typed are reviewed, no earlier figure stands for them
-    it('loads the conversion and the rate while the reais typed are reviewed', () => {
+    it('loads the conversion, the rate and the fee while the reais typed are reviewed', () => {
         mockConversionPending = true
+        // no review of the typed reais yet: the flow hides no row while it loads
+        mockHideRate = true
+        mockProviderFee = null
         renderWithIntl(<QrPayFormView />)
         expect(screen.getByText(en.qrPay.info.exchangeRate)).toBeInTheDocument()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
         expect(screen.queryByText(/^1 USD =/)).toBeNull()
         expect(screen.queryByText(/≈/)).toBeNull()
     })

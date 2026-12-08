@@ -140,6 +140,16 @@ describe('PixDepositFlow and the URL', () => {
         expect(screen.queryByText('R$0.95')).toBeNull()
     })
 
+    // Chip on ui#4529: after a quote that sent no pair, the next amount's rows load instead of popping in
+    it('loads the rate and the fee rows for a new amount even after a quote that sent no pair', () => {
+        mockRateAndFee = null
+        mockQuotePending = true
+        renderAt('')
+        expect(screen.getByText(en.common.exchangeRate)).toBeInTheDocument()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+    })
+
     it('shows neither row when the quote carries no pair', () => {
         mockRateAndFee = null
         renderAt('')

@@ -238,10 +238,10 @@ export function QrPayFormView() {
 
                     <PaymentDetailsCard
                         rate={
-                            hideRate
-                                ? undefined
-                                : conversionPending
-                                  ? null
+                            conversionPending
+                                ? null
+                                : hideRate
+                                  ? undefined
                                   : { price: shownRate ?? currency.price, code: currency.code }
                         }
                         savings={savings}

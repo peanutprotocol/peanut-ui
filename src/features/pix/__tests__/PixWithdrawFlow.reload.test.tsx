@@ -992,6 +992,18 @@ describe('PixWithdrawFlow refused preview', () => {
         expect(storedForm().destination).toBe(KEY)
     })
 
+    // Chip on ui#4529: a refusal of R$503 must not leave R$503's price on the next amount while it is typed
+    it('after a refusal, a new amount being typed loads its conversion instead of the old price', async () => {
+        refuse(422, 'PIX_LIMIT_EXCEEDED')
+        renderAt(REVIEW)
+        expect(await screen.findByText(en.pix.withdraw.errors.limitExceeded)).toBeInTheDocument()
+        // the refused amount itself shows its conversion and the refusal, no spinner
+        expect(screen.getByText(/≈/)).toBeInTheDocument()
+
+        fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '300' } })
+        expect(screen.queryByText(/≈/)).toBeNull()
+    })
+
     // a paused or dormant provider answers 503: the route may say so now, so the capabilities are read again
     it('a paused provider: Retry, and the route read again', async () => {
         refuse(503, 'PROVIDER_UNAVAILABLE')

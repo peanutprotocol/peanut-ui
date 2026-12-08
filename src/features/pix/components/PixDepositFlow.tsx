@@ -92,7 +92,7 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
     const rateAndFee = currencyData.rateAndFee
     const pending = currencyData.quotePending
     const rateRows =
-        showsProviderRateAndFee(providerId) && rateAndFee !== null ? (
+        showsProviderRateAndFee(providerId) && (pending || rateAndFee !== null) ? (
             <PixRateAndFeeCard
                 rate={pending ? null : (rateAndFee?.exchangeRate ?? null)}
                 providerFeeBrl={
