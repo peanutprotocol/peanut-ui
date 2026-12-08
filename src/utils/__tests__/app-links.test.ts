@@ -43,12 +43,11 @@ describe('App Links', () => {
         }
     })
 
-    it('verifies open.peanut.me on Android in its own filter, for every path', () => {
-        const filters = [...manifest.matchAll(/<intent-filter android:autoVerify="true">([\s\S]*?)<\/intent-filter>/g)]
-        const openHost = filters.filter((f) => f[1].includes('android:host="open.peanut.me"'))
-        expect(openHost).toHaveLength(1)
-        // a path in this filter would narrow it; peanut.me in it would widen peanut.me to every path
-        expect(openHost[0][1]).not.toMatch(/android:path|android:host="peanut\.me"/)
+    // open.peanut.me is the iOS-only hand-off host (TASK-25790 M4); Android arrives through intent:// and the
+    // install referrer. Android 6-11 verify all autoVerify hosts together, so one host without assetlinks.json
+    // would also stop peanut.me App Links on those devices until the next store release.
+    it('keeps the iOS-only open.peanut.me host out of Android', () => {
+        expect(manifest).not.toContain('open.peanut.me')
     })
 
     it('keeps the iOS and Android lists in parity', () => {
