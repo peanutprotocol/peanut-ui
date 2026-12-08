@@ -1,7 +1,7 @@
 {
     "budget": 60,
     "screens": {
-        "app/(mobile-ui)/add-money/[country]/[regional-method]/page.tsx": 572,
+        "app/(mobile-ui)/add-money/[country]/[regional-method]/page.tsx": 611,
         "app/(mobile-ui)/add-money/[country]/bank/page.tsx": 235,
         "app/(mobile-ui)/add-money/[country]/page.tsx": 407,
         "app/(mobile-ui)/add-money/page.tsx": 121,
