@@ -133,7 +133,7 @@ export function RewardsV3Screen() {
                                 ) : (
                                     showMoney && (
                                         <div className="flex flex-col items-center gap-1">
-                                            <p className="text-body-s text-foreground-secondary">{t('youHave')}</p>
+                                            {/* the amount leads, the text goes under it (Konrad's review, 8 Dec) */}
                                             <p className="text-heading-xl text-foreground-primary">
                                                 {money(spendableUsd(data.balance.availableUsd))}
                                             </p>
@@ -162,7 +162,7 @@ export function RewardsV3Screen() {
                                         onClick={() => setHistoryOpen(true)}
                                         data-testid="rewards-history"
                                     >
-                                        {t('seeHistory')}
+                                        {t('history')}
                                     </LinkButton>
                                 )}
                             </Card>

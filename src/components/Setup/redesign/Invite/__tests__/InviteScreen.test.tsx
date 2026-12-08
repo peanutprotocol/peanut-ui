@@ -926,9 +926,7 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         stashInvite('mike', EInviteType.DIRECT)
         renderInvite({ residence: 'BR' })
         await advance(0)
-        expect(screen.getByText(loose(offer()))).toHaveTextContent(
-            'Get $10 back on your first $100 spent with the Peanut Card or QR.'
-        )
+        expect(screen.getByText(loose(offer()))).toHaveTextContent('Get $10 back when you spend $100.')
     })
 
     it.each([

@@ -136,8 +136,8 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$30')).toBeInTheDocument()
-        expect(within(balance).getByText('$20 expires on Mar 5.')).toBeInTheDocument()
-        expect(within(balance).getByText('to spend on card or QR payments.')).toBeInTheDocument()
+        expect(within(balance).getByText('$20 expires Mar 5.')).toBeInTheDocument()
+        expect(within(balance).getByText('You have rewards to spend on card or QR.')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until Jan 7')
 
         expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250 spent → +$10')
@@ -171,10 +171,9 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByText('Active')).toBeInTheDocument()
-        expect(within(sheet).getByText('$100 - $10k')).toBeInTheDocument()
+        expect(within(sheet).getByText('$100 - $10k spent')).toBeInTheDocument()
         expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250 spent+$10')
-        // the big avatar wears the same ring and active dot as the row
+        // the avatar wears the same ring and active dot as the row
         expect(within(sheet).getByTestId('friend-progress-ring')).toBeInTheDocument()
         expect(within(sheet).getByRole('img', { name: 'Active' })).toBeInTheDocument()
         expect(within(sheet).getByText('$20')).toBeInTheDocument()
@@ -185,14 +184,11 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-friend-mia'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByText('Active')).toBeInTheDocument()
-        expect(within(sheet).getByText('$100 - $10k')).toBeInTheDocument()
+        expect(within(sheet).getByText('$100 - $10k spent')).toBeInTheDocument()
         expect(within(sheet).getByText('$20 reward')).toBeInTheDocument()
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
         const review = within(sheet).getByTestId('rewards-friend-under-review')
-        expect(review.textContent).toBe(
-            'Peanut checks every invite reward. This one needs a closer look by the team. Nothing to do for now.'
-        )
+        expect(review.textContent).toBe('This reward needs a closer look. Nothing to do for now.')
         expect(review.textContent).not.toMatch(/day|hour/i)
     })
 
@@ -328,7 +324,7 @@ describe('circle of friends on /rewards/friends', () => {
         await tap(REWARDS_EXAMPLE.friends[0].id)
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(sheet).toHaveTextContent('sam')
-        expect(sheet).toHaveTextContent('Invited2 people')
+        expect(sheet).toHaveTextContent('$100 - $10k spent')
     })
 
     it('with 220 friends says it shows the newest 150', async () => {
@@ -379,7 +375,7 @@ describe('dates', () => {
             </NextIntlClientProvider>
         )
         const balance = await screen.findByTestId('rewards-balance')
-        expect(within(balance).getByText(/\$20 expires on Mar 4\./)).toBeInTheDocument()
+        expect(within(balance).getByText(/\$20 expires Mar 4\./)).toBeInTheDocument()
         expect(screen.getByTestId('rewards-season').textContent).toContain('Invite until Jan 7')
     })
 
@@ -431,7 +427,7 @@ describe('rewards-v3-legacy', () => {
         renderRoute(REWARDS_LEGACY)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$32.40')).toBeInTheDocument()
-        expect(within(balance).getByText('$12.40 expires on Dec 31.')).toBeInTheDocument()
+        expect(within(balance).getByText('$12.40 expires Dec 31.')).toBeInTheDocument()
     })
 
     it('lists the migrated lots in the history as one "Old balance" row, Available, with their sum', async () => {

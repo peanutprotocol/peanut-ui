@@ -104,14 +104,15 @@ beforeEach(() => {
 })
 
 describe('the balance card', () => {
-    it('reads the balance, the first expiry on its own line, invite and the link to the history', async () => {
+    it('reads the amount first, then the text, the first expiry on its own line, invite and the link to the history', async () => {
         const card = await renderScreen(REWARDS_EXAMPLE)
-        expect(within(card).getByText('You have')).toBeInTheDocument()
-        expect(within(card).getByText('$30')).toBeInTheDocument()
-        expect(within(card).getByText('to spend on card or QR payments.')).toBeInTheDocument()
-        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^\$20 expires on Mar 5\.$/)
+        const amount = within(card).getByText('$30')
+        const text = within(card).getByText('You have rewards to spend on card or QR.')
+        // konrad's review, 8 dec: the amount leads the card
+        expect(amount.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^\$20 expires Mar 5\.$/)
         expect(within(card).getByRole('button', { name: 'Invite friends' })).toBeInTheDocument()
-        expect(within(card).getByRole('button', { name: 'See rewards history' })).toBeInTheDocument()
+        expect(within(card).getByRole('button', { name: 'History' })).toBeInTheDocument()
     })
 
     it('drops the history list, the old invite earnings and the season line from the screen', async () => {
@@ -123,7 +124,7 @@ describe('the balance card', () => {
 
     it('shows the old balance expiry for a migrated v2 user', async () => {
         await renderScreen(REWARDS_LEGACY)
-        expect(screen.getByTestId('rewards-expiry')).toHaveTextContent(/^\$12\.40 expires on Dec 31\.$/)
+        expect(screen.getByTestId('rewards-expiry')).toHaveTextContent(/^\$12\.40 expires Dec 31\.$/)
     })
 })
 
@@ -173,9 +174,9 @@ describe('the season', () => {
 })
 
 describe('the history', () => {
-    it('"See rewards history" opens every reward', async () => {
+    it('"History" opens every reward', async () => {
         await renderScreen(REWARDS_ALL_STATES)
-        fireEvent.click(screen.getByRole('button', { name: 'See rewards history' }))
+        fireEvent.click(screen.getByRole('button', { name: 'History' }))
         const sheet = screen.getByTestId('rewards-history-sheet')
         // round 6 X1: exactly one row per badge the design lists
         expect(within(sheet).getAllByTestId(/^rewards-history-sheet-row-/)).toHaveLength(5)
@@ -186,7 +187,7 @@ describe('the history', () => {
 
     it('lists waiting rows first in one bordered list: a pending payback, then rewards with one badge each', async () => {
         await renderScreen(REWARDS_EXAMPLE)
-        fireEvent.click(screen.getByRole('button', { name: 'See rewards history' }))
+        fireEvent.click(screen.getByRole('button', { name: 'History' }))
         const list = screen.getAllByTestId(/^rewards-history-sheet-row-/)
         expect(list.slice(0, 3).map((row) => row.textContent)).toEqual([
             'Paying back on a QR paymentPending$2.50',
@@ -200,7 +201,7 @@ describe('the history', () => {
 
     it('reads the old v2 lots as one "Old balance" row, Available, $12.40, with no tap', async () => {
         await renderScreen(REWARDS_LEGACY)
-        fireEvent.click(screen.getByRole('button', { name: 'See rewards history' }))
+        fireEvent.click(screen.getByRole('button', { name: 'History' }))
         const row = screen.getByTestId('rewards-history-sheet-row-legacy-stateAvailable')
         expect(row).toHaveTextContent(/^Old balanceAvailable\$12\.40$/)
         expect(row.tagName).not.toBe('BUTTON')
@@ -208,27 +209,25 @@ describe('the history', () => {
 
     it('opens How rewards work from an On the way row, with the wait from the config and the Pending callout', async () => {
         await renderScreen(REWARDS_EXAMPLE)
-        fireEvent.click(screen.getByRole('button', { name: 'See rewards history' }))
+        fireEvent.click(screen.getByRole('button', { name: 'History' }))
         fireEvent.click(screen.getByTestId(`rewards-history-sheet-row-${id(3)}`))
         expect(screen.queryByTestId('rewards-history-sheet')).not.toBeInTheDocument()
         const sheet = screen.getByTestId('rewards-how-it-works')
         expect(within(sheet).getAllByRole('listitem')).toHaveLength(4)
-        expect(sheet).toHaveTextContent('Peanut checks each reward first. Usually about 1 day.')
-        expect(sheet).toHaveTextContent('It lasts 3 months.')
+        expect(sheet).toHaveTextContent('Peanut checks each reward. About 1 day.')
+        expect(sheet).toHaveTextContent('Spend it on card or QR within 3 months.')
         expect(within(sheet).getByText('Pending')).toBeInTheDocument()
-        expect(sheet).toHaveTextContent('This has no set time. Nothing to do for now.')
+        expect(sheet).toHaveTextContent('No set time, nothing to do.')
     })
 
     it('opens the refusal sheet from a Not approved row, and its button opens support', async () => {
         await renderScreen(REWARDS_ALL_STATES)
-        fireEvent.click(screen.getByRole('button', { name: 'See rewards history' }))
+        fireEvent.click(screen.getByRole('button', { name: 'History' }))
         fireEvent.click(screen.getByTestId(`rewards-history-sheet-row-${id(12)}`))
         expect(screen.queryByTestId('rewards-history-sheet')).not.toBeInTheDocument()
         const sheet = screen.getByTestId('rewards-not-approved')
         expect(within(sheet).getByText('$20 not approved')).toBeInTheDocument()
-        expect(sheet).toHaveTextContent(
-            "This reward did not pass Peanut's review, so it is not in the balance. Support can say why."
-        )
+        expect(sheet).toHaveTextContent('This reward did not pass review. Support can say why.')
         fireEvent.click(within(sheet).getByRole('button', { name: 'Contact support' }))
         expect(mockOpenSupport).toHaveBeenCalledTimes(1)
         expect(screen.queryByTestId('rewards-not-approved')).not.toBeInTheDocument()
@@ -276,28 +275,27 @@ describe('people invited', () => {
         expect(screen.getByTestId('rewards-friends')).not.toHaveTextContent('$')
     })
 
-    it('opens the friend sheet: activity and what was earned, and no next step once every step is done', async () => {
+    it('opens the friend sheet: the spend band and what was earned, and no next step once every step is done', async () => {
         await renderFriends(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-friend-ben'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
-        expect(sheet).toHaveTextContent('ActivityDormant')
+        expect(sheet).not.toHaveTextContent('Activity')
         expect(sheet).toHaveTextContent('Earned$1,050')
         expect(within(sheet).queryByText('On the way')).not.toBeInTheDocument()
         expect(screen.queryByTestId('rewards-friend-next-step')).not.toBeInTheDocument()
         expect(screen.queryByTestId('rewards-friend-under-review')).not.toBeInTheDocument()
     })
 
-    it('shows a locked reward as "$20 reward" with On the way, and the next step with its bar last (F2)', async () => {
+    it('shows the name and spend band beside the avatar, the next step with its bar first, then a locked reward as "$20 reward" with On the way', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
-        expect(sheet).toHaveTextContent('ActivityActive')
-        expect(sheet).toHaveTextContent('Spent$100 - $10k')
+        expect(sheet).toHaveTextContent(/^sam\$100 - \$10k spent/)
         expect(sheet).toHaveTextContent('$20 rewardOn the way')
         expect(sheet).not.toHaveTextContent('Earned')
         const next = screen.getByTestId('rewards-friend-next-step')
         expect(next).toHaveTextContent(/^Next: \$250 spent\+\$10$/)
-        expect(next.parentElement?.lastElementChild).toBe(next)
+        expect(next.parentElement?.firstElementChild).toBe(next)
     })
 
     it('shows a held reward as "$20 reward" with one Pending badge and the review line', async () => {
@@ -310,7 +308,7 @@ describe('people invited', () => {
         expect(sheet).toHaveTextContent('Earned$20')
         expect(sheet).toHaveTextContent('$10 rewardOn the way')
         expect(screen.getByTestId('rewards-friend-under-review')).toHaveTextContent(
-            'Peanut checks every invite reward. This one needs a closer look by the team. Nothing to do for now.'
+            'This reward needs a closer look. Nothing to do for now.'
         )
     })
 })
@@ -329,16 +327,10 @@ describe('your circle', () => {
         expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent(/^samNext: \$250 spent → \+\$10$/)
     })
 
-    it('the friend sheet says how many people the friend invited, as a count only', async () => {
+    it('the friend sheet has no Activity or Invited row (Konrad, 8 Dec)', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))
-        expect(screen.getByTestId('rewards-friend-sheet')).toHaveTextContent('Invited2 people')
-    })
-
-    it('has no invited row for a friend who invited nobody', async () => {
-        await renderScreen(REWARDS_EXAMPLE)
-        fireEvent.click(screen.getByTestId('rewards-friend-tom'))
-        expect(screen.getByTestId('rewards-friend-sheet')).not.toHaveTextContent('Invited')
+        expect(screen.getByTestId('rewards-friend-sheet')).not.toHaveTextContent(/Activity|Invited/)
     })
 })
 
@@ -349,7 +341,7 @@ describe('empty', () => {
         expect(within(card).getByText('Give $10 back, get $20 this Navidad.')).toBeInTheDocument()
         expect(within(card).queryByTestId('rewards-invite-chain')).not.toBeInTheDocument()
         expect(within(card).getAllByRole('button')).toHaveLength(1)
-        expect(screen.queryByText('You have')).not.toBeInTheDocument()
+        expect(screen.queryByText('You have rewards to spend on card or QR.')).not.toBeInTheDocument()
         expect(screen.queryByText('People invited')).not.toBeInTheDocument()
         expect(screen.getByTestId('rewards-season')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'How rewards work' }))

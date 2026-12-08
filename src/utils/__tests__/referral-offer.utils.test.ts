@@ -78,22 +78,22 @@ describe('referralOfferValues', () => {
     // the full sentences each locale renders, so a doubled period shows up here
     const RENDERED: Record<AppLocale, { offerLine: string; shareTextOffer: string }> = {
         en: {
-            offerLine: 'Get $10 back on your first $100 spent with the Peanut Card or QR.',
+            offerLine: 'Get $10 back when you spend $100.',
             shareTextOffer:
                 'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR.',
         },
         'es-419': {
-            offerLine: 'Recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
+            offerLine: 'Recibe USD 10 de vuelta cuando gastes USD 100.',
             shareTextOffer:
                 'Únete a mí en Peanut. En países elegibles, recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
         },
         'es-AR': {
-            offerLine: 'Recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
+            offerLine: 'Recibí USD 10 de vuelta cuando gastes USD 100.',
             shareTextOffer:
                 'Sumate a Peanut conmigo. En países elegibles, recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
         },
         'pt-BR': {
-            offerLine: 'Receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR.',
+            offerLine: 'Receba USD 10 de volta quando gastar USD 100.',
             shareTextOffer:
                 'Vem pro Peanut comigo. Em países elegíveis, receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR.',
         },
