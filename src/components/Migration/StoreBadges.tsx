@@ -11,6 +11,7 @@ import { STORE_NAME, STORE_URL, iosStoreUrlWithCampaign, type MigrationSurface }
 import { buildIosOpenPeanutUrl, currentCampaignToken } from '@/utils/in-app-handoff'
 import { storeForDevice, storeIcon, trackStoreClick } from '@/utils/migration.utils'
 import { useDeviceType } from '@/hooks/useGetDeviceType'
+import { useNativePlatform } from '@/utils/native-platform'
 
 /** Show the device's store when known, or both stores on desktop. */
 export default function StoreBadges({
@@ -33,6 +34,7 @@ export default function StoreBadges({
         trackDeferredHandoffCreated(store)
     }
     const { deviceType } = useDeviceType()
+    const nativePlatform = useNativePlatform()
     const thisPlatform = storeForDevice(deviceType)
     const stores = thisPlatform ? ([thisPlatform] as const) : (['ios', 'android'] as const)
     // Resolve browser campaign token after mount so SSR and initial client href match cleanly.
@@ -41,7 +43,10 @@ export default function StoreBadges({
         setCampaignToken(currentCampaignToken())
     }, [])
     const iosHandoff = iosPayload ?? payload
-    const iosOpenAppHref = thisPlatform === 'ios' && iosHandoff ? buildIosOpenPeanutUrl(iosHandoff) : null
+    const iosOpenAppHref =
+        !nativePlatform.isCapacitor && !nativePlatform.isNativeBridge && thisPlatform === 'ios' && iosHandoff
+            ? buildIosOpenPeanutUrl(iosHandoff)
+            : null
     return (
         <div className="flex w-full flex-col gap-4">
             {stores.map((s, i) => (
