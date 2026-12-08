@@ -2371,7 +2371,9 @@
             "shareOwnAccountOnly": "Send it only from a bank account in my name. Transfers from someone else's account can't be credited.",
             "minDepositAmount": "Deposit amount must be at least USD {amount}",
             "etaInstant": "Usually within minutes",
-            "seeTransferDetails": "See details"
+            "seeTransferDetails": "See details",
+            "fundOriginLimit": "This amount requires proof of fund origin. Try up to {currency} {amount}, or contact support to raise your limit.",
+            "fundOriginLimitReached": "You reached your {currency} limit and need proof of fund origin to add more. Contact support to raise your limit."
         },
         "processingDepositTitle": "Processing deposit",
         "processingDepositBody": "We're confirming your deposit.",
@@ -4983,6 +4985,7 @@
         "providerRejected": "Our payment partner couldn't accept this for your account. No money moved. Contact support.",
         "mantecaAccountRejected": "Deposits and withdrawals in this country aren’t available for your account. You can still pay with QR. Contact support for help.",
         "mantecaAccountRejectedForCountry": "You can’t add or withdraw money in {country}. QR payments still work.",
+        "mantecaFundOriginRequired": "This amount requires proof of fund origin. Try a smaller amount, or contact support to raise your limit.",
         "bankAccountNotUsable": "This bank account can't be used anymore. Add it again.",
         "belowMinBridgeAmount": "This amount is below the minimum for this network. Try a larger amount or another network.",
         "cardRateLimited": "Too many card requests. Please wait a moment and try again.",

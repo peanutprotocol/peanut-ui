@@ -7164,6 +7164,30 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'add-money-fund-origin-required': {
+        route: '/add-money/argentina/manteca?step=inputAmount&amount=1800000&currency=ARS',
+        about: 'ARS top-up refused for proof of fund origin (MANTECA_FUND_ORIGIN_REQUIRED): See details shows the remaining ARS limit and support link.',
+        responses: {
+            'GET /users/me': {
+                residence: { declared: 'AR', verified: 'AR', pending: null, declaredSecond: null },
+                capabilities: MANTECA_AR_CAPABILITIES,
+            },
+        },
+        rejects: {
+            'POST /manteca/deposit': {
+                status: 422,
+                body: {
+                    error: 'This amount requires proof of fund origin.',
+                    message: 'Failed to create manteca on ramp: Needs fund origin.',
+                    userMessage:
+                        'This amount requires proof of fund origin. Try up to ARS 1,500,000, or contact support to raise your limit.',
+                    code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+                    availableLimit: '1500000',
+                    limitCurrency: 'ARS',
+                },
+            },
+        },
+    },
     // TASK-24909: it used to ask for "a clearer photo of your ID".
     'add-money-bank-provider-ask-unknown': {
         route: '/add-money/germany/bank?step=verify',
