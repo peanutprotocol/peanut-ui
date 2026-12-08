@@ -309,6 +309,7 @@ describe('ad landing link (/app with campaign parameters)', () => {
         expect(payload.attribution?.journeyId).toBe(readSignupAttribution()?.journeyId)
         expect(mockTrackHandoffCreated).toHaveBeenCalledTimes(1)
         expect(mockTrackHandoffCreated).toHaveBeenCalledWith('android')
+        expect(screen.queryByRole('link', { name: 'Open Peanut' })).toBeNull()
     })
 
     it('waits for the iOS tap, then writes the clipboard hand-off with the campaign', () => {

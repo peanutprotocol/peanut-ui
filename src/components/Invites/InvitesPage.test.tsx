@@ -160,7 +160,19 @@ jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
 jest.mock('@/components/0_Bruddle/Button', () => ({
     Button: ({ children, onClick, href }: { children: React.ReactNode; onClick?: () => void; href?: string }) =>
-        href ? <a href={href}>{children}</a> : <button onClick={onClick}>{children}</button>,
+        href ? (
+            <a
+                href={href}
+                onClick={(e) => {
+                    e.preventDefault()
+                    onClick?.()
+                }}
+            >
+                {children}
+            </a>
+        ) : (
+            <button onClick={onClick}>{children}</button>
+        ),
 }))
 jest.mock('./InvitesPageLayout', () => ({
     __esModule: true,
@@ -801,6 +813,19 @@ describe('invite and badge campaign routing boundaries', () => {
                 expect(openApp?.getAttribute('href')).toContain('https://open.peanut.me/home?')
                 expect(openApp?.getAttribute('href')).toContain('pnutdl=1')
                 expect(openApp?.getAttribute('href')).toContain('invite=alice')
+
+                fireEvent.click(openApp!)
+                const posthog = jest.requireMock('posthog-js') as { capture: jest.Mock }
+                expect(posthog.capture).toHaveBeenCalledWith(
+                    'invite_claim_clicked',
+                    expect.objectContaining({
+                        invite_code: 'alice',
+                        inviter_username: 'alice',
+                        device_platform: 'ios',
+                        via: 'open_app',
+                    })
+                )
+                expect(mockStashInvite).toHaveBeenCalledWith('alice', 'PAYMENT_LINK')
             } else {
                 expect(line).toBeNull()
                 expect(openApp).toBeNull()

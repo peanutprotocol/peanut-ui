@@ -3,9 +3,21 @@ import StoreBadges from '../StoreBadges'
 import { copyAndroidClipboardHandoff, copyClipboardHandoff, trackDeferredHandoffCreated } from '@/utils/deferred-link'
 
 let mockDeviceType: 'web' | 'ios' | 'android' = 'web'
+let mockNativeApp = false
 jest.mock('@/hooks/useGetDeviceType', () => ({
     DeviceType: { WEB: 'web', IOS: 'ios', ANDROID: 'android' },
     useDeviceType: () => ({ deviceType: mockDeviceType }),
+}))
+jest.mock('@/utils/native-platform', () => ({
+    useNativePlatform: () => ({
+        isCapacitor: mockNativeApp,
+        isNativeBridge: mockNativeApp,
+        platform: mockNativeApp ? 'ios-native' : 'web',
+        isIOSNative: mockNativeApp,
+        isAndroidNative: false,
+        isAndroidNativeBridge: false,
+        isHydrated: true,
+    }),
 }))
 jest.mock('@/utils/migration.utils', () => ({
     trackStoreClick: jest.fn(),
@@ -27,6 +39,7 @@ const payload = 'pnutdl=1&badge_campaign=door&dest=%2Fcard'
 beforeEach(() => {
     jest.clearAllMocks()
     mockDeviceType = 'web'
+    mockNativeApp = false
     jest.mocked(copyClipboardHandoff).mockResolvedValue(undefined)
 })
 
@@ -105,5 +118,16 @@ it('renders a secondary Open Peanut open.peanut.me CTA on iOS when a deferred pa
 it('omits Open Peanut CTA on iOS when no deferred payload is present', () => {
     mockDeviceType = 'ios'
     render(<StoreBadges surface="landing_hero" />)
+    expect(screen.queryByRole('link', { name: 'Open Peanut' })).not.toBeInTheDocument()
+})
+
+it('omits Open Peanut CTA on Android and inside the native app', () => {
+    mockDeviceType = 'android'
+    const { rerender } = render(<StoreBadges surface="landing_door" payload={payload} />)
+    expect(screen.queryByRole('link', { name: 'Open Peanut' })).not.toBeInTheDocument()
+
+    mockDeviceType = 'ios'
+    mockNativeApp = true
+    rerender(<StoreBadges surface="landing_door" payload={payload} />)
     expect(screen.queryByRole('link', { name: 'Open Peanut' })).not.toBeInTheDocument()
 })
