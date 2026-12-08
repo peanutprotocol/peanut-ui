@@ -15673,7 +15673,7 @@ export interface paths {
                          *         "endDate": "2027-01-07",
                          *         "id": "season-1",
                          *         "name": "Navidad",
-                         *         "spendBefore": "2027-02-06",
+                         *         "spendEndDate": "2027-02-06",
                          *         "steps": [
                          *           {
                          *             "inviterRewardUsd": 20,
@@ -15798,7 +15798,7 @@ export interface paths {
                                  * Format: date
                                  * @description The last day a friend's card and QR spend counts toward a step, inclusive, in Buenos Aires and São Paulo time (UTC-3).
                                  */
-                                spendBefore: string;
+                                spendEndDate: string;
                                 /** @description The inviter's steps in the season, lowest spend first. */
                                 steps: {
                                     /** @description What the inviter gets at that step. */

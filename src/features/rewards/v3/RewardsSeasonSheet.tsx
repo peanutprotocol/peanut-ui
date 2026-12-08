@@ -67,7 +67,7 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
                                 reward: money(REFERRAL_V3_FRIEND_REWARD_USD),
                                 spend: money(REFERRAL_V3_FRIEND_SPEND_USD),
                             }),
-                            t('seasonSpendUntil', { day: calendarDay(season.spendBefore) }),
+                            t('seasonSpendUntil', { day: calendarDay(season.spendEndDate) }),
                             t('seasonRewardLife', {
                                 days: REFERRAL_V3_UNLOCK_WAIT_DAYS,
                                 months: REFERRAL_V3_REWARD_LIFE_MONTHS,

@@ -149,7 +149,7 @@ describe('the season', () => {
     it('lists the steps and the spend cutoff GET /rewards sends, not a copy in the app', async () => {
         const season = {
             ...REWARDS_EXAMPLE.season!,
-            spendBefore: '2027-03-01',
+            spendEndDate: '2027-03-01',
             steps: [...REWARDS_EXAMPLE.season!.steps, { spendUsd: 500, inviterRewardUsd: 15 }],
         }
         await renderScreen({ ...REWARDS_EXAMPLE, season })

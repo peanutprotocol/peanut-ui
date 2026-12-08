@@ -30653,7 +30653,7 @@
 										"endDate": "2027-01-07",
 										"id": "season-1",
 										"name": "Navidad",
-										"spendBefore": "2027-02-06",
+										"spendEndDate": "2027-02-06",
 										"steps": [
 											{
 												"inviterRewardUsd": 20,
@@ -31008,7 +31008,7 @@
 															"description": "For example \"Navidad\".",
 															"type": "string"
 														},
-														"spendBefore": {
+														"spendEndDate": {
 															"description": "The last day a friend's card and QR spend counts toward a step, inclusive, in Buenos Aires and São Paulo time (UTC-3).",
 															"format": "date",
 															"type": "string"
@@ -31041,7 +31041,7 @@
 														"id",
 														"name",
 														"endDate",
-														"spendBefore",
+														"spendEndDate",
 														"steps"
 													],
 													"type": "object"

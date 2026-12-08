@@ -136,7 +136,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
         id: 'season-1',
         name: 'Navidad',
         endDate: '2027-01-07',
-        spendBefore: '2027-02-06',
+        spendEndDate: '2027-02-06',
         steps: [
             { spendUsd: 100, inviterRewardUsd: 20 },
             { spendUsd: 250, inviterRewardUsd: 10 },
