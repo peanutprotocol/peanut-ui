@@ -3331,7 +3331,7 @@
             "tierAlt": "Nivel {tier}",
             "howItWorks": {
                 "title": "Cómo funcionan los puntos",
-                "intro": "Los puntos son un puntaje. No tienen valor en dinero.",
+                "intro": "Los puntos marcan tu progreso en Peanut. No tienen valor en dinero.",
                 "sourcesTitle": "De dónde vienen los puntos",
                 "sourcePayments": "Pagar y mover dinero con Peanut.",
                 "sourceVerification": "Verificar tu identidad.",

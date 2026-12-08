@@ -3331,11 +3331,11 @@
             "tierAlt": "Nível {tier}",
             "howItWorks": {
                 "title": "Como funcionam os pontos",
-                "intro": "Pontos são uma pontuação. Eles não têm valor em dinheiro.",
+                "intro": "Os pontos marcam seu progresso no Peanut. Não têm valor em dinheiro.",
                 "sourcesTitle": "De onde vêm os pontos",
                 "sourcePayments": "Pagar e movimentar dinheiro com o Peanut.",
                 "sourceVerification": "Verificar sua identidade.",
-                "sourceFriends": "Uma parte dos pontos que os amigos que você convida ganham.",
+                "sourceFriends": "Uma parte dos pontos ganhos pelos amigos que você convidou.",
                 "ownActivity": "Atividade própria",
                 "friends": "Amigos",
                 "tiersTitle": "Níveis"
