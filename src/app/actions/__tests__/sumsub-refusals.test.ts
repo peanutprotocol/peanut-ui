@@ -559,3 +559,62 @@ describe('startHostedVerification — Bridge owes nothing (TASK-25642)', () => {
         expect(await startHostedVerification()).toEqual({ error: 'Something else' })
     })
 })
+
+describe('initiateSumsubKyc — indeterminate abort and decode outcomes', () => {
+    it('rethrows signal.reason when the signal aborts during response.json()', async () => {
+        const controller = new AbortController()
+        const abortReason = new DOMException('Stage cancelled', 'AbortError')
+        mockFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            json: async () => {
+                controller.abort(abortReason)
+                throw abortReason
+            },
+        } as unknown as Response)
+
+        await expect(initiateSumsubKyc({ regionIntent: 'EU' }, 'user-1', controller.signal)).rejects.toBe(abortReason)
+    })
+
+    it('throws when a signal-bound 200 response has truncated JSON so the caller reconciles before retry', async () => {
+        const controller = new AbortController()
+        mockFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            json: async () => {
+                throw new SyntaxError('Unexpected end of JSON input')
+            },
+        } as unknown as Response)
+
+        await expect(initiateSumsubKyc({ regionIntent: 'EU' }, 'user-1', controller.signal)).rejects.toThrow(
+            'Failed to initiate identity verification'
+        )
+    })
+
+    it('throws when a signal-bound 200 response fails schema decoding', async () => {
+        const controller = new AbortController()
+        respondWith(200, { unexpected: true })
+
+        await expect(initiateSumsubKyc({ regionIntent: 'EU' }, 'user-1', controller.signal)).rejects.toThrow(
+            'Failed to initiate identity verification'
+        )
+    })
+
+    it('keeps returning invalid_response when no signal is bound', async () => {
+        mockFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            json: async () => {
+                throw new SyntaxError('Unexpected end of JSON input')
+            },
+        } as unknown as Response)
+
+        await expect(initiateSumsubKyc({ regionIntent: 'EU' })).resolves.toEqual({
+            error: 'Failed to initiate identity verification',
+            code: 'invalid_response',
+        })
+    })
+})
