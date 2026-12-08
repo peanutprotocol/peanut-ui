@@ -4,7 +4,7 @@ import type { AvatarSize } from '@/components/Profile/avatar-size.consts'
 
 interface FriendProgressAvatarProps {
     person: Person
-    /** 0 to 1: how far the friend is toward their next step; 0 draws no ring */
+    /** how far the friend is toward their next step, in tenths from GET /rewards (0 to 0.9); 0 draws no ring */
     progress: number
     /** the friend's activity word while they are active (the green dot's name); null draws no dot */
     activeLabel: string | null

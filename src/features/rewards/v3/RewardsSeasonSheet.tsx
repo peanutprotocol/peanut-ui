@@ -11,9 +11,7 @@ import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import {
     REFERRAL_V3_FRIEND_REWARD_USD,
     REFERRAL_V3_FRIEND_SPEND_USD,
-    REFERRAL_V3_INVITER_STEPS,
     REFERRAL_V3_REWARD_LIFE_MONTHS,
-    REFERRAL_V3_SPEND_LAST_DAY,
     REFERRAL_V3_UNLOCK_WAIT_DAYS,
 } from '@/constants/referral-v3.consts'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
@@ -27,7 +25,7 @@ interface RewardsSeasonSheetProps {
 }
 
 /**
- * the running season: until when to invite, what each step pays the inviter (every step in the config, the
+ * the running season: until when to invite, what each step pays the inviter (every step GET /rewards sends, the
  * first in full and each later one as "+"), and the friend's side. no terms link yet: the season terms do not
  * exist (TASK-25702), and the general terms still describe the old revenue share
  */
@@ -50,7 +48,7 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
                     </div>
                     <Section title={t('seasonStepsTitle')}>
                         <Card className="w-full divide-y divide-dashed divide-border-default px-4 py-0">
-                            {REFERRAL_V3_INVITER_STEPS.map((step, i) => (
+                            {season.steps.map((step, i) => (
                                 <DataRow
                                     key={step.spendUsd}
                                     label={t('stepSpent', { spend: money(step.spendUsd) })}
@@ -69,7 +67,7 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
                                 reward: money(REFERRAL_V3_FRIEND_REWARD_USD),
                                 spend: money(REFERRAL_V3_FRIEND_SPEND_USD),
                             }),
-                            t('seasonSpendUntil', { day: calendarDay(REFERRAL_V3_SPEND_LAST_DAY) }),
+                            t('seasonSpendUntil', { day: calendarDay(season.spendBefore) }),
                             t('seasonRewardLife', {
                                 days: REFERRAL_V3_UNLOCK_WAIT_DAYS,
                                 months: REFERRAL_V3_REWARD_LIFE_MONTHS,

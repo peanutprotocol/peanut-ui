@@ -15507,7 +15507,7 @@ export interface paths {
                          *           "invitedCount": 0,
                          *           "nextStep": {
                          *             "inviterRewardUsd": 10,
-                         *             "progress": 0.25,
+                         *             "progress": 0.3,
                          *             "spendUsd": 250
                          *           },
                          *           "spendBand": "FROM_100_TO_10K",
@@ -15672,7 +15672,18 @@ export interface paths {
                          *       "season": {
                          *         "endDate": "2027-01-07",
                          *         "id": "season-1",
-                         *         "name": "Navidad"
+                         *         "name": "Navidad",
+                         *         "spendBefore": "2027-02-06",
+                         *         "steps": [
+                         *           {
+                         *             "inviterRewardUsd": 20,
+                         *             "spendUsd": 100
+                         *           },
+                         *           {
+                         *             "inviterRewardUsd": 10,
+                         *             "spendUsd": 250
+                         *           }
+                         *         ]
                          *       }
                          *     }
                          */
@@ -15713,7 +15724,7 @@ export interface paths {
                                 nextStep: {
                                     /** @description What the inviter gets at that step. */
                                     inviterRewardUsd: number;
-                                    /** @description How far the friend is from the previous step (or $0) to this one, floored to a quarter: 0, 0.25, 0.5 or 0.75. Coarse on purpose, so it never gives the friend's exact spend. */
+                                    /** @description How far the friend is from the previous step (or $0) to this one, floored to a tenth: 0, 0.1, ... 0.9. Coarse on purpose, so it never gives the friend's exact spend. */
                                     progress: number;
                                     /** @description The friend's lifetime card and QR spend that reaches the step. */
                                     spendUsd: number;
@@ -15783,6 +15794,18 @@ export interface paths {
                                 id: string;
                                 /** @description For example "Navidad". */
                                 name: string;
+                                /**
+                                 * Format: date
+                                 * @description The last day a friend's card and QR spend counts toward a step, inclusive, in Buenos Aires and São Paulo time (UTC-3).
+                                 */
+                                spendBefore: string;
+                                /** @description The inviter's steps in the season, lowest spend first. */
+                                steps: {
+                                    /** @description What the inviter gets at that step. */
+                                    inviterRewardUsd: number;
+                                    /** @description The friend's lifetime card and QR spend that reaches the step. */
+                                    spendUsd: number;
+                                }[];
                             } | null;
                         };
                     };

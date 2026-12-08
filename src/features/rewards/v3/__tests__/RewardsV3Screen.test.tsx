@@ -135,7 +135,7 @@ describe('the season', () => {
         fireEvent.click(row)
         const sheet = screen.getByTestId('rewards-season-sheet')
         expect(sheet).toHaveTextContent('Invite friends until Jan 7.')
-        // every step in the config, the first in full and each later one as "+"
+        // every step GET /rewards sends, the first in full and each later one as "+"
         expect(
             within(sheet)
                 .getAllByText(/ spent$/)
@@ -144,6 +144,23 @@ describe('the season', () => {
         expect(sheet).toHaveTextContent('Your friend gets $10 back on their first $100.')
         expect(sheet).toHaveTextContent('Their spend counts until Feb 6.')
         expect(sheet).toHaveTextContent('Rewards unlock after 1 day and expire 3 months later.')
+    })
+
+    it('lists the steps and the spend cutoff GET /rewards sends, not a copy in the app', async () => {
+        const season = {
+            ...REWARDS_EXAMPLE.season!,
+            spendBefore: '2027-03-01',
+            steps: [...REWARDS_EXAMPLE.season!.steps, { spendUsd: 500, inviterRewardUsd: 15 }],
+        }
+        await renderScreen({ ...REWARDS_EXAMPLE, season })
+        fireEvent.click(screen.getByTestId('rewards-season'))
+        const sheet = screen.getByTestId('rewards-season-sheet')
+        expect(
+            within(sheet)
+                .getAllByText(/ spent$/)
+                .map((label) => label.closest('.ds-data-row')?.textContent)
+        ).toEqual(['$100 spent$20', '$250 spent+$10', '$500 spent+$15'])
+        expect(sheet).toHaveTextContent('Their spend counts until Mar 1.')
     })
 
     it('becomes a "Next season" row, with no tap and no date, once the offer is stopped', async () => {

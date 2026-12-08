@@ -30487,7 +30487,7 @@
 											"invitedCount": 0,
 											"nextStep": {
 												"inviterRewardUsd": 10,
-												"progress": 0.25,
+												"progress": 0.3,
 												"spendUsd": 250
 											},
 											"spendBand": "FROM_100_TO_10K",
@@ -30652,7 +30652,18 @@
 									"season": {
 										"endDate": "2027-01-07",
 										"id": "season-1",
-										"name": "Navidad"
+										"name": "Navidad",
+										"spendBefore": "2027-02-06",
+										"steps": [
+											{
+												"inviterRewardUsd": 20,
+												"spendUsd": 100
+											},
+											{
+												"inviterRewardUsd": 10,
+												"spendUsd": 250
+											}
+										]
 									}
 								},
 								"schema": {
@@ -30758,10 +30769,9 @@
 																		"type": "number"
 																	},
 																	"progress": {
-																		"description": "How far the friend is from the previous step (or $0) to this one, floored to a quarter: 0, 0.25, 0.5 or 0.75. Coarse on purpose, so it never gives the friend's exact spend.",
-																		"maximum": 0.75,
+																		"description": "How far the friend is from the previous step (or $0) to this one, floored to a tenth: 0, 0.1, ... 0.9. Coarse on purpose, so it never gives the friend's exact spend.",
+																		"maximum": 0.9,
 																		"minimum": 0,
-																		"multipleOf": 0.25,
 																		"type": "number"
 																	},
 																	"spendUsd": {
@@ -30997,12 +31007,42 @@
 														"name": {
 															"description": "For example \"Navidad\".",
 															"type": "string"
+														},
+														"spendBefore": {
+															"description": "The last day a friend's card and QR spend counts toward a step, inclusive, in Buenos Aires and São Paulo time (UTC-3).",
+															"format": "date",
+															"type": "string"
+														},
+														"steps": {
+															"description": "The inviter's steps in the season, lowest spend first.",
+															"items": {
+																"properties": {
+																	"inviterRewardUsd": {
+																		"description": "What the inviter gets at that step.",
+																		"minimum": 0,
+																		"type": "number"
+																	},
+																	"spendUsd": {
+																		"description": "The friend's lifetime card and QR spend that reaches the step.",
+																		"minimum": 0,
+																		"type": "number"
+																	}
+																},
+																"required": [
+																	"spendUsd",
+																	"inviterRewardUsd"
+																],
+																"type": "object"
+															},
+															"type": "array"
 														}
 													},
 													"required": [
 														"id",
 														"name",
-														"endDate"
+														"endDate",
+														"spendBefore",
+														"steps"
 													],
 													"type": "object"
 												},
