@@ -26,12 +26,15 @@ const STATUS_CARD = {
 export function QRPaymentStatusView({
     status,
     payment,
+    refundReturning = false,
     onViewActivity,
     onContactSupport,
 }: {
     status: QrPaymentEndStatus
     /** Names the payment in the body; without it the body says "this payment". */
     payment?: PendingQrPayment | null
+    /** refunded, but the money is still on its way back (Avenia's refunding): the body claims no arrival yet */
+    refundReturning?: boolean
     onViewActivity: () => void
     /** A person at Peanut is looking at the payment: support is the way on, in place of Activity. */
     onContactSupport?: () => void
@@ -40,15 +43,20 @@ export function QRPaymentStatusView({
     const tNav = useTranslations('navigation')
     const tCommon = useTranslations('common')
     const card = STATUS_CARD[status]
-    const description = !payment
-        ? t(`result.${card.body}.descriptionUnnamed`)
-        : status === 'refunded' && !payment.usdAmount
-          ? t('result.refunded.descriptionNoAmount', { amount: payment.amount, merchant: payment.merchantName })
-          : t(`result.${card.body}.description`, {
-                amount: payment.amount,
-                merchant: payment.merchantName,
-                usdAmount: payment.usdAmount ?? '',
-            })
+    const returning = status === 'refunded' && refundReturning
+    const description = returning
+        ? payment
+            ? t('result.refunded.returning', { amount: payment.amount, merchant: payment.merchantName })
+            : t('result.refunded.returningUnnamed')
+        : !payment
+          ? t(`result.${card.body}.descriptionUnnamed`)
+          : status === 'refunded' && !payment.usdAmount
+            ? t('result.refunded.descriptionNoAmount', { amount: payment.amount, merchant: payment.merchantName })
+            : t(`result.${card.body}.description`, {
+                  amount: payment.amount,
+                  merchant: payment.merchantName,
+                  usdAmount: payment.usdAmount ?? '',
+              })
 
     return (
         <PageStack>

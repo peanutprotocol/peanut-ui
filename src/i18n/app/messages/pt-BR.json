@@ -1893,7 +1893,9 @@
                 "title": "Pagamento reembolsado",
                 "description": "{amount} para {merchant} não foi concluído. {usdAmount} voltou para o seu saldo.",
                 "descriptionNoAmount": "{amount} para {merchant} não foi concluído. O dinheiro voltou para o seu saldo.",
-                "descriptionUnnamed": "Este pagamento não foi concluído. O dinheiro voltou para o seu saldo."
+                "descriptionUnnamed": "Este pagamento não foi concluído. O dinheiro voltou para o seu saldo.",
+                "returning": "{amount} para {merchant} não foi concluído. O dinheiro está voltando para o seu saldo.",
+                "returningUnnamed": "Este pagamento não foi concluído. O dinheiro está voltando para o seu saldo."
             },
             "failed": {
                 "title": "Pagamento falhou",

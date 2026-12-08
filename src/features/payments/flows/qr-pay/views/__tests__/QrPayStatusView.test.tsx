@@ -52,3 +52,23 @@ describe('QrPayStatusView names a payment without a receipt', () => {
         ).toBeInTheDocument()
     })
 })
+
+// Chip, ui#4533: Avenia's refunding maps to the refunded card while the money still moves
+describe('QrPayStatusView while a refund is still returning', () => {
+    it('says the money is on its way back, not that it is back', () => {
+        mockReceipt = null
+        mockFlow = {
+            paymentStatus: 'refunded',
+            paymentNeedsSupport: false,
+            refundReturning: true,
+            paidTo: 'PADARIA CENTRAL',
+            paidLocalAmount: '55',
+            currency: { code: 'BRL', symbol: 'BRL', price: 5.5 },
+        }
+        renderWithIntl(<QrPayStatusView />)
+        expect(
+            screen.getByText("R$55 to PADARIA CENTRAL didn't go through. The money is on its way back to your balance.")
+        ).toBeInTheDocument()
+        expect(screen.queryByText(/is back in your balance/)).not.toBeInTheDocument()
+    })
+})

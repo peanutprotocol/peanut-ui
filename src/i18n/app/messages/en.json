@@ -1893,7 +1893,9 @@
                 "title": "Payment refunded",
                 "description": "{amount} to {merchant} didn't go through. {usdAmount} is back in your balance.",
                 "descriptionNoAmount": "{amount} to {merchant} didn't go through. The money is back in your balance.",
-                "descriptionUnnamed": "This payment didn't go through. The money is back in your balance."
+                "descriptionUnnamed": "This payment didn't go through. The money is back in your balance.",
+                "returning": "{amount} to {merchant} didn't go through. The money is on its way back to your balance.",
+                "returningUnnamed": "This payment didn't go through. The money is on its way back to your balance."
             },
             "failed": {
                 "title": "Payment failed",

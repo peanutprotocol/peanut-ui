@@ -1868,6 +1868,8 @@ export function useQrPayFlowController(
         paymentStatus,
         /** A person at Peanut is looking at the payment: the status view offers support. */
         paymentNeedsSupport: isPixPay && pixPayOutcome === 'needs-support',
+        /** A refunded Pix pay-route payment whose money is still on its way back. */
+        refundReturning: isPixPay && pixPayment.payment?.state === 'refunding',
         /** Who was paid and the reais they got, for the success view. */
         paidTo: isPixPay
             ? (pixPayment.payment?.merchantName ?? pixPayMerchant?.merchantName ?? '')
