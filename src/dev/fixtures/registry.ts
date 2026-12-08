@@ -2674,7 +2674,7 @@ const FREE_SUGGESTIONS = freeUsernames(...suggestionIdeas('en'), ...suggestionId
 /** HEAD /users/username/:name answering 200: the name has an account. */
 const USERNAME_TAKEN_ANSWER = {}
 
-/** A day inside the referral v3 friend offer window (REFERRAL_V3_SEASON_START to REFERRAL_V3_OFFER_END). */
+/** A day inside the referral v3 friend offer window (REFERRAL_V3_SIGNUP_FROM to REFERRAL_V3_SIGNUP_BEFORE). */
 const INVITE_OFFER_WINDOW_NOW = '2026-12-15T12:00:00.000Z'
 
 // the invite prompt waits for a session with no other interrupt and no open to-do list; this server policy

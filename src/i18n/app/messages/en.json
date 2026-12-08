@@ -5715,6 +5715,7 @@
         "friendNext": "Next: {spend} spent → +{reward}",
         "friendAllStepsDone": "All steps done",
         "friendNextLabel": "Next: {spend} spent",
+        "friendNextProgress": "{percent}% of the way to the next step",
         "emptyTitle": "Better with friends",
         "emptyOffer": "Give {reward} back, get {inviterReward} this {season}.",
         "emptyInvitedOffer": "{inviter} invited you. Give {reward} back, get {inviterReward} this {season}.",

@@ -102,7 +102,10 @@ export function RewardsV3Screen() {
                     {offerCard ? (
                         <div className="flex flex-col gap-4">
                             <RewardsOfferCard
-                                offer={offer}
+                                offer={{
+                                    ...offer,
+                                    inviterReward: offerCard.steps[0]?.inviterRewardUsd ?? offer.inviterReward,
+                                }}
                                 seasonName={offerCard.name}
                                 inviter={user?.invitedBy ?? null}
                                 me={personFrom(user?.user)}

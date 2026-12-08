@@ -76,7 +76,20 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
                                             label={t('friendNextLabel', { spend: money(next.spendUsd) })}
                                             value={t('stepRewardMore', { reward: money(next.inviterRewardUsd) })}
                                         />
-                                        <ProgressBar value={next.progress * 100} fillClassName="bg-action-primary" />
+                                        <div
+                                            role="progressbar"
+                                            aria-label={t('friendNextProgress', {
+                                                percent: Math.round(next.progress * 100),
+                                            })}
+                                            aria-valuenow={Math.round(next.progress * 100)}
+                                            aria-valuemin={0}
+                                            aria-valuemax={100}
+                                        >
+                                            <ProgressBar
+                                                value={next.progress * 100}
+                                                fillClassName="bg-action-primary"
+                                            />
+                                        </div>
                                     </div>
                                 )}
                                 {earnedUsd > 0 && <DataRow label={t('earnedLabel')} value={money(earnedUsd)} />}

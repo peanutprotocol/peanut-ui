@@ -106,7 +106,7 @@ export const MASCOT_STILL_ENTRIES: ArtEntry[] = [
         label: 'peanut-sitting-santa',
         asset: PEANUT_SITTING_SANTA,
         path: 'assets/mascot/peanut-sitting-santa.webp',
-        usedIn: 'PEANUT_SITTING_SANTA: the Navidad offer card on Rewards (TASK-25297), seated on the card top edge. Generated with the image-gen skill from PEANUT_SITTING (no CSS composition); needs Konrad approval.',
+        usedIn: 'PEANUT_SITTING_SANTA: the Navidad offer card on Rewards (TASK-25297), seated on the card top edge. Generated with the image-gen skill from PEANUT_SITTING (no CSS composition); provided by Konrad (8 Dec).',
     },
 ]
 

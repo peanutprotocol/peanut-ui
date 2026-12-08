@@ -13,7 +13,7 @@ import { loose, msg, renderInShell, setupState } from '@/components/Setup/redesi
 import { FIXTURES } from '@/dev/fixtures/registry'
 import { SCREENS } from '@/dev/screens/catalogue'
 import { SETUP_REDESIGN_SURFACES } from '@/dev/surfaces/list'
-import { REFERRAL_V3_OFFER_END, REFERRAL_V3_SEASON_START } from '@/constants/referral-v3.consts'
+import { REFERRAL_V3_SIGNUP_BEFORE, REFERRAL_V3_SIGNUP_FROM } from '@/constants/referral-v3.consts'
 import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { stashAcquisitionInvite } from '@/utils/invite-stash'
 import { refreshKillSwitches } from '@/features/kill-switches/kill-switches-store'
@@ -116,7 +116,8 @@ describe(NAME, () => {
     it('is captured on its own surface, inside the offer window', () => {
         expect(fixture.route).toBe(`/dev/surfaces?s=${NAME}`)
         expect(SETUP_REDESIGN_SURFACES[NAME]).toBeDefined()
-        expect(fixture.now! >= REFERRAL_V3_SEASON_START && fixture.now! <= REFERRAL_V3_OFFER_END).toBe(true)
+        const now = Date.parse(fixture.now!)
+        expect(now >= Date.parse(REFERRAL_V3_SIGNUP_FROM) && now < Date.parse(REFERRAL_V3_SIGNUP_BEFORE)).toBe(true)
         expect(SCREENS.find((entry) => entry.id === `fixture-${NAME}`)?.now).toBe(fixture.now)
     })
 
