@@ -1885,21 +1885,25 @@
         "result": {
             "viewActivity": "View activity",
             "cancelled": {
-                "title": "Payment cancelled",
-                "description": "This payment was cancelled. Check Activity for the status of any funds returned before trying again."
+                "title": "Payment cancelled"
             },
             "refunded": {
                 "title": "Payment refunded",
-                "description": "Your funds have been returned. You can see the refund in Activity."
+                "description": "{amount} to {merchant} didn't go through. {usdAmount} is back in your balance.",
+                "descriptionNoAmount": "{amount} to {merchant} didn't go through. The money is back in your balance.",
+                "descriptionUnnamed": "This payment didn't go through. The money is back in your balance.",
+                "returning": "{amount} to {merchant} didn't go through. The money is on its way back to your balance.",
+                "returningUnnamed": "This payment didn't go through. The money is on its way back to your balance."
             },
             "failed": {
-                "title": "Payment did not complete",
-                "description": "Check Activity for the payment and any refund before trying again."
+                "title": "Payment failed",
+                "description": "{amount} to {merchant} didn't go through. Check Activity before you pay again.",
+                "descriptionUnnamed": "This payment didn't go through. Check Activity before you pay again."
             },
             "processing": {
                 "title": "Payment pending",
-                "description": "This is taking longer than expected. We are waiting for our payment partner to confirm it.",
-                "notifiesOnSettle": "Our provider is still confirming it. Do not pay again: if it does not go through, the money comes back to your balance. We will notify you either way."
+                "description": "{amount} to {merchant} is confirming. Don't pay again: if it fails, the money comes back.",
+                "descriptionUnnamed": "This payment is confirming. Don't pay again: if it fails, the money comes back."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",
@@ -1963,8 +1967,8 @@
             "pendingIdentityBody": "We’ll set up your card once your ID check is done.",
             "setupHoldTitle": "Card on hold",
             "setupHoldIdCheckBody": "Finish your ID check to get the card.",
-            "setupHoldReviewBody": "We're checking your details. Come back once we're done to get the card.",
-            "setupHoldSupportBody": "Our team needs to look at something on your account before you can get the card. Contact support and we'll sort it out."
+            "setupHoldReviewBody": "We're checking your details. Come back soon to get the card.",
+            "setupHoldSupportBody": "Our team needs to check something on your account. Support will sort it out."
         },
         "cancel": {
             "title": "Cancel card?",

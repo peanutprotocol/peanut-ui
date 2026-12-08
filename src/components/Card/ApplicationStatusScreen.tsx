@@ -210,10 +210,65 @@ const ApplicationStatusScreen: FC<Props> = ({
                 </PageStack.Center>
             </PageStack>
         )
+    if (variant === 'setup-hold') {
+        const isReview = bodyKey === 'status.setupHoldReviewBody'
+        return (
+            <PageStack>
+                <NavHeader title={t('navAddCard')} onPrev={handleBack} />
+                <PageStack.Center>
+                    <CenteredStatusCard
+                        title={t(copyKeys.title)}
+                        description={
+                            <>
+                                {reasonText && <p>{reasonText}</p>}
+                                <p>{t(bodyKey)}</p>
+                            </>
+                        }
+                        tone={idCheckLabel ? 'neutral' : isReview ? 'pending' : 'warning'}
+                        mascot={false}
+                    >
+                        {idCheckLabel && idCheck && (
+                            <Button
+                                variant="primary"
+                                className="w-full"
+                                loading={idCheck.loading}
+                                disabled={idCheck.loading}
+                                onClick={() => {
+                                    track('id_check', 'tap')
+                                    idCheck.open()
+                                }}
+                            >
+                                {idCheckLabel}
+                            </Button>
+                        )}
+                        {/* a flow failure (design.md, error display) */}
+                        {idCheckLabel && idCheck?.error && (
+                            <Callout priority="error" className="w-full text-left">
+                                {idCheck.error}
+                            </Callout>
+                        )}
+                        {/* a review leaves nothing to do: a primary support button would invite "still waiting?" tickets */}
+                        {onContactSupport && (
+                            <Button
+                                variant={idCheckLabel || isReview ? 'secondary' : 'primary'}
+                                className="w-full"
+                                onClick={() => {
+                                    track('support', 'tap')
+                                    onContactSupport()
+                                }}
+                            >
+                                {tCommon('contactSupport')}
+                            </Button>
+                        )}
+                    </CenteredStatusCard>
+                </PageStack.Center>
+            </PageStack>
+        )
+    }
     return (
         <PageStack>
             <NavHeader title={t('navAddCard')} onPrev={handleBack} />
-            {['pending', 'pending-identity', 'setup-hold', 'manual-review', 'creating-card'].includes(variant) ? (
+            {['pending', 'pending-identity', 'manual-review', 'creating-card'].includes(variant) ? (
                 <div className="my-auto flex flex-col items-center gap-6 text-center">
                     {(variant === 'pending' || variant === 'pending-identity' || variant === 'creating-card') && (
                         <Loading />
@@ -223,36 +278,6 @@ const ApplicationStatusScreen: FC<Props> = ({
                         {reasonText && <p className="text-foreground-secondary">{reasonText}</p>}
                         <p className="text-foreground-secondary">{t(bodyKey)}</p>
                     </div>
-                    {idCheckLabel && idCheck && (
-                        <Button
-                            variant="primary"
-                            className="w-full"
-                            loading={idCheck.loading}
-                            disabled={idCheck.loading}
-                            onClick={() => {
-                                track('id_check', 'tap')
-                                idCheck.open()
-                            }}
-                        >
-                            {idCheckLabel}
-                        </Button>
-                    )}
-                    {/* a flow failure (design.md, error display) */}
-                    {idCheckLabel && idCheck?.error && (
-                        <Callout priority="error" className="w-full text-left">
-                            {idCheck.error}
-                        </Callout>
-                    )}
-                    {variant === 'setup-hold' && onContactSupport && (
-                        <LinkButton
-                            onClick={() => {
-                                track('support', 'tap')
-                                onContactSupport()
-                            }}
-                        >
-                            {tCommon('contactSupport')}
-                        </LinkButton>
-                    )}
                 </div>
             ) : (
                 <PageStack.Center>

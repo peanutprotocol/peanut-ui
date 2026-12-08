@@ -1885,21 +1885,25 @@
         "result": {
             "viewActivity": "Ver atividade",
             "cancelled": {
-                "title": "Pagamento cancelado",
-                "description": "Este pagamento foi cancelado. Antes de tentar novamente, confira em Atividade se o dinheiro foi devolvido."
+                "title": "Pagamento cancelado"
             },
             "refunded": {
                 "title": "Pagamento reembolsado",
-                "description": "Seu dinheiro foi devolvido. Você pode ver o reembolso em Atividade."
+                "description": "{amount} para {merchant} não foi concluído. {usdAmount} voltou para o seu saldo.",
+                "descriptionNoAmount": "{amount} para {merchant} não foi concluído. O dinheiro voltou para o seu saldo.",
+                "descriptionUnnamed": "Este pagamento não foi concluído. O dinheiro voltou para o seu saldo.",
+                "returning": "{amount} para {merchant} não foi concluído. O dinheiro está voltando para o seu saldo.",
+                "returningUnnamed": "Este pagamento não foi concluído. O dinheiro está voltando para o seu saldo."
             },
             "failed": {
-                "title": "O pagamento não foi concluído",
-                "description": "Antes de tentar novamente, confira o pagamento e qualquer reembolso em Atividade."
+                "title": "Pagamento falhou",
+                "description": "{amount} para {merchant} não foi concluído. Confira em Atividade antes de pagar de novo.",
+                "descriptionUnnamed": "Este pagamento não foi concluído. Confira em Atividade antes de pagar de novo."
             },
             "processing": {
                 "title": "Pagamento pendente",
-                "description": "Está demorando mais que o esperado. Estamos aguardando a confirmação do nosso parceiro de pagamentos.",
-                "notifiesOnSettle": "Nosso provedor ainda está confirmando. Não pague de novo: se ele não for concluído, o dinheiro volta para o seu saldo. Vamos te avisar em qualquer caso."
+                "description": "{amount} para {merchant} está sendo confirmado. Não pague de novo: se falhar, o dinheiro volta.",
+                "descriptionUnnamed": "Este pagamento está sendo confirmado. Não pague de novo: se falhar, o dinheiro volta."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",
@@ -1963,8 +1967,8 @@
             "pendingIdentityBody": "Vamos configurar seu cartão quando a verificação de identidade terminar.",
             "setupHoldTitle": "Cartão em espera",
             "setupHoldIdCheckBody": "Conclua sua verificação de identidade para pedir o cartão.",
-            "setupHoldReviewBody": "Estamos analisando seus dados. Volte quando terminarmos para pedir o cartão.",
-            "setupHoldSupportBody": "Nosso time precisa verificar algo na sua conta antes de você pedir o cartão. Fale com o suporte que a gente resolve."
+            "setupHoldReviewBody": "Estamos analisando seus dados. Volte em breve para pedir o cartão.",
+            "setupHoldSupportBody": "Nosso time precisa verificar algo na sua conta. O suporte vai resolver."
         },
         "cancel": {
             "title": "Cancelar o cartão?",

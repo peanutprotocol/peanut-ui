@@ -1885,21 +1885,25 @@
         "result": {
             "viewActivity": "Ver actividad",
             "cancelled": {
-                "title": "Pago cancelado",
-                "description": "Este pago se canceló. Antes de volver a intentarlo, revisa en Actividad si se devolvió el dinero."
+                "title": "Pago cancelado"
             },
             "refunded": {
                 "title": "Pago reembolsado",
-                "description": "Tu dinero ya fue devuelto. Puedes ver el reembolso en Actividad."
+                "description": "{amount} a {merchant} no se completó. {usdAmount} ya volvió a tu saldo.",
+                "descriptionNoAmount": "{amount} a {merchant} no se completó. El dinero ya volvió a tu saldo.",
+                "descriptionUnnamed": "Este pago no se completó. El dinero ya volvió a tu saldo.",
+                "returning": "{amount} a {merchant} no se completó. El dinero está volviendo a tu saldo.",
+                "returningUnnamed": "Este pago no se completó. El dinero está volviendo a tu saldo."
             },
             "failed": {
-                "title": "El pago no se completó",
-                "description": "Antes de volver a intentarlo, revisa el pago y cualquier reembolso en Actividad."
+                "title": "El pago falló",
+                "description": "{amount} a {merchant} no se completó. Revisa Actividad antes de volver a pagar.",
+                "descriptionUnnamed": "Este pago no se completó. Revisa Actividad antes de volver a pagar."
             },
             "processing": {
                 "title": "Pago pendiente",
-                "description": "Está tardando más de lo esperado. Estamos esperando la confirmación de nuestro socio de pagos.",
-                "notifiesOnSettle": "Nuestro proveedor todavía lo está confirmando. No vuelvas a pagar: si no se completa, el dinero vuelve a tu saldo. Te avisaremos en cualquier caso."
+                "description": "{amount} a {merchant} se está confirmando. No vuelvas a pagar: si falla, el dinero vuelve.",
+                "descriptionUnnamed": "Este pago se está confirmando. No vuelvas a pagar: si falla, el dinero vuelve."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",
@@ -1963,8 +1967,8 @@
             "pendingIdentityBody": "Vamos a configurar tu tarjeta cuando termine la verificación de identidad.",
             "setupHoldTitle": "Tarjeta en espera",
             "setupHoldIdCheckBody": "Termina tu verificación de identidad para pedir la tarjeta.",
-            "setupHoldReviewBody": "Estamos revisando tus datos. Vuelve cuando terminemos para pedir la tarjeta.",
-            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta antes de que puedas pedir la tarjeta. Contacta a soporte y lo resolvemos."
+            "setupHoldReviewBody": "Estamos revisando tus datos. Vuelve pronto para pedir la tarjeta.",
+            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta. Soporte lo va a resolver."
         },
         "cancel": {
             "title": "¿Cancelar la tarjeta?",
