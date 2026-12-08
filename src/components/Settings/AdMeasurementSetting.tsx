@@ -7,6 +7,7 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Toggle } from '@/components/0_Bruddle/Toggle'
 import { useAuth } from '@/context/authContext'
 import { type AdMeasurement, getAdMeasurement, setAdMeasurement } from '@/services/ad-measurement'
+import { isIOSNative } from '@/utils/capacitor'
 import { isDemoMode } from '@/utils/demo'
 
 /** On every client, so an enrolled account can always opt out. */
@@ -21,22 +22,27 @@ function AdMeasurementControl({ userId }: { userId: string }) {
     const [saving, setSaving] = useState(false)
     const [failed, setFailed] = useState(false)
 
+    const iosOptOutOnly = isIOSNative()
+
     useEffect(() => {
         let active = true
         // Nothing shows while the answer is unknown (offline, an API without
         // the route), or when the switch could not work for this account.
+        // On iOS native, Apple ATT forbids custom tracking opt-in controls:
+        // show the toggle only when already enabled so the user can opt out.
         getAdMeasurement(userId).then(
             (answer) => {
-                if (active && (answer.enabled || answer.available)) setState(answer)
+                if (active && (answer.enabled || (!iosOptOutOnly && answer.available))) setState(answer)
             },
             () => undefined
         )
         return () => {
             active = false
         }
-    }, [userId])
+    }, [iosOptOutOnly, userId])
 
     const save = async (enabled: boolean) => {
+        if (enabled && iosOptOutOnly) return
         setSaving(true)
         setFailed(false)
         try {
@@ -61,7 +67,7 @@ function AdMeasurementControl({ userId }: { userId: string }) {
                         <Toggle
                             aria-label={t('title')}
                             checked={state.enabled}
-                            disabled={saving || (!state.enabled && !state.available)}
+                            disabled={saving || (!state.enabled && (iosOptOutOnly || !state.available))}
                             onChange={(enabled) => void save(enabled)}
                         />
                     }

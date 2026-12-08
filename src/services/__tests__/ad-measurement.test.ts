@@ -2,12 +2,17 @@ const mockApiFetch = jest.fn()
 const mockNativeCall = jest.fn()
 const mockStore = new Map<string, string>()
 let mockNative = true
+let mockIOSNative = false
 let mockCapture = true
 let mockDemo = false
 let mockSession = true
 let mockTokenUser: string | null = 'user-a'
 jest.mock('@/utils/api-fetch', () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }))
-jest.mock('@/utils/capacitor', () => ({ isAndroidNative: () => mockNative, isNativeBridge: () => mockNative }))
+jest.mock('@/utils/capacitor', () => ({
+    isAndroidNative: () => mockNative,
+    isIOSNative: () => mockIOSNative,
+    isNativeBridge: () => mockNative || mockIOSNative,
+}))
 jest.mock('@/utils/posthog-setup', () => ({ isAnalyticsCaptureBuild: () => mockCapture }))
 jest.mock('@/utils/demo', () => ({ isDemoMode: () => mockDemo }))
 jest.mock('@/utils/native-capability', () => ({
@@ -500,5 +505,52 @@ describe('a pending opt-out replayed at launch', () => {
         await Promise.all([measurement.resendPendingPreference(), measurement.setAdMeasurement('user-a', true)])
         expect(landed).toEqual([true])
         expect(JSON.parse(mockStore.get(KEY)!)).toEqual({})
+    })
+})
+
+describe('convergence regressions', () => {
+    afterEach(() => {
+        mockIOSNative = false
+    })
+
+    it('preserves metaAppId across install retries so Meta referrer is not dropped', async () => {
+        config = { enabled: true, startedAt: new Date(rollout).toISOString(), metaAppId: '987654321' }
+        metaReferrer = {
+            installReferrer: '{"source":{"data":"ab"}}',
+            actualTimestamp: 1700000000,
+            isCt: 1,
+            provider: 'instagram',
+        }
+        mockApiFetch.mockImplementationOnce(async () => result(config))
+        mockApiFetch.mockRejectedValueOnce(new Error('network_drop'))
+
+        expect(await measurement.startAdMeasurement()).toBeNull()
+        expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: false, metaAppId: '987654321' })
+
+        // Retry after restart: skips /config, still queries getMetaInstallReferrer with persisted metaAppId
+        coldStart()
+        mockApiFetch.mockImplementation(async (path: string) => {
+            if (path === '/app-events/install')
+                return { ok: true, status: 202, json: async () => ({ accepted: true, installationId: ID }) }
+            return result(config)
+        })
+        expect(await measurement.startAdMeasurement()).toBe(ID)
+        const installCall = calls('/app-events/install').at(-1)!
+        expect(JSON.parse(installCall[1].body)).toMatchObject({
+            installationId: ID,
+            metaInstallReferrer: { installReferrer: '{"source":{"data":"ab"}}', provider: 'instagram' },
+        })
+        expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
+    })
+
+    it('sends x-peanut-client-platform: ios header on iOS native preference requests', async () => {
+        mockNative = false
+        mockIOSNative = true
+        mockApiFetch.mockResolvedValueOnce(result({ enabled: false, available: false }))
+        await measurement.getAdMeasurement('user-a')
+        expect(mockApiFetch).toHaveBeenCalledWith(
+            '/users/me/ad-measurement',
+            expect.objectContaining({ headers: { 'x-peanut-client-platform': 'ios' } })
+        )
     })
 })

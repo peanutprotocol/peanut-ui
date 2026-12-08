@@ -111,11 +111,13 @@ export interface paths {
                         clickIdType: string;
                         /** Format: date-time */
                         clickedAt: string;
+                        country: string;
                         ipAddress?: string;
                         /** Format: uuid */
                         journeyId: string;
                         landingPath: string;
                         platform: "meta" | "x" | "google";
+                        privacyOptOut?: boolean;
                         userAgent?: string;
                     };
                 };
@@ -22239,6 +22241,7 @@ export interface paths {
                 };
                 header: {
                     Authorization: string;
+                    "x-peanut-client-platform"?: string;
                 };
                 path?: never;
                 cookie?: never;
@@ -22281,6 +22284,7 @@ export interface paths {
                 query?: never;
                 header: {
                     Authorization: string;
+                    "x-peanut-client-platform"?: string;
                 };
                 path?: never;
                 cookie?: never;

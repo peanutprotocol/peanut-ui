@@ -3,7 +3,7 @@ import type { paths } from '@/types/api.generated'
 import { customDecoder, decodeApiResponseOrThrow, openApiDecoder } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 import { authReady, getAuthToken, tokenUserId } from '@/utils/auth-token'
-import { isAndroidNative, isNativeBridge } from '@/utils/capacitor'
+import { isAndroidNative, isIOSNative, isNativeBridge } from '@/utils/capacitor'
 import { isDemoMode } from '@/utils/demo'
 import { installReferrerCapability as installInfo } from '@/utils/install-referrer-capability'
 import { isAnalyticsCaptureBuild } from '@/utils/posthog-setup'
@@ -24,7 +24,7 @@ export type AdMeasurement = paths['/users/me/ad-measurement']['get']['responses'
 // The one stored key, on every client: the Android installation, and per user the preference the API
 // has not answered yet. Keyed by user, so one account's choice never erases another's on a shared device.
 // An opt-out always replaces a pending sign-up enrollment.
-type Stored = { id?: string; accepted?: boolean; pending?: Record<string, boolean> }
+type Stored = { id?: string; accepted?: boolean; metaAppId?: string; pending?: Record<string, boolean> }
 
 export const supportsAdMeasurement = () =>
     isAndroidNative() && isNativeBridge() && isAnalyticsCaptureBuild() && !isDemoMode()
@@ -87,7 +87,7 @@ async function registerInstall(): Promise<string | null> {
     if (!installedAt || installedAt < Date.now() - (stored.id ? ENROLLMENT_WINDOW_MS : INSTALL_REPORT_WINDOW_MS))
         return null
     const id = stored.id ?? crypto.randomUUID()
-    let metaAppId: string | null = null
+    let metaAppId: string | null = stored.metaAppId ?? null
     if (!stored.id) {
         const config = await decodeApiResponseOrThrow(
             await apiFetch('/app-events/config', { includeAuth: false, redactTelemetry: true }),
@@ -97,8 +97,8 @@ async function registerInstall(): Promise<string | null> {
         // An update of an app installed before the rollout is never a new install.
         if (!config.enabled || !config.startedAt || !(installedAt >= Date.parse(config.startedAt))) return null
         metaAppId = typeof config.metaAppId === 'string' && config.metaAppId.length > 0 ? config.metaAppId : null
-        // Persist before the request, so a lost response retries the same installation.
-        await updateStored((s) => ({ ...s, id, accepted: false }))
+        // Persist before the request (including metaAppId), so a lost response retries with the same Meta lookup.
+        await updateStored((s) => ({ ...s, id, accepted: false, ...(metaAppId ? { metaAppId } : {}) }))
     }
     const metaRef = metaAppId
         ? await installInfo.call('getMetaInstallReferrer', { appId: metaAppId }, () => ({ installReferrer: null }))
@@ -151,7 +151,10 @@ async function registerInstall(): Promise<string | null> {
         return null
     }
     const canonical = receipt.installationId ?? id
-    await updateStored((s) => ({ ...s, id: canonical, accepted: true }))
+    await updateStored((s) => {
+        const { metaAppId: _done, ...rest } = s
+        return { ...rest, id: canonical, accepted: true }
+    })
     return canonical
 }
 
@@ -159,12 +162,13 @@ async function readStored(): Promise<Stored> {
     const { Preferences } = await import('@capacitor/preferences')
     try {
         const parsed = JSON.parse((await Preferences.get({ key: INSTALL_KEY })).value ?? '{}')
-        const { id, accepted, pending } = parsed && typeof parsed === 'object' ? parsed : {}
+        const { id, accepted, metaAppId, pending } = parsed && typeof parsed === 'object' ? parsed : {}
         const choices = Object.entries(pending && typeof pending === 'object' ? pending : {}).filter(
             (choice): choice is [string, boolean] => typeof choice[1] === 'boolean'
         )
         return {
             ...(typeof id === 'string' && { id, accepted: accepted === true }),
+            ...(typeof metaAppId === 'string' && metaAppId.length > 0 && { metaAppId }),
             ...(choices.length > 0 && { pending: Object.fromEntries(choices) }),
         }
     } catch {
@@ -303,6 +307,7 @@ async function preferenceRequest(
         method,
         redactTelemetry: true,
         beforeDispatch: fence.current,
+        ...(isIOSNative() && { headers: { 'x-peanut-client-platform': 'ios' } }),
         ...(body && { body: JSON.stringify(body) }),
     })
     return decodeApiResponseOrThrow<AdMeasurement>(response, preferenceDecoders[method], meta(PREFERENCE_PATH, method))

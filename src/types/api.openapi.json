@@ -450,6 +450,11 @@
 										"format": "date-time",
 										"type": "string"
 									},
+									"country": {
+										"maxLength": 2,
+										"minLength": 2,
+										"type": "string"
+									},
 									"ipAddress": {
 										"maxLength": 64,
 										"type": "string"
@@ -485,6 +490,9 @@
 											}
 										]
 									},
+									"privacyOptOut": {
+										"type": "boolean"
+									},
 									"userAgent": {
 										"maxLength": 512,
 										"type": "string"
@@ -496,7 +504,8 @@
 									"clickIdType",
 									"clickId",
 									"clickedAt",
-									"landingPath"
+									"landingPath",
+									"country"
 								],
 								"type": "object"
 							}
@@ -50003,6 +50012,15 @@
 						"schema": {
 							"type": "string"
 						}
+					},
+					{
+						"in": "header",
+						"name": "x-peanut-client-platform",
+						"required": false,
+						"schema": {
+							"maxLength": 32,
+							"type": "string"
+						}
 					}
 				],
 				"responses": {
@@ -50059,6 +50077,15 @@
 						"name": "Authorization",
 						"required": true,
 						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "x-peanut-client-platform",
+						"required": false,
+						"schema": {
+							"maxLength": 32,
 							"type": "string"
 						}
 					}
