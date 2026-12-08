@@ -19,7 +19,7 @@ import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
-import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
+import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { RewardNotApprovedSheet } from './RewardNotApprovedSheet'
@@ -51,7 +51,7 @@ const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFrien
  */
 export function RewardsV3Screen() {
     const t = useAppTranslations('referralRewards')
-    const offerLive = useReferralOfferLive()
+    const offerLive = useReferralOfferForMe()
     const { money, instant } = useRewardsFormat()
     const modals = useModalsContextOptional()
     const { user } = useAuth()

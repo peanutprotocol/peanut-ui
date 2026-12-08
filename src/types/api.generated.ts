@@ -6936,7 +6936,7 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
-                            /** @description True when the offer is live (kill_switch.referralV3OfferLive), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
+                            /** @description True when the offer is live (kill_switch.referralV3Mode is live), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair, and in the team phase (kill_switch.referralV3TeamUsers) when the inviter is not on the team list. */
                             referralOfferEligible: boolean;
                             username: string;
                         };
@@ -21921,6 +21921,8 @@ export interface paths {
                                 submittedAt?: string;
                             };
                             profileNameLocked: boolean;
+                            /** @description True when referral v3 money is live for this user: kill_switch.referralV3Mode is live and, in the team phase (kill_switch.referralV3TeamUsers), the user is on the list. */
+                            referralV3OfferLive: boolean;
                             residence: {
                                 declared: {
                                     country: string | null;

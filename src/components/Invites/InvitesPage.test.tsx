@@ -938,6 +938,7 @@ describe('invite and badge campaign routing boundaries', () => {
                 expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
                 expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
 
+                // also the team phase (TASK-25295): eligible for a listed inviter, global switch off
                 await answer({})
                 expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
 

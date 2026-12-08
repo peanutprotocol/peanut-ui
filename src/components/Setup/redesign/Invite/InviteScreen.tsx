@@ -70,7 +70,8 @@ export function InviteScreen(_props: StepComponentProps) {
     const found = status === 'found'
     const missed = MISS.includes(status)
     const showsInviter = locked && found
-    // the api decides the friend's market (residence answer, else ip); the line keeps the season window here
+    // the api decides the friend's market (residence answer, else ip); the line keeps the season window here. the
+    // global switch stays off in the team phase (TASK-25295): a new account is on no team list, so it would earn nothing
     const showsOffer = offerEligible && showsReferralOfferLine(new Date(), offerLive)
 
     // Found and miss are events: one beat each time the answer arrives, with its haptic.
