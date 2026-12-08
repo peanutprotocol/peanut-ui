@@ -16,6 +16,7 @@ import { formatCurrency } from '@/utils/general.utils'
 import { formatBankAmount } from '@/utils/currency'
 import { ReceiptActions } from './ReceiptActions'
 import { ReceiptDetailsCard } from './ReceiptDetailsCard'
+import { getCancelDepositKind } from './provider-actions/cancel-deposit.utils'
 import { TransactionDetailsHeaderCard } from './TransactionDetailsHeaderCard'
 import { LocalRailNudge } from './provider-rows/LocalRailNudge'
 import { CardUsdAbroadNotice } from './provider-rows/CardUsdAbroadNotice'
@@ -111,7 +112,7 @@ export const TransactionDetailsReceipt = ({
         depositAmountDisplay ??
         (headline.isCollectedTotal
             ? t('amountCollected', { amount: formattedTotalAmountCollected })
-            : formatBankAmount(Math.abs(headline.amount), 'USD'))
+            : formatBankAmount(Math.abs(headline.amount), headline.currency))
 
     // '-' out, '+' in. Pots show a collected total, never a sign.
     const headSign = depositKind ? '' : headline.sign
@@ -141,13 +142,25 @@ export const TransactionDetailsReceipt = ({
     const minimumAmountDisplay = transaction.extraDataForDrawer?.minimumAmountDisplay
     // a request asked in euros says so under its dollar headline
     const requestedAmountDisplay = requestedInCurrency(transaction)
+    // A one-time bank deposit whose money has not arrived keeps the Pending badge (design.md: a money movement) and
+    // gets its next step. The line names the cancel, so it shows only where More actions offers it (ReceiptActions).
+    const awaitingTransferNote =
+        transaction.extraDataForDrawer?.awaitingTransfer &&
+        !isPublic &&
+        setIsLoading &&
+        onClose &&
+        getCancelDepositKind(transaction, false) === 'bridge-onramp'
+            ? t('awaitingTransferNote')
+            : undefined
     const statusNote =
         depositKind === 'verification'
             ? t('verificationDepositNote')
             : depositKind === 'below_minimum' && minimumAmountDisplay
               ? t('belowMinimumNote', { min: minimumAmountDisplay })
               : (returnReasonLine ??
-                (requestedAmountDisplay ? t('requestedInCurrency', { amount: requestedAmountDisplay }) : undefined))
+                (requestedAmountDisplay
+                    ? t('requestedInCurrency', { amount: requestedAmountDisplay })
+                    : awaitingTransferNote))
 
     // QR + Share + Cancel block: pending, has a link, and either the sender of
     // a send-link OR the recipient of a request. Both gates route through the
@@ -228,7 +241,6 @@ export const TransactionDetailsReceipt = ({
                 fullName={transaction.fullName}
                 countryCode={getBankAccountCountryCode(transaction.bankAccountDetails, transaction.currency?.code)}
                 statusNote={statusNote}
-                awaitingTransfer={transaction.extraDataForDrawer?.awaitingTransfer}
                 isVerificationDeposit={depositKind === 'verification'}
             />
 

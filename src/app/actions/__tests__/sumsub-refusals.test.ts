@@ -18,7 +18,6 @@ import {
     startKycAction,
     isTerminalActionCode,
     restartIdentityVerification,
-    startResidenceChangeVerification,
     startHostedVerification,
     refreshKycState,
     refreshVerificationSession,
@@ -294,67 +293,6 @@ it('uses Retry-After for infrastructure rate limits', async () => {
     expect((await restartIdentityVerification()).cooldown?.retryAt).toBe('2026-09-08T18:57:00.000Z')
 })
 
-describe('startResidenceChangeVerification — wire shape', () => {
-    it('uses the non-destructive residence endpoint and validates the action token', async () => {
-        respondWith(200, {
-            token: 'tok-residence',
-            applicantId: 'app-1',
-            levelName: 'peanut-residence-change',
-            targetCountry: 'PT',
-        })
-
-        const result = await startResidenceChangeVerification('pt')
-
-        expect(mockFetch).toHaveBeenCalledWith('/users/residence-change/start', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-kyc-client': '3' },
-            body: JSON.stringify({ targetCountry: 'PT' }),
-        })
-        expect(result.data?.targetCountry).toBe('PT')
-        expect(result.data?.token).toBe('tok-residence')
-    })
-
-    it('never silently falls back to the identity-reset endpoint', async () => {
-        respondWith(409, { error: 'Save a new residence before starting verification.' })
-
-        const result = await startResidenceChangeVerification('PT')
-
-        // a 4xx `error` is not user copy: the localized fallback shows instead
-        expect(result.code).toBe('residence_change_failed')
-        expect(mockFetch).toHaveBeenCalledTimes(1)
-        expect(mockFetch).not.toHaveBeenCalledWith('/users/identity/restart', expect.anything())
-    })
-
-    it('preserves the provider review-hold code without returning an SDK token', async () => {
-        respondWith(409, {
-            error: 'This residence action is already under review.',
-            code: 'RESIDENCE_ACTION_REVIEW_PENDING',
-        })
-
-        const result = await startResidenceChangeVerification('PT')
-
-        expect(result.code).toBe('RESIDENCE_ACTION_REVIEW_PENDING')
-        expect(result.data?.token).toBeUndefined()
-        expect(mockFetch).toHaveBeenCalledTimes(1)
-    })
-
-    it('preserves a residence-action retry window from a 409 response', async () => {
-        const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-14T20:00:00.000Z'))
-        try {
-            respondWith(409, {
-                error: 'Wait a few minutes before starting another residence verification.',
-                retryAfterSeconds: 300,
-            })
-
-            const result = await startResidenceChangeVerification('PT')
-
-            expect(result.cooldown).toEqual({ retryAt: '2026-09-14T20:05:00.000Z' })
-        } finally {
-            nowSpy.mockRestore()
-        }
-    })
-})
-
 describe('startKycAction — durable session contract', () => {
     const session = {
         id: 'session-1',
@@ -549,7 +487,6 @@ describe('KYC client version on every request', () => {
     it.each([
         ['restart', () => restartIdentityVerification()],
         ['resubmit', () => initiateSelfHealResubmission('BRIDGE')],
-        ['residence change', () => startResidenceChangeVerification('PT')],
         ['hosted action', () => startHostedVerification()],
         ['Sumsub action', () => startKycAction('supplement:bridge')],
         ['state refresh', () => refreshKycState()],
@@ -608,5 +545,76 @@ describe('a Manteca Brazil session refused with PIX_PROVIDER_MOVED keeps its cod
         respondWith(409, MOVED)
         const result = await startKycAction('sumsub:manteca_br')
         expect(result).toMatchObject({ code: 'PIX_PROVIDER_MOVED', error: MOVED.userMessage })
+    })
+})
+
+describe('startHostedVerification — Bridge owes nothing (TASK-25642)', () => {
+    it('reads the 409 wait answer as nothing owed, not as a failed launch', async () => {
+        respondWith(409, { error: 'Nothing left to verify', reason: 'nothing_owed', fallback: 'wait' })
+        expect(await startHostedVerification()).toEqual({ nothingOwed: true })
+    })
+
+    it('keeps any other refusal an error', async () => {
+        respondWith(409, { error: 'Something else' })
+        expect(await startHostedVerification()).toEqual({ error: 'Something else' })
+    })
+})
+
+describe('initiateSumsubKyc — indeterminate abort and decode outcomes', () => {
+    it('rethrows signal.reason when the signal aborts during response.json()', async () => {
+        const controller = new AbortController()
+        const abortReason = new DOMException('Stage cancelled', 'AbortError')
+        mockFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            json: async () => {
+                controller.abort(abortReason)
+                throw abortReason
+            },
+        } as unknown as Response)
+
+        await expect(initiateSumsubKyc({ regionIntent: 'EU' }, 'user-1', controller.signal)).rejects.toBe(abortReason)
+    })
+
+    it('throws when a signal-bound 200 response has truncated JSON so the caller reconciles before retry', async () => {
+        const controller = new AbortController()
+        mockFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            json: async () => {
+                throw new SyntaxError('Unexpected end of JSON input')
+            },
+        } as unknown as Response)
+
+        await expect(initiateSumsubKyc({ regionIntent: 'EU' }, 'user-1', controller.signal)).rejects.toThrow(
+            'Failed to initiate identity verification'
+        )
+    })
+
+    it('throws when a signal-bound 200 response fails schema decoding', async () => {
+        const controller = new AbortController()
+        respondWith(200, { unexpected: true })
+
+        await expect(initiateSumsubKyc({ regionIntent: 'EU' }, 'user-1', controller.signal)).rejects.toThrow(
+            'Failed to initiate identity verification'
+        )
+    })
+
+    it('keeps returning invalid_response when no signal is bound', async () => {
+        mockFetch.mockResolvedValue({
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            json: async () => {
+                throw new SyntaxError('Unexpected end of JSON input')
+            },
+        } as unknown as Response)
+
+        await expect(initiateSumsubKyc({ regionIntent: 'EU' })).resolves.toEqual({
+            error: 'Failed to initiate identity verification',
+            code: 'invalid_response',
+        })
     })
 })

@@ -58,6 +58,34 @@ export function normalizeUserProfile(value: UserProfileWire): IUserProfile {
     return { ...value, residence: normalizeResidence(value.residence) }
 }
 
-export function pendingResidenceCountry(residence: ResidenceProfile | null | undefined): string | null {
-    return residence?.verified?.status === 'CHANGE_REQUESTED' ? (residence.declared?.country ?? null) : null
+/** The country the verification provider approved. Only support changes it. */
+export function approvedResidenceCountry(residence: ResidenceProfile | null | undefined): string | null {
+    return residence?.verified?.country ?? null
+}
+
+/**
+ * Only support changes the residence: an approved one, or one the API marks support-only (an approval
+ * that is missing, ended or only at the verification provider). The API refuses the editor's write then.
+ */
+export function residenceSupportOnly(residence: ResidenceProfile | null | undefined): boolean {
+    return !!residence?.verified?.country || residence?.supportOnly === true
+}
+
+/**
+ * A move support opened: waiting for the user's document, under review once the provider has it, or
+ * refused after the provider said no.
+ */
+export interface ResidenceMove {
+    country: string
+    state: 'waiting' | 'in_review' | 'refused'
+}
+
+export function residenceMoveOf(residence: ResidenceProfile | null | undefined): ResidenceMove | null {
+    const approved = residence?.verified?.country
+    const target = residence?.declared?.country
+    if (!approved || !target || target === approved) return null
+    const status = residence.declared?.status
+    if (residence.verified?.status === 'CHANGE_REQUESTED')
+        return { country: target, state: status === 'REVIEW_PENDING' ? 'in_review' : 'waiting' }
+    return status === 'REJECTED' || status === 'BLOCKED' ? { country: target, state: 'refused' } : null
 }

@@ -6,6 +6,7 @@ import {
     refreshKycIdentityStatus,
     getKycDocumentStatus,
     isPaperworkVerificationIdentity,
+    validSession,
 } from '@/app/actions/kyc-workflow'
 import { serverFetch } from '@/utils/api-fetch'
 import type { FeatureReverificationRefreshNotActive } from '../types/kyc-reverification.types'
@@ -141,6 +142,23 @@ describe('findKycDocumentPlan', () => {
             source: 'initiate',
         })
     })
+
+    it('preserves the error code on KycPlanUnavailableError for 503 feature_setup_unavailable', async () => {
+        mockFetch.mockResolvedValue({
+            ok: false,
+            status: 503,
+            json: async () => ({
+                code: 'feature_setup_unavailable',
+                userMessage: 'Verification status is temporarily unavailable. Please try again.',
+            }),
+        } as Response)
+
+        await expect(read('entry')).rejects.toMatchObject({
+            attempts: 3,
+            status: 503,
+            code: 'feature_setup_unavailable',
+        })
+    })
 })
 
 describe('refreshKycIdentityStatus', () => {
@@ -236,6 +254,24 @@ describe('resumeKycDocumentAttempt', () => {
     it('a non-JSON success fails as an invalid session, not a parser or null-access error', async () => {
         mockFetch.mockResolvedValue(notJson(200))
         await expect(resumeKycDocumentAttempt('attempt-1')).rejects.toThrow('Invalid KYC verification session')
+    })
+})
+
+// The user picks the country on Sumsub's own screen; the document only pre-fills it.
+describe('validSession', () => {
+    const withoutAutoSelect = {
+        ...session,
+        sdkConfig: { documentDefinitions: session.sdkConfig.documentDefinitions },
+    } as unknown as Parameters<typeof validSession>[0]
+
+    it('accepts a session that names the document and does not ask Sumsub to auto-select it', () => {
+        expect(validSession(withoutAutoSelect)).toBe(withoutAutoSelect)
+    })
+
+    it('still needs the pre-filled document when one is required', () => {
+        const noDocument = { ...session, sdkConfig: {} } as unknown as Parameters<typeof validSession>[0]
+        expect(() => validSession(noDocument)).toThrow('Invalid KYC verification session')
+        expect(validSession(noDocument, false)).toBe(noDocument)
     })
 })
 

@@ -64,6 +64,7 @@ import {
     Table2,
     TextAlignStart,
     TextCursorInput,
+    TextQuote,
     ToggleLeft,
     Trophy,
     Type,
@@ -234,6 +235,13 @@ export const SIDEBAR_CONFIG: Record<string, NavItem[]> = {
             icon: TextCursorInput,
             href: '/dev/ds/primitives/base-input',
             description: 'Text input with sm/md sizes, component-owned states and right content slot',
+            status: 'production',
+        },
+        {
+            label: 'Textarea',
+            icon: TextQuote,
+            href: '/dev/ds/primitives/textarea',
+            description: 'Multi-line text input on the input recipe; rows and maxLength, chrome from Field',
             status: 'production',
         },
         {

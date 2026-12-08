@@ -10,6 +10,7 @@ import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Section } from '@/components/0_Bruddle/Section'
 import { useToast } from '@/components/0_Bruddle/Toast'
 import { Toggle } from '@/components/0_Bruddle/Toggle'
+import { AdMeasurementSetting } from '@/components/Settings/AdMeasurementSetting'
 import NavHeader from '@/components/Global/NavHeader'
 import { type IconName } from '@/components/Global/Icons/Icon'
 import { useNotifications } from '@/hooks/useNotifications'
@@ -159,6 +160,8 @@ export const NotificationsView = () => {
                     <Section title={t('emailSection')}>{switchGroup(EMAIL_SWITCHES)}</Section>
                 </>
             )}
+            {/* Last on the page: its answer can come seconds late, and nothing sits below it to move. */}
+            <AdMeasurementSetting />
         </PageStack>
     )
 }

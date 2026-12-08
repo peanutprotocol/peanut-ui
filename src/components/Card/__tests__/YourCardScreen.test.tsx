@@ -178,6 +178,27 @@ describe('YourCardScreen — collateral note', () => {
         ).toBeInTheDocument()
         expect(screen.queryByText(/collateral|cannot use|available for card payments/i)).not.toBeInTheDocument()
     })
+
+    it('shows an unavailable notice with Try again when the card balance read fails with no cached value', () => {
+        const onRetryBalance = jest.fn()
+        render(<YourCardScreen overview={overview(null, true)} card={CARD} onRetryBalance={onRetryBalance} />)
+
+        expect(screen.getByTestId('card-balance-unavailable')).toHaveTextContent('Card balance unavailable, retrying.')
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(onRetryBalance).toHaveBeenCalledTimes(1)
+    })
+
+    it('marks a stale card collateral balance as updating and offers Try again instead of Move', () => {
+        const onRetryBalance = jest.fn()
+        render(<YourCardScreen overview={overview(10_000, true)} card={CARD} onRetryBalance={onRetryBalance} />)
+
+        const note = screen.getByTestId('card-collateral')
+        expect(note).toHaveTextContent('$100.00')
+        expect(note).toHaveTextContent('Updating…')
+        expect(screen.queryByRole('button', { name: 'Move card balance to wallet' })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(onRetryBalance).toHaveBeenCalledTimes(1)
+    })
 })
 
 describe('YourCardScreen — move card balance to wallet', () => {

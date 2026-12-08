@@ -42,7 +42,7 @@ describe('Manteca bank action copy', () => {
             const onVerify = jest.fn()
             renderModal({ reasonCode, onVerify })
 
-            expect(screen.getByRole('heading', { name: 'Finish your bank setup' })).toBeInTheDocument()
+            expect(screen.getByRole('heading', { name: 'Finish bank setup' })).toBeInTheDocument()
             const button = screen.getByRole('button', { name: 'Continue verification' })
             expect(button.querySelector('svg')).toBeNull()
             expect(screen.queryByRole('button', { name: 'Upload document' })).not.toBeInTheDocument()
@@ -69,7 +69,7 @@ describe('Manteca bank action copy', () => {
 
             expect(screen.getByRole('heading', { name: 'One more document needed' })).toBeInTheDocument()
             expect(screen.getByRole('button', { name: 'Upload document' }).querySelector('svg')).not.toBeNull()
-            expect(screen.queryByRole('heading', { name: 'Finish your bank setup' })).not.toBeInTheDocument()
+            expect(screen.queryByRole('heading', { name: 'Finish bank setup' })).not.toBeInTheDocument()
         }
     )
 
@@ -83,13 +83,13 @@ describe('Manteca bank action copy', () => {
             screen.getByText('We need some additional information to comply with EEA regulations.')
         ).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Answer questions' })).toBeInTheDocument()
-        expect(screen.queryByRole('heading', { name: 'Finish your bank setup' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('heading', { name: 'Finish bank setup' })).not.toBeInTheDocument()
     })
 
     it.each([
-        ['es-419', 'Termina de configurar tu cuenta bancaria'],
-        ['es-AR', 'Terminá de configurar tu cuenta bancaria'],
-        ['pt-BR', 'Conclua a configuração da sua conta bancária'],
+        ['es-419', 'Termina de configurar la cuenta bancaria'],
+        ['es-AR', 'Terminá de configurar la cuenta bancaria'],
+        ['pt-BR', 'Conclua a configuração da conta bancária'],
     ] as const)('renders the approved %s bank setup heading', async (locale, heading) => {
         const messages = await loadMessages(locale)
         render(

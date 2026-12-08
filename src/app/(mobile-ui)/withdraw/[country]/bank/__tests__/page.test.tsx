@@ -7,8 +7,8 @@ let mockParams: Record<string, string> = {}
 jest.mock('next/navigation', () => ({ useParams: () => mockParams }))
 const mockGate = jest.fn()
 jest.mock('@/features/paperwork-verification/KycFeatureActivationGate', () => ({
-    KycFeatureActivationGate: (props: { scope?: unknown; children: React.ReactNode }) => {
-        mockGate(props.scope)
+    KycFeatureActivationGate: (props: { scope?: unknown; operation?: string; children: React.ReactNode }) => {
+        mockGate(props.scope, props.operation)
         return <>{props.children}</>
     },
 }))
@@ -32,7 +32,7 @@ it('reads the country from the route', () => {
         </NuqsTestingAdapter>
     )
     expect(screen.getByTestId('bank-withdraw-view')).toBeInTheDocument()
-    expect(mockGate).toHaveBeenLastCalledWith(usScope)
+    expect(mockGate).toHaveBeenLastCalledWith(usScope, 'withdraw')
 })
 
 it('reads the country from the query on the native static withdraw view', () => {
@@ -42,7 +42,7 @@ it('reads the country from the query on the native static withdraw view', () => 
         </NuqsTestingAdapter>
     )
     expect(screen.getByTestId('bank-withdraw-view')).toBeInTheDocument()
-    expect(mockGate).toHaveBeenLastCalledWith(usScope)
+    expect(mockGate).toHaveBeenLastCalledWith(usScope, 'withdraw')
 })
 
 it('renders without a country instead of throwing', () => {

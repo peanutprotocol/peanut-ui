@@ -9,9 +9,13 @@ import {
 } from '@/components/TransactionDetails/transactionTransformer'
 import type { IntentKind } from '@/components/TransactionDetails/strategies/registry'
 import { TRANSACTIONS } from '@/constants/query.consts'
+import { parseHistoryEntry } from '@/services/history-response'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
-import { completeHistoryEntry } from '@/utils/history.utils'
+import { completeHistoryEntry, type HistoryEntry } from '@/utils/history.utils'
 import { useHydrationSnapshot } from '@/utils/native-platform'
+
+const ownerHistoryEntryDecoder = customDecoder<HistoryEntry>('HistoryEntry', parseHistoryEntry)
 
 /**
  * The receipt page, with one client-side read for the signed-in owner.
@@ -63,7 +67,13 @@ export function OwnerReceiptView({
             const query = new URLSearchParams({ kind }).toString()
             const response = await apiFetch(`/history/${encodeURIComponent(entryId)}?${query}`)
             if (!response.ok) throw new Error(`Failed to fetch history entry: ${response.status}`)
-            const entry = await completeHistoryEntry(await response.json())
+            const decoded = await decodeApiResponse(response, ownerHistoryEntryDecoder, {
+                route: '/history/:entryId',
+                method: 'GET',
+                fallbackMessage: `Failed to fetch history entry: ${response.status}`,
+            })
+            if (!decoded.ok) throw new Error(decoded.error)
+            const entry = await completeHistoryEntry(decoded.data)
             return mapTransactionDataForDrawer(entry).transactionDetails
         },
     })

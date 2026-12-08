@@ -1,4 +1,6 @@
 export const TRACKED_LINK_ORIGIN = 'https://peanut.me'
+/** Cross-host iOS Universal Link origin (Apple TN3155); Safari opens the app when crossing hosts. */
+export const OPEN_LINK_ORIGIN = 'https://open.peanut.me'
 
 const GO_CODE_PATTERN = /^[1-9][0-9]{0,3}$/
 

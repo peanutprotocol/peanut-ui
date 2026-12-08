@@ -359,9 +359,15 @@ jest.mock('@/utils/history.utils', () => ({
     completeHistoryEntry: jest.fn((e: any) => Promise.resolve(e)),
     withPublicReceipt: jest.fn((receipt: any) => receipt),
 }))
-// the receipt reads its public-receipt flag from the history entry, which
-// this suite never loads (useQrReceipt.test.ts covers that read)
-jest.mock('@/hooks/useHistoryEntry', () => ({ useHistoryEntry: () => ({ data: undefined }) }))
+// the receipt reads its public-receipt flag from the history entry, which this suite never
+// loads (useQrReceipt.test.ts covers that read), except where a pending payment settles:
+// then the entry the pending screen reads brings the outcome
+let mockSettledEntry: { status: string } | undefined
+jest.mock('@/hooks/useHistoryEntry', () => ({
+    useHistoryEntry: (_id: string, _kind: string, options?: { enabled?: boolean }) => ({
+        data: options?.enabled ? mockSettledEntry : undefined,
+    }),
+}))
 
 jest.mock('@/utils/general.utils', () => ({
     isTxReverted: jest.fn(() => false),
@@ -1669,7 +1675,7 @@ describe('GROUP 4: Success States', () => {
     test.each([
         ['CANCELLED', 'Payment cancelled', 'cancelled'],
         ['REFUNDED', 'Payment refunded', 'refunded'],
-        ['FAILED', 'Payment did not complete', 'failed'],
+        ['FAILED', 'Payment failed', 'failed'],
         ['ACTIVE', 'Payment pending', 'processing'],
         ['UNRECOGNIZED', 'Payment pending', 'processing'],
     ])('a 200 %s result cannot show payment success', async (status, title, receiptStatus) => {
@@ -1683,6 +1689,35 @@ describe('GROUP 4: Success States', () => {
         expect(posthog.capture).not.toHaveBeenCalledWith('card_withdraw_succeeded', expect.anything())
         fireEvent.click(screen.getByRole('button', { name: 'View activity' }))
         expect(mockRouterPush).toHaveBeenCalledWith('/history')
+    })
+
+    // Release 172: the pending screen follows the payment to its end, so the payer is not left to pay again blind
+    describe('a pending payment that settles while its screen is open', () => {
+        afterEach(() => {
+            mockSettledEntry = undefined
+        })
+
+        test('tells the payer not to pay again while it is pending', async () => {
+            await completeMantecaPayment({ status: 'ACTIVE' })
+            await waitFor(() => expect(screen.getByText('Payment pending')).toBeInTheDocument())
+            expect(
+                screen.getByText(/is confirming\. Don't pay again: if it fails, the money comes back\./)
+            ).toBeInTheDocument()
+        })
+
+        test('completed: the pending screen turns into the success screen', async () => {
+            mockSettledEntry = { status: 'COMPLETED' }
+            await completeMantecaPayment({ status: 'ACTIVE' })
+            await waitFor(() => expect(screen.getByText(/Paid to/)).toBeInTheDocument())
+            expect(screen.queryByText('Payment pending')).not.toBeInTheDocument()
+        })
+
+        test('cancelled: the pending screen says so, never success', async () => {
+            mockSettledEntry = { status: 'CANCELLED' }
+            await completeMantecaPayment({ status: 'ACTIVE' })
+            await waitFor(() => expect(screen.getByText('Payment cancelled')).toBeInTheDocument())
+            expect(screen.queryByText(/Paid to/)).not.toBeInTheDocument()
+        })
     })
 
     test('Manteca success, no perk shows success card, no reward', async () => {
@@ -3505,5 +3540,40 @@ describe("the next Pay tap clears the last attempt's retryable error (TASK-25316
         await tapPay()
         expect(screen.getByTestId('error-alert')).toHaveTextContent(en.qrPay.errors.cardAuthNeeded)
         expect(mockSignSpend).toHaveBeenCalledTimes(1)
+    })
+})
+
+// Release 172: an open-amount code gets its lock on the Pay tap, so the question about a payment to
+// this payee still confirming can only come from that lock (Chip on ui#4499).
+describe('a payment to the same payee still confirming, on an open-amount code', () => {
+    test('Pay stops before signing and asks; Pay again signs the lock it asked about', async () => {
+        const unsettledPayeePayment = {
+            intentId: 'qr-open',
+            amount: '1000',
+            currency: 'ARS',
+            createdAt: '2026-12-06T07:23:46.000Z',
+        }
+        mockMantecaApi.initiateQrPayment
+            .mockResolvedValueOnce({ ...reconnectLock, code: '' })
+            .mockResolvedValue({ ...reconnectLock, code: 'LOCK-TYPED', unsettledPayeePayment })
+
+        renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
+        await waitFor(() => expect(screen.getByText(reconnectLock.paymentRecipientName)).toBeInTheDocument())
+        await act(async () => {
+            fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '5' } })
+        })
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Pay' }))
+        })
+
+        await waitFor(() => expect(screen.getByText(en.qrPay.repeatPayee.title)).toBeInTheDocument())
+        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(2)
+        expect(mockSignSpend).not.toHaveBeenCalled()
+
+        await act(async () => {
+            fireEvent.click(screen.getByTestId('action-modal-cta-0'))
+        })
+        await waitFor(() => expect(mockSignSpend).toHaveBeenCalledTimes(1))
+        expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(2)
     })
 })

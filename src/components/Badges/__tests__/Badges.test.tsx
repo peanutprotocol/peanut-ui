@@ -32,11 +32,15 @@ const catalog: BadgeCatalogEntry[] = [
 const mockGetBadgeCatalog = jest.fn((_locale?: string) => Promise.resolve(catalog))
 jest.mock('@/services/badges', () => ({ getBadgeCatalog: (locale: string) => mockGetBadgeCatalog(locale) }))
 
+// the points card has its own suite (Badges.points.test.tsx); here GET /points answers nothing
+jest.mock('@/services/points', () => ({
+    pointsApi: { getTierInfo: () => Promise.resolve({ success: false, data: null }) },
+}))
+
+const signedInUser = { user: { badges: [{ code: 'OG_2025_10_12', name: 'OG', earnedAt: '2026-01-01T00:00:00Z' }] } }
+let mockAuthUser: typeof signedInUser | null = signedInUser
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({
-        user: { user: { badges: [{ code: 'OG_2025_10_12', name: 'OG', earnedAt: '2026-01-01T00:00:00Z' }] } },
-        fetchUser: jest.fn(),
-    }),
+    useAuth: () => ({ user: mockAuthUser, fetchUser: jest.fn() }),
 }))
 
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
@@ -57,6 +61,10 @@ function renderBadges() {
 }
 
 describe('Badges gallery', () => {
+    afterEach(() => {
+        mockAuthUser = signedInUser
+    })
+
     it('ends the grid with one mystery tile, after the earned and earnable badges', async () => {
         renderBadges()
 
@@ -87,5 +95,16 @@ describe('Badges gallery', () => {
 
         await waitFor(() => expect(mockGetBadgeCatalog).toHaveBeenCalledTimes(2))
         expect(mockGetBadgeCatalog).toHaveBeenLastCalledWith('es-419')
+    })
+
+    it('ends the loader without a user: both queries stay disabled, so nothing is loading', async () => {
+        mockAuthUser = null
+        mockGetBadgeCatalog.mockClear()
+        renderBadges()
+
+        expect(await screen.findByText(en.badges.emptyTitle)).toBeInTheDocument()
+        expect(screen.queryByRole('status')).toBeNull()
+        expect(screen.queryByTestId('points-how-it-works')).toBeNull()
+        expect(mockGetBadgeCatalog).not.toHaveBeenCalled()
     })
 })

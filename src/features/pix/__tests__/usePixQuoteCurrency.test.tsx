@@ -92,6 +92,34 @@ describe('usePixQuoteCurrency', () => {
         expect(result.current.price!.sell).toBeCloseTo(106.75 / 20.020325, 6)
     })
 
+    // Aleks, 2026-12-08: with R$100 quoted, typing R$200 showed R$100's USD and rate, then blinked to R$200's
+    it('marks the amount on screen pending until its own quote lands; never under the minimum or with no amount', async () => {
+        mockQuote.mockImplementation(async (request: { amountBrl?: string }) => ({
+            ...TYPED,
+            amountBrl: request.amountBrl,
+        }))
+        const { result, rerender } = renderHook(
+            ({ typed }: { typed?: string }) => usePixQuoteCurrency('deposit', typed, '20', true),
+            { wrapper, initialProps: { typed: undefined as string | undefined } }
+        )
+        expect(result.current.quotePending).toBe(false)
+        rerender({ typed: '5' })
+        expect(result.current.quotePending).toBe(false)
+
+        rerender({ typed: '100' })
+        await waitFor(() => expect(result.current.quotesTypedAmount).toBe(true))
+        expect(result.current.quotePending).toBe(false)
+
+        // R$200 typed, the debounce still holds R$100: pending until R$200's own quote lands
+        mockSettled = { value: '100' }
+        rerender({ typed: '200' })
+        expect(result.current.quotePending).toBe(true)
+        mockSettled = null
+        rerender({ typed: '200' })
+        await waitFor(() => expect(result.current.quotesTypedAmount).toBe(true))
+        expect(result.current.quotePending).toBe(false)
+    })
+
     it('has no rate and fee while the quote loads, and null when it sends neither', async () => {
         let answer!: (quote: unknown) => void
         mockQuote.mockReturnValue(new Promise((resolve) => (answer = resolve)))

@@ -2,8 +2,13 @@ import { corridorHasTopUp } from './countryRoutes'
 import { ARS_ADD_MONEY_PATH, DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS, isClaimable } from '@/features/deposit-accounts/rails'
 import { residenceAllows } from '@/features/deposit-accounts/residenceGate'
 import { askedBankAccounts, groupWord } from '@/features/kyc-features/accountsGroup'
+import {
+    actionSummaryKey,
+    firstActionNeededBankEntry,
+    type ActionSummaryKey,
+} from '@/features/kyc-features/actionSummary'
 import { accountEntry, offeredStatusWord, type StatusWord } from '@/features/kyc-features/report'
-import type { FeatureReport } from '@/types/capabilities'
+import type { FeatureReport, NextAction } from '@/types/capabilities'
 import { PIX_ADD_MONEY_PATH } from '@/features/pix/pix.routes'
 import { rewriteMethodPath } from '@/utils/native-routes'
 import { withReturnTo } from '@/utils/return-to.utils'
@@ -85,6 +90,10 @@ export function resolveAddMoneyMethods(input: {
     pixDepositRouteOpen?: boolean
     /** The peso top-up's gate has loaded and is not refused (`topUpGates.BANK_TRANSFER_AR`). */
     arsTopUpOpen?: boolean
+    /** The provider refused or failed the ARS rail for an AR resident (keeps the row visible as Not approved). */
+    arsProviderRefused?: boolean
+    /** The provider refused or failed the Pix rail for a BR resident (keeps the row visible as Not approved). */
+    pixProviderRefused?: boolean
 }) {
     const ready = {
         account: [] as string[],
@@ -131,13 +140,44 @@ export function resolveAddMoneyMethods(input: {
         pixRow === null &&
         input.brazilPaused &&
         (input.residenceIso2s.includes('BR') || input.readyTopUps.includes('BRL'))
+    // A provider failure/refusal keeps the local row visible as Not approved (opening AccountDrawer with a
+    // working route + support), while staying out of pickerMethods so it never counts as usable or returning.
+    const arsRefused =
+        !arsRow && !!input.arsProviderRefused && residenceAllows('BANK_TRANSFER_AR', [...input.residenceIso2s])
+    const pixRefused =
+        pixRow === null && !pixPaused && !!input.pixProviderRefused && input.residenceIso2s.includes('BR')
     return {
         // the Home drawer lists the same rows as the picker (Kush, 27 Nov); `entry` only says which one opens
         entry: usable && returning ? ('drawer' as const) : ('picker' as const),
         ready,
         pickerMethods,
         pixPaused,
+        arsRefused,
+        pixRefused,
     }
+}
+
+/**
+ * The rows shown on the Add money lists (`/verified`, `/add-money`, Home's Add drawer): usable
+ * `pickerMethods` plus any local method kept visible in a non-usable state (`arsRefused`, `pixRefused`,
+ * `pixPaused`) so a provider failure or pause never makes the row vanish silently.
+ */
+export function displayedAddMoneyMethods(input: {
+    pickerMethods: readonly AddMoneyPickerMethod[]
+    arsRefused?: boolean
+    pixRefused?: boolean
+    pixPaused?: boolean
+}): AddMoneyPickerMethod[] {
+    let methods: AddMoneyPickerMethod[] = [...input.pickerMethods]
+    if (input.arsRefused && !methods.includes('ars')) {
+        methods = ['ars', ...methods]
+    }
+    if (input.pixRefused && !input.pixPaused && !methods.includes('pix')) {
+        methods = methods.flatMap((key) => (key === 'bank' ? (['pix', 'bank'] as const) : [key]))
+    } else if (input.pixPaused && !methods.includes('pix')) {
+        methods = methods.flatMap((key) => (key === 'bank' ? (['bank', 'pix'] as const) : [key]))
+    }
+    return methods
 }
 
 /**
@@ -151,7 +191,16 @@ export function resolveAddMoneyMethods(input: {
  */
 export type BankRowState =
     | { kind: 'before-id-check' | 'not-asked' | 'works' | 'unknown' }
-    | { kind: 'status'; word: Exclude<StatusWord, 'available' | 'not_set_up'> }
+    | {
+          kind: 'status'
+          word: Exclude<StatusWord, 'available' | 'not_set_up'>
+          /** one-line summary of what is needed when `word === 'action_needed'` */
+          actionSummary?: ActionSummaryKey | null
+          /** currency of the first bank account asking for an action (for one-tap ToS country scoping) */
+          actionCurrency?: string
+          /** exact NextAction key of the first bank account asking for an action (scopes Bridge ToS confirmation) */
+          actionKey?: string
+      }
 
 /** A local transfer row (ARS, Pix): its word, and whether it opens only after the ID check. */
 export interface LocalRowState {
@@ -174,20 +223,30 @@ export function addMoneyRowStates(input: {
     report: FeatureReport | undefined
     held: Readonly<Partial<Record<string, StatusWord>>>
     identityVerified: boolean
+    nextActions?: readonly NextAction[]
 }): AddMoneyRowStates {
-    const { report, held, identityVerified } = input
+    const { report, held, identityVerified, nextActions = [] } = input
     const opensAfterIdCheck = (word: StatusWord | null) => !identityVerified && (word === null || word === 'not_set_up')
     const local = (currency: 'ARS' | 'BRL'): LocalRowState => {
-        const word = held[currency] ?? (report ? offeredStatusWord(accountEntry(report, 'local', currency)) : null)
-        return { word, beforeIdCheck: opensAfterIdCheck(word) }
+        const entry = report ? accountEntry(report, 'local', currency) : undefined
+        const word = held[currency] ?? (entry ? offeredStatusWord(entry) : null)
+        return {
+            word,
+            beforeIdCheck: opensAfterIdCheck(word),
+        }
     }
-    return { bank: bankRowState(report, held, opensAfterIdCheck), ars: local('ARS'), pix: local('BRL') }
+    return {
+        bank: bankRowState(report, held, opensAfterIdCheck, nextActions),
+        ars: local('ARS'),
+        pix: local('BRL'),
+    }
 }
 
 function bankRowState(
     report: FeatureReport | undefined,
     held: Readonly<Partial<Record<string, StatusWord>>>,
-    opensAfterIdCheck: (word: StatusWord | null) => boolean
+    opensAfterIdCheck: (word: StatusWord | null) => boolean,
+    nextActions: readonly NextAction[]
 ): BankRowState {
     if (!report) return { kind: 'unknown' }
     const asked = askedBankAccounts(report, held)
@@ -200,7 +259,22 @@ function bankRowState(
             return { kind: 'not-asked' }
         case 'available':
             return { kind: 'works' }
+        case 'action_needed': {
+            const first = firstActionNeededBankEntry(report, held)
+            return {
+                kind: 'status',
+                word,
+                actionSummary: actionSummaryKey(first?.entry, nextActions),
+                ...(first ? { actionCurrency: first.currency } : {}),
+                ...(first?.entry.action ? { actionKey: first.entry.action } : {}),
+            }
+        }
         default:
             return { kind: 'status', word }
     }
+}
+
+/** Whether a status word represents a blocked/waiting rail that cannot be used right now. */
+export function isBlockedOrReviewWord(word: StatusWord | null | undefined): boolean {
+    return word === 'under_review' || word === 'not_approved'
 }

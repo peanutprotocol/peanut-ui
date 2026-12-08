@@ -35,6 +35,8 @@ export const UTM_MEDIUMS = {
     AMBASSADOR: 'ambassador',
     /** Links inside the SEO hub pages (`/content/*`). */
     CONTENT: 'content',
+    /** Offline print placements (posters, flyers, table cards). */
+    PRINT: 'print',
 } as const
 
 /**

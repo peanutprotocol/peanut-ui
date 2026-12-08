@@ -27,8 +27,8 @@ describe('Settings menu', () => {
         renderWithIntl(<Profile />)
         const order = [
             'Invite friends to Peanut',
-            'Badges',
-            'Points',
+            'Badges & points',
+            'Rewards',
             'Verification',
             'Statements',
             'Exchange rates and fees',
@@ -47,7 +47,7 @@ describe('Settings menu', () => {
         renderWithIntl(<Profile />)
         const groupOf = (label: string) => screen.getByText(label).closest('.space-y-4 > div')
         const groups = [
-            ['Invite friends to Peanut', 'Badges', 'Points'],
+            ['Invite friends to Peanut', 'Badges & points', 'Rewards'],
             ['Verification', 'Statements', 'Exchange rates and fees', 'Who handles the money'],
             ['Language', 'Notifications', 'Backup'],
             ['Help center', 'About Peanut'],

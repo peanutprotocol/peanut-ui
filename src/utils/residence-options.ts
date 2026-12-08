@@ -31,3 +31,13 @@ export function buildResidenceCountryOptions(locale: string): ResidenceCountryOp
     }
     return options.sort((a, b) => a.label.localeCompare(b.label, locale))
 }
+
+/** The value as an uppercase code from the residence list, or undefined when the list does not hold it. */
+export function toResidenceCountryCode(value: string | null | undefined): string | undefined {
+    const code = value?.trim().toUpperCase()
+    if (!code) return undefined
+    const listed =
+        countryData.some((c) => c.type === 'country' && c.iso2?.toUpperCase() === code) ||
+        SUPPLEMENTAL_RESIDENCE_OPTIONS.some((extra) => extra.iso2 === code)
+    return listed ? code : undefined
+}

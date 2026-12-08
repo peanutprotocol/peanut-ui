@@ -109,6 +109,17 @@ export type QrPaymentLock = {
      *  the field may still be deployed — prefer it over local constants. */
     depositAddress?: Address
     legalEntity?: string
+    /** The payer's payment to this payee that the provider is still confirming, if any: a second
+     *  payment asks first, since both may go through. Absent from an older API. */
+    unsettledPayeePayment?: UnsettledPayeePayment
+}
+
+export type UnsettledPayeePayment = {
+    intentId: string
+    /** In the merchant's currency, as Activity shows it. */
+    amount: string
+    currency: string
+    createdAt: string
 }
 
 export type QrPaymentResponse =

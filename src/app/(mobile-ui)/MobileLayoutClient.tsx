@@ -33,6 +33,7 @@ import { useNetworkStatus } from '@/hooks/useNetworkStatus'
 import { useAccountSetupRedirect } from '@/hooks/useAccountSetupRedirect'
 import { useDeferredSignupTestTransactionRetry } from '@/features/setup/useDeferredSignupTestTransactionRetry'
 import { useNativePlugins } from '@/hooks/useNativePlugins'
+import { useSkanConversion } from '@/hooks/useSkanConversion'
 // Side-effect import: useSafeBack patches history.pushState at module load. Importing here
 // guarantees the patch is installed before any child page's mount-time router.push.
 import '@/hooks/useSafeBack'
@@ -54,6 +55,7 @@ const AUTH_GATE_TIMEOUT_MS = 15000
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
     useNativePlugins()
+    useSkanConversion()
     useDeferredSignupTestTransactionRetry()
     const pathName = usePathname()
 

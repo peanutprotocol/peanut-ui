@@ -342,6 +342,61 @@ describe('AdditionalVerificationView', () => {
         expect(mockRouterReplace).toHaveBeenCalledWith('/settings/verification?verification=accounts')
     })
 
+    describe('the selfie Bridge takes in place of the proof of address (TASK-25642)', () => {
+        const selfieAction: NextAction = {
+            key: 'bridge-hosted',
+            kind: 'bridge-hosted',
+            purpose: 'bridge-hosted-selfie',
+            requirementKey: 'selfie_verification',
+            currency: 'EUR',
+        }
+        const poaRail: RailCapability = {
+            id: 'bridge.sepa_eu',
+            provider: 'bridge',
+            method: 'SEPA_EU',
+            channel: 'bank',
+            country: 'EU',
+            currency: 'EUR',
+            status: 'requires-info',
+            blockingActions: ['sumsub:proof_of_address'],
+        }
+        beforeEach(() => {
+            mockNextActions = [
+                {
+                    key: 'sumsub:proof_of_address',
+                    kind: 'sumsub',
+                    purpose: 'unlock-bridge',
+                    levelKey: 'proof_of_address',
+                },
+                selfieAction,
+            ]
+            mockRails = [poaRail]
+        })
+
+        it('beside the upload, offers the selfie on the partner page with its own words and asks for nothing else', () => {
+            render(<AdditionalVerificationView />)
+            expect(screen.queryByTestId('hosted-task-native-instead')).not.toBeInTheDocument()
+            expect(
+                screen.getByText(/accepts a selfie on its page in place of the proof of address/i)
+            ).toBeInTheDocument()
+            // the selfie replaces the document: no proof of address and no ID on the list
+            expect(screen.getByText('Live photo')).toBeInTheDocument()
+            expect(screen.queryByText('Recent proof')).not.toBeInTheDocument()
+            expect(screen.queryByText('Valid photo ID')).not.toBeInTheDocument()
+            // nothing to look for, so no warning about stepping away to find a document
+            expect(screen.queryByTestId('kyc-prep-single-session')).not.toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: /i have these, start/i })).not.toBeInTheDocument()
+            expect(screen.getByRole('button', { name: 'Continue verification' })).toBeEnabled()
+        })
+
+        it('starts the hosted check, which the API opens on the dedicated link', async () => {
+            mockStartHosted.mockResolvedValue({ url: 'https://bridge.withpersona.com/verify?x=1' })
+            render(<AdditionalVerificationView />)
+            await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Continue verification' })))
+            expect(mockStartHosted).toHaveBeenCalledTimes(1)
+        })
+    })
+
     it('coming back holds the CTA while the provider is asked, and the task clearing ends it', async () => {
         jest.useFakeTimers()
         try {

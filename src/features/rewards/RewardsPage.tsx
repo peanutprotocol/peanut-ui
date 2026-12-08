@@ -3,14 +3,12 @@
 import { formatFiniteDisplay } from '@/utils/currency'
 
 import { useNativePlatform } from '@/utils/native-platform'
-import STAR_STRAIGHT_ICON from '@/assets/icons/starStraight.svg'
 import { Button } from '@/components/0_Bruddle/Button'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import Card from '@/components/Global/Card'
 import { getCardPosition } from '@/components/Global/Card/card.utils'
 import EmptyState from '@/components/Global/EmptyStates/EmptyState'
 import { Icon } from '@/components/Global/Icons/Icon'
-import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
 import NavigationArrow from '@/components/Global/NavigationArrow'
 import InviteePointsBadge from '@/components/Points/InviteePointsBadge'
@@ -20,15 +18,13 @@ import { useSafeBack } from '@/hooks/useSafeBack'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { type PointsInvite } from '@/services/services.types'
 
-import { shortenPoints } from '@/utils/format.utils'
 import { getInitialsFromName } from '@/utils/general.utils'
 import { profileUrl } from '@/utils/native-routes'
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { useRewardsFlow } from './useRewardsFlow'
-import { getTierBadge, getTierProgressPercent, inviteeDisplayName } from './utils'
+import { inviteeDisplayName } from './utils'
 import { twMerge } from '@/utils/tw'
 import { personFrom } from '@/lib/person/person'
 
@@ -53,53 +49,24 @@ export function RewardsPage() {
         invites,
         isInvitesPending,
         isInvitesError,
-        tierInfo,
-        isTierInfoPending,
-        isTierInfoError,
-        tierInfoError,
         myGraphResult,
         cashStatus,
-        animatedTotal,
     } = useRewardsFlow()
     const openInviteModal = () => {
         setIsInviteModalMounted(true)
         setIsInviteModalOpen(true)
     }
 
-    // Tier data owns the hero and is the only request that blocks first content.
-    // Invite rows, cash totals and the graph settle independently below.
-    if (isTierInfoPending) {
-        return <Loading variant="mascot" />
-    }
-
-    // getTierInfo catches its own failures and resolves with `data: null`, so the
-    // query never reports an error. Past the guard above the request has settled,
-    // so missing data means it failed.
-    if (isTierInfoError || !tierInfo?.data) {
-        // in the swallowed-error path both error objects are null — log the
-        // settled response so the branch never prints a contentless "null"
-        console.error('Error loading points data:', tierInfoError ?? { tierInfoSettledWithoutData: tierInfo })
-
-        return (
-            <div className="mx-auto space-y-3 mt-6 w-full md:max-w-2xl">
-                <EmptyState
-                    icon="alert"
-                    iconColor="red"
-                    title={t('loadPointsFailed')}
-                    description={t('contactSupport')}
-                />
-            </div>
-        )
-    }
-
     return (
         <PageContainer className="flex flex-col">
-            <NavHeader title={t('title')} onPrev={onBack} />
+            <NavHeader title={t('invitesTitle')} onPrev={onBack} />
 
             <section className="mx-auto space-y-4 mt-10 mb-auto w-full">
                 {/* rewards hero — pending claimable as primary, lifetime as secondary */}
                 <Card className="flex flex-col gap-4 p-6">
-                    {cashStatus?.success &&
+                    {/* ios shows no money earned from invites (app store guideline 3.1.5, review A10) */}
+                    {!nativePlatform.isIOSNative &&
+                        cashStatus?.success &&
                         cashStatus.data &&
                         (() => {
                             const rewards = cashStatus.data.rewards
@@ -145,78 +112,7 @@ export function RewardsPage() {
                     <Button variant="primary" shadowSize="4" onClick={openInviteModal} className="w-full">
                         {t('inviteNow')}
                     </Button>
-
-                    <div className="flex flex-col gap-2">
-                        <div className="flex items-center justify-center gap-2">
-                            <Image src={STAR_STRAIGHT_ICON} alt={t('starAlt')} width={16} height={16} />
-                            <p className="text-body-m text-foreground-secondary">
-                                {(() => {
-                                    const { number, suffix } = shortenPoints(animatedTotal)
-                                    return (
-                                        <>
-                                            {number}
-                                            {suffix && <span>{suffix}</span>}
-                                        </>
-                                    )
-                                })()}{' '}
-                                {t('pointsLabel', { count: tierInfo.data.totalPoints })}
-                            </p>
-                        </div>
-
-                        {/* tier progress - compact */}
-                        <div className="flex items-center gap-2">
-                            <Image
-                                src={getTierBadge(tierInfo?.data.currentTier)}
-                                alt={t('tierBadgeAlt', { tier: tierInfo?.data.currentTier })}
-                                width={20}
-                                height={20}
-                            />
-                            <div className="relative h-1 flex-1 overflow-hidden rounded-full bg-background-disabled">
-                                <div
-                                    className="h-full rounded-full bg-gradient-to-r from-action-primary to-action-primary-press transition-all duration-slow"
-                                    style={{
-                                        width: `${getTierProgressPercent(
-                                            tierInfo.data.currentTier,
-                                            tierInfo.data.totalPoints,
-                                            tierInfo.data.nextTierThreshold
-                                        )}%`,
-                                    }}
-                                />
-                            </div>
-                            {tierInfo?.data.currentTier < 2 && (
-                                <Image
-                                    src={getTierBadge(tierInfo?.data.currentTier + 1)}
-                                    alt={t('tierBadgeAlt', { tier: tierInfo?.data.currentTier + 1 })}
-                                    width={20}
-                                    height={20}
-                                />
-                            )}
-                        </div>
-                        {tierInfo?.data.currentTier < 2 && (
-                            <p className="text-center text-body-xs text-foreground-secondary">
-                                {t('pointsToNextTier', { count: tierInfo.data.pointsToNextTier })}
-                            </p>
-                        )}
-                    </div>
                 </Card>
-
-                {/* iOS presents the programme in points (see useAppTranslations);
-                    the explainer is part of that framing, so web and Android skip it */}
-                {nativePlatform.isIOSNative && (
-                    <Card className="flex flex-col gap-3 p-6">
-                        <h2 className="text-body-m-semibold">{t('howItWorks.title')}</h2>
-                        <ol className="flex flex-col gap-2">
-                            {(['step1', 'step2', 'step3', 'step4'] as const).map((step, i) => (
-                                <li key={step} className="flex items-start gap-3 text-body-s">
-                                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-black bg-background-accent-yellow text-label-m">
-                                        {i + 1}
-                                    </span>
-                                    <span>{t(`howItWorks.${step}`)}</span>
-                                </li>
-                            ))}
-                        </ol>
-                    </Card>
-                )}
 
                 {/* invite graph with consolidated explanation */}
                 {myGraphResult?.data && (
@@ -323,11 +219,13 @@ export function RewardsPage() {
                                                     isVerified={isVerified}
                                                 />
                                             </div>
-                                            <InviteePointsBadge
-                                                points={pointsEarned}
-                                                inView={inviteesInView}
-                                                lifetimeEarnedUsd={invite.lifetimeEarnedUsd}
-                                            />
+                                            {!nativePlatform.isIOSNative && (
+                                                <InviteePointsBadge
+                                                    points={pointsEarned}
+                                                    inView={inviteesInView}
+                                                    lifetimeEarnedUsd={invite.lifetimeEarnedUsd}
+                                                />
+                                            )}
                                         </div>
                                     </Card>
                                 )

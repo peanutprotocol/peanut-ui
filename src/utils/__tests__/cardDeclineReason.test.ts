@@ -122,4 +122,22 @@ describe('declineReasonCode', () => {
             expect(declineReasonCode('blocked mcc', 'insufficient_balance', '6540')).toBe('insufficientBalance')
         })
     })
+
+    describe('non-balance Rain declines never relabel as insufficientBalance (TASK-25687)', () => {
+        test.each([
+            ['wallet allowance insufficient', 'insufficient_balance', 'generic'],
+            ['wallet allowance insufficient', 'other', 'generic'],
+            ['wallet allowance insufficient', null, 'generic'],
+            ['card spending limit exceeded', 'limit_too_low', 'limitTooLow'],
+            ['card locked', 'other', 'cardLocked'],
+            ['blocked mcc', 'other', 'blockedMerchant'],
+            ['blocked merchant', 'other', 'blockedMerchant'],
+            ['cvv2 match fail', 'other', 'generic'],
+            ['card canceled', 'other', 'generic'],
+            ['expiry in de14 not matching database stored expiry for this card', 'other', 'generic'],
+            ['block transaction from restricted countries [v3-correlation]', 'other', 'generic'],
+        ] as const)('%s (%s) → %s', (reason, category, expected) => {
+            expect(declineReasonCode(reason, category)).toBe(expected)
+        })
+    })
 })

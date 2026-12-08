@@ -1,5 +1,7 @@
 import { friendlyError, rainCollateralErrorMessage, type FriendlyErrorCode } from '../friendly-error.utils'
 import { ApiError } from '@/services/api-error'
+import { CONTACT_SUPPORT_PHRASE } from '@/components/0_Bruddle/supportAsk.utils'
+import { APP_LOCALES } from '@/i18n/app/config'
 import en from '@/i18n/app/messages/en.json'
 import { loadMessages } from '@/i18n/app/messages'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
@@ -512,4 +514,22 @@ test('corporate rejection codes select localized availability guidance without m
             })
         )
     ).toEqual({ kind: 'code', code: 'transferTemporarilyUnavailable' })
+})
+
+test('MANTECA_FUND_ORIGIN_REQUIRED maps to mantecaFundOriginRequired and its copy links support in every locale', async () => {
+    expect(
+        friendlyError(
+            new ApiError('Failed to create manteca on ramp: Needs fund origin.', {
+                status: 422,
+                code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+            })
+        )
+    ).toEqual({ kind: 'code', code: 'mantecaFundOriginRequired' })
+
+    for (const locale of APP_LOCALES) {
+        const messages = await loadMessages(locale)
+        expect(messages.errors.mantecaFundOriginRequired).toMatch(CONTACT_SUPPORT_PHRASE)
+        expect(messages.addMoney.manteca.fundOriginLimit).toMatch(CONTACT_SUPPORT_PHRASE)
+        expect(messages.addMoney.manteca.fundOriginLimitReached).toMatch(CONTACT_SUPPORT_PHRASE)
+    }
 })

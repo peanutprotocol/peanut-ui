@@ -21,12 +21,9 @@ jest.mock('@tanstack/react-query', () => ({
 }))
 jest.mock('@/services/invites', () => ({ invitesApi: { getInvites: jest.fn() } }))
 jest.mock('@/services/points', () => ({
-    pointsApi: { getTierInfo: jest.fn(), getUserInvitesGraph: jest.fn(), getCashStatus: jest.fn() },
+    pointsApi: { getUserInvitesGraph: jest.fn(), getCashStatus: jest.fn() },
 }))
 jest.mock('posthog-js', () => ({ capture: (...args: unknown[]) => mockCapture(...args) }))
-jest.mock('@/hooks/useCountUp', () => ({
-    useCountUp: (target: number) => target,
-}))
 jest.mock('framer-motion', () => ({
     useInView: () => true,
 }))
@@ -44,17 +41,6 @@ describe('useRewardsFlow', () => {
         expect(mockCapture).toHaveBeenCalledWith('points_page_viewed')
     })
 
-    it('feeds the hero counter from tier info total points', () => {
-        mockQueries.tierInfo = {
-            data: { success: true, data: { totalPoints: 420 } },
-            isPending: false,
-            isError: false,
-            error: null,
-        }
-        const { result } = renderHook(() => useRewardsFlow())
-        expect(result.current.animatedTotal).toBe(420)
-    })
-
     it('exposes query state and the username verbatim', () => {
         mockQueries.invites = { data: { invitees: [] }, isPending: false, isError: false, error: null }
         const { result } = renderHook(() => useRewardsFlow())
@@ -64,7 +50,6 @@ describe('useRewardsFlow', () => {
     })
 
     it('defers the graph for a truly single-node user', () => {
-        mockQueries.tierInfo = { data: { success: true, data: {} }, isPending: false, isError: false, error: null }
         mockQueries.invites = { data: { invitees: [] }, isPending: false, isError: false, error: null }
         renderHook(() => useRewardsFlow())
         expect(mockQueryInputs.find((input) => input.queryKey[0] === 'myInviteGraph')?.enabled).toBe(false)
@@ -72,7 +57,6 @@ describe('useRewardsFlow', () => {
 
     it('preserves the graph for a user who only has an upstream inviter', () => {
         mockUser = { user: { userId: 'u1', username: 'kush' }, invitedBy: 'satoshi' }
-        mockQueries.tierInfo = { data: { success: true, data: {} }, isPending: false, isError: false, error: null }
         mockQueries.invites = { data: { invitees: [] }, isPending: false, isError: false, error: null }
         renderHook(() => useRewardsFlow())
         expect(mockQueryInputs.find((input) => input.queryKey[0] === 'myInviteGraph')?.enabled).toBe(true)

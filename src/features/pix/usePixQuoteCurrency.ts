@@ -24,14 +24,19 @@ export const TYPING_SETTLE_MS = 400
  *
  * `rateAndFee` is the quote's own rate and fee rows (`pixRateAndFee`): undefined until a quote is in
  * hand, null when it sends none. `quotesTypedAmount`: the quote is for the reais on screen, not the
- * minimum, so its fee is the user's.
+ * minimum, so its fee is the user's. `quotePending`: the reais on screen are quotable and their own
+ * quote is not in hand yet, so the screen loads instead of showing an older amount's figures.
  */
 export function usePixQuoteCurrency(
     operation: 'deposit' | 'withdraw',
     typedBrl: string | undefined,
     minimumBrl: string | null,
     enabled: boolean
-): ReturnType<typeof useCurrency> & { rateAndFee: PixRateAndFee | null | undefined; quotesTypedAmount: boolean } {
+): ReturnType<typeof useCurrency> & {
+    rateAndFee: PixRateAndFee | null | undefined
+    quotesTypedAmount: boolean
+    quotePending: boolean
+} {
     const settledBrl = useDebounce(typedBrl, TYPING_SETTLE_MS)
     const amountBrl = pixQuoteAmountBrl(settledBrl, minimumBrl)
     const quote = useQuery({
@@ -47,9 +52,17 @@ export function usePixQuoteCurrency(
     const price = quote.data ? pixQuotePrice(quote.data) : null
     // the amount on screen now, not the debounced one: an older quote's fee is never this amount's
     const typed = toApiDecimal(typedBrl ?? '', 2)
+    const quotesTypedAmount = !!quote.data && !quote.isPlaceholderData && !!typed && amountBrl === typed
     return {
         rateAndFee: quote.data ? pixRateAndFee(quote.data) : undefined,
-        quotesTypedAmount: !!quote.data && !quote.isPlaceholderData && !!typed && amountBrl === typed,
+        quotesTypedAmount,
+        // the amount on screen is one the quote takes (at or over the minimum), and its own quote is still out
+        quotePending:
+            enabled &&
+            !!typed &&
+            pixQuoteAmountBrl(typedBrl, minimumBrl) === typed &&
+            !quotesTypedAmount &&
+            !quote.isError,
         code: 'BRL',
         symbol: SYMBOLS_BY_CURRENCY_CODE.BRL,
         price: price ? { buy: price, sell: price } : null,

@@ -17,7 +17,7 @@ import esArMessages from '@/i18n/app/messages/es-AR.json'
 import ptMessages from '@/i18n/app/messages/pt-BR.json'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { DepositAccountsFlow } from '../components/DepositAccountsFlow'
-import { claimErrorKey } from '../claimErrors'
+import { claimErrorKey, claimErrorOffersSupport } from '../claimErrors'
 import { corridorRecord, emptyCorridorRecord } from '../rails'
 import type { DepositAccountView, DepositCorridor } from '../types'
 import type { DepositClaimError } from '../useDepositAccounts'
@@ -184,10 +184,26 @@ describe('the claim error a user reads', () => {
         expect(onContactSupport).toHaveBeenCalledWith('BANK_TRANSFER_CO', 'blocked')
     })
 
-    it('names the residence rule on the refusal that carries no code', () => {
-        claimFailedWith({ corridor: 'SEPA_EU', message: BACKEND_SENTENCE, status: 403, unavailable: false })
+    // TASK-25678 (C26): after the first approval only support changes the residence, so the refusal names support.
+    it('names the residence rule on the refusal that carries no code, and offers support', () => {
+        const onContactSupport = jest.fn()
+        claimFailedWith(
+            { corridor: 'SEPA_EU', message: BACKEND_SENTENCE, status: 403, unavailable: false },
+            onContactSupport
+        )
 
         expect(screen.getByText(messages.depositAccounts.errors.residenceRestricted)).toBeInTheDocument()
+        expect(claimErrorOffersSupport('residenceRestricted')).toBe(true)
+        fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.gate.supportCta }))
+        expect(onContactSupport).toHaveBeenCalledWith('SEPA_EU', 'blocked')
+    })
+
+    it('the residence refusal sends a moved user to support in every catalog, never to update it alone', () => {
+        for (const catalog of [messages, esMessages, esArMessages, ptMessages]) {
+            const sentence = (catalog as any).depositAccounts.errors.residenceRestricted as string
+            expect(sentence).toMatch(/support|soporte|suporte/)
+            expect(sentence).not.toMatch(/Update your residence|Actualiza|Actualizá|Atualize/)
+        }
     })
 })
 

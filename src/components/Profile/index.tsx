@@ -114,10 +114,12 @@ export const Profile = () => {
                             label={t('menu.inviteFriends')}
                             onClick={openInviteFriendsModal}
                         />
-                        <ProfileMenuItem icon="achievements" label={t('menu.yourBadges')} href="/badges" />
+                        {/* points and tier live on /badges for everyone since TASK-25403 */}
+                        <ProfileMenuItem icon="achievements" label={t('menu.badgesAndPoints')} href="/badges" />
+                        {/* the star marks rewards here and points on badges & points: konrad's open call, kept on both */}
                         <ProfileMenuItem
                             icon={<Image src={STAR_STRAIGHT_ICON} alt={t('menu.starAlt')} width={20} height={20} />}
-                            label={t('menu.points')}
+                            label={t('menu.rewards')}
                             href="/rewards"
                         />
                     </ListGroup>

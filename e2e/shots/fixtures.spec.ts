@@ -151,7 +151,7 @@ for (const [name, fixture] of Object.entries(FIXTURES)) {
                 })
             )
         }
-        await page.addInitScript(freezeDate, FROZEN_NOW.getTime())
+        await page.addInitScript(freezeDate, fixture.now ? Date.parse(fixture.now) : FROZEN_NOW.getTime())
         await page.addInitScript(seedFixtureSession, fixture.geoCountry ?? 'DE')
         // a form the app keeps in session storage (the Pix key) is seeded, never in the URL
         if (fixture.sessionStorage) await page.addInitScript(seedSessionStorage, fixture.sessionStorage)

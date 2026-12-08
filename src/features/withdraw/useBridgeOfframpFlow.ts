@@ -62,6 +62,7 @@ import {
     BRIDGE_OFFRAMP_MIN_USD,
     bankPayoutMinimum,
     meetsBankPayoutMinimum,
+    usdAmountInCents,
     validateBankOfframpAmount,
 } from './amount-validation'
 import { formatBankAmount } from '@/utils/currency'
@@ -254,7 +255,7 @@ export function useBridgeOfframpFlow() {
     // add-money/[country]/bank page: scope to the rail jurisdiction this page
     // actually withdraws to (PT/DE/… → EU SEPA; US → ACH; etc.) so a stuck
     // PENDING rail in an unrelated jurisdiction can't block this page.
-    const { gateFor } = useCapabilities()
+    const { gateFor, nextActions } = useCapabilities()
     const bankCountry = useMemo(() => railJurisdictionForBank(getCountryFromPath(country)?.id), [country])
     const countryFromPath = getCountryFromPath(country)
 
@@ -262,29 +263,37 @@ export function useBridgeOfframpFlow() {
     // 50 MXN, 4,000 COP) — the amount step enforces it and the submit
     // re-checks it (Chip round 5: the flat $1 floor bypassed them). A bank
     // amount typed in that currency is compared as typed, so exactly 50 MXN
-    // passes (TASK-23054). A USD ?amount= from an older link converts at the
-    // quote rate first; until that rate loads the submit stays disabled rather
-    // than under-enforcing.
+    // passes (TASK-23054). A USD amount is checked on the quote's payout for
+    // it; until that quote loads the submit stays disabled rather than
+    // under-enforcing.
     const payoutMinimum = bankPayoutMinimum(accountCurrency)
     const minNeedsRate = !bankCurrency && payoutMinimum > 1
+    // USD typed for an account paid in EUR, GBP, MXN or COP goes out rounded
+    // down to the cent, the one figure the quote prices and create sends: the
+    // quote gives the bank payout for exactly that USDC, so the review shows
+    // the API's figure and never multiplies a rate itself (TASK-25700).
+    const usdCents = !bankCurrency && accountCurrency ? usdAmountInCents(urlAmount) : null
     // One rate for the amount, the minimum and the bank amount the review
-    // shows: the quote. Without a typed bank amount it is fetched for the rate
+    // shows: the quote. Without an amount to price it is fetched for the rate
     // alone, for every account paid in EUR, GBP, MXN or COP.
     const bankQuote = useBridgeOfframpQuote({
         currency: bankCurrency ?? accountCurrency,
         destinationAmount: bankCurrency ? destinationAmount : undefined,
+        sourceAmount: usdCents ?? undefined,
         enabled: step === 'review' && !isLoading && !pendingSend.isPending,
     })
-    const amountToWithdraw = bankCurrency ? (bankQuote.quote?.sourceAmount ?? '') : urlAmount
+    const amountToWithdraw = bankCurrency ? (bankQuote.quote?.sourceAmount ?? '') : (usdCents ?? urlAmount)
     // a quote whose refresh failed stays on screen but is not confirmed
     const isQuoteCurrent = !!bankQuote.quote && !bankQuote.isError
+    // the quote prices the payout on both paths, so only a current one is confirmed
+    const isPayoutQuoted = !!bankCurrency || !!usdCents
     const quoteRate = parseFloat(bankQuote.quote?.rate ?? '0')
     const isMinReady = !minNeedsRate || (isQuoteCurrent && quoteRate > 0)
     // What the bank receives, in its currency; undefined when only the $1 floor applies.
     const bankPayoutAmount = bankCurrency
         ? Number(destinationAmount)
         : minNeedsRate
-          ? Number(urlAmount) * quoteRate
+          ? Number(bankQuote.quote?.destinationAmount)
           : undefined
     // What the bank receives, from the same account-type mapping the transfer
     // uses — never from the account's country (TASK-23054: a UK IBAN showed a
@@ -294,14 +303,10 @@ export function useBridgeOfframpFlow() {
         const { currency, bankConvertsTo } = getBankPayout(bankAccount)
         // a USD payout converts nothing, so it has no rate and no bank amount
         const rate = accountCurrency ? bankQuote.quote?.rate : undefined
-        const usdAmount = Number(urlAmount)
-        const amount = bankCurrency
-            ? destinationAmount
-            : rate && usdAmount > 0
-              ? (usdAmount * Number(rate)).toFixed(2)
-              : undefined
+        // the bank amount typed, or the API's payout for the USDC typed
+        const amount = bankCurrency ? destinationAmount : rate ? bankQuote.quote?.destinationAmount : undefined
         return { currency, bankConvertsTo, rate, amount, enteredInBankCurrency: !!bankCurrency }
-    }, [bankAccount, accountCurrency, bankCurrency, destinationAmount, urlAmount, bankQuote.quote])
+    }, [bankAccount, accountCurrency, bankCurrency, destinationAmount, bankQuote.quote])
     const gate = useMemo(() => gateFor('withdraw', { channel: 'bank', country: bankCountry }), [gateFor, bankCountry])
     // bridge re-verification ("we're reviewing your details") modal for the
     // waiting-on-provider gate — keeps the status poll alive + auto-dismisses.
@@ -460,7 +465,7 @@ export function useBridgeOfframpFlow() {
         if (!isMinReady) return
         // The ToS step calls this directly, past the disabled button: a quote
         // whose refresh failed is never confirmed.
-        if (bankCurrency && !isQuoteCurrent) return
+        if (isPayoutQuoted && !isQuoteCurrent) return
 
         // the submit is disabled while the reference breaks the rail's limits
         if (referenceProblem) return
@@ -499,7 +504,8 @@ export function useBridgeOfframpFlow() {
             })
             return
         }
-        const amountUsd = amountCheck.normalized
+        // the cent figure the quote priced, as typed there: one string for the quote and create
+        const amountUsd = usdCents ?? amountCheck.normalized
 
         if (!bankAccount || !user?.user.bridgeCustomerId || !address) {
             setError({ showError: true, errorMessage: t('errors.userDetailsMissing') })
@@ -704,7 +710,7 @@ export function useBridgeOfframpFlow() {
         isSubmitReady:
             balance !== undefined &&
             isMinReady &&
-            (!bankCurrency || isQuoteCurrent) &&
+            (!isPayoutQuoted || isQuoteCurrent) &&
             isSpeedReady &&
             !pendingSend.isPending,
         // the amount the completed offramp moved — success screens render this,
@@ -721,6 +727,8 @@ export function useBridgeOfframpFlow() {
         },
         payout,
         isRateLoading: !!accountCurrency && !bankQuote.quote && bankQuote.isFetching,
+        // a quote that failed: the review offers a retry, and the confirm waits for a current one
+        retryQuote: accountCurrency && bankQuote.isError ? () => void bankQuote.refetch() : undefined,
         // bank amount typed in its currency (TASK-23054): null on the USD path
         bankAmount: bankCurrency
             ? {
@@ -773,6 +781,7 @@ export function useBridgeOfframpFlow() {
             : undefined,
         // gate + modal surface
         gate,
+        nextActions,
         sumsubFlow,
         showKycModal,
         setShowKycModal,

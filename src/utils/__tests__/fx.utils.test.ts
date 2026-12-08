@@ -225,16 +225,50 @@ describe('fetchDisplayRate — shared backend contract', () => {
 
         await expect(fetchDisplayRate('PLN', 'EUR')).rejects.toThrow('backend unavailable')
     })
+
+    // A deposit pays the buy side: USD → EUR read as the euros it costs to buy
+    // one dollar. The sell side carries Peanut's withdrawal margin (TASK-25700).
+    const usdEur = {
+        ...validResponse,
+        from: 'USD',
+        to: 'EUR',
+        rate: '0.85',
+        buyRate: '0.87',
+        selection: 'provider_pair',
+        fromSource: 'identity',
+        toSource: 'bridge',
+        effectiveAt: '2026-08-05T07:59:00.000Z',
+    }
+
+    it('reads the buy side for a deposit and the sell side by default', async () => {
+        mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => usdEur })
+
+        await expect(fetchDisplayRate('USD', 'EUR', 'buy')).resolves.toBe(0.87)
+        await expect(fetchDisplayRate('USD', 'EUR')).resolves.toBe(0.85)
+    })
+
+    it('rejects a buy-side read when the body has no usable buyRate, never falling back to the sell side', async () => {
+        mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...usdEur, buyRate: '1e3' }) })
+
+        await expect(fetchDisplayRate('USD', 'EUR', 'buy')).rejects.toThrow('invalid rate contract')
+        await expect(fetchDisplayRate('USD', 'EUR')).resolves.toBe(0.85)
+    })
 })
 
 const liveMarkup = {
     currency: 'ARS',
-    markupPct: '0.0536',
+    markupPct: '0.1165',
     source: 'live',
     indicative: true,
-    components: { peanutUsdRate: '1553.5', officialUsdRate: '1520', issuerFeePct: '0.03' },
+    components: { peanutUsdRate: '1725.12', officialUsdRate: '1545.12', issuerFeePct: '0' },
     effectiveAt: '2026-08-05T07:00:00.000Z',
     generatedAt: '2026-08-05T08:00:00.000Z',
+}
+
+const liveMarkupWithIssuerFee = {
+    ...liveMarkup,
+    markupPct: '0.0536',
+    components: { peanutUsdRate: '1553.5', officialUsdRate: '1520', issuerFeePct: '0.03' },
 }
 
 const staticMarkup = {
@@ -254,40 +288,43 @@ describe('fetchCardMarkup — card comparison contract', () => {
 
     afterEach(() => jest.restoreAllMocks())
 
-    it('normalizes the currency and reads a live markup', async () => {
+    it('normalizes the currency and reads a live tourist-rate markup with zero issuer fee', async () => {
         mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => liveMarkup })
 
-        await expect(fetchCardMarkup('ars')).resolves.toEqual({ rate: 0.0536, source: 'live' })
+        await expect(fetchCardMarkup('ars')).resolves.toEqual({ rate: 0.1165, source: 'live' })
         expect(mockApiFetch).toHaveBeenCalledWith('/fx/card-markup?currency=ARS', {
             method: 'GET',
             includeAuth: false,
             credentials: 'omit',
-            // The hook falls back to the static table on timeout, so the timeout
-            // is not an incident worth an error-level Sentry issue.
+            // The hook catches timeouts and hides the optional comparison row
+            // rather than firing an error-level Sentry issue.
             silentTimeout: true,
             redirect: 'error',
             timeoutMs: 10_000,
         })
     })
 
-    it('recomputes the markup against a locked price so the saving shown is the saving given', async () => {
-        mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => liveMarkup })
+    it('recomputes the markup against a locked price with zero or non-zero issuer fees', async () => {
+        mockApiFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => liveMarkup })
 
-        // The locked price, not the market one. The issuer fee is charged on
-        // top of the converted amount, so the card's effective rate is
-        // official / 1.03.
-        const result = await fetchCardMarkup('ARS', 1600)
-        const { rate, source } = result!
+        // Direct comparison against the Visa tourist card rate (issuerFeePct = 0).
+        const direct = await fetchCardMarkup('ARS', 1700)
+        expect(direct?.source).toBe('live')
+        expect(direct?.rate).toBeCloseTo(1700 / 1545.12 - 1, 12)
 
-        expect(source).toBe('live')
-        expect(rate).toBeCloseTo(1600 / (1520 / 1.03) - 1, 12)
-        expect(rate).not.toBeCloseTo(1600 / (1520 * 0.97) - 1, 6)
+        // Backward-compatible with a non-zero issuer fee (charged on top of
+        // the converted amount, so effective rate is official / (1 + fee)).
+        mockApiFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => liveMarkupWithIssuerFee })
+        const withFee = await fetchCardMarkup('ARS', 1600)
+        expect(withFee?.source).toBe('live')
+        expect(withFee?.rate).toBeCloseTo(1600 / (1520 / 1.03) - 1, 12)
+        expect(withFee?.rate).not.toBeCloseTo(1600 / (1520 * 0.97) - 1, 6)
     })
 
-    it('ignores a locked price on a static answer, which has no components to recompute from', async () => {
+    it('hides the comparison on a static payload rather than showing an unverified fallback', async () => {
         mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => staticMarkup })
 
-        await expect(fetchCardMarkup('ARS', 1600)).resolves.toEqual({ rate: 0.0913, source: 'static' })
+        await expect(fetchCardMarkup('ARS', 1600)).resolves.toBeNull()
     })
 
     it.each([
@@ -300,6 +337,10 @@ describe('fetchCardMarkup — card comparison contract', () => {
             'a live answer with a zero official rate',
             { ...liveMarkup, components: { ...liveMarkup.components, officialUsdRate: '0' } },
         ],
+        [
+            'a live answer with an implausible issuer fee (>= 1)',
+            { ...liveMarkup, components: { ...liveMarkup.components, issuerFeePct: '1' } },
+        ],
         ['a stale snapshot', { ...liveMarkup, generatedAt: '2026-08-04T08:00:00.000Z' }],
         ['an unknown source', { ...liveMarkup, source: 'guessed' }],
     ])('rejects %s', async (_label, payload) => {
@@ -309,24 +350,20 @@ describe('fetchCardMarkup — card comparison contract', () => {
     })
 
     it('returns null — not a throw — when the backend states there is no gap to show', async () => {
-        // A well-formed zero is an answer. Throwing here would let the caller
-        // fall back to a static claim on evidence that there is no saving.
         mockApiFetch.mockResolvedValue({
             ok: true,
             status: 200,
-            json: async () => ({ ...staticMarkup, markupPct: '0' }),
+            json: async () => ({ ...liveMarkup, markupPct: '0' }),
         })
 
         await expect(fetchCardMarkup('ARS')).resolves.toBeNull()
     })
 
     it.each(['0', '0.0', '0.00'])('treats %s as no comparison, not as a broken contract', async (zero) => {
-        // The wire pattern admits every one of these. Matching only "0" would
-        // send the rest down the invalid path and back to the static claim.
         mockApiFetch.mockResolvedValue({
             ok: true,
             status: 200,
-            json: async () => ({ ...staticMarkup, markupPct: zero }),
+            json: async () => ({ ...liveMarkup, markupPct: zero }),
         })
 
         await expect(fetchCardMarkup('ARS')).resolves.toBeNull()

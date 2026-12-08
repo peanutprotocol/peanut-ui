@@ -1,18 +1,23 @@
 import posthog from 'posthog-js'
+import { sendStoreTapBeacon } from '@/utils/ad-click-attribution'
+import { readSignupAttribution } from '@/utils/signup-attribution'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import {
     KEEP_WEB_COOKIE,
     KEEP_WEB_TOKEN,
     STORE_URL,
+    iosStoreUrlWithCampaign,
     type MigrationSurface,
     type StoreKind,
 } from '@/constants/migration.consts'
+import { currentCampaignToken } from '@/utils/in-app-handoff'
 import { DeviceType } from '@/hooks/useGetDeviceType'
 import { isCapacitor, openExternalUrl, openInOsApp } from '@/utils/capacitor'
 import { getFromCookie } from '@/utils/general.utils'
 import {
     buildDeferredPayload,
-    copyIOSHandoff,
+    copyAndroidClipboardHandoff,
+    copyClipboardHandoff,
     playStoreUrlWithReferrer,
     trackDeferredHandoffCreated,
 } from '@/utils/deferred-link'
@@ -44,6 +49,7 @@ export function storeIcon(store: StoreKind | null): 'apple-logo' | 'google-play'
 /** Track a store CTA click without navigating (for anchors that navigate themselves). */
 export function trackStoreClick(store: StoreKind, surface: MigrationSurface, handoff = false) {
     posthog.capture(ANALYTICS_EVENTS.MIGRATION_STORE_CTA_CLICKED, { surface, store, handoff })
+    sendStoreTapBeacon(readSignupAttribution()?.journeyId, store)
 }
 
 /** Invite or destination known by the CTA, before it is saved in a cookie. */
@@ -55,8 +61,9 @@ export interface StoreHandoff {
 /**
  * navigate to the app store, tracking which surface sent the user there.
  * on web the deferred deep-link payload (TASK-20772) rides along: android via
- * the Play install referrer, iOS via the clipboard hand-off. both the clipboard
- * write and the store open must stay inside the tap gesture — no awaits here.
+ * the Play install referrer with the clipboard as its fallback, iOS via the
+ * clipboard hand-off. both the clipboard write and the store open must stay
+ * inside the tap gesture — no awaits here.
  */
 export function openStore(store: StoreKind, surface: MigrationSurface, handoff?: StoreHandoff) {
     // a native guest is already in the app — nothing to hand off
@@ -76,22 +83,26 @@ export function openStore(store: StoreKind, surface: MigrationSurface, handoff?:
     trackStoreClick(store, surface, !!payload)
 
     if (store === 'android') {
-        // the referrer url IS the written hand-off — count it here, at the tap
-        if (payload) trackDeferredHandoffCreated('android')
+        if (payload) {
+            // the referrer url IS the written hand-off — count it here, at the tap
+            trackDeferredHandoffCreated('android')
+            // the app falls back to the clipboard when the store visit loses the referrer
+            copyAndroidClipboardHandoff(payload)
+        }
         void openExternalUrl(payload ? playStoreUrlWithReferrer(payload) : STORE_URL[store])
         return
     }
     // clipboard write is prompt-free on the web side; the app asks on first launch
     if (payload)
-        void copyIOSHandoff(payload)
+        void copyClipboardHandoff(payload)
             .then(() => trackDeferredHandoffCreated('ios'))
             .catch(() => {})
-    void openExternalUrl(STORE_URL[store])
+    void openExternalUrl(iosStoreUrlWithCampaign(currentCampaignToken()))
 }
 
 /**
  * Store anchor URL with an Android install referrer.
- * Pair with onStoreAnchorClick for tracking and the iOS clipboard handoff.
+ * Pair with onStoreAnchorClick for tracking and the clipboard handoff.
  * Keep the anchor's default navigation so it works when popups are blocked.
  */
 export function storeAnchorHref(store: StoreKind, native = isCapacitor(), includeDeferredContext = true): string {
@@ -102,10 +113,11 @@ export function storeAnchorHref(store: StoreKind, native = isCapacitor(), includ
             // fall through to the bare url — the bounce itself never breaks
         }
     }
+    if (!native && store === 'ios') return iosStoreUrlWithCampaign(currentCampaignToken())
     return STORE_URL[store]
 }
 
-/** Track a store anchor click and write its iOS clipboard handoff. */
+/** Track a store anchor click and write its clipboard handoff (on Android only when it names an inviter). */
 export function onStoreAnchorClick(store: StoreKind, surface: MigrationSurface) {
     if (isCapacitor()) {
         trackStoreClick(store, surface)
@@ -117,10 +129,13 @@ export function onStoreAnchorClick(store: StoreKind, surface: MigrationSurface) 
     } catch {}
     trackStoreClick(store, surface, !!payload)
     if (store === 'ios' && payload)
-        void copyIOSHandoff(payload)
+        void copyClipboardHandoff(payload)
             .then(() => trackDeferredHandoffCreated('ios'))
             .catch(() => {})
     // the anchor's href (built at render) carries the android hand-off; a
     // successful rebuild here is the same approximation trackStoreClick uses
-    if (store === 'android' && payload) trackDeferredHandoffCreated('android')
+    if (store === 'android' && payload) {
+        trackDeferredHandoffCreated('android')
+        copyAndroidClipboardHandoff(payload)
+    }
 }

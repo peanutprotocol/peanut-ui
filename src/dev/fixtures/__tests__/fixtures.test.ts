@@ -13,9 +13,17 @@ function routeExists(route: string): boolean {
     const pathname = new URL(route, 'http://fixture.local').pathname
     if (['', '(setup)'].some((group) => existsSync(join(process.cwd(), 'src', 'app', group, pathname, 'page.tsx'))))
         return true
-    let dir = APP_DIR
     // a fixture may open a route with its own query (nuqs URL state)
-    for (const segment of new URL(route, 'http://fixture.local').pathname.split('/').filter(Boolean)) {
+    const segments = pathname.split('/').filter(Boolean)
+    // a page outside the app shell, such as the shared receipt page, sits in its own folder under src/app
+    const ownFolder = segments.length > 0 ? join(process.cwd(), 'src', 'app', segments[0]) : undefined
+    if (ownFolder && existsSync(ownFolder) && pageAt(ownFolder, segments.slice(1))) return true
+    return pageAt(APP_DIR, segments)
+}
+
+function pageAt(root: string, segments: string[]): boolean {
+    let dir = root
+    for (const segment of segments) {
         if (existsSync(join(dir, segment))) {
             dir = join(dir, segment)
             continue

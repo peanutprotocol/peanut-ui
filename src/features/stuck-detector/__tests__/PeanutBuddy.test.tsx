@@ -236,4 +236,23 @@ describe('PeanutBuddy exit', () => {
         render(<PeanutBuddy {...BASE_PROPS} onAction={jest.fn()} onDismiss={jest.fn()} />)
         expect(screen.getByTestId('peanut-buddy').className).not.toContain('pointer-events-none!')
     })
+
+    it('fires at most one terminal handler when dismiss and action are tapped back-to-back', () => {
+        const onAction = jest.fn()
+        const onDismiss = jest.fn()
+        render(<PeanutBuddy {...BASE_PROPS} onAction={onAction} onDismiss={onDismiss} />)
+        act(() => {
+            latestMascotCallbacks.onLanded?.()
+        })
+
+        act(() => {
+            screen.getByTestId('peanut-buddy-dismiss').click()
+            screen.getByTestId('peanut-buddy-cta').click()
+            screen.getByTestId('peanut-buddy-mascot-btn').click()
+        })
+
+        expect(onDismiss).toHaveBeenCalledTimes(1)
+        expect(onAction).not.toHaveBeenCalled()
+        expect(screen.getByTestId('peanut-buddy').className).toContain('[&_*]:pointer-events-none!')
+    })
 })

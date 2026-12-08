@@ -21,8 +21,6 @@ import {
 import { setupCountrySuggestion } from '@/features/setup/country-signals'
 import { useSetupCountrySignals } from '@/features/setup/useSetupCountrySignals'
 import { useAuth } from '@/context/authContext'
-import { readInviteIntent } from '@/utils/invite-stash'
-import { useStashedInviteCode } from '@/features/setup/useStashedInviteCode'
 import { readSignupDraft } from '@/features/setup/signup-draft'
 
 function SetupLayoutContent({ children }: { children?: React.ReactNode }) {
@@ -31,7 +29,6 @@ function SetupLayoutContent({ children }: { children?: React.ReactNode }) {
     const residenceRestrictions = useResidenceRestrictionSets()
     const { user } = useAuth()
     const invitedBy = user?.invitedBy
-    const inviteCode = useStashedInviteCode()
     const suggestedCountry = setupCountrySuggestion(useSetupCountrySignals())?.country ?? null
     const sellCountry = sellScreensCountry === undefined ? suggestedCountry : sellScreensCountry
     const { deviceType } = useDeviceType()
@@ -67,10 +64,8 @@ function SetupLayoutContent({ children }: { children?: React.ReactNode }) {
             .catch(() => {})
     }, [])
 
-    // The invite stash is read when the list is rebuilt, not watched. Only a chosen
-    // invite hides the step; a passive tracked-link inviter was never chosen. Registration
-    // settles it, and fixing the sell-screen country on the first step after
-    // registration rebuilds the list before the person can leave that step.
+    // only an inviter settled at registration removes the invite step. fixing the sell-screen
+    // country on the first step after registration rebuilds the list before the person can leave it.
     useEffect(() => {
         const countrySteps =
             featureScreenIds === null
@@ -84,13 +79,12 @@ function SetupLayoutContent({ children }: { children?: React.ReactNode }) {
         const steps = registeredRecovery
             ? countrySteps.filter((step) => !['signup', 'invite', 'passkey'].includes(step.screenId))
             : countrySteps
-        setSteps(filterSetupStepsForInvite(steps, inviterAccepted || !!invitedBy || readInviteIntent() === 'explicit'))
+        setSteps(filterSetupStepsForInvite(steps, inviterAccepted || !!invitedBy))
     }, [
         setSteps,
         residenceRestrictions,
         sellCountry,
         invitedBy,
-        inviteCode,
         inviterAccepted,
         featureScreenIds,
         user,

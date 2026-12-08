@@ -36,7 +36,7 @@ export function prepareMcpWorker(targetArg = '.screen-mcp-worker', env = process
     mkdirSync(join(target, 'mcp'), { recursive: true })
     for (const file of ['access.mjs', 'capture-profiles.mjs', 'collection-core.mjs'])
         copyFileSync(`scripts/screens/${file}`, join(target, file))
-    for (const file of ['index.mjs', 'client.mjs'])
+    for (const file of ['index.mjs', 'client.mjs', 'analytics.mjs'])
         copyFileSync(`scripts/screens/mcp/${file}`, join(target, 'mcp', file))
     // Keep the entry point at the deployment root while preserving relative imports.
     writeFileSync(join(target, 'index.mjs'), "export { default } from './mcp/index.mjs'\n")

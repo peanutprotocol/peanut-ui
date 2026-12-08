@@ -159,6 +159,7 @@ function setCapabilities(
             { rails: rails as RailCapability[], nextActions: [], restrictions: [] },
             { identity: { status: rails.some((r) => r.status === 'enabled') ? 'verified' : 'not_started' } }
         ),
+        nextActions: [],
         gateFor: (op: string, scope: GateScopeArg) => {
             mockGateForOp(op, scope)
             return { kind: gateByScope?.(op, scope) ?? gateKind }
@@ -356,7 +357,12 @@ jest.mock('@/components/Kyc/ProvideEmailStep', () => ({
 jest.mock('@/components/Kyc/InitiateKycModal', () => ({
     InitiateKycModal: (props: any) =>
         props.visible && !props.cooldownActive ? (
-            <div data-testid="initiate-kyc-modal" data-variant={props.variant} data-reason={props.reasonCode}>
+            <div
+                data-testid="initiate-kyc-modal"
+                data-variant={props.variant}
+                data-reason={props.reasonCode}
+                data-next-action-keys={(props.nextActions ?? []).map((a: { key: string }) => a.key).join(',')}
+            >
                 {props.providerMessage}
                 <button data-testid="initiate-kyc-verify" onClick={props.onVerify} />
                 <button data-testid="initiate-kyc-dismiss" onClick={props.onClose} />
@@ -385,6 +391,26 @@ describe('AddWithdrawCountriesList — bank gate', () => {
         // navigates to the bank deposit page; no KYC/status modal intercept
         expect(mockPush).toHaveBeenCalledWith('/add-money/testland/bank')
         expect(screen.queryByTestId('initiate-kyc-modal')).toBeNull()
+    })
+
+    it('forwards capabilities nextActions to InitiateKycModal so Bridge gates can offer hosted selfie', () => {
+        const poaAction = { key: 'sumsub:proof_of_address', kind: 'sumsub', levelKey: 'proof_of_address' }
+        const selfieAction = { key: 'bridge:hosted-selfie', kind: 'bridge-hosted-selfie' }
+        mockUseCapabilities.mockReturnValue({
+            capabilities: withFeatureReport(
+                { rails: [], nextActions: [poaAction, selfieAction] as NextAction[], restrictions: [] },
+                { identity: { status: 'verified' } }
+            ),
+            nextActions: [poaAction, selfieAction],
+            gateFor: () => ({ kind: 'fixable-rejection', nextAction: poaAction, reasonCode: 'poa_required' }),
+            bankRails: () => [],
+        })
+
+        render(<AddWithdrawCountriesList flow="add" />)
+        fireEvent.click(screen.getByTestId('method-bank'))
+
+        const modal = screen.getByTestId('initiate-kyc-modal')
+        expect(modal).toHaveAttribute('data-next-action-keys', 'sumsub:proof_of_address,bridge:hosted-selfie')
     })
 
     it('also proceeds when the pending sibling rail is in the SAME country (country-scoping alone would not fix this)', () => {

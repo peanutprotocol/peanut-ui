@@ -1,5 +1,6 @@
 import { EInviteType } from '@/services/services.types'
 import { isAcquisitionSlug } from '@/features/tracked-links/contract'
+import { INVITE_HANDOFF_SOURCES, type InviteHandoffSource, type WrittenInviteSource } from './invite-handoff'
 
 /**
  * Invite hand-off between surfaces: a payment/claim/invite page, a deep link,
@@ -55,10 +56,16 @@ interface InviteStash {
     expiresAt: number
     /** Passive acquisition may first bind only at registration. Older records stay explicit. */
     intent?: 'acquisition'
+    /** Which install hand-off wrote the code, so a weaker one never replaces it (invite-handoff.ts). */
+    source?: WrittenInviteSource
 }
 
 function isInviteType(value: unknown): value is EInviteType {
     return Object.values(EInviteType).includes(value as EInviteType)
+}
+
+function isWrittenSource(value: unknown): value is WrittenInviteSource {
+    return value !== 'stored' && INVITE_HANDOFF_SOURCES.includes(value as InviteHandoffSource)
 }
 
 function readStash(): InviteStash | null {
@@ -85,6 +92,7 @@ function readStash(): InviteStash | null {
             userId: typeof parsed.userId === 'string' ? parsed.userId : '',
             expiresAt: parsed.expiresAt,
             ...(parsed.intent === 'acquisition' ? { intent: 'acquisition' as const } : {}),
+            ...(isWrittenSource(parsed.source) ? { source: parsed.source } : {}),
         }
     } catch {
         writeStash(null)
@@ -103,17 +111,23 @@ function writeStash(stash: InviteStash | null): void {
     listeners.forEach((listener) => listener())
 }
 
-export function stashInvite(code: string, type: EInviteType): void {
+export function stashInvite(code: string, type: EInviteType, source?: WrittenInviteSource): void {
     if (!code) {
         clearInvite()
         return
     }
     // A newly opened invite is not owned by an earlier authenticated retry.
-    writeStash({ code, type, userId: '', expiresAt: Date.now() + INVITE_STASH_TTL_MS })
+    writeStash({ code, type, userId: '', expiresAt: Date.now() + INVITE_STASH_TTL_MS, ...(source ? { source } : {}) })
 }
 
 export function readInviteCode(): string {
     return readStash()?.code ?? ''
+}
+
+/** The install hand-off that wrote the current code; a code any other screen wrote reads as `stored`. */
+export function readInviteSource(): InviteHandoffSource | null {
+    const stash = readStash()
+    return stash ? (stash.source ?? 'stored') : null
 }
 
 /**

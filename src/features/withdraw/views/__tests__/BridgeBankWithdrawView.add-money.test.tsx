@@ -28,7 +28,13 @@ jest.mock('@/features/attention/AttentionSlot', () => ({ AttentionSlot: () => nu
 jest.mock('@/components/Kyc/BridgeTosStep', () => ({ BridgeTosStep: () => null }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('@/components/Kyc/KycReverificationPendingModal', () => ({ KycReverificationPendingModal: () => null }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
+let lastKycModalProps: { nextActions?: unknown[] } | undefined
+jest.mock('@/components/Kyc/InitiateKycModal', () => ({
+    InitiateKycModal: (props: { nextActions?: unknown[] }) => {
+        lastKycModalProps = props
+        return null
+    },
+}))
 jest.mock('@/components/Kyc/ProvideEmailStep', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/features/add-money/useAddMoneyReadiness', () => ({
     useAddMoneyReadiness: () => ({ isLoading: true, residenceIso2s: [], ready: {}, topUpGates: {} }),
@@ -244,4 +250,14 @@ it('"I\'ve sent the transfer": the note and a waiting Withdraw replace the error
     rerender()
     expect(withdrawButton()).toBeEnabled()
     expect(screen.queryByTestId('withdraw-bank-add-money-bank-sent')).not.toBeInTheDocument()
+})
+
+it('forwards flow.nextActions to InitiateKycModal so Bridge withdrawal gates can offer hosted selfie', () => {
+    const actions = [
+        { key: 'sumsub:proof_of_address', kind: 'sumsub', levelKey: 'proof_of_address' },
+        { key: 'bridge:hosted-selfie', kind: 'bridge-hosted-selfie' },
+    ]
+    mockFlow = { ...flow(funded), nextActions: actions }
+    renderView()
+    expect(lastKycModalProps?.nextActions).toEqual(actions)
 })

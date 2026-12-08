@@ -15,6 +15,8 @@ import { getOneSignalAdapter } from '@/services/onesignal'
 import { BASE_URL } from '@/constants/general.consts'
 import { App } from '@capacitor/app'
 import { registerBackHandler, resetBackHandlersForTests } from '@/utils/back-handler'
+import { stashInvite } from '@/utils/invite-stash'
+import { EInviteType } from '@/services/services.types'
 
 const push = jest.fn()
 const back = jest.fn()
@@ -289,6 +291,33 @@ describe('notification unread refresh', () => {
 })
 
 describe('launch-url replay guard', () => {
+    it('stashes the inviter of an opened invite link as a deep link, the strongest hand-off', async () => {
+        launchUrl = 'https://peanut.me/invite?code=Alice'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/setup?step=signup&code=Alice'))
+        expect(stashInvite).toHaveBeenCalledWith('alice', EInviteType.DIRECT, 'deep_link')
+    })
+
+    it('stashes a legacy badge code with an underscore from an opened invite link', async () => {
+        launchUrl = 'https://peanut.me/invite?code=touched_grass'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/setup?step=signup&code=touched_grass'))
+        expect(stashInvite).toHaveBeenCalledWith('touched_grass', EInviteType.DIRECT, 'deep_link')
+    })
+
+    it('stashes no inviter from an invite link whose code is not an invite code', async () => {
+        launchUrl = 'https://peanut.me/invite?code=alice%40example.com'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalled())
+        expect(stashInvite).not.toHaveBeenCalled()
+    })
+
     it('queues an invite badge campaign before routing into native setup', async () => {
         launchUrl = 'https://peanut.me/invite?code=alice&badge_campaign=bug_whisperer'
 

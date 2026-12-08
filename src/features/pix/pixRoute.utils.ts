@@ -105,6 +105,24 @@ export function pixPayBlock(route: CapabilityRoute | undefined): PixPayBlock | n
 const AVENIA_REFUSALS: ReadonlySet<string> = new Set(['provider_rejected', 'provider_setup_failed'])
 
 /**
+ * Whether a Pix deposit route failed or was refused by its provider (as opposed to being unavailable
+ * in the user's residence or rollout). Used to keep the Pix row visible as "Not approved" instead of
+ * hiding it silently.
+ */
+export function pixDepositProviderRefused(
+    route: Pick<CapabilityRoute, 'state' | 'reason' | 'candidates'> | undefined
+): boolean {
+    if (!route || route.state !== 'refused') return false
+    if (AVENIA_REFUSALS.has(route.reason?.code ?? '')) return true
+    return !!route.candidates?.some(
+        (candidate) =>
+            candidate.provider === 'avenia' &&
+            candidate.state === 'refused' &&
+            AVENIA_REFUSALS.has(candidate.reason?.code ?? '')
+    )
+}
+
+/**
  * Whether a merchant Pix code goes through the neutral pay routes (`/pix/pay/*`): the pay:PIX_BR route
  * names Avenia (API-CONTRACT-M4 §1), whatever its step. A route Avenia refused names no provider; its
  * Avenia candidate says why, and the user is sent to support there, never to Manteca. Any other route

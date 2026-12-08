@@ -27,6 +27,9 @@ const EXEMPT = new Set<string>([
     // dev-only debug console POSTing harness routes with x-test-harness-secret —
     // deliberately outside the app session layer; migration out of scope
     'app/(mobile-ui)/dev/debug/page.tsx',
+    // server-side route handler forwarding a signed HttpOnly ad-click cookie to
+    // /app-events/click with the internal server secret — client apiFetch does not apply
+    'app/api/ad-click/commit/route.ts',
     // server-side health probe of /healthz — runs in a route handler where the
     // client session/Sentry wrapper does not apply
     'app/api/health/backend/route.ts',

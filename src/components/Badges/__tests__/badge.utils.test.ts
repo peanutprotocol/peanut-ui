@@ -1,13 +1,24 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PEANUT_API_URL } from '@/constants/general.consts'
+import posthog from 'posthog-js'
+import { REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import {
     BADGE_ASSET_FALLBACKS,
+    captureBadgeShare,
+    captureBadgeShareShown,
+    findSharedBadge,
     getBadgeDescription,
     getBadgeDisplayName,
     getBadgeIcon,
+    getBadgeShareLink,
     getBadgeShareText,
+    sharedBadgeArt,
+    sharedBadgeCode,
 } from '../badge.utils'
+
+jest.mock('posthog-js', () => ({ capture: jest.fn() }))
+const mockCapture = posthog.capture as jest.Mock
 
 describe('backend-owned badge presentation', () => {
     // UI half of the cross-repo asset contract. BADGE_ASSET_FALLBACKS is now
@@ -205,5 +216,109 @@ describe('badge artwork geometry', () => {
                 expect({ iconPath, square: width > 0 && width === height }).toEqual({ iconPath, square: true })
             }
         }
+    })
+})
+
+const profileBadgesForActive = [
+    { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: null },
+    { code: 'FIRST_INVITE', name: 'First Invite', iconUrl: null, isActive: true },
+]
+
+describe('shared badge on the invite link (TASK-25435)', () => {
+    const origin = 'https://peanut.me'
+
+    it('adds the badge code to the sharer invite link from both drawer sources', () => {
+        for (const source of [REFERRAL_SOURCES.BADGE_DETAIL, REFERRAL_SOURCES.BADGE_UNLOCK]) {
+            const url = new URL(getBadgeShareLink('konrad', source, origin, 'BETA_TESTER'))
+            expect(url.pathname).toBe('/invite')
+            expect(url.searchParams.get('code')).toBe('konrad')
+            expect(url.searchParams.get('badge')).toBe('beta_tester')
+            expect(url.searchParams.get('utm_content')).toBe(source)
+        }
+    })
+
+    it('keeps the plain invite link without a badge, and the bare origin without a sharer', () => {
+        expect(
+            new URL(getBadgeShareLink('konrad', REFERRAL_SOURCES.BADGE_DETAIL, origin)).searchParams.has('badge')
+        ).toBe(false)
+        expect(getBadgeShareLink(undefined, REFERRAL_SOURCES.BADGE_DETAIL, origin, 'BETA_TESTER')).toBe(origin)
+    })
+
+    it('reads a link code case-insensitively and rejects values that cannot be a badge code', () => {
+        expect(sharedBadgeCode('beta_tester')).toBe('BETA_TESTER')
+        expect(sharedBadgeCode(' BETA_TESTER ')).toBe('BETA_TESTER')
+        expect(sharedBadgeCode('')).toBeNull()
+        expect(sharedBadgeCode(null)).toBeNull()
+        expect(sharedBadgeCode('../etc')).toBeNull()
+        expect(sharedBadgeCode('9LIVES')).toBeNull()
+    })
+
+    describe('findSharedBadge fallback', () => {
+        const profileBadges = [
+            {
+                code: 'BETA_TESTER',
+                name: 'Beta Tester',
+                publicDescription: "They're in the lab with us.",
+                iconUrl: '/badges/beta_tester.svg',
+            },
+            { code: 'NO_NAME', name: '  ', publicDescription: null, iconUrl: null },
+            { code: 'DEVCONNECT_BA_2025', name: 'Devconnect BA', iconUrl: null, isActive: false },
+            { code: 'FIRST_INVITE', name: 'First Invite', iconUrl: null, isActive: true },
+        ]
+
+        it('shows a badge the inviter public profile lists, with its name and art', () => {
+            expect(findSharedBadge(profileBadges, 'BETA_TESTER')).toEqual({
+                code: 'BETA_TESTER',
+                name: 'Beta Tester',
+                icon: '/badges/beta_tester.svg',
+            })
+        })
+
+        it('falls back for an unknown, hidden or ended code, a nameless badge, or no profile', () => {
+            // the api leaves hidden badges out of the public profile, so they read as unknown here
+            expect(findSharedBadge(profileBadges, 'SHHHHH')).toBeNull()
+            expect(findSharedBadge(profileBadges, 'NO_NAME')).toBeNull()
+            expect(findSharedBadge(profileBadges, 'DEVCONNECT_BA_2025')).toBeNull()
+            expect(findSharedBadge(profileBadges, null)).toBeNull()
+            expect(findSharedBadge(undefined, 'BETA_TESTER')).toBeNull()
+        })
+    })
+
+    it('counts a badge as active when the profile says so or predates the field', () => {
+        expect(findSharedBadge(profileBadgesForActive, 'FIRST_INVITE')?.name).toBe('First Invite')
+        expect(findSharedBadge(profileBadgesForActive, 'BETA_TESTER')?.name).toBe('Beta Tester')
+    })
+
+    it('finds preview art only for a known code, never a prototype key', () => {
+        expect(sharedBadgeArt('BETA_TESTER')).toBe('/badges/beta_tester.svg')
+        expect(sharedBadgeArt('NOT_A_BADGE')).toBeNull()
+        expect(sharedBadgeArt('constructor')).toBeNull()
+        expect(sharedBadgeArt('__proto__')).toBeNull()
+        expect(sharedBadgeArt(null)).toBeNull()
+    })
+
+    describe('share event payloads', () => {
+        beforeEach(() => mockCapture.mockClear())
+
+        it('the impression carries the badge code', () => {
+            captureBadgeShareShown(REFERRAL_SOURCES.BADGE_DETAIL, 'konrad', 'BETA_TESTER')
+            expect(mockCapture).toHaveBeenCalledWith('referral_cta_shown', {
+                source: 'badge_detail',
+                link_type: 'invite_code',
+                badge_code: 'BETA_TESTER',
+            })
+        })
+
+        it('the share click and the shared link carry the badge code', () => {
+            captureBadgeShare(REFERRAL_SOURCES.BADGE_UNLOCK, null, 'FIRST_INVITE', 'copy_link')
+            const expected = {
+                source: 'badge_unlock',
+                link_type: 'none',
+                badge_code: 'FIRST_INVITE',
+                channel: 'copy_link',
+            }
+            expect(mockCapture).toHaveBeenCalledWith('referral_cta_clicked', expected)
+            expect(mockCapture).toHaveBeenCalledWith('invite_link_shared', expected)
+        })
     })
 })

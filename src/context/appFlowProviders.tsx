@@ -12,6 +12,7 @@ import { ModalsProvider } from './ModalsContext'
 import { RainCooldownProvider } from './RainCooldownContext'
 import { ConnectivityToast } from '@/components/Global/Banner/ConnectivityToast'
 import { SocketQueryRefresh } from '@/components/Global/SocketQueryRefresh'
+import { AdMeasurementBootstrap } from '@/components/Analytics/AdMeasurementBootstrap'
 
 // TODO(provider-cake): every new context provider adds another layer of JSX
 // nesting here, which is non-DRY and noisy in diffs. Proposed cleanup in its
@@ -36,6 +37,7 @@ export const AppFlowProviders = ({ children }: { children: React.ReactNode }) =>
     return (
         <ToastProvider>
             <AuthProvider>
+                <AdMeasurementBootstrap />
                 <KernelClientProvider>
                     <TokenContextProvider>
                         <LoadingStateContextProvider>

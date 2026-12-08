@@ -11,7 +11,7 @@ import { deepLinkToNativePath, isNativeExportPath, redactNativePath } from '@/ut
 import { BASE_URL } from '@/constants/general.consts'
 import { hasDeepLinkNavigated, markDeepLinkNavigated } from '@/utils/deep-link-state'
 import { sanitizeRedirectURL } from '@/utils/cookie-url.utils'
-import { toInviteCode } from '@/utils/invite-code.utils'
+import { handoffInviteCode } from '@/utils/invite-handoff'
 import { getOneSignalAdapter } from '@/services/onesignal'
 import { isDemoMode } from '@/utils/demo'
 import { notifyNotificationsUpdated, onForegroundPushDelivered } from '@/utils/notifications-events'
@@ -155,8 +155,8 @@ export function useNativeAppLinks() {
             try {
                 const parsed = new URL(url, 'https://peanut.me')
                 if (parsed.pathname.split('/').filter(Boolean)[0] === 'invite') {
-                    const code = toInviteCode(parsed.searchParams.get('code') ?? '')
-                    if (code) stashInvite(code, EInviteType.DIRECT)
+                    const code = handoffInviteCode(parsed.searchParams.get('code'))
+                    if (code) stashInvite(code, EInviteType.DIRECT, 'deep_link')
                     const badgeCampaigns = badgeCampaignsFromSearchParams(parsed.searchParams)
                     if (badgeCampaigns.length > 0) queuePendingBadgeCampaigns(badgeCampaigns, 30)
                 }

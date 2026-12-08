@@ -88,6 +88,252 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-events/click": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        clickId: string;
+                        clickIdType: string;
+                        /** Format: date-time */
+                        clickedAt: string;
+                        country: string;
+                        ipAddress?: string;
+                        /** Format: uuid */
+                        journeyId: string;
+                        landingPath: string;
+                        platform: "meta" | "x" | "google";
+                        privacyOptOut?: boolean;
+                        userAgent?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accepted": true
+                         *     }
+                         */
+                        "application/json": {
+                            accepted: boolean;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-events/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "enabled": true,
+                         *       "metaAppId": "123456789012345",
+                         *       "startedAt": "2026-12-08T00:00:00.000Z"
+                         *     }
+                         */
+                        "application/json": {
+                            enabled: boolean;
+                            metaAppId: string | null;
+                            startedAt: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-events/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        advertisingId?: string;
+                        advertisingIdState?: "present" | "none" | "unknown";
+                        /** Format: uuid */
+                        installationId: string;
+                        /** Format: date-time */
+                        installedAt: string;
+                        metaInstallReferrer?: {
+                            actualTimestamp?: number;
+                            installReferrer: string;
+                            isCt?: number;
+                            provider?: "facebook" | "instagram" | "facebook_lite";
+                        };
+                        platform: string;
+                        playInstallBeginTimestampSeconds?: number;
+                        playInstallReferrer?: string;
+                        playReferrerClickTimestampSeconds?: number;
+                        userAgent: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accepted": true,
+                         *       "installationId": "3f0c2a5e-8d1b-4c7a-9e2f-6b5d4a3c2b1a"
+                         *     }
+                         */
+                        "application/json": {
+                            accepted: boolean;
+                            /** Format: uuid */
+                            installationId?: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-events/store-tap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        journeyId: string;
+                        landingPath?: string;
+                        store: "android" | "ios";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accepted": true
+                         *     }
+                         */
+                        "application/json": {
+                            accepted: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/apple-app-site-association": {
         parameters: {
             query?: never;
@@ -2288,6 +2534,7 @@ export interface paths {
                             kycVerificationDown?: boolean;
                             maintenanceBannerPaths?: string[];
                             pixBrazilOnrampMaintenance?: boolean;
+                            referralV3OfferLive?: boolean;
                         };
                     };
                 };
@@ -2655,7 +2902,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         customerId?: string;
-                        customerStatus?: "active" | "not_started" | "incomplete" | "under_review" | "awaiting_questionnaire" | "awaiting_ubo" | "paused" | "offboarded" | "rejected";
+                        customerStatus?: "active" | "not_started" | "incomplete" | "under_review" | "awaiting_questionnaire" | "awaiting_ubo" | "paused" | "offboarded" | "rejected" | "deposits_restricted";
                         endorsements?: {
                             additionalRequirements?: string[];
                             complete?: string[];
@@ -6535,7 +6782,7 @@ export interface paths {
         get: {
             parameters: {
                 query: {
-                    kind: "ONRAMP" | "OFFRAMP" | "P2P_SEND" | "P2P_REQUEST_FULFILL" | "DIRECT_TRANSFER" | "SEND_LINK" | "SEND_LINK_CLAIM" | "CRYPTO_DEPOSIT" | "CRYPTO_WITHDRAW" | "CARD_SPEND_AUTH" | "CARD_SPEND_CLEAR" | "CARD_AUTH_REVERSAL" | "QR_PAY" | "INTERNAL_TRANSFER" | "REWARD_PAYOUT" | "REFUND" | "CHARGEBACK" | "PERK_REWARD";
+                    kind: "ONRAMP" | "OFFRAMP" | "P2P_SEND" | "P2P_REQUEST_FULFILL" | "DIRECT_TRANSFER" | "SEND_LINK" | "SEND_LINK_CLAIM" | "CRYPTO_DEPOSIT" | "CRYPTO_WITHDRAW" | "CARD_SPEND_AUTH" | "CARD_SPEND_CLEAR" | "CARD_AUTH_REVERSAL" | "QR_PAY" | "INTERNAL_TRANSFER" | "REWARD_PAYOUT" | "REFUND" | "CHARGEBACK" | "REWARD_GRANT" | "REWARD_REVERSAL" | "REWARD_REDEMPTION" | "PERK_REWARD";
                 };
                 header?: never;
                 path: {
@@ -6567,13 +6814,17 @@ export interface paths {
                                     codePayable: boolean;
                                     expiresAt: string | null;
                                 };
-                                /** @description Who a Pix withdrawal or send paid, from the key lookup at the review (owner only; never on a public receipt). Null holder and bank on a withdrawal opened before they were kept. */
+                                /** @description Who an Avenia Pix withdrawal, send or QR payment paid, as the viewer may read it; on a shared receipt too. Null holder and bank on a withdrawal opened before they were kept. */
                                 pixPayout?: {
                                     bankName: string | null;
+                                    /** @description The Pix end-to-end id, from the settlement on; null before. */
+                                    endToEndId: string | null;
+                                    /** @description The key’s holder from the lookup at the review, or the QR payment’s merchant. Null for anyone but the owner when the payout paid the user’s own account: the app then names the sender. */
                                     holderName: string | null;
+                                    /** @description The lookup’s precheck that the key is the user’s own; null on a QR payment. */
                                     ownAccount: boolean | null;
-                                    /** @description Raw: the app formats a CPF, a phone or a CNPJ */
-                                    pixKey: string;
+                                    /** @description The key paid; null on a QR payment, which pays a code. The owner reads it raw (the app formats a CPF, a phone or a CNPJ); anyone else reads a CPF key as ***.456.789-** and every other key in full. */
+                                    pixKey: string | null;
                                 };
                                 pixRecovery?: {
                                     failureCode: string | null;
@@ -6587,6 +6838,16 @@ export interface paths {
                                 pixReturned?: true;
                                 /** @description On a settled Avenia Pix deposit, withdrawal, send or QR payment: Avenia’s flat fee per Pix, in reais to the centavo. Sent only with `receipt.exchange_rate` (BRL per USD, every variable fee of the providers inside), and only when both reconcile with the amounts. Deposit: (currency.amount − providerFeeBrl) ÷ rate = amount. Payout: amount × rate − providerFeeBrl = currency.amount. */
                                 providerFeeBrl?: string;
+                                /** @description On a card or QR payment that Rewards pay back, for a participant only (TASK-25308). Absent otherwise, and on a payback cancelled before it was sent: its cents went back to the Rewards. */
+                                rewardsPaidBack?: {
+                                    /** @description What Rewards paid back. */
+                                    amountUsd: number;
+                                    /**
+                                     * @description PENDING while the USDC is on its way to the wallet, PAID once it is confirmed.
+                                     * @enum {string}
+                                     */
+                                    state: "PENDING" | "PAID";
+                                };
                             } & {
                                 [key: string]: unknown;
                             };
@@ -6894,6 +7155,8 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @description The friend's own residence answer from sign-up, ISO 3166-1 alpha-2. An unknown code is a 400. */
+                        country?: string;
                         inviteCode: string;
                     };
                 };
@@ -6919,6 +7182,8 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
+                            /** @description True when the offer is live (kill_switch.referralV3Mode is live), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair, and in the team phase (kill_switch.referralV3TeamUsers) when the inviter is not on the team list. */
+                            referralOfferEligible: boolean;
                             username: string;
                         };
                     };
@@ -7847,7 +8112,10 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -7887,7 +8155,14 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        category?: string;
+                        ids?: string[];
+                    };
+                };
+            };
             responses: {
                 /** @description Default Response */
                 200: {
@@ -11753,6 +12028,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            holdReason?: "identity-restart" | "in-review" | "sent-back" | "residence-change" | "unknown";
                             message: string;
                             rainUserId?: string;
                             /** @enum {string} */
@@ -11822,7 +12098,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            code: "geo-blocked" | "pending-residence-blocked" | "provider-not-in-plan";
+                            code: "geo-blocked" | "provider-not-in-plan";
                             message: string;
                             reason?: string;
                             /** @enum {string} */
@@ -15420,6 +15696,377 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "balance": {
+                         *         "availableUsd": 30,
+                         *         "inReviewUsd": 20,
+                         *         "lockedUsd": 30,
+                         *         "nextExpiry": {
+                         *           "amountUsd": 20,
+                         *           "expiresAt": "2027-03-05T12:00:00.000Z"
+                         *         }
+                         *       },
+                         *       "friends": [
+                         *         {
+                         *           "avatarKey": null,
+                         *           "earnedUsd": 20,
+                         *           "handle": "sam",
+                         *           "id": "00000000-0000-4000-8000-000000000201",
+                         *           "inReview": false,
+                         *           "invitedCount": 2,
+                         *           "nextStep": {
+                         *             "inviterRewardUsd": 10,
+                         *             "progress": 0.5,
+                         *             "spendUsd": 250
+                         *           },
+                         *           "spendBand": "FROM_100_TO_10K",
+                         *           "status": "ACTIVE"
+                         *         },
+                         *         {
+                         *           "avatarKey": null,
+                         *           "earnedUsd": 20,
+                         *           "handle": "mia",
+                         *           "id": "00000000-0000-4000-8000-000000000202",
+                         *           "inReview": true,
+                         *           "invitedCount": 0,
+                         *           "nextStep": {
+                         *             "inviterRewardUsd": 10,
+                         *             "progress": 0.3,
+                         *             "spendUsd": 250
+                         *           },
+                         *           "spendBand": "FROM_100_TO_10K",
+                         *           "status": "ACTIVE"
+                         *         },
+                         *         {
+                         *           "avatarKey": null,
+                         *           "earnedUsd": 0,
+                         *           "handle": "tom",
+                         *           "id": "00000000-0000-4000-8000-000000000203",
+                         *           "inReview": false,
+                         *           "invitedCount": 0,
+                         *           "nextStep": {
+                         *             "inviterRewardUsd": 20,
+                         *             "progress": 0,
+                         *             "spendUsd": 100
+                         *           },
+                         *           "spendBand": "UNDER_100",
+                         *           "status": "SIGNED_UP"
+                         *         },
+                         *         {
+                         *           "avatarKey": null,
+                         *           "earnedUsd": 30,
+                         *           "handle": "ben",
+                         *           "id": "00000000-0000-4000-8000-000000000204",
+                         *           "inReview": false,
+                         *           "invitedCount": 1,
+                         *           "nextStep": null,
+                         *           "spendBand": "FROM_10K",
+                         *           "status": "DORMANT"
+                         *         }
+                         *       ],
+                         *       "legacyEarnedUsd": 23.18,
+                         *       "legacyPendingUsd": 12.4,
+                         *       "offerStopped": false,
+                         *       "paybacks": [
+                         *         {
+                         *           "amountUsd": 2.5,
+                         *           "at": "2026-12-14T21:05:00.000Z",
+                         *           "paymentId": "00000000-0000-4000-8000-000000000301",
+                         *           "paymentKind": "QR_PAY",
+                         *           "state": "PENDING"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "at": "2026-12-12T20:15:30.000Z",
+                         *           "paymentId": "00000000-0000-4000-8000-000000000302",
+                         *           "paymentKind": "CARD_SPEND_AUTH",
+                         *           "state": "PAID"
+                         *         }
+                         *       ],
+                         *       "rewards": [
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "closedAt": null,
+                         *           "earnedAt": "2026-12-14T10:00:00.000Z",
+                         *           "expiresAt": null,
+                         *           "friendId": "00000000-0000-4000-8000-000000000202",
+                         *           "id": "00000000-0000-4000-8000-000000000101",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "season-1",
+                         *           "state": "IN_REVIEW",
+                         *           "unlocksAt": "2026-12-17T10:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "closedAt": null,
+                         *           "earnedAt": "2026-12-13T09:00:00.000Z",
+                         *           "expiresAt": null,
+                         *           "friendId": "00000000-0000-4000-8000-000000000201",
+                         *           "id": "00000000-0000-4000-8000-000000000102",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "season-1",
+                         *           "state": "LOCKED",
+                         *           "unlocksAt": "2026-12-16T09:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 10,
+                         *           "closedAt": null,
+                         *           "earnedAt": "2026-12-13T18:30:00.000Z",
+                         *           "expiresAt": null,
+                         *           "friendId": "00000000-0000-4000-8000-000000000202",
+                         *           "id": "00000000-0000-4000-8000-000000000103",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "season-1",
+                         *           "state": "LOCKED",
+                         *           "unlocksAt": "2026-12-16T18:30:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 10,
+                         *           "closedAt": null,
+                         *           "earnedAt": "2026-12-10T15:00:00.000Z",
+                         *           "expiresAt": null,
+                         *           "friendId": null,
+                         *           "id": "00000000-0000-4000-8000-000000000104",
+                         *           "reason": "BUG_BOUNTY",
+                         *           "seasonId": null,
+                         *           "state": "AVAILABLE",
+                         *           "unlocksAt": "2026-12-10T15:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "closedAt": null,
+                         *           "earnedAt": "2026-12-02T12:00:00.000Z",
+                         *           "expiresAt": "2027-03-05T12:00:00.000Z",
+                         *           "friendId": "00000000-0000-4000-8000-000000000204",
+                         *           "id": "00000000-0000-4000-8000-000000000105",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "season-1",
+                         *           "state": "AVAILABLE",
+                         *           "unlocksAt": "2026-12-05T12:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 1000,
+                         *           "closedAt": "2026-12-12T20:15:00.000Z",
+                         *           "earnedAt": "2026-12-08T08:00:00.000Z",
+                         *           "expiresAt": "2027-03-11T08:00:00.000Z",
+                         *           "friendId": "00000000-0000-4000-8000-000000000204",
+                         *           "id": "00000000-0000-4000-8000-000000000106",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "season-1",
+                         *           "state": "SPENT",
+                         *           "unlocksAt": "2026-12-11T08:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "closedAt": "2026-12-09T13:40:00.000Z",
+                         *           "earnedAt": "2026-12-03T11:00:00.000Z",
+                         *           "expiresAt": "2027-03-06T11:00:00.000Z",
+                         *           "friendId": "00000000-0000-4000-8000-000000000202",
+                         *           "id": "00000000-0000-4000-8000-000000000107",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "season-1",
+                         *           "state": "SPENT",
+                         *           "unlocksAt": "2026-12-06T11:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 10,
+                         *           "closedAt": "2026-12-07T09:30:00.000Z",
+                         *           "earnedAt": "2026-12-01T16:00:00.000Z",
+                         *           "expiresAt": "2027-03-04T16:00:00.000Z",
+                         *           "friendId": "00000000-0000-4000-8000-000000000204",
+                         *           "id": "00000000-0000-4000-8000-000000000108",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "season-1",
+                         *           "state": "SPENT",
+                         *           "unlocksAt": "2026-12-04T16:00:00.000Z"
+                         *         },
+                         *         {
+                         *           "amountUsd": 20,
+                         *           "closedAt": "2026-12-04T10:00:00.000Z",
+                         *           "earnedAt": "2026-11-30T19:00:00.000Z",
+                         *           "expiresAt": "2027-03-03T19:00:00.000Z",
+                         *           "friendId": "00000000-0000-4000-8000-000000000204",
+                         *           "id": "00000000-0000-4000-8000-000000000109",
+                         *           "reason": "REFERRAL_INVITER",
+                         *           "seasonId": "season-1",
+                         *           "state": "SPENT",
+                         *           "unlocksAt": "2026-12-03T19:00:00.000Z"
+                         *         }
+                         *       ],
+                         *       "season": {
+                         *         "endDate": "2027-01-07",
+                         *         "id": "season-1",
+                         *         "name": "Navidad",
+                         *         "spendEndDate": "2027-02-06",
+                         *         "steps": [
+                         *           {
+                         *             "inviterRewardUsd": 20,
+                         *             "spendUsd": 100
+                         *           },
+                         *           {
+                         *             "inviterRewardUsd": 10,
+                         *             "spendUsd": 250
+                         *           }
+                         *         ]
+                         *       }
+                         *     }
+                         */
+                        "application/json": {
+                            balance: {
+                                /** @description Spendable now on card or QR: AVAILABLE and EXPIRING Rewards. */
+                                availableUsd: number;
+                                /** @description Rewards held for review (IN_REVIEW). */
+                                inReviewUsd: number;
+                                /** @description On the way: LOCKED Rewards that unlock after the delay. */
+                                lockedUsd: number;
+                                /** @description The spendable Rewards with the earliest expiry, whether or not they are EXPIRING yet. Null when none expires. */
+                                nextExpiry: {
+                                    /** @description Total of the spendable Rewards that expire first. */
+                                    amountUsd: number;
+                                    /**
+                                     * Format: date-time
+                                     * @description When they expire.
+                                     */
+                                    expiresAt: string;
+                                } | null;
+                            };
+                            /** @description Friends the user invited directly. */
+                            friends: {
+                                /** @description The friend's picked avatar, or null when they picked none. */
+                                avatarKey: string | null;
+                                /** @description What the inviter has earned from this friend, in every state but FORFEITED. */
+                                earnedUsd: number;
+                                /** @description The friend's username. */
+                                handle: string;
+                                /** @description Stable id of the friend. Rewards point at it, and so does the edge with the same id in GET /invites/user-graph. */
+                                id: string;
+                                /** @description True while a Reward from this friend is IN_REVIEW. */
+                                inReview: boolean;
+                                /** @description How many people this friend invited, for the "Circle of friends" graph. A count only: their names and ids never leave the api. */
+                                invitedCount: number;
+                                /** @description The friend's next step, as the step sweep would pay it. Null when no further step pays the inviter for this friend: every step done, the spend window closed, a market outside the programme or stopped, or the 10-paid-friend limit. */
+                                nextStep: {
+                                    /** @description What the inviter gets at that step. */
+                                    inviterRewardUsd: number;
+                                    /** @description How far the friend is from the previous step (or $0) to this one, floored to a tenth: 0, 0.1, ... 0.9. Coarse on purpose, so it never gives the friend's exact spend. */
+                                    progress: number;
+                                    /** @description The friend's lifetime card and QR spend that reaches the step. */
+                                    spendUsd: number;
+                                } | null;
+                                /** @enum {string} */
+                                spendBand: "UNDER_100" | "FROM_100_TO_10K" | "FROM_10K";
+                                /** @enum {string} */
+                                status: "SIGNED_UP" | "ACTIVE" | "DORMANT";
+                            }[];
+                            /** @description Lifetime earnings from the old referral programme, for the grey line. 0 when none. */
+                            legacyEarnedUsd: number;
+                            /** @description The old referral programme balance not claimed yet: accrued minus claimed. Not part of balance. 0 when none. */
+                            legacyPendingUsd?: number;
+                            /** @description True when Peanut stopped the referral offer by hand. */
+                            offerStopped: boolean;
+                            /** @description Card and QR payments paid back from Rewards, newest first. A payback cancelled before it was sent is left out: its cents went back to the Rewards. */
+                            paybacks: {
+                                /** @description What Rewards paid back on this payment. */
+                                amountUsd: number;
+                                /**
+                                 * Format: date-time
+                                 * @description When the payback was confirmed (PAID), or reserved (PENDING).
+                                 */
+                                at: string;
+                                /** @description The card or QR payment paid back: its history entry id, read with GET /history/:entryId. */
+                                paymentId: string;
+                                /** @enum {string} */
+                                paymentKind: "CARD_SPEND_AUTH" | "QR_PAY";
+                                /** @enum {string} */
+                                state: "PENDING" | "PAID";
+                            }[];
+                            /** @description Open Rewards first, then history; newest first in each. */
+                            rewards: {
+                                /** @description The Reward amount. */
+                                amountUsd: number;
+                                /** @description When it became SPENT, EXPIRED or FORFEITED. Null while it is open. */
+                                closedAt: string | null;
+                                /**
+                                 * Format: date-time
+                                 * @description When the Reward was given.
+                                 */
+                                earnedAt: string;
+                                /** @description When the Reward expires. Null: it never expires, or it has not unlocked yet. */
+                                expiresAt: string | null;
+                                /** @description The invited friend this Reward came from (friends[].id). Null for a Reward not tied to a friend. */
+                                friendId: string | null;
+                                id: string;
+                                /** @enum {string} */
+                                reason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK" | "LEGACY_REFERRAL" | "LEGACY_AIRDROP";
+                                /** @description The season this Reward belongs to. Null for a Reward outside the seasons. */
+                                seasonId: string | null;
+                                /** @enum {string} */
+                                state: "LOCKED" | "AVAILABLE" | "EXPIRING" | "IN_REVIEW" | "SPENT" | "EXPIRED" | "FORFEITED";
+                                /**
+                                 * Format: date-time
+                                 * @description When a LOCKED Reward becomes spendable. In the past once it unlocked.
+                                 */
+                                unlocksAt: string;
+                            }[];
+                            /** @description The running season. Null between seasons. */
+                            season: {
+                                /**
+                                 * Format: date
+                                 * @description The last day a friend can sign up, inclusive, in Buenos Aires and São Paulo time (UTC-3).
+                                 */
+                                endDate: string;
+                                id: string;
+                                /** @description For example "Navidad". */
+                                name: string;
+                                /**
+                                 * Format: date
+                                 * @description The last day a friend's card and QR spend counts toward a step, inclusive, in Buenos Aires and São Paulo time (UTC-3).
+                                 */
+                                spendEndDate: string;
+                                /** @description The inviter's steps in the season, lowest spend first. */
+                                steps: {
+                                    /** @description What the inviter gets at that step. */
+                                    inviterRewardUsd: number;
+                                    /** @description The friend's lifetime card and QR spend that reaches the step. */
+                                    spendUsd: number;
+                                }[];
+                            } | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rhino/bridge/chains": {
         parameters: {
             query?: never;
@@ -16413,7 +17060,7 @@ export interface paths {
                             code: "EMAIL_ON_ACTIVE_ACCOUNT" | "EMAIL_ON_DORMANT_ACCOUNT";
                             error: string;
                         } | {
-                            code: "RESIDENCE_CHANGE_UNAVAILABLE" | "identity_submitted";
+                            code: "RESIDENCE_CHANGE_SUPPORT_ONLY" | "identity_submitted";
                             error: string;
                             userMessage: string;
                         } | {
@@ -16763,21 +17410,33 @@ export interface paths {
                                         accounts: {
                                             [key: string]: {
                                                 action?: string;
+                                                /** @constant */
+                                                inReview?: true;
                                                 message?: string;
+                                                offered?: boolean;
+                                                provider?: "bridge" | "manteca" | "rain" | "avenia";
                                                 reason?: string;
                                                 since?: string;
                                                 state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                             };
                                         };
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                     card: {
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
@@ -16786,26 +17445,50 @@ export interface paths {
                                         accounts: {
                                             [key: string]: {
                                                 action?: string;
+                                                /** @constant */
+                                                inReview?: true;
                                                 message?: string;
+                                                offered?: boolean;
+                                                provider?: "bridge" | "manteca" | "rain" | "avenia";
                                                 reason?: string;
                                                 since?: string;
                                                 state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                             };
                                         };
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                     qr: {
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                 };
+                                informationRequests?: {
+                                    /** Format: date-time */
+                                    deadline: string;
+                                    id: string;
+                                    itemCount: number;
+                                    onExpiry: "pause_account" | "close_request";
+                                    /** @enum {string} */
+                                    provider: "bridge";
+                                    /** Format: date-time */
+                                    since: string;
+                                    state: "preparing" | "open" | "in_review";
+                                }[];
                                 nextActions: {
                                     currency?: string;
                                     effectiveDate?: string;
@@ -16822,6 +17505,8 @@ export interface paths {
                                     tosUrl?: string;
                                 }[];
                                 rails: {
+                                    /** @description ISO timestamp the rail became blocked for its current reason: the time its writer stored, Rain's first denial, or Manteca's closure. Absent when no stored time records it. */
+                                    blockedSince?: string;
                                     blockingActions?: string[];
                                     channel: "bank" | "card" | "qr-only";
                                     country: string;
@@ -17326,6 +18011,8 @@ export interface paths {
                                 country: string;
                                 currency: string;
                                 method: string;
+                                /** @enum {string} */
+                                pauseReason?: "information-request";
                                 /** Format: date-time */
                                 pendingSince?: string;
                                 railId: string;
@@ -17844,7 +18531,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Open a non-destructive residence Applicant Action for legacy clients with a pending residence; otherwise reset IDENTITY only for an authorised document-replacement flow. */
+        /** @description Reset IDENTITY only for an authorised document-replacement flow, re-checking the approved residence. It never moves a residence: only support does (TASK-25678). */
         post: {
             parameters: {
                 query?: never;
@@ -17882,11 +18569,14 @@ export interface paths {
                             /** Format: uuid */
                             attemptId?: string;
                             levelName: string;
-                            reasonCode?: "document_policy_hold" | "id_expired" | "id_verification_failed" | "identity_verification_required" | "card_id_not_accepted";
+                            reasonCode?: "document_policy_hold" | "id_expired" | "id_verification_failed" | "bridge_id_photo_replica" | "identity_verification_required" | "card_id_not_accepted";
                             /** @description The intent the server resolved for this restart. The caller must drive its SDK session from THIS value, not from what it asked for: the declared residence can overrule the request, and `levelName` alone cannot tell EU from NA or LATAM from ROW (each pair shares a level). */
                             regionIntent: string;
                             sdkConfig?: {
-                                /** @enum {boolean} */
+                                /**
+                                 * @description Deprecated: always true. Released app builds reject a session without it, so it is still sent. The user picks the ID's issuing country inside Sumsub, and documentDefinitions only pre-fills it.
+                                 * @enum {boolean}
+                                 */
                                 autoSelectDocumentDefinitions: true;
                                 documentDefinitions: {
                                     IDENTITY: {
@@ -18141,6 +18831,263 @@ export interface paths {
                         } | {
                             error: string;
                             userMessage: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/information-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                    "api-key"?: string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "deadline": "2026-01-31T00:00:00.000Z",
+                         *       "id": "0b9a4c1e-5f3d-4c2a-9e8b-1a2b3c4d5e6f",
+                         *       "itemCount": 2,
+                         *       "items": [
+                         *         {
+                         *           "answerKinds": [
+                         *             "text",
+                         *             "document"
+                         *           ],
+                         *           "id": "item_example_1",
+                         *           "question": "Where does the money you add to Peanut come from?",
+                         *           "template": "source_of_funds"
+                         *         },
+                         *         {
+                         *           "answerKinds": [
+                         *             "text"
+                         *           ],
+                         *           "id": "item_example_2",
+                         *           "question": "What do you do for work?",
+                         *           "template": "occupation"
+                         *         }
+                         *       ],
+                         *       "onExpiry": "close_request",
+                         *       "provider": "bridge",
+                         *       "since": "2026-01-01T00:00:00.000Z",
+                         *       "state": "open",
+                         *       "submission": null,
+                         *       "version": "c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2"
+                         *     }
+                         */
+                        "application/json": {
+                            /** Format: date-time */
+                            deadline: string;
+                            id: string;
+                            itemCount: number;
+                            items: {
+                                answerKinds: ("text" | "document")[];
+                                id: string;
+                                question: string;
+                                template: "source_of_funds" | "occupation" | "account_purpose" | "expected_activity" | "proof_of_address" | "identity_document" | "payment_purpose" | "sender_relationship" | "other";
+                            }[];
+                            onExpiry: "pause_account" | "close_request";
+                            /** @enum {string} */
+                            provider: "bridge";
+                            /** Format: date-time */
+                            since: string;
+                            state: "preparing" | "open" | "in_review";
+                            submission: {
+                                /** Format: date-time */
+                                at: string;
+                                reason?: "refused" | "provider_error" | "not_received";
+                                status: "sending" | "unconfirmed" | "accepted" | "rejected";
+                            } | null;
+                            version: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/information-requests/{id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                    "api-key"?: string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "status": "accepted"
+                         *     }
+                         */
+                        "application/json": {
+                            status: "accepted" | "unconfirmed";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "status": "unconfirmed"
+                         *     }
+                         */
+                        "application/json": {
+                            status: "accepted" | "unconfirmed";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code: string;
+                            itemId?: string;
+                            message: string;
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
                         };
                     };
                 };
@@ -18564,6 +19511,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * @deprecated
+         * @description Deprecated: kept for released apps. The user picks the ID's country inside Sumsub, and any country that is not restricted is accepted, so countryMismatch is always false. A refused document is judged at approval (judgeIdentityDocument).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -18583,7 +19534,7 @@ export interface paths {
                     content: {
                         /**
                          * @example {
-                         *       "countryMismatch": true,
+                         *       "countryMismatch": false,
                          *       "picked": {
                          *         "issuingCountry": "PT",
                          *         "type": "RESIDENCE_PERMIT"
@@ -18595,6 +19546,7 @@ export interface paths {
                          *     }
                          */
                         "application/json": {
+                            /** @description Deprecated: always false. A refused document is judged at approval (judgeIdentityDocument). */
                             countryMismatch: boolean;
                             picked: {
                                 issuingCountry: string;
@@ -18696,7 +19648,10 @@ export interface paths {
                             attemptId: string;
                             levelName: string;
                             sdkConfig: {
-                                /** @enum {boolean} */
+                                /**
+                                 * @description Deprecated: always true. Released app builds reject a session without it, so it is still sent. The user picks the ID's issuing country inside Sumsub, and documentDefinitions only pre-fills it.
+                                 * @enum {boolean}
+                                 */
                                 autoSelectDocumentDefinitions?: true;
                                 documentDefinitions?: {
                                     IDENTITY: {
@@ -18935,6 +19890,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/kyc/bridge-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Bridge’s terms
+         * @description Records that the user accepted Bridge’s Terms of Service and Privacy Policy for their residence (the approved one, else the declared one), before their Bridge customer exists. A retry records nothing new. 409 `residence_unknown` when no residence names the Bridge documents that apply; 409 `customer_exists` when the user already is a Bridge customer (Bridge’s own page asks for the terms).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accepted": true
+                         *     }
+                         */
+                        "application/json": {
+                            /** @enum {boolean} */
+                            accepted: true;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/kyc/details": {
         parameters: {
             query?: never;
@@ -19086,44 +20112,64 @@ export interface paths {
                          *         "bank": {
                          *           "accounts": {
                          *             "EUR": {
+                         *               "offered": true,
+                         *               "provider": "bridge",
                          *               "since": "2026-01-01T00:00:00.000Z",
                          *               "state": "setting_up"
                          *             },
                          *             "GBP": {
+                         *               "offered": true,
+                         *               "provider": "bridge",
                          *               "since": "2026-01-01T00:00:00.000Z",
                          *               "state": "setting_up"
                          *             },
                          *             "MXN": {
+                         *               "offered": true,
+                         *               "provider": "bridge",
                          *               "since": "2026-01-01T00:00:00.000Z",
                          *               "state": "setting_up"
                          *             },
                          *             "USD": {
+                         *               "offered": true,
+                         *               "provider": "bridge",
                          *               "since": "2026-01-01T00:00:00.000Z",
                          *               "state": "setting_up"
                          *             }
                          *           },
+                         *           "offered": true,
+                         *           "provider": "bridge",
                          *           "since": "2026-01-01T00:00:00.000Z",
                          *           "state": "setting_up"
                          *         },
                          *         "card": {
                          *           "action": "activate",
+                         *           "offered": true,
+                         *           "provider": "rain",
                          *           "state": "ready"
                          *         },
                          *         "local": {
                          *           "accounts": {
                          *             "ARS": {
+                         *               "offered": false,
+                         *               "provider": "manteca",
                          *               "reason": "local_residence_unsupported",
                          *               "state": "refused"
                          *             },
                          *             "BRL": {
+                         *               "offered": false,
+                         *               "provider": "manteca",
                          *               "reason": "local_residence_unsupported",
                          *               "state": "refused"
                          *             }
                          *           },
+                         *           "offered": false,
+                         *           "provider": "manteca",
                          *           "reason": "local_residence_unsupported",
                          *           "state": "refused"
                          *         },
                          *         "qr": {
+                         *           "offered": true,
+                         *           "provider": "manteca",
                          *           "state": "on"
                          *         }
                          *       }
@@ -19135,21 +20181,33 @@ export interface paths {
                                     accounts: {
                                         [key: string]: {
                                             action?: string;
+                                            /** @constant */
+                                            inReview?: true;
                                             message?: string;
+                                            offered?: boolean;
+                                            provider?: "bridge" | "manteca" | "rain" | "avenia";
                                             reason?: string;
                                             since?: string;
                                             state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                         };
                                     };
                                     action?: string;
+                                    /** @enum {boolean} */
+                                    inReview?: true;
                                     message?: string;
+                                    offered?: boolean;
+                                    provider?: "bridge" | "manteca" | "rain" | "avenia";
                                     reason?: string;
                                     since?: string;
                                     state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                 };
                                 card: {
                                     action?: string;
+                                    /** @enum {boolean} */
+                                    inReview?: true;
                                     message?: string;
+                                    offered?: boolean;
+                                    provider?: "bridge" | "manteca" | "rain" | "avenia";
                                     reason?: string;
                                     since?: string;
                                     state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
@@ -19158,21 +20216,33 @@ export interface paths {
                                     accounts: {
                                         [key: string]: {
                                             action?: string;
+                                            /** @constant */
+                                            inReview?: true;
                                             message?: string;
+                                            offered?: boolean;
+                                            provider?: "bridge" | "manteca" | "rain" | "avenia";
                                             reason?: string;
                                             since?: string;
                                             state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                         };
                                     };
                                     action?: string;
+                                    /** @enum {boolean} */
+                                    inReview?: true;
                                     message?: string;
+                                    offered?: boolean;
+                                    provider?: "bridge" | "manteca" | "rain" | "avenia";
                                     reason?: string;
                                     since?: string;
                                     state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                 };
                                 qr: {
                                     action?: string;
+                                    /** @enum {boolean} */
+                                    inReview?: true;
                                     message?: string;
+                                    offered?: boolean;
+                                    provider?: "bridge" | "manteca" | "rain" | "avenia";
                                     reason?: string;
                                     since?: string;
                                     state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
@@ -19703,15 +20773,22 @@ export interface paths {
                          *       "features": {
                          *         "bank": true,
                          *         "card": false,
-                         *         "local": false,
+                         *         "local": true,
                          *         "qr": true
                          *       },
                          *       "flow": "verify-once",
                          *       "needs": [],
+                         *       "openFeatures": {
+                         *         "bank": true,
+                         *         "card": false,
+                         *         "local": false,
+                         *         "qr": true
+                         *       },
                          *       "policyVersion": "code-2026-10-30-a1",
                          *       "proofOfAddress": null,
                          *       "proofOfAddressIdCountries": [],
                          *       "proofOfAddressReason": null,
+                         *       "residence": "PT",
                          *       "routes": [
                          *         {
                          *           "documents": [
@@ -19767,10 +20844,17 @@ export interface paths {
                             };
                             flow: "verify-once" | null;
                             needs: ("residence" | "features")[];
+                            openFeatures: {
+                                bank: boolean;
+                                card: boolean;
+                                local: boolean;
+                                qr: boolean;
+                            };
                             policyVersion: string | null;
                             proofOfAddress: "suggested" | null;
                             proofOfAddressIdCountries: string[];
                             proofOfAddressReason: "id_abroad" | "temporary_protection" | null;
+                            residence: string | null;
                             routes: {
                                 documents: {
                                     /** @enum {string} */
@@ -20094,6 +21178,7 @@ export interface paths {
                                     qr: boolean;
                                 } | null;
                                 kycIntentsSetAt?: string | null;
+                                notSubmitted?: boolean;
                                 oneShot?: boolean;
                                 oneShotStartedAt?: string | null;
                                 reason?: {
@@ -20126,6 +21211,8 @@ export interface paths {
                                     updatedAt: string | null;
                                 } | null;
                                 secondaryDeclaredCountry: string | null;
+                                /** @description After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note. */
+                                supportOnly?: boolean;
                                 verified: {
                                     country: string;
                                     status: "VERIFIED" | "CHANGE_REQUESTED";
@@ -20829,21 +21916,33 @@ export interface paths {
                                         accounts: {
                                             [key: string]: {
                                                 action?: string;
+                                                /** @constant */
+                                                inReview?: true;
                                                 message?: string;
+                                                offered?: boolean;
+                                                provider?: "bridge" | "manteca" | "rain" | "avenia";
                                                 reason?: string;
                                                 since?: string;
                                                 state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                             };
                                         };
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                     card: {
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
@@ -20852,26 +21951,50 @@ export interface paths {
                                         accounts: {
                                             [key: string]: {
                                                 action?: string;
+                                                /** @constant */
+                                                inReview?: true;
                                                 message?: string;
+                                                offered?: boolean;
+                                                provider?: "bridge" | "manteca" | "rain" | "avenia";
                                                 reason?: string;
                                                 since?: string;
                                                 state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                             };
                                         };
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                     qr: {
                                         action?: string;
+                                        /** @enum {boolean} */
+                                        inReview?: true;
                                         message?: string;
+                                        offered?: boolean;
+                                        provider?: "bridge" | "manteca" | "rain" | "avenia";
                                         reason?: string;
                                         since?: string;
                                         state: "on" | "setting_up" | "action_required" | "refused" | "ready" | "pending";
                                     };
                                 };
+                                informationRequests?: {
+                                    /** Format: date-time */
+                                    deadline: string;
+                                    id: string;
+                                    itemCount: number;
+                                    onExpiry: "pause_account" | "close_request";
+                                    /** @enum {string} */
+                                    provider: "bridge";
+                                    /** Format: date-time */
+                                    since: string;
+                                    state: "preparing" | "open" | "in_review";
+                                }[];
                                 nextActions: {
                                     currency?: string;
                                     effectiveDate?: string;
@@ -20888,6 +22011,8 @@ export interface paths {
                                     tosUrl?: string;
                                 }[];
                                 rails: {
+                                    /** @description ISO timestamp the rail became blocked for its current reason: the time its writer stored, Rain's first denial, or Manteca's closure. Absent when no stored time records it. */
+                                    blockedSince?: string;
                                     blockingActions?: string[];
                                     channel: "bank" | "card" | "qr-only";
                                     country: string;
@@ -21026,6 +22151,7 @@ export interface paths {
                                     qr: boolean;
                                 } | null;
                                 kycIntentsSetAt?: string | null;
+                                notSubmitted?: boolean;
                                 oneShot?: boolean;
                                 oneShotStartedAt?: string | null;
                                 reason?: {
@@ -21041,6 +22167,8 @@ export interface paths {
                                 submittedAt?: string;
                             };
                             profileNameLocked: boolean;
+                            /** @description True when referral v3 money is live for this user: kill_switch.referralV3Mode is live and, in the team phase (kill_switch.referralV3TeamUsers), the user is on the list. */
+                            referralV3OfferLive: boolean;
                             residence: {
                                 declared: {
                                     country: string | null;
@@ -21051,6 +22179,8 @@ export interface paths {
                                     updatedAt: string | null;
                                 } | null;
                                 secondaryDeclaredCountry: string | null;
+                                /** @description After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note. */
+                                supportOnly?: boolean;
                                 verified: {
                                     country: string;
                                     status: "VERIFIED" | "CHANGE_REQUESTED";
@@ -21071,6 +22201,12 @@ export interface paths {
                                 banking: boolean;
                                 card: boolean;
                             };
+                            signupIntents?: {
+                                bank: boolean;
+                                card: boolean;
+                                local: boolean;
+                                qr: boolean;
+                            };
                             signupPreferences: {
                                 fundingChannel: "bank" | "brlBank" | "arsBank" | "crypto" | "peanut";
                                 paymentChannel: "bank" | "card" | "qr" | "crypto" | "peanut";
@@ -21080,6 +22216,194 @@ export interface paths {
                             }[];
                         } & {
                             [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/ad-measurement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    installationId?: string;
+                };
+                header: {
+                    Authorization: string;
+                    "x-peanut-client-platform"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "available": true,
+                         *       "enabled": true
+                         *     }
+                         */
+                        "application/json": {
+                            available: boolean;
+                            enabled: boolean;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                    "x-peanut-client-platform"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        /** Format: uuid */
+                        installationId?: string;
+                        source?: "signup" | "settings";
+                        userAgent?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "available": true,
+                         *       "enabled": true
+                         *     }
+                         */
+                        "application/json": {
+                            available: boolean;
+                            enabled: boolean;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/ad-measurement/skan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    firstLaunchAt?: string;
+                };
+                header: {
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "coarseValue": "medium",
+                         *       "eligible": true,
+                         *       "fineValue": 40,
+                         *       "lockWindow": false,
+                         *       "schemaVersion": 1
+                         *     }
+                         */
+                        "application/json": {
+                            coarseValue?: "low" | "medium" | "high";
+                            eligible: boolean;
+                            fineValue?: number;
+                            lockWindow?: boolean;
+                            schemaVersion?: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
                         };
                     };
                 };
@@ -21352,6 +22676,11 @@ export interface paths {
                          *         {
                          *           "id": "app-update-regular",
                          *           "rank": 4,
+                         *           "tier": 4
+                         *         },
+                         *         {
+                         *           "id": "referral-invite",
+                         *           "rank": 5,
                          *           "tier": 4
                          *         },
                          *         {
@@ -21646,6 +22975,8 @@ export interface paths {
                                     updatedAt: string | null;
                                 } | null;
                                 secondaryDeclaredCountry: string | null;
+                                /** @description After the first approval (in force, missing, ended or only at Sumsub) only support changes the residence; the app shows the support note. */
+                                supportOnly?: boolean;
                                 verified: {
                                     country: string;
                                     status: "VERIFIED" | "CHANGE_REQUESTED";
@@ -22015,111 +23346,6 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/residence-change/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    Authorization: string;
-                    "api-key"?: string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        targetCountry: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            applicantId: string;
-                            levelName: string;
-                            targetCountry: string;
-                            token: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
-                };
-                /** @description Default Response */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            code?: string;
-                            error: string;
-                            retryAfterSeconds?: number;
-                            userMessage?: string;
-                        };
-                    };
                 };
             };
         };
@@ -22971,9 +24197,11 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ApiErrorCode: "INSUFFICIENT_COLLATERAL" | "WITHDRAWAL_COOLDOWN_ACTIVE" | "WITHDRAWAL_SIGNATURE_COOLDOWN" | "WITHDRAWAL_SIGNATURE_EXPIRED" | "WITHDRAWAL_SUBMISSION_FAILED" | "WITHDRAWAL_PENDING_CONFIRMATION" | "STALE_CARD_APPROVAL" | "CARD_PERMISSION_MIGRATION_REQUIRED" | "CARD_APP_UPDATE_REQUIRED" | "CARD_PERMISSION_STATE_UNAVAILABLE" | "CARD_APPROVAL_SIGNATURE_REJECTED" | "WITHDRAWAL_PREPARATION_NOT_FOUND" | "WITHDRAWAL_STATUS_UNAVAILABLE" | "RAIN_CONTROLLER_CHANGED" | "NO_APPROVED_CARD" | "NO_ACTIVE_CARD" | "NO_COLLATERAL_CONTRACT" | "CARD_RETURN_BLOCKED" | "CARD_BALANCE_REMAINS" | "CARD_BALANCE_UNREADABLE" | "CARD_SECRETS_RATE_LIMITED" | "CARD_PROVISIONING_BILLING_MISSING" | "CARD_PROVISIONING_RATE_LIMITED" | "CARD_PROVISIONING_CARD_NOT_FOUND" | "CARD_PROVISIONING_UNAVAILABLE" | "CARD_PROVISIONING_FAILED" | "USER_OP_REVERTED" | "USER_OP_REJECTED" | "MANTECA_KYC_REQUIRED" | "MANTECA_SENDER_REJECTED" | "PAYER_BLOCKED" | "MERCHANT_BLOCKED" | "PIX_RESIDENCE_NOT_SUPPORTED" | "PIX_PROVIDER_MOVED" | "MANTECA_ACCOUNT_REJECTED" | "MANTECA_TEMPORARILY_UNAVAILABLE" | "PROVIDER_REJECTED" | "MANTECA_SOURCE_OVER_MONTHLY_CAP" | "MANTECA_MERCHANT_VOLUME_NEAR_CAP" | "MANTECA_MERCHANT_RECENT_REFUND" | "MANTECA_USER_NOT_PROVISIONED" | "PIX_MIN_AMOUNT" | "PIX_RECURRING_NOT_SUPPORTED" | "PAYMENT_DESTINATION_MISSING_AMOUNT" | "PAYMENT_DESTINATION_NOT_FOUND" | "PAYMENT_DESTINATION_EXPIRED" | "PAYMENT_DESTINATION_DECODING_ERROR" | "PROVIDER_UNAVAILABLE" | "QR_PAYMENT_CANCELLED" | "QR_PAYMENT_LOCK_USED" | "FUNDING_PENDING_CONFIRMATION" | "QR_INIT_IN_PROGRESS" | "QR_INIT_KEY_MISMATCH" | "QR_INIT_INVALID_KEY" | "TRANSFER_ALREADY_CONFIRMED" | "BANK_ACCOUNT_NOT_USABLE" | "LINK_ALREADY_CLAIMED" | "CLAIM_RECIPIENT_NOT_ALLOWED" | "DEPOSIT_ACCOUNTS_NOT_AVAILABLE" | "DEPOSIT_ACCOUNT_LIMIT" | "DEPOSIT_ACCOUNT_PROVIDER_REFUSED" | "DEPOSIT_ACCOUNT_NOT_ADOPTED" | "DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT" | "DEPOSIT_IN_FLIGHT" | "RAIL_PAUSED" | "CHAIN_INFRA_UNAVAILABLE" | "BELOW_MIN_BRIDGE_AMOUNT" | "VERIFIED_ADDRESS_RATE_LIMITED" | "USER_NOT_FOUND" | "REQUEST_CLOSED" | "REQUEST_TOKEN_NOT_STABLECOIN" | "RECIPIENT_NOT_PEANUT_USER" | "ROUTE_NOT_AVAILABLE" | "PIX_QUOTE_CHANGED" | "PIX_LIMIT_EXCEEDED" | "PIX_KEY_BLOCKED" | "PIX_KEY_LOOKUP_THROTTLED" | "PIX_KEY_NOT_FOUND" | "PIX_KEY_IS_QR_CODE" | "WITHDRAWAL_IN_PROGRESS" | "PIX_QUOTE_EXPIRED" | "PIX_QR_AMOUNT_FIXED" | "PIX_PAYMENT_EXISTS";
+        ApiErrorCode: "INSUFFICIENT_COLLATERAL" | "WITHDRAWAL_COOLDOWN_ACTIVE" | "WITHDRAWAL_SIGNATURE_COOLDOWN" | "WITHDRAWAL_SIGNATURE_EXPIRED" | "WITHDRAWAL_SUBMISSION_FAILED" | "WITHDRAWAL_PENDING_CONFIRMATION" | "STALE_CARD_APPROVAL" | "CARD_PERMISSION_MIGRATION_REQUIRED" | "CARD_APP_UPDATE_REQUIRED" | "CARD_PERMISSION_STATE_UNAVAILABLE" | "CARD_APPROVAL_SIGNATURE_REJECTED" | "WITHDRAWAL_PREPARATION_NOT_FOUND" | "WITHDRAWAL_STATUS_UNAVAILABLE" | "RAIN_CONTROLLER_CHANGED" | "NO_APPROVED_CARD" | "NO_ACTIVE_CARD" | "NO_COLLATERAL_CONTRACT" | "CARD_RETURN_BLOCKED" | "CARD_BALANCE_REMAINS" | "CARD_BALANCE_UNREADABLE" | "CARD_SECRETS_RATE_LIMITED" | "CARD_PROVISIONING_BILLING_MISSING" | "CARD_PROVISIONING_RATE_LIMITED" | "CARD_PROVISIONING_CARD_NOT_FOUND" | "CARD_PROVISIONING_UNAVAILABLE" | "CARD_PROVISIONING_FAILED" | "USER_OP_REVERTED" | "USER_OP_REJECTED" | "MANTECA_KYC_REQUIRED" | "MANTECA_SENDER_REJECTED" | "PAYER_BLOCKED" | "MERCHANT_BLOCKED" | "PIX_RESIDENCE_NOT_SUPPORTED" | "PIX_PROVIDER_MOVED" | "MANTECA_ACCOUNT_REJECTED" | "MANTECA_TEMPORARILY_UNAVAILABLE" | "MANTECA_FUND_ORIGIN_REQUIRED" | "PROVIDER_REJECTED" | "MANTECA_SOURCE_OVER_MONTHLY_CAP" | "MANTECA_MERCHANT_VOLUME_NEAR_CAP" | "MANTECA_MERCHANT_RECENT_REFUND" | "MANTECA_USER_NOT_PROVISIONED" | "PIX_MIN_AMOUNT" | "PIX_RECURRING_NOT_SUPPORTED" | "PAYMENT_DESTINATION_MISSING_AMOUNT" | "PAYMENT_DESTINATION_NOT_FOUND" | "PAYMENT_DESTINATION_EXPIRED" | "PAYMENT_DESTINATION_DECODING_ERROR" | "PROVIDER_UNAVAILABLE" | "QR_PAYMENT_CANCELLED" | "QR_PAYMENT_LOCK_USED" | "FUNDING_PENDING_CONFIRMATION" | "QR_INIT_IN_PROGRESS" | "QR_INIT_KEY_MISMATCH" | "QR_INIT_INVALID_KEY" | "TRANSFER_ALREADY_CONFIRMED" | "BANK_ACCOUNT_NOT_USABLE" | "LINK_ALREADY_CLAIMED" | "CLAIM_RECIPIENT_NOT_ALLOWED" | "DEPOSIT_ACCOUNTS_NOT_AVAILABLE" | "DEPOSIT_ACCOUNT_LIMIT" | "DEPOSIT_ACCOUNT_PROVIDER_REFUSED" | "DEPOSIT_ACCOUNT_NOT_ADOPTED" | "DEPOSIT_ACCOUNT_CLAIM_IN_FLIGHT" | "DEPOSIT_IN_FLIGHT" | "RAIL_PAUSED" | "CHAIN_INFRA_UNAVAILABLE" | "BELOW_MIN_BRIDGE_AMOUNT" | "VERIFIED_ADDRESS_RATE_LIMITED" | "USER_NOT_FOUND" | "REQUEST_CLOSED" | "REQUEST_TOKEN_NOT_STABLECOIN" | "RECIPIENT_NOT_PEANUT_USER" | "ROUTE_NOT_AVAILABLE" | "PIX_QUOTE_CHANGED" | "PIX_LIMIT_EXCEEDED" | "PIX_KEY_BLOCKED" | "PIX_KEY_LOOKUP_THROTTLED" | "PIX_KEY_NOT_FOUND" | "PIX_KEY_IS_QR_CODE" | "WITHDRAWAL_IN_PROGRESS" | "PIX_QUOTE_EXPIRED" | "PIX_QR_AMOUNT_FIXED" | "PIX_PAYMENT_EXISTS";
         /** @enum {string} */
         BridgeKycStatus: "not_started" | "under_review" | "incomplete" | "approved" | "rejected";
+        /** @enum {string} */
+        InvitedFriendStatus: "SIGNED_UP" | "ACTIVE" | "DORMANT";
         /** @enum {string} */
         RailStatus: "PENDING" | "ENABLED" | "REQUIRES_INFORMATION" | "REQUIRES_EXTRA_INFORMATION" | "REQUIRES_SUPPORT" | "REJECTED" | "FAILED";
         /** @enum {string} */
@@ -22983,7 +24211,15 @@ export interface components {
         /** @enum {string} */
         RequestPaymentStatus: "PENDING" | "SUCCESSFUL" | "FAILED";
         /** @enum {string} */
+        RewardDisplayState: "LOCKED" | "AVAILABLE" | "EXPIRING" | "IN_REVIEW" | "SPENT" | "EXPIRED" | "FORFEITED";
+        /** @enum {string} */
+        RewardPaybackState: "PENDING" | "PAID";
+        /** @enum {string} */
+        RewardReason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK" | "LEGACY_REFERRAL" | "LEGACY_AIRDROP";
+        /** @enum {string} */
         SendLinkStatus: "creating" | "completed" | "CLAIMING" | "CLAIMED" | "CANCELLED" | "FAILED";
+        /** @enum {string} */
+        SpendBand: "UNDER_100" | "FROM_100_TO_10K" | "FROM_10K";
         /** @enum {string} */
         TransactionIntentStatus: "PENDING" | "AWAITING_USER_ACTION" | "AWAITING_SETTLEMENT" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED" | "REFUNDED";
     };

@@ -1,21 +1,23 @@
 import { EHistoryUserRole, getTransactionSign } from '@/utils/history.utils'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
-import { isFiatPayout, isSendLinkEntry } from '@/components/TransactionDetails/transaction-predicates'
+import { isSendLinkEntry } from '@/components/TransactionDetails/transaction-predicates'
 import {
     bankAccountLabelKey,
+    receiptAccountIdentifier,
     receiptHeadlineAmount,
     receiptStatusDate,
     type BankAccountLabelKey,
 } from '@/components/TransactionDetails/transaction-details.utils'
 import {
     isSettledConversion,
+    receiptConversionLine,
     receiptConvertedAmount,
     receiptExchangeRate,
     receiptDepositFee,
     receiptProviderFee,
 } from '@/components/TransactionDetails/receipt-conversion.utils'
-import { maskAccountIdentifier } from '@/utils/account-mask.utils'
-import { formatPixKey } from '@/utils/pix-key-format.utils'
+import { pixPayoutRows } from '@/components/TransactionDetails/pix-payout-rows'
+import type { WirePerson } from '@/lib/person/person.types'
 import { printableAddress } from '@/utils/general.utils'
 import { formatBankAmount } from '@/utils/currency'
 import { RECEIPT_COMPANY } from '@/components/TransactionDetails/receipt-company'
@@ -29,6 +31,14 @@ export type PdfTranslate = (key: string, values?: Record<string, string | number
 export interface ReceiptPdfRow {
     label: string
     value: string
+}
+
+/** The requester, when the route confirmed they own the entry. */
+export interface ReceiptPdfOwner {
+    /** the owner's verified residence: it picks the Bridge entity */
+    residence: string | null
+    /** the owner's profile: it names the sender of a Pix payout */
+    person: WirePerson
 }
 
 export interface ReceiptPdfModel {
@@ -101,8 +111,8 @@ export function buildReceiptPdfModel(
     transaction: TransactionDetails,
     t: PdfTranslate,
     locale: string,
-    /** the owner's verified residence; only the route's owner check passes one */
-    ownerResidence?: string | null
+    /** only the route's owner check passes one */
+    owner?: ReceiptPdfOwner | null
 ): ReceiptPdfModel {
     const rows: ReceiptPdfRow[] = []
     const push = (label: string, value: string | undefined | null) => {
@@ -136,22 +146,29 @@ export function buildReceiptPdfModel(
               : undefined
     push(t('transaction.officialReceipt.pdf.status'), statusLabel)
 
-    // Counterparty: FE-generated labels localize via nameKey; raw counterparty
-    // data renders via printableAddress (shortens addresses, passes usernames).
-    const counterpartyName = transaction.nameKey
-        ? t(`transaction.${transaction.nameKey}`, transaction.nameParams)
-        : transaction.userName
-          ? printableAddress(transaction.userName)
-          : undefined
-    // A PIX-key payment reads "Maria Da Silva · maria@silva.com.br", as in the drawer title.
-    const counterparty =
-        counterpartyName && transaction.nameDetail
-            ? `${counterpartyName} · ${transaction.nameDetail}`
-            : counterpartyName
-    push(
-        role === EHistoryUserRole.RECIPIENT ? t('transaction.officialReceipt.pdf.from') : t('transaction.rows.to'),
-        counterparty
-    )
+    // An Avenia Pix payout names both parties from the receipt's own row config (pixPayoutRows).
+    const pixRows = pixPayoutRows(transaction, owner?.person)
+    if (pixRows) {
+        push(t('transaction.officialReceipt.pdf.from'), pixRows.from)
+        push(t('transaction.rows.to'), pixRows.to)
+    } else {
+        // Counterparty: FE-generated labels localize via nameKey; raw counterparty
+        // data renders via printableAddress (shortens addresses, passes usernames).
+        const counterpartyName = transaction.nameKey
+            ? t(`transaction.${transaction.nameKey}`, transaction.nameParams)
+            : transaction.userName
+              ? printableAddress(transaction.userName)
+              : undefined
+        // A PIX-key payment reads "Maria Da Silva · maria@silva.com.br", as in the drawer title.
+        const counterparty =
+            counterpartyName && transaction.nameDetail
+                ? `${counterpartyName} · ${transaction.nameDetail}`
+                : counterpartyName
+        push(
+            role === EHistoryUserRole.RECIPIENT ? t('transaction.officialReceipt.pdf.from') : t('transaction.rows.to'),
+            counterparty
+        )
+    }
 
     // Who: always mask bank identifiers. PDF files are explicitly downloadable
     // and shareable, so the unmasked guest-claim exception the in-app receipt
@@ -166,9 +183,12 @@ export function buildReceiptPdfModel(
                   : labelKey === 'account'
                     ? t('setupRedesign.accounts.account')
                     : (BANK_ACCOUNT_SCHEME_LABELS[labelKey] ?? t('transaction.rows.accountNumber'))
-        const { identifier, type } = transaction.bankAccountDetails
-        push(label, maskAccountIdentifier(labelKey === 'pixKey' ? formatPixKey(identifier) : identifier, type))
+        push(
+            label,
+            receiptAccountIdentifier(transaction.bankAccountDetails.identifier, transaction.bankAccountDetails.type)
+        )
     }
+    push(t('transaction.rows.bank'), pixRows?.bank)
 
     // Money, the provider last (receipt-rows ruling)
     push(t('common.exchangeRate'), receiptExchangeRate(transaction))
@@ -191,7 +211,7 @@ export function buildReceiptPdfModel(
     }
 
     // without the owner's residence bridge gets its brand-only record
-    const providerId = providerIdForTransaction(transaction, ownerResidence)
+    const providerId = providerIdForTransaction(transaction, owner?.residence)
     const provider = providerId ? PROVIDERS[providerId] : undefined
     if (provider) {
         push(
@@ -205,9 +225,7 @@ export function buildReceiptPdfModel(
         push(t('transaction.rows.txId'), transaction.txHash)
     }
 
-    if (isFiatPayout(transaction) && transaction.id && !isCancelled) {
-        push(t('transaction.rows.transferId'), transaction.id)
-    }
+    push(t('transaction.rows.pixTransactionId'), pixRows?.endToEndId)
 
     if (transaction.memo?.trim() && allowCancelledSenderFields) {
         push(t('common.comment'), transaction.memoKey ? t(`transaction.${transaction.memoKey}`) : transaction.memo)
@@ -222,8 +240,13 @@ export function buildReceiptPdfModel(
     const headline = receiptHeadlineAmount(transaction, Number(transaction.amount), getTransactionSign(transaction))
     const safeAmount = Math.abs(headline.amount)
     // Same rule as the screen: no conversion on a cancelled entry; settled it
-    // is a fact, before that an estimate.
-    const converted = isCancelled ? undefined : receiptConvertedAmount(transaction)
+    // is a fact, before that an estimate. Under a dollar headline the line is
+    // the other currency; under reais, the screen's Converted line.
+    const converted = isCancelled
+        ? undefined
+        : headline.currency === 'USD'
+          ? receiptConvertedAmount(transaction)
+          : receiptConversionLine(transaction, headline.sign)
 
     return {
         title: t('transaction.officialReceipt.pdf.title'),
@@ -231,7 +254,7 @@ export function buildReceiptPdfModel(
         companyName: RECEIPT_COMPANY.name,
         companyAddressLines: RECEIPT_COMPANY.addressLines,
         site: RECEIPT_COMPANY.site,
-        amountDisplay: `${headline.sign}${formatBankAmount(safeAmount, 'USD')}`,
+        amountDisplay: `${headline.sign}${formatBankAmount(safeAmount, headline.currency)}`,
         convertedAmountDisplay: converted && !isSettledConversion(transaction) ? `≈ ${converted}` : converted,
         rows,
         provider: provider && {

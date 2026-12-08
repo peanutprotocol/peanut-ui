@@ -1,6 +1,7 @@
 import { classifyPasskeySentryEvent, isExpectedPasskeyDeviceEvent } from './src/utils/passkey-sentry-event'
 import { redactQrTelemetry } from './src/utils/qr-telemetry-privacy'
 import { redactLinkSecrets } from './src/utils/link-secret-privacy'
+import { redactAdClickIds } from './src/utils/ad-click-id-privacy'
 import { isExpectedCancellation, isExpectedCancellationChain } from './src/utils/expected-exception'
 // Shared Sentry utilities for filtering noise across all configs
 // Used by: sentry.client.config.ts, sentry.edge.config.ts, sentry.server.config.ts
@@ -683,11 +684,11 @@ export function cleanSensitiveHeaders(event: ErrorEvent): void {
 }
 
 /**
- * QR payloads and send-link secrets out of a Sentry event or transaction: the
- * request URL, breadcrumbs (navigation, fetch), messages and exception values.
+ * QR payloads, send-link secrets and ad click IDs out of a Sentry event or transaction:
+ * the request URL, breadcrumbs (navigation, fetch), messages and exception values.
  */
 export function redactSentryTelemetry<T>(event: T): T {
-    return redactLinkSecrets(redactQrTelemetry(event))
+    return redactAdClickIds(redactLinkSecrets(redactQrTelemetry(event)))
 }
 
 /**

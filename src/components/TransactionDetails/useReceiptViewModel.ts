@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import {
+    isPixAccountType,
     isSameReceiptMinute,
     parseWireAmount,
     receiptStatusDate,
@@ -20,14 +21,15 @@ import {
     hasResolvableReceiptDocument,
     isCardPaymentEntry,
     isCardSpend as isCardSpendTransaction,
-    isFiatPayout,
     isMantecaOnrampEntry,
     isOnrampEntry,
+    isPixPayout,
     isQRPayment as isQRPaymentTransaction,
     isRequestEntry,
     isSendLinkEntry,
 } from '@/components/TransactionDetails/transaction-predicates'
 import { type ReceiptSurface } from '@/components/TransactionDetails/transaction-types'
+import { pixPayoutRows, type PixPayoutRows } from '@/components/TransactionDetails/pix-payout-rows'
 import { hasCardPaymentRowsContent } from '@/components/TransactionDetails/provider-rows/CardPaymentRows'
 import { countryData } from '@/components/AddMoney/consts'
 import { getContributorsFromCharge, formatCurrency } from '@/utils/general.utils'
@@ -65,6 +67,14 @@ export interface ReceiptViewModel {
     /** Per-row visibility config — drives rendering. Dividers between rows
      *  come from the details card's `divide-y`, so no last-row border logic. */
     rowVisibilityConfig: Record<TransactionDetailsRowKey, boolean>
+
+    /** The From, To, Bank and Pix transaction ID values of an Avenia Pix payout; null otherwise. */
+    pixPayoutRows: PixPayoutRows | null
+
+    /** Whether the account row copies its identifier. A Pix key copies for its owner only: anyone
+     *  else reads the viewer-safe copy the API sends. A guest bank claim shows the account unmasked
+     *  and copies nothing. */
+    accountCopyable: boolean
 
     /** Whether the share-receipt button should render at all. */
     shouldShowShareReceipt: boolean
@@ -165,25 +175,32 @@ export function useReceiptViewModel(
     // picks the Bridge entity, but only on their own on/off-ramp
     // (providerIdForTransaction checks the flow). the /receipt page can be
     // anyone's, so it gets the brand-only record rather than the viewer's entity.
-    const viewerResidence = useOptionalAuth()?.user?.residence?.verified?.country
+    const viewerProfile = useOptionalAuth()?.user
+    const viewerResidence = viewerProfile?.residence?.verified?.country
     const providerId = useMemo(
         () => (transaction ? providerIdForTransaction(transaction, isPublic ? null : viewerResidence) : null),
         [transaction, isPublic, viewerResidence]
     )
+
+    // the same split names the sender: the owner's profile in the app, the API's choice on the /receipt page
+    const owner = isPublic ? null : viewerProfile?.user
+    const pixRows = useMemo(() => (transaction ? pixPayoutRows(transaction, owner) : null), [transaction, owner])
 
     const rowVisibilityConfig = useMemo<Record<TransactionDetailsRowKey, boolean>>(() => {
         if (!transaction) return ALL_ROWS_HIDDEN
 
         // Dates: Created, plus one row for the state the receipt documents
         // (Completed / Claimed / Cancelled / Refunded / Closed). Created drops
-        // out only when it would print the same minute as that row.
+        // out when it would print the same minute as that row. A Pix payout
+        // prints one date, as the PDF does: the settlement time once paid,
+        // which matches the payee's bank statement, else Created (D1).
         const statusDate = receiptStatusDate(transaction)
         const showsStatusDate = !!statusDate && statusDate.kind !== 'created'
         const createdAt = transaction.createdAt ? new Date(transaction.createdAt) : undefined
         const showsCreatedAt =
             !!createdAt &&
             !isNaN(createdAt.getTime()) &&
-            !(showsStatusDate && isSameReceiptMinute(createdAt, statusDate.date))
+            !(showsStatusDate && (isPixPayout(transaction) || isSameReceiptMinute(createdAt, statusDate.date)))
 
         // Conversion: one row for one conversion. A settled one folds the
         // rate into the "Converted" row; a pending one keeps the estimate
@@ -218,8 +235,11 @@ export function useReceiptViewModel(
             // owner-only (the API withholds it from anyone else), so the row
             // is too; when the payer's bank sent no name the row says so
             // rather than disappearing.
-            from: !isPublic && !!transaction.extraDataForDrawer?.isDepositAccountDeposit,
-            to: transaction.direction === 'claim_external',
+            // A Pix payout names its sender to every viewer, through Show full name.
+            from: (!isPublic && !!transaction.extraDataForDrawer?.isDepositAccountDeposit) || !!pixRows?.from,
+            to: transaction.direction === 'claim_external' || !!pixRows?.to,
+            bank: !!pixRows?.bank,
+            pixTransactionId: !!pixRows?.endToEndId,
             tokenAndNetwork: !!(
                 transaction.tokenDisplayDetails &&
                 transaction.sourceView === 'history' &&
@@ -252,7 +272,6 @@ export function useReceiptViewModel(
                 transaction.bankAccountDetails.identifier &&
                 transaction.status !== 'cancelled'
             ),
-            transferId: !!(transaction.id && isFiatPayout(transaction) && transaction.status !== 'cancelled'),
             // The payer's own reference is owner-only. The backend already
             // withholds it from a public receipt, but the public page renders
             // this same component tree, so the gate is repeated here rather
@@ -304,7 +323,11 @@ export function useReceiptViewModel(
         isPeanutWalletToken,
         isSendLinkSenderCancelled,
         providerId,
+        pixRows,
     ])
+
+    const accountType = transaction?.bankAccountDetails?.type
+    const accountCopyable = !isGuestBankClaim && !(isPublic && !!accountType && isPixAccountType(accountType))
 
     // Every activity kind gets a receipt once it is no longer waiting for an
     // interactive send/request action. An entry with a public receipt shares
@@ -352,6 +375,8 @@ export function useReceiptViewModel(
         country,
         providerId,
         rowVisibilityConfig,
+        pixPayoutRows: pixRows,
+        accountCopyable,
         shouldShowShareReceipt,
         shouldShowDownloadPdf,
         requestPotContributors,

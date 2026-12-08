@@ -9,17 +9,27 @@ import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import Loading from '@/components/Global/Loading'
 import MigrationHero from '@/components/Migration/MigrationHero'
-import { MIGRATION_SURFACES, STORE_NAME, STORE_URL, type StoreKind } from '@/constants/migration.consts'
+import {
+    MIGRATION_SURFACES,
+    STORE_NAME,
+    STORE_URL,
+    iosStoreUrlWithCampaign,
+    type StoreKind,
+} from '@/constants/migration.consts'
+import { isLikelyWebview } from '@/components/Setup/Setup.utils'
+import { buildAndroidIntentUrl, buildIosOpenPeanutUrl, currentCampaignToken } from '@/utils/in-app-handoff'
 import { useDeviceType } from '@/hooks/useGetDeviceType'
 import { isNativeBridge } from '@/utils/capacitor'
 import { twMerge } from '@/utils/tw'
 import {
     applyDeferredPayload,
     buildDeferredPayload,
+    copyAndroidClipboardHandoff,
     MAX_PLAY_REFERRER_LENGTH,
-    copyIOSHandoff,
+    copyClipboardHandoff,
     parseDeferredPayload,
     playStoreUrlWithReferrer,
+    registerWebDistinctId,
     trackDeferredHandoffCreated,
 } from '@/utils/deferred-link'
 import { storeForDevice, storeIcon, trackStoreClick } from '@/utils/migration.utils'
@@ -102,19 +112,41 @@ export default function SmartStoreRedirect() {
         }
         // A native-flavored web build can lack the bridge and still need the store page.
         if (!isNativeBridge()) return
-        // Installed apps apply the QR's context immediately, then open its destination.
-        const dest = parsed ? applyDeferredPayload(parsed).dest : null
-        router.replace(dest ?? '/home')
+        // Installed apps apply the QR/Universal Link context immediately, then open its destination.
+        if (parsed) {
+            const dest = applyDeferredPayload(parsed).dest
+            registerWebDistinctId(parsed)
+            router.replace(dest ?? '/home')
+        } else {
+            router.replace('/home')
+        }
         return undefined
     }, [router])
     const inNativeApp = mounted && nativePlatform.isNativeBridge
+    const inSocialBrowser = mounted && !inNativeApp && isLikelyWebview()
 
     const targetStore: StoreKind | null = mounted ? storeForDevice(deviceType) : null
 
     const storeHref = useCallback(
-        (store: StoreKind) => (payload && store === 'android' ? playStoreUrlWithReferrer(payload) : STORE_URL[store]),
+        (store: StoreKind) =>
+            store === 'android'
+                ? payload
+                    ? playStoreUrlWithReferrer(payload)
+                    : STORE_URL.android
+                : iosStoreUrlWithCampaign(currentCampaignToken()),
         [payload]
     )
+
+    const isRetiredTrackedEntry = mounted && isTrackedLinkEntry(window.location)
+
+    const openAppHref =
+        !inNativeApp && !isRetiredTrackedEntry && targetStore && (iosPayload || payload)
+            ? targetStore === 'ios'
+                ? buildIosOpenPeanutUrl(iosPayload ?? payload)
+                : inSocialBrowser
+                  ? buildAndroidIntentUrl(payload, typeof window !== 'undefined' ? window.location.href : undefined)
+                  : null
+            : null
 
     // Count the automatic redirect and any fallback taps as one handoff per visit.
     const handoffCounted = useRef(false)
@@ -133,9 +165,10 @@ export default function SmartStoreRedirect() {
         if (!handoff) return
         if (store === 'android') {
             countHandoff('android')
+            copyAndroidClipboardHandoff(handoff)
             return
         }
-        void copyIOSHandoff(handoff)
+        void copyClipboardHandoff(handoff)
             .then(() => countHandoff('ios'))
             .catch(() => {})
     }
@@ -143,15 +176,16 @@ export default function SmartStoreRedirect() {
     const [redirecting, setRedirecting] = useState(false)
     useEffect(() => {
         if (!entryReady || inNativeApp || !targetStore) return
-        // iOS payloads need a clipboard write on tap. Android carries its payload in the URL.
-        if (payload && targetStore === 'ios') return
+        // iOS payloads need a clipboard write on tap. In social in-app browsers with an acquisition
+        // payload, keep explicit Open Peanut + Get Peanut actions instead of auto-bouncing to Play.
+        if (payload && (targetStore === 'ios' || inSocialBrowser)) return
         if (payload && targetStore === 'android') countHandoff('android')
         setRedirecting(true)
         window.location.replace(storeHref(targetStore))
         // Restore clickable buttons if the store does not open.
         const fallback = setTimeout(() => setRedirecting(false), 4000)
         return () => clearTimeout(fallback)
-    }, [entryReady, inNativeApp, targetStore, payload, storeHref, countHandoff])
+    }, [entryReady, inNativeApp, inSocialBrowser, targetStore, payload, storeHref, countHandoff])
 
     if (inNativeApp) return <Loading variant="mascot" coverFullScreen />
 
@@ -173,23 +207,30 @@ export default function SmartStoreRedirect() {
                 </div>
                 <div className="mx-auto flex w-full max-w-md flex-col gap-4 md:max-w-xs">
                     {mounted && entryReady ? (
-                        stores.map((s, i) => (
-                            <Button
-                                key={s}
-                                variant={i === 0 ? 'primary' : 'secondary'}
-                                shadowSize="4"
-                                icon={redirecting ? undefined : storeIcon(s)}
-                                className={twMerge('w-full', redirecting && i > 0 && 'hidden')}
-                                loading={redirecting && i === 0}
-                                disabled={redirecting && i === 0}
-                                onClick={() => {
-                                    onStoreTap(s)
-                                    window.location.assign(storeHref(s))
-                                }}
-                            >
-                                {STORE_NAME[s]}
-                            </Button>
-                        ))
+                        <>
+                            {stores.map((s, i) => (
+                                <Button
+                                    key={s}
+                                    variant={i === 0 ? 'primary' : 'secondary'}
+                                    shadowSize="4"
+                                    icon={redirecting ? undefined : storeIcon(s)}
+                                    className={twMerge('w-full', redirecting && i > 0 && 'hidden')}
+                                    loading={redirecting && i === 0}
+                                    disabled={redirecting && i === 0}
+                                    onClick={() => {
+                                        onStoreTap(s)
+                                        window.location.assign(storeHref(s))
+                                    }}
+                                >
+                                    {STORE_NAME[s]}
+                                </Button>
+                            ))}
+                            {openAppHref && !redirecting && (
+                                <Button href={openAppHref} variant="secondary" shadowSize="4" className="w-full">
+                                    {t('smartLink.openApp')}
+                                </Button>
+                            )}
+                        </>
                     ) : (
                         <div className="flex justify-center py-2">
                             <Loading />

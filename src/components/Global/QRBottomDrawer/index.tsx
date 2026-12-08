@@ -1,6 +1,9 @@
 import Divider from '@/components/0_Bruddle/Divider'
 import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import ShareButton from '@/components/Global/ShareButton'
+import posthog from 'posthog-js'
+import { ANALYTICS_EVENTS, SHARE_CHANNELS, type ReferralSource } from '@/constants/analytics.consts'
+import { captureShareEvent } from '@/utils/share-events.utils'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Drawer, DrawerContent, DrawerTitle } from '../Drawer'
@@ -12,6 +15,10 @@ interface QRBottomDrawerProps {
     text: string
     buttonText: string
     className?: string
+    /** the drawer shows the user's own pay link, which credits them when a guest pays */
+    source: ReferralSource
+    /** opens at the full snap; the dev surface uses it to show the share button, which a capture cannot drag up to */
+    initiallyExpanded?: boolean
 }
 
 /*
@@ -33,10 +40,32 @@ interface QRBottomDrawerProps {
  */
 const snapPoints = [`${QR_DRAWER_PEEK_PX}px`, `${QR_DRAWER_EXPANDED_PX}px`]
 
-const QRBottomDrawer = ({ url, title, text, buttonText, className }: QRBottomDrawerProps) => {
+const QRBottomDrawer = ({
+    url,
+    title,
+    text,
+    buttonText,
+    className,
+    source,
+    initiallyExpanded = false,
+}: QRBottomDrawerProps) => {
     const t = useTranslations('global')
     const tCommon = useTranslations('common')
-    const [activeSnapPoint, setActiveSnapPoint] = useState<number | string | null>(snapPoints[0])
+    const [activeSnapPoint, setActiveSnapPoint] = useState<number | string | null>(
+        snapPoints[initiallyExpanded ? 1 : 0]
+    )
+
+    // the drawer opens with its qr showing; once per mount
+    const shownTracked = useRef(false)
+    useEffect(() => {
+        if (shownTracked.current) return
+        shownTracked.current = true
+        posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, {
+            source,
+            link_type: 'payment_link',
+            channel: SHARE_CHANNELS.QR_SHOWN,
+        })
+    }, [source])
 
     const handleSnapPointChange = (snapPoint: number | string | null) => {
         setActiveSnapPoint(snapPoint)
@@ -120,7 +149,17 @@ const QRBottomDrawer = ({ url, title, text, buttonText, className }: QRBottomDra
                         <QRCodeWrapper url={url} />
                         <div className="mx-auto mt-4 w-full p-2 text-center text-body-m">{text}</div>
                         <Divider text={tCommon('or')} />
-                        <ShareButton url={url} title={t('qrBottomDrawer.shareTitle')}>
+                        <ShareButton
+                            url={url}
+                            title={t('qrBottomDrawer.shareTitle')}
+                            onSuccess={(channel) =>
+                                captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, {
+                                    source,
+                                    link_type: 'payment_link',
+                                    channel,
+                                })
+                            }
+                        >
                             {buttonText}
                         </ShareButton>
                     </div>

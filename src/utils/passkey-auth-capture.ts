@@ -6,6 +6,8 @@
 // works with CapacitorHttp both on (bridge-patched fetch) and off.
 
 import * as Sentry from '@/utils/sentry-lazy'
+import { customDecoder, decodeApiResponse } from './api-decode'
+import { isRecord } from './is-record'
 import { currentCeremonyId, stashCeremonyStepUpToken, stashCeremonyVerifyToken } from './passkeyCeremony.utils'
 import { currentAndroidPasskeyScope, registerScopeChallenge } from './android-passkey-scope'
 import { PasskeyProviderUnsupportedError } from './passkey-registration-compatibility'
@@ -16,6 +18,10 @@ import { observePasskeyOptions, timingForPasskeyRequest } from './webauthn-cerem
 // no hint of which server check failed. Attach that context as breadcrumbs;
 // the ceremony caller owns the single exception report.
 const PASSKEY_URL_PATTERN = /\/passkeys\/(login|register)\/(options|verify)/
+
+const passkeyRecordDecoder = customDecoder<Record<string, unknown>>('passkey-capture', (body) =>
+    isRecord(body) ? body : null
+)
 
 /**
  * The passkey sheet returned a credential, but the API rejected its assertion.
@@ -190,12 +196,14 @@ export function installPasskeyVerifyCapture(): void {
         // Surface the API conflict before the SDK tries to decode a missing
         // challenge/public key. Never retry by attaching to an existing user.
         if (response.status === 409 && passkeyPath?.startsWith('/passkeys/register/')) {
-            const body = await response
-                .clone()
-                .json()
-                .catch(() => null)
+            const decoded = await decodeApiResponse(response.clone(), passkeyRecordDecoder, {
+                route: passkeyPath,
+                method: 'POST',
+                fallbackMessage: 'Passkey registration conflict',
+            })
+            const body = !decoded.ok && decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
             if (body?.code === 'USERNAME_TAKEN') {
-                const error = new Error(body.error)
+                const error = new Error(typeof body.error === 'string' ? body.error : 'Username is already taken')
                 error.name = 'UsernameTaken'
                 throw error
             }
@@ -206,10 +214,12 @@ export function installPasskeyVerifyCapture(): void {
         // client that does not, so signup still shows the guidance, not ZeroDev's
         // "Registration not verified".
         if (response.status === 400 && passkeyPath === '/passkeys/register/verify') {
-            const body = await response
-                .clone()
-                .json()
-                .catch(() => null)
+            const decoded = await decodeApiResponse(response.clone(), passkeyRecordDecoder, {
+                route: passkeyPath,
+                method: 'POST',
+                fallbackMessage: 'Passkey registration failed',
+            })
+            const body = !decoded.ok && decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
             if (body?.code === 'PASSKEY_PROVIDER_UNSUPPORTED') throw new PasskeyProviderUnsupportedError()
         }
 
@@ -257,8 +267,22 @@ export function installPasskeyVerifyCapture(): void {
                 }
             }
             if (response.ok && issuingScope) {
-                const body = await response.clone().json()
-                registerScopeChallenge(issuingScope, body?.challenge ?? body?.options?.challenge)
+                const decoded = await decodeApiResponse(response.clone(), passkeyRecordDecoder, {
+                    route: passkeyPath ?? '/passkeys/options',
+                    method: 'POST',
+                    fallbackMessage: 'Passkey options response invalid',
+                })
+                if (decoded.ok) {
+                    const body = decoded.data
+                    const nestedOptions = isRecord(body.options) ? body.options : null
+                    const challenge =
+                        typeof body.challenge === 'string'
+                            ? body.challenge
+                            : typeof nestedOptions?.challenge === 'string'
+                              ? nestedOptions.challenge
+                              : undefined
+                    registerScopeChallenge(issuingScope, challenge)
+                }
             }
             // The token is only STASHED here (keyed to the issuing ceremony);
             // guardPasskeyCeremony persists it when the owning ceremony resolves
@@ -266,7 +290,12 @@ export function installPasskeyVerifyCapture(): void {
             // ceremony was reported "failed" can never leave a
             // half-authenticated session (TASK-21782).
             if (response.ok && isVerify) {
-                const body = await response.clone().json()
+                const decoded = await decodeApiResponse(response.clone(), passkeyRecordDecoder, {
+                    route: passkeyPath,
+                    method: 'POST',
+                    fallbackMessage: 'Passkey verify response invalid',
+                })
+                const body = decoded.ok ? decoded.data : null
                 if (
                     passkeyPath === '/passkeys/register/verify' &&
                     body?.verified === true &&

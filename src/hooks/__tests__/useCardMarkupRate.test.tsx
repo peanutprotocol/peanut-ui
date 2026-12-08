@@ -19,27 +19,35 @@ function wrapper({ children }: { children: ReactNode }) {
 describe('useCardMarkupRate', () => {
     beforeEach(() => mockFetchCardMarkup.mockReset())
 
-    it('serves the backend markup when the call succeeds', async () => {
-        mockFetchCardMarkup.mockResolvedValue({ rate: 0.0536, source: 'live' })
+    it('serves the live backend markup when the call succeeds', async () => {
+        mockFetchCardMarkup.mockResolvedValue({ rate: 0.1165, source: 'live' })
 
-        const { result } = renderHook(() => useCardMarkupRate('ars', 1600), { wrapper })
+        const { result } = renderHook(() => useCardMarkupRate('ars', 1725.12), { wrapper })
 
-        await waitFor(() => expect(result.current.data).toEqual({ rate: 0.0536, source: 'live' }))
-        expect(mockFetchCardMarkup).toHaveBeenCalledWith('ARS', 1600)
+        await waitFor(() => expect(result.current.data).toEqual({ rate: 0.1165, source: 'live' }))
+        expect(mockFetchCardMarkup).toHaveBeenCalledWith('ARS', 1725.12)
     })
 
-    it('falls back to the static table rather than failing a payment surface', async () => {
+    it('hides the comparison on a non-live response rather than displaying a static figure', async () => {
+        mockFetchCardMarkup.mockResolvedValue({ rate: 0.0913, source: 'static' })
+
+        const { result } = renderHook(() => useCardMarkupRate('ARS'), { wrapper })
+
+        await waitFor(() => expect(result.current.isSuccess).toBe(true))
+        expect(result.current.data).toBeNull()
+    })
+
+    it('hides the comparison on an upstream failure instead of falling back to a static claim', async () => {
         mockFetchCardMarkup.mockRejectedValue(new Error('FX API returned 503'))
 
         const { result } = renderHook(() => useCardMarkupRate('ARS'), { wrapper })
 
-        await waitFor(() => expect(result.current.data).toEqual({ rate: 0.0913, source: 'static' }))
+        await waitFor(() => expect(result.current.isSuccess).toBe(true))
+        expect(result.current.data).toBeNull()
         expect(result.current.isError).toBe(false)
     })
 
-    it('renders no comparison on a 404 rather than advertising the static claim', async () => {
-        // A 404 is the backend proving there is nothing to claim — for an
-        // unmodeled currency, or because the live observations converged.
+    it('renders no comparison on a 404', async () => {
         mockFetchCardMarkup.mockRejectedValue(new FxApiError(404, 'ARS', 'card-markup'))
 
         const { result } = renderHook(() => useCardMarkupRate('ARS'), { wrapper })
@@ -48,7 +56,7 @@ describe('useCardMarkupRate', () => {
         expect(result.current.data).toBeNull()
     })
 
-    it('returns null for an unmodeled currency even when the call fails outright', async () => {
+    it('returns null for an unmodeled currency when the call fails', async () => {
         mockFetchCardMarkup.mockRejectedValue(new Error('network down'))
 
         const { result } = renderHook(() => useCardMarkupRate('JPY'), { wrapper })

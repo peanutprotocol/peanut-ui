@@ -1,4 +1,5 @@
 import type { DepositAccountStatus } from '@/features/deposit-accounts/types'
+import type { InformationRequestState } from '@/services/information-requests.types'
 import type {
     CapabilityRoute,
     FeatureReport,
@@ -214,9 +215,35 @@ export type StatusWord = (typeof STATUS_WORDS)[number]
  * account or method shows it. An entry the identity check holds (`action: 'verify'`) is not set up
  * yet: the "after the ID check" drawer says why, so it never reads "Action needed". A refusal the user
  * repairs alone, the Bridge postal code ({@link isBankPostalCodeStep}), reads "Action needed": its
- * link names the step ("Correct postal code"), as every other step's does.
+ * link names the step ("Correct postal code"), as every other step's does. A provider's request for more
+ * information on an account the user asked for (`informationRequest`) gives the word of the request.
  */
 export function statusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
+    const word = entryWord(entry)
+    const request = entry?.informationRequest
+    if (!request || !word || !HELD_BY_REQUEST.has(word)) return word
+    // Do not let a preparing or in_review information request hide the user's own pending action step.
+    if (word === 'action_needed' && request.state !== 'open') return word
+    return requestWord(request.state)
+}
+
+/**
+ * The words a provider's request for more information replaces: an account the user asked for that does
+ * not work yet. An account that works, is closed, is not offered or was never asked for keeps its word.
+ */
+const HELD_BY_REQUEST: ReadonlySet<StatusWord> = new Set([
+    'getting_ready',
+    'under_review',
+    'action_needed',
+    'not_approved',
+])
+
+/** A request the user can answer asks for a step; one still being prepared, or answered, is a review. */
+function requestWord(state: InformationRequestState): StatusWord {
+    return state === 'open' ? 'action_needed' : 'under_review'
+}
+
+function entryWord(entry: FeatureReportEntry | undefined): StatusWord | null {
     if (!entry) return null
     if (!isOffered(entry)) return 'not_available'
     switch (entry.state) {

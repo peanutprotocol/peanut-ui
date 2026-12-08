@@ -42,6 +42,8 @@ export const FLAG_DEFAULTS = {
     'signup-rollout-inviter-suggestions': false,
     // Real-time stuck buddy interventions & home idle whimsy cameo; checkpoint telemetry logs while false.
     'stuck-buddy-interventions': false,
+    // The referral v3 Rewards screen (TASK-25297): the old rewards and invites pages stay until PostHog says "on".
+    'rewards-v3-screen': false,
 } as const satisfies Record<string, boolean>
 
 export type FeatureFlagKey = keyof typeof FLAG_DEFAULTS

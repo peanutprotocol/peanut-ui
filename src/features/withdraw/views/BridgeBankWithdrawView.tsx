@@ -54,6 +54,7 @@ export default function BridgeBankWithdrawView() {
         countryFromPath,
         fromSendFlow,
         gate,
+        nextActions,
         sumsubFlow,
         pendingModal,
         bankAmount,
@@ -156,7 +157,7 @@ export default function BridgeBankWithdrawView() {
                     referenceProblem={flow.referenceProblem}
                     onReferenceChange={flow.setReference}
                     onSubmit={flow.handleCreateAndInitiateOfframp}
-                    onRetryQuote={bankAmount?.quoteFailed ? () => void bankAmount.refetchQuote() : undefined}
+                    onRetryQuote={flow.retryQuote}
                     onAddBankAccountAgain={flow.onAddBankAccountAgain}
                     usdSpeed={flow.usdSpeed}
                     providerId={providerId}
@@ -189,6 +190,7 @@ export default function BridgeBankWithdrawView() {
             />
 
             <InitiateKycModal
+                source="withdraw_bank"
                 providerId={
                     providerForRegionIntent(bankRegionIntent(countryFromPath)) === 'bridge' ? providerId : undefined
                 }
@@ -213,6 +215,7 @@ export default function BridgeBankWithdrawView() {
                 providerMessage={getGateUserMessage(gate)}
                 reasonCode={getGateReasonCode(gate)}
                 nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
+                nextActions={nextActions}
                 pendingSince={gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined}
             />
             <ProvideEmailStep

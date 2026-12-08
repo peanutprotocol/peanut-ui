@@ -43,6 +43,8 @@ export function ChannelPill<C extends SetupChannel>({
     pillLabel,
     placeholder,
     loading,
+    open,
+    onOpenChange,
     onChange,
 }: {
     kind: 'funding' | 'payment'
@@ -54,6 +56,8 @@ export function ChannelPill<C extends SetupChannel>({
     pillLabel: (channel: C) => string
     placeholder: string
     loading: boolean
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
     onChange: (channel: C) => void
 }) {
     const { track } = useSignupControl()
@@ -63,6 +67,8 @@ export function ChannelPill<C extends SetupChannel>({
         <DrawerSelect<C>
             title={title}
             value={value}
+            open={open}
+            onOpenChange={onOpenChange}
             onChange={(channel) => {
                 track(control, 'select', channel)
                 onChange(channel)

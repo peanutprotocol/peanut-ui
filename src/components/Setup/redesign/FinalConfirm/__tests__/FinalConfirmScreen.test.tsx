@@ -49,6 +49,12 @@ jest.mock('@/components/Setup/redesign/Celebration/useCelebrationVerify', () => 
     useCelebrationVerify: () => ({ start: jest.fn(), starting: false, kycFlow: {}, modals: null }),
 }))
 jest.mock('@/services/signup-geo', () => ({ attachSignupGeo: jest.fn() }))
+const mockLogXSignup = jest.fn(async (_userId: string) => undefined)
+jest.mock('@/services/ad-measurement', () => ({ logAdSignup: (userId: string) => mockLogXSignup(userId) }))
+let mockAcceptedInviteCode = ''
+jest.mock('@/services/pending-invite-attribution', () => ({
+    acceptedInviteCode: (userId: string) => (userId === 'user-1' ? mockAcceptedInviteCode : ''),
+}))
 // 12's verify start has its own suite (CelebrationScreen.test); here 12 is the plain celebration
 jest.mock('@/components/Setup/redesign/Celebration/useVerifyStartEligible', () => ({
     useVerifyStartEligible: () => false,
@@ -239,6 +245,7 @@ const setReducedMotion = (matches: boolean) => {
 beforeEach(() => {
     jest.clearAllMocks()
     localStorage.clear()
+    mockAcceptedInviteCode = ''
     setReducedMotion(false)
     accounts = []
     mockUserLoaded = true
@@ -891,6 +898,27 @@ describe('11 Final confirm: dev behaviour kept (ported from SignTestTransaction.
         expect(getRedirectUrl()).toBe('/receipt?id=abc')
     })
 
+    it('signup_completed names the inviter registration credited, after the stash was consumed', async () => {
+        mockAcceptedInviteCode = 'alice'
+        const onComplete = jest.fn()
+        const { container } = render({ onComplete })
+        confirm(container)
+        await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+        expect(events(ANALYTICS_EVENTS.SIGNUP_COMPLETED)).toEqual([
+            expect.objectContaining({ acquisition_source: 'referred', invite_code: 'alice' }),
+        ])
+    })
+
+    it('signup_completed stays organic without a stashed or credited inviter', async () => {
+        const onComplete = jest.fn()
+        const { container } = render({ onComplete })
+        confirm(container)
+        await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+        expect(events(ANALYTICS_EVENTS.SIGNUP_COMPLETED)).toEqual([
+            expect.objectContaining({ acquisition_source: 'organic', invite_code: undefined }),
+        ])
+    })
+
     it('P4-37 completion carries the captured country hint to signup_completed and the person', async () => {
         recordSetupIpCountry('BR')
         const onComplete = jest.fn()
@@ -943,6 +971,15 @@ describe('11 Final confirm: dev behaviour kept (ported from SignTestTransaction.
         await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
         expect(readSignupTestTransaction('user-1')).toBeNull()
         expect(events(ANALYTICS_EVENTS.SIGNUP_COMPLETED)).toEqual([expect.objectContaining({ test_tx: 'confirmed' })])
+    })
+
+    // TASK-25637: registration enrols first; this backstop covers a registration that threw after the account existed.
+    it('a completed sign-up enrols X app measurement for the account again', async () => {
+        const onComplete = jest.fn()
+        const { container } = render({ onComplete })
+        confirm(container)
+        await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+        expect(mockLogXSignup.mock.calls).toEqual([['user-1']])
     })
 
     it('P4-39 while the network is busy one Try again runs at a time, and a later one recovers', async () => {

@@ -80,7 +80,12 @@ export default function DownloadQR({
                 <QRCodeWrapper url={`${origin}/home?${APP_ENTRY_QUERY_PARAM}=1${payload ? `&${payload}` : ''}`} />
             )}
             <span className="text-body-xs text-foreground-secondary">{t('qr.scanHint')}</span>
-            <StoreBadges surface={surface} payload={payload} iosPayload={iosPayload} />
+            <StoreBadges
+                surface={surface}
+                payload={payload}
+                iosPayload={iosPayload}
+                openAppLabel={t('smartLink.openApp')}
+            />
         </div>
     )
 }

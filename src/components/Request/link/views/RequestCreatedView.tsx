@@ -12,6 +12,12 @@ import ShareButton from '@/components/Global/ShareButton'
 import { RequestBankTransferCard } from '@/features/deposit-accounts/components/RequestBankTransferCard'
 import { shootDoubleStarConfetti } from '@/utils/confetti'
 import { RequestFulfillmentNotice } from './RequestFulfillmentNotice'
+import posthog from 'posthog-js'
+import { ANALYTICS_EVENTS, REFERRAL_SOURCES, SHARE_CHANNELS } from '@/constants/analytics.consts'
+import { captureShareEvent } from '@/utils/share-events.utils'
+
+// a guest who pays through the link is credited to the requester
+const REQUEST_LINK_PROPS = { source: REFERRAL_SOURCES.REQUEST_LINK, link_type: 'payment_link' } as const
 
 interface RequestCreatedViewProps {
     requestId: string
@@ -39,6 +45,10 @@ export function RequestCreatedView({
         if (celebrated.current) return
         celebrated.current = true
         shootDoubleStarConfetti({ origin: { x: 0.5, y: 0.4 } })
+        posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, {
+            ...REQUEST_LINK_PROPS,
+            channel: SHARE_CHANNELS.QR_SHOWN,
+        })
     }, [])
 
     const shareLabel =
@@ -79,7 +89,13 @@ export function RequestCreatedView({
                 <Button variant="primary" className="w-full" onClick={onDone}>
                     {tCommon('done')}
                 </Button>
-                <ShareButton url={generatedLink} variant="secondary">
+                <ShareButton
+                    url={generatedLink}
+                    variant="secondary"
+                    onSuccess={(channel) =>
+                        captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { ...REQUEST_LINK_PROPS, channel })
+                    }
+                >
                     {shareLabel}
                 </ShareButton>
             </PageStack.Footer>

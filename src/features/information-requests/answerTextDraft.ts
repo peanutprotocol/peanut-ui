@@ -1,0 +1,53 @@
+/**
+ * The typed answers of one request, kept for this browser session only, as the ID check's answers are
+ * (`paperwork-verification/answerDraft.ts`): never in the URL, which reaches analytics and logs. Scoped
+ * per account and request; it goes once the answers are sent, at the end of the session, or after a
+ * week. Files are not kept: a reload asks for them again.
+ */
+const PREFIX = 'peanut:informationRequestDraft:'
+const TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+/** The text typed for each item, by item id. */
+export type AnswerTexts = Record<string, string>
+
+type Draft = { texts: AnswerTexts; updatedAt: number }
+
+const keyFor = (userId: string, requestId: string) => `${PREFIX}${userId}:${requestId}`
+
+export function readAnswerTexts(userId: string | undefined, requestId: string | null): AnswerTexts {
+    if (!userId || !requestId) return {}
+    try {
+        const raw = window.sessionStorage.getItem(keyFor(userId, requestId))
+        if (!raw) return {}
+        const draft = JSON.parse(raw) as Draft
+        if (!draft?.texts || typeof draft.updatedAt !== 'number' || Date.now() - draft.updatedAt > TTL_MS) {
+            window.sessionStorage.removeItem(keyFor(userId, requestId))
+            return {}
+        }
+        return draft.texts
+    } catch {
+        return {}
+    }
+}
+
+export function keepAnswerTexts(userId: string | undefined, requestId: string | null, texts: AnswerTexts) {
+    if (!userId || !requestId) return
+    try {
+        const kept = Object.fromEntries(Object.entries(texts).filter(([, text]) => text.length > 0))
+        if (Object.keys(kept).length)
+            window.sessionStorage.setItem(
+                keyFor(userId, requestId),
+                JSON.stringify({ texts: kept, updatedAt: Date.now() } satisfies Draft)
+            )
+        else window.sessionStorage.removeItem(keyFor(userId, requestId))
+    } catch {
+        // storage unavailable (private mode, full): the answers stay in memory only
+    }
+}
+
+export function forgetAnswerTexts(userId: string | undefined, requestId: string | null) {
+    if (!userId || !requestId) return
+    try {
+        window.sessionStorage.removeItem(keyFor(userId, requestId))
+    } catch {}
+}

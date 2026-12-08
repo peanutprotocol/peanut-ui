@@ -13,6 +13,10 @@ export interface QrPayScanParams {
 /** Who the scan is paid through: Manteca's QR routes, or the neutral Pix pay routes (`/pix/pay/*`). */
 export type PaymentProcessor = 'MANTECA' | 'PIX_PAY'
 
+/** What Pay answers when the tap stopped before signing: a payment to this payee is still
+ *  confirming, so the payer decides first ("Pay this merchant again?", release 172). */
+export const ASKS_REPEAT = 'asks-repeat' as const
+
 export interface QrPayCurrency {
     code: string
     symbol: string

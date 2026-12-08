@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 /*
  * 04 Invite: when the step is in the list the setup layout builds (contract P2 § 4 b8, checks P2-05, P2-06).
- * The layout is dev's, unchanged; these guard that the redesign keeps the rule.
+ * Referral v3 (TASK-25479) keeps the step for invite links; only an inviter on the account removes it.
  */
 import { render } from '@testing-library/react'
 import type { ISetupStep } from '@/components/Setup/Setup.types'
@@ -51,11 +51,12 @@ beforeEach(() => {
 })
 
 describe('04 Invite: in or out of the step list', () => {
-    it('P2-05 an invite the visitor chose (intent explicit) removes invite from the list', () => {
+    it('an invite link keeps invite between signup and passkey (referral v3, TASK-25479)', () => {
         stashInvite('friend', EInviteType.DIRECT)
         render(<SetupLayout />)
-        expect(builtIds()).not.toContain('invite')
-        expect(builtIds()).toContain('passkey')
+        const ids = builtIds()
+        expect(ids.indexOf('signup')).toBeLessThan(ids.indexOf('invite'))
+        expect(ids.indexOf('invite')).toBeLessThan(ids.indexOf('passkey'))
     })
 
     it('P2-05 an inviter already accepted removes invite from the list', () => {
@@ -71,7 +72,7 @@ describe('04 Invite: in or out of the step list', () => {
         expect(builtIds()).not.toContain('invite')
     })
 
-    it('P2-06 only a tracked-link inviter (stashAcquisitionInvite) keeps invite between signup and passkey', () => {
+    it('P2-06 a tracked-link inviter (stashAcquisitionInvite) keeps invite between signup and passkey', () => {
         stashAcquisitionInvite('creator')
         render(<SetupLayout />)
         const ids = builtIds()

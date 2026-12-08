@@ -5,8 +5,45 @@ import { type AddBankAccountPayload, type UpdateUserResult } from './types/users
 import { type CounterpartyUser } from '@/interfaces/interfaces'
 import { type ContactsResponse } from '@/interfaces/interfaces'
 import { serverFetch } from '@/utils/api-fetch'
+import { customDecoder, decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
+import { isRecord } from '@/utils/is-record'
 import { kycClientHeaders } from '@/utils/kyc-client-headers'
 import { withStepUpHeader } from '@/services/step-up'
+
+const apiUserDecoder = customDecoder<ApiUser>('UpdateUserResponse', (body) =>
+    isRecord(body) ? (body as unknown as ApiUser) : null
+)
+
+const emailChangeOkDecoder = openApiDecoder('POST /users/email-change')
+
+const addedBankAccountDecoder = customDecoder<AddedBankAccount>('AddedBankAccount', (body) =>
+    isRecord(body) && typeof body.id === 'string' && typeof body.type === 'string' && isRecord(body.details)
+        ? (body as unknown as AddedBankAccount)
+        : null
+)
+
+const counterpartyUserDecoder = customDecoder<CounterpartyUser>('CounterpartyUser', (body) =>
+    isRecord(body) && typeof body.userId === 'string' ? (body as unknown as CounterpartyUser) : null
+)
+
+const contactsResponseDecoder = customDecoder<ContactsResponse>('ContactsResponse', (body) =>
+    isRecord(body) &&
+    Array.isArray(body.contacts) &&
+    typeof body.total === 'number' &&
+    Number.isFinite(body.total) &&
+    typeof body.hasMore === 'boolean'
+        ? (body as unknown as ContactsResponse)
+        : null
+)
+
+const bridgeTosLinkDecoder = customDecoder<{ tosLink: string }>('BridgeTosLink', (body) =>
+    isRecord(body) && typeof body.tosLink === 'string' && body.tosLink.length > 0 ? { tosLink: body.tosLink } : null
+)
+
+const bridgeTosConfirmDecoder = customDecoder<{ accepted: boolean }>('BridgeTosConfirm', (body) =>
+    isRecord(body) && typeof body.accepted === 'boolean' ? { accepted: body.accepted } : null
+)
+const bridgeTermsAcceptDecoder = openApiDecoder('POST /users/kyc/bridge-terms')
 
 export const updateUserById = async (payload: Record<string, unknown>): Promise<UpdateUserResult<ApiUser>> => {
     try {
@@ -21,17 +58,27 @@ export const updateUserById = async (payload: Record<string, unknown>): Promise<
         })
 
         // A gateway error page is not JSON; its status still says what failed.
-        const responseJson = await response.json().catch(() => undefined)
-        if (!response.ok) {
-            return {
-                error: responseJson?.message || responseJson?.error || 'Failed to update user',
-                ...(typeof responseJson?.code === 'string' && { code: responseJson.code }),
-                failureKind: 'http',
-                status: response.status,
+        const decoded = await decodeApiResponse(response, apiUserDecoder, {
+            route: '/update-user',
+            method: 'POST',
+            fallbackMessage: 'Failed to update user',
+        })
+        if (!decoded.ok) {
+            if (decoded.kind === 'http') {
+                const body = isRecord(decoded.body) ? decoded.body : null
+                return {
+                    error:
+                        (typeof body?.message === 'string' && body.message) ||
+                        (typeof body?.error === 'string' && body.error) ||
+                        'Failed to update user',
+                    ...(typeof body?.code === 'string' && { code: body.code }),
+                    failureKind: 'http',
+                    status: response.status,
+                }
             }
+            return { error: 'Invalid response from the server', failureKind: 'other' }
         }
-        if (responseJson === undefined) return { error: 'Invalid response from the server', failureKind: 'other' }
-        return { data: responseJson }
+        return { data: decoded.data }
     } catch (e) {
         return {
             error: e instanceof Error ? e.message : 'An unexpected error occurred',
@@ -52,14 +99,21 @@ export const requestEmailChange = async (
         body: JSON.stringify({ email }),
         headers: await withStepUpHeader({}),
     })
-    const body = await response.json()
-    return response.ok
-        ? {}
-        : {
-              error: body.error || 'Could not send verification code',
-              ...(typeof body.code === 'string' && { code: body.code }),
-              status: response.status,
-          }
+    const decoded = await decodeApiResponse(response, emailChangeOkDecoder, {
+        route: '/users/email-change',
+        method: 'POST',
+        fallbackMessage: 'Could not send verification code',
+    })
+    if (decoded.ok && decoded.data.success) return {}
+    if (decoded.ok) {
+        return { error: 'Could not send verification code', status: response.status }
+    }
+    const body = decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
+    return {
+        error: (typeof body?.error === 'string' && body.error) || decoded.error || 'Could not send verification code',
+        ...(typeof body?.code === 'string' && { code: body.code }),
+        status: response.status,
+    }
 }
 
 // shape of the account returned by POST /users/accounts, as consumed by callers
@@ -86,17 +140,25 @@ export const addBankAccount = async (
             headers: await withStepUpHeader({}),
         })
 
-        const responseJson = await response.json()
-        if (!response.ok) {
-            return {
-                error:
-                    responseJson.userMessage ||
-                    responseJson.message ||
-                    responseJson.error ||
-                    `Failed to add bank account with status: ${response.status}`,
+        const decoded = await decodeApiResponse(response, addedBankAccountDecoder, {
+            route: '/users/accounts',
+            method: 'POST',
+            fallbackMessage: `Failed to add bank account with status: ${response.status}`,
+        })
+        if (!decoded.ok) {
+            if (decoded.kind === 'http') {
+                const body = isRecord(decoded.body) ? decoded.body : null
+                return {
+                    error:
+                        (typeof body?.userMessage === 'string' && body.userMessage) ||
+                        (typeof body?.message === 'string' && body.message) ||
+                        (typeof body?.error === 'string' && body.error) ||
+                        `Failed to add bank account with status: ${response.status}`,
+                }
             }
+            return { error: decoded.error }
         }
-        return { data: responseJson }
+        return { data: decoded.data }
     } catch (e) {
         return { error: e instanceof Error ? e.message : 'An unexpected error occurred' }
     }
@@ -111,14 +173,17 @@ export async function getUserById(userId: string): Promise<CounterpartyUser | nu
             method: 'GET',
         })
 
-        if (!response.ok) {
-            const errorData = await response.json()
-            console.error(`Failed to fetch user ${safeUserId}:`, errorData)
+        const decoded = await decodeApiResponse(response, counterpartyUserDecoder, {
+            route: '/users/:userId',
+            method: 'GET',
+            fallbackMessage: 'Failed to fetch user',
+        })
+        if (!decoded.ok) {
+            console.error(`Failed to fetch user ${safeUserId}:`, decoded.kind === 'http' ? decoded.body : decoded.error)
             return null
         }
-        const responseJson = await response.json()
 
-        return responseJson
+        return decoded.data
     } catch (error) {
         console.error(`Error fetching user ${safeUserId}:`, error)
         return null
@@ -145,13 +210,25 @@ export async function getContacts(params: {
             method: 'GET',
         })
 
-        if (!response.ok) {
-            const errorJson = await response.json()
-            return { error: errorJson.message || errorJson.error || 'Failed to fetch contacts' }
+        const decoded = await decodeApiResponse(response, contactsResponseDecoder, {
+            route: '/users/contacts',
+            method: 'GET',
+            fallbackMessage: 'Failed to fetch contacts',
+        })
+        if (!decoded.ok) {
+            if (decoded.kind === 'http') {
+                const body = isRecord(decoded.body) ? decoded.body : null
+                return {
+                    error:
+                        (typeof body?.message === 'string' && body.message) ||
+                        (typeof body?.error === 'string' && body.error) ||
+                        'Failed to fetch contacts',
+                }
+            }
+            return { error: decoded.error }
         }
 
-        const responseJson: ContactsResponse = await response.json()
-        return { data: responseJson }
+        return { data: decoded.data }
     } catch (e: unknown) {
         return { error: e instanceof Error ? e.message : 'An unexpected error occurred' }
     }
@@ -163,22 +240,65 @@ export const getBridgeTosLink = async (): Promise<{ data?: { tosLink: string }; 
     try {
         const response = await serverFetch('/users/bridge-tos-link', {
             method: 'GET',
+            offeredStep: { step: 'bridge_tos', family: 'bridge' },
             headers: kycClientHeaders(),
         })
         status = response.status
-        const responseJson = await response.json()
-        if (!response.ok) {
+        const decoded = await decodeApiResponse(response, bridgeTosLinkDecoder, {
+            route: '/users/bridge-tos-link',
+            method: 'GET',
+            fallbackMessage: 'Failed to fetch Bridge ToS link',
+        })
+        if (!decoded.ok) {
             if (response.status >= 500)
                 Sentry.captureException(new Error('KYC terms request failed'), {
                     tags: { ...criticalFlowTags('kyc'), kyc_step: 'tos_open' },
                 })
-            return { error: responseJson.error || 'Failed to fetch Bridge ToS link' }
+            const body = decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
+            return { error: (typeof body?.error === 'string' && body.error) || 'Failed to fetch Bridge ToS link' }
         }
-        return { data: responseJson }
+        return { data: decoded.data }
     } catch (e: unknown) {
         if (!(status !== undefined && status >= 400 && status < 500))
             Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'tos_open' } })
         return { error: e instanceof Error ? e.message : 'An unexpected error occurred' }
+    }
+}
+
+/**
+ * Record that the user accepted Bridge's Terms of Service and Privacy Policy on our own screen
+ * (terms of service reliance, TASK-25694). The API sends the acceptance when it creates the Bridge
+ * customer. `accepted: false` with `nothingToAccept` when the API records nothing: the residence has no
+ * Bridge documents, or the customer exists already. The account then opens as before and Bridge's own
+ * page asks for the terms.
+ */
+export const acceptBridgeTerms = async (): Promise<{ accepted: boolean; nothingToAccept?: true }> => {
+    let status: number | undefined
+    try {
+        const response = await serverFetch('/users/kyc/bridge-terms', {
+            method: 'POST',
+            offeredStep: { step: 'bridge_tos', family: 'bridge', follows: ['residence_unknown', 'customer_exists'] },
+            headers: kycClientHeaders(),
+            body: JSON.stringify({}),
+        })
+        status = response.status
+        const decoded = await decodeApiResponse(response, bridgeTermsAcceptDecoder, {
+            route: '/users/kyc/bridge-terms',
+            method: 'POST',
+            fallbackMessage: 'Failed to record the Bridge terms acceptance',
+        })
+        if (decoded.ok) return { accepted: true }
+        // 409: nothing to record. 404: an API from before the route; the account opens as before.
+        if (response.status === 409 || response.status === 404) return { accepted: false, nothingToAccept: true }
+        if (response.status >= 500)
+            Sentry.captureException(new Error('KYC terms acceptance failed'), {
+                tags: { ...criticalFlowTags('kyc'), kyc_step: 'tos_accept' },
+            })
+        return { accepted: false }
+    } catch (e: unknown) {
+        if (!(status !== undefined && status >= 400 && status < 500))
+            Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'tos_accept' } })
+        return { accepted: false }
     }
 }
 
@@ -188,19 +308,25 @@ export const confirmBridgeTos = async (): Promise<{ data?: { accepted: boolean }
     try {
         const response = await serverFetch('/users/bridge-tos-confirm', {
             method: 'POST',
+            offeredStep: { step: 'bridge_tos', family: 'bridge' },
             headers: kycClientHeaders(),
             body: JSON.stringify({}),
         })
         status = response.status
-        const responseJson = await response.json()
-        if (!response.ok) {
+        const decoded = await decodeApiResponse(response, bridgeTosConfirmDecoder, {
+            route: '/users/bridge-tos-confirm',
+            method: 'POST',
+            fallbackMessage: 'Failed to confirm Bridge ToS',
+        })
+        if (!decoded.ok) {
             if (response.status >= 500)
                 Sentry.captureException(new Error('KYC terms request failed'), {
                     tags: { ...criticalFlowTags('kyc'), kyc_step: 'tos_confirm' },
                 })
-            return { error: responseJson.error || 'Failed to confirm Bridge ToS' }
+            const body = decoded.kind === 'http' && isRecord(decoded.body) ? decoded.body : null
+            return { error: (typeof body?.error === 'string' && body.error) || 'Failed to confirm Bridge ToS' }
         }
-        return { data: responseJson }
+        return { data: decoded.data }
     } catch (e: unknown) {
         if (!(status !== undefined && status >= 400 && status < 500))
             Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'tos_confirm' } })

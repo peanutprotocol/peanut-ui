@@ -10,6 +10,7 @@ import { findKycDocumentPlan } from '@/app/actions/kyc-workflow'
 import { useSumsubReloadResume } from '@/hooks/useSumsubReloadResume'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 import type { RailCapability } from '@/types/capabilities'
+import type { SpendableBalanceState } from '@/hooks/wallet/spendableBalanceState'
 
 jest.mock('@/app/actions/kyc-feature-activation', () => ({ activateKycFeature: jest.fn() }))
 jest.mock('@/app/actions/kyc-workflow', () => ({ findKycDocumentPlan: jest.fn() }))
@@ -17,6 +18,8 @@ jest.mock('@/app/actions/kyc-workflow', () => ({ findKycDocumentPlan: jest.fn() 
 const mockCapture = jest.fn()
 let mockFunded = true
 let mockBalance: bigint | undefined = 10_000_000n
+let mockSpendableBalanceState: SpendableBalanceState | undefined
+let mockIsSpendableBalanceUnavailable = false
 let mockState = 'add-card'
 let mockOverview: Record<string, unknown> | undefined
 let mockOverviewLoading = false
@@ -112,7 +115,12 @@ jest.mock('@/hooks/wallet/useRainFunding', () => ({
     useRainFunding: () => ({ grant: mockGrantFunding }),
 }))
 jest.mock('@/hooks/wallet/useWallet', () => ({
-    useWallet: () => ({ balance: mockBalance, hasSufficientSpendableBalance: () => mockFunded }),
+    useWallet: () => ({
+        balance: mockBalance,
+        hasSufficientSpendableBalance: () => mockFunded,
+        spendableBalanceState: mockSpendableBalanceState,
+        isSpendableBalanceUnavailable: mockIsSpendableBalanceUnavailable,
+    }),
 }))
 // The connected wallet: a flow belongs to one user and one wallet.
 let mockAddress: string | undefined = '0xA'
@@ -162,6 +170,9 @@ describe('useCardFlow', () => {
         mockGetFundingAccess.mockResolvedValue({ fundingMode: 'managed', enrollmentAllowed: true })
         mockUserFetching = 0
         mockFunded = true
+        mockBalance = 10_000_000n
+        mockSpendableBalanceState = undefined
+        mockIsSpendableBalanceUnavailable = false
         mockState = 'add-card'
         mockOverview = undefined
         mockOverviewLoading = false
@@ -365,18 +376,6 @@ describe('useCardFlow', () => {
         })
         expect(result.current.pendingCountryConfirmation).toEqual({ candidates: ['AR', 'BR'] })
         expect(result.current.pendingTerms).toBeNull()
-    })
-
-    it('routes a pending-residence block to its recoverable screen instead of the terminal geo block', async () => {
-        mockApplyForCard.mockResolvedValue({ status: 'pending-residence-blocked', message: 'review residence' })
-        const { result } = renderHook(() => useCardFlow())
-
-        await act(async () => {
-            await result.current.handleApply()
-        })
-
-        expect(result.current.pendingResidenceBlocked).toBe(true)
-        expect(result.current.geoBlocked).toBe(false)
     })
 
     describe('a card the plan does not send to Rain', () => {
@@ -1301,5 +1300,73 @@ describe('card first-use activation', () => {
         expect(mockApplyForCard).not.toHaveBeenCalled()
         expect(mockStartAction).not.toHaveBeenCalled()
         expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.CARD_SUMSUB_OPENED)
+    })
+
+    it('surfaces balance unavailability for funding when a cached total exists behind a failed RPC read', () => {
+        mockBalance = undefined
+        mockFunded = false
+        mockOverview = { status: { hasApplication: false }, balance: null, balanceUnavailable: false, cards: [] }
+        mockIsSpendableBalanceUnavailable = false
+        mockSpendableBalanceState = {
+            status: 'stale',
+            amount: 50_000_000n,
+            failed: true,
+            isRetrying: false,
+        }
+
+        const { result } = renderHook(() => useCardFlow())
+
+        expect(result.current.isBalanceKnown).toBe(false)
+        expect(result.current.isCardFunded).toBe(false)
+        expect(result.current.isBalanceUnavailable).toBe(true)
+    })
+
+    it('surfaces balance unavailability and hides stale gap when a refetch fails with retained query data', () => {
+        mockBalance = 5_000_000n
+        mockFunded = false
+        mockOverview = {
+            status: { hasApplication: false },
+            balance: { spendingPower: 0 },
+            balanceUnavailable: false,
+            cards: [],
+        }
+        mockIsSpendableBalanceUnavailable = false
+        mockSpendableBalanceState = {
+            status: 'stale',
+            amount: 5_000_000n,
+            failed: true,
+            isRetrying: false,
+        }
+
+        const { result } = renderHook(() => useCardFlow())
+
+        expect(result.current.isBalanceUnavailable).toBe(true)
+        expect(result.current.isBalanceKnown).toBe(false)
+        expect(result.current.spendableUsd).toBeUndefined()
+    })
+
+    it('blocks isCardFunded when a refetch fails even if retained query data met the $10 minimum', () => {
+        mockBalance = 25_000_000n
+        mockFunded = true
+        mockOverview = {
+            status: { hasApplication: false },
+            balance: { spendingPower: 0 },
+            balanceUnavailable: false,
+            cards: [],
+        }
+        mockIsSpendableBalanceUnavailable = false
+        mockSpendableBalanceState = {
+            status: 'stale',
+            amount: 25_000_000n,
+            failed: true,
+            isRetrying: false,
+        }
+
+        const { result } = renderHook(() => useCardFlow())
+
+        expect(result.current.isBalanceUnavailable).toBe(true)
+        expect(result.current.isBalanceKnown).toBe(false)
+        expect(result.current.isCardFunded).toBe(false)
+        expect(result.current.spendableUsd).toBeUndefined()
     })
 })

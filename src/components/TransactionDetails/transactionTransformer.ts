@@ -6,6 +6,7 @@ import {
     type TransactionType as TransactionCardType,
 } from '@/components/TransactionDetails/transaction-types'
 import { EHistoryUserRole, type HistoryEntry } from '@/hooks/useTransactionHistory'
+import type { PixPayoutView, RewardsPaidBackView } from '@/utils/history.utils'
 import type { Person } from '@/lib/person/person.types'
 import { getInitialsFromName, getChainName, getTokenLogo, getChainLogo } from '@/utils/general.utils'
 import { getExplorerUrl, getTransactionExplorerUrl, getTokenDetails } from '@/utils/token.utils'
@@ -20,6 +21,7 @@ import { pipelineAlert } from '@/utils/pipelineAlerts'
 import { formatBankAmount } from '@/utils/currency'
 import { pixCodePayable } from '@/features/pix/pixDepositCode'
 import { isPixEntry } from '@/components/TransactionDetails/pix-entry'
+import { RewardPaybackState } from '@/constants/api-enums.generated'
 
 /** Sender account types that are not a payer's bank account. */
 const NON_BANK_SENDER_TYPES: ReadonlySet<string> = new Set(['peanut-wallet', 'evm-address', 'address'])
@@ -435,6 +437,14 @@ export interface TransactionDetails {
         pixCodePayable?: boolean
         /** Moved by Pix (`isPixEntry`): the Activity row and the receipt lead with the Pix logo. */
         isPix?: boolean
+        /** An Avenia Pix payout's payee: the key, the holder or merchant, the bank and the Pix
+         *  transaction ID. Its owner reads raw values; anyone else gets the viewer-safe copy the API
+         *  makes. Read it through `pixPayoutRows`. */
+        pixPayout?: PixPayoutView
+        /** The sender as the API names them to this viewer. For anyone but the owner the API already
+         *  applied Show full name; the owner's own views name the sender from the profile instead
+         *  (`receiptSenderName`). */
+        senderName?: string
         link?: string
         isLinkTransaction?: boolean
         transactionCardType?: TransactionCardType
@@ -504,6 +514,8 @@ export interface TransactionDetails {
         providerFeeBrl?: string
         /** A Bridge EUR deposit's Peanut fee in euros (the EUR deposit fee); absent when none. */
         depositFeeEur?: string
+        /** What Rewards paid back on a card or QR payment; absent when none (TASK-25308). */
+        rewardsPaidBack?: RewardsPaidBackView
         /** Card-payment specifics — populated for Rain CARD_SPEND / card-refund
          *  entries only. Drives the merchant hero, status timeline, decline
          *  reason, and "Adjusted from $X" settlement note in the drawer. */
@@ -843,6 +855,8 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             publicReceipt: entry.extraData?.publicReceipt || undefined,
             pixCodePayable: pixCodePayable(entry.extraData, Date.now()) || undefined,
             isPix: isPixEntry(entry) || undefined,
+            pixPayout: entry.extraData?.pixPayout,
+            senderName: entry.senderAccount?.fullName || entry.senderAccount?.username || undefined,
             link: entry.extraData?.link,
             isLinkTransaction: isLinkTx,
             transactionCardType,
@@ -960,6 +974,12 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             receipt: entry.extraData?.receipt as DrawerReceipt | undefined,
             providerFeeBrl: (entry.extraData?.receipt && entry.extraData.providerFeeBrl) || undefined,
             depositFeeEur: entry.extraData?.depositFeeEur || undefined,
+            // only a PENDING or PAID payback has rows; the api drops a cancelled one, and any other state reads as none (Kush K5, 7 Dec 2026)
+            rewardsPaidBack: Object.values<string>(RewardPaybackState).includes(
+                entry.extraData?.rewardsPaidBack?.state ?? ''
+            )
+                ? entry.extraData?.rewardsPaidBack
+                : undefined,
         },
         sourceView: 'history',
         points: entry.points,
