@@ -7,7 +7,9 @@ import path from 'node:path'
 import {
     APPLE_PRODUCTION_P256_PUBLIC_KEY_B64,
     PEANUT_IOS_APP_ID,
+    buildPostHogCaptureBody,
     buildSkanSignedString,
+    deterministicPostbackUuid,
     handleAttributionPostback,
     verifyAdAttributionKitPostback,
     verifySkanPostback,
@@ -179,22 +181,26 @@ describe('SKAdNetwork 4 & AdAttributionKit postback receivers', () => {
         expect(emitted).toHaveLength(0)
     })
 
-    test('verifies signed Apple AdAttributionKit JWS stanza and rejects forged or wrong-app JWS', async () => {
-        const jwsBody = signAdAttributionKitJws(
-            {
-                'postback-identifier': 'aak-postback-1',
-                'advertised-item-identifier': PEANUT_IOS_APP_ID,
-                'ad-network-identifier': 'meta.adattributionkit',
-                'source-identifier': '0077',
-                'conversion-type': 'download',
-                'conversion-value': 63,
-                'coarse-conversion-value': 'high',
-                'postback-sequence-index': 2,
-                'did-win': true,
-                'marketplace-identifier': 'com.apple.AppStore',
-            },
-            privateKey
-        )
+    test('verifies signed Apple AdAttributionKit JWS stanza, reads outer conversion values, and emits deterministic PostHog UUID', async () => {
+        // Per Apple spec, conversion-value and coarse-conversion-value sit on the outer JSON stanza,
+        // NOT inside the signed JWS payload.
+        const jwsBody = {
+            ...signAdAttributionKitJws(
+                {
+                    'postback-identifier': 'aak-postback-1',
+                    'advertised-item-identifier': PEANUT_IOS_APP_ID,
+                    'ad-network-identifier': 'meta.adattributionkit',
+                    'source-identifier': '0077',
+                    'conversion-type': 'download',
+                    'postback-sequence-index': 2,
+                    'did-win': true,
+                    'marketplace-identifier': 'com.apple.AppStore',
+                },
+                privateKey
+            ),
+            'conversion-value': 63,
+            'coarse-conversion-value': 'high',
+        }
 
         const parsed = verifyAdAttributionKitPostback(jwsBody, publicKeyB64)
         expect(parsed).toEqual({
@@ -212,6 +218,18 @@ describe('SKAdNetwork 4 & AdAttributionKit postback receivers', () => {
             conversionType: 'download',
             marketplaceIdentifier: 'com.apple.AppStore',
         })
+
+        // Deterministic PostHog UUID prevents Apple retries from inflating counts
+        const uuid1 = deterministicPostbackUuid('adattributionkit', 'aak-postback-1')
+        const uuid2 = deterministicPostbackUuid('adattributionkit', 'aak-postback-1')
+        const uuidOther = deterministicPostbackUuid('skadnetwork', 'aak-postback-1')
+        expect(uuid1).toBe(uuid2)
+        expect(uuid1).not.toBe(uuidOther)
+        expect(uuid1).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+        const capture = buildPostHogCaptureBody('phc_test', parsed!)
+        expect(capture.uuid).toBe(uuid1)
+        expect((capture.properties as Record<string, unknown>).postback_id).toBe('aak-postback-1')
+        expect((capture.properties as Record<string, unknown>).conversion_value_authenticated).toBe(false)
 
         const emitted: NormalizedAttributionPostback[] = []
         const okRes = await handleAttributionPostback(

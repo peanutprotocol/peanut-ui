@@ -225,7 +225,8 @@ export function verifyAdAttributionKitPostback(
     publicKeyB64?: string
 ): NormalizedAttributionPostback | null {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-    const jwsString = asNonEmptyString((raw as Record<string, unknown>)['jws-string'], MAX_BODY_BYTES)
+    const rawObj = raw as Record<string, unknown>
+    const jwsString = asNonEmptyString(rawObj['jws-string'], MAX_BODY_BYTES)
     if (!jwsString) return null
 
     const segments = jwsString.split('.')
@@ -259,20 +260,65 @@ export function verifyAdAttributionKitPostback(
     const didWin = payload['did-win']
     if (!postbackId || !adNetworkId || typeof didWin !== 'boolean') return null
 
+    // Per Apple AdAttributionKit spec, conversion-value and coarse-conversion-value live on
+    // the outer JSON stanza (unsigned), NOT inside the JWS payload.
     return {
         scheme: 'adattributionkit',
         version: asNonEmptyString(payload['version'], 16) ?? 'aak',
         transactionId: postbackId,
         adNetworkId,
         sourceIdentifier: asNonEmptyString(payload['source-identifier'], 16),
-        conversionValue: asIntInRange(payload['conversion-value'], 0, 63),
-        coarseConversionValue: asCoarse(payload['coarse-conversion-value']),
+        conversionValue: asIntInRange(rawObj['conversion-value'], 0, 63),
+        coarseConversionValue: asCoarse(rawObj['coarse-conversion-value']),
         postbackSequenceIndex: asIntInRange(payload['postback-sequence-index'], 0, 2),
         didWin,
         redownload: typeof payload['redownload'] === 'boolean' ? payload['redownload'] : null,
         fidelityType: null,
         conversionType: asNonEmptyString(payload['conversion-type'], 32),
         marketplaceIdentifier: asNonEmptyString(payload['marketplace-identifier'], 128),
+    }
+}
+
+/**
+ * Deterministic RFC 4122 UUID derived from `(scheme, transactionId)` so Apple retries
+ * of the same signed postback emit the same PostHog `uuid` for deduplication.
+ */
+export function deterministicPostbackUuid(scheme: AttributionPostbackScheme, transactionId: string): string {
+    const hash = crypto.createHash('sha256').update(`peanut:postback:${scheme}:${transactionId}`).digest()
+    hash[6] = (hash[6] & 0x0f) | 0x50 // version 5
+    hash[8] = (hash[8] & 0x3f) | 0x80 // RFC 4122 variant
+    const hex = hash.subarray(0, 16).toString('hex')
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`
+}
+
+export function buildPostHogCaptureBody(
+    apiKey: string,
+    postback: NormalizedAttributionPostback
+): Record<string, unknown> {
+    return {
+        api_key: apiKey,
+        uuid: deterministicPostbackUuid(postback.scheme, postback.transactionId),
+        event: 'skan_postback_received',
+        distinct_id: `skan:${postback.transactionId}`,
+        properties: {
+            $process_person_profile: false,
+            $geoip_disable: true,
+            scheme: postback.scheme,
+            postback_id: postback.transactionId,
+            version: postback.version,
+            ad_network_id: postback.adNetworkId,
+            source_identifier: postback.sourceIdentifier,
+            conversion_value: postback.conversionValue,
+            coarse_conversion_value: postback.coarseConversionValue,
+            // Apple excludes conversion values from both SKAN and AdAttributionKit signatures.
+            conversion_value_authenticated: false,
+            postback_sequence_index: postback.postbackSequenceIndex,
+            did_win: postback.didWin,
+            redownload: postback.redownload,
+            fidelity_type: postback.fidelityType,
+            conversion_type: postback.conversionType,
+            marketplace_identifier: postback.marketplaceIdentifier,
+        },
     }
 }
 
@@ -288,27 +334,7 @@ async function emitPostbackToPostHog(
         await fetchImpl(`${host}/capture/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                api_key: apiKey,
-                event: 'skan_postback_received',
-                distinct_id: `skan:${postback.transactionId}`,
-                properties: {
-                    $process_person_profile: false,
-                    $geoip_disable: true,
-                    scheme: postback.scheme,
-                    version: postback.version,
-                    ad_network_id: postback.adNetworkId,
-                    source_identifier: postback.sourceIdentifier,
-                    conversion_value: postback.conversionValue,
-                    coarse_conversion_value: postback.coarseConversionValue,
-                    postback_sequence_index: postback.postbackSequenceIndex,
-                    did_win: postback.didWin,
-                    redownload: postback.redownload,
-                    fidelity_type: postback.fidelityType,
-                    conversion_type: postback.conversionType,
-                    marketplace_identifier: postback.marketplaceIdentifier,
-                },
-            }),
+            body: JSON.stringify(buildPostHogCaptureBody(apiKey, postback)),
             signal: AbortSignal.timeout(4000),
         })
     } catch {
