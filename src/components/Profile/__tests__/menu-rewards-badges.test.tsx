@@ -27,9 +27,10 @@ beforeEach(() => {
     mockRewardsV3On = true
 })
 
-// TASK-25403: points left Rewards, so the menu names both concerns
+// TASK-25403 moved points to /badges for everyone, so the menu no longer depends on the v3 flag
 describe('Profile menu: Rewards and Badges & points', () => {
-    it('opens Badges & points on /badges and Rewards on /rewards', () => {
+    it.each([true, false])('opens Badges & points on /badges and Rewards on /rewards (v3 flag %s)', (flagOn) => {
+        mockRewardsV3On = flagOn
         renderWithIntl(<Profile />)
 
         const rowLink = (label: string) => screen.getByText(label, { exact: true }).closest('a')
@@ -38,29 +39,7 @@ describe('Profile menu: Rewards and Badges & points', () => {
         expect(rowLink(en.profile.menu.rewards)).toHaveAttribute('href', '/rewards')
         // the star stays on the rewards row (open question for konrad)
         expect(within(rowLink(en.profile.menu.rewards)!).getByAltText(en.profile.menu.starAlt)).toBeInTheDocument()
-    })
-
-    it('no longer has a row called Points once the v3 rewards screen is on', () => {
-        renderWithIntl(<Profile />)
-
-        expect(screen.queryByText(en.profile.menu.points, { exact: true })).not.toBeInTheDocument()
-    })
-
-    // the legacy /rewards screen still shows points, so its row keeps the name it had before TASK-25403
-    it('keeps the Points label on /rewards while the v3 rewards screen is off', () => {
-        mockRewardsV3On = false
-        renderWithIntl(<Profile />)
-
-        const row = screen.getByText(en.profile.menu.points, { exact: true }).closest('a')
-        expect(row).toHaveAttribute('href', '/rewards')
-        expect(screen.queryByText(en.profile.menu.rewards, { exact: true })).not.toBeInTheDocument()
-        // B-7: points have their own row while the flag is off, so the badges row names only badges
-        expect(screen.getByText(en.profile.menu.badges, { exact: true }).closest('a')).toHaveAttribute(
-            'href',
-            '/badges'
-        )
-        expect(screen.queryByText(en.profile.menu.badgesAndPoints, { exact: true })).not.toBeInTheDocument()
-        const badges = screen.getByText(en.profile.menu.badges, { exact: true })
-        expect(badges.compareDocumentPosition(row!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(screen.queryByText('Points', { exact: true })).not.toBeInTheDocument()
+        expect(screen.queryByText('Badges', { exact: true })).not.toBeInTheDocument()
     })
 })
