@@ -231,7 +231,7 @@ it('sends a lost sign-up enrollment again on a later cold start, only to the sam
     expect(JSON.parse(mockStore.get(KEY)!)).toEqual({
         id: ID,
         accepted: true,
-        pending: { userId: 'user-a', enabled: true },
+        pending: { 'user-a': true },
     })
 
     mockTokenUser = 'user-b'
@@ -257,7 +257,7 @@ it('keeps a sign-up without an accepted install pending, and enrols once the ins
     expect(JSON.parse(mockStore.get(KEY)!)).toEqual({
         id: ID,
         accepted: false,
-        pending: { userId: 'user-a', enabled: true },
+        pending: { 'user-a': true },
     })
 
     // The next launch: the bootstrap reports the install and resends in parallel.
@@ -275,7 +275,7 @@ it('keeps a sign-up pending while the rollout is paused', async () => {
     config = { enabled: false, startedAt: null }
     await measurement.logXSignup('user-a')
     expect(calls('/users/me/ad-measurement')).toHaveLength(0)
-    expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ pending: { userId: 'user-a', enabled: true } })
+    expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ pending: { 'user-a': true } })
 })
 
 it('opts out from any client without an install or a country check', async () => {
@@ -354,6 +354,21 @@ describe('a failed opt-out', () => {
         expect(mockApiFetch).not.toHaveBeenCalled()
     })
 
+    it("survives another account's opt-out on the same device", async () => {
+        await optOutFails()
+        mockTokenUser = 'user-b'
+        mockApiFetch.mockRejectedValueOnce(new Error('offline'))
+        await expect(measurement.setAdMeasurement('user-b', false)).rejects.toThrow('offline')
+        expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ pending: { 'user-a': false, 'user-b': false } })
+
+        mockTokenUser = 'user-a'
+        coldStart()
+        mockApiFetch.mockClear()
+        await measurement.resendPendingPreference()
+        expect(sent()).toEqual([['PUT', '{"enabled":false,"source":"settings"}']])
+        expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ pending: { 'user-b': false } })
+    })
+
     it('wins over a pending sign-up enrollment', async () => {
         await measurement.startXAppMeasurement()
         mockApiFetch.mockRejectedValueOnce(new Error('offline'))
@@ -374,7 +389,7 @@ describe('a pending opt-out replayed at launch', () => {
     const replayAndSwitch = (holdOptOut: boolean) => {
         mockNative = false
         landed = []
-        mockStore.set(KEY, JSON.stringify({ pending: { userId: 'user-a', enabled: false } }))
+        mockStore.set(KEY, JSON.stringify({ pending: { 'user-a': false } }))
         mockApiFetch.mockImplementation(async (_path: string, options: Options) => {
             const { enabled } = JSON.parse(options.body!)
             if (holdOptOut && !enabled) await new Promise<void>((resolve) => (release = resolve))

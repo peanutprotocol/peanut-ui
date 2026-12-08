@@ -20,10 +20,10 @@ const ENROLLMENT_WINDOW_MS = 7 * 24 * 60 * 60_000
 const PREFERENCE_PATH = '/users/me/ad-measurement'
 
 export type AdMeasurement = paths['/users/me/ad-measurement']['get']['responses'][200]['content']['application/json']
-// The one stored key, on every client: the Android installation, and a preference the API has
-// not answered yet for the user it names. An opt-out always replaces a pending sign-up enrollment.
-type Pending = { userId: string; enabled: boolean }
-type Stored = { id?: string; accepted?: boolean; pending?: Pending }
+// The one stored key, on every client: the Android installation, and per user the preference the API
+// has not answered yet. Keyed by user, so one account's choice never erases another's on a shared device.
+// An opt-out always replaces a pending sign-up enrollment.
+type Stored = { id?: string; accepted?: boolean; pending?: Record<string, boolean> }
 
 export const supportsXAppMeasurement = () =>
     isAndroidNative() && isNativeBridge() && isAnalyticsCaptureBuild() && !isDemoMode()
@@ -130,11 +130,12 @@ async function readStored(): Promise<Stored> {
     try {
         const parsed = JSON.parse((await Preferences.get({ key: INSTALL_KEY })).value ?? '{}')
         const { id, accepted, pending } = parsed && typeof parsed === 'object' ? parsed : {}
+        const choices = Object.entries(pending && typeof pending === 'object' ? pending : {}).filter(
+            (choice): choice is [string, boolean] => typeof choice[1] === 'boolean'
+        )
         return {
             ...(typeof id === 'string' && { id, accepted: accepted === true }),
-            ...(typeof pending?.userId === 'string' && {
-                pending: { userId: pending.userId, enabled: !!pending.enabled },
-            }),
+            ...(choices.length > 0 && { pending: Object.fromEntries(choices) }),
         }
     } catch {
         // An unreadable value starts a new installation.
@@ -152,11 +153,16 @@ function updateStored(change: (stored: Stored) => Stored): Promise<void> {
     return write
 }
 
+/** Stores or (with `undefined`) forgets one user's pending preference, leaving every other user's. */
+function withPending(stored: Stored, userId: string, enabled: boolean | undefined): Stored {
+    const { [userId]: _replaced, ...others } = stored.pending ?? {}
+    const pending = enabled === undefined ? others : { ...others, [userId]: enabled }
+    return { ...stored, pending: Object.keys(pending).length > 0 ? pending : undefined }
+}
+
 /** Forgets a pending preference once the API answered it, unless a newer one replaced it. */
-const settle = (sent: Pending) =>
-    updateStored((s) =>
-        s.pending?.userId === sent.userId && s.pending.enabled === sent.enabled ? { ...s, pending: undefined } : s
-    )
+const settle = (userId: string, enabled: boolean) =>
+    updateStored((s) => (s.pending?.[userId] === enabled ? withPending(s, userId, undefined) : s))
 
 /** The stored choice and whether it can be turned on now. Throws when unknown (offline, or an API without the route). */
 export async function getAdMeasurement(userId: string): Promise<AdMeasurement> {
@@ -166,7 +172,7 @@ export async function getAdMeasurement(userId: string): Promise<AdMeasurement> {
         readStored(),
     ])
     // An opt-out the API has not answered yet already counts.
-    return pending?.userId === userId && !pending.enabled ? { ...answer, enabled: false } : answer
+    return pending?.[userId] === false ? { ...answer, enabled: false } : answer
 }
 
 /** Sends preference writes one at a time in call order, so the latest choice always lands last. */
@@ -180,13 +186,7 @@ function queueWrite<T>(write: () => Promise<T>): Promise<T> {
 export function setAdMeasurement(userId: string, enabled: boolean): Promise<AdMeasurement> {
     // Persist an opt-out before the request, so a lost one is sent again; this user's opt-in withdraws it.
     // Storage is best effort here: a browser that blocks it still gets the request.
-    const stored = updateStored((s) =>
-        !enabled
-            ? { ...s, pending: { userId, enabled } }
-            : s.pending?.userId === userId
-              ? { ...s, pending: undefined }
-              : s
-    ).catch(() => undefined)
+    const stored = updateStored((s) => withPending(s, userId, enabled ? undefined : false)).catch(() => undefined)
     return queueWrite(async () => {
         await stored
         return sendSetting(userId, enabled)
@@ -200,30 +200,29 @@ async function sendSetting(userId: string, enabled: boolean): Promise<AdMeasurem
         source: 'settings',
         ...(installationId ? { installationId, userAgent: navigator.userAgent } : {}),
     })
-    if (!enabled) await settle({ userId, enabled }).catch(() => undefined)
+    if (!enabled) await settle(userId, false).catch(() => undefined)
     return answer
 }
 
 /** Sends an unanswered preference again, only while its own user is signed in. Never throws. */
 export async function resendPendingPreference(): Promise<void> {
     try {
-        const { pending } = await readStored()
-        if (!pending) return
+        if (!(await readStored()).pending) return
         await authReady()
-        if (tokenUserId(getAuthToken()) !== pending.userId) return
-        if (!pending.enabled) {
+        const userId = tokenUserId(getAuthToken())
+        const enabled = userId ? (await readStored()).pending?.[userId] : undefined
+        if (!userId || enabled === undefined) return
+        if (!enabled) {
             // In write order, and dropped when a newer choice replaced or withdrew it while it waited.
             await queueWrite(async () => {
                 await storing
-                const { pending: current } = await readStored()
-                if (current?.userId === pending.userId && current.enabled === false)
-                    await sendSetting(pending.userId, false)
+                if ((await readStored()).pending?.[userId] === false) await sendSetting(userId, false)
             })
             return
         }
         // Waits for the install report this launch makes, so an enrollment stored before it was accepted goes out.
         const id = await startXAppMeasurement()
-        if (id) await enrol(pending.userId, id)
+        if (id) await enrol(userId, id)
     } catch {
         // Sent again on the next launch or reconnect.
     }
@@ -239,7 +238,7 @@ export async function resendPendingPreference(): Promise<void> {
 export async function logXSignup(userId: string): Promise<void> {
     try {
         if (!supportsXAppMeasurement()) return
-        await updateStored((s) => (s.pending?.enabled === false ? s : { ...s, pending: { userId, enabled: true } }))
+        await updateStored((s) => (s.pending?.[userId] === false ? s : withPending(s, userId, true)))
         const id = await startXAppMeasurement()
         if (id) await enrol(userId, id)
     } catch {
@@ -257,7 +256,7 @@ function enrol(userId: string, id: string): Promise<void> {
             source: 'signup',
             userAgent: navigator.userAgent,
         })
-        await settle({ userId, enabled: true })
+        await settle(userId, true)
     })
 }
 
