@@ -181,7 +181,11 @@ export function useInviteStep() {
                 setStatus('typing')
                 setMissConfirmed(false)
                 checkRef.current(result.inviter)
-            } else if (result.outcome === 'no-invite') setPasteMissed(true)
+            } else if (result.outcome === 'no-invite') {
+                setPasteMissed(true)
+                // a consumed hand-off without an inviter leaves nothing to paste again
+                setPasteOffered(clipboardMayHoldHandoff())
+            }
             return result.outcome
         } finally {
             pastingRef.current = false

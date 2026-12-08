@@ -169,12 +169,12 @@ export function InviteScreen(_props: StepComponentProps) {
                             {t(`invite.${ERROR_KEY[status as keyof typeof ERROR_KEY]}`)}
                         </FieldError>
                     )}
-                    {offersPaste &&
-                        (pasteMissed ? (
-                            <FieldError id={errorId}>{t('invite.pasteMiss')}</FieldError>
-                        ) : (
-                            <span className="text-foreground-secondary">{t('invite.pasteHelper')}</span>
-                        ))}
+                    {/* the miss outlives the paste icon when the tap consumed a hand-off without an inviter */}
+                    {pasteMissed ? (
+                        <FieldError id={errorId}>{t('invite.pasteMiss')}</FieldError>
+                    ) : (
+                        offersPaste && <span className="text-foreground-secondary">{t('invite.pasteHelper')}</span>
+                    )}
                     {liftLead && <span className="text-foreground-secondary">{line.lead}</span>}
                 </motion.div>
             </div>

@@ -1203,4 +1203,18 @@ describe('04 Invite: paste an invite link (iOS, TASK-25291)', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
         expect(field()).not.toHaveAttribute('aria-invalid')
     })
+    it('our hand-off without an inviter: it is consumed, the error shows, and the icon hides', async () => {
+        launchSawUrl()
+        mockClipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&dest=%2Fhome') })
+        renderInvite()
+        await advance(0)
+        await tap(pasteButton()!)
+        expect(screen.getByRole('alert')).toHaveTextContent(loose(k('invite.pasteMiss')))
+        // the clipboard is cleared, so a second tap has nothing to read
+        expect(mockClipboardWrite).toHaveBeenCalled()
+        expect(pasteButton()).not.toBeInTheDocument()
+        expect(helper()).not.toBeInTheDocument()
+        type('al')
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
 })
