@@ -621,6 +621,32 @@ describe('DynamicBankAccountForm — Continue follows the typing, not the blur',
         expect(submitButton()).toBeEnabled()
         expect(mockValidateBankAccount).toHaveBeenCalledTimes(1)
     })
+
+    it('asks again after a no: a failed request also reads as no', async () => {
+        // a 503 from the check comes back as false, the same as "not supported"
+        let checkIsUp = false
+        mockValidateBankAccount.mockImplementation(async () => checkIsUp)
+        const onSuccess = jest.fn(async () => ({}))
+        renderIbanForm(onSuccess)
+        await typeIban(DE_IBAN, { blur: true })
+        expect(await screen.findByText('withdraw.bankForm.ibanUnsupported')).toBeInTheDocument()
+        expect(submitButton()).toBeDisabled()
+        const callsWhileDown = mockValidateBankAccount.mock.calls.length
+
+        // the check recovers; the next keystroke anywhere asks again
+        checkIsUp = true
+        const city = document.getElementById('bank-city') as HTMLInputElement
+        await act(async () => {
+            fireEvent.change(city, { target: { value: 'Rome ' } })
+        })
+
+        await waitFor(() => expect(submitButton()).toBeEnabled())
+        expect(mockValidateBankAccount.mock.calls.length).toBeGreaterThan(callsWhileDown)
+        await act(async () => {
+            fireEvent.click(submitButton())
+        })
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+    })
 })
 
 // ---------- paying out to your own account ----------

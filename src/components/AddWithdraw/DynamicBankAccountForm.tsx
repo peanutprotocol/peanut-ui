@@ -211,7 +211,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         })
 
         /**
-         * The provider's answer for each IBAN, asked once.
+         * The provider's yes for each IBAN, asked once.
          *
          * Every keystroke in any field checks the whole form, the IBAN as well,
          * so without this the provider would be asked again on every keystroke.
@@ -223,8 +223,10 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
             if (!check) {
                 check = validateBankAccount(key)
                 supportedIbans.current.set(key, check)
-                // a request that failed is no answer: ask again next time
-                check.catch(() => supportedIbans.current.delete(key))
+                // Only a yes is kept. A failed request (a 503) also reads as
+                // no, so a no is asked again next time, as is a request that threw.
+                const forget = () => supportedIbans.current.delete(key)
+                check.then((supported) => supported || forget(), forget)
             }
             return check
         }
