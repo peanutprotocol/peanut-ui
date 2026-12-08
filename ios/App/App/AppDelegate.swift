@@ -35,6 +35,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         } else {
             NSLog("SentryDSN not set — native crash reporting is DISABLED in this build. Fine locally; a release build without it ships blind.")
         }
+        SkanConversionPlugin.registerInitialLaunchIfNeeded()
         return true
     }
 

@@ -794,6 +794,36 @@ describe('native-routes', () => {
             expect(deepLinkToNativePath(url)).toBeNull()
         })
 
+        it('runs a tracked /home handoff from open.peanut.me through the /app bootstrap', () => {
+            expect(
+                deepLinkToNativePath(
+                    'https://open.peanut.me/home?app_entry=1&tl=alice&acq_invite=alice&tl_seen=1&pnutdl=1&wid=w&at=t'
+                )
+            ).toBe('/app?tl=alice&tl_seen=1&acq_invite=alice&pnutdl=1&at=t&wid=w')
+        })
+
+        it('routes an open.peanut.me deferred payload into /app and strips non-deferred params', () => {
+            expect(
+                deepLinkToNativePath(
+                    'https://open.peanut.me/app?pnutdl=1&invite=juanacervio&badge_campaign=nita&at=t&dest=%2Fsetup&fbclid=DROP'
+                )
+            ).toBe('/app?pnutdl=1&at=t&invite=juanacervio&dest=%2Fsetup&badge_campaign=nita')
+            expect(
+                deepLinkToNativePath(
+                    'https://open.peanut.me/?pnutdl=1&invite=juanacervio&badge_campaign=nita&badge_campaign=other'
+                )
+            ).toBe('/app?pnutdl=1&invite=juanacervio&badge_campaign=nita&badge_campaign=other')
+        })
+
+        it.each([
+            ['open.peanut.me without pnutdl', 'https://open.peanut.me/continue?invite=alice'],
+            ['http open.peanut.me', 'http://open.peanut.me/app?pnutdl=1&invite=alice'],
+            ['credentials on open.peanut.me', 'https://user:pass@open.peanut.me/app?pnutdl=1&invite=alice'],
+            ['duplicate pnutdl on open.peanut.me', 'https://open.peanut.me/app?pnutdl=1&pnutdl=1'],
+        ])('rejects invalid open.peanut.me link: %s', (_case, url) => {
+            expect(deepLinkToNativePath(url)).toBeNull()
+        })
+
         it('has no native page for /go, which is not an associated path', () => {
             expect(deepLinkToNativePath('https://peanut.me/go/alice')).toBeNull()
         })

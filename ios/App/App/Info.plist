@@ -92,5 +92,9 @@
 	<string>Light</string>
 	<key>SentryDSN</key>
 	<string>$(SENTRY_DSN)</string>
+	<key>NSAdvertisingAttributionReportEndpoint</key>
+	<string>https://peanut.me</string>
+	<key>AttributionCopyEndpoint</key>
+	<string>https://peanut.me</string>
 </dict>
 </plist>
