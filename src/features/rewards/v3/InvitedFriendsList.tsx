@@ -6,13 +6,15 @@ import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
-import { friendRingProgress, friendRowLine } from './rewardsView'
+import { friendRingProgress, friendRowLine, friendStatusKey, type FriendRowLine } from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface InvitedFriendsListProps {
     friends: InvitedFriend[]
     showMoney: boolean
     offerStopped: boolean
+    /** each row says only the friend's activity ("Active", "Signed up", "Dormant"), as Your circle's list does */
+    statusLine?: boolean
     onSelect: (friend: InvitedFriend) => void
 }
 
@@ -20,13 +22,21 @@ interface InvitedFriendsListProps {
  * the people invited rows: each friend's next step while the offer runs (activity once it stops, and on ios),
  * with the ring toward that step and the active dot on the avatar; a tap selects the friend for the friend sheet
  */
-export function InvitedFriendsList({ friends, showMoney, offerStopped, onSelect }: InvitedFriendsListProps) {
+export function InvitedFriendsList({
+    friends,
+    showMoney,
+    offerStopped,
+    statusLine,
+    onSelect,
+}: InvitedFriendsListProps) {
     const t = useAppTranslations('referralRewards')
     const { money } = useRewardsFormat()
     return (
         <ListGroup data-testid="rewards-friends">
             {friends.map((invited) => {
-                const line = friendRowLine(invited, showMoney, offerStopped)
+                const line: FriendRowLine = statusLine
+                    ? { key: friendStatusKey(invited.status) }
+                    : friendRowLine(invited, showMoney, offerStopped)
                 return (
                     <ListItem
                         key={invited.id}

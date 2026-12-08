@@ -1,84 +1,88 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import dynamic from 'next/dynamic'
+import { useState } from 'react'
+import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import Loading from '@/components/Global/Loading'
+import { Icon } from '@/components/Global/Icons/Icon'
 import NavHeader from '@/components/Global/NavHeader'
+import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
 import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useSelfPerson } from '@/lib/person/useSelfPerson'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
+import { CircleGraph } from './CircleGraph'
+import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
-import {
-    CIRCLE_MAX_FRIENDS,
-    circleGraph,
-    circleHiddenFriends,
-    friendRewardTotals,
-    rewardsOfferStopped,
-    rewardsShowMoney,
-} from './rewardsView'
+import { earnedFromFriendsUsd, friendRewardTotals, rewardsOfferStopped, rewardsShowMoney } from './rewardsView'
 import { useRewards } from './useRewards'
+import { useRewardsFormat } from './useRewardsFormat'
 
-const InvitesGraph = dynamic(() => import('@/components/Global/InvitesGraph'), { ssr: false })
+/** the full-screen circle the expand button opens */
+const REWARDS_CIRCLE_PATH = '/rewards/friends/circle'
 
 /**
- * people invited, from rewards' "See all": the circle of friends, then every friend with the same rows and
- * friend sheet as the rewards screen (the circle left the rewards home in Konrad's review, TASK-25297)
+ * people invited, from rewards' "See all": what the user earned from friends, the circle (expand opens Your circle),
+ * then every friend with the same rows and friend sheet as the rewards screen (Konrad's mock, TASK-25297)
  */
 export function RewardsFriendsScreen() {
     const t = useAppTranslations('referralRewards')
+    const { money } = useRewardsFormat()
     const { isIOSNative } = useNativePlatform()
+    const me = useSelfPerson()
     // a deep link has no rewards entry in history to go back to
     const onBack = useSafeBack('/rewards')
     const [friend, setFriend] = useState<InvitedFriend | null>(null)
     const { query, noUser, retry } = useRewards()
     const { data, isPending, isError } = query
-    // one graph per response: a new object would restart the force layout whenever a sheet opens or closes
-    const { circle, circleHidden } = useMemo(
-        () => ({
-            circle: data ? circleGraph(data.friends) : null,
-            circleHidden: data ? circleHiddenFriends(data.friends) : 0,
-        }),
-        [data]
-    )
 
     if (isError || noUser) return <RewardsLoadFailed title={t('peopleInvited')} onPrev={onBack} onRetry={retry} />
     if (isPending) return <Loading variant="mascot" />
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
+    const hasFriends = data.friends.length > 0
 
     return (
         <PageContainer>
             <PageStack>
                 <NavHeader title={t('peopleInvited')} onPrev={onBack} />
-                {/* keyboard and screen reader users reach the same friends in the list below */}
-                {circle && (
-                    <Card role="group" aria-label={t('circleTitle')} className="overflow-hidden p-0">
-                        <InvitesGraph
-                            minimal
-                            data={circle}
-                            height={250}
-                            backgroundColor="var(--color-background-default)"
-                            // no labels, so no inviter heart either: names show only in the friend sheet
-                            showUsernames={false}
-                            // circle nodes carry no activity dates; with the filter on, every edge
-                            // and label would draw in the faint inactive style
-                            activityFilter={{ activityDays: 30, enabled: false, hideInactive: false }}
-                            onNodeClick={(node) => setFriend(data.friends.find((f) => f.id === node.id) ?? null)}
-                        />
+                {showMoney && hasFriends && (
+                    <Card className="items-center gap-1 p-6 text-center" data-testid="rewards-earned-from-friends">
+                        <p className="text-heading-xl text-foreground-primary">
+                            {money(earnedFromFriendsUsd(data.rewards))}
+                        </p>
+                        <p className="text-body-s text-foreground-secondary">{t('earnedFromFriends')}</p>
                     </Card>
                 )}
-                {circleHidden > 0 && (
-                    <p className="text-body-s text-foreground-secondary" data-testid="rewards-circle-newest">
-                        {t('circleNewest', { count: CIRCLE_MAX_FRIENDS })}
-                    </p>
+                {hasFriends && (
+                    <Card className="relative overflow-hidden py-4">
+                        <CircleGraph
+                            friends={data.friends}
+                            me={me}
+                            showMoney={showMoney}
+                            offerStopped={offerStopped}
+                            onSelect={setFriend}
+                            className="h-64"
+                        />
+                        <Button
+                            variant="ghost"
+                            href={REWARDS_CIRCLE_PATH}
+                            aria-label={t('circleExpand')}
+                            // after the nav circle classes, so absolute wins over their relative
+                            className={`${NAV_CIRCLE_BUTTON_CLASSES} absolute top-2 right-2`}
+                            data-testid="rewards-circle-expand"
+                        >
+                            <Icon name="expand" size={20} />
+                        </Button>
+                    </Card>
                 )}
+                <CircleNewest friends={data.friends} />
                 <InvitedFriendsList
                     friends={data.friends}
                     showMoney={showMoney}

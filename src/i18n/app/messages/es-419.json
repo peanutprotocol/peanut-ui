@@ -5703,10 +5703,17 @@
             "seasonFriendGets": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
             "emptyOffer": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
             "emptyInvitedOffer": "{inviter} te invitó. Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
-            "paidBackAmount": "{amount}"
+            "paidBackAmount": "{amount}",
+            "earnedFromFriends": "Tu red"
         },
         "circleTitle": "Círculo de amigos",
         "circleNewest": "Mostrando tus {count} más recientes",
+        "yourCircle": "Tu círculo",
+        "earnedFromFriends": "Ganado con amigos",
+        "circleExpand": "Abrir tu círculo",
+        "circleEarnedSeason": "Ganaste {amount} esta temporada",
+        "circleFriends": "{count, plural, one {# amigo} other {# amigos}}",
+        "circleActive": "{count, plural, one {# activo} other {# activos}}",
         "seasonTitle": "Temporada {name}",
         "seasonRowBody": "Invita hasta el {day}",
         "seasonSheetBody": "Invita amigos hasta el {day}.",
