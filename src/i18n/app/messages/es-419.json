@@ -1183,7 +1183,10 @@
             "clearAria": "Borrar",
             "suggestOne": "¿Quisiste decir {a}?",
             "suggestTwo": "¿Quisiste decir {a} o {b}?",
-            "checkFailed": "No pudimos revisar este nombre de usuario. Inténtalo de nuevo."
+            "checkFailed": "No pudimos revisar este nombre de usuario. Inténtalo de nuevo.",
+            "pasteAria": "Pegar enlace de invitación",
+            "pasteHelper": "¿Tienes un enlace de invitación? Toca pegar.",
+            "pasteMiss": "Ese enlace no tiene invitación. Escribe el nombre de usuario."
         },
         "accounts": {
             "title": "Datos bancarios en USD y EUR.",
@@ -3077,6 +3080,7 @@
         "vanityCta": "Regístrate",
         "inviterTitle": "{username} te invitó a Peanut",
         "inviterDescription": "Crea tu billetera desde este enlace y empieza a enviar y recibir dinero en todo el mundo.",
+        "iosTypeInviter": "Cuando la app te pregunte quién te invitó, escribe @{username}.",
         "inviterCta": "Crea tu billetera",
         "alreadyHaveAccount": "¿Ya tienes una cuenta? ¡Inicia sesión!",
         "logIn": "Inicia sesión",

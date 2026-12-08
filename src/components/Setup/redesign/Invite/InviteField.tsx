@@ -1,11 +1,13 @@
 'use client'
 
 import { motion, useAnimationControls } from 'framer-motion'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { UserAvatar } from '@/components/Avatar/UserAvatar'
+import { Button } from '@/components/0_Bruddle/Button'
 import { Icon } from '@/components/Global/Icons/Icon'
 import Loading from '@/components/Global/Loading'
 import type { InviteStatus } from '@/features/setup/useInviteStep'
+import type { ClipboardPasteResult } from '@/utils/deferred-link'
 import { personFrom } from '@/lib/person/person'
 import { twMerge } from '@/utils/tw'
 
@@ -13,8 +15,9 @@ const MISS: readonly InviteStatus[] = ['not-found', 'self', 'check-failed']
 
 /**
  * The inviter field (mock 04 `.inv-field`): a fixed "@", the value, and one trailing slot per state: clear while
- * typing, a spinner while checking, the found person's avatar, the bare error icon on a miss. A miss shakes the
- * field once (4 px twice, 300 ms) each time `missBeat` changes; the found avatar pops in on `foundBeat`.
+ * typing, a spinner while checking, the found person's avatar, the bare error icon on a miss, and on an empty field the
+ * iOS paste button when the clipboard may hold an invite link. A miss shakes the field once (4 px twice, 300 ms) each
+ * time `missBeat` changes; the found avatar pops in on `foundBeat`.
  */
 export function InviteField({
     value,
@@ -28,6 +31,8 @@ export function InviteField({
     foundBeat,
     reducedMotion,
     readOnly = false,
+    paste,
+    pasteMissed,
     onChange,
     onClear,
     onSubmit,
@@ -43,12 +48,18 @@ export function InviteField({
     foundBeat: number
     reducedMotion: boolean
     readOnly?: boolean
+    /** The paste button; its error line is the screen's. */
+    paste?: { label: string; onPaste: () => Promise<ClipboardPasteResult['outcome'] | null> }
+    /** A paste miss; kept apart from `paste`, which hides once a tap consumed a hand-off without an inviter. */
+    pasteMissed?: boolean
     onChange: (value: string) => void
     onClear: () => void
     /** Enter or the keyboard's Go key: the screen's primary button, which decides whether it is on. */
     onSubmit: () => void
 }) {
-    const invalid = MISS.includes(status)
+    const missed = MISS.includes(status)
+    const invalid = missed || !!pasteMissed
+    const inputRef = useRef<HTMLInputElement>(null)
     const found = personFrom({ username: foundHandle })
     // animated through controls, not a key: a remount would drop the keyboard focus
     const shake = useAnimationControls()
@@ -69,6 +80,7 @@ export function InviteField({
                 {'@'}
             </span>
             <input
+                ref={inputRef}
                 type="text"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
@@ -117,7 +129,27 @@ export function InviteField({
                     <UserAvatar person={found} decorative />
                 </motion.span>
             )}
-            {invalid && (
+            {paste && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="small"
+                    shape="square"
+                    icon="paste"
+                    iconSize={20}
+                    aria-label={paste.label}
+                    title={paste.label}
+                    onClick={() => {
+                        // declined alert or failed read: the person types instead
+                        void paste.onPaste().then((outcome) => {
+                            if (outcome === 'declined') inputRef.current?.focus()
+                        })
+                    }}
+                    // the base `w-full` utility beats `.btn-square`
+                    className="w-10 flex-none text-foreground-secondary"
+                />
+            )}
+            {missed && (
                 <span aria-hidden="true" className="flex w-10 flex-none items-center justify-center">
                     <Icon name="error" size={20} className="text-foreground-error" />
                 </span>

@@ -1183,7 +1183,10 @@
             "clearAria": "Clear",
             "suggestOne": "Did you mean: {a}",
             "suggestTwo": "Did you mean: {a} or {b}",
-            "checkFailed": "We couldn’t check this username. Try again."
+            "checkFailed": "We couldn’t check this username. Try again.",
+            "pasteAria": "Paste invite link",
+            "pasteHelper": "Got an invite link? Tap paste.",
+            "pasteMiss": "No invite in that link. Type the username."
         },
         "accounts": {
             "title": "USD and EUR bank details.",
@@ -3077,6 +3080,7 @@
         "vanityCta": "Sign up",
         "inviterTitle": "{username} invited you to Peanut",
         "inviterDescription": "Create your wallet through this link and start sending and receiving money globally.",
+        "iosTypeInviter": "When the app asks who invited you, type @{username}.",
         "inviterCta": "Create your wallet",
         "alreadyHaveAccount": "Already have an account? Log in!",
         "logIn": "Log in",

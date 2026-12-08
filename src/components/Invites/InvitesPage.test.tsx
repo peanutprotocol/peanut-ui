@@ -768,6 +768,33 @@ describe('invite and badge campaign routing boundaries', () => {
         }
     })
 
+    it.each([
+        ['ios', true],
+        ['android', false],
+    ])('on a %s phone, tells the guest what to type when the app asks for the inviter: %s', async (device, shown) => {
+        mockHandoffActive = true
+        mockDeviceType = device
+        mockAuth.user = null
+        mockSearch = 'code=alice'
+        mockQueryResult.data = {
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'alice',
+        }
+
+        try {
+            render(<InvitesPage />)
+            await screen.findByRole('button', { name: device === 'ios' ? 'App Store' : 'Google Play' })
+            const line = screen.queryByText('When the app asks who invited you, type @alice.')
+            if (shown) expect(line).toBeTruthy()
+            else expect(line).toBeNull()
+        } finally {
+            mockHandoffActive = false
+            mockDeviceType = 'web'
+        }
+    })
+
     it('hands a guest wallet signup off to the stores during the migration window', async () => {
         mockAuth.user = null
         mockSearch = 'code=alice'

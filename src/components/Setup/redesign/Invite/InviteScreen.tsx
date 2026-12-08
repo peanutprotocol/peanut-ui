@@ -55,8 +55,11 @@ export function InviteScreen(_props: StepComponentProps) {
         showsOffer: offerEligible,
         canContinue,
         busy,
+        offersPaste,
+        pasteMissed,
         onChange,
         onClear,
+        onPaste,
         onContinue,
         onSkip,
     } = useInviteStep()
@@ -137,6 +140,8 @@ export function InviteScreen(_props: StepComponentProps) {
                 foundBeat={foundBeat}
                 reducedMotion={reducedMotion}
                 readOnly={locked}
+                paste={offersPaste ? { label: t('invite.pasteAria'), onPaste } : undefined}
+                pasteMissed={pasteMissed}
                 onChange={onChange}
                 onClear={onClear}
                 // as the Continue button: only while it is on (review R2-10)
@@ -164,6 +169,12 @@ export function InviteScreen(_props: StepComponentProps) {
                         <FieldError id={errorId}>
                             {t(`invite.${ERROR_KEY[status as keyof typeof ERROR_KEY]}`)}
                         </FieldError>
+                    )}
+                    {/* the miss outlives the paste icon when the tap consumed a hand-off without an inviter */}
+                    {pasteMissed ? (
+                        <FieldError id={errorId}>{t('invite.pasteMiss')}</FieldError>
+                    ) : (
+                        offersPaste && <span className="text-foreground-secondary">{t('invite.pasteHelper')}</span>
                     )}
                     {liftLead && <span className="text-foreground-secondary">{line.lead}</span>}
                 </motion.div>

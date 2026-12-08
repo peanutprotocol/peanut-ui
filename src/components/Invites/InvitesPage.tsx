@@ -414,6 +414,12 @@ function InvitePageContent() {
                         )}
                         <h1 className="text-heading-xs break-words text-foreground-primary">{title}</h1>
                         <p className="text-body-m">{description}</p>
+                        {/* the app asks for the inviter after install; iOS no longer reads the link at launch */}
+                        {store === 'ios' && !isBadgeCampaignOnly && inviterUsername && (
+                            <p className="text-body-xs text-foreground-secondary">
+                                {t('iosTypeInviter', { username: inviterUsername })}
+                            </p>
+                        )}
                         <Button onClick={handleClaim} shadowSize="4" icon={store ? storeIcon(store) : undefined}>
                             {ctaLabel}
                         </Button>

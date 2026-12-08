@@ -13,7 +13,9 @@ import { invitesApi } from '@/services/invites'
 import { toInviteCode } from '@/utils/invite-code.utils'
 import { toResidenceCountryCode } from '@/utils/residence-options'
 import { EInviteType } from '@/services/services.types'
-import { clearInvite, readInviteCode, readInviteIntent, stashInvite } from '@/utils/invite-stash'
+import { clearInvite, readInviteCode, readInviteIntent, readInviteSource, stashInvite } from '@/utils/invite-stash'
+import { isIOSNative } from '@/utils/capacitor'
+import { type ClipboardPasteResult, clipboardMayHoldHandoff, pasteClipboardHandoff } from '@/utils/deferred-link'
 
 /** The lookup waits this long after the last edit (dev's ValidatedInput default). */
 export const INVITE_CHECK_DEBOUNCE_MS = 750
@@ -29,13 +31,19 @@ export type InviteStatus = 'default' | 'typing' | 'checking' | 'found' | 'not-fo
 
 const MISS_STATUSES: readonly InviteStatus[] = ['not-found', 'self', 'check-failed']
 
+/** On ios only the paste tap stashes a clipboard inviter (launch never reads it); android launch reads write it too. */
+function stashedByPaste(): boolean {
+    return isIOSNative() && readInviteSource() === 'clipboard'
+}
+
 /**
  * The optional inviter step (step `invite`), before the account exists. Continue only stores the chosen code in
  * `inviteSelection`; the invite is accepted after the passkey (`settlePendingInviteAttribution` in
  * useSignupPasskey), and it accepts the stash, so the stash always holds the inviter on show. An invite-link
  * inviter locks the field until its lookup misses; then Continue stashes the chosen inviter and Skip clears the
  * link stash. A passive (acquisition) stash fills the field but leaves it editable: Continue with another inviter
- * replaces it and Skip clears it (Kush, 4 Dec).
+ * replaces it and Skip clears it (Kush, 4 Dec). On iOS, when the first launch saw a url on the clipboard, a paste tap
+ * reads the invite page's hand-off and fills its inviter like typing: editable, with Skip (TASK-25291).
  * Contract: mono _temp/signup-redesign/r2/r9/build/contract/P2.md § 4, § 6, § 9.
  */
 export function useInviteStep() {
@@ -61,11 +69,21 @@ export function useInviteStep() {
     // only an explicit invite link locks the inviter; a passive (acquisition) stash keeps the optional step
     const invitedCode = stashedCode && readInviteIntent() === 'explicit' ? toInviteCode(stashedCode) : ''
     const acquisitionCode = stashedCode && readInviteIntent() === 'acquisition' ? toInviteCode(stashedCode) : ''
-    // set once a link inviter's lookup misses; the person then owns the field until a new link arrives
+    // set once a link inviter's lookup misses, or on a paste; the person then owns the field until a new link arrives
     const [unlocked, setUnlocked] = useState(false)
+    // a remount after Continue, or a restore, keeps a pasted step editable
+    useEffect(() => {
+        if (stashedByPaste()) setUnlocked(true)
+    }, [])
     const locked = !!invitedCode && !unlocked
     const lockedRef = useRef(locked)
     lockedRef.current = locked
+    // read after mount: the launch check writes it in storage, which the prerendered html cannot know
+    const [pasteOffered, setPasteOffered] = useState(false)
+    useEffect(() => setPasteOffered(clipboardMayHoldHandoff()), [])
+    const [pasteMissed, setPasteMissed] = useState(false)
+    // the paste stashes its inviter before it returns; the link effect below must not take that for a new link
+    const pastingRef = useRef(false)
 
     const check = (value: string) => {
         if (value !== valueRef.current || !shouldCheckInviter(value)) return
@@ -106,8 +124,8 @@ export function useInviteStep() {
     // the stash is read after mount and can change (a second link), so the field follows it: attribution
     // accepts the stashed code, not the field. a value equal to the stash is already shown and checked
     useEffect(() => {
-        if (!invitedCode || valueRef.current === invitedCode) return
-        setUnlocked(false)
+        if (!invitedCode || valueRef.current === invitedCode || pastingRef.current) return
+        setUnlocked(stashedByPaste())
         valueRef.current = invitedCode
         requestRef.current++
         setDraft(invitedCode)
@@ -133,6 +151,7 @@ export function useInviteStep() {
             setDraft(value)
             setStatus(value ? 'typing' : 'default')
             setMissConfirmed(false)
+            setPasteMissed(false)
             trackOnce('inviter_username', 'change')
             trackError('inviter_username', null)
             clearTimeout(timerRef.current)
@@ -148,10 +167,40 @@ export function useInviteStep() {
         setDraft('')
         setStatus('default')
         setMissConfirmed(false)
+        setPasteMissed(false)
         clearTimeout(timerRef.current)
         trackError('inviter_username', null)
         track('inviter_username_clear', 'tap')
     }, [track, trackError])
+
+    /** The paste tap. Resolves null when a paste is already running or the field is locked. */
+    const onPaste = async (): Promise<ClipboardPasteResult['outcome'] | null> => {
+        if (lockedRef.current || pastingRef.current) return null
+        pastingRef.current = true
+        setPasteMissed(false)
+        // a pasted inviter is the person's own pick: the stash it writes must not lock the step
+        setUnlocked(true)
+        try {
+            const result = await pasteClipboardHandoff()
+            if (result.outcome === 'found') {
+                setPasteOffered(false)
+                valueRef.current = result.inviter
+                requestRef.current++
+                clearTimeout(timerRef.current)
+                setDraft(result.inviter)
+                setStatus('typing')
+                setMissConfirmed(false)
+                checkRef.current(result.inviter)
+            } else if (result.outcome === 'no-invite') {
+                setPasteMissed(true)
+                // a consumed hand-off without an inviter leaves nothing to paste again
+                setPasteOffered(clipboardMayHoldHandoff())
+            }
+            return result.outcome
+        } finally {
+            pastingRef.current = false
+        }
+    }
 
     const canContinue = status === 'found' && !isLoading && !!code
 
@@ -186,8 +235,11 @@ export function useInviteStep() {
         showsOffer: status === 'found' && offerEligible && (locked || (!!acquisitionCode && code === acquisitionCode)),
         canContinue,
         busy: isLoading,
+        offersPaste: pasteOffered && !draft && !locked,
+        pasteMissed,
         onChange,
         onClear,
+        onPaste,
         onContinue,
         onSkip,
     }
