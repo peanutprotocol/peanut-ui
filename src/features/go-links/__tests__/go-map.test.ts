@@ -48,8 +48,8 @@ describe('resolveGoRedirect', () => {
     })
 
     // Today's destinations; re-pointing a poster changes this test on purpose.
-    it.each(['1', '2', '3'])('sends palermo/%s to the squirrel invite with its poster tag', (n) => {
-        const destination = `/invite?code=squirrel&utm_source=poster&utm_medium=cpm&utm_campaign=palermo-posters-2026-11&utm_content=p${n}`
+    it.each(['1', '2', '3'])('sends palermo/%s to the poster landing page with its poster tag', (n) => {
+        const destination = `/c/squirrel?utm_source=poster&utm_medium=cpm&utm_campaign=palermo-posters-2026-11&utm_content=p${n}`
         expect(resolveGoRedirect(['palermo', n])).toBe(destination)
         expect(resolveGoRedirect(['PALERMO', n])).toBe(destination)
     })
