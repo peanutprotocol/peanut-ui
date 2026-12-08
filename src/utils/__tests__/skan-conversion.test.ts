@@ -70,8 +70,18 @@ describe('syncSkanConversion', () => {
         ])
     })
 
+    it('never sends the deposit value for an account that deposited before this install', async () => {
+        mockIsIOSNative.mockReturnValue(true)
+        await syncSkanConversion(undefined)
+        await syncSkanConversion(true)
+        await syncSkanConversion(true)
+        expect(updateConversionValue.mock.calls.map(([options]) => options.fine)).toEqual([0])
+        expect(store.get('skan-conversion-state')).toBe('prior')
+    })
+
     it('keeps call order when a launch and the deposit arrive together', async () => {
         mockIsIOSNative.mockReturnValue(true)
+        await syncSkanConversion(false)
         await Promise.all([syncSkanConversion(undefined), syncSkanConversion(true)])
         expect(updateConversionValue.mock.calls.map(([options]) => options.fine)).toEqual([0, 63])
         expect(store.get('skan-conversion-state')).toBe('deposit')
@@ -80,9 +90,10 @@ describe('syncSkanConversion', () => {
     it('stores nothing when the binary has no plugin, so a newer binary retries', async () => {
         mockIsIOSNative.mockReturnValue(true)
         updateConversionValue.mockRejectedValue(new Error('"SkanConversion" plugin is not implemented on ios'))
-        await syncSkanConversion(true)
+        await syncSkanConversion(false)
         expect(store.size).toBe(0)
         updateConversionValue.mockResolvedValue({ value: true })
+        await syncSkanConversion(false)
         await syncSkanConversion(true)
         expect(store.get('skan-conversion-state')).toBe('deposit')
     })
