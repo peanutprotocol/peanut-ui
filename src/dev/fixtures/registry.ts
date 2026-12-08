@@ -1355,6 +1355,8 @@ const CARD_SPEND_PAID_BACK_ENTRY = {
     ...CARD_SPEND_ENTRY,
     uuid: '00000000-0000-4000-8000-000000000312',
     amount: '24.5',
+    // the points the payment earned, so the capture shows the Rewards row under Points earned (Konrad's review, 8 Dec)
+    points: 25,
     currency: { amount: '24.50', code: 'USD' },
     extraData: {
         ...CARD_SPEND_ENTRY.extraData,
