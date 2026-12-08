@@ -83,6 +83,21 @@
                 <data android:pathPrefix="/invite/" />
             </intent-filter>
 
+            <!-- App Links for open.peanut.me, the hand-off host (src/utils/in-app-handoff.ts).
+                 Its own filter: <data> elements in one filter combine, so sharing the
+                 peanut.me filter would claim every peanut.me path. All paths, like the
+                 host's AASA ("/*" with ?pnutdl=1; Android cannot match a query).
+                 Requires https://open.peanut.me/.well-known/assetlinks.json served
+                 with 200, no redirect. Android 11 and lower verify all autoVerify
+                 hosts together, so a missing file there also drops peanut.me. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" android:host="open.peanut.me" />
+            </intent-filter>
+
         </activity>
 
         <!-- Subclassed (not androidx.core.content.FileProvider directly): the

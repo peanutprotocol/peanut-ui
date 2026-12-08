@@ -43,6 +43,14 @@ describe('App Links', () => {
         }
     })
 
+    it('verifies open.peanut.me on Android in its own filter, for every path', () => {
+        const filters = [...manifest.matchAll(/<intent-filter android:autoVerify="true">([\s\S]*?)<\/intent-filter>/g)]
+        const openHost = filters.filter((f) => f[1].includes('android:host="open.peanut.me"'))
+        expect(openHost).toHaveLength(1)
+        // a path in this filter would narrow it; peanut.me in it would widen peanut.me to every path
+        expect(openHost[0][1]).not.toMatch(/android:path|android:host="peanut\.me"/)
+    })
+
     it('keeps the iOS and Android lists in parity', () => {
         const iosExact = details[0].paths.filter((p) => !p.endsWith('/*'))
         const iosWildcard = details[0].paths.filter((p) => p.endsWith('/*')).map((p) => p.replace(/\*$/, ''))
