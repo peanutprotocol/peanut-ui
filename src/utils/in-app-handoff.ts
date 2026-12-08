@@ -46,6 +46,7 @@ export function buildIosOpenPeanutUrl(payload?: string | null, destPath = '/home
  */
 export function buildAndroidIntentUrl(payload?: string | null, fallbackUrl?: string | null): string {
     const params = cleanPayloadParams(payload)
+    params.set('pnutdl', '1')
     params.set(APP_ENTRY_QUERY_PARAM, '1')
     const query = params.toString()
 

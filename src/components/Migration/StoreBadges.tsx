@@ -8,19 +8,22 @@ import {
 } from '@/utils/deferred-link'
 import { Button } from '@/components/0_Bruddle/Button'
 import { STORE_NAME, STORE_URL, iosStoreUrlWithCampaign, type MigrationSurface } from '@/constants/migration.consts'
-import { currentCampaignToken } from '@/utils/in-app-handoff'
+import { buildIosOpenPeanutUrl, currentCampaignToken } from '@/utils/in-app-handoff'
 import { storeForDevice, storeIcon, trackStoreClick } from '@/utils/migration.utils'
 import { useDeviceType } from '@/hooks/useGetDeviceType'
+import { useNativePlatform } from '@/utils/native-platform'
 
 /** Show the device's store when known, or both stores on desktop. */
 export default function StoreBadges({
     surface,
     payload,
     iosPayload,
+    openAppLabel,
 }: {
     surface: MigrationSurface
     payload?: string
     iosPayload?: string
+    openAppLabel?: string
 }) {
     // Repeated taps must not inflate the handoff count used to measure successful installs.
     const counted = useRef(new Set<string>())
@@ -31,6 +34,7 @@ export default function StoreBadges({
         trackDeferredHandoffCreated(store)
     }
     const { deviceType } = useDeviceType()
+    const nativePlatform = useNativePlatform()
     const thisPlatform = storeForDevice(deviceType)
     const stores = thisPlatform ? ([thisPlatform] as const) : (['ios', 'android'] as const)
     // Resolve browser campaign token after mount so SSR and initial client href match cleanly.
@@ -38,6 +42,11 @@ export default function StoreBadges({
     useEffect(() => {
         setCampaignToken(currentCampaignToken())
     }, [])
+    const iosHandoff = iosPayload ?? payload
+    const iosOpenAppHref =
+        !nativePlatform.isCapacitor && !nativePlatform.isNativeBridge && thisPlatform === 'ios' && iosHandoff
+            ? buildIosOpenPeanutUrl(iosHandoff)
+            : null
     return (
         <div className="flex w-full flex-col gap-4">
             {stores.map((s, i) => (
@@ -79,6 +88,11 @@ export default function StoreBadges({
                     </Button>
                 </a>
             ))}
+            {iosOpenAppHref && (
+                <Button href={iosOpenAppHref} variant="secondary" shadowSize="4" className="w-full">
+                    {openAppLabel ?? 'Open Peanut'}
+                </Button>
+            )}
         </div>
     )
 }

@@ -309,6 +309,7 @@ describe('ad landing link (/app with campaign parameters)', () => {
         expect(payload.attribution?.journeyId).toBe(readSignupAttribution()?.journeyId)
         expect(mockTrackHandoffCreated).toHaveBeenCalledTimes(1)
         expect(mockTrackHandoffCreated).toHaveBeenCalledWith('android')
+        expect(screen.queryByRole('link', { name: 'Open Peanut' })).toBeNull()
     })
 
     it('waits for the iOS tap, then writes the clipboard hand-off with the campaign', () => {
@@ -316,6 +317,9 @@ describe('ad landing link (/app with campaign parameters)', () => {
         visit(AD_QUERY)
         renderPage()
         expect(locationReplace).not.toHaveBeenCalled()
+        const openAppLink = screen.getByRole('link', { name: 'Open Peanut' })
+        expect(openAppLink.getAttribute('href')).toContain('https://open.peanut.me/home?')
+        expect(openAppLink.getAttribute('href')).toContain('pnutdl=1')
         fireEvent.click(storeButton(/app store/i))
         expect(mockCopyClipboardHandoff).toHaveBeenCalledTimes(1)
         const payload = parseDeferredPayload(mockCopyClipboardHandoff.mock.calls[0][0])!

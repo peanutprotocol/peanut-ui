@@ -802,6 +802,24 @@ describe('native-routes', () => {
             ).toBe('/app?tl=alice&tl_seen=1&acq_invite=alice&pnutdl=1&at=t&wid=w')
         })
 
+        it('routes a peanut.me/home?pnutdl=1 deferred payload (Android intent:// or QR) into /app and strips non-deferred params', () => {
+            expect(
+                deepLinkToNativePath(
+                    'https://peanut.me/home?pnutdl=1&app_entry=1&invite=juanacervio&badge_campaign=nita&at=t&dest=%2Fsetup&fbclid=DROP'
+                )
+            ).toBe('/app?pnutdl=1&at=t&invite=juanacervio&dest=%2Fsetup&badge_campaign=nita')
+        })
+
+        it.each([
+            ['untrusted host with pnutdl', 'https://evil.peanut.me/home?pnutdl=1&invite=alice'],
+            ['http peanut.me/home with pnutdl', 'http://peanut.me/home?pnutdl=1&invite=alice'],
+            ['credentials on peanut.me/home with pnutdl', 'https://user:pass@peanut.me/home?pnutdl=1&invite=alice'],
+            ['duplicate pnutdl on peanut.me/home', 'https://peanut.me/home?pnutdl=1&pnutdl=1'],
+            ['non-1 pnutdl on peanut.me/home', 'https://peanut.me/home?pnutdl=0&invite=alice'],
+        ])('rejects invalid peanut.me/home pnutdl link: %s', (_case, url) => {
+            expect(deepLinkToNativePath(url)).toBeNull()
+        })
+
         it('routes an open.peanut.me deferred payload into /app and strips non-deferred params', () => {
             expect(
                 deepLinkToNativePath(

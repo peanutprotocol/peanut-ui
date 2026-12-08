@@ -98,6 +98,17 @@ export function deepLinkToNativePath(url: string): string | null {
     }
 }
 
+function forwardDeferredHandoffParams(searchParams: URLSearchParams): string {
+    const params = new URLSearchParams({ pnutdl: '1' })
+    for (const key of ['at', 'attribution', 'wid', 'lang', 'invite', 'acq_invite', 'dest']) {
+        if (searchParams.getAll(key).length === 1) params.set(key, searchParams.get(key)!)
+    }
+    for (const key of ['badge_campaign', 'campaign', 'campaignTag']) {
+        for (const value of searchParams.getAll(key)) params.append(key, value)
+    }
+    return `/app?${params}`
+}
+
 function mapDeepLink(url: string): string | null {
     // Relative base: push payloads carry the canonical path (`/receipt/<id>`),
     // App Links carry the full URL. Both must resolve.
@@ -127,20 +138,21 @@ function mapDeepLink(url: string): string | null {
         return `/app?${params}`
     }
 
+    // Deferred-payload handoff on peanut.me/home (e.g. Android intent://peanut.me/home?pnutdl=1&...
+    // or DownloadQR scans) forwards only deferred-payload fields to /app bootstrap.
+    if (parsed.pathname.replace(/\/$/, '') === '/home' && parsed.searchParams.has('pnutdl')) {
+        if (!HANDOFF_ORIGINS.has(parsed.origin) || parsed.username || parsed.password) return null
+        if (parsed.searchParams.get('pnutdl') !== '1' || parsed.searchParams.getAll('pnutdl').length > 1) return null
+        return forwardDeferredHandoffParams(parsed.searchParams)
+    }
+
     // Cross-host iOS Universal Link handoff (https://open.peanut.me/...?pnutdl=1&...):
     // forward only deferred-payload fields to the existing /app bootstrap, which runs
     // parseDeferredPayload + applyDeferredPayload (zero second parser).
     if (parsed.hostname === 'open.peanut.me') {
         if (parsed.origin !== OPEN_LINK_ORIGIN || parsed.username || parsed.password) return null
         if (parsed.searchParams.get('pnutdl') !== '1' || parsed.searchParams.getAll('pnutdl').length > 1) return null
-        const params = new URLSearchParams({ pnutdl: '1' })
-        for (const key of ['at', 'attribution', 'wid', 'lang', 'invite', 'acq_invite', 'dest']) {
-            if (parsed.searchParams.getAll(key).length === 1) params.set(key, parsed.searchParams.get(key)!)
-        }
-        for (const key of ['badge_campaign', 'campaign', 'campaignTag']) {
-            for (const value of parsed.searchParams.getAll(key)) params.append(key, value)
-        }
-        return `/app?${params}`
+        return forwardDeferredHandoffParams(parsed.searchParams)
     }
 
     // The fragment is re-attached here rather than inside each branch below:

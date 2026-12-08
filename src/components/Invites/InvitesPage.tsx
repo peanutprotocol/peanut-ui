@@ -15,6 +15,8 @@ import { getValidRedirectUrl, saveRedirectUrl } from '@/utils/general.utils'
 import { useGuestStoreHandoff } from '@/hooks/useGuestStoreHandoff'
 import { useDeviceType } from '@/hooks/useGetDeviceType'
 import { STORE_NAME } from '@/constants/migration.consts'
+import { buildDeferredPayload } from '@/utils/deferred-link'
+import { buildIosOpenPeanutUrl } from '@/utils/in-app-handoff'
 import { storeForDevice, storeIcon } from '@/utils/migration.utils'
 import { useLogin } from '@/hooks/useLogin'
 import { useLoginRecovery } from '@/hooks/useLoginRecovery'
@@ -341,6 +343,48 @@ function InvitePageContent() {
         })
     }
 
+    const [iosOpenAppHref, setIosOpenAppHref] = useState<string | null>(null)
+    const opensStoreForIos = handoffActive && !user?.user && storeForDevice(deviceType) === 'ios'
+    const hasBackendLegacyForHref = !!inviteCode && !!inviteCodeData?.success && !!legacyAcquisition
+    const acquisitionBadgeKey = acquisitionBadgeCampaigns.join(',')
+
+    const handleOpenAppClick = () => {
+        posthog.capture(ANALYTICS_EVENTS.INVITE_CLAIM_CLICKED, {
+            invite_code: inviteCode,
+            inviter_username: inviterUsername || undefined,
+            campaign_tags: acquisitionBadgeCampaigns,
+            badge_code: badgeCode,
+            device_platform: deviceType,
+            via: 'open_app',
+        })
+        if (hasValidInvite || hasBackendLegacyForHref) {
+            stashInvite(inviteCode, EInviteType.PAYMENT_LINK)
+        }
+        if (hasUrlBadgeCampaigns) queuePendingBadgeCampaigns(urlBadgeCampaigns)
+        if (safeRedirectUri) saveRedirectUrl()
+    }
+    useEffect(() => {
+        if (!opensStoreForIos) {
+            setIosOpenAppHref(null)
+            return
+        }
+        try {
+            const rawPayload = buildDeferredPayload(
+                safeRedirectUri || undefined,
+                hasValidInvite || hasBackendLegacyForHref ? inviteCode : undefined,
+                'ios'
+            )
+            const params = new URLSearchParams(rawPayload)
+            const existingBadges = new Set(params.getAll('badge_campaign'))
+            for (const slug of acquisitionBadgeKey ? acquisitionBadgeKey.split(',') : []) {
+                if (slug && !existingBadges.has(slug)) params.append('badge_campaign', slug)
+            }
+            setIosOpenAppHref(buildIosOpenPeanutUrl(params.toString()))
+        } catch {
+            setIosOpenAppHref(null)
+        }
+    }, [opensStoreForIos, safeRedirectUri, hasValidInvite, hasBackendLegacyForHref, inviteCode, acquisitionBadgeKey])
+
     useEffect(() => {
         if (isDeadBareLink) router.replace('/')
     }, [isDeadBareLink, router])
@@ -424,6 +468,17 @@ function InvitePageContent() {
                         <Button onClick={handleClaim} shadowSize="4" icon={store ? storeIcon(store) : undefined}>
                             {ctaLabel}
                         </Button>
+                        {iosOpenAppHref && (
+                            <Button
+                                href={iosOpenAppHref}
+                                onClick={handleOpenAppClick}
+                                variant="secondary"
+                                shadowSize="4"
+                                className="w-full"
+                            >
+                                {tMigration('smartLink.openApp')}
+                            </Button>
+                        )}
 
                         {!user?.user &&
                             (opensStore ? (
