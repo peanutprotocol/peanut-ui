@@ -1892,6 +1892,7 @@
             "refunded": {
                 "title": "Pago reembolsado",
                 "description": "{amount} a {merchant} no se completó. {usdAmount} ya volvió a tu saldo.",
+                "descriptionNoAmount": "{amount} a {merchant} no se completó. El dinero ya volvió a tu saldo.",
                 "descriptionUnnamed": "Este pago no se completó. El dinero ya volvió a tu saldo."
             },
             "failed": {

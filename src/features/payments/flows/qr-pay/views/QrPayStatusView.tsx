@@ -9,24 +9,21 @@ import { useQrReceipt } from '../useQrReceipt'
 
 export function QrPayStatusView() {
     const router = useRouter()
-    const { paymentStatus, paymentNeedsSupport, paidTo, paidLocalAmount, currency, usdAmount } = useQrPayFlow()
+    const { paymentStatus, paymentNeedsSupport, paidTo, paidLocalAmount, currency } = useQrPayFlow()
     const { setIsSupportModalOpen } = useModalsContext()
     const receipt = useQrReceipt()
     const { isTransactionSelected, closeTransactionDetails } = useTransactionDetailsDrawer()
     if (!paymentStatus || paymentStatus === 'completed') return null
-    // a Pix pay-route payment that did not settle has no receipt: the flow's own payment names it
+    // a Pix pay-route payment that did not settle has no receipt: the flow's own payment names it. Its
+    // refund can be short of the debit (Avenia recovery), so no dollar figure is claimed for it
     const pendingPayment = receipt?.currency
         ? {
               merchantName: receipt.userName,
               amount: formatBankAmount(receipt.currency.amount, receipt.currency.code),
               usdAmount: formatBankAmount(Number(receipt.amount), 'USD'),
           }
-        : paidTo && paidLocalAmount && currency && usdAmount
-          ? {
-                merchantName: paidTo,
-                amount: formatBankAmount(paidLocalAmount, currency.code),
-                usdAmount: formatBankAmount(Number(usdAmount), 'USD'),
-            }
+        : paidTo && paidLocalAmount && currency
+          ? { merchantName: paidTo, amount: formatBankAmount(paidLocalAmount, currency.code) }
           : null
     return (
         <>

@@ -9,8 +9,8 @@ export interface PendingQrPayment {
     merchantName: string
     /** In the merchant's currency, e.g. "ARS 4,500". */
     amount: string
-    /** What left the wallet, e.g. "$2.59". */
-    usdAmount: string
+    /** What came back to the wallet, e.g. "$2.59"; unset when the screen does not know the refunded figure. */
+    usdAmount?: string
 }
 
 type QrPaymentEndStatus = 'cancelled' | 'refunded' | 'failed' | 'processing'
@@ -40,13 +40,15 @@ export function QRPaymentStatusView({
     const tNav = useTranslations('navigation')
     const tCommon = useTranslations('common')
     const card = STATUS_CARD[status]
-    const description = payment
-        ? t(`result.${card.body}.description`, {
-              amount: payment.amount,
-              merchant: payment.merchantName,
-              usdAmount: payment.usdAmount,
-          })
-        : t(`result.${card.body}.descriptionUnnamed`)
+    const description = !payment
+        ? t(`result.${card.body}.descriptionUnnamed`)
+        : status === 'refunded' && !payment.usdAmount
+          ? t('result.refunded.descriptionNoAmount', { amount: payment.amount, merchant: payment.merchantName })
+          : t(`result.${card.body}.description`, {
+                amount: payment.amount,
+                merchant: payment.merchantName,
+                usdAmount: payment.usdAmount ?? '',
+            })
 
     return (
         <PageStack>

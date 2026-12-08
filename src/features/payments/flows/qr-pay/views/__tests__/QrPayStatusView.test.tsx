@@ -26,7 +26,8 @@ jest.mock('../../useQrReceipt', () => ({ useQrReceipt: () => mockReceipt }))
 
 // Chip, ui#4533: a Pix pay-route payment that did not settle has no history entry, so no receipt
 describe('QrPayStatusView names a payment without a receipt', () => {
-    it('a refunded Pix pay-route payment names the merchant, the reais and the dollars back', () => {
+    // Chip, ui#4533: an Avenia recovery can return less than the debit, so no dollar figure without the refund's own
+    it('a refunded Pix pay-route payment names the merchant and the reais, and claims no dollar figure', () => {
         mockReceipt = null
         mockFlow = {
             paymentStatus: 'refunded',
@@ -38,7 +39,7 @@ describe('QrPayStatusView names a payment without a receipt', () => {
         }
         renderWithIntl(<QrPayStatusView />)
         expect(
-            screen.getByText("R$55 to PADARIA CENTRAL didn't go through. $10 is back in your balance.")
+            screen.getByText("R$55 to PADARIA CENTRAL didn't go through. The money is back in your balance.")
         ).toBeInTheDocument()
     })
 
