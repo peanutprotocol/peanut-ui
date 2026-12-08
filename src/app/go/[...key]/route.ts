@@ -6,7 +6,12 @@ import {
     hasPrivacyOptOutHeader,
     isAutomatedGoRequest,
 } from '@/features/go-links/server'
-import { extractSupportedClickId, formatAdClickSetCookie, signAdClickCookie } from '@/utils/ad-click-cookie'
+import {
+    extractSupportedClickId,
+    formatAdClickHintSetCookie,
+    formatAdClickSetCookie,
+    signAdClickCookie,
+} from '@/utils/ad-click-cookie'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -51,6 +56,7 @@ function buildRedirectResponse(request: Request, segments: string[], method: 'GE
                 if (signed) {
                     const isSecure = requestUrl.protocol === 'https:' || process.env.NODE_ENV === 'production'
                     headers.append('Set-Cookie', formatAdClickSetCookie(signed, isSecure))
+                    headers.append('Set-Cookie', formatAdClickHintSetCookie(isSecure))
                 }
             }
         }

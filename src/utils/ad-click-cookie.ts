@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 export const GO_CLICK_COOKIE_NAME = 'peanut_ad_click'
+/** Non-HttpOnly 1-bit companion flag so landing pages only call /api/ad-click/commit when a click cookie exists. Holds zero click ID or PII. */
+export const GO_CLICK_HINT_COOKIE_NAME = 'peanut_ad_click_hint'
 export const GO_CLICK_COOKIE_TTL_SECONDS = 600
 const MAX_CLOCK_SKEW_MS = 60_000
 const MAX_CLICK_ID_LENGTH = 256
@@ -110,9 +112,19 @@ export function formatAdClickSetCookie(signedValue: string, isSecure: boolean): 
     return `${GO_CLICK_COOKIE_NAME}=${signedValue}; Path=/; Max-Age=${GO_CLICK_COOKIE_TTL_SECONDS}; HttpOnly; SameSite=Lax${secure}`
 }
 
+export function formatAdClickHintSetCookie(isSecure: boolean): string {
+    const secure = isSecure ? '; Secure' : ''
+    return `${GO_CLICK_HINT_COOKIE_NAME}=1; Path=/; Max-Age=${GO_CLICK_COOKIE_TTL_SECONDS}; SameSite=Lax${secure}`
+}
+
 export function formatClearAdClickCookie(isSecure: boolean): string {
     const secure = isSecure ? '; Secure' : ''
     return `${GO_CLICK_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`
+}
+
+export function formatClearAdClickHintCookie(isSecure: boolean): string {
+    const secure = isSecure ? '; Secure' : ''
+    return `${GO_CLICK_HINT_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax${secure}`
 }
 
 export function readCookieValue(cookieHeader: string | null, name: string): string | null {

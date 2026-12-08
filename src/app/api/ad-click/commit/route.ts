@@ -2,6 +2,7 @@ import { PEANUT_API_URL } from '@/constants/general.consts'
 import {
     GO_CLICK_COOKIE_NAME,
     formatClearAdClickCookie,
+    formatClearAdClickHintCookie,
     readCookieValue,
     verifyAdClickCookie,
 } from '@/utils/ad-click-cookie'
@@ -19,10 +20,17 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 const ISO2_PATTERN = /^[A-Z]{2}$/
 const MAX_BODY_BYTES = 512
 
+/**
+ * Uses the edge-verified client IP: prefers `x-real-ip` / `x-vercel-forwarded-for`,
+ * falling back to the LAST (edge-appended) entry of `x-forwarded-for` so a caller
+ * cannot spoof the first entry.
+ */
 function extractClientIp(headers: Headers): string | undefined {
+    const direct = headers.get('x-real-ip')?.trim() || headers.get('x-vercel-forwarded-for')?.split(',').pop()?.trim()
+    if (direct && direct.length <= 64) return direct
     const xff = headers.get('x-forwarded-for')
-    const first = xff?.split(',')[0]?.trim() || headers.get('x-real-ip')?.trim()
-    return first && first.length <= 64 ? first : undefined
+    const last = xff?.split(',').pop()?.trim()
+    return last && last.length <= 64 ? last : undefined
 }
 
 function extractCountry(headers: Headers): string | null {
@@ -71,6 +79,7 @@ export async function POST(request: Request): Promise<Response> {
     const isSecure = requestUrl.protocol === 'https:' || process.env.NODE_ENV === 'production'
     const headers = new Headers(COMMIT_HEADERS)
     headers.append('Set-Cookie', formatClearAdClickCookie(isSecure))
+    headers.append('Set-Cookie', formatClearAdClickHintCookie(isSecure))
 
     if (requestOrigin !== requestUrl.origin) {
         return new Response(null, { status: 403, headers })

@@ -87,7 +87,7 @@ describe('POST /api/ad-click/commit', () => {
                     'content-type': 'application/json',
                     cookie: `${GO_CLICK_COOKIE_NAME}=${signed}`,
                     'x-vercel-ip-country': 'AR',
-                    'x-forwarded-for': '203.0.113.42, 10.0.0.1',
+                    'x-forwarded-for': '198.51.100.99, 203.0.113.42',
                     'user-agent': 'Mozilla/5.0 (Linux; Android 15)',
                 },
                 body: JSON.stringify({ journeyId: JOURNEY_ID }),
@@ -95,6 +95,7 @@ describe('POST /api/ad-click/commit', () => {
         )
         expect(res.status).toBe(204)
         expect(res.headers.get('set-cookie')).toContain(`${GO_CLICK_COOKIE_NAME}=;`)
+        expect(res.headers.get('set-cookie')).toContain('peanut_ad_click_hint=;')
         expect(res.headers.get('set-cookie')).toContain('Max-Age=0')
 
         expect(global.fetch).toHaveBeenCalledTimes(1)
@@ -110,6 +111,7 @@ describe('POST /api/ad-click/commit', () => {
             landingPath: '/c/juanacervio',
             country: 'AR',
             privacyOptOut: false,
+            // Edge-appended LAST entry wins over spoofed first entry
             ipAddress: '203.0.113.42',
             userAgent: 'Mozilla/5.0 (Linux; Android 15)',
         })
