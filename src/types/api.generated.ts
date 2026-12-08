@@ -88,6 +88,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-events/click": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        clickId: string;
+                        clickIdType: string;
+                        /** Format: date-time */
+                        clickedAt: string;
+                        ipAddress?: string;
+                        /** Format: uuid */
+                        journeyId: string;
+                        landingPath: string;
+                        platform: "meta" | "x" | "google";
+                        userAgent?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accepted": true
+                         *     }
+                         */
+                        "application/json": {
+                            accepted: boolean;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/app-events/config": {
         parameters: {
             query?: never;
@@ -113,14 +192,14 @@ export interface paths {
                         /**
                          * @example {
                          *       "enabled": true,
-                         *       "startedAt": "2026-01-01T00:00:00.000Z",
-                         *       "metaAppId": null
+                         *       "metaAppId": "123456789012345",
+                         *       "startedAt": "2026-12-08T00:00:00.000Z"
                          *     }
                          */
                         "application/json": {
                             enabled: boolean;
-                            startedAt: string | null;
                             metaAppId: string | null;
+                            startedAt: string | null;
                         };
                     };
                 };
@@ -155,24 +234,22 @@ export interface paths {
                     "application/json": {
                         /** Format: uuid */
                         advertisingId?: string;
-                        /** @enum {string} */
                         advertisingIdState?: "present" | "none" | "unknown";
                         /** Format: uuid */
                         installationId: string;
                         /** Format: date-time */
                         installedAt: string;
-                        platform: string;
-                        userAgent: string;
-                        playInstallReferrer?: string;
-                        playReferrerClickTimestampSeconds?: number;
-                        playInstallBeginTimestampSeconds?: number;
                         metaInstallReferrer?: {
-                            installReferrer: string;
                             actualTimestamp?: number;
+                            installReferrer: string;
                             isCt?: number;
-                            /** @enum {string} */
                             provider?: "facebook" | "instagram" | "facebook_lite";
                         };
+                        platform: string;
+                        playInstallBeginTimestampSeconds?: number;
+                        playInstallReferrer?: string;
+                        playReferrerClickTimestampSeconds?: number;
+                        userAgent: string;
                     };
                 };
             };
@@ -193,6 +270,57 @@ export interface paths {
                             accepted: boolean;
                             /** Format: uuid */
                             installationId?: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-events/store-tap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        journeyId: string;
+                        landingPath?: string;
+                        store: "android" | "ios";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accepted": true
+                         *     }
+                         */
+                        "application/json": {
+                            accepted: boolean;
                         };
                     };
                 };
@@ -7052,7 +7180,7 @@ export interface paths {
                             message: string;
                             /** @enum {boolean} */
                             onboardingResolved: true;
-                            /** @description True when the offer is live (kill_switch.referralV3OfferLive), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
+                            /** @description True when the offer is live (kill_switch.referralV3Mode is live), the season takes sign-ups and the friend's country is in a market where the friend gets their own Reward, not stopped by hand. The friend's country is `country` when sent, else the Cloudflare CF-IPCountry header; with neither it is false. It is also false when the inviter lives in an excluded country, because the step sweep skips that pair. */
                             referralOfferEligible: boolean;
                             username: string;
                         };
@@ -22246,18 +22374,17 @@ export interface paths {
                     content: {
                         /**
                          * @example {
+                         *       "coarseValue": "medium",
                          *       "eligible": true,
-                         *       "fineValue": 10,
-                         *       "coarseValue": "low",
+                         *       "fineValue": 40,
                          *       "lockWindow": false,
                          *       "schemaVersion": 1
                          *     }
                          */
                         "application/json": {
+                            coarseValue?: "low" | "medium" | "high";
                             eligible: boolean;
                             fineValue?: number;
-                            /** @enum {string} */
-                            coarseValue?: "low" | "medium" | "high";
                             lockWindow?: boolean;
                             schemaVersion?: number;
                         };
