@@ -140,7 +140,8 @@ export function InviteScreen(_props: StepComponentProps) {
                 foundBeat={foundBeat}
                 reducedMotion={reducedMotion}
                 readOnly={locked}
-                paste={offersPaste ? { label: t('invite.pasteAria'), missed: pasteMissed, onPaste } : undefined}
+                paste={offersPaste ? { label: t('invite.pasteAria'), onPaste } : undefined}
+                pasteMissed={pasteMissed}
                 onChange={onChange}
                 onClear={onClear}
                 // as the Continue button: only while it is on (review R2-10)

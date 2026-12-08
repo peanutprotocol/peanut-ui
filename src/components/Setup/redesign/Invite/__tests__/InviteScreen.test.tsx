@@ -1210,11 +1210,13 @@ describe('04 Invite: paste an invite link (iOS, TASK-25291)', () => {
         await advance(0)
         await tap(pasteButton()!)
         expect(screen.getByRole('alert')).toHaveTextContent(loose(k('invite.pasteMiss')))
+        expect(field()).toHaveAttribute('aria-invalid', 'true')
         // the clipboard is cleared, so a second tap has nothing to read
         expect(mockClipboardWrite).toHaveBeenCalled()
         expect(pasteButton()).not.toBeInTheDocument()
         expect(helper()).not.toBeInTheDocument()
         type('al')
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(field()).not.toHaveAttribute('aria-invalid')
     })
 })

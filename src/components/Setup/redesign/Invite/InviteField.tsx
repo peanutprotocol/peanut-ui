@@ -32,6 +32,7 @@ export function InviteField({
     reducedMotion,
     readOnly = false,
     paste,
+    pasteMissed,
     onChange,
     onClear,
     onSubmit,
@@ -47,15 +48,17 @@ export function InviteField({
     foundBeat: number
     reducedMotion: boolean
     readOnly?: boolean
-    /** The paste button; `missed` shows the field as invalid, its error line is the screen's. */
-    paste?: { label: string; missed: boolean; onPaste: () => Promise<ClipboardPasteResult['outcome'] | null> }
+    /** The paste button; its error line is the screen's. */
+    paste?: { label: string; onPaste: () => Promise<ClipboardPasteResult['outcome'] | null> }
+    /** A paste miss; kept apart from `paste`, which hides once a tap consumed a hand-off without an inviter. */
+    pasteMissed?: boolean
     onChange: (value: string) => void
     onClear: () => void
     /** Enter or the keyboard's Go key: the screen's primary button, which decides whether it is on. */
     onSubmit: () => void
 }) {
     const missed = MISS.includes(status)
-    const invalid = missed || !!paste?.missed
+    const invalid = missed || !!pasteMissed
     const inputRef = useRef<HTMLInputElement>(null)
     const found = personFrom({ username: foundHandle })
     // animated through controls, not a key: a remount would drop the keyboard focus
