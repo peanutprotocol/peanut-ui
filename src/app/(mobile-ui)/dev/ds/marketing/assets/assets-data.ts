@@ -7,7 +7,7 @@
 import type { StaticImageData } from 'next/image'
 import type { MascotPose } from '@/components/Global/PeanutMascot/PeanutMascot.types'
 import { LOGO, LOGO_LOCKUP, WORDMARK } from '@/assets/brand'
-import { PEANUTMAN_MOBILE, PEANUT_SITTING } from '@/assets/mascot'
+import { PEANUTMAN_MOBILE, PEANUT_SITTING, PEANUT_SITTING_SANTA, SANTA_HAT } from '@/assets/mascot'
 import { EASTER_EGG_COUNTRIES } from '@/components/Global/EasterEggDrawer/easter-egg-countries.consts'
 import { RESIDENCE_STICKERS, residenceStickerSrc } from '@/components/Setup/components/residence-stickers.consts'
 import { LETTERS, avatarSrc } from '@/components/Avatar/avatar.utils'
@@ -82,7 +82,7 @@ export interface PublicArtEntry {
     usedIn: string
 }
 
-/** The two mascot stills approved in the Oct 2026 review. Everything else mascot is a Lottie pose. */
+/** The mascot stills: two approved in the Oct 2026 review, the santa hat and the sitting mascot in it for the Dec 2026 referral v3 review. Everything else mascot is a Lottie pose. */
 export const MASCOT_STILL_ENTRIES: ArtEntry[] = [
     {
         label: 'peanut-club',
@@ -95,6 +95,18 @@ export const MASCOT_STILL_ENTRIES: ArtEntry[] = [
         asset: PEANUT_SITTING,
         path: 'assets/mascot/peanut-sitting.webp',
         usedIn: 'PEANUT_SITTING: DS receipt card fan demo (ReceiptCardFan); emails use a straight 333 x 402 PNG copy, public/email/peanut-sitting-3x.png, shown at 111 x 134. It must always sit on a horizontal divider or edge, seat on the line; it never floats.',
+    },
+    {
+        label: 'santa-hat',
+        asset: SANTA_HAT,
+        path: 'assets/mascot/santa-hat.png',
+        usedIn: "SANTA_HAT: the Navidad season on Rewards (TASK-25297): the lead of the season row and sheet. From Konrad's approved rewards mockup, 2026-12-07.",
+    },
+    {
+        label: 'peanut-sitting-santa',
+        asset: PEANUT_SITTING_SANTA,
+        path: 'assets/mascot/peanut-sitting-santa.webp',
+        usedIn: 'PEANUT_SITTING_SANTA: the Navidad offer card on Rewards (TASK-25297), seated on the card top edge. Generated with the image-gen skill from PEANUT_SITTING (no CSS composition); provided by Konrad (8 Dec).',
     },
 ]
 

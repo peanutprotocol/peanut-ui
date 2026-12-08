@@ -3,11 +3,10 @@ import { IntlWrapper } from '@/test-utils/intl'
 
 const mockReplace = jest.fn()
 
-// the flag-off branch (the shipped default), without any fixture running
-jest.mock('@/constants/referral-v3.consts', () => ({
-    ...jest.requireActual('@/constants/referral-v3.consts'),
-    REFERRAL_V3_REWARDS_SCREEN: false,
-}))
+// the flag-off branch (the default while PostHog has not answered), without any fixture running
+let mockFlagsLoaded = true
+jest.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlags: () => () => false }))
+jest.mock('@/utils/featureFlag.utils', () => ({ areFeatureFlagsLoaded: () => mockFlagsLoaded }))
 jest.mock('@/dev/fixtures/active', () => ({ peekActiveFixture: () => null }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn(), replace: mockReplace }) }))
 // the page itself is covered by unnamed-invitee.test.tsx; here only whether the route keeps it
@@ -25,7 +24,7 @@ jest.mock('@tanstack/react-query', () => ({
 
 import InvitesRoute from '../invites/page'
 
-describe('REFERRAL_V3_REWARDS_SCREEN off', () => {
+describe('the rewards-v3-screen flag off', () => {
     it('keeps today’s invites page at /rewards/invites', () => {
         render(
             <IntlWrapper>

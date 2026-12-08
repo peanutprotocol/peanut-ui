@@ -703,7 +703,7 @@
             "title": "¿Llegaste por un amigo?",
             "titleInvited": "Te invitó @{name}",
             "desc": "Ingresá su nombre de usuario para que los dos reciban recompensas.",
-            "offer": "Recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}.",
+            "offer": "Recibí USD {reward} de vuelta cuando gastes USD {spend}.",
             "placeholder": "Nombre de usuario",
             "fieldLabel": "Nombre de usuario de quien te invitó",
             "found": "Encontramos a @{name}.",
@@ -1541,7 +1541,7 @@
         "inviterCta": "Creá tu billetera",
         "alreadyHaveAccount": "¿Ya tenés una cuenta? ¡Iniciá sesión!",
         "logIn": "Iniciá sesión",
-        "offerLine": "Recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}."
+        "offerLine": "Recibí USD {reward} de vuelta cuando gastes USD {spend}."
     },
     "badges": {
         "whatYouGet": "Qué desbloquea",
@@ -2133,8 +2133,8 @@
             "description": "Compartí tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
-            "descriptionOffer": "En países elegibles, tu amigo recibe USD {reward} de vuelta en sus primeros USD {spend}. Vos recibís USD {inviterReward}.",
-            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR. La oferta termina el {endDate}."
+            "descriptionOffer": "Regalá USD {reward} de vuelta, ganá USD {inviterReward}.",
+            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR."
         },
         "confirmInviteModal": {
             "description": "Registrate para recibir el dinero en Peanut o seguí con el método que elegiste.",
@@ -2530,17 +2530,24 @@
         }
     },
     "referralRewards": {
-        "youHave": "Tenés",
         "inviteFriends": "Invitá amigos",
-        "underReviewBody": "Peanut revisa cada recompensa por invitación. Esta necesita una revisión más detallada del equipo. No tenés que hacer nada por ahora.",
-        "seasonLine": "Temporada {name}. Invitá hasta el {day}.",
-        "offerHeadline": "Ganá {amount} por cada amigo",
+        "underReviewBody": "Esta recompensa necesita una revisión más detallada. No tenés que hacer nada por ahora.",
         "offerNone": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
         "offerNoneHeading": "Invitá a tus amigos",
-        "howReviewBody": "Algunas recompensas necesitan una revisión más detallada del equipo de Peanut. No tiene un plazo fijo. No tenés que hacer nada por ahora.",
         "iosCopy": {
-            "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora."
-        }
+            "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora.",
+            "seasonFriendGets": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+            "emptyOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+            "emptyInvitedOffer": "{inviter} te invitó. Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+        },
+        "seasonRowBody": "Invitá hasta el {day}",
+        "seasonSheetBody": "Invitá amigos hasta el {day}.",
+        "emptyOffer": "Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
+        "emptyInvitedOffer": "{inviter} te invitó. Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
+        "chainYou": "vos",
+        "nextSeasonBody": "Próximamente",
+        "toSpend": "Tenés recompensas para gastar con tarjeta o QR.",
+        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}."
     },
     "verification": {
         "drawers": {

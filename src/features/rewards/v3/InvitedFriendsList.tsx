@@ -1,42 +1,55 @@
 'use client'
 
-import { UserAvatar } from '@/components/Avatar/UserAvatar'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
-import { friendStatusKey } from './rewardsView'
+import { FriendProgressAvatar } from './FriendProgressAvatar'
+import { friendRingProgress, friendRowLine } from './rewardsView'
+import { useRewardsFormat } from './useRewardsFormat'
 
-/** the people invited rows, each by activity only; a tap selects the friend for the friend sheet */
-export function InvitedFriendsList({
-    friends,
-    onSelect,
-}: {
+interface InvitedFriendsListProps {
     friends: InvitedFriend[]
+    showMoney: boolean
+    offerStopped: boolean
     onSelect: (friend: InvitedFriend) => void
-}) {
+}
+
+/**
+ * the people invited rows: each friend's next step while the offer runs (activity once it stops, and on ios),
+ * with the ring toward that step and the active dot on the avatar; a tap selects the friend for the friend sheet
+ */
+export function InvitedFriendsList({ friends, showMoney, offerStopped, onSelect }: InvitedFriendsListProps) {
     const t = useAppTranslations('referralRewards')
+    const { money } = useRewardsFormat()
     return (
         <ListGroup data-testid="rewards-friends">
-            {friends.map((invited) => (
-                <ListItem
-                    key={invited.id}
-                    data-testid={`rewards-friend-${invited.handle}`}
-                    leading={
-                        <UserAvatar
-                            person={personFrom({ username: invited.handle, avatarKey: invited.avatarKey })}
-                            size="s"
-                            decorative
-                        />
-                    }
-                    title={invited.handle}
-                    truncate
-                    body={t(friendStatusKey(invited.status))}
-                    chevron
-                    onClick={() => onSelect(invited)}
-                />
-            ))}
+            {friends.map((invited) => {
+                const line = friendRowLine(invited, showMoney, offerStopped)
+                return (
+                    <ListItem
+                        key={invited.id}
+                        data-testid={`rewards-friend-${invited.handle}`}
+                        leading={
+                            <FriendProgressAvatar
+                                person={personFrom({ username: invited.handle, avatarKey: invited.avatarKey })}
+                                progress={friendRingProgress(invited, showMoney, offerStopped)}
+                                activeLabel={invited.status === 'ACTIVE' ? t('statusActive') : null}
+                            />
+                        }
+                        title={invited.handle}
+                        truncate
+                        body={
+                            line.key === 'friendNext'
+                                ? t('friendNext', { spend: money(line.spendUsd), reward: money(line.inviterRewardUsd) })
+                                : t(line.key)
+                        }
+                        chevron
+                        onClick={() => onSelect(invited)}
+                    />
+                )
+            })}
         </ListGroup>
     )
 }

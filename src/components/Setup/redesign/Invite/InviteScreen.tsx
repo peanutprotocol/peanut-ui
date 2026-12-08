@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { useEffect, useId, useState } from 'react'
 import { FieldError } from '@/components/0_Bruddle/FieldError'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
@@ -40,7 +40,6 @@ export function InviteScreen(_props: StepComponentProps) {
     // ios shows points, not dollars (guess, konrad q4), unless the config allows the money line there
     const tMoney = useTranslations('setupRedesign')
     const tOffer = REFERRAL_V3_IOS_SHOWS_MONEY ? tMoney : t
-    const locale = useLocale()
     const offerLive = useReferralOfferLive()
     const { reducedMotion } = useSetupShell()
     const device = useShellDevice()
@@ -124,7 +123,7 @@ export function InviteScreen(_props: StepComponentProps) {
             }}
         >
             <p className={SETUP_LEAD_CLASS}>
-                {showsOffer ? tOffer('invite.offer', referralOfferValues(locale)) : t('invite.desc')}
+                {showsOffer ? tOffer('invite.offer', referralOfferValues()) : t('invite.desc')}
             </p>
             <InviteField
                 value={draft}

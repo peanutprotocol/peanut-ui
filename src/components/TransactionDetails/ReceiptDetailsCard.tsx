@@ -36,7 +36,7 @@ import {
 } from './receipt-conversion.utils'
 import { usesCompletedTimestampLabel } from './transaction-predicates'
 import { CardPaymentRows } from './provider-rows/CardPaymentRows'
-import { RewardsPaidBackRows } from './RewardsPaidBackRows'
+import { RewardsPaidBackRow } from './RewardsPaidBackRow'
 import { MantecaDepositInfo } from './provider-rows/MantecaDepositInfo'
 import { BridgeDepositInstructions } from './provider-rows/BridgeDepositInstructions'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
@@ -279,16 +279,8 @@ export function ReceiptDetailsCard({
 
                 {rowVisibilityConfig.cardPayment && <CardPaymentRows transaction={transaction} group="money" />}
 
-                {!rewardsPaidBack && providerRow}
+                {providerRow}
             </DataRowGroup>
-
-            {/* what Rewards and the balance each spent: its own group between the amounts and the provider (Kush, 7 Dec 2026) */}
-            {rewardsPaidBack && (
-                <>
-                    <RewardsPaidBackRows paidBack={rewardsPaidBack} paymentUsd={Number(transaction.amount)} />
-                    <DataRowGroup>{providerRow}</DataRowGroup>
-                </>
-            )}
 
             {/* trace: dates, ids and status notes */}
             <DataRowGroup>
@@ -371,6 +363,9 @@ export function ReceiptDetailsCard({
                         onClick={() => router.push('/badges')}
                     />
                 )}
+
+                {/* what Rewards paid back, one row under the points (Konrad's review, 8 Dec 2026) */}
+                {rewardsPaidBack && <RewardsPaidBackRow paidBack={rewardsPaidBack} />}
 
                 {rowVisibilityConfig.comment && (
                     <DataRow

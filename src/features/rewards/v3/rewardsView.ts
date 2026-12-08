@@ -66,13 +66,13 @@ export function friendRewardTotals(friendId: string, rewards: Reward[]): FriendR
 /** the one status badge of a reward in the history: its word and its design.md badge colour */
 export type RewardBadge = {
     status: 'neutral' | 'processing' | 'completed' | 'failed'
-    key: 'stateLocked' | 'underReview' | 'stateAvailable' | 'stateSpent' | 'stateExpired' | 'stateForfeited'
+    key: 'stateLocked' | 'statePending' | 'stateAvailable' | 'stateSpent' | 'stateExpired' | 'stateForfeited'
 }
 
 // "On the way" and "Spent" have no row in the design.md status tables yet: grey neutral, flagged for a ruling
 const REWARD_BADGES: Record<RewardDisplayState, RewardBadge> = {
     LOCKED: { status: 'neutral', key: 'stateLocked' },
-    IN_REVIEW: { status: 'processing', key: 'underReview' },
+    IN_REVIEW: { status: 'processing', key: 'statePending' },
     AVAILABLE: { status: 'completed', key: 'stateAvailable' },
     // a date is not a status (design.md badges): the expiry shows once, on the balance card
     EXPIRING: { status: 'completed', key: 'stateAvailable' },
@@ -144,11 +144,8 @@ export type RewardsHistoryRow = RewardHistoryRow | PaybackHistoryRow
 export const paybackReceiptPath = (row: Pick<PaybackHistoryRow, 'id' | 'paymentKind'>): string =>
     `/receipt/${encodeURIComponent(row.id)}?kind=${row.paymentKind}`
 
-/** the history screen shows this many rows; "See all" opens every row */
-export const REWARDS_HISTORY_PREVIEW = 3
-
 /** rewards lists this many friends, newest first as the api sends them; "See all" opens the people invited page */
-export const REWARDS_FRIENDS_PREVIEW = 10
+export const REWARDS_FRIENDS_PREVIEW = 3
 
 // a payback still on its way waits like a reward that has not unlocked
 const isWaiting = (row: RewardsHistoryRow) =>
@@ -222,7 +219,7 @@ export const rewardsOfferStopped = (apiOfferStopped: boolean, configOfferStopped
     apiOfferStopped || configOfferStopped
 
 /**
- * which facts a friend's sheet shows besides activity and the "Under review" badge. ios shows none
+ * which facts a friend's sheet shows besides activity and the "Pending" badge. ios shows none
  * of them (q4, TASK-25403: nothing that ties money or points to invites); a stopped offer shows no step
  */
 export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
@@ -230,6 +227,32 @@ export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
     nextStep: showMoney && !offerStopped,
     earned: showMoney,
 })
+
+/**
+ * the second line of a friend row: while the offer runs (and money shows), the friend's next step or
+ * that every step is done; otherwise the friend's activity
+ */
+export type FriendRowLine =
+    | { key: 'friendNext'; spendUsd: number; inviterRewardUsd: number }
+    | { key: 'friendAllStepsDone' }
+    | { key: ReturnType<typeof friendStatusKey> }
+
+export function friendRowLine(
+    friend: Pick<InvitedFriend, 'status' | 'nextStep'>,
+    showMoney: boolean,
+    offerStopped: boolean
+): FriendRowLine {
+    if (!friendFacts(showMoney, offerStopped).nextStep) return { key: friendStatusKey(friend.status) }
+    if (!friend.nextStep) return { key: 'friendAllStepsDone' }
+    return { key: 'friendNext', ...friend.nextStep }
+}
+
+/** how far the ring on a friend's avatar reaches toward the next step, 0 to 1; 0 draws no ring */
+export const friendRingProgress = (
+    friend: Pick<InvitedFriend, 'nextStep'>,
+    showMoney: boolean,
+    offerStopped: boolean
+): number => (friendFacts(showMoney, offerStopped).nextStep ? (friend.nextStep?.progress ?? 0) : 0)
 
 export const CIRCLE_CENTRE_ID = 'you'
 

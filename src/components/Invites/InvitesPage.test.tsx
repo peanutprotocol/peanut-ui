@@ -867,7 +867,7 @@ describe('invite and badge campaign routing boundaries', () => {
     })
 
     describe('friend offer line (TASK-25478)', () => {
-        const OFFER = 'Get $10 back on your first $100 spent with the Peanut Card or QR. Offer ends Jan 7.'
+        const OFFER = 'Get $10 back when you spend $100.'
         const DEFAULT = 'Create your wallet through this link and start sending and receiving money globally.'
         const renderGuestInvite = (referralOfferEligible: boolean | undefined) => {
             mockAuth.user = null
@@ -887,7 +887,7 @@ describe('invite and badge campaign routing boundaries', () => {
         })
         afterEach(() => jest.useRealTimers())
 
-        it('shows the offer and its end date when the api finds the visitor in a paid market', async () => {
+        it('shows the offer when the api finds the visitor in a paid market', async () => {
             renderGuestInvite(true)
             expect(await screen.findByText(OFFER)).toBeInTheDocument()
             expect(screen.queryByText(DEFAULT)).not.toBeInTheDocument()
