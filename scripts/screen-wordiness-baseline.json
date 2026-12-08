@@ -57,6 +57,7 @@
         "components/Send/link/views/Initial.link.send.view.tsx": 152,
         "components/Send/views/Contacts.view.tsx": 96,
         "components/Send/views/SendRouter.view.tsx": 80,
+        "components/Settings/NotificationsView.tsx": 84,
         "components/Setup/redesign/Celebration/CelebrationScreen.tsx": 102,
         "components/Setup/redesign/Email/EmailScreen.tsx": 79,
         "components/Setup/redesign/FinalConfirm/FinalConfirmScreen.tsx": 76,

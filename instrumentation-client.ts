@@ -1,5 +1,6 @@
 import { redactQrTelemetry } from '@/utils/qr-telemetry-privacy'
 import { redactLinkSecrets } from '@/utils/link-secret-privacy'
+import { redactAdClickIds } from '@/utils/ad-click-id-privacy'
 import { SESSION_RECORDING_PRIVACY } from '@/utils/replay-privacy'
 import { suppressDuplicateLogin } from '@/utils/login-once-per-session'
 import posthog from 'posthog-js'
@@ -136,7 +137,7 @@ if (
                 // resumed sessions and double-counts reloads (TASK-22516).
                 if (suppressDuplicateLogin(event) === null) return null
                 // Sampling runs last, so every kept event is already redacted.
-                const redacted = redactLinkSecrets(redactQrTelemetry(event))
+                const redacted = redactAdClickIds(redactLinkSecrets(redactQrTelemetry(event)))
                 return sampleAutocapture(redactAutocapture(redacted, window.location.href))
             },
             // Button and link clicks; before_send scrubs their text and attributes.

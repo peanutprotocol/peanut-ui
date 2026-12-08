@@ -72,11 +72,22 @@ it.each([false, true])('keeps send-link secrets out of PostHog, replay and Sentr
     expect(config.disable_capture_url_hashes).toBe(true)
     const event = config.before_send({
         event: 'claim_link_viewed',
-        properties: { $current_url: claimUrl, $referrer: setupRedirect },
-        $set_once: { $initial_current_url: claimUrl },
+        properties: {
+            $current_url: `${claimUrl.split('#')[0]}&twclid=TW_CLICK_999&utm_source=twitter#p=${SECRET}`,
+            $referrer: setupRedirect,
+            twclid: 'TW_CLICK_999',
+        },
+        $set_once: { $initial_current_url: claimUrl, $initial_fbclid: 'FB_CLICK_888' },
     })
     expect(JSON.stringify(event)).not.toContain(SECRET)
-    expect(event.properties.$current_url).toBe(`https://peanut.me${CLAIM_PATH}`)
+    expect(JSON.stringify(event)).not.toContain('TW_CLICK_999')
+    expect(JSON.stringify(event)).not.toContain('FB_CLICK_888')
+    expect(event.properties).not.toHaveProperty('twclid')
+    expect(event.$set_once).not.toHaveProperty('$initial_fbclid')
+    expect(event.properties.$current_url).toBe(`https://peanut.me${CLAIM_PATH}&utm_source=twitter`)
+    expect(
+        config.session_recording.maskCapturedNetworkRequestFn({ name: `${claimUrl}&fbclid=FB_NET` }).name
+    ).not.toContain('FB_NET')
     expect(config.session_recording.maskCapturedNetworkRequestFn({ name: claimUrl }).name).not.toContain(SECRET)
     expect(config.session_recording.maskCapturedNetworkRequestFn({ name: setupRedirect }).name).not.toContain(SECRET)
     expect(config.session_recording.maskAttributeFn('href', claimUrl)).not.toContain(SECRET)

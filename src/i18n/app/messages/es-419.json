@@ -686,6 +686,11 @@
         }
     },
     "settings": {
+        "adMeasurement": {
+            "title": "Medición de anuncios",
+            "body": "Usar tu actividad en la app, correo y datos del dispositivo para medir y mejorar nuestros anuncios.",
+            "saveFailed": "No pudimos guardar tu elección. Inténtalo de nuevo."
+        },
         "language": {
             "title": "Idioma"
         },

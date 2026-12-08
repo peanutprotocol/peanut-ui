@@ -21,6 +21,7 @@ import {
     copyClipboardHandoff,
     parseDeferredPayload,
     playStoreUrlWithReferrer,
+    registerWebDistinctId,
     trackDeferredHandoffCreated,
 } from '@/utils/deferred-link'
 import { storeForDevice, storeIcon, trackStoreClick } from '@/utils/migration.utils'
@@ -103,9 +104,14 @@ export default function SmartStoreRedirect() {
         }
         // A native-flavored web build can lack the bridge and still need the store page.
         if (!isNativeBridge()) return
-        // Installed apps apply the QR's context immediately, then open its destination.
-        const dest = parsed ? applyDeferredPayload(parsed).dest : null
-        router.replace(dest ?? '/home')
+        // Installed apps apply the QR/Universal Link context immediately, then open its destination.
+        if (parsed) {
+            const dest = applyDeferredPayload(parsed).dest
+            registerWebDistinctId(parsed)
+            router.replace(dest ?? '/home')
+        } else {
+            router.replace('/home')
+        }
         return undefined
     }, [router])
     const inNativeApp = mounted && nativePlatform.isNativeBridge

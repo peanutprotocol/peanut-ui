@@ -3,7 +3,7 @@
 // on web, use the normal path-based urls.
 
 import { couldBeRecipient, isPlausibleUsername, isReservedRoute } from '@/constants/routes'
-import { isAcquisitionSlug, TRACKED_LINK_ORIGIN } from '@/features/tracked-links/contract'
+import { isAcquisitionSlug, OPEN_LINK_ORIGIN, TRACKED_LINK_ORIGIN } from '@/features/tracked-links/contract'
 import { LOTTIE_PROFILE_ENABLED } from '@/constants/dev-tools.consts'
 import { isCapacitor } from './capacitor'
 import { sanitizeRedirectURL } from './cookie-url.utils'
@@ -13,6 +13,7 @@ import { sanitizeRedirectURL } from './cookie-url.utils'
 // NEXT_PUBLIC_BASE_URL: a build pointed at a preview origin must still route a
 // real peanut.me notification link.
 const APP_HOSTS = /^(.+\.)?peanut\.me$/
+const HANDOFF_ORIGINS: ReadonlySet<string> = new Set([TRACKED_LINK_ORIGIN, OPEN_LINK_ORIGIN])
 
 export function profileUrl(username: string, native = isCapacitor()): string {
     return native ? `/profile/view?username=${encodeURIComponent(username)}` : `/${username}`
@@ -105,7 +106,7 @@ function mapDeepLink(url: string): string | null {
 
     // A tracked handoff opening the app runs the exported /app bootstrap, which checks its fields.
     if (parsed.pathname.replace(/\/$/, '') === '/home' && parsed.searchParams.has('tl')) {
-        if (parsed.origin !== TRACKED_LINK_ORIGIN || parsed.username || parsed.password) return null
+        if (!HANDOFF_ORIGINS.has(parsed.origin) || parsed.username || parsed.password) return null
         const slug = parsed.searchParams.get('tl')
         if (!isAcquisitionSlug(slug) || parsed.searchParams.getAll('tl').length > 1) return null
         const params = new URLSearchParams({ tl: slug })
@@ -123,6 +124,22 @@ function mapDeepLink(url: string): string | null {
         if (continuation)
             for (const campaign of parsed.searchParams.getAll('badge_campaign'))
                 params.append('badge_campaign', campaign)
+        return `/app?${params}`
+    }
+
+    // Cross-host iOS Universal Link handoff (https://open.peanut.me/...?pnutdl=1&...):
+    // forward only deferred-payload fields to the existing /app bootstrap, which runs
+    // parseDeferredPayload + applyDeferredPayload (zero second parser).
+    if (parsed.hostname === 'open.peanut.me') {
+        if (parsed.origin !== OPEN_LINK_ORIGIN || parsed.username || parsed.password) return null
+        if (parsed.searchParams.get('pnutdl') !== '1' || parsed.searchParams.getAll('pnutdl').length > 1) return null
+        const params = new URLSearchParams({ pnutdl: '1' })
+        for (const key of ['at', 'attribution', 'wid', 'lang', 'invite', 'acq_invite', 'dest']) {
+            if (parsed.searchParams.getAll(key).length === 1) params.set(key, parsed.searchParams.get(key)!)
+        }
+        for (const key of ['badge_campaign', 'campaign', 'campaignTag']) {
+            for (const value of parsed.searchParams.getAll(key)) params.append(key, value)
+        }
         return `/app?${params}`
     }
 
