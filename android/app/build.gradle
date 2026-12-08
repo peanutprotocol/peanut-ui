@@ -142,6 +142,10 @@ dependencies {
     // play install referrer — deferred deep linking (InstallReferrerPlugin.java)
     implementation "com.android.installreferrer:installreferrer:2.2"
 
+    // Android advertising ID, the device_id of the X install report (InstallReferrerPlugin.java, TASK-25637).
+    // 18.3.0 = newest release past the 14-day supply-chain floor (published 2026-01-22).
+    implementation "com.google.android.gms:play-services-ads-identifier:18.3.0"
+
     // Current Play country for transient product availability (not install attribution).
     implementation "com.android.billingclient:billing:8.3.0"
 

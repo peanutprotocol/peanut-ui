@@ -12,7 +12,7 @@ import { isValidLocale } from '@/i18n/config'
 import { type AppLocale, resolveLocaleOrNull } from '@/i18n/app/config'
 import { hasNativeSession } from './auth-token'
 import { isAndroidNative, isIOSNative } from './capacitor'
-import { nativeCapability } from './native-capability'
+import { installReferrerCapability as InstallReferrer } from './install-referrer-capability'
 import { sanitizeRedirectURL } from './cookie-url.utils'
 import { toInviteCode } from './invite-code.utils'
 import { deepLinkToNativePath } from './native-routes'
@@ -251,13 +251,6 @@ function parseAttributionHandoff(value: string | null): SignupAttributionContext
         return null
     }
 }
-
-// app-local android plugin (InstallReferrerPlugin.java); absent on iOS/web and
-// on older binaries running OTA'd JS, which the capability turns into null.
-const InstallReferrer = nativeCapability<{ getReferrer(options?: undefined): Promise<{ referrer: string | null }> }>(
-    'InstallReferrer',
-    { platforms: ['android'] }
-)
 
 /** raw play install referrer string, or null anywhere it can't be read. */
 export async function readInstallReferrer(): Promise<string | null> {

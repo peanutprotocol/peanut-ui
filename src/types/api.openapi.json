@@ -429,6 +429,124 @@
 				}
 			}
 		},
+		"/app-events/config": {
+			"get": {
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"enabled": true,
+									"startedAt": "2026-01-01T00:00:00.000Z"
+								},
+								"schema": {
+									"properties": {
+										"enabled": {
+											"type": "boolean"
+										},
+										"startedAt": {
+											"anyOf": [
+												{
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										}
+									},
+									"required": [
+										"enabled",
+										"startedAt"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/app-events/install": {
+			"post": {
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"advertisingId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"advertisingIdState": {
+										"enum": [
+											"present",
+											"none",
+											"unknown"
+										],
+										"type": "string"
+									},
+									"installationId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"installedAt": {
+										"format": "date-time",
+										"type": "string"
+									},
+									"platform": {
+										"maxLength": 16,
+										"type": "string"
+									},
+									"userAgent": {
+										"maxLength": 512,
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"installationId",
+									"installedAt",
+									"platform",
+									"userAgent"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"202": {
+						"content": {
+							"application/json": {
+								"example": {
+									"accepted": true,
+									"installationId": "3f0c2a5e-8d1b-4c7a-9e2f-6b5d4a3c2b1a"
+								},
+								"schema": {
+									"properties": {
+										"accepted": {
+											"type": "boolean"
+										},
+										"installationId": {
+											"format": "uuid",
+											"type": "string"
+										}
+									},
+									"required": [
+										"accepted"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
 		"/apple-app-site-association": {
 			"get": {
 				"responses": {
@@ -49571,6 +49689,194 @@
 										"residence",
 										"depositAccounts",
 										"supportLinkedAccounts"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/me/ad-measurement": {
+			"get": {
+				"parameters": [
+					{
+						"in": "query",
+						"name": "installationId",
+						"required": false,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"available": true,
+									"enabled": true
+								},
+								"schema": {
+									"properties": {
+										"available": {
+											"type": "boolean"
+										},
+										"enabled": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"enabled",
+										"available"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			},
+			"put": {
+				"parameters": [
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"enabled": {
+										"type": "boolean"
+									},
+									"installationId": {
+										"format": "uuid",
+										"type": "string"
+									},
+									"source": {
+										"anyOf": [
+											{
+												"enum": [
+													"signup"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"settings"
+												],
+												"type": "string"
+											}
+										]
+									},
+									"userAgent": {
+										"maxLength": 512,
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"enabled"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"available": true,
+									"enabled": true
+								},
+								"schema": {
+									"properties": {
+										"available": {
+											"type": "boolean"
+										},
+										"enabled": {
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"enabled",
+										"available"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
 									],
 									"type": "object"
 								}
