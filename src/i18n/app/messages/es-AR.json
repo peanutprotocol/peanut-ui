@@ -2133,7 +2133,7 @@
             "description": "Compartí tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
-            "descriptionOffer": "Regalá USD {reward} de vuelta, ganá USD {inviterReward}.",
+            "descriptionOffer": "Invitá a un amigo. Cuando gaste USD {spend}, ganás USD {inviterReward}.",
             "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR."
         },
         "confirmInviteModal": {

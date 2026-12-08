@@ -4593,7 +4593,7 @@
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
             "descriptionNoRewards": "Share your link so friends can join you on Peanut.",
-            "descriptionOffer": "Give ${reward} back, get ${inviterReward}.",
+            "descriptionOffer": "Invite a friend. When they spend ${spend}, you get ${inviterReward}.",
             "shareTextOffer": "Join me on Peanut. In eligible countries, get ${reward} back on your first ${spend} spent with the Peanut Card or QR."
         },
         "confirmInviteModal": {
