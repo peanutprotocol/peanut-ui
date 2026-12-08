@@ -11,8 +11,9 @@ import { VerificationDrawerHost } from '../components/VerificationDrawerHost'
 let resolveClose: () => void
 const mockClose = jest.fn(() => new Promise<void>((resolve) => (resolveClose = resolve)))
 const mockPush = jest.fn()
-let mockDrawer = 'crypto'
+let mockDrawer: string | null = 'crypto'
 let mockSubject = 'bank'
+const mockBankSetupMount = jest.fn()
 let mockCapabilities: Record<string, unknown> = {}
 let mockIdCheck: 'start' | 'resume' | 'wait' | null = null
 const mockOpenIdCheck = jest.fn()
@@ -62,6 +63,17 @@ jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSup
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 // the closed-row drawer reads half the app and plays no part here
 jest.mock('@/features/deposit-accounts/components/ClosedRowDrawer', () => ({ ClosedRowDrawer: () => null }))
+jest.mock('@/features/paperwork-verification/components/BankSetupLauncher', () => {
+    const React = require('react')
+    return {
+        BankSetupLauncher: ({ openPage }: { openPage: () => void }) => {
+            React.useEffect(() => {
+                mockBankSetupMount()
+            }, [])
+            return <button data-testid="bank-setup-launcher" onClick={openPage} />
+        },
+    }
+})
 
 beforeEach(() => {
     jest.clearAllMocks()
@@ -322,5 +334,33 @@ describe('the one-account drawer transitions while open', () => {
         fireEvent.click(screen.getByTestId('account-drawer-working-route'))
         await act(async () => resolveClose())
         expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+
+    it('clears bankSetup state when Accounts drawer closes so reopening never auto-restarts activation (F0570)', () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'not_set_up',
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'not_set_up', link: 'set-up' }],
+            holders: { user: [], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: false,
+            hasWorkingBank: false,
+            lateWait: false,
+        }
+        const view = renderWithIntl(<VerificationDrawerHost />)
+        expect(mockBankSetupMount).not.toHaveBeenCalled()
+
+        fireEvent.click(screen.getByTestId('verification-account-link-USD'))
+        expect(mockBankSetupMount).toHaveBeenCalledTimes(1)
+
+        // Closing the Accounts drawer clears bankSetup so reopening it does not remount BankSetupLauncher.
+        mockDrawer = null
+        view.rerender(<VerificationDrawerHost />)
+        mockDrawer = 'accounts'
+        view.rerender(<VerificationDrawerHost />)
+        expect(mockBankSetupMount).toHaveBeenCalledTimes(1)
+        expect(screen.queryByTestId('bank-setup-launcher')).not.toBeInTheDocument()
     })
 })

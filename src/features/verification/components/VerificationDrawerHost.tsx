@@ -110,6 +110,11 @@ function VerificationDrawers() {
     const capNudge = useCapNudge()
     // "Set up" on a bank account before bank is set up: here, or Bridge's terms first (Aleks, 2026-12-04)
     const [bankSetup, setBankSetup] = useState<{ tap: number; corridor: string } | null>(null)
+    // Clear the tap whenever the Accounts drawer leaves so reopening it never remounts
+    // BankSetupLauncher and auto-fires bank activation unprompted.
+    useEffect(() => {
+        if (drawer !== 'accounts') setBankSetup(null)
+    }, [drawer])
 
     const report = capabilities.features ?? UNKNOWN_REPORT
     const residenceIso2 = residenceIso2s[0]
@@ -366,7 +371,10 @@ function VerificationDrawers() {
                 return (
                     <AccountsDrawer
                         open
-                        onClose={close}
+                        onClose={() => {
+                            setBankSetup(null)
+                            void close()
+                        }}
                         model={model}
                         providers={{
                             accounts: entryProviderId(report.bank, { feature: 'bank', residenceIso2 }),
@@ -394,7 +402,11 @@ function VerificationDrawers() {
                                 <BankSetupLauncher
                                     key={bankSetup.tap}
                                     nested
-                                    openPage={() => go(CLAIM_HREF(bankSetup.corridor))}
+                                    openPage={() => {
+                                        const corridor = bankSetup.corridor
+                                        setBankSetup(null)
+                                        go(CLAIM_HREF(corridor))
+                                    }}
                                 />
                             )
                         }
