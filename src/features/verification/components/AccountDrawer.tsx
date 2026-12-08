@@ -115,11 +115,6 @@ export function AccountDrawer({
                             <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>
                         </div>
                     )}
-                    {late && (
-                        <div>
-                            <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
-                        </div>
-                    )}
                     {word === 'action_needed' ? (
                         <>
                             <Button variant="primary" className="w-full" onClick={onStep}>
@@ -164,6 +159,12 @@ export function AccountDrawer({
                         <Button variant="primary" className="w-full" onClick={onClose}>
                             {tCommon('gotIt')}
                         </Button>
+                    )}
+                    {/* the support link sits under the button, as every tertiary does (design.md, tertiary CTA) */}
+                    {late && (
+                        <div className="mt-2 flex justify-center">
+                            <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
+                        </div>
                     )}
                 </div>
             </DrawerContent>

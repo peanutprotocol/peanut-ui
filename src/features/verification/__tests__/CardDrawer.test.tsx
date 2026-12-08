@@ -72,7 +72,11 @@ describe('a card wait escalates after a week', () => {
         expect(drawer).not.toHaveTextContent(messages.verification.drawers.nothingToDo)
         fireEvent.click(screen.getByText(messages.verification.late.messageUs))
         expect(onContactSupport).toHaveBeenCalled()
-        expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
+        const gotIt = screen.getByRole('button', { name: messages.common.gotIt })
+        // the support link is the tertiary under the button (design.md, tertiary CTA)
+        expect(gotIt.compareDocumentPosition(screen.getByText(messages.verification.late.messageUs))).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING
+        )
     })
 })
 

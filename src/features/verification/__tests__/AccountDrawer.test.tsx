@@ -138,7 +138,11 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
         expect(drawer).not.toHaveTextContent(messages.verification.drawers.nothingToDo)
         fireEvent.click(screen.getByText(messages.verification.late.messageUs))
         expect(onContactSupport).toHaveBeenCalled()
-        expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
+        const gotIt = screen.getByRole('button', { name: messages.common.gotIt })
+        // the support link is the tertiary under the button (design.md, tertiary CTA)
+        expect(gotIt.compareDocumentPosition(screen.getByText(messages.verification.late.messageUs))).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING
+        )
     })
 
     it('a wait with no since never escalates', () => {
@@ -197,8 +201,11 @@ describe('working route and accept-terms CTA (Release 172)', () => {
         expect(drawer).toHaveTextContent(
             `${messages.verification.drawers.reviewing} ${messages.verification.late.body}`
         )
-        expect(screen.getByTestId('account-drawer-working-route')).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: messages.verification.late.messageUs }))
+        const route = screen.getByTestId('account-drawer-working-route')
+        const support = screen.getByRole('button', { name: messages.verification.late.messageUs })
+        // the support link is the tertiary under the button (design.md, tertiary CTA)
+        expect(route.compareDocumentPosition(support)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        fireEvent.click(support)
         expect(onContactSupport).toHaveBeenCalledTimes(1)
     })
 

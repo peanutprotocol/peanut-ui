@@ -381,6 +381,12 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         { residence: 'DE', bank: { USD: IN_REVIEW, EUR: IN_REVIEW } },
         'USD'
     ),
+    'verification-account-under-review-late': fixture(
+        'account',
+        'The USD drawer after a week under review: "This is taking longer than usual.", Add money with crypto, and Contact support under it.',
+        { residence: 'DE', bank: { USD: { ...IN_REVIEW, since: LONG_AGO }, EUR: IN_REVIEW } },
+        'USD'
+    ),
     'verification-account-address-needed': fixture(
         'account',
         'Mock "Proof of address needed", the USD drawer: the step button and Not now.',
