@@ -887,8 +887,11 @@ export async function pasteClipboardHandoff(): Promise<ClipboardPasteResult> {
     await restorePayload(payload, 'clipboard', PASTE_TAP_FIELDS)
     // the hand-off is off the clipboard now
     forgetClipboardUrl()
-    // the tapped link's own inviter, not an older stash that outranks it
-    const inviter = handoffInviteCode(payload.invite) ?? (payload.acquisitionInvite ? readInviteCode() : '')
+    // the tapped link's own inviter, not an older stash that outranks it; a passive one only when the stash took it
+    const acq = payload.acquisitionInvite ? toInviteCode(payload.acquisitionInvite) : ''
+    const inviter =
+        handoffInviteCode(payload.invite) ??
+        (acq && readInviteIntent() === 'acquisition' && readInviteCode() === acq ? acq : '')
     return inviter ? { outcome: 'found', inviter } : { outcome: 'no-invite' }
 }
 

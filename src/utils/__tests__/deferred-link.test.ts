@@ -1483,6 +1483,23 @@ describe('pasteClipboardHandoff', () => {
         expect(clipboardWrite).toHaveBeenCalledWith({ string: ' ' })
         expect(clipboardMayHoldHandoff()).toBe(false)
     })
+
+    it('fills a passive inviter the stash took', async () => {
+        await launchWithUrl()
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&acq_invite=alice') })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'found', inviter: 'alice' })
+        expect(readInviteIntent()).toBe('acquisition')
+    })
+
+    it('does not fill an older stash when the stash refused the passive inviter', async () => {
+        stashInvite('bobby', EInviteType.DIRECT, 'deep_link')
+        await launchWithUrl()
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&acq_invite=alice') })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'no-invite' })
+        expect(readInviteCode()).toBe('bobby')
+    })
 })
 
 // The point of these: an empty clipboard and a declined paste prompt both yield
