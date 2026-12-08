@@ -67,6 +67,22 @@ export const STORE_URL = {
     android: 'https://play.google.com/store/apps/details?id=me.peanut.wallet',
 } as const
 
+/**
+ * Builds an App Store URL carrying Apple's `ct=<campaign>` campaign token when
+ * `NEXT_PUBLIC_APP_STORE_PROVIDER_TOKEN` (`pt`) is configured. Apple limits `ct`
+ * to 40 characters; anything outside `[A-Za-z0-9_-]` is normalized to `-`.
+ */
+export function iosStoreUrlWithCampaign(campaign?: string | null): string {
+    if (!APP_STORE_PROVIDER_TOKEN) return IOS_STORE_URL
+    const normalized = campaign
+        ?.trim()
+        .replace(/[^A-Za-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40)
+    const ct = normalized || 'web'
+    return `${IOS_STORE_URL}?pt=${APP_STORE_PROVIDER_TOKEN}&ct=${encodeURIComponent(ct)}&mt=8`
+}
+
 export const STORE_NAME = {
     ios: 'App Store',
     android: 'Google Play',
