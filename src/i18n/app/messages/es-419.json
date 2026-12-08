@@ -2336,7 +2336,7 @@
             "supportOrderPrefill": "La orden de depósito en pesos {orderId} terminó. Puede que haya enviado dinero.",
             "sendTo": "Enviar a",
             "validFor": "Válido por",
-            "detailsComeNext": "Luego verás los datos bancarios. Sirven por 30 minutos.",
+            "detailsComeNext": "Luego verás los datos bancarios. Sirven por tiempo limitado.",
             "orderCheckingTitle": "Revisando la orden",
             "orderCheckingDescription": "Estamos revisando si llegó una transferencia.",
             "startNewDeposit": "Iniciar un nuevo depósito",

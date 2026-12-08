@@ -1303,7 +1303,7 @@
             "sendOnlyOwnAccountTitle": "Enviá solo desde una cuenta a tu nombre",
             "transferExpiredDescription": "Esta orden de depósito venció. ¿Ya enviaste dinero? Contactá a soporte.",
             "orderFailedDescription": "Esta orden de depósito no se completó. ¿Ya enviaste dinero? Contactá a soporte.",
-            "detailsComeNext": "Después vas a ver los datos bancarios. Sirven por 30 minutos.",
+            "detailsComeNext": "Después vas a ver los datos bancarios. Sirven por tiempo limitado.",
             "startNewDeposit": "Iniciar un nuevo depósito",
             "shareOwnAccountOnly": "Envialo solo desde una cuenta bancaria a mi nombre. Las transferencias desde cuentas de terceros no se pueden acreditar.",
             "etaInstant": "Normalmente en minutos",

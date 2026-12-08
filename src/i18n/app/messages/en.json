@@ -2336,7 +2336,7 @@
             "supportOrderPrefill": "Peso deposit order {orderId} ended. I may have sent money.",
             "sendTo": "Send to",
             "validFor": "Valid for",
-            "detailsComeNext": "Bank details come next. They work for 30 minutes.",
+            "detailsComeNext": "Bank details come next. They work for a limited time.",
             "orderCheckingTitle": "Checking the order",
             "orderCheckingDescription": "We're checking whether a transfer arrived.",
             "startNewDeposit": "Start a new deposit",
