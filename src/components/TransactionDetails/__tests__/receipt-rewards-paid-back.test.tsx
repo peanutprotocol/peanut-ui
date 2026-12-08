@@ -89,69 +89,45 @@ const renderReceipt = (entry: HistoryEntry) =>
 
 /** a row's text, read through its label */
 const row = (label: string) => screen.getByText(label).closest('.ds-data-row')?.textContent
-/** the three rows of the Rewards group, in order */
-const paybackRows = (labels: string[]) =>
-    labels.map((label) => screen.getByText(label).closest('.ds-data-row')).map((el) => el?.textContent)
+/** every row label of the receipt card, in order */
+const labels = () =>
+    Array.from(document.querySelectorAll('.ds-data-row')).map((el) => el.firstElementChild?.textContent ?? '')
 
 beforeEach(() => {
     mockIOS = false
 })
 
-describe('receipt Rewards rows: Total, Paid back from Rewards, Spent from balance', () => {
-    it('splits a card payment Rewards PAID back into the Total and its two parts, with no badge (completed is the base state)', () => {
+describe('receipt Rewards row', () => {
+    it('shows a card payment Rewards PAID back as one Rewards row under Points earned, with no badge (Konrad, 8 Dec)', () => {
         renderReceipt(cardPayment({ amountUsd: 20, state: 'PAID' }))
 
-        expect(paybackRows(['Total', 'Paid back from Rewards', 'Spent from balance'])).toEqual([
-            'Total$24.50',
-            'Paid back from Rewards$20',
-            'Spent from balance$4.50',
-        ])
-        // the Total is its own group; the two parts share the next one (Konrad's review, TASK-25297)
-        const group = (label: string) => screen.getByText(label).closest('.ds-data-row-group')
-        expect(group('Total')).not.toBe(group('Paid back from Rewards'))
-        expect(group('Paid back from Rewards')).toBe(group('Spent from balance'))
+        expect(row('Rewards')).toBe('Rewards+$20')
+        const order = labels()
+        expect(order.indexOf('Rewards')).toBeGreaterThan(order.indexOf('Card provider'))
+        // no Total and no split by source: the Rewards row says it all
+        expect(screen.queryByText('Total')).not.toBeInTheDocument()
+        expect(screen.queryByText(/spent from/i)).not.toBeInTheDocument()
         expect(screen.queryByText('Pending')).not.toBeInTheDocument()
-        expect(screen.queryByText(/-\$/)).not.toBeInTheDocument()
     })
 
-    it('shows only the Total and the Pending Rewards part of a QR payment while the payback is PENDING', () => {
+    it('marks a QR payment payback Pending while it is PENDING', () => {
         renderReceipt(qrPayment({ amountUsd: 2.5, state: 'PENDING' }))
 
-        // the balance paid the whole charge and the payback may never land, so no balance row until it is PAID (Kush K5)
-        expect(row('Total')).toBe('Total$8.06')
-        expect(row('Paid back from Rewards')).toBe('Paid back from RewardsPending$2.50')
-        expect(screen.queryByText('Spent from balance')).not.toBeInTheDocument()
-        expect(screen.queryByText(/≈/)).not.toBeInTheDocument()
+        expect(row('Rewards')).toBe('RewardsPending+$2.50')
+        expect(screen.queryByText('Total')).not.toBeInTheDocument()
     })
 
-    it('rounds the Total and the Rewards part to the cent first, so the two parts add up to the Total', () => {
-        renderReceipt(qrPayment({ amountUsd: 1.005, state: 'PAID' }, '8.062211'))
+    it('rounds the amount half-up to the cent', () => {
+        renderReceipt(qrPayment({ amountUsd: 1.005, state: 'PAID' }))
 
-        // half-up as every amount rounds, though 1.005 * 100 is 100.49999999999999 in floating point: $8.06 = $1.01 + $7.05
-        expect(row('Total')).toBe('Total$8.06')
-        expect(row('Paid back from Rewards')).toBe('Paid back from Rewards$1.01')
-        expect(row('Spent from balance')).toBe('Spent from balance$7.05')
+        // 1.005 * 100 is 100.49999999999999 in floating point
+        expect(row('Rewards')).toBe('Rewards+$1.01')
     })
 
-    it.each([
-        ['PAID', 'Paid back from Rewards$2.50'],
-        ['PENDING', 'Paid back from RewardsPending$2.50'],
-    ] as const)(
-        'shows only the Rewards part of a %s payback when the payment has no USD amount to split',
-        (state, text) => {
-            renderReceipt(qrPayment({ amountUsd: 2.5, state }, ''))
-
-            expect(row('Paid back from Rewards')).toBe(text)
-            expect(screen.queryByText('Total')).not.toBeInTheDocument()
-            expect(screen.queryByText('Spent from balance')).not.toBeInTheDocument()
-        }
-    )
-
-    it.each(['FAILED', 'CANCELLED'])('shows no Rewards rows for a %s payback, as if there were none', (state) => {
+    it.each(['FAILED', 'CANCELLED'])('shows no Rewards row for a %s payback, as if there were none', (state) => {
         renderReceipt(qrPayment({ amountUsd: 2.5, state } as unknown as RewardsPaidBackView))
 
-        expect(screen.queryByText(/spent from/i)).not.toBeInTheDocument()
-        expect(screen.queryByText('Total')).not.toBeInTheDocument()
+        expect(screen.queryByText('Rewards')).not.toBeInTheDocument()
         expect(screen.queryByText('Pending')).not.toBeInTheDocument()
     })
 
@@ -159,22 +135,20 @@ describe('receipt Rewards rows: Total, Paid back from Rewards, Spent from balanc
         ['card', cardPayment()],
         ['QR', qrPayment()],
     ])(
-        'shows no Rewards rows on a %s payment without the field: not paid back, or the shared receipt',
+        'shows no Rewards row on a %s payment without the field: not paid back, or the shared receipt',
         (_kind, entry) => {
             renderReceipt(entry)
 
-            expect(screen.queryByText(/spent from/i)).not.toBeInTheDocument()
-            expect(screen.queryByText('Total')).not.toBeInTheDocument()
+            expect(screen.queryByText('Rewards')).not.toBeInTheDocument()
             expect(screen.queryByText('Pending')).not.toBeInTheDocument()
         }
     )
 
-    it('on iOS states what Peanut spent without calling it a reward (App Store 3.1.5)', () => {
+    it('on iOS states what Peanut spent without calling it a reward or adding a sign (App Store 3.1.5)', () => {
         mockIOS = true
         renderReceipt(cardPayment({ amountUsd: 20, state: 'PAID' }))
 
         expect(row('Spent from Peanut')).toBe('Spent from Peanut$20')
-        expect(row('Spent from balance')).toBe('Spent from balance$4.50')
         expect(screen.queryByText(/rewards/i)).not.toBeInTheDocument()
     })
 

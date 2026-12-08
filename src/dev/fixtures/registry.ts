@@ -6138,7 +6138,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'card-receipt-rewards-paid-back': {
         route: `/history?tx=${CARD_SPEND_PAID_BACK_ENTRY.uuid}`,
-        about: "The owner's receipt of a card payment that Rewards paid back: Total $24.50, Spent from Rewards $20, Spent from balance $4.50 (TASK-25308).",
+        about: "The owner's receipt of a card payment that Rewards paid back: one Rewards row, +$20, under Points earned (TASK-25308).",
         responses: {
             'GET /users/history': { entries: [CARD_SPEND_PAID_BACK_ENTRY], hasMore: false },
             [`GET /history/${CARD_SPEND_PAID_BACK_ENTRY.uuid}`]: CARD_SPEND_PAID_BACK_ENTRY,
