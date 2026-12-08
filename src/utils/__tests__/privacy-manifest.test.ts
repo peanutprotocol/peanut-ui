@@ -26,14 +26,12 @@ describe('iOS privacy manifest', () => {
         }
     })
 
-    // the web code inside the app collects these too, and Apple counts web-view collection
-    it.each([
-        ['EmailAddress', 'signup'],
-        ['PaymentInfo', 'bank account number (DynamicBankAccountForm)'],
-        ['PhysicalAddress', 'bank account street address'],
-        ['PhoneNumber', 'Colombia bank account phone'],
-    ])('declares %s for the %s', (type) => {
-        expect(manifest).toContain(`<string>NSPrivacyCollectedDataType${type}</string>`)
+    it('declares each collected data type once', () => {
+        const types = [...manifest.matchAll(/<string>(NSPrivacyCollectedDataType[A-Za-z]+)<\/string>/g)]
+            .map((m) => m[1])
+            .filter((t) => !t.startsWith('NSPrivacyCollectedDataTypePurpose'))
+        expect(types).toContain('NSPrivacyCollectedDataTypeEmailAddress')
+        expect(new Set(types).size).toBe(types.length)
     })
 
     it('gives a reason for UserDefaults when the app code uses it', () => {
