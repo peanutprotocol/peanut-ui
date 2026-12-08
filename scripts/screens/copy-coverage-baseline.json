@@ -2379,6 +2379,7 @@
         "withdraw.bankForm.documentTypeRequired": "No capture state shows this copy yet",
         "withdraw.bankForm.email": "No capture state shows this copy yet",
         "withdraw.bankForm.emailRequired": "No capture state shows this copy yet",
+        "withdraw.bankForm.ibanCountryLetters": "An error for typed input: no capture state types into the bank form",
         "withdraw.bankForm.ibanInvalid": "No capture state shows this copy yet",
         "withdraw.bankForm.ibanRequired": "No capture state shows this copy yet",
         "withdraw.bankForm.ibanUnsupported": "No capture state shows this copy yet",
