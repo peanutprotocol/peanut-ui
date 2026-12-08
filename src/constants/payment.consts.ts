@@ -50,30 +50,23 @@ export const MAX_QR_PAYMENT_AMOUNT_FOREIGN = 2000 // max per transaction for for
 export const MIN_PIX_AMOUNT_BRL = 1
 
 /**
- * Static fallback for the card-vs-local-rail markup. The model itself lives in
- * the backend at `GET /fx/card-markup` (see mono `engineering/api/fx.md`), which
- * computes ARS live against the official rate. This map is the client's last
- * resort when that call fails, AND
- * the eligibility gate (`hasCardMarkupComparison`) — only currencies here
- * render the "vs card" surfaces at all.
+ * Eligibility gate for the "vs card" comparison surfaces (`hasCardMarkupComparison`).
  *
- * Keep the values aligned with the backend's `CARD_MARKUP_STATIC_PCT`.
+ * The comparison itself is computed live in the backend at `GET /fx/card-markup`
+ * (see mono `engineering/api/fx.md`), comparing Peanut's rate against Visa's
+ * foreign-card tourist rate for ARS. No static fallback percentage is kept here:
+ * if live rates are unavailable or stale, callers hide the comparison.
  *
- * - ARS: 9.13% — historical empirical figure for the official-vs-local-rail
- *        rate spread + issuer markup.
- *
- * BRL has no entry, on purpose. A foreign card that pays in BRL in Brazil
- * pays no IOF, and Peanut's own data shows a BRL purchase costs about the
- * same on the Peanut Card and on Pix. No percentage and no card comparison
- * may be shown for Brazil (mono `product/pricing.md`, row B-4).
+ * BRL is excluded on purpose. A foreign card paying in BRL in Brazil pays no
+ * IOF, and Peanut's own data plus live Visa BRL quotes show a BRL purchase
+ * costs about the same on a foreign card and on Pix. No percentage and no card
+ * comparison may be shown for Brazil (mono `product/pricing.md`, row B-4).
  *
  * Only currencies with a real card-vs-local-rail gap belong here. USD / EUR /
  * GBP / MXN spend doesn't show a meaningful enough delta to be a marketing
  * point and should NOT be added.
  */
-export const CARD_FX_MARKUP_BY_CURRENCY: Record<string, number> = {
-    ARS: 0.0913,
-}
+export const CARD_COMPARISON_CURRENCIES: ReadonlySet<string> = new Set(['ARS'])
 
 /**
  * validate if amount meets minimum requirement for a payment method

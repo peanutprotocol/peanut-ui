@@ -58,9 +58,9 @@ export function QrPaySuccessView() {
     const splitNavigatedRef = useRef(false)
 
     // Live card-vs-local-rail markup, driven by Manteca's rate + (for ARS)
-    // BCRA's official rate. Same hook (and cache entry) the confirm screen's
-    // "Save vs card" row reads — keeps the two in sync. A currency with no card
-    // comparison (BRL) sends no request at all.
+    // Visa's tourist card rate. Same hook (and cache entry) the confirm
+    // screen's "Save vs card" row reads — keeps the two in sync. A currency
+    // with no card comparison (BRL) sends no request at all.
     const { data: cardMarkup } = useCardMarkupRate(
         hasCardMarkupComparison(currency?.code) ? currency?.code : undefined,
         currency?.price
@@ -72,9 +72,9 @@ export function QrPaySuccessView() {
     // most; the old page returned null from the same race.
     if (!paidLocalAmount || !currency) return null
 
-    // Show "saved $X vs card" only for currencies with a meaningful
-    // card-vs-local-rail gap (ARS; never BRL — see CARD_FX_MARKUP_BY_CURRENCY).
-    // Rate is live (BCRA for ARS) via useCardMarkupRate above.
+    // Show "saved $X vs card" only for currencies with a meaningful live
+    // card-vs-local-rail gap (ARS; never BRL — see CARD_COMPARISON_CURRENCIES).
+    // Rate is live (Visa tourist card rate for ARS) via useCardMarkupRate above.
     const savingsInCents = calculateSavingsInCents(usdAmount, cardMarkup?.rate)
     const showSavingsMessage = savingsInCents > 0 && hasCardMarkupComparison(currency?.code)
     // < $1 reads in cents, otherwise in dollars — same split the old English-only util made

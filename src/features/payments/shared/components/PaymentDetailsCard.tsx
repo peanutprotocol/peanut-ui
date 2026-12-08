@@ -74,7 +74,7 @@ export function PaymentDetailsCard({
             key: 'savings',
             label: t('info.saveVsCard'),
             value: `~$${savings.usd}`,
-            // ARS is the only currency with a card comparison (see CARD_FX_MARKUP_BY_CURRENCY)
+            // ARS is the only currency with a card comparison (see CARD_COMPARISON_CURRENCIES)
             moreInfoText: t('info.saveVsCardTooltipArs'),
         })
     }

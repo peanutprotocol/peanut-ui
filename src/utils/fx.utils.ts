@@ -223,6 +223,12 @@ function positiveDecimal(value: unknown): number | null {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : null
 }
 
+function nonNegativeDecimal(value: unknown): number | null {
+    if (typeof value !== 'string' || !PLAIN_DECIMAL.test(value)) return null
+    const parsed = Number(value)
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+}
+
 /**
  * Three outcomes, not two. "The backend published no comparison" and "the
  * response could not be trusted" must stay apart: the first has to render
@@ -260,13 +266,14 @@ function parseCardMarkupResponse(value: unknown, currency: string, lockedPeanutR
     if (!Number.isFinite(markupPct) || markupPct < 0) return INVALID
     if (markupPct === 0) return NONE
     if (markupPct >= MAX_CARD_MARKUP) return INVALID
-    if (data.source === 'static') return { kind: 'markup', markup: { rate: markupPct, source: 'static' } }
+    // Never surface a savings figure from a static fallback; hide it instead.
+    if (data.source === 'static') return NONE
 
     // A live answer without its inputs cannot be a live answer.
     const components = data.components
     if (!components || typeof components !== 'object') return INVALID
     const officialUsdRate = positiveDecimal(components.officialUsdRate)
-    const issuerFeePct = positiveDecimal(components.issuerFeePct)
+    const issuerFeePct = nonNegativeDecimal(components.issuerFeePct)
     if (positiveDecimal(components.peanutUsdRate) === null || officialUsdRate === null || issuerFeePct === null) {
         return INVALID
     }
@@ -304,14 +311,15 @@ function parseCardMarkupResponse(value: unknown, currency: string, lockedPeanutR
 /**
  * Reads the backend's indicative card-vs-Peanut markup.
  *
- * Returns `null` when the backend published no comparison, and throws when the
- * response could not be obtained or could not be trusted. The caller must treat
- * those differently: `null` renders nothing, a throw may fall back to a local
- * assumption. See `useCardMarkupRate`.
+ * Returns `null` when the backend published no live comparison (including a
+ * zero gap or a static-only payload), and throws when the response could not be
+ * obtained or could not be trusted. `useCardMarkupRate` catches throws and
+ * hides the optional comparison so a missing or stale rate never renders a
+ * savings claim.
  *
  * @param lockedPeanutRate Optional. Local-currency units per USD the caller has
- *        already locked (a QR payment does). Ignored on a static answer, which
- *        carries no components to recompute from.
+ *        already locked (a QR payment does), so the saving reflects the rate
+ *        the user actually gets.
  */
 export async function fetchCardMarkup(
     currencyCode: string,
@@ -326,11 +334,11 @@ export async function fetchCardMarkup(
         redirect: 'error',
         timeoutMs: 10_000,
         /*
-         * A timeout here is not an incident: `useCardMarkupRate` catches it,
-         * falls back to the static markup table and renders the row anyway, so
-         * the error-level issue reported a path behaving exactly as designed
-         * (PEANUT-UI-SZT). Scoped to the timeout — a non-2xx, bad JSON or a
-         * broken contract still reports, because none of those are expected.
+         * A timeout here is not an incident: `useCardMarkupRate` catches it
+         * and hides the optional comparison row rather than blocking the
+         * payment flow (PEANUT-UI-SZT). Scoped to the timeout — a non-2xx, bad
+         * JSON or a broken contract still reports, because none of those are
+         * expected.
          */
         silentTimeout: true,
     })

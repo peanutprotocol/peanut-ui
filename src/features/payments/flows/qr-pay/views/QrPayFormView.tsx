@@ -125,7 +125,7 @@ export function QrPayFormView() {
     // always set here — the guard only carries that fact to the type level.
     if (!currency) return null
 
-    // the USD a foreign card would have cost on top, when the comparison holds for this currency
+    // the USD a foreign card would have cost on top, when a live comparison holds for this currency
     const savingsInCents = hasCardMarkupComparison(currency.code)
         ? calculateSavingsInCents(usdAmount, cardMarkup?.rate)
         : 0
