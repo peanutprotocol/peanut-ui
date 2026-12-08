@@ -15,12 +15,12 @@ export interface PendingQrPayment {
 
 type QrPaymentEndStatus = 'cancelled' | 'refunded' | 'failed' | 'processing'
 
-// cancelled reuses the failed card under its own title
+// cancelled reuses the failed body under its own title; gray like a cancelled entry in history (design.md)
 const STATUS_CARD = {
     processing: { tone: 'pending', title: 'processing', body: 'processing' },
     refunded: { tone: 'neutral', title: 'refunded', body: 'refunded' },
     failed: { tone: 'error', title: 'failed', body: 'failed' },
-    cancelled: { tone: 'error', title: 'cancelled', body: 'failed' },
+    cancelled: { tone: 'neutral', title: 'cancelled', body: 'failed' },
 } as const satisfies Record<QrPaymentEndStatus, { tone: string; title: string; body: string }>
 
 export function QRPaymentStatusView({

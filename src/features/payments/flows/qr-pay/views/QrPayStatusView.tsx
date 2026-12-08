@@ -9,18 +9,25 @@ import { useQrReceipt } from '../useQrReceipt'
 
 export function QrPayStatusView() {
     const router = useRouter()
-    const { paymentStatus, paymentNeedsSupport } = useQrPayFlow()
+    const { paymentStatus, paymentNeedsSupport, paidTo, paidLocalAmount, currency, usdAmount } = useQrPayFlow()
     const { setIsSupportModalOpen } = useModalsContext()
     const receipt = useQrReceipt()
     const { isTransactionSelected, closeTransactionDetails } = useTransactionDetailsDrawer()
     if (!paymentStatus || paymentStatus === 'completed') return null
+    // a Pix pay-route payment that did not settle has no receipt: the flow's own payment names it
     const pendingPayment = receipt?.currency
         ? {
               merchantName: receipt.userName,
               amount: formatBankAmount(receipt.currency.amount, receipt.currency.code),
               usdAmount: formatBankAmount(Number(receipt.amount), 'USD'),
           }
-        : null
+        : paidTo && paidLocalAmount && currency && usdAmount
+          ? {
+                merchantName: paidTo,
+                amount: formatBankAmount(paidLocalAmount, currency.code),
+                usdAmount: formatBankAmount(Number(usdAmount), 'USD'),
+            }
+          : null
     return (
         <>
             <QRPaymentStatusView
