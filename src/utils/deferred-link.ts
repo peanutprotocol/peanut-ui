@@ -880,16 +880,22 @@ export async function pasteClipboardHandoff(): Promise<ClipboardPasteResult> {
                     : DEFERRED_LINK_OUTCOMES.NO_HANDOFF,
             PASTE_TAP_FIELDS
         )
+        // the read cleared the stale hand-off, so another tap would find nothing
+        if (clipboard.stale) forgetClipboardUrl()
         return { outcome: clipboard.unavailable ? 'declined' : 'no-invite' }
     }
     await restorePayload(payload, 'clipboard', PASTE_TAP_FIELDS)
     // the hand-off is off the clipboard now
-    try {
-        localStorage.removeItem(CLIPBOARD_URL_SEEN_KEY)
-    } catch {}
+    forgetClipboardUrl()
     // the tapped link's own inviter, not an older stash that outranks it
     const inviter = handoffInviteCode(payload.invite) ?? (payload.acquisitionInvite ? readInviteCode() : '')
     return inviter ? { outcome: 'found', inviter } : { outcome: 'no-invite' }
+}
+
+function forgetClipboardUrl(): void {
+    try {
+        localStorage.removeItem(CLIPBOARD_URL_SEEN_KEY)
+    } catch {}
 }
 
 /**

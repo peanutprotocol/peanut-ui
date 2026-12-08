@@ -1473,6 +1473,16 @@ describe('pasteClipboardHandoff', () => {
         await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'no-invite' })
         expect(readInviteCode()).toBe('')
     })
+
+    it('forgets the url after a stale hand-off, which the read cleared, so the step stops offering a paste', async () => {
+        await launchWithUrl()
+        const issuedAt = Date.now() - CLIPBOARD_HANDOFF_TTL_MS - 1000
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=stale', issuedAt) })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'no-invite' })
+        expect(clipboardWrite).toHaveBeenCalledWith({ string: ' ' })
+        expect(clipboardMayHoldHandoff()).toBe(false)
+    })
 })
 
 // The point of these: an empty clipboard and a declined paste prompt both yield
