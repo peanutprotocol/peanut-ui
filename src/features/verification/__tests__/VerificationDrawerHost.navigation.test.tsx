@@ -12,6 +12,8 @@ let resolveClose: () => void
 const mockClose = jest.fn(() => new Promise<void>((resolve) => (resolveClose = resolve)))
 const mockPush = jest.fn()
 let mockDrawer = 'crypto'
+let mockSubject = 'bank'
+let mockCapabilities: Record<string, unknown> = {}
 let mockIdCheck: 'start' | 'resume' | 'wait' | null = null
 const mockOpenIdCheck = jest.fn()
 
@@ -34,7 +36,9 @@ jest.mock('../useIdCheckGate', () => ({
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
 // the Accounts drawer mounts "Providers and limits", which reads the limits
 jest.mock('@/hooks/useLimits', () => ({ useLimits: () => ({ limits: null }) }))
-jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: {}, nextActions: [] }) }))
+jest.mock('@/hooks/useCapabilities', () => ({
+    useCapabilities: () => ({ capabilities: mockCapabilities, nextActions: [] }),
+}))
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({ isTerminalFailure: false, identity: {} }),
 }))
@@ -43,7 +47,7 @@ jest.mock('@/features/deposit-accounts/useResidenceIso2s', () => ({ useResidence
 jest.mock('@/features/deposit-accounts/useDepositGateRemediation', () => ({
     useDepositGateRemediation: () => ({ resolveGate: jest.fn(), verifyCorridor: jest.fn(), modals: null }),
 }))
-const mockDeposit = { isLoading: false, accounts: {}, gates: {} }
+let mockDeposit = { isLoading: false, accounts: {}, gates: {} }
 jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({ useDepositAccounts: () => mockDeposit }))
 let mockAccountsModel: AccountsDrawerModel | null = null
 jest.mock('../useAccountsDrawerModel', () => ({
@@ -51,7 +55,7 @@ jest.mock('../useAccountsDrawerModel', () => ({
 }))
 jest.mock('../verificationDrawerParams', () => ({
     ...jest.requireActual('../verificationDrawerParams'),
-    useVerificationDrawer: () => ({ drawer: mockDrawer, subject: 'bank', open: jest.fn(), close: mockClose }),
+    useVerificationDrawer: () => ({ drawer: mockDrawer, subject: mockSubject, open: jest.fn(), close: mockClose }),
 }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: null }) }))
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
@@ -62,8 +66,11 @@ jest.mock('@/features/deposit-accounts/components/ClosedRowDrawer', () => ({ Clo
 beforeEach(() => {
     jest.clearAllMocks()
     mockDrawer = 'crypto'
+    mockSubject = 'bank'
+    mockCapabilities = {}
     mockIdCheck = null
     mockAccountsModel = null
+    mockDeposit = { isLoading: false, accounts: {}, gates: {} }
 })
 
 describe('a link out of a verification drawer', () => {
@@ -126,6 +133,7 @@ describe('the Accounts drawer', () => {
             arsPay: null,
             pixSend: null,
             otherWays: false,
+            hasWorkingBank: true,
             lateWait: false,
         }
         renderWithIntl(<VerificationDrawerHost />)
@@ -135,5 +143,184 @@ describe('the Accounts drawer', () => {
 
         await act(async () => resolveClose())
         expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=details&corridor=ACH_US')
+    })
+
+    it('renders a loading drawer immediately while deposit accounts are still loading', () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = null
+        mockDeposit = { isLoading: true, accounts: {}, gates: {} }
+        renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.getByTestId('verification-drawer-loading')).toBeInTheDocument()
+    })
+
+    it('routes from a refused Accounts drawer straight to a working add-money route (crypto)', async () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'not_approved',
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'not_approved', link: 'support' }],
+            holders: { user: ['USD'], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: true,
+            hasWorkingBank: false,
+            lateWait: false,
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        fireEvent.click(screen.getByTestId('verification-working-route-cta'))
+        expect(mockClose).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
+
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+
+    it('routes from an under_review Accounts drawer with no working account to the working route (crypto)', async () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'under_review',
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'under_review' }],
+            holders: { user: ['USD'], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: true,
+            hasWorkingBank: false,
+            lateWait: false,
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull()
+        fireEvent.click(screen.getByTestId('verification-working-route-cta'))
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+})
+
+describe('the one-account drawer under review', () => {
+    const reviewing = (currency: 'USD' | 'EUR') => {
+        mockDrawer = 'account'
+        mockSubject = currency
+        mockCapabilities = {
+            features: {
+                qr: { state: 'on' },
+                card: { state: 'ready' },
+                bank: {
+                    state: 'setting_up',
+                    accounts: { USD: { state: 'on' }, [currency]: { state: 'setting_up', inReview: true } },
+                },
+                local: { state: 'refused', accounts: {} },
+            },
+        }
+    }
+    const accounts = (hasWorkingBank: boolean): AccountsDrawerModel => ({
+        word: hasWorkingBank ? 'available' : 'under_review',
+        mine: [],
+        holders: { user: [], provider: [] },
+        transfers: [],
+        arsPay: null,
+        pixSend: null,
+        otherWays: !hasWorkingBank,
+        hasWorkingBank,
+        lateWait: false,
+    })
+
+    it('offers the working route while no bank account works', async () => {
+        reviewing('USD')
+        mockAccountsModel = accounts(false)
+        renderWithIntl(<VerificationDrawerHost />)
+        const drawer = screen.getByTestId('verification-account-drawer')
+        expect(drawer).toHaveTextContent('Under review')
+        expect(drawer).not.toHaveTextContent('Nothing to do for now.')
+        fireEvent.click(screen.getByTestId('account-drawer-working-route'))
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+
+    it('keeps Got it when another bank account works', () => {
+        reviewing('EUR')
+        mockAccountsModel = accounts(true)
+        renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.getByTestId('verification-account-drawer')).toHaveTextContent('Nothing to do for now.')
+        expect(screen.queryByTestId('account-drawer-working-route')).toBeNull()
+        expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
+    })
+})
+
+describe('the one-account drawer transitions while open', () => {
+    it('closes cleanly when a preparing ARS rail finishes and becomes available', () => {
+        mockDrawer = 'account'
+        mockSubject = 'ARS'
+        mockCapabilities = {
+            features: {
+                qr: { state: 'on' },
+                card: { state: 'ready' },
+                bank: { state: 'ready', accounts: {} },
+                local: { state: 'setting_up', accounts: { ARS: { state: 'setting_up', offered: true } } },
+            },
+        }
+        const view = renderWithIntl(<VerificationDrawerHost />)
+        expect(screen.getByTestId('verification-account-drawer')).toBeInTheDocument()
+        expect(mockClose).not.toHaveBeenCalled()
+
+        mockCapabilities = {
+            features: {
+                qr: { state: 'on' },
+                card: { state: 'ready' },
+                bank: { state: 'ready', accounts: {} },
+                local: { state: 'on', accounts: { ARS: { state: 'on', offered: true } } },
+            },
+        }
+        view.rerender(<VerificationDrawerHost />)
+        expect(mockClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows Not approved and a working crypto route for a FAILED ARS rail even if report lags', async () => {
+        mockDrawer = 'account'
+        mockSubject = 'ARS'
+        mockCapabilities = {
+            rails: [{ id: 'manteca.bank_transfer_ar', status: 'blocked' }],
+            features: {
+                qr: { state: 'on' },
+                card: { state: 'ready' },
+                bank: { state: 'ready', accounts: {} },
+                local: { state: 'setting_up', accounts: { ARS: { state: 'setting_up', offered: true } } },
+            },
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        const drawer = screen.getByTestId('verification-account-drawer')
+        expect(drawer).toHaveTextContent('Not approved')
+        expect(drawer).not.toHaveTextContent('Getting ready')
+        fireEvent.click(screen.getByTestId('account-drawer-working-route'))
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+
+    it('shows Not approved and a working crypto route for a provider-refused Pix route', async () => {
+        mockDrawer = 'account'
+        mockSubject = 'BRL'
+        mockCapabilities = {
+            routes: [
+                {
+                    operation: 'deposit',
+                    method: 'PIX_BR',
+                    provider: null,
+                    state: 'refused',
+                    reason: { code: 'provider_setup_failed', userMessage: 'Setup failed.' },
+                },
+            ],
+            features: {
+                qr: { state: 'on' },
+                card: { state: 'ready' },
+                bank: { state: 'ready', accounts: {} },
+                local: { state: 'setting_up', accounts: { BRL: { state: 'setting_up', offered: true } } },
+            },
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        const drawer = screen.getByTestId('verification-account-drawer')
+        expect(drawer).toHaveTextContent('Not approved')
+        expect(drawer).not.toHaveTextContent('Getting ready')
+        fireEvent.click(screen.getByTestId('account-drawer-working-route'))
+        await act(async () => resolveClose())
+        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
     })
 })

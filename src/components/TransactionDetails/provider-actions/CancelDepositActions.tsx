@@ -6,7 +6,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
-import { getCancelDepositKind } from './cancel-deposit.utils'
+import { getCancelDepositKind, isMantecaPesoDeposit } from './cancel-deposit.utils'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { cancelOnramp } from '@/app/actions/onramp'
 import { chargesApi } from '@/services/charges'
@@ -123,6 +123,9 @@ export function CancelDepositActions({
         }
     }
     const noun = cancelKind === 'bank-request' ? 'request' : 'deposit'
+    const descriptionKey = isMantecaPesoDeposit(cancelKind, transaction)
+        ? 'actions.cancelConfirm.descriptionArs'
+        : 'actions.cancelConfirm.description'
 
     const confirmThenRun = async () => {
         if (!cancelKind || isCancelRunning.current) return
@@ -159,12 +162,17 @@ export function CancelDepositActions({
                         <DrawerHeader className="w-full gap-2 p-0 text-center sm:text-center">
                             <DrawerTitle>{t('actions.cancelConfirm.title', { kind: noun })}</DrawerTitle>
                             <DrawerDescription>
-                                {t.rich('actions.cancelConfirm.description', {
+                                {t.rich(descriptionKey, {
                                     strong: (chunks) => <strong>{chunks}</strong>,
                                 })}
                             </DrawerDescription>
                         </DrawerHeader>
-                        <Button shadowSize="4" className="w-full justify-center" onClick={confirmThenRun}>
+                        <Button
+                            shadowSize="4"
+                            className="w-full justify-center"
+                            onClick={confirmThenRun}
+                            data-testid="cancel-deposit-confirm"
+                        >
                             {t('actions.cancelConfirm.confirm', { kind: noun })}
                         </Button>
                     </div>

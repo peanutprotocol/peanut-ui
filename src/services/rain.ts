@@ -447,6 +447,9 @@ export const RAIN_STALE_APPROVAL_EVENT = 'rain:stale-card-approval'
  *  a totally unrelated screen. */
 const RAIN_COOLDOWN_PATH = '/rain/cards/withdraw/prepare'
 
+/** Why the card gate holds the card: the hold screen's step follows it. */
+export type CardHoldReason = 'identity-restart' | 'in-review' | 'sent-back' | 'residence-change' | 'unknown'
+
 /**
  * Response shapes for `POST /rain/cards` — apply for a Rain card.
  * - `incomplete`: card-application action is missing data; returned token
@@ -494,18 +497,14 @@ export type ApplyForCardResponse =
           status: 'pending'
           rainUserId?: string
           message?: string
+          /** Set only when the card gate holds the card: nothing reached Rain (TASK-24764). */
+          holdReason?: CardHoldReason
       }
     | { status: 'pending-identity' }
     | {
           // Residence country is on Rain's prohibited-issuance list —
           // terminal. Render the geo-blocked screen; no retry, no support CTA.
           status: 'geo-blocked'
-          message: string
-      }
-    | {
-          // Approved residence is eligible, but a restricted residence change
-          // is still pending. Recoverable by reviewing/cancelling that request.
-          status: 'pending-residence-blocked'
           message: string
       }
     | {
@@ -1019,11 +1018,8 @@ export const rainApi = {
                 (reverification) => ({ status: 'feature-reverification-required', reverification })
             )
         } catch (e) {
-            // Residence denials are HTTP 403s, so normalize both stable codes
-            // into the success union. Keep a prohibited ACTIVE residence
-            // terminal while routing a prohibited PENDING change to its
-            // recoverable residence-management screen.
-            if (e instanceof ApiError && (e.code === 'geo-blocked' || e.code === 'pending-residence-blocked')) {
+            // A residence denial is an HTTP 403, so normalize its stable code into the success union.
+            if (e instanceof ApiError && e.code === 'geo-blocked') {
                 return { status: e.code, message: e.message }
             }
             if (e instanceof ApiError && e.code === 'verified-name-missing') {

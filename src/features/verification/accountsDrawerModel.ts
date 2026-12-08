@@ -89,6 +89,8 @@ export interface AccountsDrawerModel {
     pixSend: StatusWord | null
     /** a row reads Not approved: the drawer offers the other ways to add money */
     otherWays: boolean
+    /** at least one bank account is already available to use */
+    hasWorkingBank: boolean
     /**
      * A row has waited (Getting ready, Under review) for over a week: the drawer says so once and offers
      * support, as the one-account drawer does (`waitIsLate`)
@@ -133,12 +135,13 @@ function stepLink(
     word: StatusWord,
     entry: FeatureReportEntry
 ): Pick<AccountRow, 'link' | 'addressStep' | 'postalStep'> {
-    if (word === 'action_needed')
+    if (word === 'action_needed') {
         return {
             link: 'step',
             addressStep: entry.action === RESIDENCE_ADDRESS_ACTION_KEY,
             ...(isBankPostalCodeStep(entry) && { postalStep: true }),
         }
+    }
     // a closed account, like a refused one, reopens only through support
     if (word === 'not_approved' || word === 'closed') return { link: 'support' }
     return {}
@@ -200,7 +203,12 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const word = offeredStatusWord(entry)
         if (!word) return []
         return [
-            { corridor: corridorOf(currency), currency, word, ...(word === 'action_needed' && stepLink(word, entry)) },
+            {
+                corridor: corridorOf(currency),
+                currency,
+                word,
+                ...(word === 'action_needed' && stepLink(word, entry)),
+            },
         ]
     })
     const livesInBrazil = input.residenceIso2s.some((iso2) => iso2.toUpperCase() === 'BR')
@@ -220,6 +228,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const late = (row: Pick<AccountRow, 'currency' | 'word'>) =>
         (row.word === 'getting_ready' || row.word === 'under_review') &&
         waitIsLate(entryOf(report, row.currency).since, input.now)
+    const allWords = [...words, ...transfers.map((row) => row.word)]
     return {
         word: accountsGroupWord(report, Object.fromEntries(heldRows.map((row) => [row.currency, row.word]))),
         mine,
@@ -230,7 +239,10 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         transfers,
         arsPay,
         pixSend,
-        otherWays: [...words, ...transfers.map((row) => row.word)].includes('not_approved'),
+        // a review has no set time: while no bank account works, the working route keeps the user able to add money
+        otherWays:
+            allWords.includes('not_approved') || (allWords.includes('under_review') && !words.includes('available')),
+        hasWorkingBank: words.includes('available'),
         lateWait: [...mine, ...transfers].some(late),
     }
 }

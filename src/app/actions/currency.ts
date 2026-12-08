@@ -10,6 +10,7 @@ const BRIDGE_ACCOUNT_TYPE: Record<string, AccountType> = {
     EUR: AccountType.IBAN,
     MXN: AccountType.CLABE,
     GBP: AccountType.GB,
+    COP: AccountType.CO_BANK_TRANSFER,
 }
 
 type FxProvider = 'bridge' | 'manteca'

@@ -222,4 +222,33 @@ describe('stuck-detector signalStore & signalTap', () => {
         expect(getStuckRuntimeSnapshot().stepKey).toBe('/verify:verify_purpose')
         expect(getStuckRuntimeSnapshot().activeDwellMs).toBe(0)
     })
+
+    it('ignores login/non-passkey errors before the passkey step and clears passkey cancel state on leave', () => {
+        setStuckRoute('/setup', T0)
+        // User fails login on landing (`passkeyStepState === 'inactive'`), then spends 30 s on username/invite.
+        noteStuckAnalyticsEvent(ANALYTICS_EVENTS.SIGNUP_LOGIN_ERROR)
+        evaluateIdleTick(T0 + 30_000)
+        expect(getStuckRuntimeSnapshot().passkeyCancelCount).toBe(0)
+        expect(getStuckRuntimeSnapshot().activeDwellSincePasskeyCancelMs).toBe(0)
+
+        // Entering the passkey step starts fresh (no instant 0 s fire from earlier login errors).
+        setPasskeyStepState('ready', T0 + 30_000)
+        expect(getStuckRuntimeSnapshot().passkeyCancelCount).toBe(0)
+        expect(getStuckRuntimeSnapshot().activeDwellSincePasskeyCancelMs).toBe(0)
+
+        // A real passkey failure on the step counts and ticks only while ready, paused on dedicated_help.
+        noteStuckAnalyticsEvent(ANALYTICS_EVENTS.SIGNUP_PASSKEY_FAILED)
+        evaluateIdleTick(T0 + 40_000)
+        expect(getStuckRuntimeSnapshot().passkeyCancelCount).toBe(1)
+        expect(getStuckRuntimeSnapshot().activeDwellSincePasskeyCancelMs).toBe(10_000)
+
+        setPasskeyStepState('dedicated_help', T0 + 40_000)
+        evaluateIdleTick(T0 + 60_000)
+        expect(getStuckRuntimeSnapshot().activeDwellSincePasskeyCancelMs).toBe(10_000)
+
+        // Leaving the passkey step clears prior cancel count and dwell so returning starts fresh.
+        setPasskeyStepState('inactive', T0 + 60_000)
+        expect(getStuckRuntimeSnapshot().passkeyCancelCount).toBe(0)
+        expect(getStuckRuntimeSnapshot().activeDwellSincePasskeyCancelMs).toBe(0)
+    })
 })

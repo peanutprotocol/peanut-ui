@@ -32,11 +32,11 @@ jest.mock('@/utils/capacitor', () => ({
 const mockIntercept = jest.fn(() => true)
 jest.mock('@/components/Migration/AppModalProvider', () => ({ useAppModal: () => mockIntercept }))
 
-const mockCopyIOSHandoff = jest.fn().mockResolvedValue(undefined)
+const mockCopyClipboardHandoff = jest.fn().mockResolvedValue(undefined)
 const mockTrackHandoffCreated = jest.fn()
 jest.mock('@/utils/deferred-link', () => ({
     ...jest.requireActual('@/utils/deferred-link'),
-    copyIOSHandoff: (...args: unknown[]) => mockCopyIOSHandoff(...args),
+    copyClipboardHandoff: (...args: unknown[]) => mockCopyClipboardHandoff(...args),
     trackDeferredHandoffCreated: (...args: unknown[]) => mockTrackHandoffCreated(...args),
 }))
 
@@ -81,8 +81,8 @@ it('links iOS straight to the App Store and writes the campaign hand-off in the 
     expect(link).toHaveAttribute('href', STORE_URL.ios)
     fireEvent.click(link)
     expect(mockIntercept).not.toHaveBeenCalled()
-    expect(mockCopyIOSHandoff).toHaveBeenCalledTimes(1)
-    const payload = parseDeferredPayload(mockCopyIOSHandoff.mock.calls[0][0])!
+    expect(mockCopyClipboardHandoff).toHaveBeenCalledTimes(1)
+    const payload = parseDeferredPayload(mockCopyClipboardHandoff.mock.calls[0][0])!
     expect(payload.attribution?.firstTouch).toMatchObject({ utmSource: 'twitter', utmCampaign: 'launch-films-ar' })
 })
 
@@ -93,5 +93,5 @@ it('leaves desktop on the QR modal', () => {
     expect(link).toHaveAttribute('href', '/app')
     fireEvent.click(link)
     expect(mockIntercept).toHaveBeenCalledWith(MIGRATION_SURFACES.LANDING_HERO, 'hero')
-    expect(mockCopyIOSHandoff).not.toHaveBeenCalled()
+    expect(mockCopyClipboardHandoff).not.toHaveBeenCalled()
 })

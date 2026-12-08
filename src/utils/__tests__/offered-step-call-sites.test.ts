@@ -9,7 +9,6 @@ import {
     restartIdentityVerification,
     startHostedVerification,
     startKycAction,
-    startResidenceChangeVerification,
 } from '@/app/actions/sumsub'
 import { activateKycFeature } from '@/app/actions/kyc-feature-activation'
 import { startFeatureReverification } from '@/app/actions/kyc-reverification'
@@ -115,13 +114,6 @@ const CALL_SITES: Array<[string, () => Promise<unknown>, string, OfferedStep, st
         'POST /users/identity',
         'identity_start',
         'LATAM',
-    ],
-    [
-        'startResidenceChangeVerification',
-        () => startResidenceChangeVerification('AR'),
-        'POST /users/residence-change/start',
-        'residence_change',
-        'AR',
     ],
     [
         'activateKycFeature',
@@ -230,7 +222,7 @@ describe.each(CALL_SITES)('%s', (_name, run, route, step, family) => {
     it('sends one offered-step warning when the API refuses it', async () => {
         await replay(run, 404, REFUSAL)
         expect(jest.mocked(Sentry.captureMessage).mock.calls).toEqual([
-            [`Offered step refused: ${route} 404 action_not_allowed_for_this_user`, 'warning'],
+            [`Offered step refused: ${route} 404 unrecognised`, 'warning'],
         ])
     })
 })

@@ -37,12 +37,33 @@ describe('invite attribution contract', () => {
     it('validates an inviter named demo without enabling demo mode, including on native', async () => {
         expect(isCapacitor()).toBe(true)
         mockValidateInviteCode.mockResolvedValue({
-            data: { success: true, attributionResolved: true, onboardingResolved: true, username: 'demo' },
+            data: {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'demo',
+                referralOfferEligible: false,
+            },
         })
         const result = await invitesApi.validateInviteCode(' @Demo ')
-        expect(mockValidateInviteCode).toHaveBeenCalledWith('demo')
+        expect(mockValidateInviteCode).toHaveBeenCalledWith('demo', undefined)
         expect(result.success).toBe(true)
         expect(isDemoMode()).toBe(false)
+    })
+
+    it("passes the friend's country to validation and reads the api's offer answer", async () => {
+        mockValidateInviteCode.mockResolvedValue({
+            data: {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'mike',
+                referralOfferEligible: true,
+            },
+        })
+        const result = await invitesApi.validateInviteCode('mike', 'AR')
+        expect(mockValidateInviteCode).toHaveBeenCalledWith('mike', 'AR')
+        expect(result.referralOfferEligible).toBe(true)
     })
 
     it('normalizes and submits inviter attribution without campaign acquisition fields', async () => {
@@ -204,6 +225,7 @@ describe('invite attribution contract', () => {
                 onboardingResolved: false,
                 username: 'peanut',
                 legacyAcquisition: { campaignTag: 'offramp' },
+                referralOfferEligible: false,
             },
         })
 
@@ -213,6 +235,7 @@ describe('invite attribution contract', () => {
             onboardingResolved: false,
             username: 'peanut',
             legacyAcquisition: { campaignTag: 'offramp' },
+            referralOfferEligible: false,
         })
     })
 

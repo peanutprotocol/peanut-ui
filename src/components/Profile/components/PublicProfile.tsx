@@ -11,6 +11,7 @@ import Image from 'next/image'
 import posthog from 'posthog-js'
 import ProfileHeader from './ProfileHeader'
 import { useState, useEffect, useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { invitesApi } from '@/services/invites'
 import { usePerson } from '@/lib/person/usePerson'
 import { useRouter } from 'next/navigation'
@@ -77,8 +78,26 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
         posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, {
             source: REFERRAL_SOURCES.PUBLIC_PROFILE_GUEST,
             link_type: 'invite_code',
+            // the guest's profile view, stamped like INVITE_PAGE_VIEWED: the owner is the inviter
+            inviter_username: toInviteCode(username),
         })
     }, [isFetchingUser, isLoggedIn, username])
+
+    // The store opens inside the click gesture, before a click-time check could answer, so the owner check runs
+    // ahead of the tap and the hand-off names the inviter only once it passed (same query as /invite).
+    const inviteCode = toInviteCode(username)
+    const {
+        data: inviteValidation,
+        isLoading: ownerCheckPending,
+        isError: ownerCheckFailed,
+    } = useQuery({
+        queryKey: ['validateInviteCode', inviteCode],
+        queryFn: () => invitesApi.validateInviteCode(inviteCode),
+        enabled: !isFetchingUser && !isLoggedIn,
+        // Join waits for this check, and a tap after a failure validates again, so retries only keep it disabled
+        retry: false,
+    })
+    const ownerVerified = !!inviteValidation?.onboardingResolved && inviteValidation.username === inviteCode
 
     // Every public profile is deliberately an invite door (Konrad, Aug 2026) —
     // bare `peanut.me/<username>` links credit their owner retroactively.
@@ -88,13 +107,16 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
         if (isFetchingUser || isJoining) return
         setShowInviteModal(false)
         setIsJoining(true)
-        const code = toInviteCode(username)
+        const code = inviteCode
         // Started but NOT awaited: the handoff calls window.open, which iOS blocks
         // in a promise continuation, so it has to run inside the click gesture. It
         // opens `_blank`, so this tab lives on and the cookie write below lands
         // (true store-hop attribution: TASK-21044).
-        const validation = invitesApi.validateInviteCode(code)
-        const intercepted = interceptGuestCta()
+        const validation = inviteValidation ? Promise.resolve(inviteValidation) : invitesApi.validateInviteCode(code)
+        // A failed check leaves the owner unknown, and a hand-off without an inviter would name the stashed one, so
+        // the guest goes to /invite, which validates again and hands off the owner. A negative answer still hands
+        // off: the owner cannot be credited, and the stash keeps an earlier inviter, as the web signup does.
+        const intercepted = !ownerCheckFailed && interceptGuestCta(ownerVerified ? { invite: code } : undefined)
         try {
             const { onboardingResolved, username: inviterUsername } = await validation.catch(() => ({
                 onboardingResolved: false,
@@ -121,9 +143,16 @@ const PublicProfile: React.FC<PublicProfileProps> = ({ username, isLoggedIn = fa
         }
     }
 
-    // One element, two doors — the guest card and the Request-gate modal.
+    // One element, two doors — the guest card and the Request-gate modal. Disabled while the owner check runs:
+    // a hand-off without an inviter falls back to the invite stash, which may name an earlier inviter.
     const joinCtaButton = (
-        <Button variant="primary" shadowSize="4" className="w-full" disabled={isJoining} onClick={handleJoinClick}>
+        <Button
+            variant="primary"
+            shadowSize="4"
+            className="w-full"
+            disabled={isJoining || ownerCheckPending}
+            onClick={handleJoinClick}
+        >
             {t('joinCta')}
         </Button>
     )

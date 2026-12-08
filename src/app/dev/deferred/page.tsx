@@ -10,12 +10,13 @@ import { notFound } from 'next/navigation'
 import {
     applyDeferredPayload,
     buildDeferredPayload,
-    copyIOSHandoff,
-    iosHandoffString,
+    copyClipboardHandoff,
+    clipboardHandoffString,
     parseDeferredPayload,
     playStoreUrlWithReferrer,
     readInstallReferrer,
     APP_LOCALE_KEY,
+    CLIPBOARD_READ_KEY,
     CONSUMED_KEY,
 } from '@/utils/deferred-link'
 import { getFromCookie } from '@/utils/general.utils'
@@ -97,6 +98,7 @@ export default function DeferredLinkDevPage() {
                         size="small"
                         onClick={() => {
                             localStorage.removeItem(CONSUMED_KEY)
+                            localStorage.removeItem(CLIPBOARD_READ_KEY)
                             refresh()
                         }}
                     >
@@ -120,7 +122,7 @@ export default function DeferredLinkDevPage() {
                         <pre className="overflow-auto font-mono text-body-xs break-all whitespace-pre-wrap">
                             payload: {payload}
                             {'\n\n'}play url: {playStoreUrlWithReferrer(payload)}
-                            {'\n\n'}ios hand-off: {iosHandoffString(payload)}
+                            {'\n\n'}clipboard hand-off: {clipboardHandoffString(payload)}
                         </pre>
                     </Card>
                 )}
@@ -129,11 +131,11 @@ export default function DeferredLinkDevPage() {
                         variant="secondary"
                         icon="copy"
                         onClick={async () => {
-                            await copyIOSHandoff(payload)
+                            await copyClipboardHandoff(payload)
                             setCopied(true)
                         }}
                     >
-                        {copied ? 'Copied' : 'Copy iOS hand-off'}
+                        {copied ? 'Copied' : 'Copy clipboard hand-off'}
                     </Button>
                 )}
             </Section>

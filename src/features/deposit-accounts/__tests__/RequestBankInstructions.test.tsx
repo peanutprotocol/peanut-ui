@@ -67,8 +67,9 @@ describe('RequestBankInstructions', () => {
 
             renderInstructions('ARS', 'transfer_ar', '10')
 
+            // the payer's transfer is a deposit: the buy side, never the withdrawal rate (TASK-25700)
             expect(useExchangeRate).toHaveBeenCalledWith(
-                expect.objectContaining({ sourceCurrency: 'USD', destinationCurrency: 'ARS' })
+                expect.objectContaining({ sourceCurrency: 'USD', destinationCurrency: 'ARS', side: 'buy' })
             )
             expect(screen.getByText('≈ ARS 13,500')).toBeInTheDocument()
         })

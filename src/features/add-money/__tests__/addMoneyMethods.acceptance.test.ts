@@ -1,4 +1,4 @@
-import { resolveAddMoneyMethods } from '../addMoneyMethods'
+import { displayedAddMoneyMethods, resolveAddMoneyMethods } from '../addMoneyMethods'
 
 type Input = Parameters<typeof resolveAddMoneyMethods>[0]
 
@@ -27,6 +27,8 @@ describe('resolveAddMoneyMethods', () => {
             ready: { account: [], transfer: [], pix: [], ars: [] },
             pickerMethods: ['bank', 'crypto'],
             pixPaused: false,
+            arsRefused: false,
+            pixRefused: false,
         })
     })
 
@@ -231,6 +233,50 @@ describe('resolveAddMoneyMethods', () => {
             const result = resolve({ ...returning, residenceIso2s: ['AR'], arsTopUpOpen: false })
             expect(result.pickerMethods).not.toContain('ars')
             expect(result.pickerMethods).toContain('bank')
+            expect(result.arsRefused).toBe(false)
+        })
+
+        it('a provider-refused ARS rail sets arsRefused for an AR resident without counting as usable or returning', () => {
+            const result = resolve({
+                firstPaymentAt: null,
+                residenceIso2s: ['AR'],
+                arsTopUpOpen: false,
+                arsProviderRefused: true,
+            })
+            expect(result.pickerMethods).toEqual(['bank', 'crypto'])
+            expect(result.ready.ars).toEqual([])
+            expect(result.entry).toBe('picker')
+            expect(result.arsRefused).toBe(true)
+            expect(
+                displayedAddMoneyMethods({
+                    pickerMethods: result.pickerMethods,
+                    arsRefused: result.arsRefused,
+                    pixRefused: result.pixRefused,
+                    pixPaused: result.pixPaused,
+                })
+            ).toEqual(['ars', 'bank', 'crypto'])
+        })
+
+        it('a provider-refused Pix rail sets pixRefused for a BR resident without counting as usable or returning', () => {
+            const result = resolve({
+                firstPaymentAt: null,
+                residenceIso2s: ['BR'],
+                pixDepositOffered: false,
+                pixDepositRouteOpen: false,
+                pixProviderRefused: true,
+            })
+            expect(result.pickerMethods).toEqual(['bank', 'crypto'])
+            expect(result.ready.pix).toEqual([])
+            expect(result.entry).toBe('picker')
+            expect(result.pixRefused).toBe(true)
+            expect(
+                displayedAddMoneyMethods({
+                    pickerMethods: result.pickerMethods,
+                    arsRefused: result.arsRefused,
+                    pixRefused: result.pixRefused,
+                    pixPaused: result.pixPaused,
+                })
+            ).toEqual(['pix', 'bank', 'crypto'])
         })
 
         it.each([[['DE']], [['BR']], [[]]])('a user with residence %j gets no row', (residenceIso2s) => {

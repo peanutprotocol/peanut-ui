@@ -128,13 +128,13 @@ function OwnedReverificationFlow({
     onExit,
 }: FlowProps & { owner: string }) {
     const t = useTranslations('kyc.paperworkVerification')
-    const tSetup = useTranslations('kyc.setup')
     const router = useRouter()
     const routerRef = useRef(router)
     routerRef.current = router
     const controls = useKycControl('reverify-invitation')
     const [loadVersion, setLoadVersion] = useState(0)
     const [entry, setEntry] = useState<FeatureReverificationEntry | null>()
+    const [loadUpdating, setLoadUpdating] = useState(false)
     const [resolution, setResolution] = useState<'pending' | 'refused' | 'blocked' | 'residence-not-supported' | null>(
         null
     )
@@ -164,6 +164,7 @@ function OwnedReverificationFlow({
         const controller = new AbortController()
         const fence = captureSessionFence(owner, () => !controller.signal.aborted)
         setEntry(undefined)
+        setLoadUpdating(false)
         setResolution(null)
         void Promise.resolve(fence.ready)
             .then(() => (fence.current() ? findKycDocumentPlan('verify', controller.signal, feature) : null))
@@ -223,7 +224,10 @@ function OwnedReverificationFlow({
                 if (!fence.current()) return
                 if (error?.status === 403 && error.code === 'residence_not_supported')
                     setResolution('residence-not-supported')
-                else setEntry(null)
+                else {
+                    setLoadUpdating(error?.status === 503 || error?.code === 'feature_setup_unavailable')
+                    setEntry(null)
+                }
             })
         return () => controller.abort()
     }, [destination, feature, loadVersion, owner, resumeKey, storageKey])
@@ -348,7 +352,14 @@ function OwnedReverificationFlow({
             />
         )
     if (entry === undefined) return <VerifyLoading onBack={onExit} />
-    if (!entry) return <LoadFailed onRetry={() => setLoadVersion((version) => version + 1)} onHome={onExit} />
+    if (!entry)
+        return (
+            <LoadFailed
+                updating={loadUpdating}
+                onRetry={() => setLoadVersion((version) => version + 1)}
+                onHome={onExit}
+            />
+        )
 
     if (candidate) {
         return (
@@ -382,11 +393,7 @@ function OwnedReverificationFlow({
                             disabled={busy || retryAt > 0}
                             data-testid="verify-reverification-start"
                         >
-                            {error
-                                ? t('loadFailed.retry')
-                                : entry.attemptId
-                                  ? t('continue')
-                                  : tSetup('verifyAgainPlain')}
+                            {error ? t('loadFailed.retry') : entry.attemptId ? t('continue') : t('reverify.start')}
                         </Button>
                     }
                 />

@@ -39,6 +39,11 @@ import {
 } from '@/services/badge-campaigns'
 import { getPasskeyErrorCode, getPasskeyErrorSetupKey } from '@/utils/webauthn.utils'
 import { stashAcquisitionInvite, stashInvite } from '@/utils/invite-stash'
+import { referralOfferOpen, referralOfferValues } from '@/utils/referral-offer.utils'
+import { useReferralOfferLive } from '@/features/kill-switches/useKillSwitches'
+import { findSharedBadge, SHARED_BADGE_PARAM, sharedBadgeCode } from '@/components/Badges/badge.utils'
+import { BadgeImage } from '@/components/Badges/BadgeImage'
+import { personQuery } from '@/lib/person/personQuery'
 
 function InvitePageContent() {
     const browserOrigin = useHydrationSnapshot<string | null>(
@@ -47,6 +52,7 @@ function InvitePageContent() {
     )
     const isInAppBrowser = useHydrationSnapshot(isLikelyWebview, () => true)
     const t = useTranslations('invites')
+    const offerLive = useReferralOfferLive()
     const tSetup = useTranslations('setup')
     const tMigration = useTranslations('migration')
     const toast = useToast()
@@ -55,6 +61,8 @@ function InvitePageContent() {
     const inviteCode = searchParams.get('code')?.toLowerCase().replace(/\?+$/, '')
     const redirectUri = searchParams.get('redirect_uri')
     const safeRedirectUri = redirectUri ? getValidRedirectUrl(redirectUri, '', browserOrigin) : ''
+    // a label only: it shows which badge the inviter shared and never awards one
+    const badgeCode = sharedBadgeCode(searchParams.get(SHARED_BADGE_PARAM))
     const { user, isFetchingUser, fetchUser } = useAuth()
 
     // Badge campaign identities are opaque and backend-owned. The canonical
@@ -101,6 +109,13 @@ function InvitePageContent() {
     )
     const hasAcquisitionBadgeCampaigns = acquisitionBadgeCampaigns.length > 0
 
+    // the public profile is the only sessionless source of the badge's name and art
+    const inviterUsername = inviteCodeData?.onboardingResolved ? inviteCodeData.username : ''
+    const { data: inviterProfile } = useQuery({
+        ...personQuery(inviterUsername),
+        enabled: !!badgeCode && !!inviterUsername,
+    })
+
     // Invalid invite code (only reachable when an invite code was supplied).
     // A badge-campaign-only link has no inviter to validate. When a code is present,
     // it must validate independently; badge campaigns never make a bad inviter valid.
@@ -134,9 +149,11 @@ function InvitePageContent() {
             posthog.capture(ANALYTICS_EVENTS.INVITE_PAGE_VIEWED, {
                 invite_code: inviteCode,
                 inviter_username: inviteCodeData.username,
+                badge_code: badgeCode,
+                device_platform: deviceType,
             })
         }
-    }, [shouldShowContent, inviteCodeData, inviteCode])
+    }, [shouldShowContent, inviteCodeData, inviteCode, badgeCode, deviceType])
 
     // determine if we should show content based on user state
     useEffect(() => {
@@ -261,7 +278,11 @@ function InvitePageContent() {
     const handleClaim = () => {
         posthog.capture(ANALYTICS_EVENTS.INVITE_CLAIM_CLICKED, {
             invite_code: inviteCode,
+            inviter_username: inviterUsername || undefined,
             campaign_tags: acquisitionBadgeCampaigns,
+            badge_code: badgeCode,
+            // the `platform` super property says only "web" here; this names the phone the friend installs on
+            device_platform: deviceType,
         })
 
         const hasBackendLegacyAcceptance = !!inviteCode && !!inviteCodeData?.success && !!legacyAcquisition
@@ -348,7 +369,15 @@ function InvitePageContent() {
     const title = isBadgeCampaignOnly
         ? t('vanityTitle')
         : t('inviterTitle', { username: inviteCodeData?.username ?? '' })
-    const description = isBadgeCampaignOnly ? t('vanityDescription') : t('inviterDescription')
+    // no country is sent, so the api decides the visitor's market by the request's ip
+    const showsOffer =
+        !isBadgeCampaignOnly && inviteCodeData?.referralOfferEligible === true && referralOfferOpen(offerLive)
+    const sharedBadge = isBadgeCampaignOnly ? null : findSharedBadge(inviterProfile?.badges, badgeCode)
+    const description = isBadgeCampaignOnly
+        ? t('vanityDescription')
+        : showsOffer
+          ? t('offerLine', referralOfferValues())
+          : t('inviterDescription')
     // A web guest's tap opens the store, so the buttons match the web landing: the phone's
     // store leads and Log in is a text link. A computer gets the QR modal behind Download.
     const opensStore = handoffActive && !user?.user
@@ -367,6 +396,22 @@ function InvitePageContent() {
             <div className="flex flex-grow flex-col items-end justify-center gap-6 overflow-hidden bg-background-default px-6 pt-8 pb-8 md:h-dvh md:justify-center md:gap-4">
                 <div className="mx-auto w-full md:max-w-xs">
                     <div className="flex h-full flex-col justify-between gap-4 md:gap-6 md:pt-6">
+                        {/* one line, not a card: the card's height pushed the log-in link below a 375x667 fold (S-1, S-2) */}
+                        {sharedBadge && (
+                            <p
+                                data-testid="shared-badge-row"
+                                className="flex items-center gap-1 text-body-s text-foreground-secondary"
+                            >
+                                <BadgeImage
+                                    src={sharedBadge.icon}
+                                    alt=""
+                                    width={24}
+                                    height={24}
+                                    className="size-6 shrink-0 object-contain"
+                                />
+                                {t('badgeRowTitle', { username: inviterUsername, badge: sharedBadge.name })}
+                            </p>
+                        )}
                         <h1 className="text-heading-xs break-words text-foreground-primary">{title}</h1>
                         <p className="text-body-m">{description}</p>
                         <Button onClick={handleClaim} shadowSize="4" icon={store ? storeIcon(store) : undefined}>

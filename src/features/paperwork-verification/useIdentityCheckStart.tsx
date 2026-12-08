@@ -73,7 +73,13 @@ export function useIdentityCheckStart(
             // card is the door, and where the card is closed too, QR pay is
             // (Hugo, 2026-09-26: QR is open to every verified user).
             else if (!restrictions.banking) setShowInitiateKyc(true)
-            else if (!restrictions.card) router.push('/card')
+            else if (!restrictions.card && source !== 'card') router.push('/card')
+            // Started on the card page, the card is no door: pushing /card again opened nothing. The document
+            // restart is the one legacy step that opens there; anything else is support's (TASK-24764).
+            else if (!restrictions.card)
+                void (needsDocumentRestart
+                    ? kycFlow.handleRestartIdentity()
+                    : openSupportWithMessage(buildContactSupportMessage({ userId: user?.user?.userId })))
             else qrIdentityCheck.start()
         } finally {
             startingRef.current = false

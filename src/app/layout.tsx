@@ -98,7 +98,19 @@ const jsonLd = {
 const roboto = Roboto_Flex({
     subsets: ['latin'],
     display: 'swap',
-    variable: '--font-roboto',
+})
+
+// google's latin subset of roboto flex leaves out → (U+2192), so the browser drew the fallback's long thin arrow
+// ("Next: $250 spent → +$10", Konrad's review 8 Dec, TASK-25297). this face holds only that glyph, cut from the
+// roboto flex ttf with fonttools (wght axis kept), and leads --font-roboto: its unicode-range sends every other
+// character on to roboto flex. no fallback face, or the fallback would draw all text before roboto flex
+const robotoFlexArrow = localFont({
+    src: '../assets/fonts/roboto-flex-arrow.woff2',
+    weight: '100 1000',
+    display: 'swap',
+    preload: false,
+    adjustFontFallback: false,
+    declarations: [{ prop: 'unicode-range', value: 'U+2192' }],
 })
 
 // preload: false on the decorative faces — next/font preloads every declared
@@ -156,9 +168,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     return (
         <html
             lang="en"
-            style={{ colorScheme: 'light' }}
+            style={
+                {
+                    colorScheme: 'light',
+                    '--font-roboto': `${robotoFlexArrow.style.fontFamily}, ${roboto.style.fontFamily}`,
+                } as React.CSSProperties
+            }
             data-theme="light"
-            className={`${roboto.variable} ${knerdOutline.variable} ${knerdFilled.variable} ${robotoFlexBold.variable}`}
+            className={`${knerdOutline.variable} ${knerdFilled.variable} ${robotoFlexBold.variable}`}
         >
             <head>
                 <meta name="color-scheme" content="light" />

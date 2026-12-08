@@ -16,6 +16,7 @@ export const DEFAULT_KILL_SWITCHES: KillSwitches = {
     pixBrazilOnrampMaintenance: false,
     kycVerificationDown: false,
     disabledAttentionAsks: [],
+    referralV3OfferLive: false,
 }
 
 /** Page routes that stay open during full maintenance. */

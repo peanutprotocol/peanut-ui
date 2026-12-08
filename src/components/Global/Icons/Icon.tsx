@@ -50,6 +50,7 @@ import {
     LogOut,
     Lock,
     Mail,
+    Maximize2,
     Menu,
     MessageCircleQuestionMark,
     MoreHorizontal,
@@ -119,6 +120,7 @@ export type IconName =
     | 'eye'
     | 'eye-slash'
     | 'exchange'
+    | 'expand'
     | 'fees'
     | 'gift'
     | 'home'
@@ -284,6 +286,7 @@ const iconComponents: Record<IconName, ComponentType<SVGProps<SVGSVGElement>>> =
     eye: (props) => <LucideWrapper Icon={Eye} {...props} />,
     'eye-slash': (props) => <LucideWrapper Icon={EyeOff} {...props} />,
     exchange: (props) => <LucideWrapper Icon={ArrowLeftRight} boostKey="exchange" {...props} />,
+    expand: (props) => <LucideWrapper Icon={Maximize2} {...props} />,
     fees: (props) => <LucideWrapper Icon={Tag} {...props} />,
     gift: (props) => <LucideWrapper Icon={Gift} {...props} />,
     home: (props) => <LucideWrapper Icon={HouseHeart} {...props} />,

@@ -392,3 +392,12 @@ export function closedBankRow(
     if (isKycDegraded && row.chip !== 'active') return { kind: 'verification-down' }
     return null
 }
+
+/** The currency a closed row belongs to, so a fallback route never points back to the blocked currency itself. */
+export function closedRowCurrency(row: ClosedRow | null): string | undefined {
+    if (!row) return undefined
+    if ('corridor' in row) return DEPOSIT_RAILS[row.corridor].currency
+    if (row.kind === 'refused') return row.currency
+    if (row.kind === 'pix-route') return 'BRL'
+    return undefined
+}

@@ -22,7 +22,6 @@ export type OfferedStep =
     | 'identity_correction'
     | 'identity_restart'
     | 'qr_unlock'
-    | 'residence_change'
     | 'feature_activation'
     | 'feature_reverification'
     | 'feature_intent'
@@ -66,26 +65,19 @@ export const isOfferedStepRefusalStatus = (status: number): boolean =>
 const MACHINE_CODE = /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/
 
 /**
- * The refusal's error code for the fingerprint: `code`, else a machine `error`, else the route's
- * own error sentence as a slug (resubmit and start-action answer sentences, not codes). Text with
- * a digit run, a UUID, an `@` or a URL is never copied: it could carry an id or an address.
+ * The refusal's error code for the fingerprint: a machine-readable `code`, `error`, `reason`,
+ * or `requiredAction` token only. Free-form error sentences are never copied or slugified into
+ * Sentry (they can carry personal data such as a user's name) and map to `'unrecognised'`.
  */
 export function refusalCodeOf(body: unknown): string {
-    const { code, error } = asRecord(body)
-    const machine = [code, error].find(
+    const { code, error, reason, requiredAction } = asRecord(body)
+    const machine = [code, error, reason, requiredAction].find(
         (value): value is string =>
             typeof value === 'string' && MACHINE_CODE.test(value) && !/\d{4}|[0-9a-f]{8}-/i.test(value)
     )
     if (machine) return machine
     if (typeof error !== 'string' || !error.trim()) return 'none'
-    if (/\d{4}|@|:\/\//.test(error)) return 'unrecognised'
-    return (
-        error
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '_')
-            .replace(/^_+|_+$/g, '')
-            .slice(0, 64) || 'none'
-    )
+    return 'unrecognised'
 }
 
 export interface OfferedStepRefusal extends OfferedStepContext {

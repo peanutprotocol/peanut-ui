@@ -7,8 +7,8 @@
  * feed quotes but no rail supports. So the boxes hold their height on the
  * typed amount, and the claims inside them wait for a landed quote.
  *
- * The "Peanut fee — Free!" row stands: BRIDGE_DEVELOPER_FEE_RATE is 0 here and
- * on the backend, so the label is accurate today. Whether a zero fee should be
+ * The "Peanut fee — Free!" row stands: Peanut's FX margin is inside the rate
+ * the API serves (TASK-25700), never a fee line. Whether a zero fee should be
  * a visible LINE at all is a separate question — mono/product/pricing.md wants
  * fee visibility to be the rate — and it is not this PR's to settle.
  */

@@ -3,7 +3,7 @@ import type { paths } from '@/types/api.generated'
 type DocumentPlanResponse = paths['/users/kyc/plan']['get']['responses'][200]['content']['application/json']
 /** What an older account still has to answer before Smart Paperwork Verification can ask its questions. */
 export type KycPlanNeed = DocumentPlanResponse['needs'][number]
-// `needs` and the picker annotations are optional for a response from an API before the field
+// `needs`, the restart's `residence` and `openFeatures`, and the picker annotations are optional for a response from an API before the field
 export type KycDocumentPlan = Omit<
     DocumentPlanResponse,
     | 'flow'
@@ -14,6 +14,8 @@ export type KycDocumentPlan = Omit<
     | 'documentTypeRefusals'
     | 'temporaryProtection'
     | 'needs'
+    | 'residence'
+    | 'openFeatures'
 > &
     Partial<
         Pick<
@@ -26,6 +28,8 @@ export type KycDocumentPlan = Omit<
             | 'documentTypeRefusals'
             | 'temporaryProtection'
             | 'needs'
+            | 'residence'
+            | 'openFeatures'
         >
     > & { unavailableReason?: 'residence_not_supported' }
 export type KycFeatures = KycDocumentPlan['features']

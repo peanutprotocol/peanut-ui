@@ -93,6 +93,8 @@ export function CardAcquisitionScreen({
     fundingRequired,
     needsFundingBeforeApply = false,
     balanceKnown = true,
+    balanceUnavailable = false,
+    onRetryBalance,
     spendableUsd,
     onApply,
     onPrev,
@@ -105,6 +107,9 @@ export function CardAcquisitionScreen({
     needsFundingBeforeApply?: boolean
     /** False while the first balance read is in flight: `funded` is not yet true or false. */
     balanceKnown?: boolean
+    /** True when the balance read failed and no balance could be read. */
+    balanceUnavailable?: boolean
+    onRetryBalance?: () => void
     /** The spendable balance in dollars, undefined while unknown: the funding step names the gap from it. */
     spendableUsd?: number
     onApply: () => void | Promise<void>
@@ -178,6 +183,8 @@ export function CardAcquisitionScreen({
                 userId={userId}
                 funded={funded}
                 balanceKnown={balanceKnown}
+                balanceUnavailable={balanceUnavailable}
+                onRetryBalance={onRetryBalance}
                 spendableUsd={spendableUsd}
                 onPrev={onPrev}
                 onContinue={continueToEntry}

@@ -72,20 +72,6 @@ describe('rainApi.applyForCard — geo-blocked normalization', () => {
         })
     })
 
-    it("maps 403 code 'pending-residence-blocked' into the recoverable union variant", async () => {
-        mockFetchWithSentry.mockResolvedValue(
-            jsonResponse(403, {
-                status: 'error',
-                code: 'pending-residence-blocked',
-                message: 'Review your pending residence change.',
-            })
-        )
-        await expect(rainApi.applyForCard()).resolves.toEqual({
-            status: 'pending-residence-blocked',
-            message: 'Review your pending residence change.',
-        })
-    })
-
     // The send gate refused Rain for this user's plan; `reason` names the step the card screen offers.
     it("maps 403 code 'provider-not-in-plan' with its reason into the union", async () => {
         mockFetchWithSentry.mockResolvedValue(

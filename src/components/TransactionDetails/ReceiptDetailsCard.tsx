@@ -36,6 +36,7 @@ import {
 } from './receipt-conversion.utils'
 import { usesCompletedTimestampLabel } from './transaction-predicates'
 import { CardPaymentRows } from './provider-rows/CardPaymentRows'
+import { RewardsPaidBackRow } from './RewardsPaidBackRow'
 import { MantecaDepositInfo } from './provider-rows/MantecaDepositInfo'
 import { BridgeDepositInstructions } from './provider-rows/BridgeDepositInstructions'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
@@ -125,6 +126,14 @@ export function ReceiptDetailsCard({
     const depositFee = receiptDepositFee(transaction)
 
     const feeDisplay = transaction.fee !== undefined ? formatBankAmount(transaction.fee, 'USD') : 'N/A'
+    const rewardsPaidBack = transaction.extraDataForDrawer?.rewardsPaidBack
+    const providerRow = rowVisibilityConfig.provider && vm.providerId && (
+        <ProviderRow
+            providerId={vm.providerId}
+            label={vm.providerId === 'third-national' ? 'cardProvider' : 'provider'}
+            nested={inDrawer}
+        />
+    )
 
     return (
         <Card position={shouldShowQrShare ? 'top' : 'solo'} className={receiptDataRowCardClassName}>
@@ -270,13 +279,7 @@ export function ReceiptDetailsCard({
 
                 {rowVisibilityConfig.cardPayment && <CardPaymentRows transaction={transaction} group="money" />}
 
-                {rowVisibilityConfig.provider && vm.providerId && (
-                    <ProviderRow
-                        providerId={vm.providerId}
-                        label={vm.providerId === 'third-national' ? 'cardProvider' : 'provider'}
-                        nested={inDrawer}
-                    />
-                )}
+                {providerRow}
             </DataRowGroup>
 
             {/* trace: dates, ids and status notes */}
@@ -357,9 +360,12 @@ export function ReceiptDetailsCard({
                                 <Image src={STAR_STRAIGHT_ICON} alt="star" width={14} height={14} />
                             </div>
                         }
-                        onClick={() => router.push('/rewards')}
+                        onClick={() => router.push('/badges')}
                     />
                 )}
+
+                {/* what Rewards paid back, one row under the points (Konrad's review, 8 Dec 2026) */}
+                {rewardsPaidBack && <RewardsPaidBackRow paidBack={rewardsPaidBack} />}
 
                 {rowVisibilityConfig.comment && (
                     <DataRow

@@ -13,6 +13,8 @@ import type {
 import { callingCodeFor, isE164 } from './callingCodes'
 import { draftKeeps } from './answerDraft'
 import { VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
+import { idCheckLeftPartWay } from '@/features/kyc-features/reportFields'
+import type { IdentityVerification } from '@/types/capabilities'
 
 /** Accounts with its residence drawer open: where a verified user's move and its new check happen. */
 /** ID document types → their names under `kyc.documents`. */
@@ -336,7 +338,9 @@ export function formatTaxId(format: PaperworkVerificationTaxFormat | undefined, 
 export const looksLikeItin = (format: PaperworkVerificationTaxFormat | undefined, value: string) =>
     format === 'ssn' && /^9\d{8}$/.test(value.replace(/\D/g, ''))
 
-export type VerifyPhase = 'id' | 'review' | 'verified' | 'address-proof'
+/** `bridge-terms`: Bridge's terms before the ID document, when bank is in the plan (TASK-25694). */
+export type VerifyPhase = 'bridge-terms' | 'id' | 'review' | 'verified' | 'address-proof'
+export const BRIDGE_TERMS_STEP = 'bridge-terms' satisfies VerifyPhase
 export type VerifyStep = PaperworkVerificationStepId | VerifyPhase
 
 // REVERIFYING is an approved user's selfie re-check; the API counts it as approved.
@@ -359,18 +363,34 @@ export function featureOpenAfterApproval(
     return null
 }
 
+/**
+ * Whether the check failed its review. ACTION_REQUIRED with nothing submitted (support reset the ID document
+ * step, TASK-25678: the profile's `notSubmitted`) is no review result: the check waits for its upload, so it
+ * asks again. A Sumsub RETRY never sets `notSubmitted`, so a real rejection stays failed.
+ */
+export function reviewFailed(status: SumsubKycStatus | undefined, identity: IdentityVerification | undefined): boolean {
+    if (!status || !FAILED_STATUSES.has(status)) return false
+    return status !== 'ACTION_REQUIRED' || !idCheckLeftPartWay(identity)
+}
+
 /** Where a visit starts: approval and review win over the questions, the first open question over the midpoint. */
 export function entryStep(
     {
         questions,
         plan,
         status,
-    }: { questions: PaperworkVerificationQuestions; plan: KycDocumentPlan | null; status: SumsubKycStatus | undefined },
+        identity,
+    }: {
+        questions: PaperworkVerificationQuestions
+        plan: KycDocumentPlan | null
+        status: SumsubKycStatus | undefined
+        identity?: IdentityVerification
+    },
     submitted = false
 ): VerifyStep {
     if (status && APPROVED_STATUSES.has(status))
         return plan?.proofOfAddress === 'suggested' ? 'address-proof' : 'verified'
-    if (submitted || (status && (IN_REVIEW_STATUSES.has(status) || FAILED_STATUSES.has(status)))) return 'review'
+    if (submitted || (status && IN_REVIEW_STATUSES.has(status)) || reviewFailed(status, identity)) return 'review'
     return resumeStep(questions) ?? 'id'
 }
 

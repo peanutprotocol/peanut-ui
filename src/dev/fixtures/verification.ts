@@ -320,7 +320,7 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-accounts-waiting': fixture(
         'accounts',
-        'Mock "Waiting on a provider": USD and EUR under review (inReview), nothing held yet.',
+        'Mock "Waiting on a provider": USD and EUR under review (inReview), nothing held yet, so the button adds money with crypto.',
         { residence: 'DE', bank: { USD: IN_REVIEW, EUR: IN_REVIEW } }
     ),
     'verification-accounts-not-approved': fixture(
@@ -377,7 +377,7 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-account-under-review': fixture(
         'account',
-        'Mock "Waiting on a provider", the USD drawer: "Our provider is reviewing the request."',
+        'Mock "Waiting on a provider", the USD drawer: "Our provider is reviewing the request." and Add money with crypto.',
         { residence: 'DE', bank: { USD: IN_REVIEW, EUR: IN_REVIEW } },
         'USD'
     ),

@@ -17,7 +17,6 @@ import {
     refreshVerificationSession,
     initiateSumsubKyc,
     restartIdentityVerification,
-    startResidenceChangeVerification,
 } from '@/app/actions/sumsub'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
@@ -41,7 +40,6 @@ jest.mock('@/app/actions/sumsub', () => ({
     refreshVerificationSession: jest.fn(),
     initiateSelfHealResubmission: jest.fn(),
     restartIdentityVerification: jest.fn(),
-    startResidenceChangeVerification: jest.fn(),
     startKycAction: jest.fn(),
 }))
 jest.mock('@/hooks/useWebSocket', () => ({
@@ -71,9 +69,6 @@ jest.mock('@/utils/capability-gate', () => ({ deriveGate: () => ({ kind: 'none' 
 jest.mock('@/app/actions/users', () => ({ getBridgeTosLink: jest.fn(), confirmBridgeTos: jest.fn() }))
 
 const mockInitiate = initiateSumsubKyc as jest.MockedFunction<typeof initiateSumsubKyc>
-const mockResidenceChange = startResidenceChangeVerification as jest.MockedFunction<
-    typeof startResidenceChangeVerification
->
 const mockRestartIdentity = restartIdentityVerification as jest.MockedFunction<typeof restartIdentityVerification>
 const mockCapture = posthog.capture as jest.MockedFunction<typeof posthog.capture>
 
@@ -175,120 +170,6 @@ describe('useMultiPhaseKycFlow — the address step', () => {
         expect(mockFetchUser).not.toHaveBeenCalled()
         expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_SUBMITTED, expect.anything())
         expect(result.current.showWrapper).toBe(false)
-        expect(result.current.isModalOpen).toBe(false)
-    })
-})
-
-describe('useMultiPhaseKycFlow — residence action composition', () => {
-    beforeEach(() => {
-        jest.clearAllMocks()
-        mockFetchUser.mockResolvedValue(null)
-        mockResidenceChange.mockResolvedValue({
-            data: {
-                token: 'residence-token',
-                applicantId: 'applicant-1',
-                levelName: 'peanut-residence-change',
-                targetCountry: 'PT',
-            },
-        })
-    })
-
-    it('refreshes an older residence action on provider review hold without opening the SDK or surfacing a failure', async () => {
-        mockResidenceChange.mockResolvedValueOnce({
-            error: 'This residence action is already under review.',
-            code: 'RESIDENCE_ACTION_REVIEW_PENDING',
-        })
-        const onKycApproved = jest.fn()
-        const { result } = renderHook(() => useMultiPhaseKycFlow({ onKycApproved }))
-        mockFetchUser.mockClear()
-
-        await act(async () => {
-            await result.current.handleResidenceChange('PT')
-        })
-
-        expect(mockResidenceChange).toHaveBeenCalledWith('PT')
-        expect(result.current.showWrapper).toBe(false)
-        expect(result.current.accessToken).toBeNull()
-        expect(result.current.error).toBeNull()
-        expect(mockFetchUser).toHaveBeenCalled()
-        expect(onKycApproved).not.toHaveBeenCalled()
-    })
-
-    it('ignores an older hold response after a new residence request starts', async () => {
-        let resolveFirst!: (value: Awaited<ReturnType<typeof startResidenceChangeVerification>>) => void
-        mockResidenceChange.mockImplementationOnce(
-            () =>
-                new Promise((resolve) => {
-                    resolveFirst = resolve
-                })
-        )
-        const { result } = renderHook(() => useMultiPhaseKycFlow({}))
-        let first!: Promise<void>
-        await act(async () => {
-            first = result.current.handleResidenceChange('PT')
-            await result.current.handleResidenceChange('FR')
-        })
-        expect(result.current.showWrapper).toBe(true)
-        await act(async () => {
-            resolveFirst({ error: 'Under review', code: 'RESIDENCE_ACTION_REVIEW_PENDING' })
-            await first
-        })
-        expect(result.current.showWrapper).toBe(true)
-        expect(result.current.isResidenceReviewOpen).toBe(false)
-    })
-
-    it('submission closes the action without starting identity or rail approval orchestration', async () => {
-        const onKycApproved = jest.fn()
-        const { result } = renderHook(() => useMultiPhaseKycFlow({ onKycApproved }))
-
-        await act(async () => {
-            await result.current.handleResidenceChange('PT')
-        })
-        expect(result.current.showWrapper).toBe(true)
-        expect(mockResidenceChange).toHaveBeenCalledWith('PT')
-
-        mockFetchUser.mockClear()
-        ;(markSubmitted as jest.Mock).mockClear()
-        mockCapture.mockClear()
-        act(() => result.current.handleSdkComplete())
-
-        expect(markSubmitted).not.toHaveBeenCalled()
-        expect(mockFetchUser).toHaveBeenCalledTimes(1)
-        expect(onKycApproved).not.toHaveBeenCalled()
-        expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_SUBMITTED, expect.anything())
-        expect(result.current.showWrapper).toBe(false)
-        expect(result.current.isModalOpen).toBe(false)
-        expect(result.current.modalPhase).toBe('verifying')
-    })
-
-    it('ignores base-identity APPROVED events during and after the residence action', async () => {
-        const onKycApproved = jest.fn()
-        const { result } = renderHook(() => useMultiPhaseKycFlow({ onKycApproved }))
-
-        await act(async () => {
-            await result.current.handleResidenceChange('PT')
-        })
-
-        await act(async () => {
-            mockWs.handler?.('APPROVED')
-        })
-        expect(result.current.showWrapper).toBe(true)
-        expect(markSubmitted).not.toHaveBeenCalled()
-        expect(mockFetchUser).not.toHaveBeenCalled()
-        expect(onKycApproved).not.toHaveBeenCalled()
-
-        act(() => result.current.handleSdkComplete())
-        await act(async () => {
-            mockWs.handler?.('PENDING')
-        })
-        await act(async () => {
-            mockWs.handler?.('APPROVED')
-        })
-
-        expect(markSubmitted).not.toHaveBeenCalled()
-        expect(mockFetchUser).toHaveBeenCalledTimes(1)
-        expect(onKycApproved).not.toHaveBeenCalled()
-        expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_APPROVED, expect.anything())
         expect(result.current.isModalOpen).toBe(false)
     })
 })
@@ -772,63 +653,6 @@ describe('useMultiPhaseKycFlow — submission analytics per attempt', () => {
             expect.objectContaining({ region_intent: 'ROW', submit_source: 'sdk_complete' }),
             expect.objectContaining({ region_intent: 'ROW', submit_source: 'sdk_teardown' }),
         ])
-    })
-
-    it('never counts a residence-change teardown as an identity submission, even late', async () => {
-        mockResidenceChange.mockResolvedValue({
-            data: {
-                token: 'residence-token',
-                applicantId: 'applicant-1',
-                levelName: 'peanut-residence-change',
-                targetCountry: 'PT',
-            },
-        })
-        const { result } = renderHook(() => useMultiPhaseKycFlow({}))
-        await act(async () => {
-            await result.current.handleResidenceChange('PT')
-        })
-        const residenceSubmitted = result.current.handleSdkSubmitted
-        act(() => residenceSubmitted('sdk_teardown'))
-        expect(submittedCaptures()).toHaveLength(0)
-
-        await act(async () => {
-            await result.current.handleInitiateKyc('ROW')
-        })
-        act(() => residenceSubmitted('sdk_teardown'))
-        expect(submittedCaptures()).toHaveLength(0)
-        act(() => result.current.handleSdkComplete())
-        expect(submittedCaptures()).toHaveLength(1)
-        expect(submittedCaptures()[0][1]).toEqual(
-            expect.objectContaining({ region_intent: 'ROW', submit_source: 'sdk_complete' })
-        )
-    })
-
-    it('excludes residence completion and still records a subsequent identity attempt', async () => {
-        mockResidenceChange.mockResolvedValue({
-            data: {
-                token: 'residence-token',
-                applicantId: 'applicant-1',
-                levelName: 'peanut-residence-change',
-                targetCountry: 'PT',
-            },
-        })
-        const { result } = renderHook(() => useMultiPhaseKycFlow({}))
-        await act(async () => {
-            await result.current.handleResidenceChange('PT')
-        })
-        act(() => result.current.handleSdkComplete())
-        expect(submittedCaptures()).toHaveLength(0)
-        await act(async () => {
-            await result.current.handleInitiateKyc('ROW')
-        })
-        act(() => result.current.handleSdkComplete())
-        expect(submittedCaptures()).toHaveLength(1)
-        expect(submittedCaptures()[0][1]).toEqual(
-            expect.objectContaining({
-                region_intent: 'ROW',
-                submit_source: 'sdk_complete',
-            })
-        )
     })
 })
 

@@ -1,9 +1,10 @@
 import { LOGO } from '@/assets/brand'
-import { ANALYTICS_EVENTS, type ReferralSource } from '@/constants/analytics.consts'
+import { ANALYTICS_EVENTS, type ReferralSource, type ShareChannel } from '@/constants/analytics.consts'
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import { generateInviteCodeLink } from '@/utils/general.utils'
 import { appBaseUrl } from '@/utils/url.utils'
 import posthog from 'posthog-js'
+import { captureShareEvent } from '@/utils/share-events.utils'
 import badgeAssets from '@/types/badge-assets.json'
 
 /**
@@ -118,14 +119,59 @@ export function getBadgeDescription(description?: string | null): string | null 
     return description?.trim() || null
 }
 
+// a label only: nothing awards a badge from this parameter
+export const SHARED_BADGE_PARAM = 'badge'
+
+const BADGE_CODE = /^[A-Z][A-Z0-9_]{0,49}$/
+
+export function sharedBadgeCode(value: string | null | undefined): string | null {
+    const code = value?.trim().toUpperCase()
+    return code && BADGE_CODE.test(code) ? code : null
+}
+
+type PublicBadge = {
+    code: string
+    name: string
+    publicDescription?: string | null
+    iconUrl: string | null
+    isActive?: boolean
+}
+export type SharedBadge = { code: string; name: string; icon: string }
+
+// a badge shows only when the inviter's public profile lists it and it has not ended, so a
+// link cannot claim a badge the inviter does not hold; the api leaves hidden badges out.
+// a missing isActive counts as active, for profiles served before the api sends it.
+export function findSharedBadge(badges: readonly PublicBadge[] | undefined, code: string | null): SharedBadge | null {
+    if (!code) return null
+    const badge = badges?.find((held) => held.code === code)
+    const name = badge?.name?.trim()
+    if (!badge || !name || badge.isActive === false) return null
+    return {
+        code,
+        name,
+        icon: getBadgeIcon(code, badge.iconUrl),
+    }
+}
+
+// the link preview renders only local svg and png art; hasOwn keeps prototype keys out
+export function sharedBadgeArt(code: string | null): string | null {
+    return code && Object.hasOwn(BADGE_ASSET_FALLBACKS, code) ? BADGE_ASSET_FALLBACKS[code] : null
+}
+
 // The sharer's own invite link, so a guest signup credits them.
 // `generateInviteCodeLink` has no null guard — the ternary is load-bearing.
 export function getBadgeShareLink(
     username: string | null | undefined,
     source: ReferralSource,
-    origin?: string
+    origin?: string,
+    badgeCode?: string
 ): string {
-    return username ? generateInviteCodeLink(username, source, origin).inviteLink : appBaseUrl(origin)
+    if (!username) return appBaseUrl(origin)
+    const inviteLink = generateInviteCodeLink(username, source, origin).inviteLink
+    if (!badgeCode) return inviteLink
+    const url = new URL(inviteLink)
+    url.searchParams.set(SHARED_BADGE_PARAM, badgeCode.toLowerCase())
+    return url.toString()
 }
 
 // link_type reports what the share ACTUALLY carried: without a username the
@@ -134,12 +180,25 @@ const shareLinkType = (username: string | null | undefined) => (username ? 'invi
 
 // One wire contract for both badge surfaces — add properties here, not at the
 // call sites.
-export function captureBadgeShareShown(source: string, username: string | null | undefined): void {
-    posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, { source, link_type: shareLinkType(username) })
+export function captureBadgeShareShown(
+    source: string,
+    username: string | null | undefined,
+    badgeCode: string | undefined
+): void {
+    posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, {
+        source,
+        link_type: shareLinkType(username),
+        badge_code: badgeCode ?? null,
+    })
 }
 
-export function captureBadgeShare(source: string, username: string | null | undefined): void {
-    const link_type = shareLinkType(username)
-    posthog.capture(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, { source, link_type })
-    posthog.capture(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { source, link_type })
+export function captureBadgeShare(
+    source: string,
+    username: string | null | undefined,
+    badgeCode: string | undefined,
+    channel: ShareChannel
+): void {
+    const properties = { source, link_type: shareLinkType(username), badge_code: badgeCode ?? null, channel }
+    captureShareEvent(ANALYTICS_EVENTS.REFERRAL_CTA_CLICKED, properties)
+    captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, properties)
 }

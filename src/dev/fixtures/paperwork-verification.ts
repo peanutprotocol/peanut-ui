@@ -638,6 +638,136 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'paperwork-verification-restart-declared-differs': {
+        capture: { expectSelector: '[data-testid="verify-id"]' },
+        route: '/verify?step=id&restart=1',
+        about: 'A user approved in Portugal who later declared Germany: "Verify again" lists the IDs of the approved residence the API plans for (Portugal), and greys the driver\'s licence that closes the one open feature.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'action_required' },
+                // approved in Portugal, Germany declared since
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: { country: 'DE', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(null, { qr: false, bank: false, local: true, card: true }),
+                // the API judges the open picks: the local account is not open in Portugal
+                residence: 'PT',
+                openFeatures: { qr: false, bank: false, local: false, card: true },
+                documentTypeRefusals: { PT: { DRIVERS: ['card'] } },
+                routes: [
+                    {
+                        id: 'base',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                types: ['PASSPORT', 'ID_CARD', 'DRIVERS'],
+                                countries: ['PT', 'DE'],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'GET /users/kyc/profile': {
+                ...profile('ACTION_REQUIRED'),
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'ACTION_REQUIRED',
+                    },
+                ],
+            },
+        },
+    },
+    'paperwork-verification-restart-id-photo-replica': {
+        capture: { expectSelector: '[data-testid="verify-restart-reason"]' },
+        route: '/verify?step=id&restart=1',
+        about: 'Bridge took the ID photo for a picture of a screen or a copy: the restart asks for a new photo of the physical ID and says why.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'action_required' },
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'bridge.sepa_eu',
+                            provider: 'bridge',
+                            method: 'SEPA_EU',
+                            channel: 'bank',
+                            country: 'EU',
+                            currency: 'EUR',
+                            status: 'blocked',
+                            blockingActions: ['restart-identity'],
+                            reason: {
+                                code: 'bridge_id_photo_replica',
+                                userMessage:
+                                    'Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        { key: 'restart-identity', kind: 'restart-identity', purpose: 'bridge_id_photo_replica' },
+                    ],
+                    restrictions: [],
+                },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(null, { qr: false, bank: true, local: false, card: false }),
+                residence: 'PT',
+                openFeatures: { qr: false, bank: true, local: false, card: false },
+                routes: [
+                    {
+                        id: 'base',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                types: ['PASSPORT', 'ID_CARD', 'RESIDENCE_PERMIT'],
+                                countries: ['PT'],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'GET /users/kyc/profile': {
+                ...profile('ACTION_REQUIRED'),
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'ACTION_REQUIRED',
+                    },
+                ],
+            },
+        },
+    },
     'paperwork-verification-needs-signup': {
         views: [
             {
@@ -655,6 +785,8 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/questions': { available: false, residence: null, needs: ['residence', 'features'] },
             'GET /users/kyc/plan': { ...plan(), activeAttemptId: null, needs: ['residence', 'features'] },
             'GET /users/kyc/profile': profile('NOT_STARTED'),
+            // no nationality given yet: the prelude asks it blank (a given one is pre-filled, TASK-25678)
+            'GET /users/kyc/details': { nationality: null },
         },
     },
     'paperwork-verification-de': {
@@ -685,6 +817,20 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         route: '/verify?step=birth',
         about: 'Smart Paperwork Verification questions for a Brazilian resident with local transfers + card: the sex on the ID and the marital status.',
         responses: asking('BR', BR_STEPS),
+    },
+    'paperwork-verification-support-reset': {
+        route: '/verify',
+        about: 'A verified user who moved to Brazil, after support reset the ID document step (TASK-25678): the check is ACTION_REQUIRED with nothing submitted, so it asks the new address and tax number, then the ID, not "We need another look at your ID".',
+        responses: {
+            'GET /users/me': { identityVerification: { oneShot: true, status: 'action_required', notSubmitted: true } },
+            'GET /users/kyc/questions': questions(
+                'BR',
+                BR_STEPS.map((step) => ({ ...step, answered: step.id !== 'address' && step.id !== 'tax' })),
+                'address'
+            ),
+            'GET /users/kyc/plan': plan(),
+            'GET /users/kyc/profile': profile('ACTION_REQUIRED'),
+        },
     },
     'paperwork-verification-add-local': {
         route: '/verify?feature=local',
@@ -720,38 +866,46 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/profile': profile('NOT_STARTED'),
         },
     },
-    // TASK-25133 smoke item 4: the country question after the ID step, with its close
-    'paperwork-verification-document-mismatch': {
-        route: '/verify?step=id',
-        about: 'After the ID step, Sumsub read a German passport for a US resident: the user picks which country the profile is for, or leaves with the close.',
-        sumsub: 'identity-step',
-        // the demo API keeps its user out of the ID check (409) and has no document check
-        completeResponses: [
-            'POST /users/kyc/attempts/vo-attempt/token',
-            'GET /users/kyc/attempts/vo-attempt/document-check',
-        ],
-        capture: {
-            actions: [{ clickSelector: '[data-testid="verify-id-option-PASSPORT-US"]' }],
-            expectSelector: '[data-testid="setup-residence-select-DE"]',
-        },
+    // TASK-25708: an approved user of the old ID check asked to verify again before a provider opens the feature
+    ...Object.fromEntries(
+        (
+            [
+                ['bank', 'BRIDGE'],
+                ['card', 'RAIN'],
+                ['local', 'MANTECA'],
+            ] as const
+        ).map(([feature, targetProvider]) => [
+            `paperwork-verification-reverify-${feature}`,
+            {
+                route: `/verify?mode=reverify&feature=${feature}`,
+                capture: { expectSelector: '[data-testid="verify-reverification-start"]' },
+                about: `The invitation to verify again before ${feature} opens: why, what it asks and what keeps working.`,
+                responses: {
+                    'GET /users/kyc/plan': {
+                        ...approvedPlan(),
+                        entry: { kind: 'reverify_for_feature', feature, targetProvider, attemptId: null },
+                    },
+                    'GET /users/kyc/profile': profile('APPROVED'),
+                },
+            } satisfies Fixture,
+        ])
+    ),
+    // TASK-25694: bank in the plan, so Bridge's terms come before the ID; links follow the declared residence (US)
+    'paperwork-verification-bridge-terms': {
+        route: '/verify?step=bridge-terms',
+        capture: { expectSelector: '[data-testid="verify-bridge-terms-accept"]' },
+        about: "Every question answered with bank in the plan: Bridge's sentence with its US Terms and Privacy Policy, then Accept or Not now before the ID.",
         responses: {
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'US', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                    secondaryDeclaredCountry: null,
+                },
+            },
             'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
             'GET /users/kyc/plan': plan(),
             'GET /users/kyc/profile': profile('NOT_STARTED'),
-            'POST /users/kyc/attempts/vo-attempt/token': {
-                attemptId: 'vo-attempt',
-                token: 'fixture-sdk-token',
-                applicantId: 'fixture-applicant',
-                sdkConfig: {
-                    documentDefinitions: { IDENTITY: { country: 'USA', idDocType: 'PASSPORT' } },
-                    autoSelectDocumentDefinitions: true,
-                },
-            },
-            'GET /users/kyc/attempts/vo-attempt/document-check': {
-                countryMismatch: true,
-                picked: { type: 'PASSPORT', issuingCountry: 'US' },
-                recognised: { type: 'PASSPORT', issuingCountry: 'DE' },
-            },
         },
     },
     // TASK-25133 mock case "new-user": the ID check not started, a German resident who asked for a bank transfer

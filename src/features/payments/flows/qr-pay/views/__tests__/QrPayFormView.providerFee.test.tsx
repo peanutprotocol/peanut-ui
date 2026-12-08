@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import en from '@/i18n/app/messages/en.json'
 import { PROVIDERS } from '@/constants/providers.consts'
@@ -42,6 +42,9 @@ let mockBalanceErrorMessage: string | null = null
 let mockIsShortOfBalance = false
 let mockIsLoading = false
 let mockIsBlockingError = false
+const mockPayQR = jest.fn<Promise<string | undefined>, []>(async () => undefined)
+const mockPayAgain = jest.fn()
+let mockPaymentLock: Record<string, unknown> | null = null
 jest.mock('../../QrPayFlowContext', () => ({
     useQrPayFlow: () => ({
         qrPayment: null,
@@ -91,7 +94,9 @@ jest.mock('../../QrPayFlowContext', () => ({
         quoteUpdatedNotice: null,
         isQuoteRecovering: false,
         amountInputRevision: 0,
-        payQR: jest.fn(),
+        payQR: mockPayQR,
+        payAgain: mockPayAgain,
+        paymentLock: mockPaymentLock,
         handleCurrencyAmountChange: jest.fn(),
         balance: 100_000_000n,
     }),
@@ -110,6 +115,9 @@ describe('QrPayFormView', () => {
         mockIsBlockingError = false
         mockOpenAddMoney.mockClear()
         mockBankSent = undefined
+        mockPayQR.mockClear()
+        mockPayAgain.mockClear()
+        mockPaymentLock = null
     })
 
     // the shared form (ruling 2026-11-12): the look the Pix withdrawal copies
@@ -199,5 +207,47 @@ describe('QrPayFormView', () => {
         renderWithIntl(<QrPayFormView />)
         expect(screen.queryByRole('button', { name: 'Add $6.90' })).toBeNull()
         expect(screen.getByRole('button', { name: en.navigation.pay })).toBeDisabled()
+    })
+
+    // Release 172: a payment to this payee the provider is still confirming. Pay checks the lock it
+    // signs (useQrPayFlow) and answers ASKS_REPEAT; the form then asks.
+    describe('a payment to the same payee still confirming', () => {
+        const unsettledPayeePayment = {
+            intentId: 'qr-1',
+            amount: '21.00',
+            currency: 'BRL',
+            createdAt: '2026-12-06T07:23:46.000Z',
+        }
+
+        it('Pay that goes through asks nothing', async () => {
+            renderWithIntl(<QrPayFormView />)
+            await act(async () => fireEvent.click(screen.getByTestId('qr-pay-confirm')))
+            expect(mockPayQR).toHaveBeenCalledTimes(1)
+            expect(screen.queryByText(en.qrPay.repeatPayee.title)).not.toBeInTheDocument()
+        })
+
+        it('Pay that stops to ask names the open payment, and Pay again pays once', async () => {
+            mockPaymentLock = { unsettledPayeePayment }
+            mockPayQR.mockResolvedValueOnce('asks-repeat')
+            renderWithIntl(<QrPayFormView />)
+
+            await act(async () => fireEvent.click(screen.getByTestId('qr-pay-confirm')))
+            expect(screen.getByText(en.qrPay.repeatPayee.title)).toBeInTheDocument()
+            expect(screen.getByText(/Your R\$21 payment to this merchant/)).toBeInTheDocument()
+            expect(mockPayAgain).not.toHaveBeenCalled()
+
+            fireEvent.click(screen.getByTestId('qr-pay-repeat-confirm'))
+            expect(mockPayAgain).toHaveBeenCalledTimes(1)
+        })
+
+        it('Cancel closes the question and pays nothing', async () => {
+            mockPaymentLock = { unsettledPayeePayment }
+            mockPayQR.mockResolvedValueOnce('asks-repeat')
+            renderWithIntl(<QrPayFormView />)
+
+            await act(async () => fireEvent.click(screen.getByTestId('qr-pay-confirm')))
+            fireEvent.click(screen.getByTestId('qr-pay-repeat-cancel'))
+            expect(mockPayAgain).not.toHaveBeenCalled()
+        })
     })
 })

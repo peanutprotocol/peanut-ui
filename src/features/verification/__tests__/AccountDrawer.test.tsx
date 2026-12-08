@@ -120,11 +120,11 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
     }
 
     it.each([
-        ['getting_ready', messages.verification.drawers.settingUp],
-        ['under_review', messages.verification.drawers.reviewing],
-    ] as const)('%s on day 6 says there is nothing to do and offers no support', (word, line) => {
+        ['getting_ready', `${messages.verification.drawers.settingUp} ${messages.verification.drawers.nothingToDo}`],
+        ['under_review', `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`],
+    ] as const)('%s on day 6 says there is nothing to do and offers no support', (word, expected) => {
         const { drawer } = renderWait(word, 6)
-        expect(drawer).toHaveTextContent(`${line} ${messages.verification.drawers.nothingToDo}`)
+        expect(drawer).toHaveTextContent(expected)
         expect(drawer).not.toHaveTextContent(messages.verification.late.body)
         expect(screen.queryByText(messages.verification.late.messageUs)).toBeNull()
     })
@@ -156,5 +156,116 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
             />
         )
         expect(screen.queryByText(messages.verification.late.messageUs)).toBeNull()
+    })
+})
+
+describe('working route and accept-terms CTA (Release 172)', () => {
+    const renderReview = (daysAgo: number) => {
+        const onOpenWorking = jest.fn()
+        const onContactSupport = jest.fn()
+        renderWithIntl(
+            <AccountDrawer
+                open
+                onClose={jest.fn()}
+                title="USD account"
+                word="under_review"
+                providerId="bridge"
+                addressStep={false}
+                since={new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString()}
+                workingRoute={{ kind: 'crypto', onOpen: onOpenWorking }}
+                onStep={jest.fn()}
+                onOtherWays={jest.fn()}
+                onContactSupport={onContactSupport}
+            />
+        )
+        return { drawer: screen.getByTestId('verification-account-drawer'), onOpenWorking, onContactSupport }
+    }
+
+    it('leads with the working route on an under_review account, without "Nothing to do for now."', () => {
+        const { drawer, onOpenWorking } = renderReview(2)
+        expect(drawer).toHaveTextContent(messages.verification.drawers.reviewing)
+        expect(drawer).not.toHaveTextContent(messages.verification.drawers.nothingToDo)
+        expect(screen.queryByRole('button', { name: messages.common.gotIt })).toBeNull()
+        const cta = screen.getByTestId('account-drawer-working-route')
+        expect(cta).toHaveTextContent('Add money with crypto')
+        fireEvent.click(cta)
+        expect(onOpenWorking).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the late support link beside the working route on a review over a week old', () => {
+        const { drawer, onContactSupport } = renderReview(9)
+        expect(drawer).toHaveTextContent(
+            `${messages.verification.drawers.reviewing} ${messages.verification.late.body}`
+        )
+        expect(screen.getByTestId('account-drawer-working-route')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: messages.verification.late.messageUs }))
+        expect(onContactSupport).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps a closed account on Contact support alone with no add-money link', () => {
+        const onContactSupport = jest.fn()
+        renderWithIntl(
+            <AccountDrawer
+                open
+                onClose={jest.fn()}
+                title="USD account"
+                word="closed"
+                providerId="bridge"
+                addressStep={false}
+                workingRoute={{ kind: 'crypto', onOpen: jest.fn() }}
+                onStep={jest.fn()}
+                onOtherWays={jest.fn()}
+                onContactSupport={onContactSupport}
+            />
+        )
+        expect(screen.queryByText(/Add money with/i)).toBeNull()
+        expect(screen.queryByText(messages.verification.drawers.otherWays)).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: messages.common.contactSupport }))
+        expect(onContactSupport).toHaveBeenCalledTimes(1)
+    })
+
+    it('leads with a working route on a refused account and keeps Contact support tertiary', () => {
+        const onOpenWorking = jest.fn()
+        const onContactSupport = jest.fn()
+        renderWithIntl(
+            <AccountDrawer
+                open
+                onClose={jest.fn()}
+                title="EUR account"
+                word="not_approved"
+                providerId="bridge"
+                addressStep={false}
+                workingRoute={{ kind: 'pix', onOpen: onOpenWorking }}
+                onStep={jest.fn()}
+                onOtherWays={jest.fn()}
+                onContactSupport={onContactSupport}
+            />
+        )
+        fireEvent.click(screen.getByTestId('account-drawer-working-route'))
+        expect(onOpenWorking).toHaveBeenCalledTimes(1)
+        expect(screen.getByTestId('account-drawer-working-route')).toHaveTextContent('Add money with Pix')
+        fireEvent.click(screen.getByRole('button', { name: messages.common.contactSupport }))
+        expect(onContactSupport).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the review-terms summary and keeps Continue on the pre-iframe action button', () => {
+        const onStep = jest.fn()
+        renderWithIntl(
+            <AccountDrawer
+                open
+                onClose={jest.fn()}
+                title="EUR account"
+                word="action_needed"
+                providerId="bridge"
+                addressStep={false}
+                actionSummary="acceptTerms"
+                onStep={onStep}
+                onOtherWays={jest.fn()}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByTestId('verification-account-drawer')).toHaveTextContent('Review provider terms')
+        fireEvent.click(screen.getByRole('button', { name: messages.verification.drawers.stepCta }))
+        expect(onStep).toHaveBeenCalledTimes(1)
     })
 })

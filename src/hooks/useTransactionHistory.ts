@@ -229,7 +229,7 @@ export async function collectLatestEntries(
         cursor = res.cursor
     }
 
-    return { entries: [...byUuid.values()].slice(0, limit), cursor, hasMore }
+    return { entries: [...byUuid.values()].slice(0, limit), cursor, hasMore: hasMore || byUuid.size > limit }
 }
 
 export function useTransactionHistory(options: {

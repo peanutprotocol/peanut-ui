@@ -77,7 +77,7 @@
         "carousel": {
             "invite": {
                 "title": "Invitá amigos. Ganá recompensas",
-                "description": "Ganá recompensas cada vez que tus amigos usan Peanut."
+                "description": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
             },
             "notifications": {
                 "title": "¡Mantenete al tanto!",
@@ -107,12 +107,10 @@
             },
             "iosCopy": {
                 "invite": {
-                    "title": "Invitá amigos. Ganá puntos",
-                    "description": "Ganá puntos cada vez que tus amigos pagan con Peanut."
+                    "title": "Invitá amigos a Peanut"
                 },
                 "latamInvite": {
-                    "title": "Ganá <b>puntos</b> en pagos QR",
-                    "description": "Invitá amigos para <b>ganar más puntos</b>. ¡Cuanto más pagan, más ganás!"
+                    "title": "Invitá amigos a Peanut"
                 },
                 "qrPay": {
                     "description": "Obtené el mejor tipo de cambio, pagá como un <b>local</b> y ganá <b>puntos</b>."
@@ -254,7 +252,13 @@
                 "unverified": "Sin confirmar",
                 "change": "Cambiar",
                 "set": "Definir",
-                "pendingReverify": "Cambio a {country} pendiente de verificación"
+                "supportLine": "¿Te mudaste de país?",
+                "supportWhy": "Vas a necesitar un documento de identidad oficial emitido por tu nuevo país, como un permiso de residencia o un pasaporte.",
+                "supportWhyLabel": "Qué necesitás para cambiarlo",
+                "supportOnlyError": "Para cambiar tu país de residencia, contactá a soporte.",
+                "moveWaiting": "Tu cambio a {country} espera tu documento.",
+                "moveInReview": "Tu cambio a {country} está en revisión.",
+                "moveRefused": "Tu cambio a {country} no fue aprobado."
             },
             "rows": {
                 "brl": "BRL · Pix",
@@ -269,12 +273,10 @@
                 "title": "Cambiar residencia",
                 "description": "Elegí el país donde vivís legalmente: el que muestran tus documentos.",
                 "countryPlaceholder": "Seleccioná el país",
-                "verifiedMismatchNote": "Tu residencia verificada no cambia hasta que se apruebe una nueva verificación. Mientras esté pendiente, la disponibilidad va a seguir las reglas más estrictas de ambos países.",
                 "fullRestrictionNote": "Atención: las transferencias bancarias y la emisión de tarjetas no están disponibles para residentes de este país.",
                 "cardRestrictionNote": "Atención: la tarjeta no está disponible para residentes de este país.",
                 "bankingRestrictionNote": "Atención: las transferencias bancarias no están disponibles para residentes de este país.",
-                "save": "Guardar",
-                "saveAndReverify": "Enviar documentos"
+                "save": "Guardar"
             },
             "degraded": {
                 "title": "La verificación está temporalmente caída",
@@ -699,7 +701,9 @@
         },
         "invite": {
             "title": "¿Llegaste por un amigo?",
+            "titleInvited": "Te invitó @{name}",
             "desc": "Ingresá su nombre de usuario para que los dos reciban recompensas.",
+            "offer": "Recibí USD {reward} de vuelta cuando gastes USD {spend}.",
             "placeholder": "Nombre de usuario",
             "fieldLabel": "Nombre de usuario de quien te invitó",
             "found": "Encontramos a @{name}.",
@@ -822,6 +826,12 @@
             "subCard": "Luego solicitá una tarjeta.",
             "remindSet": "Te lo vamos a recordar mañana a las {at, time, short}.",
             "remindFailed": "No pudimos programar el recordatorio. Podés verificar cuando quieras desde Inicio."
+        },
+        "iosCopy": {
+            "invite": {
+                "offer": "Pagá con la tarjeta o con QR y ganá puntos con tus pagos.",
+                "desc": "Ingresá su nombre de usuario."
+            }
         }
     },
     "loadingStates": {
@@ -1067,7 +1077,7 @@
             "success": {
                 "earnedHoldToClaim": "¡Ganaste ${amount}! Mantené presionado para abrir.",
                 "holdToClaim": "¡Recibiste una sorpresa! Mantené presionado para abrirla.",
-                "inviteFriends": "Invitá amigos para ganar aún más."
+                "inviteFriendsCta": "Invitá amigos"
             },
             "claim": {
                 "inviteQrDescription": "Compartilo donde sea. Cualquiera que lo escanee puede unirse a Peanut con vos."
@@ -1089,7 +1099,15 @@
             "failed": {
                 "title": "El pago no se completó",
                 "description": "Antes de volver a intentarlo, revisá el pago y cualquier reembolso en Actividad."
+            },
+            "processing": {
+                "notifiesOnSettle": "Nuestro proveedor todavía lo está confirmando. No vuelvas a pagar: si no se completa, la plata vuelve a tu saldo. Te vamos a avisar en cualquier caso."
             }
+        },
+        "repeatPayee": {
+            "title": "¿Pagarle de nuevo a este comercio?",
+            "description": "Tu pago de {amount} a este comercio todavía se está confirmando. Si se completan los dos, el comercio cobra dos veces.",
+            "payAgain": "Pagar de nuevo"
         }
     },
     "card": {
@@ -1120,9 +1138,9 @@
             "requiresSupportBody": "Tuvimos un problema al procesar tu solicitud de tarjeta. Nuestro equipo necesita revisarlo. Escribile a soporte y lo resolvemos.",
             "rejectedBody": "Podés seguir usando Peanut sin problema para depositar, retirar y pagar con cripto.",
             "geoBlockedBody": "La disponibilidad de la tarjeta depende de dónde vivís. Podés seguir usando las otras funciones de Peanut disponibles para vos.",
-            "pendingResidenceBlockedTitle": "Cambio de residencia pendiente",
-            "pendingResidenceBlockedBody": "Tu residencia aprobada sigue activa, pero las solicitudes de tarjeta están pausadas mientras haya un cambio de residencia pendiente. Revisá o cancelá ese cambio para continuar.",
-            "pendingResidenceBlockedCta": "Revisar cambio de residencia"
+            "setupHoldIdCheckBody": "Terminá tu verificación de identidad para pedir la tarjeta.",
+            "setupHoldReviewBody": "Estamos revisando tus datos. Volvé cuando terminemos para pedir la tarjeta.",
+            "setupHoldSupportBody": "Nuestro equipo tiene que revisar algo en tu cuenta antes de que puedas pedir la tarjeta. Contactá a soporte y lo resolvemos."
         },
         "cancel": {
             "body": "No vas a poder volver a usarla.",
@@ -1442,8 +1460,9 @@
         "pendingLinkDeviceNote": "Usá el dispositivo donde lo creaste para cancelar o volver a compartir este enlace.",
         "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar el siguiente y escribile a soporte si te vuelve a pasar.",
         "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Enviala de nuevo con el nombre exacto de los datos bancarios.",
+        "awaitingTransferNote": "Enviá la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, tocá Más acciones y luego Cancelar depósito.",
         "perk": {
-            "subtitle": "Ganá recompensas cada vez que tus amigos usan Peanut."
+            "subtitle": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
         },
         "actions": {
             "inviteFriends": "Invitá amigos y ganá más recompensas",
@@ -1473,10 +1492,10 @@
         },
         "iosCopy": {
             "perk": {
-                "subtitle": "Ganá puntos cada vez que tus amigos pagan con Peanut."
+                "subtitle": "Sumás puntos por hacer cosas copadas en Peanut."
             },
             "actions": {
-                "inviteFriends": "Invitá amigos y ganá más puntos"
+                "inviteFriends": "Invitá amigos a Peanut"
             }
         }
     },
@@ -1505,19 +1524,12 @@
         "pendingCallout": "esperándote. Empezá a gastar para reclamarlo.",
         "noPendingRewards": "No tenés recompensas pendientes por ahora.",
         "lifetimeRewards": "Recompensas totales: {amount}. Para ganar más, invitá a tus amigos.",
-        "earnWhenFriendsUse": "¡Ganás recompensas cada vez que tus amigos usan Peanut!",
+        "earnWhenFriendsUse": "Ganás recompensas cuando tus amigos pagan con la Peanut Card o QR.",
         "shareInviteLinkPrompt": "Enviá tu enlace de invitación para empezar a ganar más recompensas",
         "contactSupport": "Por favor contactá a Soporte.",
-        "howItWorks": {
-            "step1": "Invitá a tus amigos a Peanut.",
-            "step4": "Hacé cualquier pago para reclamarlo."
-        },
         "iosCopy": {
-            "earnWhenFriendsUse": "¡Ganás puntos cada vez que tus amigos pagan con Peanut!",
-            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para empezar a ganar más puntos",
-            "howItWorks": {
-                "step4": "Hacé cualquier pago para reclamarlas."
-            }
+            "earnWhenFriendsUse": "Sumás puntos por hacer cosas copadas en Peanut.",
+            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para que tus amigos se unan."
         }
     },
     "invites": {
@@ -1528,7 +1540,8 @@
         "inviterDescription": "Creá tu billetera desde este enlace y empezá a enviar y recibir dinero en todo el mundo.",
         "inviterCta": "Creá tu billetera",
         "alreadyHaveAccount": "¿Ya tenés una cuenta? ¡Iniciá sesión!",
-        "logIn": "Iniciá sesión"
+        "logIn": "Iniciá sesión",
+        "offerLine": "Recibí USD {reward} de vuelta cuando gastes USD {spend}."
     },
     "badges": {
         "whatYouGet": "Qué desbloquea",
@@ -1536,6 +1549,18 @@
         "loadErrorDescription": "Revisá tu conexión e intentá de nuevo.",
         "shareText": "¡Gané la insignia {badge} en Peanut!\n\nUnite a Peanut y empezá a ganar puntos, desbloquear logros y mover dinero por todo el mundo\n\n{link}",
         "shareJoin": "Unite a Peanut conmigo: {link}",
+        "points": {
+            "howItWorks": {
+                "sourceFriends": "Una parte de los puntos que ganan los amigos que invitás."
+            }
+        },
+        "iosCopy": {
+            "points": {
+                "howItWorks": {
+                    "sourceFriends": "Hacer otras cosas copadas en Peanut."
+                }
+            }
+        },
         "unlock": {
             "identityVerification": "Completá la verificación de identidad.",
             "cardPurchase": "Hacé tu primera compra con la Peanut Card.",
@@ -1556,12 +1581,11 @@
         "errorVerificationFailed": "La verificación falló. Intentalo de nuevo.",
         "errorInitiateFailed": "No pudimos iniciar la verificación. Intentalo de nuevo.",
         "errorRestartFailed": "No pudimos reiniciar la verificación de identidad. Intentalo de nuevo.",
-        "errorResidenceChangeFailed": "No pudimos iniciar la verificación de residencia. Intentalo de nuevo.",
         "errorResubmitFailed": "No pudimos iniciar el reenvío de documentos. Intentalo de nuevo.",
         "errorNoResponse": "No hubo respuesta del servidor. Intentalo de nuevo.",
         "errorStartDocVerification": "No pudimos iniciar la verificación de documentos. Intentalo de nuevo.",
         "initiate": {
-            "titleBankSetup": "Terminá de configurar tu cuenta bancaria",
+            "titleBankSetup": "Terminá de configurar la cuenta bancaria",
             "titleRestartIdentity": "Verificate con otro documento",
             "titleIdentityDocumentMissing": "Completá tu verificación",
             "descriptionError": "{error} Contactá a soporte para recibir ayuda.",
@@ -1839,7 +1863,6 @@
         "paperworkVerification": {
             "reverify": {
                 "inviteTitle": "Volvé a verificar tu identidad",
-                "documentMismatch": "Tu documento es de otro país. Elegí uno para volver a intentarlo.",
                 "pendingDescription": "Podés seguir usando tus cuentas actuales."
             },
             "phoneHelp": "Incluí el código de tu país, como +54.",
@@ -1879,7 +1902,7 @@
                 }
             },
             "labels": {
-                "countryLocked": "Tu país de residencia. Podés cambiarlo en Perfil."
+                "countryLocked": "Tu país de residencia. Para cambiarlo, contactá a soporte."
             },
             "addressMinimum": "La calle y el número juntos deben tener al menos {count} caracteres.",
             "errors": {
@@ -1913,7 +1936,8 @@
                 "title": "Agregá un comprobante de domicilio"
             },
             "loadFailed": {
-                "description": "Revisá tu conexión e intentá de nuevo. Tus respuestas hasta ahora están guardadas."
+                "description": "Revisá tu conexión e intentá de nuevo. Tus respuestas hasta ahora están guardadas.",
+                "updatingDescription": "Tu verificación se está actualizando, intentá de nuevo en un minuto."
             },
             "pickerTitle": {
                 "actingAsIntermediary": "En nombre de quién enviás dinero"
@@ -1962,7 +1986,7 @@
                     "local": "Configurá las transferencias locales",
                     "qr": "Configurá los pagos con QR"
                 },
-                "description": "Nuestro socio revisará tu solicitud.",
+                "description": "Nuestro proveedor revisará la solicitud.",
                 "identityRequired": "Terminá de verificar tu identidad para continuar."
             },
             "policyHold": {
@@ -1987,6 +2011,10 @@
         "setup": {
             "termsDescription": "Aceptá los términos actualizados para seguir usando las transferencias bancarias.",
             "verifyAgainNote": "Iniciá una nueva verificación de identidad."
+        },
+        "bridgeTerms": {
+            "sentence": "Al hacer clic en \"Aceptar\", aceptás los <terms>Términos de servicio</terms> y la <privacy>Política de privacidad</privacy> de Bridge.",
+            "saveFailed": "No se guardó la aceptación. Intentá de nuevo."
         }
     },
     "identity": {
@@ -2000,7 +2028,7 @@
             "bridge_answers_rejected": "Nuestro socio de pagos no pudo aceptar una de tus respuestas. Respondé las preguntas de nuevo.",
             "requirements_missing": "Para abrir tus cuentas bancarias, nuestro socio de pagos necesita un comprobante de domicilio, como un estado de cuenta bancario o una factura de servicios reciente. Agregalo y terminaremos de configurarlas automáticamente.",
             "identity_document_insufficient": "El documento con el que te verificaste no se puede usar para esta cuenta. Verificate de nuevo con otro documento de identidad.",
-            "document_country_unsupported": "Esto requiere un documento de identidad emitido por el país donde vivís. Verificate de nuevo con ese documento.",
+            "document_country_unsupported": "El documento con el que te verificaste no se puede usar para esta cuenta. Verificate de nuevo con otro documento de identidad.",
             "id_expired": "Tu documento de identidad venció. Agregá uno válido para que tus cuentas sigan funcionando.",
             "id_verification_failed": "No pudimos verificar tu documento de identidad. Agregá uno válido para que tus cuentas sigan funcionando.",
             "card_id_not_accepted": "El documento con el que te verificaste no sirve para la Peanut Card. Volvé a verificarte con otro documento.",
@@ -2027,7 +2055,8 @@
             "identity_region_restricted": "Nuestro proveedor de verificación no acepta documentos emitidos en tu país. Volver a subirlos no va a cambiar el resultado.",
             "pep_documentation": "Como vos o alguien cercano a vos ocupa un cargo público, necesitamos una declaración jurada de tus bienes e ingresos, o un documento que muestre el origen de tu dinero.",
             "questions_missing": "Respondé una pregunta más para terminar de configurarlo.",
-            "bridge_region_unavailable": "Nuestro socio de pagos no ofrece esta cuenta donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados."
+            "bridge_region_unavailable": "Nuestro socio de pagos no ofrece esta cuenta donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
+            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Sacá una foto nueva de tu documento físico."
         }
     },
     "recoverFunds": {
@@ -2101,9 +2130,11 @@
         },
         "inviteFriendsModal": {
             "title": "¡Invitá a amigos!",
-            "description": "Compartí tu enlace. Cada vez que un amigo que trajiste haga un pago, ganás recompensas.",
+            "description": "Compartí tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
-            "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+            "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+            "descriptionOffer": "Regalá USD {reward} de vuelta, ganá USD {inviterReward}.",
+            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR."
         },
         "confirmInviteModal": {
             "description": "Registrate para recibir el dinero en Peanut o seguí con el método que elegiste.",
@@ -2111,7 +2142,7 @@
         },
         "earlyUserModal": {
             "title": "Ganá con tus invitaciones",
-            "description": "A partir de ahora, Peanut está abierto a cualquiera. Podés seguir invitando a tus amigos para ganar recompensas si se registran.",
+            "description": "A partir de ahora, Peanut está abierto a cualquiera. Podés seguir invitando amigos y ganar recompensas cuando paguen con la Peanut Card o QR.",
             "shareSheetTitle": "Compartir enlace de invitación"
         },
         "noMoreJailModal": {
@@ -2192,7 +2223,13 @@
         },
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Compartí tu enlace. Cada vez que un amigo que trajiste haga un pago, ganás puntos."
+                "description": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+                "shareTextOffer": "Sumate a Peanut conmigo.",
+                "descriptionOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+            },
+            "earlyUserModal": {
+                "title": "Invitá amigos a Peanut",
+                "description": "A partir de ahora, Peanut está abierto a cualquiera. Podés seguir invitando a tus amigos."
             }
         },
         "countryCombobox": {
@@ -2445,7 +2482,7 @@
         },
         "errors": {
             "generic": "No pudimos abrir la cuenta. Probá de nuevo en un momento.",
-            "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Actualizá tu residencia si te mudaste.",
+            "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Si te mudaste, contactá a soporte.",
             "refused": "No pudimos abrir esta cuenta por ahora. Probá de nuevo en unos minutos. Si sigue fallando, contactá a soporte.",
             "providerRefused": "No pudimos abrir esta cuenta, y volver a intentarlo no lo va a cambiar. Contactá a soporte y lo revisamos.",
             "tooManyAttempts": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
@@ -2492,12 +2529,35 @@
             }
         }
     },
+    "referralRewards": {
+        "inviteFriends": "Invitá amigos",
+        "underReviewBody": "Esta recompensa necesita una revisión más detallada. No tenés que hacer nada por ahora.",
+        "offerNone": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+        "offerNoneHeading": "Invitá a tus amigos",
+        "iosCopy": {
+            "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora.",
+            "seasonFriendGets": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+            "emptyOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
+            "emptyInvitedOffer": "{inviter} te invitó. Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+        },
+        "seasonRowBody": "Invitá hasta el {day}",
+        "seasonSheetBody": "Invitá amigos hasta el {day}.",
+        "emptyOffer": "Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
+        "emptyInvitedOffer": "{inviter} te invitó. Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
+        "chainYou": "vos",
+        "nextSeasonBody": "Próximamente",
+        "toSpend": "Tenés recompensas para gastar con tarjeta o QR.",
+        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}."
+    },
     "verification": {
         "drawers": {
             "arsPayNote": "Pagá un QR de Mercado Pago",
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
+        },
+        "actionSummary": {
+            "takeSelfie": "Sacar una selfie"
         }
     },
     "informationRequest": {

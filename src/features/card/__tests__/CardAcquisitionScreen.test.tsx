@@ -370,3 +370,18 @@ it.each([
     expect(screen.getByText(body)).toBeInTheDocument()
     expect(screen.getByText(cta)).toBeInTheDocument()
 })
+
+it('shows balance unavailable with Try again on the funding step when the balance read failed', () => {
+    const onRetryBalance = jest.fn()
+    render(
+        <CardAcquisitionScreen {...props} balanceKnown={false} balanceUnavailable onRetryBalance={onRetryBalance} />,
+        {
+            wrapper: withNuqsTestingAdapter({ searchParams: '?card_step=funding' }),
+        }
+    )
+
+    expect(screen.getByTestId('card-add-money-balance-unavailable')).toHaveTextContent('balanceUnavailable')
+    expect(screen.queryByTestId('card-add-money-gap')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'tryAgain' }))
+    expect(onRetryBalance).toHaveBeenCalledTimes(1)
+})

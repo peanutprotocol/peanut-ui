@@ -28,7 +28,7 @@ describe('reportOfferedStepRefused', () => {
         expect(mockWithScope).toHaveBeenCalledTimes(1)
         expect(mockCaptureMessage).toHaveBeenCalledTimes(1)
         expect(mockCaptureMessage).toHaveBeenCalledWith(
-            'Offered step refused: POST /users/identity/resubmit 404 no_provider_rejection_found',
+            'Offered step refused: POST /users/identity/resubmit 404 unrecognised',
             'warning'
         )
         expect(scope.setLevel).toHaveBeenCalledWith('warning')
@@ -36,12 +36,12 @@ describe('reportOfferedStepRefused', () => {
             'offered-step-refused',
             'POST /users/identity/resubmit',
             '404',
-            'no_provider_rejection_found',
+            'unrecognised',
         ])
         expect(scope.setTag).toHaveBeenCalledWith('offered_step', 'resubmit')
         expect(scope.setTag).toHaveBeenCalledWith('offered_step_family', 'BRIDGE')
         expect(scope.setTag).toHaveBeenCalledWith('offered_step_status', '404')
-        expect(scope.setTag).toHaveBeenCalledWith('offered_step_code', 'no_provider_rejection_found')
+        expect(scope.setTag).toHaveBeenCalledWith('offered_step_code', 'unrecognised')
     })
 
     it.each([200, 204, 401, 429, 500, 503])('reports nothing for status %i', (status) => {
@@ -96,7 +96,10 @@ describe('refusalCodeOf', () => {
     it.each<[unknown, string]>([
         [{ code: 'attempt_limit', error: 'Self-heal attempt limit reached' }, 'attempt_limit'],
         [{ error: 'identity_not_approved' }, 'identity_not_approved'],
-        [{ error: 'Action not allowed for this user' }, 'action_not_allowed_for_this_user'],
+        [{ error: 'Bridge terms of service must be accepted first', requiredAction: 'BRIDGE_TOS' }, 'BRIDGE_TOS'],
+        [{ error: 'Nothing left to verify', reason: 'nothing_owed' }, 'nothing_owed'],
+        [{ error: 'Action not allowed for this user' }, 'unrecognised'],
+        [{ error: 'Account belongs to Maria Lopez' }, 'unrecognised'],
         [{ error: 'Unknown key for user someone@example.com' }, 'unrecognised'],
         [{ error: 'Order 123456 not found' }, 'unrecognised'],
         [{ code: 'f46b7a8a-6164-417f-bcf1-4dcc47087719', error: 'x' }, 'x'],

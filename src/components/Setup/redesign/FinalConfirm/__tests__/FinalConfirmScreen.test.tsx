@@ -49,6 +49,10 @@ jest.mock('@/components/Setup/redesign/Celebration/useCelebrationVerify', () => 
     useCelebrationVerify: () => ({ start: jest.fn(), starting: false, kycFlow: {}, modals: null }),
 }))
 jest.mock('@/services/signup-geo', () => ({ attachSignupGeo: jest.fn() }))
+let mockAcceptedInviteCode = ''
+jest.mock('@/services/pending-invite-attribution', () => ({
+    acceptedInviteCode: (userId: string) => (userId === 'user-1' ? mockAcceptedInviteCode : ''),
+}))
 // 12's verify start has its own suite (CelebrationScreen.test); here 12 is the plain celebration
 jest.mock('@/components/Setup/redesign/Celebration/useVerifyStartEligible', () => ({
     useVerifyStartEligible: () => false,
@@ -239,6 +243,7 @@ const setReducedMotion = (matches: boolean) => {
 beforeEach(() => {
     jest.clearAllMocks()
     localStorage.clear()
+    mockAcceptedInviteCode = ''
     setReducedMotion(false)
     accounts = []
     mockUserLoaded = true
@@ -889,6 +894,27 @@ describe('11 Final confirm: dev behaviour kept (ported from SignTestTransaction.
         )
         expect(mockRouterReplace).not.toHaveBeenCalled()
         expect(getRedirectUrl()).toBe('/receipt?id=abc')
+    })
+
+    it('signup_completed names the inviter registration credited, after the stash was consumed', async () => {
+        mockAcceptedInviteCode = 'alice'
+        const onComplete = jest.fn()
+        const { container } = render({ onComplete })
+        confirm(container)
+        await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+        expect(events(ANALYTICS_EVENTS.SIGNUP_COMPLETED)).toEqual([
+            expect.objectContaining({ acquisition_source: 'referred', invite_code: 'alice' }),
+        ])
+    })
+
+    it('signup_completed stays organic without a stashed or credited inviter', async () => {
+        const onComplete = jest.fn()
+        const { container } = render({ onComplete })
+        confirm(container)
+        await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1))
+        expect(events(ANALYTICS_EVENTS.SIGNUP_COMPLETED)).toEqual([
+            expect.objectContaining({ acquisition_source: 'organic', invite_code: undefined }),
+        ])
     })
 
     it('P4-37 completion carries the captured country hint to signup_completed and the person', async () => {

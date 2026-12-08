@@ -26,7 +26,30 @@ describe('useBridgeOfframpQuote', () => {
         })
 
         await waitFor(() => expect(result.current.quote?.sourceAmount).toBe('2244.56'))
-        expect(mockGetOfframpQuote).toHaveBeenCalledWith('eur', '2000.00')
+        expect(mockGetOfframpQuote).toHaveBeenCalledWith('eur', {
+            destinationAmount: '2000.00',
+            sourceAmount: undefined,
+        })
+    })
+
+    it('returns the API payout for typed USDC', async () => {
+        mockGetOfframpQuote.mockResolvedValue({
+            data: { rate: '0.8911', sourceAmount: '50', destinationAmount: '44.55' },
+        })
+
+        const { result } = renderHook(() => useBridgeOfframpQuote({ currency: 'eur', sourceAmount: '50' }), { wrapper })
+
+        await waitFor(() => expect(result.current.quote?.destinationAmount).toBe('44.55'))
+        expect(mockGetOfframpQuote).toHaveBeenCalledWith('eur', { destinationAmount: undefined, sourceAmount: '50' })
+    })
+
+    it('a failed USDC payout quote is an error, never a guessed payout', async () => {
+        mockGetOfframpQuote.mockResolvedValue({ error: 'no rate' })
+
+        const { result } = renderHook(() => useBridgeOfframpQuote({ currency: 'eur', sourceAmount: '50' }), { wrapper })
+
+        await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 3000 })
+        expect(result.current.quote).toBeNull()
     })
 
     it('does not ask for a USD amount', () => {

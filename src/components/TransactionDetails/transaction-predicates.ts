@@ -9,6 +9,7 @@
  */
 
 import { isCryptoAddress, isUuid } from '@/utils/general.utils'
+import { declineReasonCode } from '@/utils/cardDeclineReason'
 import { type TransactionDetails } from './transactionTransformer'
 import type { TransactionDirection } from './transaction-types'
 import type { IntentKind } from './strategies/registry'
@@ -142,6 +143,22 @@ export function usesCompletedTimestampLabel(transaction: TransactionDetails): bo
  *  `extraDataForDrawer.cardPayment` for both — that's the discriminator. */
 export function isCardPaymentEntry(transaction: TransactionDetails): boolean {
     return transaction.extraDataForDrawer?.cardPayment != null
+}
+
+/**
+ * True when a failed card spend declined for low balance (`account credit limit
+ * exceeded`, `insufficient_funds`, etc.) — never for spending limits, locked
+ * cards, merchant/MCC blocks, CVV/expiry/PIN errors, wallet allowance failures,
+ * or refunds. Drives the one-tap Add money primary action on the receipt.
+ */
+export function isInsufficientBalanceCardDecline(transaction: TransactionDetails): boolean {
+    if (transaction.status !== 'failed') return false
+    const card = transaction.extraDataForDrawer?.cardPayment
+    if (!card || card.isRefund) return false
+    const trimmed = card.declineReason?.trim()
+    const cleanReason = trimmed && !/^[-_]{1,3}$/.test(trimmed) ? trimmed : null
+    if (!cleanReason && !card.declineCategory) return false
+    return declineReasonCode(cleanReason, card.declineCategory, card.merchantMcc) === 'insufficientBalance'
 }
 
 /** Flows that cross fiat ↔ USD and therefore carry an FX rate worth showing:

@@ -25,6 +25,8 @@ interface DocumentRequestStateProps {
     reasonTestId?: string
     error?: string | null
     onContactSupport?: () => void
+    /** Optional tertiary link override (for example, "Got it" under a working-route primary CTA). */
+    secondaryAction?: { label: string; onClick: () => void; control?: string }
 }
 
 /**
@@ -45,6 +47,7 @@ export function DocumentRequestState({
     reasonTestId,
     error,
     onContactSupport,
+    secondaryAction,
 }: DocumentRequestStateProps) {
     const { track } = useKycControl('provider-request', 'kyc_provider_request')
     const t = useTranslations('kyc')
@@ -77,15 +80,26 @@ export function DocumentRequestState({
                 {ctaLabel}
             </Button>
             {error && <Callout priority="error">{error}</Callout>}
-            {onContactSupport && (
+            {secondaryAction ? (
                 <LinkButton
                     onClick={() => {
-                        track('support', 'tap')
-                        onContactSupport()
+                        track(secondaryAction.control ?? 'secondary', 'tap')
+                        secondaryAction.onClick()
                     }}
                 >
-                    {tCommon('contactSupport')}
+                    {secondaryAction.label}
                 </LinkButton>
+            ) : (
+                onContactSupport && (
+                    <LinkButton
+                        onClick={() => {
+                            track('support', 'tap')
+                            onContactSupport()
+                        }}
+                    >
+                        {tCommon('contactSupport')}
+                    </LinkButton>
+                )
             )}
         </Card>
     )

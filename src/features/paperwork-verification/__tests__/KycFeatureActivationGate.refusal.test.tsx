@@ -92,3 +92,24 @@ it('another refusal keeps the "We cannot open" title', () => {
     )
     expect(screen.getByText('We cannot open a USD account')).toBeInTheDocument()
 })
+
+it('shows the working add-money route only for deposit refusals, keeping support primary on withdraw', () => {
+    const terminal = { ...duplicate, reason: 'bridge_terminal_rejection' }
+    activation(terminal)
+    const { unmount } = renderWithIntl(
+        <KycFeatureActivationGate feature="bank" selectedCurrency="USD" operation="withdraw">
+            <div>withdraw flow</div>
+        </KycFeatureActivationGate>
+    )
+    expect(screen.queryByTestId('currency-refusal-working-route')).toBeNull()
+    expect(screen.getByRole('button', { name: messages.common.contactSupport })).toBeInTheDocument()
+    unmount()
+
+    renderWithIntl(
+        <KycFeatureActivationGate feature="bank" selectedCurrency="USD" operation="deposit">
+            <div>deposit flow</div>
+        </KycFeatureActivationGate>
+    )
+    expect(screen.getByTestId('currency-refusal-working-route')).toHaveTextContent('Add money with crypto')
+    expect(screen.getByRole('button', { name: messages.common.contactSupport })).toBeInTheDocument()
+})

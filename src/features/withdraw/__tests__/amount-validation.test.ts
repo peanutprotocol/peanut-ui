@@ -7,6 +7,7 @@ import {
     meetsBankPayoutMinimum,
     spendableBalanceOffer,
     bankBalanceOffer,
+    usdAmountInCents,
     validateBankOfframpAmount,
     validateCryptoWithdrawAmount,
 } from '../amount-validation'
@@ -80,6 +81,25 @@ describe('validateBankOfframpAmount', () => {
 // The payout minimum is compared in the currency the bank is paid in, so the
 // minimum itself is accepted as typed (TASK-23054). The old USD conversion,
 // rounded up, refused exactly 50 MXN.
+// The quote and create of a withdrawal to a converting account send one cent
+// figure: the API refuses a longer amount when the margin applies (TASK-25700).
+describe('usdAmountInCents', () => {
+    it.each([
+        ['25.123', '25.12'],
+        ['25.129999', '25.12'],
+        ['50.100', '50.10'],
+        ['50', '50.00'],
+        ['.5', '0.50'],
+        ['5.', '5.00'],
+    ])('%s goes out as %s, rounded down', (typed, cents) => {
+        expect(usdAmountInCents(typed)).toBe(cents)
+    })
+
+    it.each(['0.009', '0', 'abc', '1e2', ''])('%s has no cent to send', (typed) => {
+        expect(usdAmountInCents(typed)).toBeNull()
+    })
+})
+
 describe('meetsBankPayoutMinimum', () => {
     it.each([
         ['mxn', 50, 49.99],

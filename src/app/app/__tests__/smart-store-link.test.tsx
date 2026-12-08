@@ -55,7 +55,7 @@ jest.mock('@/utils/migration.utils', () => ({
 
 // the marker check is the real one (pinned in deferred-link.test.ts); only the
 // side-effecting ends are stubbed so the test can see what changed hands
-const mockCopyIOSHandoff = jest.fn().mockResolvedValue(undefined)
+const mockCopyClipboardHandoff = jest.fn().mockResolvedValue(undefined)
 const mockTrackHandoffCreated = jest.fn()
 const mockApplyDeferredPayload = jest.fn<{ dest: string | null; locale: null }, [unknown]>(() => ({
     dest: null,
@@ -63,7 +63,7 @@ const mockApplyDeferredPayload = jest.fn<{ dest: string | null; locale: null }, 
 }))
 jest.mock('@/utils/deferred-link', () => ({
     ...jest.requireActual('@/utils/deferred-link'),
-    copyIOSHandoff: (...args: unknown[]) => mockCopyIOSHandoff(...args),
+    copyClipboardHandoff: (...args: unknown[]) => mockCopyClipboardHandoff(...args),
     trackDeferredHandoffCreated: (...args: unknown[]) => mockTrackHandoffCreated(...args),
     applyDeferredPayload: (payload: unknown) => mockApplyDeferredPayload(payload),
 }))
@@ -149,7 +149,7 @@ describe('/app smart store link', () => {
         expect(storeButton(/google play/i)).toBeInTheDocument()
 
         fireEvent.click(storeButton(/app store/i))
-        expect(mockCopyIOSHandoff).toHaveBeenCalledWith(PAYLOAD)
+        expect(mockCopyClipboardHandoff).toHaveBeenCalledWith(PAYLOAD)
         expect(trackStoreClick).toHaveBeenCalledWith('ios', 'smart_link', true)
         expect(locationAssign).toHaveBeenCalledWith(STORE_URL.ios)
     })
@@ -219,7 +219,7 @@ describe('registered marketing QR handoff', () => {
         renderPage()
         expect(locationReplace).not.toHaveBeenCalled()
         fireEvent.click(storeButton(/app store/i))
-        const payload = parseDeferredPayload(mockCopyIOSHandoff.mock.calls[0][0])!
+        const payload = parseDeferredPayload(mockCopyClipboardHandoff.mock.calls[0][0])!
         expect(payload.dest).toBe('/home')
         expect(payload.attribution?.firstTouch.utmCampaign).toBe('accounts-launch')
         expect(locationAssign).toHaveBeenCalledWith(STORE_URL.ios)
@@ -234,7 +234,7 @@ describe('registered marketing QR handoff', () => {
             renderPage()
             expect(locationReplace).toHaveBeenCalledWith(STORE_URL.android)
             expect(readSignupAttribution()).toBeNull()
-            expect(mockCopyIOSHandoff).not.toHaveBeenCalled()
+            expect(mockCopyClipboardHandoff).not.toHaveBeenCalled()
         }
     )
 
@@ -246,7 +246,7 @@ describe('registered marketing QR handoff', () => {
             renderPage()
             expect(locationReplace).toHaveBeenCalledWith(STORE_URL.android)
             expect(readSignupAttribution()).toBeNull()
-            expect(mockCopyIOSHandoff).not.toHaveBeenCalled()
+            expect(mockCopyClipboardHandoff).not.toHaveBeenCalled()
         }
     )
 
@@ -317,8 +317,8 @@ describe('ad landing link (/app with campaign parameters)', () => {
         renderPage()
         expect(locationReplace).not.toHaveBeenCalled()
         fireEvent.click(storeButton(/app store/i))
-        expect(mockCopyIOSHandoff).toHaveBeenCalledTimes(1)
-        const payload = parseDeferredPayload(mockCopyIOSHandoff.mock.calls[0][0])!
+        expect(mockCopyClipboardHandoff).toHaveBeenCalledTimes(1)
+        const payload = parseDeferredPayload(mockCopyClipboardHandoff.mock.calls[0][0])!
         expect(payload.dest).toBeUndefined()
         expect(payload.attribution?.firstTouch).toMatchObject({ utmSource: 'twitter', utmCampaign: 'launch-films-ar' })
         expect(trackStoreClick).toHaveBeenCalledWith('ios', 'smart_link', true)

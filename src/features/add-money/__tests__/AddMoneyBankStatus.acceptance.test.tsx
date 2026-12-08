@@ -45,6 +45,7 @@ jest.mock('@/context/authContext', () => ({
 }))
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockPush }),
+    usePathname: () => '/add-money/germany/bank',
     useParams: () => ({ country: 'germany' }),
     useSearchParams: () => new URLSearchParams('country=germany'),
 }))
@@ -163,8 +164,10 @@ it('shows a known selected refusal for a legacy user as well', () => {
     expectNoActivation()
 })
 
+// A new bank account starts on arrival: no set-up page while no Bridge terms are owed (Aleks, 2026-12-04).
+// An identity not approved yet is not redirected on arrival: the set-up button stays and its tap opens /verify.
 it.each(['verified', 'not_started'] as const)(
-    'preserves explicit activation for %s identity when bank is new',
+    'starts a new bank account on arrival for %s identity',
     async (status) => {
         mockIdentityStatus = status
         mockFresh = true
@@ -172,13 +175,12 @@ it.each(['verified', 'not_started'] as const)(
             status === 'verified' ? { kind: 'report', report: on } : { kind: 'conflict', code: 'identity_not_approved' }
         )
         render(entry())
-        expect(activateKycFeature).not.toHaveBeenCalled()
-        fireEvent.click(screen.getByRole('button', { name: /set up bank accounts/i }))
-        expect(activateKycFeature).toHaveBeenCalledTimes(1)
+        await waitFor(() => expect(activateKycFeature).toHaveBeenCalledTimes(1))
         expect(activateKycFeature).toHaveBeenCalledWith('bank')
         if (status === 'verified') {
             expect(await screen.findByText('provider flow')).toBeVisible()
         } else {
+            fireEvent.click(await screen.findByRole('button', { name: /set up bank accounts/i }))
             await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify'))
             expect(mockProvider).not.toHaveBeenCalled()
         }

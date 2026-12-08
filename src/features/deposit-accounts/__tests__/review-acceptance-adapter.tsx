@@ -10,6 +10,7 @@ import messages from '@/i18n/app/messages/en.json'
 import type { FeatureReportEntry } from '@/types/capabilities'
 
 jest.mock('../useResidenceIso2s', () => ({ useResidenceIso2s: () => [] }))
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => ({ banking: false, card: false }),
 }))
@@ -61,7 +62,6 @@ export async function bankScenario(options: { gateKind: string; blockedBy?: stri
             claimsEnabled
             bankRows={[]}
             onBankRowClick={() => {}}
-            onChangeResidence={() => {}}
             accounts={{
                 corridors: ['SEPA_EU'],
                 accounts: emptyCorridorRecord<DepositAccount>(),

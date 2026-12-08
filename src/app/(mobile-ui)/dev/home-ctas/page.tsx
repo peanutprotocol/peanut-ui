@@ -78,7 +78,7 @@ const CAROUSEL_PREVIEWS: CarouselPreview[] = [
         label: 'Invite friends (rewards concept)',
         concept: 'rewards',
         title: 'Invite friends. Earn rewards',
-        description: 'Earn rewards every time your friends use Peanut.',
+        description: 'Invite friends and earn rewards when they pay with the Peanut Card or QR.',
     },
     {
         id: 'user-interview',
