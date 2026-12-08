@@ -8,5 +8,6 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(StoreCountryPlugin())
         bridge?.registerPluginInstance(ReceiptSharePlugin())
         bridge?.registerPluginInstance(PushProvisioningPlugin())
+        bridge?.registerPluginInstance(SkanConversionPlugin())
     }
 }

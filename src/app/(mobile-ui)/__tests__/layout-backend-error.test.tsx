@@ -34,6 +34,7 @@ jest.mock('@/hooks/usePullToRefresh', () => ({
     useShouldPullToRefresh: () => () => true,
 }))
 jest.mock('@/hooks/useNativePlugins', () => ({ useNativePlugins: jest.fn() }))
+jest.mock('@/hooks/useSkanConversion', () => ({ useSkanConversion: jest.fn() }))
 jest.mock('@/hooks/useSafeBack', () => ({}))
 jest.mock('@/utils/demo', () => ({ isDemoMode: () => false, enableDemoMode: jest.fn() }))
 
