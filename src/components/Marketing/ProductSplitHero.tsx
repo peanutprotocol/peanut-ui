@@ -50,11 +50,6 @@ interface ProductSplitHeroProps {
     /** Nodes with no box of their own (a noscript style, a hidden description),
         rendered in the section so the h1 holds only its words. */
     support?: ReactNode
-    /** Plain-text semantic h1 when `headline` renders decorative/responsive
-        duplicate text nodes (e.g. KnerdPullHeadline). Renders a clean sr-only
-        h1 so crawlers never index duplicated words while keeping the visual
-        headline interactive. */
-    semanticHeadline?: string
 }
 
 const ART_TUCK_CLASS = { deep: 'psh-art-tuck', rim: 'psh-art-tuck psh-art-tuck-rim', none: '' } as const
@@ -78,15 +73,14 @@ export function ProductSplitHero({
     knerdFit,
     artTuck = 'deep',
     support,
-    semanticHeadline,
 }: ProductSplitHeroProps) {
     const centered = align === 'center'
     const artOnEdge = centered && artPlacement === 'edge'
     // /shhhhh (`start`) keeps its original whileInView springs; the centred
     // star-LP hero always sits at the top, so it plays on mount.
     const reveal = (target: TargetAndTransition) => (centered ? { animate: target } : { whileInView: target })
-    const headlineInner = (
-        <>
+    const heading = (
+        <h1>
             {eyebrow && (
                 <span className="font-roboto-flex-extrabold block pl-12 text-body-s-semibold uppercase md:pl-0">
                     {eyebrow}
@@ -99,16 +93,8 @@ export function ProductSplitHero({
             ) : (
                 headline
             )}
-            {centered && headlineTail && !semanticHeadline && <span className="sr-only"> {headlineTail}</span>}
-        </>
-    )
-    const heading = semanticHeadline ? (
-        <>
-            <h1 className="sr-only">{semanticHeadline}</h1>
-            <div>{headlineInner}</div>
-        </>
-    ) : (
-        <h1>{headlineInner}</h1>
+            {centered && headlineTail && <span className="sr-only"> {headlineTail}</span>}
+        </h1>
     )
     const copyWidth = centered ? 'mx-auto max-w-md md:max-w-2xl' : 'max-w-xl'
     const copy = (

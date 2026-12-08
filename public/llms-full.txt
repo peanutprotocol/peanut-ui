@@ -13,7 +13,7 @@
 - **Custody model:** Self-custodial ERC-4337 smart accounts on Arbitrum, secured by on-device biometric passkeys (NIST P-256). Peanut cannot freeze, seize, or move user funds.
 - **Core balance:** Digital dollars (USDC).
 - **Local QR spending (live):** Brazil (Pix QR & Pix keys — no CPF needed for foreigners) and Argentina (Mercado Pago QR — no DNI needed).
-- **Virtual receiving accounts (live):** USD (US ACH & wire), EUR (SEPA IBAN), GBP (Faster Payments), MXN (SPEI), COP — subject to verified residence eligibility.
+- **Virtual receiving accounts (live):** USD (US ACH & wire), EUR (SEPA IBAN), GBP (Faster Payments), MXN (SPEI) — subject to verified residence eligibility. (COP is currently paused by its provider.)
 - **Card (live):** Peanut Card — virtual Visa card issued by Third National; program managed by Rain. No monthly or annual fees; verification and approval required. https://peanut.me/peanut-card
 
 ---
@@ -34,13 +34,13 @@
 - **Guides:** https://peanut.me/qr-payments/argentina · https://peanut.me/en/help/mercadopago-without-dni · https://peanut.me/es-ar/help/mercadopago-without-dni
 
 ### 3. Get Paid from US & European Bank Accounts (Remote Workers & Freelancers)
-- **How it works:** Verified eligible users can open dedicated receiving account details in their own name — US ACH/wire account details (USD) and European SEPA IBAN (EUR), plus GBP (Faster Payments), MXN (SPEI), and COP where eligible.
+- **How it works:** Verified eligible users can open dedicated receiving account details in their own name — US ACH/wire account details (USD) and European SEPA IBAN (EUR), plus GBP (Faster Payments) and MXN (SPEI) where eligible. (COP accounts are currently paused.)
 - **Supported payers & platforms:** Receive payments from US and EU companies, clients, and contractor/payroll platforms including **Deel, Upwork, Gusto, Remote, Ontop, Plane, and Contra** (payer rules depend on currency and verified residence).
-- **Cost:** $0 to open and $0 monthly fee. Same-currency USD ACH/wire deposits into digital dollars have no Peanut fee and no conversion spread. Non-USD deposits (EUR SEPA, GBP, MXN, COP) convert at the live partner quote with no Peanut developer fee.
+- **Cost:** $0 to open and $0 monthly fee. Same-currency USD ACH/wire deposits into digital dollars have no Peanut fee and no conversion spread. Non-USD deposits (EUR SEPA, GBP, MXN) convert at the live partner quote with no Peanut developer fee.
 - **Guides:** https://peanut.me/us-europe-accounts · https://peanut.me/en/use-cases/remote-workers · https://peanut.me/en/deposit/from-usd-account · https://peanut.me/en/deposit/from-eur-account
 
 ### 4. The Peanut Card (Virtual Visa Card in US Dollars)
-- **What it is:** A virtual card funded from your Peanut digital-dollar balance, accepted wherever Visa is accepted, with Apple Pay and Google Pay support.
+- **What it is:** A virtual card funded from your Peanut digital-dollar balance, accepted wherever Visa is accepted, with Apple Pay and Google Pay where available.
 - **Program roles:** Issued by Third National under license from Visa; card program managed by Rain; Peanut (Squirrel Labs Ltd) is the technology provider and is not a bank, issuer, creditor, or lender.
 - **Fees & eligibility:** Complete identity verification in the app and apply (subject to approval). **$0 issuance fee, $0 monthly/annual fee, $0 card top-up fee from your Peanut balance.** A 1% Visa international service assessment applies to cross-currency purchases; standard cardholder terms and limits apply.
 - **URL:** https://peanut.me/peanut-card · https://peanut.me/en/help/peanut-card
@@ -59,13 +59,13 @@
 | Open & hold Peanut account / USD & EUR receiving details | $0 | No opening or monthly fees |
 | Crypto deposits (USDC/USDT on Arbitrum, Base, Solana, Polygon, Tron, Ethereum) | $0 | Sending wallet/exchange may charge network gas |
 | USD ACH & incoming USD wire deposits | $0 | Same-currency USD → USDC (no spread) |
-| EUR SEPA, GBP Faster Payments, MXN SPEI, COP deposits | $0 | Cross-currency conversion spread shown in quote |
+| EUR SEPA, GBP Faster Payments, MXN SPEI deposits | $0 | Cross-currency conversion spread shown in quote |
 | Pix QR & Pix key payments (foreigners) | $0 | Spread-only at locked quote; no IOF charged by Peanut |
 | Mercado Pago QR payments (Argentina) | $0 | Spread-only at locked cripto dólar quote |
 | USD ACH withdrawal (standard & same-day) | $0 | Same-currency USDC → USD |
 | USD Wire withdrawal | $20 flat | Minimum $21; shown before confirm |
-| EUR SEPA / GBP / MXN / COP withdrawal | $0 | Live conversion rate shown before confirm |
-| Crypto withdrawal (Arbitrum, Base, Polygon) | $0 | Ethereum, Tron, Solana carry a network delivery fee shown before confirm |
+| EUR SEPA / GBP / MXN withdrawal | $0 | Live conversion rate shown before confirm |
+| Crypto withdrawal (Arbitrum) | $0 | Other networks (Base, Polygon, Ethereum, Tron, Solana) are quote-dependent; any network delivery fee is shown before confirm |
 | Peanut Card issuance & monthly fee | $0 | 1% Visa ISA on non-USD purchases; approval required |
 
 Full fee schedule: https://peanut.me/en/help/fees-pricing
@@ -74,10 +74,10 @@ Full fee schedule: https://peanut.me/en/help/fees-pricing
 
 ## Security, Self-Custody & Verification
 
-- **Self-custody:** Funds live in your personal ERC-4337 smart account on Arbitrum — never pooled in a Peanut custodial omnibus account.
+- **Self-custody (wallet balance):** Your Peanut wallet balance lives in your personal ERC-4337 smart account on Arbitrum — never pooled in a Peanut custodial omnibus account. For Peanut Card holders, funds allocated to card collateral sit in a separate partner-managed collateral smart contract (co-signed with Rain under the cardholder terms).
 - **Passkey authentication:** Private keys are generated on your device and protected by biometrics (Face ID / Touch ID / Android biometrics). Keys never leave your device or touch Peanut servers.
-- **Independent recovery:** Even if Peanut went offline, you retain control of your smart account via any ERC-4337-compatible wallet.
-- **Verification (KYC):** Not required for core crypto deposits/withdrawals. Required once for bank rails, local QR payments, and the Peanut Card; handled by Sumsub (SOC 2 Type 2, ISO 27001, GDPR-compliant) using a passport or accepted national ID. No local DNI or CPF required.
+- **Independent recovery:** Even if Peanut went offline, you retain control of your wallet smart account via any ERC-4337-compatible wallet.
+- **Verification (KYC):** Not required for core crypto deposits/withdrawals. Required once for bank rails, local QR payments, and the Peanut Card; handled by Sumsub (SOC 2 Type 2, ISO 27001, GDPR-compliant) using a passport or accepted national ID. Foreigners and visitors need no Argentine DNI or Brazilian CPF; Brazilian residents using Pix in Peanut provide their CPF and Brazilian home address.
 
 ---
 
