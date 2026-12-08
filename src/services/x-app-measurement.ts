@@ -51,6 +51,7 @@ let registering: Promise<string | null> | null = null
 // A refusal or a 429 holds until the next launch: the API caps install reports per IP, and every repeat counts.
 let refused = false
 let storing: Promise<unknown> = Promise.resolve()
+let writing: Promise<unknown> = Promise.resolve()
 
 /**
  * The installation id the API accepted, reporting the install at most once.
@@ -75,9 +76,11 @@ export function startXAppMeasurement(): Promise<string | null> {
 async function registerInstall(): Promise<string | null> {
     const stored = await readStored()
     if (stored.id && stored.accepted) return stored.id
-    const { installedAt, deviceKey, advertisingId } = await installInfo.call('getInstallInfo', undefined, () => ({
-        installedAt: null,
-    }))
+    const {
+        installedAt,
+        advertisingIdState = 'unknown',
+        advertisingId,
+    } = await installInfo.call('getInstallInfo', undefined, () => ({ installedAt: null }))
     // Settled without a request: an old binary, or an install the API can no longer use. A stored id was
     // already offered, and the API answers a known id whatever its age, so it retries until it cannot bind.
     if (!installedAt || installedAt < Date.now() - (stored.id ? ENROLLMENT_WINDOW_MS : INSTALL_REPORT_WINDOW_MS))
@@ -105,8 +108,9 @@ async function registerInstall(): Promise<string | null> {
                 platform: 'ANDROID',
                 // The WebView's own user agent: this tokenless request goes over native HTTP first, which sends Dalvik's.
                 userAgent: navigator.userAgent,
-                ...(deviceKey && { deviceKey }),
-                ...(advertisingId && { advertisingId }),
+                // 'none' (deleted or limited) and 'unknown' (the read failed) tell the API why no ID came.
+                advertisingIdState,
+                ...(advertisingIdState === 'present' && advertisingId && { advertisingId }),
             }),
         }),
         installReceipt,
@@ -165,17 +169,31 @@ export async function getAdMeasurement(userId: string): Promise<AdMeasurement> {
     return pending?.userId === userId && !pending.enabled ? { ...answer, enabled: false } : answer
 }
 
+/** Sends preference writes one at a time in call order, so the latest choice always lands last. */
+function queueWrite<T>(write: () => Promise<T>): Promise<T> {
+    const next = writing.then(write)
+    writing = next.catch(() => undefined)
+    return next
+}
+
 /** The user's own switch, on any client. Answers with the stored state: a refused opt-in is a state, not an error. */
-export async function setAdMeasurement(userId: string, enabled: boolean): Promise<AdMeasurement> {
+export function setAdMeasurement(userId: string, enabled: boolean): Promise<AdMeasurement> {
     // Persist an opt-out before the request, so a lost one is sent again; this user's opt-in withdraws it.
     // Storage is best effort here: a browser that blocks it still gets the request.
-    await updateStored((s) =>
+    const stored = updateStored((s) =>
         !enabled
             ? { ...s, pending: { userId, enabled } }
             : s.pending?.userId === userId
               ? { ...s, pending: undefined }
               : s
     ).catch(() => undefined)
+    return queueWrite(async () => {
+        await stored
+        return sendSetting(userId, enabled)
+    })
+}
+
+async function sendSetting(userId: string, enabled: boolean): Promise<AdMeasurement> {
     const installationId = enabled ? await startXAppMeasurement() : null
     const answer = await preferenceRequest(userId, 'PUT', '', {
         enabled,
@@ -194,7 +212,13 @@ export async function resendPendingPreference(): Promise<void> {
         await authReady()
         if (tokenUserId(getAuthToken()) !== pending.userId) return
         if (!pending.enabled) {
-            await setAdMeasurement(pending.userId, false)
+            // In write order, and dropped when a newer choice replaced or withdrew it while it waited.
+            await queueWrite(async () => {
+                await storing
+                const { pending: current } = await readStored()
+                if (current?.userId === pending.userId && current.enabled === false)
+                    await sendSetting(pending.userId, false)
+            })
             return
         }
         // Waits for the install report this launch makes, so an enrollment stored before it was accepted goes out.
@@ -223,15 +247,18 @@ export async function logXSignup(userId: string): Promise<void> {
     }
 }
 
-async function enrol(userId: string, id: string): Promise<void> {
-    // The body names the WebView's user agent: a rejected WebView fetch is retried over native HTTP, which sends Dalvik's.
-    await preferenceRequest(userId, 'PUT', '', {
-        enabled: true,
-        installationId: id,
-        source: 'signup',
-        userAgent: navigator.userAgent,
+function enrol(userId: string, id: string): Promise<void> {
+    // On the server a stored choice wins over a sign-up enrollment, so this one only keeps its place in line.
+    return queueWrite(async () => {
+        // The body names the WebView's user agent: a rejected WebView fetch is retried over native HTTP, which sends Dalvik's.
+        await preferenceRequest(userId, 'PUT', '', {
+            enabled: true,
+            installationId: id,
+            source: 'signup',
+            userAgent: navigator.userAgent,
+        })
+        await settle({ userId, enabled: true })
     })
-    await settle({ userId, enabled: true })
 }
 
 async function preferenceRequest(

@@ -472,8 +472,12 @@
 										"format": "uuid",
 										"type": "string"
 									},
-									"deviceKey": {
-										"pattern": "^[0-9a-f]{64}$",
+									"advertisingIdState": {
+										"enum": [
+											"present",
+											"none",
+											"unknown"
+										],
 										"type": "string"
 									},
 									"installationId": {

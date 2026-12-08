@@ -153,7 +153,8 @@ export interface paths {
                     "application/json": {
                         /** Format: uuid */
                         advertisingId?: string;
-                        deviceKey?: string;
+                        /** @enum {string} */
+                        advertisingIdState?: "present" | "none" | "unknown";
                         /** Format: uuid */
                         installationId: string;
                         /** Format: date-time */

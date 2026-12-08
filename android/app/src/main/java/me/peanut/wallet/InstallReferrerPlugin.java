@@ -2,7 +2,6 @@ package me.peanut.wallet;
 
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 
 import com.android.installreferrer.api.InstallReferrerClient;
 import com.android.installreferrer.api.InstallReferrerStateListener;
@@ -13,9 +12,6 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.gms.ads.identifier.AdvertisingIdClient;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -32,12 +28,12 @@ public class InstallReferrerPlugin extends Plugin {
     private static final long TIMEOUT_MS = 5000;
 
     /**
-     * {installedAt, deviceKey, advertisingId} for the X install report (TASK-25637).
-     * deviceKey is the sha256 of ANDROID_ID: per app signing key, it survives a
-     * data clear, so the API counts one install per device install with it.
-     * advertisingId is null when the user limits ad tracking, the ID is unset,
-     * Play services is missing, or the read takes over 5s; the API drops a
-     * zeroed ID. The install date still resolves then.
+     * {installedAt, advertisingIdState, advertisingId} for the X install report (TASK-25637).
+     * advertisingIdState lets the API tell a deleted or limited ID from a failed read:
+     * "present" carries advertisingId; "none" means the device has no usable ID (limit ad
+     * tracking, an unset or zeroed ID); "unknown" means the read threw or took over 5s.
+     * The install date still resolves then. No persistent device identifier is read:
+     * Play policy forbids connecting one to the advertising ID.
      */
     @PluginMethod
     public void getInstallInfo(PluginCall call) {
@@ -51,52 +47,50 @@ public class InstallReferrerPlugin extends Plugin {
             call.reject("Install date unavailable");
             return;
         }
-        final String deviceKey = readDeviceKey();
         final AtomicBoolean resolved = new AtomicBoolean(false);
         final Handler timeoutHandler = new Handler(Looper.getMainLooper());
-        final Runnable timeout = () -> resolveInstallInfo(call, resolved, installedAt, deviceKey, null);
+        final Runnable timeout = () -> resolveInstallInfo(call, resolved, installedAt, "unknown", null);
         timeoutHandler.postDelayed(timeout, TIMEOUT_MS);
         // getAdvertisingIdInfo blocks on Play services, so it never runs on the main thread.
         new Thread(() -> {
-            String advertisingId = readAdvertisingId();
+            String state;
+            String advertisingId = null;
+            try {
+                AdvertisingIdClient.Info info = AdvertisingIdClient.getAdvertisingIdInfo(getContext());
+                String id = info.getId();
+                if (info.isLimitAdTrackingEnabled() || id == null || id.isEmpty() || isZeroed(id)) {
+                    state = "none";
+                } else {
+                    state = "present";
+                    advertisingId = id;
+                }
+            } catch (Throwable ignored) {
+                state = "unknown";
+            }
             timeoutHandler.removeCallbacks(timeout);
-            resolveInstallInfo(call, resolved, installedAt, deviceKey, advertisingId);
+            resolveInstallInfo(call, resolved, installedAt, state, advertisingId);
         }).start();
     }
 
-    private String readDeviceKey() {
-        try {
-            String androidId = Settings.Secure.getString(getContext().getContentResolver(), Settings.Secure.ANDROID_ID);
-            if (androidId == null || androidId.isEmpty()) return null;
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(androidId.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder();
-            for (byte b : digest) hex.append(String.format(Locale.ROOT, "%02x", b));
-            return hex.toString();
-        } catch (Exception ignored) {
-            return null;
+    /** A deleted advertising ID reads as all zeros. */
+    private static boolean isZeroed(String id) {
+        for (char c : id.toCharArray()) {
+            if (c != '0' && c != '-') return false;
         }
-    }
-
-    private String readAdvertisingId() {
-        try {
-            AdvertisingIdClient.Info info = AdvertisingIdClient.getAdvertisingIdInfo(getContext());
-            return info.isLimitAdTrackingEnabled() ? null : info.getId();
-        } catch (Throwable ignored) {
-            return null;
-        }
+        return true;
     }
 
     private void resolveInstallInfo(
         PluginCall call,
         AtomicBoolean resolved,
         long installedAt,
-        String deviceKey,
+        String advertisingIdState,
         String advertisingId
     ) {
         if (!resolved.compareAndSet(false, true)) return;
         JSObject result = new JSObject();
         result.put("installedAt", installedAt);
-        result.put("deviceKey", deviceKey);
+        result.put("advertisingIdState", advertisingIdState);
         result.put("advertisingId", advertisingId);
         call.resolve(result);
     }

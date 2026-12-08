@@ -31,7 +31,6 @@ const result = (body: object) => ({ ok: true, json: async () => body })
 const ID = 'a1111111-1111-4111-8111-111111111111'
 const CANONICAL = 'b2222222-2222-4222-8222-222222222222'
 const AD_ID = 'c3333333-3333-4333-8333-333333333333'
-const DEVICE_KEY = 'd'.repeat(64)
 const WEBVIEW_UA = 'Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'
 const KEY = 'peanut.x-app-events.installation'
 const rollout = Date.parse('2026-12-01T00:00:00.000Z')
@@ -42,6 +41,7 @@ let accepted = true
 let installStatus = 202
 let canonicalId: string | undefined
 let advertisingId: string | null = AD_ID
+let advertisingIdState: string | undefined = 'present'
 let measurement: typeof import('../x-app-measurement')
 const calls = (path: string) => mockApiFetch.mock.calls.filter(([p]) => p.startsWith(path))
 const coldStart = () => {
@@ -62,9 +62,10 @@ beforeEach(() => {
     installStatus = 202
     canonicalId = undefined
     advertisingId = AD_ID
+    advertisingIdState = 'present'
     Object.defineProperty(navigator, 'userAgent', { configurable: true, value: WEBVIEW_UA })
     jest.spyOn(Date, 'now').mockImplementation(() => now)
-    mockNativeCall.mockImplementation(async () => ({ installedAt, deviceKey: DEVICE_KEY, advertisingId }))
+    mockNativeCall.mockImplementation(async () => ({ installedAt, advertisingIdState, advertisingId }))
     Object.defineProperty(globalThis.crypto, 'randomUUID', { configurable: true, value: () => ID })
     mockApiFetch.mockImplementation(async (path: string, options?: Options) => {
         if (options?.beforeDispatch && !options.beforeDispatch()) throw new Error('Session changed')
@@ -114,7 +115,7 @@ it('reports once, shares the request across callers and makes no request once ac
         installedAt: new Date(installedAt).toISOString(),
         platform: 'ANDROID',
         userAgent: WEBVIEW_UA,
-        deviceKey: DEVICE_KEY,
+        advertisingIdState: 'present',
         advertisingId: AD_ID,
     })
     coldStart()
@@ -123,12 +124,22 @@ it('reports once, shares the request across callers and makes no request once ac
     expect(mockApiFetch).not.toHaveBeenCalled()
 })
 
-it('omits the advertising ID the device does not give', async () => {
-    advertisingId = null
+it.each([
+    ['a deleted or limited ID', 'none', null, 'none'],
+    ['a failed or timed-out read', 'unknown', null, 'unknown'],
+    ['a native answer without a state', undefined, AD_ID, 'unknown'],
+])('sends the state and no advertising ID for %s', async (_name, nativeState, nativeId, sentState) => {
+    advertisingIdState = nativeState
+    advertisingId = nativeId
     expect(await measurement.startXAppMeasurement()).toBe(ID)
     const body = JSON.parse(calls('/app-events/install')[0][1].body)
-    expect(body).not.toHaveProperty('advertisingId')
-    expect(body.userAgent).toBe(WEBVIEW_UA)
+    expect(body).toEqual({
+        installationId: ID,
+        installedAt: new Date(installedAt).toISOString(),
+        platform: 'ANDROID',
+        userAgent: WEBVIEW_UA,
+        advertisingIdState: sentState,
+    })
 })
 
 it('keeps the canonical installation the API answers with, for a re-report of a known install', async () => {
@@ -354,5 +365,43 @@ describe('a failed opt-out', () => {
         await measurement.resendPendingPreference()
         expect(sent()).toEqual([['PUT', '{"enabled":false,"source":"settings"}']])
         expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
+    })
+})
+
+describe('a pending opt-out replayed at launch', () => {
+    let release: () => void
+    let landed: boolean[]
+    const replayAndSwitch = (holdOptOut: boolean) => {
+        mockNative = false
+        landed = []
+        mockStore.set(KEY, JSON.stringify({ pending: { userId: 'user-a', enabled: false } }))
+        mockApiFetch.mockImplementation(async (_path: string, options: Options) => {
+            const { enabled } = JSON.parse(options.body!)
+            if (holdOptOut && !enabled) await new Promise<void>((resolve) => (release = resolve))
+            landed.push(enabled)
+            return result({ enabled, available: true })
+        })
+    }
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+    it('lands before a switch turned on while it is in flight', async () => {
+        replayAndSwitch(true)
+        const replaying = measurement.resendPendingPreference()
+        await flush()
+        expect(mockApiFetch).toHaveBeenCalledTimes(1)
+        const switching = measurement.setAdMeasurement('user-a', true)
+        await flush()
+        expect(mockApiFetch).toHaveBeenCalledTimes(1)
+        release()
+        await Promise.all([replaying, switching])
+        expect(landed).toEqual([false, true])
+        expect(JSON.parse(mockStore.get(KEY)!)).toEqual({})
+    })
+
+    it('is dropped when the switch is turned on before it goes out', async () => {
+        replayAndSwitch(false)
+        await Promise.all([measurement.resendPendingPreference(), measurement.setAdMeasurement('user-a', true)])
+        expect(landed).toEqual([true])
+        expect(JSON.parse(mockStore.get(KEY)!)).toEqual({})
     })
 })
