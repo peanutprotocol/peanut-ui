@@ -887,7 +887,8 @@ export async function pasteClipboardHandoff(): Promise<ClipboardPasteResult> {
     try {
         localStorage.removeItem(CLIPBOARD_URL_SEEN_KEY)
     } catch {}
-    const inviter = payload.invite || payload.acquisitionInvite ? readInviteCode() : ''
+    // the tapped link's own inviter, not an older stash that outranks it
+    const inviter = handoffInviteCode(payload.invite) ?? (payload.acquisitionInvite ? readInviteCode() : '')
     return inviter ? { outcome: 'found', inviter } : { outcome: 'no-invite' }
 }
 
