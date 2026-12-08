@@ -61,11 +61,6 @@ export function CardDrawer({
                     <Card position="solo" className="px-4 py-0">
                         <ProviderRow label="cardProvider" providerId={providerId} nested />
                     </Card>
-                    {late && (
-                        <div>
-                            <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
-                        </div>
-                    )}
                     {step ? (
                         <>
                             <Button variant="primary" className="w-full" onClick={onStep}>
@@ -83,6 +78,12 @@ export function CardDrawer({
                         <Button variant="primary" className="w-full" onClick={onClose}>
                             {tCommon('gotIt')}
                         </Button>
+                    )}
+                    {/* the support link sits under the button, as every tertiary does (design.md, tertiary CTA) */}
+                    {late && (
+                        <div className="mt-2 flex justify-center">
+                            <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
+                        </div>
                     )}
                 </div>
             </DrawerContent>
