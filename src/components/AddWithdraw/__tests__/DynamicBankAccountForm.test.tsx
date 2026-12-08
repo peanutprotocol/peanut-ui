@@ -542,6 +542,87 @@ describe('DynamicBankAccountForm — the euro area, entered with no country', ()
     })
 })
 
+/**
+ * A Polish account number, typed as the bank prints it (TASK-25794).
+ *
+ * Polish banks print the account number as 26 digits, the IBAN without its
+ * "PL". The form called that invalid and gave no hint why. And it checked the
+ * fields on blur only, so Continue stayed grey while the cursor was still in
+ * the last field, and the first tap on it was lost.
+ */
+describe('DynamicBankAccountForm — a Polish account number without "PL"', () => {
+    // the ECBS example Polish IBAN, a public sample
+    const PL_NRB = '61109010140000071219812874'
+
+    it('gets the "PL" in the field, and the provider gets the full IBAN', async () => {
+        const onSuccess = jest.fn(async () => ({}))
+        const { container } = renderIbanForm(onSuccess, 'SEPA')
+
+        await typeIban(PL_NRB, { blur: true })
+        expect(ibanInput().value).toBe(`PL${PL_NRB}`)
+
+        await submitWithEnter(container)
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+        expect(payloadOf(onSuccess)).toMatchObject({ accountNumber: `PL${PL_NRB}`, countryCode: 'POL' })
+    })
+
+    it('a submit with Enter before leaving the field still sends the full IBAN', async () => {
+        const onSuccess = jest.fn(async () => ({}))
+        const { container } = renderIbanForm(onSuccess, 'SEPA')
+
+        await typeIban(PL_NRB, { blur: false })
+        await submitWithEnter(container)
+
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+        expect(payloadOf(onSuccess)).toMatchObject({ accountNumber: `PL${PL_NRB}`, countryCode: 'POL' })
+        expect(mockValidateBankAccount).toHaveBeenCalledWith(`PL${PL_NRB}`)
+    })
+
+    it('digits that are no Polish account number say an IBAN starts with letters', async () => {
+        renderIbanForm(
+            jest.fn(async () => ({})),
+            'SEPA'
+        )
+
+        await typeIban('370400440532013000', { blur: true })
+
+        expect(await screen.findByText('withdraw.bankForm.ibanCountryLetters')).toBeInTheDocument()
+        expect(mockValidateBankAccount).not.toHaveBeenCalled()
+    })
+})
+
+describe('DynamicBankAccountForm — Continue follows the typing, not the blur', () => {
+    const submitButton = () => screen.getByRole('button', { name: /continue|review/i })
+
+    it('is ready while the cursor is still in the field', async () => {
+        renderIbanForm(jest.fn(async () => ({})))
+        expect(submitButton()).toBeDisabled()
+
+        await typeIban(DE_IBAN, { blur: false })
+
+        await waitFor(() => expect(submitButton()).toBeEnabled())
+    })
+
+    it('asks the provider once per IBAN, not on every keystroke', async () => {
+        renderIbanForm(jest.fn(async () => ({})))
+        await typeIban(DE_IBAN, { blur: false })
+        await waitFor(() => expect(submitButton()).toBeEnabled())
+
+        const city = document.getElementById('bank-city') as HTMLInputElement
+        for (const value of ['R', 'Ro', 'Rom', 'Rome']) {
+            await act(async () => {
+                fireEvent.change(city, { target: { value } })
+            })
+        }
+        await act(async () => {
+            fireEvent.blur(ibanInput())
+        })
+
+        expect(submitButton()).toBeEnabled()
+        expect(mockValidateBankAccount).toHaveBeenCalledTimes(1)
+    })
+})
+
 // ---------- paying out to your own account ----------
 
 /**
