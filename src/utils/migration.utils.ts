@@ -6,9 +6,11 @@ import {
     KEEP_WEB_COOKIE,
     KEEP_WEB_TOKEN,
     STORE_URL,
+    iosStoreUrlWithCampaign,
     type MigrationSurface,
     type StoreKind,
 } from '@/constants/migration.consts'
+import { currentCampaignToken } from '@/utils/in-app-handoff'
 import { DeviceType } from '@/hooks/useGetDeviceType'
 import { isCapacitor, openExternalUrl, openInOsApp } from '@/utils/capacitor'
 import { getFromCookie } from '@/utils/general.utils'
@@ -95,7 +97,7 @@ export function openStore(store: StoreKind, surface: MigrationSurface, handoff?:
         void copyClipboardHandoff(payload)
             .then(() => trackDeferredHandoffCreated('ios'))
             .catch(() => {})
-    void openExternalUrl(STORE_URL[store])
+    void openExternalUrl(iosStoreUrlWithCampaign(currentCampaignToken()))
 }
 
 /**
@@ -111,6 +113,7 @@ export function storeAnchorHref(store: StoreKind, native = isCapacitor(), includ
             // fall through to the bare url — the bounce itself never breaks
         }
     }
+    if (!native && store === 'ios') return iosStoreUrlWithCampaign(currentCampaignToken())
     return STORE_URL[store]
 }
 

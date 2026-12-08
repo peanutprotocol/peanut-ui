@@ -1,5 +1,5 @@
 'use client'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
     copyAndroidClipboardHandoff,
     copyClipboardHandoff,
@@ -7,7 +7,8 @@ import {
     trackDeferredHandoffCreated,
 } from '@/utils/deferred-link'
 import { Button } from '@/components/0_Bruddle/Button'
-import { STORE_NAME, STORE_URL, type MigrationSurface } from '@/constants/migration.consts'
+import { STORE_NAME, STORE_URL, iosStoreUrlWithCampaign, type MigrationSurface } from '@/constants/migration.consts'
+import { currentCampaignToken } from '@/utils/in-app-handoff'
 import { storeForDevice, storeIcon, trackStoreClick } from '@/utils/migration.utils'
 import { useDeviceType } from '@/hooks/useGetDeviceType'
 
@@ -32,12 +33,23 @@ export default function StoreBadges({
     const { deviceType } = useDeviceType()
     const thisPlatform = storeForDevice(deviceType)
     const stores = thisPlatform ? ([thisPlatform] as const) : (['ios', 'android'] as const)
+    // Resolve browser campaign token after mount so SSR and initial client href match cleanly.
+    const [campaignToken, setCampaignToken] = useState<string | undefined>(undefined)
+    useEffect(() => {
+        setCampaignToken(currentCampaignToken())
+    }, [])
     return (
         <div className="flex w-full flex-col gap-4">
             {stores.map((s, i) => (
                 <a
                     key={s}
-                    href={payload && s === 'android' ? playStoreUrlWithReferrer(payload) : STORE_URL[s]}
+                    href={
+                        s === 'android'
+                            ? payload
+                                ? playStoreUrlWithReferrer(payload)
+                                : STORE_URL.android
+                            : iosStoreUrlWithCampaign(campaignToken)
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => {

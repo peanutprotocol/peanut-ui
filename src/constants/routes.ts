@@ -47,6 +47,7 @@ export const DEDICATED_ROUTES = [
     'verified',
 
     // Public pages (existing)
+    '.well-known', // SKAN 4 / AdAttributionKit postback-copy receivers and AASA/assetlinks
     'app', // smart store link (/app) — QR codes point here, redirects by device
     'go', // resolved acquisition links; never a recipient route
     'c', // creator landing pages (/c/[username]), web-only

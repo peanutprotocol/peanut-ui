@@ -5034,7 +5034,8 @@
         "downloadNow": "Download now",
         "smartLink": {
             "redirecting": "Opening the store…",
-            "pickStore": "Global cash, local feel. Pick your store to download."
+            "pickStore": "Global cash, local feel. Pick your store to download.",
+            "openApp": "Open Peanut"
         }
     },
     "shhhhh": {

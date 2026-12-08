@@ -151,7 +151,8 @@
         "downloadNow": "Baixar agora",
         "smartLink": {
             "redirecting": "Abrindo a loja…",
-            "pickStore": "Escolha sua loja e baixe o app."
+            "pickStore": "Escolha sua loja e baixe o app.",
+            "openApp": "Abrir o Peanut"
         }
     },
     "navigation": {
