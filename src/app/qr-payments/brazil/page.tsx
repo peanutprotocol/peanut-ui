@@ -8,8 +8,9 @@ import { starLpMetadata } from '@/components/Marketing/StarLp/starLpMetadata'
 export const dynamic = 'force-dynamic'
 
 export const metadata = starLpMetadata({
-    title: 'Pay with Pix in Brazil | Peanut',
-    description: 'No CPF needed to pay. Verify once with your passport, add dollars, scan.',
+    title: 'Pay Pix in Brazil Without a CPF | Peanut',
+    description:
+        'Pay Pix QR codes and Pix keys in Brazil without a CPF or Brazilian bank account. Verify once with your passport, add digital dollars, and scan at checkout.',
     ogTitle: 'No CPF? No problem at the counter.',
     ogSubtitle: 'Pay shops and people with Pix in Brazil, from your dollars.',
     path: STAR_LP_ROUTES.qrBrazil,

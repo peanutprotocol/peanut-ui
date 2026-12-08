@@ -34,9 +34,11 @@ export function StarLpHero({
     ) : (
         <div aria-hidden>{art}</div>
     )
+    const semanticHeadline = [lead, knerd.replace(/\n/g, ' '), titleTail].filter(Boolean).join(' ')
     return (
         <ProductSplitHero
             align="center"
+            semanticHeadline={semanticHeadline}
             headline={
                 <>
                     <DisplayLine size="masthead">{lead}</DisplayLine>

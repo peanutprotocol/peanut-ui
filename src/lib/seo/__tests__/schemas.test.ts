@@ -1,4 +1,4 @@
-import { articleSchema } from '@/lib/seo/schemas'
+import { articleSchema, faqSchema } from '@/lib/seo/schemas'
 
 const article = { title: 'A story', description: 'A description', url: '/en/stories/example' }
 
@@ -36,6 +36,28 @@ describe('articleSchema dates', () => {
             datePublished: '2026-03-20',
             dateModified: '2026-04-15',
             inLanguage: 'pt-br',
+        })
+    })
+})
+
+describe('faqSchema', () => {
+    it('strips markdown links and emphasis from emitted JSON-LD answers', () => {
+        const schema = faqSchema(
+            [
+                {
+                    question: 'Do I have to **KYC**?',
+                    answer: 'Apply at [peanut.me/peanut-card](https://peanut.me/peanut-card) or read our [help center](/en/help).',
+                },
+            ],
+            'en'
+        )
+        expect(schema?.mainEntity[0]).toEqual({
+            '@type': 'Question',
+            name: 'Do I have to KYC?',
+            acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Apply at peanut.me/peanut-card or read our help center.',
+            },
         })
     })
 })

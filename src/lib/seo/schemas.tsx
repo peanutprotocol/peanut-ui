@@ -2,6 +2,14 @@ import { BASE_URL } from '@/constants/general.consts'
 
 const baseUrl = BASE_URL || 'https://peanut.me'
 
+function stripMarkdownForSchema(text: string): string {
+    return text
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .trim()
+}
+
 export function faqSchema(faqs: { question: string; answer: string }[], inLanguage?: string) {
     if (faqs.length === 0) return null
 
@@ -11,10 +19,10 @@ export function faqSchema(faqs: { question: string; answer: string }[], inLangua
         ...(inLanguage ? { inLanguage } : {}),
         mainEntity: faqs.map((faq) => ({
             '@type': 'Question',
-            name: faq.question,
+            name: stripMarkdownForSchema(faq.question),
             acceptedAnswer: {
                 '@type': 'Answer',
-                text: faq.answer,
+                text: stripMarkdownForSchema(faq.answer),
             },
         })),
     }
@@ -55,8 +63,15 @@ export function articleSchema({
         },
         publisher: {
             '@type': 'Organization',
+            '@id': `${baseUrl}/#organization`,
             name: 'Peanut',
             url: baseUrl,
+            logo: {
+                '@type': 'ImageObject',
+                url: `${baseUrl}/icons/icon-512x512-maskable.png`,
+                width: 512,
+                height: 512,
+            },
         },
     }
 }

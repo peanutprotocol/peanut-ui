@@ -65,15 +65,22 @@ describe('production robots policy', () => {
         expect(rule.crawlDelay).toBe(10)
     })
 
-    it.each(['Googlebot', '*', 'GPTBot', 'AhrefsBot', 'SemrushBot', 'MJ12bot'])(
-        '%s may crawl the marketing pages that share an app prefix',
-        (bot) => {
-            const rule = rules.find((candidate) =>
-                Array.isArray(candidate.userAgent) ? candidate.userAgent.includes(bot) : candidate.userAgent === bot
-            )
-            expect(rule?.allow).toEqual(expect.arrayContaining([...MARKETING_CRAWL_ALLOW_PATHS]))
-        }
-    )
+    it.each([
+        'Googlebot',
+        '*',
+        'GPTBot',
+        'OAI-SearchBot',
+        'Claude-SearchBot',
+        'Perplexity-User',
+        'AhrefsBot',
+        'SemrushBot',
+        'MJ12bot',
+    ])('%s may crawl the marketing pages that share an app prefix', (bot) => {
+        const rule = rules.find((candidate) =>
+            Array.isArray(candidate.userAgent) ? candidate.userAgent.includes(bot) : candidate.userAgent === bot
+        )
+        expect(rule?.allow).toEqual(expect.arrayContaining([...MARKETING_CRAWL_ALLOW_PATHS]))
+    })
 
     it.each(rules.map((rule) => [String(rule.userAgent), rule] as const))(
         '%s can crawl public marketing images without opening private APIs',

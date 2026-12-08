@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef } from 'react'
 /** Fit translated words first, then reserve space for the actual signup and login controls. */
 export function useHeroLayout(headline: string) {
     const heroRef = useRef<HTMLElement>(null)
-    const headlineRef = useRef<HTMLHeadingElement>(null)
+    const headlineRef = useRef<HTMLDivElement>(null)
     const copyRef = useRef<HTMLDivElement>(null)
 
     useLayoutEffect(() => {
