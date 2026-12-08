@@ -9,6 +9,7 @@ import {
     isAnalyticsCaptureBuild,
     posthogProjectKey,
     unregisterRetiredSuperProperties,
+    withPageviewVisibility,
 } from '../posthog-setup'
 
 describe('posthogProjectKey', () => {
@@ -125,4 +126,23 @@ describe('client flag properties', () => {
             await expect(freshSetup().clientFlagProperties()).resolves.toEqual({ client_platform: expected })
         }
     )
+})
+
+describe('withPageviewVisibility', () => {
+    it('marks a pageview sent from a hidden document', () => {
+        const event = { event: '$pageview', properties: { $current_url: 'https://peanut.me/c/juanacervio' } }
+        expect(withPageviewVisibility(event, 'hidden').properties).toEqual({
+            $current_url: 'https://peanut.me/c/juanacervio',
+            document_visibility: 'hidden',
+        })
+    })
+
+    it('leaves every other event unchanged', () => {
+        const event = { event: 'migration_store_cta_clicked', properties: { surface: 'guest_flow' } }
+        expect(withPageviewVisibility(event, 'visible').properties).toEqual({ surface: 'guest_flow' })
+    })
+
+    it('passes a dropped event through', () => {
+        expect(withPageviewVisibility(null, 'visible')).toBeNull()
+    })
 })

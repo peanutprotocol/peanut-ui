@@ -33,6 +33,7 @@ import {
     isAnalyticsCaptureBuild,
     posthogProjectKey,
     unregisterRetiredSuperProperties,
+    withPageviewVisibility,
 } from '@/utils/posthog-setup'
 import {
     AUTOCAPTURE_SETTINGS,
@@ -136,7 +137,9 @@ if (
                 // resumed sessions and double-counts reloads (TASK-22516).
                 if (suppressDuplicateLogin(event) === null) return null
                 // Sampling runs last, so every kept event is already redacted.
-                const redacted = redactLinkSecrets(redactQrTelemetry(event))
+                const redacted = redactLinkSecrets(
+                    redactQrTelemetry(withPageviewVisibility(event, document.visibilityState))
+                )
                 return sampleAutocapture(redactAutocapture(redacted, window.location.href))
             },
             // Button and link clicks; before_send scrubs their text and attributes.
