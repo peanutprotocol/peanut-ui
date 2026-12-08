@@ -21,6 +21,7 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { IS_DEV } from '@/constants/general.consts'
 import { useKillSwitches } from '@/features/kill-switches/useKillSwitches'
 import { useAnyOverlayOpen } from '@/utils/overlay-visibility'
+import { reportXFirstDeposit } from '@/utils/x-pixel'
 import { useModalsContextOptional } from '@/context/ModalsContext'
 import { decide } from './decide'
 import { guardAsks, resetAttentionFaultsForTests } from './faults'
@@ -305,6 +306,9 @@ function AttentionEngine({ publish }: { publish: (value: AttentionContextValue |
     useEffect(() => {
         if (state.userId) persistLegacyLedger(state.userId)
     }, [state.userId])
+    useEffect(() => {
+        reportXFirstDeposit(state.userId, state.firstDepositReceived)
+    }, [state.userId, state.firstDepositReceived])
     // nothing this provider opened stays "open" once it is gone (the push store reads it)
     useEffect(
         () => () => {

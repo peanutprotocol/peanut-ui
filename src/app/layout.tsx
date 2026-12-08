@@ -7,6 +7,8 @@ import '../styles/globals.css'
 import { PEANUT_API_URL, BASE_URL } from '@/constants/general.consts'
 import { CHUNK_ERROR_RECOVERY_SCRIPT } from '@/utils/chunk-error-recovery'
 import { NATIVE_APP_READY_SCRIPT } from '@/utils/native-app-ready'
+import { inferSentryEnvironment } from '@/utils/sentry-env'
+import { X_PIXEL_ID, xPixelBaseScript } from '@/utils/x-pixel'
 import { isProductionDomain } from '@/constants/seo-route-policy'
 import { type Metadata } from 'next'
 
@@ -310,6 +312,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                             `}
                             </Script>
                         </>
+                    )}
+
+                {/* X ads website pixel: production web only, like analytics capture.
+                    afterInteractive so twq exists before the first-deposit event
+                    (AttentionProvider); uwt.js itself still loads async. */}
+                {X_PIXEL_ID &&
+                    inferSentryEnvironment() === 'production' &&
+                    process.env.NEXT_PUBLIC_PERF_BARE !== 'true' && (
+                        <Script id="x-pixel" strategy="afterInteractive">
+                            {xPixelBaseScript(X_PIXEL_ID)}
+                        </Script>
                     )}
             </head>
             {/* font variable classes live on <html>: @theme vars like --font-sans
