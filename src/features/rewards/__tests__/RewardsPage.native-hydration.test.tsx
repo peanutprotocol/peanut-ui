@@ -12,10 +12,6 @@ jest.mock('react-dom/server', () => jest.requireActual('react-dom/server.node'))
 jest.mock('@tanstack/react-query', () => ({
     useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({
         data: {
-            tierInfo: {
-                success: true,
-                data: { totalPoints: 150, currentTier: 1, nextTierThreshold: 500, pointsToNextTier: 350 },
-            },
             invites: { invitees: [] },
             cashStatus: {
                 success: true,
@@ -36,12 +32,10 @@ jest.mock('@/context/authContext', () => ({
     useAuth: () => ({ user: { user: { userId: 'user-1', username: 'alice' } } }),
 }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
-jest.mock('@/hooks/useCountUp', () => ({ useCountUp: (value: number) => value }))
 jest.mock('@/services/invites', () => ({ invitesApi: { getInvites: jest.fn() } }))
 jest.mock('@/services/points', () => ({
-    pointsApi: { getTierInfo: jest.fn(), getUserInvitesGraph: jest.fn(), getCashStatus: jest.fn() },
+    pointsApi: { getUserInvitesGraph: jest.fn(), getCashStatus: jest.fn() },
 }))
-jest.mock('@/utils/format.utils', () => ({ shortenPoints: (value: number) => ({ number: String(value), suffix: '' }) }))
 jest.mock('@/utils/native-routes', () => ({ profileUrl: (username: string) => `/${username}` }))
 jest.mock('@/utils/general.utils', () => ({ getInitialsFromName: () => 'A' }))
 jest.mock('@/components/Global/Card/card.utils', () => ({ getCardPosition: () => 'solo' }))
@@ -70,13 +64,6 @@ jest.mock('@/components/Global/InviteFriendsModal', () => () => null)
 jest.mock('@/components/Points/InviteePointsBadge', () => () => null)
 jest.mock('@/components/TransactionDetails/TransactionAvatarBadge', () => () => null)
 jest.mock('@/components/UserHeader', () => ({ VerifiedUserLabel: () => null }))
-jest.mock(
-    '@/components/Global/Loading',
-    () =>
-        function MockLoading() {
-            return <div data-testid="loading" />
-        }
-)
 jest.mock(
     '@/components/Global/EmptyStates/EmptyState',
     () =>
@@ -123,7 +110,6 @@ describe('RewardsPage native hydration with actual app translations', () => {
             container.innerHTML = renderToString(<Tree />)
             const serverNode = container.querySelector('[data-testid="rewards-page"]')
             expect(serverNode).not.toBeNull()
-            expect(container).toHaveTextContent('150')
             expect(container).not.toHaveTextContent('How it works')
             const serverCopy = container.querySelector('[data-testid="translated-copy"]')
             expect(serverCopy).toHaveTextContent('Lifetime rewards: $10.00. To earn more, invite friends.')

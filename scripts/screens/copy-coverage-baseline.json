@@ -1942,7 +1942,6 @@
         "rewards.iosCopy.lifetimeRewards": "No capture state shows this copy yet",
         "rewards.iosCopy.shareInviteLinkPrompt": "No capture state shows this copy yet",
         "rewards.loadInvitesFailed": "No capture state shows this copy yet",
-        "rewards.loadPointsFailed": "No capture state shows this copy yet",
         "rewards.unnamedInvite": "Existing unnamed invite fallback after signup is absent from the inherited capture set.",
         "send.contacts.continueToSend": "No capture state shows this copy yet",
         "send.contacts.emptyDescription": "No capture state shows this copy yet",

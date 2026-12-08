@@ -124,7 +124,7 @@ describe('referralOfferValues', () => {
     })
 
     // the sharer's country picks the offer, so a friend in an excluded country can receive it (ui#4489). the
-    // sharer's own modal says only "Give $10 back, get $20." (Konrad's review, TASK-25297); the text the friend reads keeps it
+    // sharer's own modal says only "Invite a friend. When they spend $100, you get $20." (TASK-25730); the text the friend reads keeps it
     const ELIGIBLE: Record<AppLocale, string> = {
         en: 'In eligible countries',
         'es-419': 'En países elegibles',

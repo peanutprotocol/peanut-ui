@@ -383,9 +383,7 @@
             "yourCard": "Tarjeta",
             "newBadge": "¡Nuevo!",
             "badgesAndPoints": "Insignias y puntos",
-            "badges": "Insignias",
             "rewards": "Recompensas",
-            "points": "Puntos",
             "personalDetails": "Editar perfil",
             "accounts": "Cuentas",
             "payments": "Pagos",
@@ -3039,7 +3037,6 @@
         }
     },
     "rewards": {
-        "title": "Puntos",
         "youHave": "Tienes",
         "pendingCallout": "esperándote. Empieza a gastar para reclamarlo.",
         "noPendingRewards": "No tienes recompensas pendientes por ahora.",
@@ -3047,8 +3044,6 @@
         "inviteNow": "Invitar ahora",
         "pointsLabel": "{count, plural, one {punto} other {puntos}}",
         "pointsAbbrev": "{count, plural, one {pt} other {pts}}",
-        "pointsToNextTier": "{count, plural, one {# punto} other {# puntos}} para el siguiente nivel",
-        "tierBadgeAlt": "Nivel {tier}",
         "invitedYou": "te invitó.",
         "earnWhenFriendsUse": "Ganas recompensas cuando tus amigos pagan con la Peanut Card o QR.",
         "peopleYouInvited": "Personas invitadas",
@@ -3057,7 +3052,6 @@
         "noInvitesYet": "Aún no hay invitaciones",
         "shareInviteLinkPrompt": "Envía tu enlace de invitación para empezar a ganar más recompensas",
         "shareInviteLink": "Compartir enlace de invitación",
-        "loadPointsFailed": "¡Error al cargar los puntos!",
         "loadInvitesFailed": "¡Error al cargar las invitaciones!",
         "contactSupport": "Por favor contacta a Soporte.",
         "friendsEarnedYou": "Ganado con amigos",
@@ -4603,7 +4597,7 @@
             "shareSheetTitle": "Compartir enlace de invitación",
             "shareCta": "Compartir enlace de invitación",
             "descriptionNoRewards": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
-            "descriptionOffer": "Regala USD {reward} de vuelta, gana USD {inviterReward}.",
+            "descriptionOffer": "Invita a un amigo. Cuando gaste USD {spend}, ganas USD {inviterReward}.",
             "shareTextOffer": "Únete a mí en Peanut. En países elegibles, recibe USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR."
         },
         "confirmInviteModal": {
