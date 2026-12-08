@@ -4355,29 +4355,44 @@ export const FIXTURES: Record<string, Fixture> = {
     // "Circle of friends" (TASK-25297): it lives on People invited (/rewards/friends, from See all), not the rewards home
     'rewards-v3-circle-no-invites': {
         route: '/rewards/friends',
-        about: 'Referral v3 People invited, Circle of friends: four friends around the centre, none of them invited anyone yet.',
+        about: 'Referral v3 People invited: the circle with four friends round the centre, none of them invited anyone yet.',
         responses: { 'GET /rewards': REWARDS_CIRCLE_NO_INVITES },
         completeResponses: ['GET /rewards'],
     },
     'rewards-v3-circle-busy': {
         route: '/rewards/friends',
-        about: 'Referral v3 People invited, Circle of friends: six friends, four with people they invited; ben invited 250, drawn as 10 dots, and his sheet says 250 people.',
+        about: "Referral v3 People invited: Earned from friends, the circle in Konrad's style (avatars, ring, active dot, a faded dormant friend, a blank circle per person a friend invited, up to 3; ben invited 250) with the expand button, then every friend.",
         responses: { 'GET /rewards': REWARDS_CIRCLE_BUSY },
         completeResponses: ['GET /rewards'],
         views: [
             {
                 id: 'rewards-v3-circle-friend-invited',
-                name: 'Rewards: the sheet of a friend who invited 250 people, with the exact count',
+                name: 'Rewards: the sheet of a friend who invited 250 people',
                 flow: 'Rewards',
                 route: '/rewards/friends',
                 clickTestIds: ['rewards-friend-ben'],
                 expectSelector: '[data-testid="rewards-friend-sheet"]',
             },
+            {
+                id: 'rewards-v3-your-circle',
+                name: 'Rewards: Your circle, the expanded graph with what you earned this season',
+                flow: 'Rewards',
+                route: '/rewards/friends/circle',
+                expectSelector: '[data-testid="rewards-circle-friends"]',
+            },
+            {
+                id: 'rewards-v3-your-circle-list',
+                name: 'Rewards: Your circle, every friend with their activity',
+                flow: 'Rewards',
+                route: '/rewards/friends/circle',
+                clickTestIds: ['rewards-circle-friends'],
+                expectSelector: '[data-testid="rewards-circle-list"]',
+            },
         ],
     },
     'rewards-v3-circle-crowded': {
         route: '/rewards',
-        about: 'Referral v3 Rewards past the circle bound: 220 friends, the home lists the newest 3 and See all; People invited draws the newest 150 in the circle above every friend.',
+        about: 'Referral v3 Rewards past the circle bound: 220 friends, the home lists the newest 3 and See all; People invited draws the newest 10 in the circle and says so, above every friend.',
         responses: { 'GET /rewards': REWARDS_CIRCLE_CROWDED },
         completeResponses: ['GET /rewards'],
         views: [

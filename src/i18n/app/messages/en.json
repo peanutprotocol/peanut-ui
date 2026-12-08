@@ -5697,10 +5697,17 @@
             "seasonFriendGets": "Share your link so friends can join you on Peanut.",
             "emptyOffer": "Share your link so friends can join you on Peanut.",
             "emptyInvitedOffer": "{inviter} invited you. Share your link so friends can join you on Peanut.",
-            "paidBackAmount": "{amount}"
+            "paidBackAmount": "{amount}",
+            "earnedFromFriends": "Your network"
         },
         "circleTitle": "Circle of friends",
         "circleNewest": "Showing your newest {count}",
+        "yourCircle": "Your circle",
+        "earnedFromFriends": "Earned from friends",
+        "circleExpand": "Open your circle",
+        "circleEarnedSeason": "You earned {amount} this season",
+        "circleFriends": "{count, plural, one {# friend} other {# friends}}",
+        "circleActive": "{count} active",
         "seasonTitle": "{name} season",
         "seasonRowBody": "Invite until {day}",
         "seasonSheetBody": "Invite friends until {day}.",
