@@ -46,7 +46,7 @@ test('Home and the copy readers mounted together make one request, and stay neut
     expect(mockGetRewards).toHaveBeenCalledTimes(1)
 })
 
-test('a reader mounted after Home, inside the 60 s window, reads the cache', async () => {
+test('a reader mounted after Home, inside the 5 min window, reads the cache', async () => {
     const client = new QueryClient()
     const { unmount } = renderIn(client, <Home />)
     await waitFor(() => expect(screen.getByTestId('home')).toHaveTextContent('answered'))

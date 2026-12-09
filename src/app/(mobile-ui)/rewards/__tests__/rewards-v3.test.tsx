@@ -99,6 +99,7 @@ beforeEach(() => {
     mockGetRewards.mockReset()
     mockApiFetch.mockReset()
     mockPush.mockReset()
+    localStorage.clear()
 })
 
 /** the api's answer for a user who stays on the rewards screen of before */
@@ -122,16 +123,47 @@ describe('/rewards: the api decides which rewards screen a user sees (R017)', ()
         expect(mockFlagRead).not.toHaveBeenCalled()
     })
 
-    it('never falls back to the old screen when GET /rewards fails: it would read $0.00 for a moved balance', async () => {
+    const renderFailing = (Route = RewardsRoute) => {
         mockFixture = null
         mockGetRewards.mockRejectedValue(new Error('down'))
-        renderWithIntl(
+        return renderWithIntl(
             <QueryClientProvider client={client()}>
-                <RewardsRoute />
+                <Route />
             </QueryClientProvider>
         )
+    }
+
+    // round 2 (Hugo): an api failure must not take the old rewards screen away from the users still on it
+    it.each([
+        ['/rewards', RewardsRoute],
+        ['/rewards/friends', RewardsFriendsRoute],
+    ])(
+        '%s falls back to the old screen when GET /rewards fails for a user not known to be on the new one',
+        async (_route, Route) => {
+            renderFailing(Route)
+            expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
+            expect(screen.queryByText('Rewards did not load.')).not.toBeInTheDocument()
+        }
+    )
+
+    it('keeps the load failure, never the old screen, for a user this device last saw on the new screen: the old screen would read $0.00 for a moved balance', async () => {
+        mockFixture = null
+        const { unmount } = renderRoute(REWARDS_CUTOVER_MOST_UNCLAIMED.after)
+        await screen.findByTestId('rewards-balance')
+        unmount()
+        renderFailing()
         expect(await screen.findByText('Rewards did not load.')).toBeInTheDocument()
         expect(screen.queryByTestId('todays-rewards')).not.toBeInTheDocument()
+    })
+
+    it('forgets the new screen once the api puts the user back on the old one', async () => {
+        mockFixture = null
+        renderRoute(REWARDS_CUTOVER_MOST_UNCLAIMED.after).unmount()
+        const { unmount } = renderRoute(OFF)
+        await screen.findByTestId('todays-rewards')
+        unmount()
+        renderFailing()
+        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
     })
 
     it('a rewards-v3- fixture shows the new screen whatever the api says, for previews', async () => {
@@ -262,6 +294,22 @@ describe('rewards-v3-example', () => {
         // app store 3.1.5: ios never ties a reward to an invited friend
         expect(within(sheet).getByText('Peanut is checking this. Nothing to do for now.')).toBeInTheDocument()
         expect(sheet.textContent).not.toMatch(/reward|recompensa/i)
+    })
+
+    // round 2 (Hugo): ios shows dollars, so it reads the same copy as the web, never the neutral twins
+    it('on ios reads the web copy next to the dollars: the load failure and "Earned from friends"', async () => {
+        mockIOS = true
+        const { unmount } = renderRoute(REWARDS_EXAMPLE, RewardsFriendsRoute)
+        expect(await screen.findByText('Earned from friends')).toBeInTheDocument()
+        expect(screen.queryByText('Your network')).not.toBeInTheDocument()
+        unmount()
+        mockGetRewards.mockRejectedValue(new Error('down'))
+        renderWithIntl(
+            <QueryClientProvider client={client()}>
+                <RewardsRoute />
+            </QueryClientProvider>
+        )
+        expect(await screen.findByText('Rewards did not load.')).toBeInTheDocument()
     })
 
     it('with the ios money switch off the load failure names no reward under the title', async () => {

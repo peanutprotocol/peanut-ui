@@ -9,7 +9,7 @@ const PointsPage = () => {
     const state = useRewardsV3ScreenState()
     // while the api answers, the screen's own loading state, so the old screen never flashes first
     if (state === 'loading') return <Loading variant="mascot" />
-    // a failed read lands on the new screen's own load failure, which retries the same request
+    // 'error' is a failed read for a user known to be on the new screen: its own load failure retries the request
     return state === 'off' ? <RewardsPage /> : <RewardsV3Screen />
 }
 

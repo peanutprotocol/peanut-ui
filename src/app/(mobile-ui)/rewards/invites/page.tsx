@@ -236,7 +236,7 @@ const InvitesRoute = () => {
         if (state === 'on') router.replace('/rewards')
     }, [state, router])
     if (state === 'loading') return <Loading variant="mascot" />
-    // nobody knows which rewards this user has, so the same load failure as /rewards, which retries the read
+    // a failed read for a user known to be on the new rewards: the same load failure as /rewards, which retries
     if (state === 'error') return <RewardsV3Screen />
     return state === 'on' ? null : <InvitesPage />
 }
