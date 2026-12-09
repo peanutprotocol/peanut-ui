@@ -219,8 +219,10 @@ export function RewardsPage() {
                                                     isVerified={isVerified}
                                                 />
                                             </div>
+                                            {/* no points per friend: only what they earned you (decision D9) */}
                                             {!nativePlatform.isIOSNative && (
                                                 <InviteePointsBadge
+                                                    showPoints={false}
                                                     points={pointsEarned}
                                                     inView={inviteesInView}
                                                     lifetimeEarnedUsd={invite.lifetimeEarnedUsd}

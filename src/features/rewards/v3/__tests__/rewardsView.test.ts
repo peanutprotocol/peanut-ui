@@ -213,14 +213,14 @@ describe('rewardHistoryRows', () => {
         expect(rows.slice(0, 3).map((row) => row.id.slice(-3))).toEqual(['101', '103', '112'])
     })
 
-    it('shows a refused reward as what was paid back from it, and drops it when nothing was', () => {
+    it('shows a refused reward as what was paid back from it, and as 0 when nothing was', () => {
         const refused = REWARDS_ALL_STATES.rewards.find((reward) => reward.state === 'FORFEITED')!
         const row = (spentUsd: number) =>
             rewardHistoryRows([{ ...refused, spentUsd }], REWARDS_ALL_STATES.friends, []).map((r) =>
                 r.kind === 'reward' ? [r.amountUsd, r.refusedUsd] : null
             )
         expect(row(12)).toEqual([[12, 8]])
-        expect(row(0)).toEqual([])
+        expect(row(0)).toEqual([[0, 20]])
     })
 
     it('reads the moved lots as one row with their sum', () => {

@@ -190,9 +190,9 @@ describe.each([
         expect(screen.getAllByTestId('invitee-points')).toHaveLength(2)
     })
 
-    // decision D9: the invites list shows what a friend earned you, never points per friend
-    it('the invites list asks its badges for no points', () => {
-        render(<InvitesRoute />)
+    // decision D9: each list shows what a friend earned you, never points per friend
+    it('asks its badges for no points', () => {
+        render(<Screen />)
         const badges = screen.getAllByTestId('invitee-points')
         expect(badges).toHaveLength(2)
         for (const badge of badges) expect(badge).toHaveAttribute('data-points', 'false')

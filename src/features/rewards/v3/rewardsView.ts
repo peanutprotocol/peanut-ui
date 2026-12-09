@@ -192,9 +192,9 @@ export function rewardHistoryRows(
     const legacyByBadge = new Map<string, RewardHistoryRow & { earnedAt: string }>()
     for (const lot of rewards) {
         // a refused reward keeps only what was already paid back from it: that part stays in "Earned so far",
-        // so the row shows it and the rows still add up. nothing paid back, no row
+        // so the row shows it and the rows still add up. nothing paid back reads $0, so the user still sees
+        // the refusal (Kush, 9 dec 2026)
         const refused = lot.state === 'FORFEITED'
-        if (refused && lot.spentUsd <= 0) continue
         const reward = refused ? { ...lot, amountUsd: lot.spentUsd } : lot
         const refusedUsd = refused ? cents(lot.amountUsd - lot.spentUsd) : 0
         if (!isLegacy(reward.reason)) {

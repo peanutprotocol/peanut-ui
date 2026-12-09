@@ -267,6 +267,25 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         expect(historyCents()).toBe(1200)
     })
 
+    it('a refused reward with nothing paid back still shows, as $0.00, and the history still adds up', async () => {
+        const data = {
+            ...REWARDS_ALL_STATES,
+            rewards: REWARDS_ALL_STATES.rewards.map((reward) =>
+                reward.state === 'FORFEITED' ? { ...reward, spentUsd: 0 } : reward
+            ),
+            earnedSoFarUsd: 70,
+        }
+        await renderScreen(data)
+        fireEvent.click(screen.getByTestId('rewards-earned'))
+        const refused = data.rewards.find((reward) => reward.state === 'FORFEITED')!
+        const row = screen.getByTestId(`rewards-history-sheet-row-${refused.id}`)
+        expect(row).toHaveTextContent(/Not approved\$0\.00$/)
+        expect(historyCents()).toBe(7000)
+        // the sheet still names the whole reward the review took back
+        fireEvent.click(row)
+        expect(within(screen.getByTestId('rewards-not-approved')).getByText('$20.00 not approved')).toBeInTheDocument()
+    })
+
     it('a user with money and nobody invited gets the balance card, not the offer card', async () => {
         const card = await renderScreen(REWARDS_CUTOVER_AIRDROP_ONLY.before)
         expect(within(card).getByText('$10.00')).toBeInTheDocument()
