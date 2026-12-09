@@ -57,7 +57,7 @@ const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFrien
 export function RewardsV3Screen() {
     const t = useAppTranslations('referralRewards')
     const offerLive = useReferralOfferForMe()
-    const { money, instant } = useRewardsFormat()
+    const { money, lastUsableDay } = useRewardsFormat()
     const modals = useModalsContextOptional()
     const { user } = useAuth()
     const { isIOSNative } = useNativePlatform()
@@ -155,10 +155,10 @@ export function RewardsV3Screen() {
                                                     data-testid="rewards-expiry"
                                                 >
                                                     {expiry.amountUsd === spendUsd
-                                                        ? t('expiresAll', { day: instant(expiry.at) })
+                                                        ? t('expiresAll', { day: lastUsableDay(expiry.at) })
                                                         : t('expiresSome', {
                                                               amount: money(expiry.amountUsd),
-                                                              day: instant(expiry.at),
+                                                              day: lastUsableDay(expiry.at),
                                                           })}
                                                 </p>
                                             )}

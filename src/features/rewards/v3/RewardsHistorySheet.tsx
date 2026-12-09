@@ -49,7 +49,7 @@ export function RewardsHistorySheet({ rows, earnedBefore, open, onClose, onExpla
                         {earnedBefore && (
                             <ListItem
                                 data-testid="rewards-history-earned-before"
-                                title={t('earnedBefore', { date: instant(earnedBefore.at) })}
+                                title={t('earnedBefore', { day: instant(earnedBefore.at) })}
                                 trailing={<span className="text-body-m-semibold">{money(earnedBefore.amountUsd)}</span>}
                             />
                         )}

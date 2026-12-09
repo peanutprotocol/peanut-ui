@@ -5,7 +5,10 @@ const mockReplace = jest.fn()
 
 // the off branch, without any fixture running: GET /rewards keeps this user on the rewards screen of before
 jest.mock('@/features/rewards/v3/useRewards', () => ({
-    useRewards: () => ({ query: { data: { rewardsV3Screen: false }, isError: false }, noUser: false }),
+    useRewards: () => ({
+        query: { data: { rewardsV3Screen: false }, isError: false, errorUpdateCount: 0 },
+        noUser: false,
+    }),
 }))
 jest.mock('@/dev/fixtures/active', () => ({ peekActiveFixture: () => null }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn(), replace: mockReplace }) }))

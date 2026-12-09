@@ -36,7 +36,9 @@ export function useRewardsV3ScreenState(): RewardsV3ScreenState {
     const on = useRewardsV3ScreenFrom(query.data)
     if (on) return 'on'
     if (query.data) return 'off'
-    return query.isError || noUser ? 'error' : 'loading'
+    // a retry after a failure is pending again; it stays 'error' so the route keeps the screen that is retrying
+    // mounted (back to 'loading' would unmount it, and its next mount would refetch: a loop)
+    return query.isError || query.errorUpdateCount > 0 || noUser ? 'error' : 'loading'
 }
 
 /** whether the new rewards screen is on for this user; off until the api has said so */

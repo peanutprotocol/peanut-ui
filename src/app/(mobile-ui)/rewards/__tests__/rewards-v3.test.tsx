@@ -152,7 +152,7 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$30')).toBeInTheDocument()
-        expect(within(balance).getByText('$20 expires Mar 5')).toBeInTheDocument()
+        expect(within(balance).getByText('$20 expires Mar 4')).toBeInTheDocument()
         expect(within(balance).getByText('To spend on card or QR')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until Jan 7')
 
@@ -237,7 +237,7 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$30')).toBeInTheDocument()
-        expect(within(balance).getByTestId('rewards-expiry')).toHaveTextContent('$20 expires Mar 5')
+        expect(within(balance).getByTestId('rewards-expiry')).toHaveTextContent('$20 expires Mar 4')
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent('Earned so far$113.18')
         expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250 spent → +$10')
     })
@@ -462,16 +462,17 @@ describe('season', () => {
 })
 
 describe('dates', () => {
-    it("prints an expiry in the viewer's time zone and the season end as its calendar date", async () => {
+    it('prints the last usable day of an expiry (argentina, 12 hours before it) and the season end as its calendar date', async () => {
         mockGetRewards.mockResolvedValue({
             ...REWARDS_EXAMPLE,
             balance: {
                 ...REWARDS_EXAMPLE.balance,
-                nextExpiry: { amountUsd: 20, expiresAt: '2027-03-05T01:00:00.000Z' },
+                // 03:00 on 5 mar in argentina, 15:00 on 5 mar for this viewer: the last day to use it is 4 mar
+                nextExpiry: { amountUsd: 20, expiresAt: '2027-03-05T06:00:00.000Z' },
             },
         })
         render(
-            <NextIntlClientProvider locale="en" messages={en} timeZone="America/Argentina/Buenos_Aires">
+            <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Tokyo">
                 <QueryClientProvider client={client()}>
                     <RewardsRoute />
                 </QueryClientProvider>
@@ -530,7 +531,7 @@ describe('rewards-v3-legacy', () => {
         renderRoute(REWARDS_LEGACY)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$32.40')).toBeInTheDocument()
-        expect(within(balance).getByText('$12.40 expires Dec 31')).toBeInTheDocument()
+        expect(within(balance).getByText('$12.40 expires Dec 30')).toBeInTheDocument()
     })
 
     it('lists the migrated lots in the history as one "Added to Rewards" row, Available, with their sum', async () => {

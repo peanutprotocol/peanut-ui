@@ -7,7 +7,8 @@ function Copy() {
     const t = useAppTranslations('home.carousel')
     return <p>{t('rewards.description')}</p>
 }
-test('iOS rewards CTA names the Points page', () => {
+// decision D9 (9 dec 2026): the card opens Rewards, and says so on ios too
+test('iOS rewards CTA names the Rewards page', () => {
     renderWithIntl(<Copy />)
-    expect(screen.getByText(/Open/).textContent).toContain('Points')
+    expect(screen.getByText(/Open/).textContent).toContain('Rewards')
 })

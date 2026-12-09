@@ -124,10 +124,23 @@ describe('the balance card', () => {
         // konrad's review, 8 dec: the amount leads the card
         expect(amount.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         // part of the balance expires first, so the line names the amount
-        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^\$20 expires Mar 5$/)
+        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^\$20 expires Mar 4$/)
         expect(within(card).getByRole('button', { name: 'Invite friends' })).toBeInTheDocument()
         expect(within(card).queryByRole('button', { name: 'History' })).not.toBeInTheDocument()
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$113\.18$/)
+    })
+
+    // R046: a reward dies at 03:00 in argentina on its expiry day, so the card names the day before, as the pushes do
+    it.each([
+        ['dies at 03:00 argentina time on 5 mar', '2027-03-05T06:00:00.000Z', 'Mar 4'],
+        ['dies at noon utc on 5 mar', '2027-03-05T12:00:00.000Z', 'Mar 4'],
+        ['dies late on 5 mar in argentina', '2027-03-06T02:00:00.000Z', 'Mar 5'],
+    ])('prints the last day the money can be used: %s', async (_when, expiresAt, day) => {
+        const card = await renderScreen({
+            ...REWARDS_SCREEN_DEFAULT,
+            balance: { ...REWARDS_SCREEN_DEFAULT.balance, nextExpiry: { amountUsd: 20, expiresAt } },
+        })
+        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(new RegExp(`^\\$20 expires ${day}$`))
     })
 
     it('shows no expiry line when nothing can expire', async () => {
@@ -147,7 +160,7 @@ describe('the balance card', () => {
 
     it('shows the old balance expiry for a migrated v2 user', async () => {
         await renderScreen(REWARDS_LEGACY)
-        expect(screen.getByTestId('rewards-expiry')).toHaveTextContent(/^\$12\.40 expires Dec 31$/)
+        expect(screen.getByTestId('rewards-expiry')).toHaveTextContent(/^\$12\.40 expires Dec 30$/)
     })
 })
 
@@ -192,7 +205,7 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         const card = await renderScreen(REWARDS_CUTOVER_MOST_UNCLAIMED.after)
         expect(within(card).getByText('$265.97')).toBeInTheDocument()
         // the whole balance expires together, so the line names no amount
-        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^Expires Dec 31$/)
+        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^Expires Dec 30$/)
         expect(document.body.textContent).not.toMatch(/531\.94/)
         // earned so far did not move with the balance
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$275\.38$/)
@@ -241,7 +254,7 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         mockIOS = true
         const card = await renderScreen(REWARDS_CUTOVER_MOST_UNCLAIMED.after)
         expect(within(card).getByText('$265.97')).toBeInTheDocument()
-        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^Expires Dec 31$/)
+        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^Expires Dec 30$/)
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$275\.38$/)
         fireEvent.click(screen.getByTestId('rewards-earned'))
         expect(screen.getByTestId('rewards-history-sheet')).toHaveTextContent('Added to Rewards')
@@ -324,7 +337,8 @@ describe('the history', () => {
         ])
         expect(list[0]).toHaveClass('rounded-t-sm')
         for (const row of list.slice(1)) expect(row).toHaveClass('border-t-0')
-        expect(list[list.length - 1]).toHaveClass('rounded-b-sm')
+        // what was earned before closes the list
+        expect(screen.getByTestId('rewards-history-earned-before')).toHaveClass('border-t-0', 'rounded-b-sm')
     })
 
     it('reads the moved lots as one "Added to Rewards" row, Available, $12.40, with no tap', async () => {
@@ -400,6 +414,14 @@ describe('people invited', () => {
     it('shows See all for a single friend too', async () => {
         await renderScreen({ ...REWARDS_EXAMPLE, friends: [REWARDS_EXAMPLE.friends[0]] })
         expect(screen.getByTestId('rewards-friends-see-all')).toBeInTheDocument()
+    })
+
+    // R058: the api marks a friend who finished every step; a friend the offer cannot pay has no step and no mark
+    it('names no step for a friend the offer cannot pay: their activity, never "All steps done"', async () => {
+        const [sam, mia, tom] = REWARDS_EXAMPLE.friends
+        await renderFriends({ ...REWARDS_EXAMPLE, friends: [sam, mia, { ...tom, nextStep: null }] })
+        expect(screen.getByTestId('rewards-friend-tom')).toHaveTextContent(/^tomSigned up$/)
+        expect(screen.getByTestId('rewards-friends').textContent).not.toMatch(/All steps done/)
     })
 
     it('reads "All steps done" for a friend with no step left, on People invited', async () => {
