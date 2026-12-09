@@ -108,8 +108,8 @@ export default async function ArgentinaTouristCalculatorPage() {
                         rateTimestamp={rateTimestamp}
                         defaultAmountUsd={1000}
                         defaultCardFxFeePct={3}
-                        defaultCardRateGapPct={2}
-                        cardRateGapLabel="Estimated card MEP vs QR rate gap"
+                        defaultCardRateGapPct={0}
+                        cardRateGapLabel="Assumed card network vs QR rate gap (optional)"
                         cardRateGapHint="Foreign cards settle at the card MEP rate; adjust 0%–10% to match your bank's daily spread."
                         presets={[
                             { label: '$40 Dinner', usd: 40 },

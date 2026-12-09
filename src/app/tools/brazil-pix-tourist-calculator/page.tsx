@@ -108,8 +108,8 @@ export default async function BrazilPixTouristCalculatorPage() {
                         rateTimestamp={rateTimestamp}
                         defaultAmountUsd={1000}
                         defaultCardFxFeePct={3}
-                        defaultCardRateGapPct={1}
-                        cardRateGapLabel="Estimated card network spread vs Pix rate"
+                        defaultCardRateGapPct={0}
+                        cardRateGapLabel="Assumed card network spread vs Pix rate (optional)"
                         cardRateGapHint="Adjust 0%–5% for your card network's BRL markup or cash/Pix discount at local shops."
                         presets={[
                             { label: '$30 Beach & Lunch', usd: 30 },
@@ -128,6 +128,13 @@ export default async function BrazilPixTouristCalculatorPage() {
             </section>
 
             <StarLpFaq id="faq" items={FAQS} inLanguage="en" />
+            <div className="bg-background-page px-4 pb-12 md:px-8">
+                <p className="mx-auto max-w-4xl text-body-xs text-foreground-secondary">
+                    Tax information on this page is general information, not tax advice. Tax treatment depends on the
+                    transaction, your circumstances, and current rules. Consult a qualified tax professional about your
+                    situation.
+                </p>
+            </div>
         </StarLpPage>
     )
 }

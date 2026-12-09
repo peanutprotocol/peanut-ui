@@ -68,6 +68,7 @@ on:
             - 'src/app/peanut-card/**'
             - 'src/app/request-links/**'
             - 'src/app/self-custody/**'
+            - 'src/app/tools/**'
             - 'src/app/\[locale\]/**'
     # Retry a failed OTA without a new main push. The run publishes the current
     # main tip only; the SHA input makes the operator name it.

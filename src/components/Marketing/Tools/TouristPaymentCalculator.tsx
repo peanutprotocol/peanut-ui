@@ -62,18 +62,19 @@ export function TouristPaymentCalculator({
     qrPageHref,
     qrPageLabel,
 }: TouristPaymentCalculatorProps) {
-    const activeRate = liveRate ?? fallbackRate
-    const isLive = liveRate !== null
-
     const [state, setState] = useQueryStates(
         {
             mode: parseAsStringLiteral(MODE_OPTIONS).withDefault('usd'),
             amount: parseAsFloat.withDefault(defaultAmountUsd),
             cardFee: parseAsFloat.withDefault(defaultCardFxFeePct),
             cardGap: parseAsFloat.withDefault(defaultCardRateGapPct),
+            customRate: parseAsFloat.withDefault(fallbackRate),
         },
         { shallow: true }
     )
+
+    const activeRate = liveRate ?? state.customRate
+    const isLive = liveRate !== null
 
     const result = calculateTouristPaymentComparison({
         amount: state.amount,
@@ -91,11 +92,35 @@ export function TouristPaymentCalculator({
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border-default pb-4">
                     <div>
                         <p className="text-label-m tracking-wide text-foreground-secondary uppercase">
-                            {isLive ? 'Live Peanut QR rate' : 'Indicative Peanut QR rate'}
+                            {isLive ? 'Live Peanut QR rate' : 'Custom / indicative rate (live feed unavailable)'}
                         </p>
-                        <p className="text-heading-xs text-foreground-primary">
-                            1 USD = {localCurrencySymbol} {formatMoney(activeRate, localDecimals)} {localCurrencyCode}
-                        </p>
+                        {isLive ? (
+                            <p className="text-heading-xs text-foreground-primary">
+                                1 USD = {localCurrencySymbol} {formatMoney(activeRate, localDecimals)}{' '}
+                                {localCurrencyCode}
+                            </p>
+                        ) : (
+                            <div className="mt-1 flex items-center gap-2">
+                                <span className="text-body-s text-foreground-secondary">
+                                    1 USD = {localCurrencySymbol}
+                                </span>
+                                <input
+                                    aria-label={`Custom ${localCurrencyCode} per USD rate`}
+                                    type="number"
+                                    min={0.01}
+                                    step={localCurrencyCode === 'ARS' ? 10 : 0.05}
+                                    value={Number.isFinite(state.customRate) ? state.customRate : ''}
+                                    onChange={(e) => {
+                                        const parsed = parseFloat(e.target.value)
+                                        setState({
+                                            customRate: Number.isFinite(parsed) && parsed > 0 ? parsed : fallbackRate,
+                                        })
+                                    }}
+                                    className="h-11 w-28 rounded-sm border border-border-default bg-background-page px-3 text-body-m-semibold text-foreground-primary focus-visible:outline-[3px] focus-visible:outline-action-focus"
+                                />
+                                <span className="text-body-s text-foreground-secondary">{localCurrencyCode}</span>
+                            </div>
+                        )}
                     </div>
                     <div className="flex items-center gap-2">
                         <button
@@ -255,16 +280,20 @@ export function TouristPaymentCalculator({
                     </div>
                 </div>
 
-                {/* Savings summary */}
+                {/* Comparison summary */}
                 {result.valid && (
                     <div className="mt-6 rounded-sm border border-border-default bg-background-page p-4">
                         <div className="flex flex-wrap items-center justify-between gap-4">
                             <div>
-                                <p className="text-label-l text-foreground-secondary">Estimated difference</p>
+                                <p className="text-label-l text-foreground-secondary">
+                                    Estimated difference (based on your selected card assumptions)
+                                </p>
                                 <p className="text-heading-s text-foreground-primary">
                                     {result.usdDifference > 0
-                                        ? `Save ~$${formatMoney(result.usdDifference, 2)} USD (~${formatMoney(result.effectiveSavingsPct, 1)}%) with Peanut QR`
-                                        : 'Costs match at 0% card FX fee and 0% rate gap'}
+                                        ? state.mode === 'usd'
+                                            ? `+${localCurrencySymbol} ${formatMoney(result.localDifference, localDecimals)} more ${localCurrencyCode} (~$${formatMoney(result.usdDifference, 2)} equivalent for the same purchase)`
+                                            : `~$${formatMoney(result.usdDifference, 2)} USD less (~${formatMoney(result.effectiveSavingsPct, 1)}%) for this ${localCurrencyCode} bill`
+                                        : 'No difference at 0% card FX fee and 0% rate gap'}
                                 </p>
                             </div>
                             <Button href={ctaHref} variant="primary" size="large">

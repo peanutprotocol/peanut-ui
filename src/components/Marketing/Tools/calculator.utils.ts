@@ -65,8 +65,10 @@ export function calculateTouristPaymentComparison(input: TouristCalculatorInput)
         const cardUsdCost = amount
         const cardLocalAmount = amount * cardEffectiveRate
         const localDifference = peanutLocalAmount - cardLocalAmount
-        const usdDifference = localDifference / peanutRate
-        const effectiveSavingsPct = peanutLocalAmount > 0 ? (localDifference / peanutLocalAmount) * 100 : 0
+        // Extra USD a card would need to buy the exact same local currency amount.
+        const cardUsdForSameLocal = cardEffectiveRate > 0 ? peanutLocalAmount / cardEffectiveRate : peanutUsdCost
+        const usdDifference = cardUsdForSameLocal - peanutUsdCost
+        const effectiveSavingsPct = cardUsdForSameLocal > 0 ? (usdDifference / cardUsdForSameLocal) * 100 : 0
 
         return {
             valid: true,

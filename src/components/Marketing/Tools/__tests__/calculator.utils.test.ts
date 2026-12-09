@@ -17,19 +17,21 @@ describe('calculateTouristPaymentComparison', () => {
         expect(res.effectiveSavingsPct).toBeCloseTo((3 / 103) * 100, 4)
     })
 
-    it('calculates local currency delivered for a USD trip budget', () => {
+    it('calculates exact same-purchase USD difference in USD-budget mode', () => {
         const res = calculateTouristPaymentComparison({
             amount: 1000,
             mode: 'usd',
-            peanutRate: 5.8,
+            peanutRate: 1200,
             cardFxFeePct: 3,
-            cardRateGapPct: 1,
+            cardRateGapPct: 2,
         })
 
+        // Card effective rate = 1200 * 0.98 / 1.03 = 1141.74757...
+        // Buying 1,200,000 ARS by card costs 1,200,000 / 1141.74757... = $1,051.02 (+$51.02 extra).
         expect(res.valid).toBe(true)
-        expect(res.peanutLocalAmount).toBeCloseTo(5800, 2)
+        expect(res.peanutLocalAmount).toBeCloseTo(1_200_000, 2)
         expect(res.cardLocalAmount).toBeLessThan(res.peanutLocalAmount)
-        expect(res.usdDifference).toBeGreaterThan(0)
+        expect(res.usdDifference).toBeCloseTo(1000 * (1.03 / 0.98 - 1), 2)
     })
 
     it('returns invalid result on zero or negative amounts', () => {
