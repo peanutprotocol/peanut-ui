@@ -70,7 +70,11 @@ describe('binary context shared across consumers', () => {
         )
         expect(mockGetInfo).toHaveBeenCalledTimes(1)
         expect(mockFlags).toHaveBeenCalledTimes(1)
-        expect(mockFlags).toHaveBeenCalledWith({ client_platform: 'android', binary_version: '1.26.0' })
+        expect(mockFlags).toHaveBeenCalledWith({
+            client_platform: 'android',
+            binary_version: '1.26.0',
+            api_environment: 'development',
+        })
         expect(store.currentDeviceContext()).toEqual(
             expect.objectContaining({ binary_version: '1.26.0', binary_build: '42' })
         )
@@ -94,7 +98,7 @@ describe('binary context shared across consumers', () => {
             expect.objectContaining({ platform: 'android-native', app_release: expect.any(String) })
         )
         expect(mockFlags).toHaveBeenCalledTimes(1)
-        expect(mockFlags).toHaveBeenLastCalledWith({ client_platform: 'android' })
+        expect(mockFlags).toHaveBeenLastCalledWith({ client_platform: 'android', api_environment: 'development' })
         await jest.advanceTimersByTimeAsync(200)
         resolveInfo({ version: '1.26.0', build: '42' })
         await jest.advanceTimersByTimeAsync(0)
@@ -102,8 +106,16 @@ describe('binary context shared across consumers', () => {
         await store.emitDeviceContextToAnalytics()
         expect(mockGetInfo).toHaveBeenCalledTimes(1)
         expect(mockFlags).toHaveBeenCalledTimes(2)
-        expect(mockFlags).toHaveBeenLastCalledWith({ client_platform: 'android', binary_version: '1.26.0' })
-        expect(setup.currentClientFlagProperties()).toEqual({ client_platform: 'android', binary_version: '1.26.0' })
+        expect(mockFlags).toHaveBeenLastCalledWith({
+            client_platform: 'android',
+            binary_version: '1.26.0',
+            api_environment: 'development',
+        })
+        expect(setup.currentClientFlagProperties()).toEqual({
+            client_platform: 'android',
+            binary_version: '1.26.0',
+            api_environment: 'development',
+        })
         expect(store.currentDeviceContext()).toEqual(
             expect.objectContaining({ binary_version: '1.26.0', binary_build: '42' })
         )
@@ -119,7 +131,7 @@ describe('binary context shared across consumers', () => {
             expect.objectContaining({ platform: 'android-native', app_release: expect.any(String) })
         )
         expect(mockFlags).toHaveBeenCalledTimes(1)
-        expect(mockFlags).toHaveBeenCalledWith({ client_platform: 'android' })
+        expect(mockFlags).toHaveBeenCalledWith({ client_platform: 'android', api_environment: 'development' })
     })
 
     it.each(['invalid', 'rejected'])('does not refresh flags for a late %s result', async (outcome) => {
@@ -140,7 +152,10 @@ describe('binary context shared across consumers', () => {
         await jest.advanceTimersByTimeAsync(0)
         await store.emitDeviceContextToAnalytics()
         expect(mockFlags).toHaveBeenCalledTimes(1)
-        expect(setup.currentClientFlagProperties()).toEqual({ client_platform: 'android' })
+        expect(setup.currentClientFlagProperties()).toEqual({
+            client_platform: 'android',
+            api_environment: 'development',
+        })
         expect(mockGetInfo).toHaveBeenCalledTimes(1)
     })
 
@@ -171,7 +186,7 @@ describe('binary context shared across consumers', () => {
         await Promise.all([store.emitDeviceContextToAnalytics(), version.getCachedBinaryVersion()])
         expect(mockGetInfo).not.toHaveBeenCalled()
         expect(mockFlags).toHaveBeenCalledTimes(1)
-        expect(mockFlags).toHaveBeenCalledWith({ client_platform: 'web' })
+        expect(mockFlags).toHaveBeenCalledWith({ client_platform: 'web', api_environment: 'development' })
     })
 })
 
