@@ -167,12 +167,17 @@ describe('the balance card', () => {
 // decisions D2, D15, D7: the headline is what is left to spend, "Earned so far" opens a history that adds up to it
 describe('left to spend and earned so far, on each side of the cutover', () => {
     const cents = (text: string | null) => Math.round(Number(text!.match(/\$([\d,.]+)$/)![1].replace(/,/g, '')) * 100)
-    /** the reward rows and the "Earned before" row of the open history, in cents */
+    /**
+     * the rows of the open history that count as earned, in cents: every reward but a refused one, plus the
+     * "Earned before" row. a payback is money spent, and a "Not approved" reward was never earned
+     */
     const historyCents = () =>
         [
             ...screen.queryAllByTestId(/^rewards-history-sheet-row-/),
             ...screen.queryAllByTestId('rewards-history-earned-before'),
-        ].reduce((sum, row) => sum + cents(row.textContent), 0)
+        ]
+            .filter((row) => !/Not approved|Paid back|Paying back/.test(row.textContent!))
+            .reduce((sum, row) => sum + cents(row.textContent), 0)
 
     it('before the cutover the money not claimed yet is the headline, with cents and no expiry', async () => {
         const card = await renderScreen(REWARDS_CUTOVER_MOST_UNCLAIMED.before)
@@ -240,6 +245,15 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         } else expect(before).not.toBeInTheDocument()
         expect(historyCents()).toBe(Math.round(data.earnedSoFarUsd * 100))
         expect(cents(screen.getByTestId('rewards-earned').textContent)).toBe(Math.round(data.earnedSoFarUsd * 100))
+    })
+
+    it.each([
+        ['a refused reward stays out of the sum', REWARDS_ALL_STATES],
+        ['paybacks stay out of the sum', REWARDS_EXAMPLE],
+    ])('the history adds up to earned so far: %s', async (_what, data) => {
+        await renderScreen(data)
+        fireEvent.click(screen.getByTestId('rewards-earned'))
+        expect(historyCents()).toBe(Math.round(data.earnedSoFarUsd * 100))
     })
 
     it('a user with money and nobody invited gets the balance card, not the offer card', async () => {
