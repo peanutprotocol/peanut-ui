@@ -549,7 +549,7 @@ export const REWARDS_CIRCLE_CROWDED: RewardsResponse = {
 const cutoverPair = (
     earnedSoFarUsd: number,
     unclaimedUsd: number,
-    reason: 'LEGACY_REFERRAL' | 'LEGACY_AIRDROP',
+    reason: RewardsResponse['rewards'][number]['reason'],
     friends: RewardsResponse['friends']
 ): { before: RewardsResponse; after: RewardsResponse } => {
     const base = {

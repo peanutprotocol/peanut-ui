@@ -5660,8 +5660,7 @@
     "referralRewards": {
         "title": "Rewards",
         "toSpend": "To spend on card or QR",
-        "expiresAll": "Expires {day}",
-        "expiresSome": "{amount} expires {day}",
+        "expires": "{part, select, all {Expires {day}} other {{amount} expires {day}}}",
         "earnedSoFar": "Earned so far",
         "earnedBefore": "Earned before {day}",
         "inviteFriends": "Invite friends",

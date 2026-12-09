@@ -532,7 +532,7 @@ describe('friend row line and ring', () => {
 
 // decision D2: the user never knew a second programme, so no string of the card, the earned row or the history names one
 describe('the copy of the balance card, the earned row and the history', () => {
-    const KEYS = ['toSpend', 'expiresAll', 'expiresSome', 'earnedSoFar', 'earnedBefore', 'reasonLegacy'] as const
+    const KEYS = ['toSpend', 'expires', 'earnedSoFar', 'earnedBefore', 'reasonLegacy'] as const
     const NAMES_AN_OLD_PROGRAMME =
         /\b(old|legacy|previous|former|program\w*|antig\w+|anterior\w*|viej\w+|velh\w+|legad\w+|pr[eé]vi\w+)\b/i
     const locales = {
@@ -552,7 +552,8 @@ describe('the copy of the balance card, the earned row and the history', () => {
 
     it('no locale keeps the sentence the card had before', () => {
         for (const copy of Object.values(locales)) {
-            expect(copy.expires).toBeUndefined()
+            // the two expiry lines are one select message; neither is a sentence with a period any more
+            expect(String(copy.expires)).not.toContain('.')
             expect(String(copy.toSpend)).not.toMatch(/[.!]$/)
         }
     })

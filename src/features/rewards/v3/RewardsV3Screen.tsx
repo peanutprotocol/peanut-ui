@@ -154,12 +154,12 @@ export function RewardsV3Screen() {
                                                     className="text-body-s text-foreground-secondary"
                                                     data-testid="rewards-expiry"
                                                 >
-                                                    {expiry.amountUsd === spendUsd
-                                                        ? t('expiresAll', { day: lastUsableDay(expiry.at) })
-                                                        : t('expiresSome', {
-                                                              amount: money(expiry.amountUsd),
-                                                              day: lastUsableDay(expiry.at),
-                                                          })}
+                                                    {/* one message, since the reader sees one of the two lines */}
+                                                    {t('expires', {
+                                                        part: expiry.amountUsd === spendUsd ? 'all' : 'some',
+                                                        amount: money(expiry.amountUsd),
+                                                        day: lastUsableDay(expiry.at),
+                                                    })}
                                                 </p>
                                             )}
                                         </div>

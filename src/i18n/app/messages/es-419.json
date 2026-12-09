@@ -5660,8 +5660,7 @@
     "referralRewards": {
         "title": "Recompensas",
         "toSpend": "Para gastar con tarjeta o QR",
-        "expiresAll": "Vence el {day}",
-        "expiresSome": "{amount} vence el {day}",
+        "expires": "{part, select, all {Vence el {day}} other {{amount} vence el {day}}}",
         "earnedSoFar": "Total ganado",
         "earnedBefore": "Ganado antes del {day}",
         "inviteFriends": "Invita amigos",
