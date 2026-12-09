@@ -12,6 +12,8 @@ jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }))
 
 const mockQueryOptions: { queryKey: unknown[]; enabled?: boolean }[] = []
 jest.mock('@tanstack/react-query', () => ({
+    // the shared GET /rewards options pass through as written
+    queryOptions: (options: unknown) => options,
     useQuery: (options: { queryKey: unknown[]; enabled?: boolean }) => {
         mockQueryOptions.push(options)
         // the rewards gate re-renders once after mount, which can refetch the attention query
