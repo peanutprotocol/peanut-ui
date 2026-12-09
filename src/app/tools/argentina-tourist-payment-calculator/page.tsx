@@ -48,8 +48,8 @@ const FAQS: StarLpFaqItem[] = [
 
 export default async function ArgentinaTouristCalculatorPage() {
     const reading = await fetchUsdArsRate()
-    const liveRate = reading.quote?.rate ?? null
-    const rateTimestamp = reading.quote?.fetchedAt
+    const liveRate = reading.tier === 'live' ? (reading.quote?.rate ?? null) : null
+    const rateTimestamp = reading.tier === 'live' ? reading.quote?.fetchedAt : undefined
 
     const toolSchema = {
         '@context': 'https://schema.org',

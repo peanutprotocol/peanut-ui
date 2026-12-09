@@ -130,7 +130,7 @@ export function TouristPaymentCalculator({
                                     mode: 'usd',
                                     amount:
                                         state.mode === 'local'
-                                            ? Math.round(state.amount / activeRate) || defaultAmountUsd
+                                            ? Math.max(1, Math.round((state.amount / activeRate) * 100) / 100)
                                             : state.amount,
                                 })
                             }

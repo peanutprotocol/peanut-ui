@@ -26,23 +26,18 @@ export const metadata = metadataHelper({
 const FAQS: StarLpFaqItem[] = [
     {
         id: 'no-cpf',
-        question: 'Can tourists and foreigners pay with Pix in Brazil without a CPF?',
-        answer: 'Yes. With Peanut, visitors verify once with a valid passport, fund digital dollars (via SEPA EUR, US ACH, or crypto), and scan any supported merchant Pix QR code or send to a Pix key without a CPF or Brazilian bank account.',
+        question: 'Can foreigners pay Pix without a CPF?',
+        answer: 'Yes. Verify once with your passport, add digital dollars, and scan supported Pix QRs or pay Pix keys with no CPF or Brazilian bank.',
     },
     {
         id: 'iof',
-        question: 'Does Peanut charge IOF or a fee on Pix payments for foreigners?',
-        answer: 'Peanut charges no fee and no IOF on Pix payments for non-residents of Brazil. You review the exact reais amount, digital dollar amount, and locked exchange rate before confirming.',
-    },
-    {
-        id: 'card-vs-pix',
-        question: 'Why use Pix instead of a foreign credit card in Brazil?',
-        answer: 'Many beach vendors, markets, small restaurants, and local services in Brazil prefer Pix or give discounts for Pix payments, while foreign cards often add 1%–3% foreign transaction fees on top of bank exchange spreads.',
+        question: 'Does Peanut charge IOF or a fee on Pix?',
+        answer: 'No. For non-residents, Peanut adds no fee and charges no IOF. You see the locked exchange rate before confirming.',
     },
     {
         id: 'speed',
         question: 'How fast do Pix payments settle?',
-        answer: 'Pix settles in reais in seconds, 24/7/365, and the merchant sees a standard Pix payment.',
+        answer: 'Pix settles in reais in seconds, 24/7, and the merchant sees a normal Pix payment.',
     },
 ]
 
