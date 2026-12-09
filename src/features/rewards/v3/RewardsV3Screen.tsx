@@ -17,7 +17,7 @@ import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/consta
 import { useAuth } from '@/context/authContext'
 import { useModalsContextOptional } from '@/context/ModalsContext'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
@@ -55,7 +55,7 @@ const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFrien
  * See all). a user with nobody invited and nothing earned sees the offer card instead, where the offer runs
  */
 export function RewardsV3Screen() {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const offerLive = useReferralOfferForMe()
     const { money, lastUsableDay } = useRewardsFormat()
     const modals = useModalsContextOptional()

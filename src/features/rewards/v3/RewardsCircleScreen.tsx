@@ -10,7 +10,7 @@ import NavHeader from '@/components/Global/NavHeader'
 import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
 import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { useSelfPerson } from '@/lib/person/useSelfPerson'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
@@ -29,7 +29,7 @@ import { useRewardsFormat } from './useRewardsFormat'
  * activity. the api has no last-active time yet, so a row says "Active", not "Active · 6 days ago"
  */
 export function RewardsCircleScreen() {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const { money } = useRewardsFormat()
     const { isIOSNative } = useNativePlatform()
     const offerLive = useReferralOfferForMe()

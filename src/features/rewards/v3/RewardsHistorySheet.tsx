@@ -4,7 +4,7 @@ import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Section } from '@/components/0_Bruddle/Section'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { PaybackHistoryItem } from './PaybackHistoryItem'
 import { RewardHistoryItem } from './RewardHistoryItem'
 import type { RewardHistoryRow, RewardsHistoryRow } from './rewardsView'
@@ -21,7 +21,7 @@ interface RewardsHistorySheetProps {
 
 /** every reward and every payment paid back, in the screen's order: waiting ones first, then the latest */
 export function RewardsHistorySheet({ rows, earnedBefore, open, onClose, onExplain }: RewardsHistorySheetProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const { money, instant } = useRewardsFormat()
 
     return (

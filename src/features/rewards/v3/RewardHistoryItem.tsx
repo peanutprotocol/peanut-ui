@@ -3,7 +3,7 @@
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { type CardPosition } from '@/components/Global/Card/card.utils'
 import Badge from '@/components/Global/Badges/Badge'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { rewardBadge, rewardExplainer, type RewardHistoryRow } from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
 
@@ -18,7 +18,7 @@ interface RewardHistoryItemProps {
 
 /** one reward: why on the first line, its one badge alone on the second, the amount trailing (TransactionCard's shape) */
 export function RewardHistoryItem({ row, onExplain, position, 'data-testid': testId }: RewardHistoryItemProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const { money } = useRewardsFormat()
     const badge = rewardBadge(row.state)
     const explainer = rewardExplainer(row.state)

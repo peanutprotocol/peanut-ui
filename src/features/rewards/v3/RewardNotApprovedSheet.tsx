@@ -3,7 +3,7 @@
 import { Button } from '@/components/0_Bruddle/Button'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { useTranslations } from 'next-intl'
 import { useRewardsFormat } from './useRewardsFormat'
 
@@ -16,7 +16,7 @@ interface RewardNotApprovedSheetProps {
 
 /** a refused reward: the api sends no reason, so the sheet says support can tell why (design.md "Not approved") */
 export function RewardNotApprovedSheet({ amountUsd, onClose, onContactSupport }: RewardNotApprovedSheetProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const tCommon = useTranslations('common')
     const { money } = useRewardsFormat()
 
