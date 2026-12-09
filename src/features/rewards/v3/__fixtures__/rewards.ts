@@ -16,11 +16,14 @@ const reward = (
     state: RewardsResponse['rewards'][number]['state'],
     amountUsd: number,
     friendId: string | null,
-    dates: { earnedAt: string; unlocksAt: string; expiresAt: string | null; closedAt: string | null }
+    dates: { earnedAt: string; unlocksAt: string; expiresAt: string | null; closedAt: string | null },
+    // what was paid back from it: all of a spent reward, nothing otherwise, unless the fixture says so
+    spentUsd = state === 'SPENT' ? amountUsd : 0
 ): RewardsResponse['rewards'][number] => ({
     id: `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`,
     state,
     amountUsd,
+    spentUsd,
     reason: friendId ? 'REFERRAL_INVITER' : 'BUG_BOUNTY',
     friendId,
     seasonId: friendId ? 'season-1' : null,
@@ -259,12 +262,20 @@ export const REWARDS_ALL_STATES: RewardsResponse = {
             expiresAt: null,
             closedAt: null,
         }),
-        reward(12, 'FORFEITED', 20, TOM, {
-            earnedAt: '2026-12-12T10:00:00.000Z',
-            unlocksAt: '2026-12-13T10:00:00.000Z',
-            expiresAt: null,
-            closedAt: '2026-12-13T10:00:00.000Z',
-        }),
+        // $5 was paid back before the refusal, so the row stays in the history with that amount
+        reward(
+            12,
+            'FORFEITED',
+            20,
+            TOM,
+            {
+                earnedAt: '2026-12-12T10:00:00.000Z',
+                unlocksAt: '2026-12-13T10:00:00.000Z',
+                expiresAt: null,
+                closedAt: '2026-12-13T10:00:00.000Z',
+            },
+            5
+        ),
         reward(5, 'AVAILABLE', 20, BEN, {
             earnedAt: '2026-12-04T12:00:00.000Z',
             unlocksAt: '2026-12-05T12:00:00.000Z',
@@ -286,7 +297,7 @@ export const REWARDS_ALL_STATES: RewardsResponse = {
     ],
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
-    earnedSoFarUsd: 70,
+    earnedSoFarUsd: 75,
     earnedBeforeUsd: 0,
     earnedBeforeDate: NOW,
     rewardsV3Screen: true,
@@ -343,6 +354,7 @@ export const REWARDS_FIRST_FRIEND_REWARD: RewardsResponse = {
             id: '00000000-0000-4000-8000-000000000110',
             state: 'AVAILABLE',
             amountUsd: 10,
+            spentUsd: 0,
             reason: 'REFERRAL_FRIEND',
             friendId: null,
             seasonId: 'navidad-2026',
@@ -373,6 +385,7 @@ const legacyLot = (
     id: `00000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}`,
     state: 'AVAILABLE',
     amountUsd,
+    spentUsd: 0,
     reason,
     friendId: null,
     seasonId: null,
@@ -412,6 +425,43 @@ export const REWARDS_LEGACY: RewardsResponse = {
     rewardsV3Screen: true,
     offerStopped: false,
     paybacks: [],
+}
+
+/**
+ * ana's $20 reward paid back $12 of a card payment, then the review refused it: $8 was taken back, and the $12
+ * already spent stays in "Earned so far" (Kush, 9 dec 2026)
+ */
+export const REWARDS_FORFEITED_PART_SPENT: RewardsResponse = {
+    ...REWARDS_LEGACY,
+    balance: { availableUsd: 0, lockedUsd: 0, inReviewUsd: 0, nextExpiry: null },
+    rewards: [
+        reward(
+            13,
+            'FORFEITED',
+            20,
+            SAM,
+            {
+                earnedAt: '2026-12-08T12:00:00.000Z',
+                unlocksAt: '2026-12-09T12:00:00.000Z',
+                expiresAt: null,
+                closedAt: '2026-12-11T12:00:00.000Z',
+            },
+            12
+        ),
+    ],
+    friends: [{ ...REWARDS_EXAMPLE.friends[0], handle: 'ana', earnedUsd: 0 }],
+    legacyEarnedUsd: 0,
+    earnedSoFarUsd: 12,
+    earnedBeforeUsd: 0,
+    paybacks: [
+        {
+            paymentId: '00000000-0000-4000-8000-000000000303',
+            paymentKind: 'CARD_SPEND_AUTH',
+            amountUsd: 12,
+            state: 'PAID',
+            at: '2026-12-10T12:00:00.000Z',
+        },
+    ],
 }
 
 /**

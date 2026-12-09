@@ -101,7 +101,7 @@ export function RewardsV3Screen() {
     const explain = (row: RewardHistoryRow, explainer: 'howItWorks' | 'notApproved') => {
         setHistoryOpen(false)
         if (explainer === 'howItWorks') setHowItWorksOpen(true)
-        else setNotApprovedUsd(row.amountUsd)
+        else setNotApprovedUsd(row.refusedUsd)
     }
 
     return (

@@ -15823,6 +15823,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000101",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 0,
                          *           "state": "IN_REVIEW",
                          *           "unlocksAt": "2026-12-17T10:00:00.000Z"
                          *         },
@@ -15835,6 +15836,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000102",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 0,
                          *           "state": "LOCKED",
                          *           "unlocksAt": "2026-12-16T09:00:00.000Z"
                          *         },
@@ -15847,6 +15849,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000103",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 0,
                          *           "state": "LOCKED",
                          *           "unlocksAt": "2026-12-16T18:30:00.000Z"
                          *         },
@@ -15859,6 +15862,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000104",
                          *           "reason": "BUG_BOUNTY",
                          *           "seasonId": null,
+                         *           "spentUsd": 0,
                          *           "state": "AVAILABLE",
                          *           "unlocksAt": "2026-12-10T15:00:00.000Z"
                          *         },
@@ -15871,6 +15875,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000105",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 0,
                          *           "state": "AVAILABLE",
                          *           "unlocksAt": "2026-12-05T12:00:00.000Z"
                          *         },
@@ -15883,6 +15888,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000106",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 1000,
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-11T08:00:00.000Z"
                          *         },
@@ -15895,6 +15901,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000107",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 20,
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-06T11:00:00.000Z"
                          *         },
@@ -15907,6 +15914,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000108",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 10,
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-04T16:00:00.000Z"
                          *         },
@@ -15919,6 +15927,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000109",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 20,
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-03T19:00:00.000Z"
                          *         }
@@ -16042,6 +16051,8 @@ export interface paths {
                                 reason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK" | "LEGACY_REFERRAL" | "LEGACY_AIRDROP";
                                 /** @description The season this Reward belongs to. Null for a Reward outside the seasons. */
                                 seasonId: string | null;
+                                /** @description What was paid back from this Reward. A FORFEITED Reward keeps its spent part in earnedSoFarUsd. */
+                                spentUsd: number;
                                 /** @enum {string} */
                                 state: "LOCKED" | "AVAILABLE" | "EXPIRING" | "IN_REVIEW" | "SPENT" | "EXPIRED" | "FORFEITED";
                                 /**
