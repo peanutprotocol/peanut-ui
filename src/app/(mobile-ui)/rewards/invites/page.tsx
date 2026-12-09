@@ -208,9 +208,11 @@ const InvitesPage = () => {
                                             isVerified={isVerified}
                                         />
                                     </div>
-                                    {/* ios ties no money or points to a friend (app store guideline 3.1.5, review A10) */}
+                                    {/* ios ties no money or points to a friend (app store guideline 3.1.5, review A10).
+                                        no points per friend anywhere: only what they earned you (decision D9) */}
                                     {!nativePlatform.isIOSNative && (
                                         <InviteePointsBadge
+                                            showPoints={false}
                                             points={pointsEarned}
                                             inView={listInView}
                                             lifetimeEarnedUsd={invite.lifetimeEarnedUsd}

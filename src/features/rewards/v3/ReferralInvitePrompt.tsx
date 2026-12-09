@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
 import ShareButton from '@/components/Global/ShareButton'
-import { REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS } from '@/constants/referral-v3.consts'
+import { REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS, REFERRAL_V3_IOS_SHOWS_MONEY } from '@/constants/referral-v3.consts'
 import { AskShell } from '@/features/attention/AskShell'
 import { useAttentionOptional } from '@/features/attention/AttentionProvider'
 import type { AskSurfaceProps } from '@/features/attention/types'
@@ -28,19 +28,22 @@ const TITLE_KEY = {
 /**
  * the referral v3 invite prompt after a recent trigger (TASK-25382, TASK-25297). the attention manager
  * decides when it opens (the `referral-invite` ask); a share, a close or "not now" snoozes it for the
- * cooldown, which is the weekly cap across triggers. ios reads the twins, which name no reward, money or offer.
+ * cooldown, which is the weekly cap across triggers. with the ios money switch off, ios reads the twins, which
+ * name no reward, money or offer.
  */
 const ReferralInvitePrompt = ({ presentation, onAction, onSnoozed }: AskSurfaceProps) => {
     const t = useAppTranslations('global')
-    // ios reads the neutral title for every trigger (no money or payment words); so does a missing
-    // trigger, so the prompt never claims a reward the user did not earn
+    // with the ios money switch off, ios reads the neutral title for every trigger (no money or payment
+    // words); so does a missing trigger, so the prompt never claims a reward the user did not earn
     const { isIOSNative } = useNativePlatform()
+    const namesTrigger = !isIOSNative || REFERRAL_V3_IOS_SHOWS_MONEY
+    // the web copy on ios too once the switch is on: the app translator would swap in the neutral twin
+    const tOffer = useReferralOfferTranslations('global')
     // the trigger at open: a history refetch must not change the title on screen
     const attention = useAttentionOptional()
     const [askedFor] = useState(() => attention?.state.referralInviteTrigger)
-    const title = !isIOSNative && askedFor ? t(TITLE_KEY[askedFor]) : t('iosCopy.referralInvitePrompt.title')
+    const title = namesTrigger && askedFor ? tOffer(TITLE_KEY[askedFor]) : t('iosCopy.referralInvitePrompt.title')
     const snooze = () => onSnoozed(Date.now() + REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS * DAY_MS)
-    const tOffer = useReferralOfferTranslations('global')
     const offerLive = useReferralOfferForMe()
     const origin = useAppOrigin()
     const { user } = useAuth()

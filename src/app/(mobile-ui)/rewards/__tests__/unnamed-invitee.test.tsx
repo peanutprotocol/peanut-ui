@@ -72,8 +72,8 @@ jest.mock('@/components/Global/NavigationArrow', () => () => null)
 jest.mock('@/components/Global/InvitesGraph', () => () => null)
 jest.mock('@/components/Global/InviteFriendsModal', () => () => null)
 jest.mock('@/components/Points/InviteePointsBadge', () => {
-    return function MockInviteePointsBadge() {
-        return <span data-testid="invitee-points" />
+    return function MockInviteePointsBadge(p: { showPoints?: boolean }) {
+        return <span data-testid="invitee-points" data-points={String(p.showPoints !== false)} />
     }
 })
 jest.mock('@/components/TransactionDetails/TransactionAvatarBadge', () => {
@@ -188,6 +188,14 @@ describe.each([
     it('shows them off ios', () => {
         render(<Screen />)
         expect(screen.getAllByTestId('invitee-points')).toHaveLength(2)
+    })
+
+    // decision D9: the invites list shows what a friend earned you, never points per friend
+    it('the invites list asks its badges for no points', () => {
+        render(<InvitesRoute />)
+        const badges = screen.getAllByTestId('invitee-points')
+        expect(badges).toHaveLength(2)
+        for (const badge of badges) expect(badge).toHaveAttribute('data-points', 'false')
     })
 
     it('hides them on ios and keeps the list', () => {
