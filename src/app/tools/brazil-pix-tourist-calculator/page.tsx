@@ -81,14 +81,13 @@ export default async function BrazilPixTouristCalculatorPage() {
             <section className="bg-background-page px-4 pt-24 pb-16 md:px-8 md:pt-32">
                 <div className="mx-auto mb-10 max-w-3xl text-center">
                     <p className="mb-3 text-label-m tracking-wide text-foreground-secondary uppercase">
-                        Free Travel Tool · Live BRL/USD Rate
+                        Live BRL/USD Travel Tool
                     </p>
                     <h1 className="text-heading-l text-foreground-primary md:text-heading-xl">
                         Brazil Pix Tourist Calculator
                     </h1>
                     <p className="mt-4 text-body-l text-foreground-secondary">
-                        Compare paying Pix QR codes and Pix keys in Brazil with Peanut (no CPF needed, no IOF charged by
-                        Peanut) against your foreign credit or debit card.
+                        Compare Pix QR payments without a CPF against your foreign card.
                     </p>
                 </div>
 
