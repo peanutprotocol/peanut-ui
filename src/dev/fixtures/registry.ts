@@ -43,7 +43,7 @@ import {
     REWARDS_SCREEN_DEFAULT,
     REWARDS_FIRST_FRIEND_REWARD,
     REWARDS_FRIEND_STEP,
-    REWARDS_ALL_STATES,
+    REWARDS_ALL_STATES_REFUSED_UNSPENT,
     REWARDS_CIRCLE_BUSY,
     REWARDS_CIRCLE_CROWDED,
     REWARDS_CIRCLE_NO_INVITES,
@@ -4204,7 +4204,12 @@ export const FIXTURES: Record<string, Fixture> = {
     rewards: {
         route: '/rewards',
         about: 'Points total, tier badge and invite list.',
-        responses: { 'GET /points/cash-status': CASH_STATUS_EARNED, 'GET /points/invites': INVITES_ONE },
+        responses: {
+            'GET /points/cash-status': CASH_STATUS_EARNED,
+            'GET /points/invites': INVITES_ONE,
+            // the page reads GET /rewards to choose the old or new screen: with no answer it shows "Rewards did not load"
+            'GET /rewards': { ...REWARDS_SCREEN_DEFAULT, rewardsV3Screen: false },
+        },
     },
     // referral v3: names starting rewards-v3- open the new Rewards screen whatever GET /rewards says
     'rewards-v3-example': {
@@ -4299,8 +4304,8 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-all-states': {
         route: '/rewards',
-        about: 'Referral v3 Rewards with one reward per history badge: On the way, Under review, Available, Expired and Not approved.',
-        responses: { 'GET /rewards': REWARDS_ALL_STATES },
+        about: 'Referral v3 Rewards with one reward per history badge: On the way, Under review, Available, Expired and Not approved, and a second Not approved reward with nothing paid back ($0.00).',
+        responses: { 'GET /rewards': REWARDS_ALL_STATES_REFUSED_UNSPENT },
         completeResponses: ['GET /rewards'],
         views: [
             {
@@ -4535,7 +4540,10 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-invites': {
         route: '/rewards/invites',
         about: 'Invite list with one verified friend.',
-        responses: { 'GET /points/invites': INVITES_ONE },
+        responses: {
+            'GET /points/invites': INVITES_ONE,
+            'GET /rewards': { ...REWARDS_SCREEN_DEFAULT, rewardsV3Screen: false },
+        },
     },
     'rewards-invites-unnamed': {
         route: '/rewards/invites',

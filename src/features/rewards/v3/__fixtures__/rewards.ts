@@ -428,6 +428,23 @@ export const REWARDS_LEGACY: RewardsResponse = {
 }
 
 /**
+ * the all-states screen for the captures, plus a refused reward nothing was paid back from: its history row
+ * reads "Not approved $0.00". REWARDS_ALL_STATES itself keeps one row per badge
+ */
+export const REWARDS_ALL_STATES_REFUSED_UNSPENT: RewardsResponse = {
+    ...REWARDS_ALL_STATES,
+    rewards: [
+        ...REWARDS_ALL_STATES.rewards,
+        reward(14, 'FORFEITED', 20, BEN, {
+            earnedAt: '2026-12-10T10:00:00.000Z',
+            unlocksAt: '2026-12-11T10:00:00.000Z',
+            expiresAt: null,
+            closedAt: '2026-12-11T10:00:00.000Z',
+        }),
+    ],
+}
+
+/**
  * ana's $20 reward paid back $12 of a card payment, then the review refused it: $8 was taken back, and the $12
  * already spent stays in "Earned so far" (Kush, 9 dec 2026)
  */
