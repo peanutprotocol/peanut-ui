@@ -8,15 +8,21 @@ const MAX_CLOCK_SKEW_MS = 60_000
 const MAX_CLICK_ID_LENGTH = 256
 const MAX_LANDING_PATH_LENGTH = 512
 
-export type SupportedAdClickPlatform = 'meta' | 'x'
-export type SupportedAdClickIdType = 'fbclid' | 'twclid'
+export type SupportedAdClickPlatform = 'meta' | 'x' | 'reddit'
+export type SupportedAdClickIdType = 'fbclid' | 'twclid' | 'rdt_cid'
+
+const PLATFORM_CLICK_ID_TYPE: Readonly<Record<SupportedAdClickPlatform, SupportedAdClickIdType>> = {
+    meta: 'fbclid',
+    x: 'twclid',
+    reddit: 'rdt_cid',
+}
 
 export interface AdClickCookiePayload {
-    /** Ad platform (`meta` or `x`). */
+    /** Ad platform (`meta`, `x`, or `reddit`). */
     p: SupportedAdClickPlatform
-    /** Click identifier parameter name (`fbclid` or `twclid`). */
+    /** Click identifier parameter name (`fbclid`, `twclid`, or `rdt_cid`). */
     t: SupportedAdClickIdType
-    /** Raw click ID value (case-preserved verbatim for Meta `fbc` / X `twclid`). */
+    /** Raw click ID value (case-preserved verbatim for Meta `fbc` / X `twclid` / Reddit `rdt_cid`). */
     c: string
     /** Click timestamp in epoch milliseconds. */
     at: number
@@ -26,7 +32,7 @@ export interface AdClickCookiePayload {
 
 const CLICK_ID_SAFE = /^[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=-]{1,256}$/
 
-/** Extracts a supported ad click ID (`fbclid` or `twclid`) from query params, rejecting macros and control chars. */
+/** Extracts a supported ad click ID (`fbclid`, `twclid`, or `rdt_cid`) from query params, rejecting macros and control chars. */
 export function extractSupportedClickId(
     params: URLSearchParams
 ): { platform: SupportedAdClickPlatform; clickIdType: SupportedAdClickIdType; clickId: string } | null {
@@ -36,6 +42,7 @@ export function extractSupportedClickId(
     }[] = [
         { key: 'fbclid', platform: 'meta' },
         { key: 'twclid', platform: 'x' },
+        { key: 'rdt_cid', platform: 'reddit' },
     ]
     for (const { key, platform } of candidates) {
         const raw = params.get(key)?.trim()
@@ -81,8 +88,15 @@ export function verifyAdClickCookie(
         const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as unknown
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
         const obj = parsed as Record<string, unknown>
-        if ((obj.p !== 'meta' && obj.p !== 'x') || (obj.t !== 'fbclid' && obj.t !== 'twclid')) return null
-        if ((obj.p === 'meta' && obj.t !== 'fbclid') || (obj.p === 'x' && obj.t !== 'twclid')) return null
+        if (
+            typeof obj.p !== 'string' ||
+            !Object.prototype.hasOwnProperty.call(PLATFORM_CLICK_ID_TYPE, obj.p) ||
+            obj.t !== PLATFORM_CLICK_ID_TYPE[obj.p as SupportedAdClickPlatform]
+        ) {
+            return null
+        }
+        const platform = obj.p as SupportedAdClickPlatform
+        const clickIdType = PLATFORM_CLICK_ID_TYPE[platform]
         if (typeof obj.c !== 'string' || !CLICK_ID_SAFE.test(obj.c) || obj.c.length > MAX_CLICK_ID_LENGTH) return null
         if (typeof obj.at !== 'number' || !Number.isFinite(obj.at)) return null
         if (nowMs - obj.at > GO_CLICK_COOKIE_TTL_SECONDS * 1000 || obj.at > nowMs + MAX_CLOCK_SKEW_MS) return null
@@ -96,8 +110,8 @@ export function verifyAdClickCookie(
             return null
         }
         return {
-            p: obj.p,
-            t: obj.t,
+            p: platform,
+            t: clickIdType,
             c: obj.c,
             at: obj.at,
             path: obj.path,

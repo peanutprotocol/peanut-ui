@@ -112,7 +112,7 @@ describe('mergeGoDestination', () => {
     it('lets entry params win, fills missing utm_content/utm_term, and drops macros & ad click IDs', () => {
         const base = '/invite?code=squirrel&utm_source=meta&utm_medium=cpm&utm_campaign=nita-dec'
         const incoming = new URLSearchParams(
-            'utm_source=attacker&utm_content=video_1&utm_term=arg_18_34&fbclid=IwAR_abc&twclid=tw_1&gclid=g_1&ttclid=tt_1&code=other'
+            'utm_source=attacker&utm_content=video_1&utm_term=arg_18_34&fbclid=IwAR_abc&twclid=tw_1&rdt_cid=rdt_1&gclid=g_1&ttclid=tt_1&code=other'
         )
         const merged = mergeGoDestination(base, incoming)
         expect(merged).toBe(
