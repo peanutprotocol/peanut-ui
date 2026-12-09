@@ -401,6 +401,32 @@ const AmountInput = ({
     }, [fillBalanceRequest])
 
     const inputRef = useRef<HTMLInputElement>(null)
+    const amountRowRef = useRef<HTMLDivElement>(null)
+    const symbolRef = useRef<HTMLLabelElement>(null)
+    const [amountFontSize, setAmountFontSize] = useState(52)
+    // Keep the entire amount visible on small phones, with room for the exchange action.
+    // The width below still grows with the text; a very large amount can scroll inside
+    // the input rather than pushing the card beyond its border.
+    useEffect(() => {
+        const row = amountRowRef.current
+        const symbol = symbolRef.current
+        const input = inputRef.current
+        if (!row || !symbol || !input || typeof ResizeObserver === 'undefined' || process.env.NODE_ENV === 'test')
+            return
+        const resize = () => {
+            const available = row.clientWidth - symbol.offsetWidth - (showConversion ? 48 : 0) - 12
+            const canvas = document.createElement('canvas')
+            const context = canvas.getContext('2d')
+            if (!context) return
+            context.font = `700 52px ${getComputedStyle(input).fontFamily}`
+            const textWidth = context.measureText(fieldText || input.placeholder).width
+            setAmountFontSize(Math.max(20, Math.min(52, (52 * available) / (textWidth + 8))))
+        }
+        resize()
+        const observer = new ResizeObserver(resize)
+        observer.observe(row)
+        return () => observer.disconnect()
+    }, [fieldText, showConversion])
     // set input width based on display value length
     // add extra space for decimal numbers to prevent cutoff
     useEffect(() => {
@@ -410,7 +436,7 @@ const AmountInput = ({
             const width = length ? `${length + 0.6}ch` : '4ch'
             inputRef.current.style.width = width
         }
-    }, [fieldText])
+    }, [fieldText, amountFontSize])
 
     // Autofocus the amount field on mount (desktop only). Done explicitly via the
     // ref instead of React's `autoFocus` prop, which only fires at the exact moment
@@ -434,19 +460,24 @@ const AmountInput = ({
             onClick={() => inputRef.current?.focus()}
         >
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
-                <div className="flex items-center gap-1 font-bold">
+                <div
+                    ref={amountRowRef}
+                    className={`flex w-full min-w-0 items-center justify-center gap-1 font-bold ${showConversion ? 'pr-12' : ''}`}
+                >
                     <label
+                        ref={symbolRef}
                         className={`text-heading-xs ${displayValue ? 'text-foreground-primary' : 'text-foreground-secondary'}`}
                     >
                         {displaySymbol}
                     </label>
 
                     {/* Input with fake caret */}
-                    <div className="relative">
+                    <div className="relative min-w-0">
                         <input
                             // h-16, not h-12: text-heading-big-input is 52px on a 64px line box, so a
                             // 48px input clipped the digits at the baseline
-                            className={`h-16 max-w-80 bg-transparent text-heading-big-input text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
+                            className={`h-16 max-w-full bg-transparent text-heading-big-input text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
+                            style={{ fontSize: amountFontSize }}
                             placeholder={commaLocale ? '0,00' : '0.00'}
                             onChange={(e) => {
                                 const other = otherCurrencyInAmountText(e.target.value, displaySymbol)
