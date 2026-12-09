@@ -33,7 +33,8 @@ export function useRewardsV3ScreenFrom(rewards: Pick<RewardsResponse, 'rewardsV3
  * failure does not take the old rewards screen away from the users still on it
  */
 export function useRewardsV3ScreenState(): RewardsV3ScreenState {
-    const { query, userId, noUser } = useRewards()
+    // the one refreshing reader of each rewards route; the screen under it reads the same query and adds no request
+    const { query, userId, noUser } = useRewards({ refresh: true })
     const on = useRewardsV3ScreenFrom(query.data)
     if (on) return 'on'
     if (query.data) return 'off'

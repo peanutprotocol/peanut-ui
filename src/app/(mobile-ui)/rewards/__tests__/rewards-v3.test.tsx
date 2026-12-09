@@ -737,7 +737,8 @@ describe('/rewards/friends', () => {
             </QueryClientProvider>
         )
         expect(within(screen.getByTestId('rewards-friends')).getAllByRole('button')).toHaveLength(220)
-        expect(mockGetRewards).toHaveBeenCalledTimes(1)
+        // the list paints from the cache above; the route then reads the api once more, as every rewards route visit does
+        expect(mockGetRewards).toHaveBeenCalledTimes(2)
     })
 
     it('shows the rewards load failure under its own title', async () => {

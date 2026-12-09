@@ -13,8 +13,8 @@ jest.mock('@/context/authContext', () => ({
 }))
 jest.mock('@/dev/fixtures/active', () => ({ peekActiveFixture: () => null }))
 
-import { rewardsQueryOptions } from '../useRewards'
-import { useOldRewardsPromise } from '../useRewardsV3Screen'
+import { rewardsQueryOptions, useRewards } from '../useRewards'
+import { useOldRewardsPromise, useRewardsV3ScreenState } from '../useRewardsV3Screen'
 
 // Home's read, as journeyState makes it
 const Home = () => {
@@ -54,4 +54,37 @@ test('a reader mounted after Home, inside the 5 min window, reads the cache', as
     renderIn(client, <Copy id="receipt" />)
     expect(screen.getByTestId('receipt')).toHaveTextContent('old')
     expect(mockGetRewards).toHaveBeenCalledTimes(1)
+})
+
+// a rewards route: its gate, and under it the screen, which reads the same query
+const Screen = () => <p data-testid="screen">{useRewards().query.data ? 'painted' : 'empty'}</p>
+const RewardsRoute = () => (
+    <>
+        <p data-testid="gate">{useRewardsV3ScreenState()}</p>
+        <Screen />
+    </>
+)
+
+test('Home reuses the answer for 5 minutes; a rewards route paints it, then reads the api again, once', async () => {
+    const client = new QueryClient()
+    renderIn(client, <Home />).unmount()
+    await waitFor(() => expect(mockGetRewards).toHaveBeenCalledTimes(1))
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 4 * 60_000)
+    try {
+        const home = renderIn(client, <Home />)
+        expect(screen.getByTestId('home')).toHaveTextContent('answered')
+        home.unmount()
+        expect(mockGetRewards).toHaveBeenCalledTimes(1)
+
+        // the same 4 minutes later a rewards route does not trust the cache: a balance may have moved since
+        renderIn(client, <RewardsRoute />)
+        expect(screen.getByTestId('gate')).toHaveTextContent('off')
+        expect(screen.getByTestId('screen')).toHaveTextContent('painted')
+        await waitFor(() => expect(mockGetRewards).toHaveBeenCalledTimes(2))
+        await waitFor(() => expect(client.isFetching()).toBe(0))
+        expect(mockGetRewards).toHaveBeenCalledTimes(2)
+    } finally {
+        clock.mockRestore()
+    }
 })
