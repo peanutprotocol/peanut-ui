@@ -5,6 +5,7 @@ jest.mock('@/utils/app-version', () => ({ getCachedBinaryVersion: () => mockGetC
 jest.mock('@/constants/app-release', () => ({ APP_RELEASE: 'abc123' }))
 
 import {
+    flagEnvironment,
     initialSuperProperties,
     isAnalyticsCaptureBuild,
     posthogProjectKey,
@@ -82,6 +83,27 @@ describe('isAnalyticsCaptureBuild', () => {
         Object.assign(process.env, env)
         expect(isAnalyticsCaptureBuild()).toBe(expected)
     })
+
+    it.each([
+        ['Vercel production', { NEXT_PUBLIC_VERCEL_ENV: 'production' }, 'production'],
+        ['staging', { NEXT_PUBLIC_VERCEL_ENV: 'preview', NEXT_PUBLIC_VERCEL_GIT_COMMIT_REF: 'dev' }, 'staging'],
+        ['a PR preview', { NEXT_PUBLIC_VERCEL_ENV: 'preview', NEXT_PUBLIC_VERCEL_GIT_COMMIT_REF: 'fix/x' }, 'preview'],
+        [
+            'the production native build',
+            { NEXT_PUBLIC_CAPACITOR_BUILD: 'true', NEXT_PUBLIC_BASE_URL: 'https://peanut.me' },
+            'production',
+        ],
+        [
+            'the Staging-OTA native build',
+            { NEXT_PUBLIC_CAPACITOR_BUILD: 'true', NEXT_PUBLIC_BASE_URL: 'https://staging.peanut.me' },
+            'staging',
+        ],
+        ['a local build', {}, 'development'],
+    ])('%s targets flags as %p', (_name, env, expected) => {
+        for (const key of keys) delete process.env[key]
+        Object.assign(process.env, env)
+        expect(flagEnvironment()).toBe(expected)
+    })
 })
 
 describe('client flag properties', () => {
@@ -106,13 +128,16 @@ describe('client flag properties', () => {
         const setup = freshSetup()
         expect(setup.currentClientFlagProperties()).toBeNull()
         const props = await setup.clientFlagProperties()
-        expect(props).toEqual({ client_platform: expected, binary_version: '1.23.0' })
+        expect(props).toEqual({ client_platform: expected, binary_version: '1.23.0', api_environment: 'development' })
         expect(setup.currentClientFlagProperties()).toEqual(props)
     })
 
     it.each(['web', 'android-pwa', 'ios-pwa'])('keeps %s web even if a native version is cached', async (platform) => {
         mockGetPlatform.mockReturnValue(platform)
-        await expect(freshSetup().clientFlagProperties()).resolves.toEqual({ client_platform: 'web' })
+        await expect(freshSetup().clientFlagProperties()).resolves.toEqual({
+            client_platform: 'web',
+            api_environment: 'development',
+        })
         expect(mockGetCachedBinaryVersion).not.toHaveBeenCalled()
     })
 
@@ -122,7 +147,10 @@ describe('client flag properties', () => {
             mockGetPlatform.mockReturnValue(platform)
             mockGetCachedBinaryVersion.mockResolvedValue(undefined)
             const expected = platform === 'android-native' ? 'android' : platform === 'ios-native' ? 'ios' : 'web'
-            await expect(freshSetup().clientFlagProperties()).resolves.toEqual({ client_platform: expected })
+            await expect(freshSetup().clientFlagProperties()).resolves.toEqual({
+                client_platform: expected,
+                api_environment: 'development',
+            })
         }
     )
 })

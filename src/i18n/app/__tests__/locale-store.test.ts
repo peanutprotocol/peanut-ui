@@ -179,13 +179,17 @@ describe('emitDeviceContextToAnalytics', () => {
         expect(mockSetPersonPropertiesForFlags).toHaveBeenCalledWith({
             client_platform: 'android',
             binary_version: '1.23.0',
+            api_environment: 'development',
         })
         expect(mockReloadFeatureFlags).not.toHaveBeenCalled()
     })
 
     it('sets web flag properties with no binary version or native lookup', async () => {
         await freshStore().emitDeviceContextToAnalytics()
-        expect(mockSetPersonPropertiesForFlags).toHaveBeenCalledWith({ client_platform: 'web' })
+        expect(mockSetPersonPropertiesForFlags).toHaveBeenCalledWith({
+            client_platform: 'web',
+            api_environment: 'development',
+        })
         expect(mockGetCachedBinaryVersion).not.toHaveBeenCalled()
     })
 
