@@ -10,6 +10,7 @@ import { renderWithIntl } from '@/test-utils/intl'
 import type { RewardsResponse } from '@/services/rewards'
 import {
     REWARDS_ALL_STATES,
+    REWARDS_FORFEITED_PART_SPENT,
     REWARDS_CUTOVER_AIRDROP_ONLY,
     REWARDS_CUTOVER_MOST_CLAIMED,
     REWARDS_CUTOVER_MOST_UNCLAIMED,
@@ -168,15 +169,15 @@ describe('the balance card', () => {
 describe('left to spend and earned so far, on each side of the cutover', () => {
     const cents = (text: string | null) => Math.round(Number(text!.match(/\$([\d,.]+)$/)![1].replace(/,/g, '')) * 100)
     /**
-     * the rows of the open history that count as earned, in cents: every reward but a refused one, plus the
-     * "Earned before" row. a payback is money spent, and a "Not approved" reward was never earned
+     * the rows of the open history that count as earned, in cents: every reward row plus the "Earned before"
+     * row. a payback is money spent; a refused reward shows only what was paid back from it, or no row
      */
     const historyCents = () =>
         [
             ...screen.queryAllByTestId(/^rewards-history-sheet-row-/),
             ...screen.queryAllByTestId('rewards-history-earned-before'),
         ]
-            .filter((row) => !/Not approved|Paid back|Paying back/.test(row.textContent!))
+            .filter((row) => !/Paid back|Paying back/.test(row.textContent!))
             .reduce((sum, row) => sum + cents(row.textContent), 0)
 
     it('before the cutover the money not claimed yet is the headline, with cents and no expiry', async () => {
@@ -248,12 +249,22 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
     })
 
     it.each([
-        ['a refused reward stays out of the sum', REWARDS_ALL_STATES],
+        ['a refused reward counts only what was paid back from it', REWARDS_ALL_STATES],
         ['paybacks stay out of the sum', REWARDS_EXAMPLE],
     ])('the history adds up to earned so far: %s', async (_what, data) => {
         await renderScreen(data)
         fireEvent.click(screen.getByTestId('rewards-earned'))
         expect(historyCents()).toBe(Math.round(data.earnedSoFarUsd * 100))
+    })
+
+    it('a refused reward shows what was paid back from it, and the history still adds up', async () => {
+        await renderScreen(REWARDS_FORFEITED_PART_SPENT)
+        expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$12$/)
+        fireEvent.click(screen.getByTestId('rewards-earned'))
+        const row = screen.getByTestId(`rewards-history-sheet-row-${REWARDS_FORFEITED_PART_SPENT.rewards[0].id}`)
+        expect(row).toHaveTextContent(/ana.*\$12$/)
+        expect(row).not.toHaveTextContent('$20')
+        expect(historyCents()).toBe(1200)
     })
 
     it('a user with money and nobody invited gets the balance card, not the offer card', async () => {
@@ -382,7 +393,8 @@ describe('the history', () => {
         fireEvent.click(screen.getByTestId(`rewards-history-sheet-row-${id(12)}`))
         expect(screen.queryByTestId('rewards-history-sheet')).not.toBeInTheDocument()
         const sheet = screen.getByTestId('rewards-not-approved')
-        expect(within(sheet).getByText('$20 not approved')).toBeInTheDocument()
+        // $5 of the $20 was paid back before the refusal, so the review took back $15
+        expect(within(sheet).getByText('$15 not approved')).toBeInTheDocument()
         expect(sheet).toHaveTextContent('This reward did not pass review. Support can say why.')
         fireEvent.click(within(sheet).getByRole('button', { name: 'Contact support' }))
         expect(mockOpenSupport).toHaveBeenCalledTimes(1)

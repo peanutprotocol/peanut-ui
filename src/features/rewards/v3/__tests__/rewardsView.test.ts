@@ -213,6 +213,16 @@ describe('rewardHistoryRows', () => {
         expect(rows.slice(0, 3).map((row) => row.id.slice(-3))).toEqual(['101', '103', '112'])
     })
 
+    it('shows a refused reward as what was paid back from it, and drops it when nothing was', () => {
+        const refused = REWARDS_ALL_STATES.rewards.find((reward) => reward.state === 'FORFEITED')!
+        const row = (spentUsd: number) =>
+            rewardHistoryRows([{ ...refused, spentUsd }], REWARDS_ALL_STATES.friends, []).map((r) =>
+                r.kind === 'reward' ? [r.amountUsd, r.refusedUsd] : null
+            )
+        expect(row(12)).toEqual([[12, 8]])
+        expect(row(0)).toEqual([])
+    })
+
     it('reads the moved lots as one row with their sum', () => {
         const rows = rewardHistoryRows(REWARDS_LEGACY.rewards, REWARDS_LEGACY.friends, [])
         expect(rows).toEqual([
@@ -222,6 +232,7 @@ describe('rewardHistoryRows', () => {
                 reason: { key: 'reasonInvite', handle: 'sam' },
                 state: 'AVAILABLE',
                 amountUsd: 20,
+                refusedUsd: 0,
             },
             {
                 kind: 'reward',
@@ -229,6 +240,7 @@ describe('rewardHistoryRows', () => {
                 reason: { key: 'reasonLegacy' },
                 state: 'AVAILABLE',
                 amountUsd: 12.4,
+                refusedUsd: 0,
             },
         ])
     })

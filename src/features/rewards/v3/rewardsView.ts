@@ -140,6 +140,8 @@ export interface RewardHistoryRow {
     reason: RewardReasonLabel
     state: RewardDisplayState
     amountUsd: number
+    /** what the review took back from a refused reward; its amountUsd is only what was paid back before */
+    refusedUsd: number
 }
 
 /** a card or QR payment Rewards paid back, in the same history; its id is the payment's history entry id */
@@ -163,6 +165,8 @@ export const REWARDS_FRIENDS_PREVIEW = 3
 // a payback still on its way waits like a reward that has not unlocked
 const isWaiting = (row: RewardsHistoryRow) =>
     row.kind === 'reward' ? row.state === 'LOCKED' || row.state === 'IN_REVIEW' : row.state === 'PENDING'
+// whole cents, so 8.4 + 4 reads 12.4 and not 12.400000000000002
+const cents = (usd: number) => Math.round(usd * 100) / 100
 const isLegacy = (reason: RewardReason) => reason === 'LEGACY_REFERRAL' || reason === 'LEGACY_AIRDROP'
 
 /**
@@ -171,7 +175,7 @@ const isLegacy = (reason: RewardReason) => reason === 'LEGACY_REFERRAL' || reaso
  * row per badge, because the user knew them as one balance, not as separate lots
  */
 export function rewardHistoryRows(
-    rewards: Pick<Reward, 'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'earnedAt'>[],
+    rewards: Pick<Reward, 'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'spentUsd' | 'earnedAt'>[],
     friends: Pick<InvitedFriend, 'id' | 'handle'>[],
     paybacks: RewardPayback[]
 ): RewardsHistoryRow[] {
@@ -186,17 +190,31 @@ export function rewardHistoryRows(
         })
     )
     const legacyByBadge = new Map<string, RewardHistoryRow & { earnedAt: string }>()
-    for (const reward of rewards) {
+    for (const lot of rewards) {
+        // a refused reward keeps only what was already paid back from it: that part stays in "Earned so far",
+        // so the row shows it and the rows still add up. nothing paid back, no row
+        const refused = lot.state === 'FORFEITED'
+        if (refused && lot.spentUsd <= 0) continue
+        const reward = refused ? { ...lot, amountUsd: lot.spentUsd } : lot
+        const refusedUsd = refused ? cents(lot.amountUsd - lot.spentUsd) : 0
         if (!isLegacy(reward.reason)) {
             const { id, state, amountUsd, earnedAt } = reward
-            rows.push({ kind: 'reward', id, state, amountUsd, earnedAt, reason: rewardReasonLabel(reward, friends) })
+            rows.push({
+                kind: 'reward',
+                id,
+                state,
+                amountUsd,
+                refusedUsd,
+                earnedAt,
+                reason: rewardReasonLabel(reward, friends),
+            })
             continue
         }
         const badgeKey = rewardBadge(reward.state).key
         const row = legacyByBadge.get(badgeKey)
         if (row) {
-            // cents, so 8.4 + 4 reads 12.4 and not 12.400000000000002
-            row.amountUsd = Math.round((row.amountUsd + reward.amountUsd) * 100) / 100
+            row.amountUsd = cents(row.amountUsd + reward.amountUsd)
+            row.refusedUsd = cents(row.refusedUsd + refusedUsd)
             if (reward.earnedAt > row.earnedAt) row.earnedAt = reward.earnedAt
             continue
         }
@@ -205,6 +223,7 @@ export function rewardHistoryRows(
             id: `legacy-${badgeKey}`,
             state: reward.state,
             amountUsd: reward.amountUsd,
+            refusedUsd,
             earnedAt: reward.earnedAt,
             reason: rewardReasonLabel(reward, friends),
         }
