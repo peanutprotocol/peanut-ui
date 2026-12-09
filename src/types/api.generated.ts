@@ -15730,10 +15730,11 @@ export interface paths {
                          *         }
                          *       },
                          *       "earnedBeforeDate": "2026-12-15T12:00:00.000Z",
-                         *       "earnedBeforeUsd": 23.18,
-                         *       "earnedSoFarUsd": 1153.18,
+                         *       "earnedBeforeUsd": 93.18,
+                         *       "earnedSoFarUsd": 1223.18,
                          *       "friends": [
                          *         {
+                         *           "allStepsDone": false,
                          *           "avatarKey": null,
                          *           "earnedUsd": 20,
                          *           "handle": "sam",
@@ -15749,6 +15750,7 @@ export interface paths {
                          *           "status": "ACTIVE"
                          *         },
                          *         {
+                         *           "allStepsDone": false,
                          *           "avatarKey": null,
                          *           "earnedUsd": 20,
                          *           "handle": "mia",
@@ -15764,6 +15766,7 @@ export interface paths {
                          *           "status": "ACTIVE"
                          *         },
                          *         {
+                         *           "allStepsDone": false,
                          *           "avatarKey": null,
                          *           "earnedUsd": 0,
                          *           "handle": "tom",
@@ -15960,17 +15963,17 @@ export interface paths {
                             };
                             /**
                              * Format: date-time
-                             * @description The user's cutover; the current time when the user has none yet.
+                             * @description When the user's old balance moved into Rewards. The current time while it has not moved.
                              */
                             earnedBeforeDate: string;
-                            /** @description earnedSoFarUsd minus the Rewards shown in the history: the "Earned before" history row. 0 when none. */
+                            /** @description The history row "Earned before {date}": earnedSoFarUsd minus the amountUsd of every Reward in rewards that is not FORFEITED. 0 when the Rewards account for all of it. */
                             earnedBeforeUsd: number;
-                            /** @description Everything Peanut ever paid the user: the old lifetime earnings, the airdrop and the new Rewards granted and not forfeited. The same before and after the user's cutover. */
+                            /** @description Everything Peanut ever paid the user: perks and cashback, old referral earnings, the airdrop, and every Reward not FORFEITED. Moving the old balance into Rewards does not change it. Never below balance.availableUsd + legacyPendingUsd. */
                             earnedSoFarUsd: number;
                             /** @description Friends the user invited directly. */
                             friends: {
-                                /** @description True when the friend reached every step that pays the inviter. Absent or false with a null nextStep: no step pays for this friend (market outside the programme, stopped, or a cap), so the app shows no step. */
-                                allStepsDone?: boolean;
+                                /** @description True when the inviter got a Reward for every step of this friend. A null nextStep alone does not mean that: the offer may not pay this friend (market outside the programme, a cap, a stop). */
+                                allStepsDone: boolean;
                                 /** @description The friend's picked avatar, or null when they picked none. */
                                 avatarKey: string | null;
                                 /** @description What the inviter has earned from this friend, in every state but FORFEITED. */
@@ -16047,7 +16050,7 @@ export interface paths {
                                  */
                                 unlocksAt: string;
                             }[];
-                            /** @description True when the user sees the new Rewards screen: referral v3 is live for them, or a balance of theirs was moved. */
+                            /** @description True when the app shows this Rewards screen to the user: Rewards money is live for them, or their old balance moved into Rewards. */
                             rewardsV3Screen: boolean;
                             /** @description The running season. Null between seasons. */
                             season: {
