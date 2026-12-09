@@ -12,7 +12,8 @@ export function useRewardsFormat() {
     const money = useCallback((usd: number) => `$${formatAmountNumber(usd, 2, 2, locale)}`, [locale])
     // an instant (expiry, unlock) shows in the viewer's own time zone, which the intl provider carries
     const instant = useCallback(
-        (iso: string) => format.dateTime(new Date(iso), { day: 'numeric', month: 'short' }),
+        // pt-BR's short month ends in its own period ("5 de mar."), which a line without one must not show
+        (iso: string) => withoutTrailingPeriod(format.dateTime(new Date(iso), { day: 'numeric', month: 'short' })),
         [format]
     )
     // a calendar date (season end, season start) is the same day everywhere, so it is read in utc

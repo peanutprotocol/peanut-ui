@@ -7,6 +7,9 @@ import esAR from '@/i18n/app/messages/es-AR.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
 import {
     REWARDS_ALL_STATES,
+    REWARDS_CUTOVER_AIRDROP_ONLY,
+    REWARDS_CUTOVER_MOST_CLAIMED,
+    REWARDS_CUTOVER_MOST_UNCLAIMED,
     REWARDS_EXAMPLE,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
@@ -30,7 +33,10 @@ import {
     rewardExplainer,
     rewardHistoryRows,
     rewardReasonLabel,
+    earnedBeforeRow,
     rewardsEmpty,
+    rewardsSpendUsd,
+    rewardsWaitingUsd,
     rewardsOfferStopped,
     rewardsShowMoney,
     spendBandKey,
@@ -207,7 +213,7 @@ describe('rewardHistoryRows', () => {
         expect(rows.slice(0, 3).map((row) => row.id.slice(-3))).toEqual(['101', '103', '112'])
     })
 
-    it('reads the old v2 lots as one "Old balance" row with their sum', () => {
+    it('reads the moved lots as one row with their sum', () => {
         const rows = rewardHistoryRows(REWARDS_LEGACY.rewards, REWARDS_LEGACY.friends, [])
         expect(rows).toEqual([
             {
@@ -273,11 +279,58 @@ describe('paybackReceiptPath', () => {
 })
 
 describe('rewardsEmpty', () => {
-    it('is true only with no reward and nobody invited', () => {
+    it('is true only with no reward, nobody invited, nothing to spend and nothing ever earned', () => {
         expect(rewardsEmpty(REWARDS_NEW_INVITER)).toBe(true)
         expect(rewardsEmpty(REWARDS_EXAMPLE)).toBe(false)
-        expect(rewardsEmpty({ rewards: REWARDS_EXAMPLE.rewards, friends: [] })).toBe(false)
-        expect(rewardsEmpty({ rewards: [], friends: REWARDS_EXAMPLE.friends })).toBe(false)
+        expect(rewardsEmpty({ ...REWARDS_NEW_INVITER, rewards: REWARDS_EXAMPLE.rewards })).toBe(false)
+        expect(rewardsEmpty({ ...REWARDS_NEW_INVITER, friends: REWARDS_EXAMPLE.friends })).toBe(false)
+        // money not claimed yet, or earnings already claimed, is a balance card even with nobody invited
+        expect(rewardsEmpty({ ...REWARDS_NEW_INVITER, legacyPendingUsd: 10 })).toBe(false)
+        expect(rewardsEmpty({ ...REWARDS_NEW_INVITER, earnedSoFarUsd: 10 })).toBe(false)
+        expect(rewardsEmpty(REWARDS_CUTOVER_AIRDROP_ONLY.before)).toBe(false)
+    })
+})
+
+describe('rewardsSpendUsd', () => {
+    it('adds the balance not moved yet to the balance, and counts a moved balance once', () => {
+        const { before, after } = REWARDS_CUTOVER_MOST_UNCLAIMED
+        expect(rewardsSpendUsd(before)).toBe(265.97)
+        expect(rewardsSpendUsd(after)).toBe(265.97)
+        expect(rewardsSpendUsd(REWARDS_EXAMPLE)).toBe(42.4)
+        // an older api sends no legacyPendingUsd
+        expect(rewardsSpendUsd({ balance: REWARDS_EXAMPLE.balance })).toBe(30)
+    })
+
+    it('floors like every spendable amount', () => {
+        expect(
+            rewardsSpendUsd({ balance: { ...REWARDS_EXAMPLE.balance, availableUsd: 1.005 }, legacyPendingUsd: 1 })
+        ).toBe(2)
+    })
+})
+
+describe('rewardsWaitingUsd, the dollars behind home\'s "rewards waiting" card', () => {
+    const { before, after } = REWARDS_CUTOVER_MOST_UNCLAIMED
+    it('reads the new balance for a user on the new screen, before and after their balance moved', () => {
+        expect(rewardsWaitingUsd(before, true, 265.97)).toBe(265.97)
+        // the old screen's pending reads 0 once the balance moved; the card still counts the money
+        expect(rewardsWaitingUsd(after, true, 0)).toBe(265.97)
+    })
+
+    it('keeps the old pending for a user on the old screen, and until GET /rewards answers', () => {
+        expect(rewardsWaitingUsd(before, false, 5)).toBe(5)
+        expect(rewardsWaitingUsd(undefined, true, 5)).toBe(5)
+        expect(rewardsWaitingUsd(undefined, false, undefined)).toBeUndefined()
+    })
+})
+
+describe('earnedBeforeRow', () => {
+    it('is the amount and the cutover date, and null when nothing was earned before', () => {
+        expect(earnedBeforeRow(REWARDS_CUTOVER_MOST_CLAIMED.after)).toEqual({
+            amountUsd: 816.73,
+            at: '2026-12-01T12:00:00.000Z',
+        })
+        expect(earnedBeforeRow(REWARDS_CUTOVER_AIRDROP_ONLY.after)).toBeNull()
+        expect(earnedBeforeRow(REWARDS_NEW_INVITER)).toBeNull()
     })
 })
 
@@ -294,14 +347,14 @@ describe('rewardReasonLabel', () => {
         expect(catalog.reasonFriend).not.toMatch(/\$|\d|\{/)
     })
 
-    it('names the old v2 balance and the old airdrop "Old balance"', () => {
+    it('names the moved invite balance and the moved airdrop "Added to Rewards"', () => {
         expect(rewardReasonLabel({ reason: 'LEGACY_REFERRAL', friendId: null }, friends)).toEqual({
             key: 'reasonLegacy',
         })
         expect(rewardReasonLabel({ reason: 'LEGACY_AIRDROP', friendId: null }, friends)).toEqual({
             key: 'reasonLegacy',
         })
-        expect(catalog.reasonLegacy).toBe('Old balance')
+        expect(catalog.reasonLegacy).toBe('Added to Rewards')
     })
 
     it('names the friend an invite Reward came from', () => {
@@ -449,5 +502,44 @@ describe('friend row line and ring', () => {
         expect(friendRingProgress({ nextStep: null }, true, false)).toBe(0)
         expect(friendRingProgress({ nextStep: next }, true, true)).toBe(0)
         expect(friendRingProgress({ nextStep: next }, false, false)).toBe(0)
+    })
+})
+
+// decision D2: the user never knew a second programme, so no string of the card, the earned row or the history names one
+describe('the copy of the balance card, the earned row and the history', () => {
+    const KEYS = ['toSpend', 'expiresAll', 'expiresSome', 'earnedSoFar', 'earnedBefore', 'reasonLegacy'] as const
+    const NAMES_AN_OLD_PROGRAMME =
+        /\b(old|legacy|previous|former|program\w*|antig\w+|anterior\w*|viej\w+|velh\w+|legad\w+|pr[eé]vi\w+)\b/i
+    const locales = {
+        en: en.referralRewards,
+        'es-419': es419.referralRewards,
+        // es-AR holds only its voseo overrides over es-419
+        'es-AR': { ...es419.referralRewards, ...esAR.referralRewards },
+        'pt-BR': ptBR.referralRewards,
+    } as Record<string, Record<string, unknown>>
+
+    it.each(Object.keys(locales))('%s has every key and names no old programme', (locale) => {
+        for (const key of KEYS) {
+            expect(locales[locale][key]).toEqual(expect.any(String))
+            expect(locales[locale][key]).not.toMatch(NAMES_AN_OLD_PROGRAMME)
+        }
+    })
+
+    it('no locale keeps the sentence the card had before', () => {
+        for (const copy of Object.values(locales)) {
+            expect(copy.expires).toBeUndefined()
+            expect(String(copy.toSpend)).not.toMatch(/[.!]$/)
+        }
+    })
+
+    it('home says "Open Rewards", on every platform and in every locale', () => {
+        type Card = { description: string }
+        const carousels = [en, es419, ptBR, esAR].map(
+            (m) => m.home.carousel as unknown as { rewards: Card; iosCopy: { rewards: Card } }
+        )
+        for (const carousel of carousels) {
+            expect(carousel.rewards.description).toMatch(/Rewards|Recompensas/)
+            expect(carousel.iosCopy.rewards.description).toMatch(/Rewards|Recompensas/)
+        }
     })
 })

@@ -9,7 +9,7 @@ import { useRewardsV3ScreenState } from '@/features/rewards/v3/useRewardsV3Scree
 const RewardsFriendsPage = () => {
     const state = useRewardsV3ScreenState()
     if (state === 'loading') return <Loading variant="mascot" />
-    return state === 'on' ? <RewardsFriendsScreen /> : <RewardsPage />
+    return state === 'off' ? <RewardsPage /> : <RewardsFriendsScreen />
 }
 
 export default RewardsFriendsPage
