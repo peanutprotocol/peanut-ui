@@ -1,6 +1,7 @@
 import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match'
 import redirectRules from '../../../../redirects.json'
 import {
+    BASELINE_GO_REDIRECTS,
     GO_REDIRECTS,
     goRedirectDestination,
     mergeGoDestination,
@@ -53,12 +54,21 @@ describe('resolveGoRedirect', () => {
         expect(resolveGoRedirect(['palermo', n])).not.toBeNull()
     })
 
-    // Today's destinations; re-pointing a poster changes this test on purpose.
-    it.each(['1', '2', '3'])('sends palermo/%s to the squirrel invite with its poster tag', (n) => {
-        const destination = `/invite?code=squirrel&utm_source=poster&utm_medium=cpm&utm_campaign=palermo-posters-2026-11&utm_content=p${n}`
-        expect(resolveGoRedirect(['palermo', n])).toBe(destination)
-        expect(resolveGoRedirect(['PALERMO', n])).toBe(destination)
-    })
+    // Baseline fallback points to /c/squirrel; live destination comes from mono/content/go-links/links.json.
+    it.each(['1', '2', '3'])(
+        'sends palermo/%s to the poster landing page in baseline and resolves case-insensitively',
+        (n) => {
+            const baselineDestination = `/c/squirrel?utm_source=poster&utm_medium=cpm&utm_campaign=palermo-posters-2026-11&utm_content=p${n}`
+            expect(BASELINE_GO_REDIRECTS[`palermo/${n}`]).toEqual({
+                destination: baselineDestination,
+                printed: true,
+            })
+            const resolved = resolveGoRedirect(['palermo', n])
+            expect(resolved).not.toBeNull()
+            expect(resolved).toContain(`utm_campaign=palermo-posters-2026-11&utm_content=p${n}`)
+            expect(resolveGoRedirect(['PALERMO', n])).toBe(resolved)
+        }
+    )
 
     it('misses an unknown key and extra segments', () => {
         expect(resolveGoRedirect(['palermo'])).toBeNull()

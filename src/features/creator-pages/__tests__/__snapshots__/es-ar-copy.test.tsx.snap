@@ -422,3 +422,35 @@ exports[`approved es-AR copy juanacervio/g2 renders the approved es-AR wording 1
   ],
 }
 `;
+
+exports[`approved es-AR copy squirrel/bank renders the approved es-AR wording 1`] = `
+{
+  "android": [
+    "Peanut no es un banco.",
+    "No es un",
+    "banco",
+    "banco",
+    "[alt] Peanut",
+    "Es tu plata, en dólares.",
+    "Abrir en Google Play",
+  ],
+  "ios": [
+    "Peanut no es un banco.",
+    "No es un",
+    "banco",
+    "banco",
+    "[alt] Peanut",
+    "Es tu plata, en dólares.",
+    "Abrir en el App Store",
+  ],
+  "other": [
+    "Peanut no es un banco.",
+    "No es un",
+    "banco",
+    "banco",
+    "[alt] Peanut",
+    "Es tu plata, en dólares.",
+    "Bajar Peanut",
+  ],
+}
+`;

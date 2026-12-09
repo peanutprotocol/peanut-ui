@@ -36,6 +36,18 @@ export const CREATOR_PAGE_EXPERIMENTS: Record<string, CreatorPageExperiment> = {
             { id: 'e1', weight: 1 },
         ],
     },
+    // Not a creator: `squirrel` is the inviter behind the Palermo poster QR codes (TASK-24170).
+    // peanut.me/go/palermo/<n> lands here. One page, no test.
+    squirrel: {
+        id: 'palermo-2026-12-a',
+        title: {
+            'es-ar': 'Peanut no es un banco',
+            'es-419': 'Peanut no es un banco',
+            en: 'Peanut is not a bank',
+            'pt-br': 'O Peanut não é um banco',
+        },
+        variants: [{ id: 'bank', weight: 1 }],
+    },
 }
 
 export function creatorPageExperiment(username: string): CreatorPageExperiment | null {

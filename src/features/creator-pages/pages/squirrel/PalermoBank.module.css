@@ -1,0 +1,160 @@
+/* The Palermo poster carried on to the phone: its "$" wall and lying mascot, as printed.
+   Box lengths are multiples of --u, 1/390 of the column width, so the page keeps the poster's
+   proportions from 320 to 480 px. Text sits in the flow and pushes what is below it. */
+
+.page {
+    --u: calc(min(100vw, 480px) / 390);
+    /* The strip sits 150 units down on a tall phone and moves up on a short one (a 375x577
+       in-app viewport), so the button and the mascot both stay on the first screen. */
+    --strip-top: clamp(76 * var(--u), 100vh - 610 * var(--u), 150 * var(--u));
+    display: flex;
+    min-height: 100vh;
+    min-height: 100svh;
+    justify-content: center;
+    background: var(--color-background-brand);
+    font-family: var(--font-roboto), ui-sans-serif, system-ui, sans-serif;
+    color: var(--color-foreground-primary);
+}
+@supports (height: 100svh) {
+    .page {
+        --strip-top: clamp(76 * var(--u), 100svh - 610 * var(--u), 150 * var(--u));
+    }
+}
+
+/* The wall does not tile: it is scaled to cover, never repeated. */
+.column {
+    position: relative;
+    display: flex;
+    width: 100%;
+    max-width: 480px;
+    min-height: 100vh;
+    min-height: 100svh;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--color-background-brand) url('/creator-pages/squirrel/dollar-wall.svg') no-repeat 50% 0 / cover;
+}
+
+/* Desktop: a phone-sized column on the pink ground. */
+@media (min-width: 481px) {
+    .column {
+        min-height: min(100svh, 932px);
+    }
+}
+
+/* The torn rest of the old bank poster, pasted across the top edge. */
+.scrap {
+    position: absolute;
+    top: calc(-6 * var(--u));
+    left: 0;
+    width: 100%;
+    height: auto;
+}
+
+.strip {
+    position: relative;
+    z-index: 1;
+    margin-top: var(--strip-top);
+    padding: calc(18 * var(--u)) calc(24 * var(--u)) calc(24 * var(--u));
+    background: var(--color-gray-950);
+    box-shadow: 4px 4px 0 var(--color-shadow-primary);
+    color: var(--color-foreground-inverse);
+    text-align: center;
+    transform: skewY(-4deg);
+    animation: strip-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@keyframes strip-in {
+    from {
+        transform: translateY(-200%) skewY(-4deg);
+    }
+    to {
+        transform: skewY(-4deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .strip {
+        animation: none;
+    }
+}
+
+.lead {
+    display: block;
+    font-size: calc(30 * var(--u));
+    font-weight: 1000;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+.word {
+    display: block;
+    margin-top: calc(18 * var(--u));
+    font-size: calc(76 * var(--u));
+}
+
+.answer {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    justify-items: center;
+    gap: calc(16 * var(--u));
+    margin-top: calc(40 * var(--u));
+    padding: 0 calc(24 * var(--u));
+}
+
+/* A pink edge keeps the logo and the line readable on the "$" signs of the wall. */
+.logo {
+    width: auto;
+    height: calc(30 * var(--u));
+    filter: drop-shadow(3px 0 0 var(--color-background-brand)) drop-shadow(-3px 0 0 var(--color-background-brand))
+        drop-shadow(0 3px 0 var(--color-background-brand)) drop-shadow(0 -3px 0 var(--color-background-brand));
+}
+
+.line {
+    margin-bottom: calc(6 * var(--u));
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.2;
+    text-align: center;
+    -webkit-text-stroke: 8px var(--color-background-brand);
+    paint-order: stroke fill;
+}
+
+/* On top of the DS .btn .btn-secondary: taller, because this page has one job.
+   A minimum height, so a two-line label under text zoom is not cut. */
+.cta {
+    height: auto;
+    min-height: 56px;
+    padding-inline: 24px;
+    gap: 8px;
+    font-size: var(--text-heading-xs);
+    font-weight: var(--text-heading-xs--font-weight);
+    line-height: var(--text-heading-xs--line-height);
+    text-decoration: none;
+}
+
+/* DS press law: the button drops into its own shadow. */
+.cta:active {
+    transform: translate(4px, 4px);
+    box-shadow: none;
+}
+
+/* Box ratio 2419:1675 is the mascot's own box on the poster's 2860x3845 artboard; the image is
+   the whole artboard, moved so only the mascot shows. It rests on the bottom edge. */
+.mascot {
+    position: relative;
+    z-index: 1;
+    width: calc(230 * var(--u));
+    aspect-ratio: 2419 / 1675;
+    flex: none;
+    margin-top: auto;
+    margin-left: calc(8 * var(--u));
+}
+
+.mascot > img {
+    position: absolute;
+    top: -129.55%;
+    left: -3.22%;
+    width: 118.23%;
+    max-width: none;
+}

@@ -28,19 +28,17 @@ export interface GoLinkEntry {
 export const BASELINE_GO_REDIRECTS: Readonly<Record<string, GoLinkEntry>> = {
     app: { destination: '/app' },
     // Palermo posters (TASK-24170). Printed QR codes: never remove a key, only change its value.
+    // /c/squirrel is the poster's own landing page; its button carries `squirrel` as the inviter.
     'palermo/1': {
-        destination:
-            '/invite?code=squirrel&utm_source=poster&utm_medium=cpm&utm_campaign=palermo-posters-2026-11&utm_content=p1',
+        destination: '/c/squirrel?utm_source=poster&utm_medium=cpm&utm_campaign=palermo-posters-2026-11&utm_content=p1',
         printed: true,
     },
     'palermo/2': {
-        destination:
-            '/invite?code=squirrel&utm_source=poster&utm_medium=cpm&utm_campaign=palermo-posters-2026-11&utm_content=p2',
+        destination: '/c/squirrel?utm_source=poster&utm_medium=cpm&utm_campaign=palermo-posters-2026-11&utm_content=p2',
         printed: true,
     },
     'palermo/3': {
-        destination:
-            '/invite?code=squirrel&utm_source=poster&utm_medium=cpm&utm_campaign=palermo-posters-2026-11&utm_content=p3',
+        destination: '/c/squirrel?utm_source=poster&utm_medium=cpm&utm_campaign=palermo-posters-2026-11&utm_content=p3',
         printed: true,
     },
 }

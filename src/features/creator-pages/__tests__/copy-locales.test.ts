@@ -3,8 +3,14 @@ import { CREATOR_PAGE_EXPERIMENTS } from '../experiments'
 import { NITA_A1_COPY } from '../pages/juanacervio/nita-a1.copy'
 import { NITA_E1_COPY } from '../pages/juanacervio/nita-e1.copy'
 import { NITA_G2_COPY } from '../pages/juanacervio/nita-g2.copy'
+import { PALERMO_BANK_COPY } from '../pages/squirrel/palermo-bank.copy'
 
-const COPIES = { a1: NITA_A1_COPY, g2: NITA_G2_COPY, e1: NITA_E1_COPY }
+const COPIES = {
+    'Nita a1': NITA_A1_COPY,
+    'Nita g2': NITA_G2_COPY,
+    'Nita e1': NITA_E1_COPY,
+    'Palermo bank': PALERMO_BANK_COPY,
+}
 
 /** Every string of a copy object with its path, e.g. `proof.items.1.body`. */
 function strings(value: unknown, path = ''): [string, string][] {
@@ -13,7 +19,7 @@ function strings(value: unknown, path = ''): [string, string][] {
     return Object.entries(value as object).flatMap(([key, child]) => strings(child, path ? `${path}.${key}` : key))
 }
 
-describe.each(Object.entries(COPIES))('Nita %s copy', (_variant, copy) => {
+describe.each(Object.entries(COPIES))('%s copy', (_page, copy) => {
     const approved = new Map(strings(copy['es-ar']))
 
     it.each(SUPPORTED_LOCALES)('%s has every key of the approved es-AR copy, and no other', (locale) => {
