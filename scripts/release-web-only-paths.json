@@ -20,5 +20,6 @@
     "src/app/peanut-card/**",
     "src/app/request-links/**",
     "src/app/self-custody/**",
+    "src/app/tools/**",
     "src/app/\\[locale\\]/**"
 ]

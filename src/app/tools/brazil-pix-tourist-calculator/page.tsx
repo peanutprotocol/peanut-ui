@@ -81,9 +81,9 @@ export default async function BrazilPixTouristCalculatorPage() {
     }
 
     return (
-        <StarLpPage marketingPage="tool-brazil-pix-calculator">
+        <StarLpPage>
             <JsonLd data={toolSchema} />
-            <section className="bg-background-page px-4 pt-28 pb-16 md:px-8 md:pt-36">
+            <section className="bg-background-page px-4 pt-24 pb-16 md:px-8 md:pt-32">
                 <div className="mx-auto mb-10 max-w-3xl text-center">
                     <p className="mb-3 text-label-m tracking-wide text-foreground-secondary uppercase">
                         Free Travel Tool · Live BRL/USD Rate

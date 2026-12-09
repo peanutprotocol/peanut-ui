@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { parseAsFloat, parseAsStringLiteral, useQueryStates } from 'nuqs'
 import { Button } from '@/components/0_Bruddle/Button'
+import Card from '@/components/Global/Card'
 import { calculateTouristPaymentComparison } from './calculator.utils'
 
 export interface TouristPaymentCalculatorProps {
@@ -86,7 +87,7 @@ export function TouristPaymentCalculator({
 
     return (
         <div className="mx-auto max-w-4xl">
-            <div className="rounded-sm border border-border-default bg-background-default p-6 shadow-md md:p-8">
+            <Card className="p-6 shadow-md md:p-8">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border-default pb-4">
                     <div>
                         <p className="text-label-m tracking-wide text-foreground-secondary uppercase">
@@ -167,7 +168,7 @@ export function TouristPaymentCalculator({
                                     key={preset.label}
                                     type="button"
                                     onClick={() => setState({ amount: targetAmount })}
-                                    className="h-11 rounded-sm border border-border-default bg-background-page px-3 text-body-s-semibold text-foreground-primary transition-colors duration-fast hover:bg-action-primary focus-visible:outline-[3px] focus-visible:outline-action-focus"
+                                    className="h-11 rounded-sm border border-border-default bg-background-page px-3 text-body-s-semibold text-foreground-primary transition-colors duration-fast hover:bg-action-primary focus-visible:outline-[3px] focus-visible:outline-action-focus active:bg-action-primary-press"
                                 >
                                     {preset.label}
                                 </button>
@@ -198,7 +199,7 @@ export function TouristPaymentCalculator({
                                 </button>
                             ))}
                         </div>
-                        <p className="mt-1.5 text-body-xs text-foreground-secondary">
+                        <p className="mt-2 text-body-xs text-foreground-secondary">
                             Most non-travel US/EU debit and credit cards charge 1%–3% foreign transaction fees.
                         </p>
                     </div>
@@ -223,7 +224,7 @@ export function TouristPaymentCalculator({
 
                 {/* Comparison results */}
                 <div className="grid gap-4 md:grid-cols-2">
-                    <div className="rounded-sm border-2 border-border-default bg-background-brand p-5">
+                    <div className="rounded-sm border-2 border-border-default bg-background-brand p-4">
                         <p className="text-label-m tracking-wide text-foreground-primary uppercase">
                             Peanut {qrNetworkName} QR
                         </p>
@@ -237,7 +238,7 @@ export function TouristPaymentCalculator({
                         </p>
                     </div>
 
-                    <div className="rounded-sm border border-border-default bg-background-page p-5">
+                    <div className="rounded-sm border border-border-default bg-background-page p-4">
                         <p className="text-label-m tracking-wide text-foreground-secondary uppercase">
                             Foreign Credit / Debit Card
                         </p>
@@ -256,7 +257,7 @@ export function TouristPaymentCalculator({
 
                 {/* Savings summary */}
                 {result.valid && (
-                    <div className="mt-6 rounded-sm border border-border-default bg-background-page p-5">
+                    <div className="mt-6 rounded-sm border border-border-default bg-background-page p-4">
                         <div className="flex flex-wrap items-center justify-between gap-4">
                             <div>
                                 <p className="text-label-l text-foreground-secondary">Estimated difference</p>
@@ -283,14 +284,20 @@ export function TouristPaymentCalculator({
                 </p>
 
                 <div className="mt-6 flex flex-wrap gap-4 border-t border-border-default pt-4 text-body-s-semibold">
-                    <Link href={qrPageHref} className="underline hover:text-foreground-secondary">
+                    <Link
+                        href={qrPageHref}
+                        className="underline hover:text-foreground-secondary active:text-foreground-primary"
+                    >
                         {qrPageLabel} →
                     </Link>
-                    <Link href={guideHref} className="underline hover:text-foreground-secondary">
+                    <Link
+                        href={guideHref}
+                        className="underline hover:text-foreground-secondary active:text-foreground-primary"
+                    >
                         {guideLabel} →
                     </Link>
                 </div>
-            </div>
+            </Card>
         </div>
     )
 }
