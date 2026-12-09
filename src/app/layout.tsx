@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     applicationName: process.env.NODE_ENV === 'development' ? 'Peanut Dev' : 'Peanut',
 }
 
-// JSON-LD structured data — site-wide schemas (Organization, WebApplication, WebSite)
+// JSON-LD structured data — site-wide schemas (Organization, MobileApplication, WebSite)
 // FAQPage schema moved to page.tsx (homepage) where it belongs
 const jsonLd = {
     '@context': 'https://schema.org',
@@ -59,31 +59,42 @@ const jsonLd = {
             '@type': 'Organization',
             '@id': `${baseUrl}/#organization`,
             name: 'Peanut',
+            legalName: 'Squirrel Labs Ltd',
+            alternateName: ['Peanut Protocol', 'Peanut Wallet', 'Peanut App'],
+            disambiguatingDescription:
+                'Self-custodial digital dollar money app for freelancers, remote workers, and travelers in Latin America — not affiliated with Peanut parenting app.',
             url: baseUrl,
             logo: {
                 '@type': 'ImageObject',
-                url: `${baseUrl}/metadata-img.png`,
+                url: `${baseUrl}/icons/icon-512x512-maskable.png`,
+                width: 512,
+                height: 512,
             },
             sameAs: [
                 'https://x.com/joinpeanut',
                 'https://github.com/peanutprotocol',
                 'https://www.linkedin.com/company/peanut-trade/',
+                'https://apps.apple.com/us/app/id6786373552',
+                'https://play.google.com/store/apps/details?id=me.peanut.wallet',
             ],
         },
         {
-            '@type': 'WebApplication',
+            '@type': 'MobileApplication',
             '@id': `${baseUrl}/#app`,
             name: 'Peanut',
             url: baseUrl,
             applicationCategory: 'FinanceApplication',
-            operatingSystem: 'Web',
+            operatingSystem: 'iOS, Android, Web',
+            downloadUrl: 'https://apps.apple.com/us/app/id6786373552',
+            installUrl: 'https://play.google.com/store/apps/details?id=me.peanut.wallet',
+            publisher: { '@id': `${baseUrl}/#organization` },
             offers: {
                 '@type': 'Offer',
                 price: '0',
                 priceCurrency: 'USD',
             },
             description:
-                'Send and receive money instantly with Peanut — a fast, peer-to-peer payments app powered by digital dollars.',
+                'Personal digital-dollar money app to receive USD and EUR from US and European bank accounts, pay Pix in Brazil without a CPF and Mercado Pago in Argentina without a DNI, and spend with the Peanut Card.',
         },
         {
             '@type': 'WebSite',

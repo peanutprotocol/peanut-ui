@@ -76,9 +76,9 @@ export function Hero({ primaryCta, secondaryCta, buttonVisible, customCta, strin
             <CloudsCss clouds={heroClouds} className={`${styles.phoneClouds} md:hidden`} />
             <CloudsCss className={`${styles.desktopClouds} hidden md:block`} />
             <div className={styles.scene}>
-                <h1 ref={headlineRef} className={styles.headline}>
-                    <span className="sr-only">{headline}</span>
-                    <span className={styles.phrase} data-hero-phrase="" aria-hidden>
+                <h1 className="sr-only">{headline}</h1>
+                <div ref={headlineRef} className={styles.headline} aria-hidden="true">
+                    <span className={styles.phrase} data-hero-phrase="">
                         <span className={`${styles.label} font-roboto-flex-extrabold font-extraBlack`}>
                             {strings.heroGetPaid}
                         </span>
@@ -86,7 +86,7 @@ export function Hero({ primaryCta, secondaryCta, buttonVisible, customCta, strin
                             <Title text={strings.heroGlobally} className={styles.accent} />
                         </span>
                     </span>
-                    <span className={styles.phrase} data-hero-phrase="" aria-hidden>
+                    <span className={styles.phrase} data-hero-phrase="">
                         <span className={`${styles.label} font-roboto-flex-extrabold font-extraBlack`}>
                             {strings.heroSpend}
                         </span>
@@ -94,7 +94,7 @@ export function Hero({ primaryCta, secondaryCta, buttonVisible, customCta, strin
                             <Title text={strings.heroLocally} className={styles.accent} />
                         </span>
                     </span>
-                </h1>
+                </div>
                 <AnimateOnView className={`${styles.star} ${styles.starOne}`} y="20px" x="5px">
                     <Image src={Star} alt="" />
                 </AnimateOnView>

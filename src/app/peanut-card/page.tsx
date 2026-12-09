@@ -6,7 +6,7 @@ import { starLpMetadata } from '@/components/Marketing/StarLp/starLpMetadata'
 export const metadata = starLpMetadata({
     title: 'Peanut Card in US dollars | Peanut',
     description:
-        'A virtual card with a balance in US dollars, accepted wherever Visa is accepted. Verification and approval required.',
+        'Spend your digital dollar balance with a virtual Peanut Card accepted wherever Visa is accepted, with Apple Pay and Google Pay where available. Approval required.',
     ogTitle: 'Peanut Card in dollars',
     ogSubtitle: 'Tap in pink.',
     path: STAR_LP_ROUTES.peanutCard,
