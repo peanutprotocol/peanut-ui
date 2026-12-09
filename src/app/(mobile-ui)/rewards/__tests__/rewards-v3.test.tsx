@@ -250,7 +250,9 @@ describe('rewards-v3-example', () => {
         expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until Jan 7')
         expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-mia')).queryByText('Pending')).not.toBeInTheDocument()
-        expect(document.body.textContent).not.toMatch(/\$|earned|Next|reward/i)
+        // the screen title is "Rewards" on ios too (Kush, 9 dec 2026); nothing under it names a reward or money
+        expect(document.body.textContent).toMatch(/^Rewards/)
+        expect(document.body.textContent!.replace(/^Rewards/, '')).not.toMatch(/\$|earned|Next|reward/i)
         expect(screen.queryByTestId('rewards-earned')).not.toBeInTheDocument()
 
         fireEvent.click(screen.getByTestId('rewards-friend-mia'))
@@ -262,7 +264,7 @@ describe('rewards-v3-example', () => {
         expect(sheet.textContent).not.toMatch(/reward|recompensa/i)
     })
 
-    it('with the ios money switch off the load failure names no reward', async () => {
+    it('with the ios money switch off the load failure names no reward under the title', async () => {
         mockIOS = true
         mockIosShowsMoney = false
         mockGetRewards.mockRejectedValue(new Error('down'))
@@ -272,7 +274,7 @@ describe('rewards-v3-example', () => {
             </QueryClientProvider>
         )
         expect(await screen.findByText('This page did not load.')).toBeInTheDocument()
-        expect(document.body.textContent).not.toMatch(/reward|recompensa/i)
+        expect(document.body.textContent!.replace(/^Rewards/, '')).not.toMatch(/reward|recompensa/i)
     })
 })
 
