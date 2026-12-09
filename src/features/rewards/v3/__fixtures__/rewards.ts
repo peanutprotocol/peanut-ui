@@ -132,6 +132,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
             spendBand: 'FROM_10K',
             earnedUsd: 30,
             nextStep: null,
+            allStepsDone: true,
             inReview: false,
             invitedCount: 1,
         },

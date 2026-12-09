@@ -5663,7 +5663,7 @@
         "expiresAll": "Expires {day}",
         "expiresSome": "{amount} expires {day}",
         "earnedSoFar": "Earned so far",
-        "earnedBefore": "Earned before {date}",
+        "earnedBefore": "Earned before {day}",
         "inviteFriends": "Invite friends",
         "peopleInvited": "People invited",
         "statusSignedUp": "Signed up",

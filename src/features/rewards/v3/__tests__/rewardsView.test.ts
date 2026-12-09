@@ -489,7 +489,14 @@ describe('friend row line and ring', () => {
             key: 'friendNext',
             ...next,
         })
-        expect(friendRowLine({ status: 'DORMANT', nextStep: null }, true, false)).toEqual({ key: 'friendAllStepsDone' })
+        expect(friendRowLine({ status: 'DORMANT', nextStep: null, allStepsDone: true }, true, false)).toEqual({
+            key: 'friendAllStepsDone',
+        })
+        // R058: no next step and no done mark is a friend the offer cannot pay: their activity, no step
+        expect(friendRowLine({ status: 'DORMANT', nextStep: null }, true, false)).toEqual({ key: 'statusDormant' })
+        expect(friendRowLine({ status: 'SIGNED_UP', nextStep: null, allStepsDone: false }, true, false)).toEqual({
+            key: 'statusSignedUp',
+        })
     })
 
     it('falls back to the activity once the offer stops, and on ios', () => {

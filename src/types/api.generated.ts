@@ -15729,6 +15729,9 @@ export interface paths {
                          *           "expiresAt": "2027-03-05T12:00:00.000Z"
                          *         }
                          *       },
+                         *       "earnedBeforeDate": "2026-12-15T12:00:00.000Z",
+                         *       "earnedBeforeUsd": 23.18,
+                         *       "earnedSoFarUsd": 1153.18,
                          *       "friends": [
                          *         {
                          *           "avatarKey": null,
@@ -15776,6 +15779,7 @@ export interface paths {
                          *           "status": "SIGNED_UP"
                          *         },
                          *         {
+                         *           "allStepsDone": true,
                          *           "avatarKey": null,
                          *           "earnedUsd": 30,
                          *           "handle": "ben",
@@ -15916,6 +15920,7 @@ export interface paths {
                          *           "unlocksAt": "2026-12-03T19:00:00.000Z"
                          *         }
                          *       ],
+                         *       "rewardsV3Screen": true,
                          *       "season": {
                          *         "endDate": "2027-01-07",
                          *         "id": "season-1",
@@ -15953,8 +15958,19 @@ export interface paths {
                                     expiresAt: string;
                                 } | null;
                             };
+                            /**
+                             * Format: date-time
+                             * @description The user's cutover; the current time when the user has none yet.
+                             */
+                            earnedBeforeDate: string;
+                            /** @description earnedSoFarUsd minus the Rewards shown in the history: the "Earned before" history row. 0 when none. */
+                            earnedBeforeUsd: number;
+                            /** @description Everything Peanut ever paid the user: the old lifetime earnings, the airdrop and the new Rewards granted and not forfeited. The same before and after the user's cutover. */
+                            earnedSoFarUsd: number;
                             /** @description Friends the user invited directly. */
                             friends: {
+                                /** @description True when the friend reached every step that pays the inviter. Absent or false with a null nextStep: no step pays for this friend (market outside the programme, stopped, or a cap), so the app shows no step. */
+                                allStepsDone?: boolean;
                                 /** @description The friend's picked avatar, or null when they picked none. */
                                 avatarKey: string | null;
                                 /** @description What the inviter has earned from this friend, in every state but FORFEITED. */
@@ -15981,15 +15997,6 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "SIGNED_UP" | "ACTIVE" | "DORMANT";
                             }[];
-                            /**
-                             * Format: date-time
-                             * @description The user's cutover; the current time when the user has none yet.
-                             */
-                            earnedBeforeDate: string;
-                            /** @description earnedSoFarUsd minus the rewards shown in the history: the "Earned before" row. 0 when none. */
-                            earnedBeforeUsd: number;
-                            /** @description Everything Peanut ever paid the user. The same before and after the user's cutover. */
-                            earnedSoFarUsd: number;
                             /** @description Lifetime earnings from the old referral programme, for the grey line. 0 when none. */
                             legacyEarnedUsd: number;
                             /** @description The old referral programme balance not claimed yet: accrued minus claimed. Not part of balance. 0 when none. */
@@ -16040,9 +16047,9 @@ export interface paths {
                                  */
                                 unlocksAt: string;
                             }[];
-                            /** @description The running season. Null between seasons. */
-                            /** @description True when the user sees the new Rewards screen: referral v3 is live for them, or a balance was moved. */
+                            /** @description True when the user sees the new Rewards screen: referral v3 is live for them, or a balance of theirs was moved. */
                             rewardsV3Screen: boolean;
+                            /** @description The running season. Null between seasons. */
                             season: {
                                 /**
                                  * Format: date

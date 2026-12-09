@@ -254,7 +254,8 @@ export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
 
 /**
  * the second line of a friend row: while the offer runs (and money shows), the friend's next step or
- * that every step is done; otherwise the friend's activity
+ * that every step is done; otherwise the friend's activity. a friend the offer cannot pay (a market outside
+ * it, a cap) has no next step and did not finish any, so the row names no step (R058)
  */
 export type FriendRowLine =
     | { key: 'friendNext'; spendUsd: number; inviterRewardUsd: number }
@@ -262,13 +263,13 @@ export type FriendRowLine =
     | { key: ReturnType<typeof friendStatusKey> }
 
 export function friendRowLine(
-    friend: Pick<InvitedFriend, 'status' | 'nextStep'>,
+    friend: Pick<InvitedFriend, 'status' | 'nextStep' | 'allStepsDone'>,
     showMoney: boolean,
     offerStopped: boolean
 ): FriendRowLine {
     if (!friendFacts(showMoney, offerStopped).nextStep) return { key: friendStatusKey(friend.status) }
-    if (!friend.nextStep) return { key: 'friendAllStepsDone' }
-    return { key: 'friendNext', ...friend.nextStep }
+    if (friend.nextStep) return { key: 'friendNext', ...friend.nextStep }
+    return { key: friend.allStepsDone ? 'friendAllStepsDone' : friendStatusKey(friend.status) }
 }
 
 /** how far the ring on a friend's avatar reaches toward the next step, 0 to 1; 0 draws no ring */
