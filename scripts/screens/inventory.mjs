@@ -51,6 +51,8 @@ const STAR_LP_ROUTES = new Set([
     '/peanut-card',
     '/request-links',
     '/self-custody',
+    '/tools/argentina-tourist-payment-calculator',
+    '/tools/brazil-pix-tourist-calculator',
 ])
 
 // Reviewed v1 boundaries. Product routes without a scenario stay visible as gaps.

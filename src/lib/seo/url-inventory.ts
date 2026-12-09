@@ -65,6 +65,8 @@ export function getIndexablePages(): IndexablePage[] {
 
         // Public pages
         { path: '/careers', priority: 0.7, changeFrequency: 'monthly' },
+        { path: '/tools/argentina-tourist-payment-calculator', priority: 0.8, changeFrequency: 'weekly' },
+        { path: '/tools/brazil-pix-tourist-calculator', priority: 0.8, changeFrequency: 'weekly' },
         ...Object.values(STAR_LP_ROUTES).map((path) => ({
             path,
             priority: 0.8,
