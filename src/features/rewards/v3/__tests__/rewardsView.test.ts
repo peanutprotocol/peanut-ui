@@ -485,7 +485,7 @@ describe('friend row line and ring', () => {
     const next = { spendUsd: 250, inviterRewardUsd: 10, progress: 0.5 }
 
     it('reads the next step while the offer runs, or that every step is done', () => {
-        expect(friendRowLine({ status: 'ACTIVE', nextStep: next }, true, false)).toEqual({
+        expect(friendRowLine({ status: 'ACTIVE', nextStep: next, allStepsDone: false }, true, false)).toEqual({
             key: 'friendNext',
             ...next,
         })
@@ -493,15 +493,21 @@ describe('friend row line and ring', () => {
             key: 'friendAllStepsDone',
         })
         // R058: no next step and no done mark is a friend the offer cannot pay: their activity, no step
-        expect(friendRowLine({ status: 'DORMANT', nextStep: null }, true, false)).toEqual({ key: 'statusDormant' })
+        expect(friendRowLine({ status: 'DORMANT', nextStep: null, allStepsDone: false }, true, false)).toEqual({
+            key: 'statusDormant',
+        })
         expect(friendRowLine({ status: 'SIGNED_UP', nextStep: null, allStepsDone: false }, true, false)).toEqual({
             key: 'statusSignedUp',
         })
     })
 
     it('falls back to the activity once the offer stops, and on ios', () => {
-        expect(friendRowLine({ status: 'ACTIVE', nextStep: next }, true, true)).toEqual({ key: 'statusActive' })
-        expect(friendRowLine({ status: 'SIGNED_UP', nextStep: next }, false, false)).toEqual({ key: 'statusSignedUp' })
+        expect(friendRowLine({ status: 'ACTIVE', nextStep: next, allStepsDone: false }, true, true)).toEqual({
+            key: 'statusActive',
+        })
+        expect(friendRowLine({ status: 'SIGNED_UP', nextStep: next, allStepsDone: false }, false, false)).toEqual({
+            key: 'statusSignedUp',
+        })
     })
 
     it('draws the ring only for a next step with progress, and never without money or offer', () => {
