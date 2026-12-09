@@ -8,7 +8,7 @@ import { getRewards } from '@/services/rewards'
  * the one GET /rewards query: Home, the invite card, the invite modal, the perk receipt and the rewards screens
  * share its key and its 60 s freshness, so a Home visit followed by any of them reads the cache, not the api
  */
-export const rewardsQueryOptions = (userId: string | undefined) =>
+export const rewardsQueryOptions = (userId: string | null | undefined) =>
     queryOptions({ queryKey: ['rewards', userId], queryFn: getRewards, staleTime: 60_000 })
 
 /** GET /rewards for the signed-in user */
