@@ -12,7 +12,7 @@ import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslatio
 import { useAuth } from '@/context/authContext'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
 import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
-import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
+import { useOldRewardsPromise } from '@/features/rewards/v3/useRewardsV3Screen'
 import { useEffect, useRef } from 'react'
 import QRCode from 'react-qr-code'
 
@@ -38,11 +38,11 @@ export default function InviteFriendsModal({ visible, onClose, username, source 
     const { user } = useAuth()
     const { inviteLink } = generateInviteCodeLink(username, REFERRAL_SOURCES.INVITE_MODAL, origin)
     const offer = sharerSeesReferralOffer(user?.residence, offerLive) ? referralOfferValues() : null
-    const showRewardsV3 = useRewardsV3Screen()
+    const oldPromise = useOldRewardsPromise()
     // outside the offer the v3 rewards screen promises nothing per friend payment, so neither does its modal
-    const noOfferDescription = showRewardsV3
-        ? t('inviteFriendsModal.descriptionNoRewards')
-        : t('inviteFriendsModal.description')
+    const noOfferDescription = oldPromise
+        ? t('inviteFriendsModal.description')
+        : t('inviteFriendsModal.descriptionNoRewards')
     const description = offer ? tOffer('inviteFriendsModal.descriptionOffer', offer) : noOfferDescription
 
     const hasTrackedShow = useRef(false)

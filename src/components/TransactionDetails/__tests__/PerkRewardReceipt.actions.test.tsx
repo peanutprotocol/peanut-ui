@@ -4,10 +4,11 @@ import { IntlWrapper } from '@/test-utils/intl'
 import type { TransactionDetails } from '../transactionTransformer'
 import { PerkRewardReceipt } from '../provider-receipts/PerkRewardReceipt'
 
-let mockRewardsV3 = false
-jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useRewardsV3Screen: () => mockRewardsV3 }))
+// true only once the api has put the user on the old rewards
+let mockOldPromise = true
+jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useOldRewardsPromise: () => mockOldPromise }))
 beforeEach(() => {
-    mockRewardsV3 = false
+    mockOldPromise = true
 })
 
 describe('PerkRewardReceipt actions', () => {
@@ -118,8 +119,8 @@ describe('PerkRewardReceipt invite line', () => {
         expect(screen.getByText(LINE)).toBeInTheDocument()
     })
 
-    test('is gone for a user on the new rewards screen', () => {
-        mockRewardsV3 = true
+    test('is gone for a user on the new rewards screen, and until the api answers', () => {
+        mockOldPromise = false
         renderReceipt()
         expect(screen.queryByText(LINE)).not.toBeInTheDocument()
         expect(document.body.textContent).not.toMatch(/earn/i)

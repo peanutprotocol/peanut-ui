@@ -5710,7 +5710,6 @@
         "paybackPaid": "Devolvido em um {kind, select, QR_PAY {pagamento QR} other {pagamento com cartão}}",
         "paybackPending": "A devolver em um {kind, select, QR_PAY {pagamento QR} other {pagamento com cartão}}",
         "iosCopy": {
-            "title": "Rede",
             "underReviewBody": "O Peanut está verificando isso. Nada a fazer por enquanto.",
             "loadFailed": "Não foi possível carregar esta página.",
             "paidBackFromRewards": "Com Peanut",

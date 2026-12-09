@@ -9,7 +9,7 @@ import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { type HistoryEntryPerkReward } from '@/services/services.types'
 import Badge from '@/components/Global/Badges/Badge'
-import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
+import { useOldRewardsPromise } from '@/features/rewards/v3/useRewardsV3Screen'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useReceiptDateFormatter } from '@/components/TransactionDetails/useReceiptDateFormatter'
 import { receiptDataRowCardClassName } from '@/components/TransactionDetails/receipt-data-row-layout'
@@ -37,7 +37,7 @@ export function PerkRewardReceipt({
     actions: ReactNode
 }) {
     const t = useAppTranslations('transaction')
-    const rewardsV3 = useRewardsV3Screen()
+    const oldPromise = useOldRewardsPromise()
     const formatDate = useReceiptDateFormatter()
 
     return (
@@ -60,7 +60,7 @@ export function PerkRewardReceipt({
                         />
                     )}
                     {/* the line promises rewards as friends pay, which a user on the new rewards no longer gets */}
-                    {!rewardsV3 && <p className="text-body-s text-foreground-secondary">{t('perk.subtitle')}</p>}
+                    {oldPromise && <p className="text-body-s text-foreground-secondary">{t('perk.subtitle')}</p>}
                 </div>
             </div>
 

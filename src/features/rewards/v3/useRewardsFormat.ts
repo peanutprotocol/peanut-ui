@@ -2,14 +2,20 @@
 
 import { useFormatter, useLocale } from 'next-intl'
 import { useCallback } from 'react'
-import { formatAmountNumber } from '@/utils/currency'
+import { formatFiniteDisplay } from '@/utils/currency'
 import { withoutTrailingPeriod } from '@/utils/referral-offer.utils'
 
 /** dollar amounts and short dates ("5 Mar") as the rewards screens print them */
 export function useRewardsFormat() {
     const locale = useLocale()
     const format = useFormatter()
-    const money = useCallback((usd: number) => `$${formatAmountNumber(usd, 2, 2, locale)}`, [locale])
+    // rewards screens always print both decimals ("$10.00"), so a column of amounts lines up; everywhere else
+    // keeps design.md's format with no ".00" (Kush, 9 dec 2026)
+    const money = useCallback(
+        (usd: number) =>
+            `$${formatFiniteDisplay(usd, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'halfExpand' })}`,
+        [locale]
+    )
     // an instant (the cutover) shows in the viewer's own time zone, which the intl provider carries
     const instant = useCallback(
         // pt-BR's short month ends in its own period ("5 de mar."), which a line without one must not show

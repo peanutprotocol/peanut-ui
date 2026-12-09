@@ -33,6 +33,7 @@ import InviteePointsBadge from '@/components/Points/InviteePointsBadge'
 import { profileUrl } from '@/utils/native-routes'
 import { inviteeDisplayName } from '@/features/rewards/utils'
 import { personFrom } from '@/lib/person/person'
+import { RewardsV3Screen } from '@/features/rewards/v3/RewardsV3Screen'
 import { useRewardsV3ScreenState } from '@/features/rewards/v3/useRewardsV3Screen'
 
 const InvitesPage = () => {
@@ -233,6 +234,8 @@ const InvitesRoute = () => {
         if (state === 'on') router.replace('/rewards')
     }, [state, router])
     if (state === 'loading') return <Loading variant="mascot" />
+    // nobody knows which rewards this user has, so the same load failure as /rewards, which retries the read
+    if (state === 'error') return <RewardsV3Screen />
     return state === 'on' ? null : <InvitesPage />
 }
 

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import CarouselCTA from '@/components/Home/HomeCarouselCTA/CarouselCTA'
-import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
+import { useOldRewardsPromise } from '@/features/rewards/v3/useRewardsV3Screen'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useAttention } from '../../AttentionProvider'
 import type { ZoneSurfaceProps } from '../../types'
@@ -11,13 +11,13 @@ const b = (chunks: React.ReactNode) => <b>{chunks}</b>
 
 /**
  * Invite someone: the LatAm cashback copy in Argentina and Brazil, the generic copy elsewhere. Both promise
- * rewards as friends pay, which the new rewards no longer give, so a user on the new rewards screen reads
- * the invite modal's own no-promise copy (the gate InviteFriendsModal uses).
+ * rewards as friends pay, which the new rewards no longer give, so they show only to a user the api has put on
+ * the old rewards; everyone else, and everyone until the api answers, reads the invite modal's no-promise copy.
  */
 export default function InviteCard({ onDismissed }: ZoneSurfaceProps) {
     const t = useAppTranslations('home.carousel')
     const tGlobal = useAppTranslations('global')
-    const rewardsV3 = useRewardsV3Screen()
+    const oldPromise = useOldRewardsPromise()
     const router = useRouter()
     const { state } = useAttention()
     const latam = state.geoCountry === 'AR' || state.geoCountry === 'BR'
@@ -25,8 +25,8 @@ export default function InviteCard({ onDismissed }: ZoneSurfaceProps) {
     const description = latam ? <span>{t.rich('latamInvite.description', { b })}</span> : t('invite.description')
     return (
         <CarouselCTA
-            title={rewardsV3 ? tGlobal('inviteFriendsModal.title') : title}
-            description={rewardsV3 ? tGlobal('inviteFriendsModal.descriptionNoRewards') : description}
+            title={oldPromise ? title : tGlobal('inviteFriendsModal.title')}
+            description={oldPromise ? description : tGlobal('inviteFriendsModal.descriptionNoRewards')}
             concept="rewards"
             onClose={onDismissed}
             onClick={() => router.push('/rewards')}

@@ -41,5 +41,9 @@ export function useRewardsV3ScreenState(): RewardsV3ScreenState {
     return query.isError || query.errorUpdateCount > 0 || noUser ? 'error' : 'loading'
 }
 
-/** whether the new rewards screen is on for this user; off until the api has said so */
-export const useRewardsV3Screen = (): boolean => useRewardsV3ScreenState() === 'on'
+/**
+ * whether copy may promise rewards as friends pay: only once the api has said this user is on the old rewards.
+ * while GET /rewards loads or fails the copy stays neutral, so a user on the new rewards never reads the old
+ * promise first
+ */
+export const useOldRewardsPromise = (): boolean => useRewardsV3ScreenState() === 'off'

@@ -5710,7 +5710,6 @@
         "paybackPaid": "Paid back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
         "paybackPending": "Paying back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
         "iosCopy": {
-            "title": "Network",
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",
             "loadFailed": "This page did not load.",
             "paidBackFromRewards": "Spent from Peanut",

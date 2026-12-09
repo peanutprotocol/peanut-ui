@@ -1,6 +1,6 @@
 /**
- * decision D12: Home's invite card stops promising rewards as friends pay once the user is on the new
- * rewards screen, in every locale. the gate is the one InviteFriendsModal uses.
+ * decision D12: Home's invite card promises rewards as friends pay only to a user the api has put on the old
+ * rewards, in every locale. the gate is the one InviteFriendsModal uses.
  */
 import type { ComponentType, ReactNode } from 'react'
 import { render, screen } from '@testing-library/react'
@@ -9,9 +9,10 @@ import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
 
-let mockRewardsV3 = false
+// true only once the api has put the user on the old rewards; false while it loads, fails, or says new
+let mockOldPromise = true
 let mockCountry: string | null = 'AR'
-jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useRewardsV3Screen: () => mockRewardsV3 }))
+jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useOldRewardsPromise: () => mockOldPromise }))
 jest.mock('../../../AttentionProvider', () => ({ useAttention: () => ({ state: { geoCountry: mockCountry } }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 jest.mock('@/utils/native-platform', () => ({
@@ -47,7 +48,7 @@ function renderCard(locale: keyof typeof LOCALES) {
 }
 
 beforeEach(() => {
-    mockRewardsV3 = false
+    mockOldPromise = true
     mockCountry = 'AR'
 })
 
@@ -57,9 +58,9 @@ describe('InviteCard', () => {
     })
 
     it.each(Object.keys(LOCALES) as (keyof typeof LOCALES)[])(
-        'on the new rewards screen promises no earnings, in Argentina and elsewhere (%s)',
+        'on the new rewards screen, and until the api answers, promises no earnings anywhere (%s)',
         (locale) => {
-            mockRewardsV3 = true
+            mockOldPromise = false
             for (const country of ['AR', 'BR', 'US', null]) {
                 mockCountry = country
                 const card = renderCard(locale)
