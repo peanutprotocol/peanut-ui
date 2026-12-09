@@ -15975,9 +15975,9 @@ export interface paths {
                              * @description When the user's old balance moved into Rewards. The current time while it has not moved.
                              */
                             earnedBeforeDate: string;
-                            /** @description The history row "Earned before {date}": earnedSoFarUsd minus the amountUsd of every Reward in rewards that is not FORFEITED. 0 when the Rewards account for all of it. */
+                            /** @description The history row "Earned before {date}": earnedSoFarUsd minus the amountUsd of every Reward in rewards that is not FORFEITED and the spentUsd of every FORFEITED one. 0 when the Rewards account for all of it. */
                             earnedBeforeUsd: number;
-                            /** @description Everything Peanut ever paid the user: perks and cashback, old referral earnings, the airdrop, and every Reward not FORFEITED. Moving the old balance into Rewards does not change it. Never below balance.availableUsd + legacyPendingUsd. */
+                            /** @description Everything Peanut ever paid the user: perks and cashback, old referral earnings, the airdrop, every Reward not FORFEITED, and the spentUsd of each FORFEITED one. Moving the old balance into Rewards does not change it. Never below balance.availableUsd + legacyPendingUsd. */
                             earnedSoFarUsd: number;
                             /** @description Friends the user invited directly. */
                             friends: {
@@ -16051,7 +16051,7 @@ export interface paths {
                                 reason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK" | "LEGACY_REFERRAL" | "LEGACY_AIRDROP";
                                 /** @description The season this Reward belongs to. Null for a Reward outside the seasons. */
                                 seasonId: string | null;
-                                /** @description What was paid back from this Reward. A FORFEITED Reward keeps its spent part in earnedSoFarUsd. */
+                                /** @description What was paid back from this Reward so far, in every state. A FORFEITED Reward counts in the history for this part only. */
                                 spentUsd: number;
                                 /** @enum {string} */
                                 state: "LOCKED" | "AVAILABLE" | "EXPIRING" | "IN_REVIEW" | "SPENT" | "EXPIRED" | "FORFEITED";

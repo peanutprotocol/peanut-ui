@@ -31191,12 +31191,12 @@
 											"type": "string"
 										},
 										"earnedBeforeUsd": {
-											"description": "The history row \"Earned before {date}\": earnedSoFarUsd minus the amountUsd of every Reward in rewards that is not FORFEITED. 0 when the Rewards account for all of it.",
+											"description": "The history row \"Earned before {date}\": earnedSoFarUsd minus the amountUsd of every Reward in rewards that is not FORFEITED and the spentUsd of every FORFEITED one. 0 when the Rewards account for all of it.",
 											"minimum": 0,
 											"type": "number"
 										},
 										"earnedSoFarUsd": {
-											"description": "Everything Peanut ever paid the user: perks and cashback, old referral earnings, the airdrop, and every Reward not FORFEITED. Moving the old balance into Rewards does not change it. Never below balance.availableUsd + legacyPendingUsd.",
+											"description": "Everything Peanut ever paid the user: perks and cashback, old referral earnings, the airdrop, every Reward not FORFEITED, and the spentUsd of each FORFEITED one. Moving the old balance into Rewards does not change it. Never below balance.availableUsd + legacyPendingUsd.",
 											"minimum": 0,
 											"type": "number"
 										},
@@ -31443,7 +31443,8 @@
 														"description": "The season this Reward belongs to. Null for a Reward outside the seasons."
 													},
 													"spentUsd": {
-														"description": "What was paid back from this Reward. A FORFEITED Reward keeps its spent part in earnedSoFarUsd.",
+														"description": "What was paid back from this Reward so far, in every state. A FORFEITED Reward counts in the history for this part only.",
+														"minimum": 0,
 														"type": "number"
 													},
 													"state": {
@@ -31468,14 +31469,14 @@
 													"id",
 													"state",
 													"amountUsd",
+													"spentUsd",
 													"reason",
 													"friendId",
 													"seasonId",
 													"earnedAt",
 													"unlocksAt",
 													"expiresAt",
-													"closedAt",
-													"spentUsd"
+													"closedAt"
 												],
 												"type": "object"
 											},
