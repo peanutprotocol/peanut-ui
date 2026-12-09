@@ -22,6 +22,20 @@ export function balanceExpiry(balance: RewardsBalance): { amountUsd: number; at:
 export const spendableUsd = (usd: number): number =>
     Number(printableUsdc(parseUnits(usd.toFixed(PEANUT_WALLET_TOKEN_DECIMALS), PEANUT_WALLET_TOKEN_DECIMALS)))
 
+/**
+ * the headline: what the user can spend now. the balance plus the balance not moved into it yet
+ * (legacyPendingUsd reads 0 once the user's balance moved, so the same dollars never count twice)
+ */
+export const rewardsSpendUsd = (data: Pick<RewardsResponse, 'balance' | 'legacyPendingUsd'>): number =>
+    spendableUsd(data.balance.availableUsd + (data.legacyPendingUsd ?? 0))
+
+/** home's "rewards waiting" card counts the new balance for a user on the new screen, else what the old screen shows */
+export const rewardsWaitingUsd = (
+    rewards: Pick<RewardsResponse, 'balance' | 'legacyPendingUsd'> | undefined,
+    newScreen: boolean,
+    oldPendingUsd: number | undefined
+): number | undefined => (newScreen && rewards ? rewardsSpendUsd(rewards) : oldPendingUsd)
+
 const SPEND_BAND_KEYS: Record<SpendBand, 'spendUnder100' | 'spend100To10k' | 'spend10kPlus'> = {
     UNDER_100: 'spendUnder100',
     FROM_100_TO_10K: 'spend100To10k',
@@ -112,7 +126,7 @@ export function rewardReasonLabel(
         BUG_BOUNTY: { key: 'reasonBugBounty' },
         APOLOGY: { key: 'reasonApology' },
         WIN_BACK: { key: 'reasonWinBack' },
-        // the v2 cutover moves old invite balances and airdrops here; the user knew both as one old balance
+        // the cutover moves invite balances and airdrops here; the user knew both as one balance
         LEGACY_REFERRAL: { key: 'reasonLegacy' },
         LEGACY_AIRDROP: { key: 'reasonLegacy' },
     }
@@ -143,7 +157,7 @@ export type RewardsHistoryRow = RewardHistoryRow | PaybackHistoryRow
 export const paybackReceiptPath = (row: Pick<PaybackHistoryRow, 'id' | 'paymentKind'>): string =>
     `/receipt/${encodeURIComponent(row.id)}?kind=${row.paymentKind}`
 
-/** rewards lists this many friends, newest first as the api sends them; "See all" opens the people invited page */
+/** rewards lists this many friends, in the api's order (active first); "See all" opens the people invited page */
 export const REWARDS_FRIENDS_PREVIEW = 3
 
 // a payback still on its way waits like a reward that has not unlocked
@@ -153,7 +167,7 @@ const isLegacy = (reason: RewardReason) => reason === 'LEGACY_REFERRAL' || reaso
 
 /**
  * the rewards history: each reward and each payment Rewards paid back, waiting rows first, then the latest
- * (a reward by when it was earned, a payback by its date). the old v2 lots read as one "Old balance"
+ * (a reward by when it was earned, a payback by its date). the moved lots read as one "Added to Rewards"
  * row per badge, because the user knew them as one balance, not as separate lots
  */
 export function rewardHistoryRows(
@@ -206,11 +220,22 @@ export function rewardHistoryRows(
         .map(({ earnedAt: _earnedAt, ...row }) => row)
 }
 
-/** nothing earned and nobody invited: the screen is only the balance card and the offer */
-export const rewardsEmpty = (data: Pick<RewardsResponse, 'rewards' | 'friends'>): boolean =>
-    data.rewards.length === 0 && data.friends.length === 0
+/**
+ * the history's last row: everything earned before the user's cutover, so the rows add up to "Earned so far".
+ * a record, not money to spend: no badge and no tap. null when there is nothing to show
+ */
+export const earnedBeforeRow = (
+    data: Pick<RewardsResponse, 'earnedBeforeUsd' | 'earnedBeforeDate'>
+): { amountUsd: number; at: string } | null =>
+    data.earnedBeforeUsd > 0 ? { amountUsd: data.earnedBeforeUsd, at: data.earnedBeforeDate } : null
 
-/** ios shows no dollars on rewards until the store allows it (guess, konrad q4) */
+/** nobody invited, nothing to spend and nothing ever earned: the screen is only the balance card and the offer */
+export const rewardsEmpty = (
+    data: Pick<RewardsResponse, 'rewards' | 'friends' | 'balance' | 'legacyPendingUsd' | 'earnedSoFarUsd'>
+): boolean =>
+    data.rewards.length === 0 && data.friends.length === 0 && rewardsSpendUsd(data) === 0 && data.earnedSoFarUsd === 0
+
+/** ios shows dollars like every platform (decided 9 dec, REFERRAL_V3_IOS_SHOWS_MONEY); false brings back the no-money screen */
 export const rewardsShowMoney = (isIOSNative: boolean, iosShowsMoney: boolean): boolean => !isIOSNative || iosShowsMoney
 
 /** peanut stopped the offer by hand, from the api or from the config stand-in */

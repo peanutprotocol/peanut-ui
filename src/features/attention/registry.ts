@@ -353,7 +353,7 @@ export const rewards = defineAsk('rewards', {
     version: (s) => (s.rewardsPendingUsd === undefined ? undefined : String(s.rewardsPendingUsd)),
 }) // N20
 
-// the referral v3 invite prompt after a recent trigger (TASK-25382, TASK-25297); behind the rewards-v3-screen PostHog flag (useRewardsV3Screen).
+// the referral v3 invite prompt after a recent trigger (TASK-25382, TASK-25297); for users the api puts on the new rewards screen (useRewardsV3ScreenFrom).
 // the weekly cap (REFERRAL_V3_INVITE_PROMPT_COOLDOWN_DAYS) counts from its last show, answered or not;
 // its surface also answers with a snooze of the same length
 export const referralInvite = defineAsk('referral-invite', {

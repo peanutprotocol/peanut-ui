@@ -15981,6 +15981,15 @@ export interface paths {
                                 /** @enum {string} */
                                 status: "SIGNED_UP" | "ACTIVE" | "DORMANT";
                             }[];
+                            /**
+                             * Format: date-time
+                             * @description The user's cutover; the current time when the user has none yet.
+                             */
+                            earnedBeforeDate: string;
+                            /** @description earnedSoFarUsd minus the rewards shown in the history: the "Earned before" row. 0 when none. */
+                            earnedBeforeUsd: number;
+                            /** @description Everything Peanut ever paid the user. The same before and after the user's cutover. */
+                            earnedSoFarUsd: number;
                             /** @description Lifetime earnings from the old referral programme, for the grey line. 0 when none. */
                             legacyEarnedUsd: number;
                             /** @description The old referral programme balance not claimed yet: accrued minus claimed. Not part of balance. 0 when none. */
@@ -16032,6 +16041,8 @@ export interface paths {
                                 unlocksAt: string;
                             }[];
                             /** @description The running season. Null between seasons. */
+                            /** @description True when the user sees the new Rewards screen: referral v3 is live for them, or a balance was moved. */
+                            rewardsV3Screen: boolean;
                             season: {
                                 /**
                                  * Format: date

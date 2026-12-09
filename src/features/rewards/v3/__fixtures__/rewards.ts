@@ -7,6 +7,10 @@ const MIA = '00000000-0000-4000-8000-000000000202'
 const TOM = '00000000-0000-4000-8000-000000000203'
 const BEN = '00000000-0000-4000-8000-000000000204'
 
+// a user with no cutover yet gets the current time as the "Earned before" date (the fixtures' 15 dec 2026)
+const NOW = '2026-12-15T12:00:00.000Z'
+const CUTOVER_AT = '2026-12-01T12:00:00.000Z'
+
 const reward = (
     n: number,
     state: RewardsResponse['rewards'][number]['state'],
@@ -143,6 +147,10 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
         ],
     },
     legacyEarnedUsd: 23.18,
+    earnedSoFarUsd: 1153.18,
+    earnedBeforeUsd: 23.18,
+    earnedBeforeDate: NOW,
+    rewardsV3Screen: true,
     legacyPendingUsd: 12.4,
     offerStopped: false,
     paybacks: [
@@ -218,6 +226,10 @@ export const REWARDS_SCREEN_DEFAULT: RewardsResponse = {
     ],
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 23.18,
+    earnedSoFarUsd: 113.18,
+    earnedBeforeUsd: 23.18,
+    earnedBeforeDate: NOW,
+    rewardsV3Screen: true,
     offerStopped: false,
     paybacks: [],
 }
@@ -270,6 +282,10 @@ export const REWARDS_ALL_STATES: RewardsResponse = {
     ],
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
+    earnedSoFarUsd: 70,
+    earnedBeforeUsd: 0,
+    earnedBeforeDate: NOW,
+    rewardsV3Screen: true,
     offerStopped: false,
     paybacks: [],
 }
@@ -281,6 +297,10 @@ export const REWARDS_NEW_INVITER: RewardsResponse = {
     friends: [],
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
+    earnedSoFarUsd: 0,
+    earnedBeforeUsd: 0,
+    earnedBeforeDate: NOW,
+    rewardsV3Screen: true,
     offerStopped: false,
     paybacks: [],
 }
@@ -298,6 +318,10 @@ export const REWARDS_ONE_IN_REVIEW: RewardsResponse = {
     ],
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
+    earnedSoFarUsd: 20,
+    earnedBeforeUsd: 0,
+    earnedBeforeDate: NOW,
+    rewardsV3Screen: true,
     offerStopped: false,
     paybacks: [],
 }
@@ -327,11 +351,15 @@ export const REWARDS_FIRST_FRIEND_REWARD: RewardsResponse = {
     friends: [],
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
+    earnedSoFarUsd: 10,
+    earnedBeforeUsd: 0,
+    earnedBeforeDate: NOW,
+    rewardsV3Screen: true,
     offerStopped: false,
     paybacks: [],
 }
 
-// assumed cutover 1 dec 2026; migrated v2 lots expire 30 days later (api LEGACY_REWARD_EXPIRY_DAYS, kush 4 dec)
+// cutover 1 dec 2026; moved balances expire 30 days later (api LEGACY_REWARD_EXPIRY_DAYS)
 const LEGACY_EXPIRES_AT = '2026-12-31T12:00:00.000Z'
 const legacyLot = (
     n: number,
@@ -344,8 +372,8 @@ const legacyLot = (
     reason,
     friendId: null,
     seasonId: null,
-    earnedAt: '2026-12-01T12:00:00.000Z',
-    unlocksAt: '2026-12-01T12:00:00.000Z',
+    earnedAt: CUTOVER_AT,
+    unlocksAt: CUTOVER_AT,
     expiresAt: LEGACY_EXPIRES_AT,
     closedAt: null,
 })
@@ -374,6 +402,10 @@ export const REWARDS_LEGACY: RewardsResponse = {
     friends: [{ ...REWARDS_EXAMPLE.friends[0], earnedUsd: 20 }],
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 23.18,
+    earnedSoFarUsd: 43.18,
+    earnedBeforeUsd: 10.78,
+    earnedBeforeDate: CUTOVER_AT,
+    rewardsV3Screen: true,
     offerStopped: false,
     paybacks: [],
 }
@@ -417,6 +449,10 @@ export const REWARDS_FRIEND_STEP: RewardsResponse = {
     friends: [SAM_FRIEND],
     season: REWARDS_EXAMPLE.season,
     legacyEarnedUsd: 0,
+    earnedSoFarUsd: 20,
+    earnedBeforeUsd: 0,
+    earnedBeforeDate: NOW,
+    rewardsV3Screen: true,
     offerStopped: false,
     paybacks: [],
 }
@@ -450,3 +486,56 @@ export const REWARDS_CIRCLE_CROWDED: RewardsResponse = {
         invitedCount: i % 4,
     })),
 }
+
+/**
+ * one user on each side of their cutover (decisions D2, D15). before: the balance not claimed yet is
+ * legacyPendingUsd, outside the balance, and the history is empty. after: the same dollars are one moved lot
+ * inside the balance. "Earned so far" is the same on both sides
+ */
+const cutoverPair = (
+    earnedSoFarUsd: number,
+    unclaimedUsd: number,
+    reason: 'LEGACY_REFERRAL' | 'LEGACY_AIRDROP',
+    friends: RewardsResponse['friends']
+): { before: RewardsResponse; after: RewardsResponse } => {
+    const base = {
+        friends,
+        season: REWARDS_EXAMPLE.season,
+        legacyEarnedUsd: earnedSoFarUsd,
+        earnedSoFarUsd,
+        rewardsV3Screen: true,
+        offerStopped: false,
+        paybacks: [],
+    }
+    return {
+        before: {
+            ...base,
+            balance: { availableUsd: 0, lockedUsd: 0, inReviewUsd: 0, nextExpiry: null },
+            rewards: [],
+            legacyPendingUsd: unclaimedUsd,
+            earnedBeforeUsd: earnedSoFarUsd,
+            earnedBeforeDate: NOW,
+        },
+        after: {
+            ...base,
+            balance: {
+                availableUsd: unclaimedUsd,
+                lockedUsd: 0,
+                inReviewUsd: 0,
+                nextExpiry: { amountUsd: unclaimedUsd, expiresAt: LEGACY_EXPIRES_AT },
+            },
+            rewards: [legacyLot(1, reason, unclaimedUsd)],
+            legacyPendingUsd: 0,
+            // cents, so 275.38 - 265.97 reads 9.41
+            earnedBeforeUsd: Math.round((earnedSoFarUsd - unclaimedUsd) * 100) / 100,
+            earnedBeforeDate: CUTOVER_AT,
+        },
+    }
+}
+
+/** earned $275.38 over time, $265.97 of it not claimed at the cutover */
+export const REWARDS_CUTOVER_MOST_UNCLAIMED = cutoverPair(275.38, 265.97, 'LEGACY_REFERRAL', REWARDS_EXAMPLE.friends)
+/** earned $816.75 over time and claimed nearly all of it: 2 cents moved */
+export const REWARDS_CUTOVER_MOST_CLAIMED = cutoverPair(816.75, 0.02, 'LEGACY_REFERRAL', REWARDS_EXAMPLE.friends)
+/** only the june airdrop, never claimed, and nobody invited */
+export const REWARDS_CUTOVER_AIRDROP_ONLY = cutoverPair(10, 10, 'LEGACY_AIRDROP', [])

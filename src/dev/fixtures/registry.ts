@@ -47,6 +47,7 @@ import {
     REWARDS_CIRCLE_BUSY,
     REWARDS_CIRCLE_CROWDED,
     REWARDS_CIRCLE_NO_INVITES,
+    REWARDS_CUTOVER_MOST_UNCLAIMED,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
     REWARDS_ONE_IN_REVIEW,
@@ -4205,7 +4206,7 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Points total, tier badge and invite list.',
         responses: { 'GET /points/cash-status': CASH_STATUS_EARNED, 'GET /points/invites': INVITES_ONE },
     },
-    // referral v3: names starting rewards-v3- open the new Rewards screen whatever the rewards-v3-screen flag says
+    // referral v3: names starting rewards-v3- open the new Rewards screen whatever GET /rewards says
     'rewards-v3-example': {
         route: '/rewards',
         about: 'Referral v3 Rewards: a $30 balance (its history behind a link), the Navidad season row, the newest 3 of four friends with their next step and See all, one reward pending.',
@@ -4242,7 +4243,7 @@ export const FIXTURES: Record<string, Fixture> = {
                 name: 'Rewards: every Reward with its state',
                 flow: 'Rewards',
                 route: '/rewards',
-                clickTestIds: ['rewards-history'],
+                clickTestIds: ['rewards-earned'],
                 expectSelector: '[data-testid="rewards-history-sheet"]',
             },
         ],
@@ -4307,7 +4308,7 @@ export const FIXTURES: Record<string, Fixture> = {
                 name: 'Rewards: the history sheet with every badge',
                 flow: 'Rewards',
                 route: '/rewards',
-                clickTestIds: ['rewards-history'],
+                clickTestIds: ['rewards-earned'],
                 expectSelector: '[data-testid="rewards-history-sheet"]',
             },
             {
@@ -4315,7 +4316,7 @@ export const FIXTURES: Record<string, Fixture> = {
                 name: 'Rewards: How rewards work, from an On the way row',
                 flow: 'Rewards',
                 route: '/rewards',
-                clickTestIds: ['rewards-history', 'rewards-history-sheet-row-00000000-0000-4000-8000-000000000103'],
+                clickTestIds: ['rewards-earned', 'rewards-history-sheet-row-00000000-0000-4000-8000-000000000103'],
                 expectSelector: '[data-testid="rewards-how-it-works"]',
             },
             {
@@ -4323,7 +4324,7 @@ export const FIXTURES: Record<string, Fixture> = {
                 name: 'Rewards: a Not approved reward, from the history sheet',
                 flow: 'Rewards',
                 route: '/rewards',
-                clickTestIds: ['rewards-history', 'rewards-history-sheet-row-00000000-0000-4000-8000-000000000112'],
+                clickTestIds: ['rewards-earned', 'rewards-history-sheet-row-00000000-0000-4000-8000-000000000112'],
                 expectSelector: '[data-testid="rewards-not-approved"]',
             },
             {
@@ -4347,7 +4348,7 @@ export const FIXTURES: Record<string, Fixture> = {
                 name: 'Rewards: the history sheet with the payments paid back',
                 flow: 'Rewards',
                 route: '/rewards',
-                clickTestIds: ['rewards-history'],
+                clickTestIds: ['rewards-earned'],
                 expectSelector: '[data-testid="rewards-history-sheet"]',
             },
         ],
@@ -4434,12 +4435,26 @@ export const FIXTURES: Record<string, Fixture> = {
                 name: 'Rewards: migrated v2 Rewards in the history',
                 flow: 'Rewards',
                 route: '/rewards',
-                clickTestIds: ['rewards-history'],
+                clickTestIds: ['rewards-earned'],
                 expectSelector: '[data-testid="rewards-history-sheet"]',
             },
         ],
     },
-    // the rewards-v3- prefix turns the rewards-v3-screen flag on for this capture only
+    'rewards-v3-before-cutover': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 Rewards before the user\'s cutover: the $265.97 not claimed yet is the headline with no expiry, and "Earned so far" takes no tap because the history is empty.',
+        responses: { 'GET /rewards': REWARDS_CUTOVER_MOST_UNCLAIMED.before },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-cutover': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 Rewards right after the user\'s cutover: the same $265.97 is in the balance with its expiry, and "Earned so far" opens a history that adds up to it.',
+        responses: { 'GET /rewards': REWARDS_CUTOVER_MOST_UNCLAIMED.after },
+        completeResponses: ['GET /rewards'],
+    },
+    // the rewards-v3- prefix turns the new rewards screen on for this capture
     'rewards-v3-invite-prompt': {
         capture: { expectSelector: INVITE_PROMPT_SELECTOR },
         route: '/home',

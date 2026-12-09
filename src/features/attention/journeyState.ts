@@ -41,7 +41,8 @@ import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDeposi
 import { pointsApi } from '@/services/points'
 import { getRewards } from '@/services/rewards'
 import { inviteTriggerFact } from '@/features/rewards/v3/inviteTrigger'
-import { useRewardsV3Screen } from '@/features/rewards/v3/useRewardsV3Screen'
+import { rewardsWaitingUsd } from '@/features/rewards/v3/rewardsView'
+import { useRewardsV3ScreenFrom } from '@/features/rewards/v3/useRewardsV3Screen'
 import type { HistoryEntry } from '@/utils/history.utils'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { downloadPromptAllowedByFixture } from '@/dev/fixtures/active'
@@ -409,15 +410,16 @@ export function useJourneyState(): JourneyState {
         staleTime: 60_000,
         retry: 1,
     })
-    // same key as the referral v3 rewards screen, so the two read one answer; read once per visit, never polled
-    const rewardsV3On = useRewardsV3Screen()
+    // same key as the referral v3 rewards screen, so the two read one answer; read once per visit, never polled.
+    // the answer also says whether this user is on the new screen, so every user's Home reads it
     const rewardsV3 = useQuery({
         queryKey: ['rewards', userId],
         queryFn: getRewards,
-        enabled: !!userId && rewardsV3On && onHome,
+        enabled: !!userId && onHome,
         staleTime: 60_000,
         retry: 1,
     })
+    const rewardsV3On = useRewardsV3ScreenFrom(rewardsV3.data)
     // a failed read is no trigger, not a prompt held forever
     const referralInviteTrigger = fact(
         'referralInviteTrigger',
@@ -630,7 +632,11 @@ export function useJourneyState(): JourneyState {
                     hasEmail: !!user?.user?.email,
                     hasFullName: !!user?.user?.fullName,
                     // a failed request is no card, not a card held forever
-                    rewardsPendingUsd: cashStatus.isError ? 0 : cashStatus.data?.data?.rewards?.pendingUsd,
+                    rewardsPendingUsd: rewardsWaitingUsd(
+                        rewardsV3.data,
+                        rewardsV3On,
+                        cashStatus.isError ? 0 : cashStatus.data?.data?.rewards?.pendingUsd
+                    ),
                     referralInviteTrigger,
                     serverLedger: user?.attention,
                     arrival: !arrivalChecked ? 'unknown' : arrival ? 'raised' : 'none',
@@ -680,6 +686,8 @@ export function useJourneyState(): JourneyState {
             latestHistory,
             cashStatus.isError,
             cashStatus.data,
+            rewardsV3.data,
+            rewardsV3On,
             referralInviteTrigger,
             arrival,
             arrivalChecked,

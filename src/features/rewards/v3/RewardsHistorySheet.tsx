@@ -1,23 +1,28 @@
 'use client'
 
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
+import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Section } from '@/components/0_Bruddle/Section'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { PaybackHistoryItem } from './PaybackHistoryItem'
 import { RewardHistoryItem } from './RewardHistoryItem'
 import type { RewardHistoryRow, RewardsHistoryRow } from './rewardsView'
+import { useRewardsFormat } from './useRewardsFormat'
 
 interface RewardsHistorySheetProps {
     rows: RewardsHistoryRow[]
+    /** what the user earned before their cutover: the last row, so the rows add up to "Earned so far" */
+    earnedBefore: { amountUsd: number; at: string } | null
     open: boolean
     onClose: () => void
     onExplain: (row: RewardHistoryRow, explainer: 'howItWorks' | 'notApproved') => void
 }
 
 /** every reward and every payment paid back, in the screen's order: waiting ones first, then the latest */
-export function RewardsHistorySheet({ rows, open, onClose, onExplain }: RewardsHistorySheetProps) {
+export function RewardsHistorySheet({ rows, earnedBefore, open, onClose, onExplain }: RewardsHistorySheetProps) {
     const t = useAppTranslations('referralRewards')
+    const { money, instant } = useRewardsFormat()
 
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -39,6 +44,14 @@ export function RewardsHistorySheet({ rows, open, onClose, onExplain }: RewardsH
                                     data-testid={`rewards-history-sheet-row-${row.id}`}
                                 />
                             )
+                        )}
+                        {/* a record, not money to spend: no status badge and no tap */}
+                        {earnedBefore && (
+                            <ListItem
+                                data-testid="rewards-history-earned-before"
+                                title={t('earnedBefore', { date: instant(earnedBefore.at) })}
+                                trailing={<span className="text-body-m-semibold">{money(earnedBefore.amountUsd)}</span>}
+                            />
                         )}
                     </ListGroup>
                 </Section>

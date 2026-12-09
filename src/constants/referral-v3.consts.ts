@@ -46,8 +46,8 @@ export const REFERRAL_V3_REWARD_LIFE_MONTHS = 3
 // stand-in for the backend stop switch until the rewards api exposes it; true hides every offer line
 export const REFERRAL_V3_OFFER_STOPPED = false
 
-// guess, konrad q4: ios copy shows points, not dollars
-export const REFERRAL_V3_IOS_SHOWS_MONEY = false
+// decided 9 dec 2026: ios shows dollars, as the rewards screen before it did there
+export const REFERRAL_V3_IOS_SHOWS_MONEY = true
 
 // the one in-app invite prompt (TASK-25382, TASK-25297) opens after a recent trigger: the invited friend's
 // own $10 (REFERRAL_FRIEND), a friend's step (REFERRAL_INVITER), a deposit of at least

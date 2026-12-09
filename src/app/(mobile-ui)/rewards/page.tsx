@@ -7,9 +7,10 @@ import { useRewardsV3ScreenState } from '@/features/rewards/v3/useRewardsV3Scree
 
 const PointsPage = () => {
     const state = useRewardsV3ScreenState()
-    // while PostHog answers, the screen's own loading state, so the old screen never flashes first
+    // while the api answers, the screen's own loading state, so the old screen never flashes first
     if (state === 'loading') return <Loading variant="mascot" />
-    return state === 'on' ? <RewardsV3Screen /> : <RewardsPage />
+    // a failed read lands on the new screen's own load failure, which retries the same request
+    return state === 'off' ? <RewardsPage /> : <RewardsV3Screen />
 }
 
 export default PointsPage

@@ -232,7 +232,7 @@
                 },
                 "rewards": {
                     "title": "Você tem pontos esperando",
-                    "description": "Abra Pontos para ver o que você ganhou."
+                    "description": "Abra Recompensas para ver o que você ganhou."
                 }
             },
             "card": {
@@ -272,7 +272,7 @@
             },
             "rewards": {
                 "title": "Você tem recompensas esperando",
-                "description": "Abra Pontos para ver o que você ganhou."
+                "description": "Abra Recompensas para ver o que você ganhou."
             },
             "completeProfile": {
                 "title": "Complete seu perfil",
@@ -5659,8 +5659,11 @@
     },
     "referralRewards": {
         "title": "Recompensas",
-        "toSpend": "Você tem recompensas para gastar no cartão ou QR.",
-        "expires": "{amount} vence em {day}.",
+        "toSpend": "Para gastar com cartão ou QR",
+        "expiresAll": "Expira em {day}",
+        "expiresSome": "{amount} expira em {day}",
+        "earnedSoFar": "Total ganho",
+        "earnedBefore": "Ganho até {date}",
         "inviteFriends": "Convide amigos",
         "peopleInvited": "Pessoas convidadas",
         "statusSignedUp": "Cadastrado",
@@ -5688,7 +5691,7 @@
         "offerNone": "Compartilhe seu link para que seus amigos entrem no Peanut com você.",
         "offerNoneHeading": "Convide seus amigos",
         "seeAll": "Ver tudo",
-        "reasonLegacy": "Saldo antigo",
+        "reasonLegacy": "Adicionado às recompensas",
         "rewardAmount": "Recompensa de {amount}",
         "howTitle": "Como as recompensas funcionam",
         "howStep1Title": "Um amigo gasta.",
