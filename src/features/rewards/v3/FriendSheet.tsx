@@ -5,7 +5,7 @@ import { Card } from '@/components/0_Bruddle/Card'
 import ProgressBar from '@/components/0_Bruddle/ProgressBar'
 import Badge from '@/components/Global/Badges/Badge'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import {
@@ -33,7 +33,7 @@ interface FriendSheetProps {
  * without money), then one card with the next step and its bar first, what the inviter earned, and what still waits
  */
 export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }: FriendSheetProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const { money } = useRewardsFormat()
     const facts = friendFacts(showMoney, offerStopped)
     const next = facts.nextStep ? friend?.nextStep : null

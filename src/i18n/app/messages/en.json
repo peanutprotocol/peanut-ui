@@ -232,7 +232,7 @@
                 },
                 "rewards": {
                     "title": "You have points waiting",
-                    "description": "Open Points to see what you have earned."
+                    "description": "Open Rewards to see what you have earned."
                 }
             },
             "card": {
@@ -272,7 +272,7 @@
             },
             "rewards": {
                 "title": "You have rewards waiting",
-                "description": "Open Points to see what you have earned."
+                "description": "Open Rewards to see what you have earned."
             },
             "completeProfile": {
                 "title": "Complete your profile",
@@ -5659,8 +5659,10 @@
     },
     "referralRewards": {
         "title": "Rewards",
-        "toSpend": "You have rewards to spend on card or QR.",
-        "expires": "{amount} expires {day}.",
+        "toSpend": "To spend on card or QR",
+        "expires": "{part, select, all {Expires {day}} other {{amount} expires {day}}}",
+        "earnedSoFar": "Earned so far",
+        "earnedBefore": "Earned before {day}",
         "inviteFriends": "Invite friends",
         "peopleInvited": "People invited",
         "statusSignedUp": "Signed up",
@@ -5688,7 +5690,7 @@
         "offerNone": "Share your link so friends can join you on Peanut.",
         "offerNoneHeading": "Invite your friends",
         "seeAll": "See all",
-        "reasonLegacy": "Old balance",
+        "reasonLegacy": "Added to Rewards",
         "rewardAmount": "{amount} reward",
         "howTitle": "How rewards work",
         "howStep1Title": "A friend spends.",
@@ -5707,7 +5709,6 @@
         "paybackPaid": "Paid back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
         "paybackPending": "Paying back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
         "iosCopy": {
-            "title": "Network",
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",
             "loadFailed": "This page did not load.",
             "paidBackFromRewards": "Spent from Peanut",

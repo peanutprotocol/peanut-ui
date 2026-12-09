@@ -86,12 +86,17 @@ jest.mock('@/utils/capacitor', () => ({
 }))
 // undefined keeps the config's value; one test turns the stop switch on
 let mockOfferStopped: boolean | undefined
+// undefined keeps the config's value (ios shows the money line, decision D7); one test turns it off
+let mockIosShowsMoney: boolean | undefined
 jest.mock('@/constants/referral-v3.consts', () => {
     const actual = jest.requireActual('@/constants/referral-v3.consts')
     return {
         ...actual,
         get REFERRAL_V3_OFFER_STOPPED() {
             return mockOfferStopped ?? actual.REFERRAL_V3_OFFER_STOPPED
+        },
+        get REFERRAL_V3_IOS_SHOWS_MONEY() {
+            return mockIosShowsMoney ?? actual.REFERRAL_V3_IOS_SHOWS_MONEY
         },
     }
 })
@@ -215,6 +220,7 @@ beforeEach(() => {
     mockIOSNative = false
     mockCapacitorIOS = false
     mockOfferStopped = undefined
+    mockIosShowsMoney = undefined
     for (const key of Object.keys(mockFlags)) delete mockFlags[key]
     // stands in for the api: it finds the friend's market by the residence answer sent (argentina, brazil)
     mockValidateInviter.mockImplementation(async (_code: string, country?: string) => ({
@@ -961,9 +967,21 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
     })
 
     it.each(['en', 'es-419', 'es-AR', 'pt-BR'] as const)(
-        '(%s) on iOS says points for the person’s own card or QR payments, with no dollars, friends or end date',
+        '(%s) on iOS shows the same money line as the web (decision D7)',
         async (locale) => {
             mockIOSNative = true
+            stashInvite('mike', EInviteType.DIRECT)
+            renderInvite({ residence: 'AR', locale })
+            await advance(0)
+            expect(screen.getByText(loose(offer(locale)))).toBeInTheDocument()
+        }
+    )
+
+    it.each(['en', 'es-419', 'es-AR', 'pt-BR'] as const)(
+        '(%s) on iOS with the money switch off says points for the person’s own card or QR payments, with no dollars, friends or end date',
+        async (locale) => {
+            mockIOSNative = true
+            mockIosShowsMoney = false
             stashInvite('mike', EInviteType.DIRECT)
             renderInvite({ residence: 'AR', locale })
             await advance(0)

@@ -117,7 +117,7 @@
                 },
                 "rewards": {
                     "title": "Tenés puntos esperando",
-                    "description": "Abrí Puntos para ver lo que ganaste."
+                    "description": "Abrí Recompensas para ver lo que ganaste."
                 }
             },
             "card": {
@@ -157,7 +157,7 @@
             },
             "rewards": {
                 "title": "Tenés recompensas esperando",
-                "description": "Abrí Puntos para ver lo que ganaste."
+                "description": "Abrí Recompensas para ver lo que ganaste."
             },
             "completeProfile": {
                 "title": "Completá tu perfil",
@@ -2563,7 +2563,6 @@
         "emptyInvitedOffer": "{inviter} te invitó. Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
         "chainYou": "vos",
         "nextSeasonBody": "Próximamente",
-        "toSpend": "Tenés recompensas para gastar con tarjeta o QR.",
         "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}."
     },
     "verification": {

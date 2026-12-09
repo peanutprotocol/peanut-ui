@@ -9,7 +9,7 @@ import { useRewardsV3ScreenState } from '@/features/rewards/v3/useRewardsV3Scree
 const RewardsCirclePage = () => {
     const state = useRewardsV3ScreenState()
     if (state === 'loading') return <Loading variant="mascot" />
-    return state === 'on' ? <RewardsCircleScreen /> : <RewardsPage />
+    return state === 'off' ? <RewardsPage /> : <RewardsCircleScreen />
 }
 
 export default RewardsCirclePage

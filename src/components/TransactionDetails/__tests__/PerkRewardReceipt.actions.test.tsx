@@ -4,6 +4,13 @@ import { IntlWrapper } from '@/test-utils/intl'
 import type { TransactionDetails } from '../transactionTransformer'
 import { PerkRewardReceipt } from '../provider-receipts/PerkRewardReceipt'
 
+// true only once the api has put the user on the old rewards
+let mockOldPromise = true
+jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useOldRewardsPromise: () => mockOldPromise }))
+beforeEach(() => {
+    mockOldPromise = true
+})
+
 describe('PerkRewardReceipt actions', () => {
     test('renders the common receipt action stack for perk rewards', () => {
         const transaction = {
@@ -82,5 +89,41 @@ describe('PerkRewardReceipt status badge', () => {
         const bubble = container.querySelector('.rounded-full')
         expect(bubble).toHaveClass('bg-background-icon-bubble-yellow')
         expect(bubble?.querySelector('img')).toBeInTheDocument()
+    })
+})
+
+// decision D12: the line promises rewards as friends pay, which the new rewards do not give
+describe('PerkRewardReceipt invite line', () => {
+    const LINE = 'Invite friends and earn rewards when they pay with the Peanut Card or QR.'
+    const renderReceipt = () =>
+        render(
+            <IntlWrapper>
+                <PerkRewardReceipt
+                    transaction={
+                        {
+                            id: 'perk-1',
+                            date: '2026-09-12T11:21:00.000Z',
+                            status: 'completed',
+                            extraDataForDrawer: { kind: 'PERK_REWARD' },
+                        } as unknown as TransactionDetails
+                    }
+                    perkRewardData={{ reason: 'Cashback reward', discountPercentage: 2 }}
+                    amountDisplay="$2.00"
+                    actions={null}
+                />
+            </IntlWrapper>
+        )
+
+    test('shows for a user on the rewards screen of before', () => {
+        renderReceipt()
+        expect(screen.getByText(LINE)).toBeInTheDocument()
+    })
+
+    test('is gone for a user on the new rewards screen, and until the api answers', () => {
+        mockOldPromise = false
+        renderReceipt()
+        expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+        expect(document.body.textContent).not.toMatch(/earn/i)
+        expect(screen.getByText('Peanut reward')).toBeInTheDocument()
     })
 })

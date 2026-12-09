@@ -31,6 +31,23 @@ describe.each(locales)('finite reward amounts in %s', (locale, messages) => {
         expect(container.textContent).not.toMatch(/NaN|Infinity|undefined|∞/)
     })
 
+    // decision D9: a list that drops per-friend points shows the dollars alone, or nothing
+    test('without points shows only the dollars, and nothing when there are none', () => {
+        const withUsd = render(
+            <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
+                <InviteePointsBadge points={4000} lifetimeEarnedUsd={12} inView={false} showPoints={false} />
+            </NextIntlClientProvider>
+        )
+        expect(withUsd.container.textContent).toBe('$12.00')
+        withUsd.unmount()
+        const none = render(
+            <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
+                <InviteePointsBadge points={4000} inView={false} showPoints={false} />
+            </NextIntlClientProvider>
+        )
+        expect(none.container).toBeEmptyDOMElement()
+    })
+
     test.each([NaN, Infinity, -Infinity])('invalid %s is unavailable, never a fake zero', (amount) => {
         const { container } = badge(amount, amount)
         expect(container.textContent).toContain('—')

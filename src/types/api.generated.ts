@@ -15729,8 +15729,12 @@ export interface paths {
                          *           "expiresAt": "2027-03-05T12:00:00.000Z"
                          *         }
                          *       },
+                         *       "earnedBeforeDate": "2026-12-15T12:00:00.000Z",
+                         *       "earnedBeforeUsd": 93.18,
+                         *       "earnedSoFarUsd": 1223.18,
                          *       "friends": [
                          *         {
+                         *           "allStepsDone": false,
                          *           "avatarKey": null,
                          *           "earnedUsd": 20,
                          *           "handle": "sam",
@@ -15746,6 +15750,7 @@ export interface paths {
                          *           "status": "ACTIVE"
                          *         },
                          *         {
+                         *           "allStepsDone": false,
                          *           "avatarKey": null,
                          *           "earnedUsd": 20,
                          *           "handle": "mia",
@@ -15761,6 +15766,7 @@ export interface paths {
                          *           "status": "ACTIVE"
                          *         },
                          *         {
+                         *           "allStepsDone": false,
                          *           "avatarKey": null,
                          *           "earnedUsd": 0,
                          *           "handle": "tom",
@@ -15776,6 +15782,7 @@ export interface paths {
                          *           "status": "SIGNED_UP"
                          *         },
                          *         {
+                         *           "allStepsDone": true,
                          *           "avatarKey": null,
                          *           "earnedUsd": 30,
                          *           "handle": "ben",
@@ -15816,6 +15823,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000101",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 0,
                          *           "state": "IN_REVIEW",
                          *           "unlocksAt": "2026-12-17T10:00:00.000Z"
                          *         },
@@ -15828,6 +15836,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000102",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 0,
                          *           "state": "LOCKED",
                          *           "unlocksAt": "2026-12-16T09:00:00.000Z"
                          *         },
@@ -15840,6 +15849,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000103",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 0,
                          *           "state": "LOCKED",
                          *           "unlocksAt": "2026-12-16T18:30:00.000Z"
                          *         },
@@ -15852,6 +15862,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000104",
                          *           "reason": "BUG_BOUNTY",
                          *           "seasonId": null,
+                         *           "spentUsd": 0,
                          *           "state": "AVAILABLE",
                          *           "unlocksAt": "2026-12-10T15:00:00.000Z"
                          *         },
@@ -15864,6 +15875,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000105",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 0,
                          *           "state": "AVAILABLE",
                          *           "unlocksAt": "2026-12-05T12:00:00.000Z"
                          *         },
@@ -15876,6 +15888,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000106",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 1000,
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-11T08:00:00.000Z"
                          *         },
@@ -15888,6 +15901,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000107",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 20,
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-06T11:00:00.000Z"
                          *         },
@@ -15900,6 +15914,7 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000108",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 10,
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-04T16:00:00.000Z"
                          *         },
@@ -15912,10 +15927,12 @@ export interface paths {
                          *           "id": "00000000-0000-4000-8000-000000000109",
                          *           "reason": "REFERRAL_INVITER",
                          *           "seasonId": "season-1",
+                         *           "spentUsd": 20,
                          *           "state": "SPENT",
                          *           "unlocksAt": "2026-12-03T19:00:00.000Z"
                          *         }
                          *       ],
+                         *       "rewardsV3Screen": true,
                          *       "season": {
                          *         "endDate": "2027-01-07",
                          *         "id": "season-1",
@@ -15953,8 +15970,19 @@ export interface paths {
                                     expiresAt: string;
                                 } | null;
                             };
+                            /**
+                             * Format: date-time
+                             * @description When the user's old balance moved into Rewards. The current time while it has not moved.
+                             */
+                            earnedBeforeDate: string;
+                            /** @description The history row "Earned before {date}": earnedSoFarUsd minus the amountUsd of every Reward in rewards that is not FORFEITED and the spentUsd of every FORFEITED one. 0 when the Rewards account for all of it. */
+                            earnedBeforeUsd: number;
+                            /** @description Everything Peanut ever paid the user: perks and cashback, old referral earnings, the airdrop, every Reward not FORFEITED, and the spentUsd of each FORFEITED one. Moving the old balance into Rewards does not change it. Never below balance.availableUsd + legacyPendingUsd. */
+                            earnedSoFarUsd: number;
                             /** @description Friends the user invited directly. */
                             friends: {
+                                /** @description True when the inviter got a Reward for every step of this friend. A null nextStep alone does not mean that: the offer may not pay this friend (market outside the programme, a cap, a stop). */
+                                allStepsDone: boolean;
                                 /** @description The friend's picked avatar, or null when they picked none. */
                                 avatarKey: string | null;
                                 /** @description What the inviter has earned from this friend, in every state but FORFEITED. */
@@ -16023,6 +16051,8 @@ export interface paths {
                                 reason: "REFERRAL_INVITER" | "REFERRAL_FRIEND" | "BUG_BOUNTY" | "APOLOGY" | "WIN_BACK" | "LEGACY_REFERRAL" | "LEGACY_AIRDROP";
                                 /** @description The season this Reward belongs to. Null for a Reward outside the seasons. */
                                 seasonId: string | null;
+                                /** @description What was paid back from this Reward so far, in every state. A FORFEITED Reward counts in the history for this part only. */
+                                spentUsd: number;
                                 /** @enum {string} */
                                 state: "LOCKED" | "AVAILABLE" | "EXPIRING" | "IN_REVIEW" | "SPENT" | "EXPIRED" | "FORFEITED";
                                 /**
@@ -16031,6 +16061,8 @@ export interface paths {
                                  */
                                 unlocksAt: string;
                             }[];
+                            /** @description True when the app shows this Rewards screen to the user: Rewards money is live for them, or their old balance moved into Rewards. */
+                            rewardsV3Screen: boolean;
                             /** @description The running season. Null between seasons. */
                             season: {
                                 /**

@@ -8,8 +8,9 @@ import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
 import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
+import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { useSelfPerson } from '@/lib/person/useSelfPerson'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
@@ -28,9 +29,10 @@ import { useRewardsFormat } from './useRewardsFormat'
  * activity. the api has no last-active time yet, so a row says "Active", not "Active · 6 days ago"
  */
 export function RewardsCircleScreen() {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const { money } = useRewardsFormat()
     const { isIOSNative } = useNativePlatform()
+    const offerLive = useReferralOfferForMe()
     const me = useSelfPerson()
     const onBack = useSafeBack('/rewards/friends')
     const [listOpen, setListOpen] = useState(false)
@@ -41,7 +43,8 @@ export function RewardsCircleScreen() {
     if (isError || noUser) return <RewardsLoadFailed title={t('yourCircle')} onPrev={onBack} onRetry={retry} />
     if (isPending) return <Loading variant="mascot" />
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
-    const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
+    // no next step on a friend until money is on for this user, like a stopped offer
+    const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
     const seasonEarnedUsd = showMoney && data.season ? earnedFromFriendsUsd(data.rewards, data.season.id) : 0
     const activeCount = data.friends.filter((f) => f.status === 'ACTIVE').length
     const friendsTitle = t('circleFriends', { count: data.friends.length })

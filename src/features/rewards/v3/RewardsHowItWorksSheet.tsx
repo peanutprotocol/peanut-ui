@@ -5,7 +5,7 @@ import { NumberedList } from '@/components/0_Bruddle/NumberedList'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { REFERRAL_V3_REWARD_LIFE_MONTHS, REFERRAL_V3_UNLOCK_WAIT_DAYS } from '@/constants/referral-v3.consts'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 
 interface RewardsHowItWorksSheetProps {
     open: boolean
@@ -14,7 +14,7 @@ interface RewardsHowItWorksSheetProps {
 
 /** the four steps of a reward, opened from a waiting history row; the wait and the life follow the config */
 export function RewardsHowItWorksSheet({ open, onClose }: RewardsHowItWorksSheetProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const step = (title: string, body: string, extra?: React.ReactNode) => (
         <div className="flex flex-col gap-2">
             <p>

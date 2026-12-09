@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import { UserAvatar } from '@/components/Avatar/UserAvatar'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { Person } from '@/lib/person/person.types'
 import type { InvitedFriend } from '@/services/rewards'
@@ -32,7 +32,7 @@ const at = ({ x, y }: { x: number; y: number }) => ({ left: `${x}%`, top: `${y}%
  * the avatars are the DS UserAvatar and the lines join them
  */
 export function CircleGraph({ friends, me, showMoney, offerStopped, onSelect, className }: CircleGraphProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const nodes = useMemo(() => circleLayout(friends), [friends])
     return (
         <div
