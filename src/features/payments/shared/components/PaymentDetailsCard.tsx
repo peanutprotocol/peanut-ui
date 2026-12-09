@@ -34,11 +34,11 @@ export function PaymentDetailsCard({
     total,
     providerId,
 }: {
-    /** The local currency per USD, as the quote gives it, and the currency's code; null while no quote is in hand, left out shows no row. */
+    /** The local currency per USD, as the quote gives it, and the currency's code; null loads while the quote is in flight, left out shows no row. */
     rate: { price: number; code: string } | null | undefined
     /** The USD saved against a foreign card, formatted, with the currency the comparison is for. */
     savings?: { usd: string } | null
-    /** The provider's flat fee, formatted ("R$0.75"); null or undefined shows no row. */
+    /** The provider's flat fee, formatted ("R$0.75"); null loads while the quote is in flight, left out shows no row. */
     providerFee?: string | null
     /** The flow knows the payment carries no fee: with no `providerFee`, a row says so. */
     noFee?: boolean
@@ -68,17 +68,19 @@ export function PaymentDetailsCard({
                 t('info.exchangeRate')
             ),
             value: rate ? `1 USD = ${formatFiatRate(rate.price, locale)} ${rate.code.toUpperCase()}` : '',
+            loading: rate === null,
         })
     if (savings) {
         rows.push({
             key: 'savings',
             label: t('info.saveVsCard'),
             value: `~$${savings.usd}`,
-            // ARS is the only currency with a card comparison (see CARD_FX_MARKUP_BY_CURRENCY)
+            // ARS is the only currency with a card comparison (see CARD_COMPARISON_CURRENCIES)
             moreInfoText: t('info.saveVsCardTooltipArs'),
         })
     }
-    if (providerFee) rows.push({ key: 'provider-fee', label: tPix('fee'), value: providerFee })
+    if (providerFee !== undefined)
+        rows.push({ key: 'provider-fee', label: tPix('fee'), value: providerFee ?? '', loading: providerFee === null })
     else if (noFee) rows.push({ key: 'no-fee', label: tWithdraw('bank.fee'), value: t('info.noFee') })
     if (payout !== undefined)
         rows.push({

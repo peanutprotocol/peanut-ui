@@ -14,7 +14,6 @@ declare global {
             customizationName?: string
             email?: string
             documentDefinitions?: { IDENTITY: { country: string; idDocType: string } }
-            autoSelectDocumentDefinitions?: boolean
         }): SnsWebSdkBuilderChain
         withOptions(opts: { addViewportTag?: boolean; adaptIframeHeight?: boolean }): SnsWebSdkBuilderChain
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sumsub sdk event handlers have varying untyped signatures

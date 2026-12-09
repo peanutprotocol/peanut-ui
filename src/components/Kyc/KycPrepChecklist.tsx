@@ -6,6 +6,7 @@ import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { useTranslations } from 'next-intl'
 
 const ITEMS = ['id', 'selfie', 'proofOfAddress'] as const
+type PrepItem = (typeof ITEMS)[number]
 
 /**
  * What to have ready before Bridge's hosted flow (Persona), which runs outside
@@ -16,8 +17,10 @@ const ITEMS = ['id', 'selfie', 'proofOfAddress'] as const
  *
  * The Sumsub starts show /verify's steps instead (IdentityCheckIntroScreen).
  */
-const KycPrepChecklist = () => {
+const KycPrepChecklist = ({ items = ITEMS }: { items?: readonly PrepItem[] }) => {
     const t = useTranslations('kyc.prep')
+    // The warning and the timing are about finding documents; a selfie alone needs neither.
+    const needsDocuments = items.some((item) => item !== 'selfie')
 
     return (
         <div className="flex w-full flex-col gap-3 text-left" data-testid="kyc-prep-checklist">
@@ -27,21 +30,23 @@ const KycPrepChecklist = () => {
                 that document stays on screen under its row — it is the part a
                 user gets wrong, so it does not belong behind a tooltip. */}
             <Card position="solo" className="divide-y divide-dashed divide-border-default px-4 py-0">
-                {ITEMS.map((item) => (
+                {items.map((item) => (
                     <div key={item} className="pb-3">
                         <DataRow label={t(`items.${item}.label`)} value={t(`items.${item}.title`)} />
                         <p className="text-body-xs text-foreground-secondary">{t(`items.${item}.body`)}</p>
                     </div>
                 ))}
             </Card>
-            <Callout priority="attention" title={t('singleSession.title')} data-testid="kyc-prep-single-session">
-                {/* The banner's own body step is text-body-m, which reads
+            {needsDocuments && (
+                <Callout priority="attention" title={t('singleSession.title')} data-testid="kyc-prep-single-session">
+                    {/* The banner's own body step is text-body-m, which reads
                     louder than the requirement titles right above it. */}
-                <span className="flex flex-col gap-2 text-body-s">
-                    <span>{t('singleSession.body')}</span>
-                    <span>{t('howLong.hosted')}</span>
-                </span>
-            </Callout>
+                    <span className="flex flex-col gap-2 text-body-s">
+                        <span>{t('singleSession.body')}</span>
+                        <span>{t('howLong.hosted')}</span>
+                    </span>
+                </Callout>
+            )}
         </div>
     )
 }

@@ -20,11 +20,15 @@ import { trackKycControl, type PaperworkVerificationTrackingContext } from '@/fe
 import { verifiedFollowUps, type FollowUpLabel } from '@/features/paperwork-verification/followUps'
 import { restoreNativeStatusBar } from '@/features/paperwork-verification/useInsetColor'
 import { currentVerifySource } from '@/features/paperwork-verification/verifySource'
+import { applyBridgeTosAccepted, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useReturnTo } from '@/hooks/useSafeBack'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
+import { hasPreparingCapability } from '@/hooks/useUserAutoRefresh'
+import { getLockState } from '@/utils/app-lock-state'
 import Loading from '@/components/Global/Loading'
 import { trackAddMoney } from '../analytics'
+import { displayedAddMoneyMethods } from '../addMoneyMethods'
 import { AddMoneyMethodList, type StepSubject } from '../AddMoneyMethodList'
 import { useAddMoneyReadiness } from '../useAddMoneyReadiness'
 import { markBankReadyShown, readyAccountIds, rowAccountIds, takeReshowing } from './bankReadyReminder'
@@ -68,9 +72,11 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     const locale = useLocale()
     const router = useRouter()
     const [visitToken, setVisitToken] = useQueryState(VISIT_PARAM)
-    const { user } = useAuth()
+    const { user, fetchUser } = useAuth()
     const { capabilities } = useCapabilities()
-    const readiness = useAddMoneyReadiness(true)
+    const userId = user?.user.userId
+    const acceptedTosKeys = useAcceptedBridgeTosKeys(userId)
+    const readiness = useAddMoneyReadiness(true, true, undefined, true)
     const accountStep = useAccountStep(true)
     const backToTask = useReturnTo(returnTo ?? '/home')
 
@@ -85,13 +91,18 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
         return () => clearTimeout(timer)
     }, [])
 
-    const report = capabilities.features
-    const userId = user?.user.userId
+    const report = applyBridgeTosAccepted(capabilities.features, capabilities.nextActions, acceptedTosKeys)
     const methods = readiness.pickerMethods
+    const visibleMethods = displayedAddMoneyMethods({
+        pickerMethods: methods,
+        arsRefused: readiness.arsRefused,
+        pixRefused: readiness.pixRefused,
+        pixPaused: readiness.pixPaused,
+    })
     // the open accounts this page has a row for: named in "Your USD and EUR accounts are open", recorded as shown
     const rowReady = readiness.isLoading ? [] : rowAccountIds(readyAccountIds(report), methods)
     const readyCurrencies = rowReady.map((id) => id.split('.')[1])
-    const rows = rowStates(methods, readiness.rows)
+    const rows = rowStates(visibleMethods, readiness.rows)
     const resolved = !readiness.isLoading && (settled || rowsSettled(rows))
     const stateProps = verifiedEventStates(rows, settled)
     // the bank accounts that ask for a step, in catalogue order: the bank row starts the first one's. A postal
@@ -99,7 +110,12 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     const waitingBank = DEPOSIT_RAIL_ORDER.map((corridor) => DEPOSIT_RAILS[corridor])
         .filter((rail) => {
             const entry = report?.bank.accounts[rail.currency]
-            return rail.provider === 'bridge' && (entry?.state === 'action_required' || isBankPostalCodeStep(entry))
+            return (
+                rail.provider === 'bridge' &&
+                (entry?.state === 'action_required' ||
+                    isBankPostalCodeStep(entry) ||
+                    entry?.informationRequest?.state === 'open')
+            )
         })
         .map((rail) => rail.currency)
     const bankStepCurrency = waitingBank[0] ?? 'USD'
@@ -168,6 +184,57 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
 
     // the step opens for its account: on the bank row, the first bank account that asks for it
     const startStep = (subject: StepSubject) => accountStep.start(subject !== 'bank' ? subject : bankStepCurrency)
+
+    // Keep refreshing while an account on this screen is still setting up (capped at 4 min) whenever the
+    // app-wide `useUserAutoRefresh` isn't already polling (e.g. client-only accepted Bridge terms before the
+    // backend moves the rail out of `action_required`), and catch up immediately on tab visibility or focus.
+    const waitingOnAccount =
+        acceptedTosKeys.size > 0 ||
+        rows.bank === 'getting_ready' ||
+        rows.ars === 'getting_ready' ||
+        rows.pix === 'getting_ready'
+    const needsLocalPoll = waitingOnAccount && !hasPreparingCapability(user)
+    const userRefreshInFlight = useRef(false)
+    useEffect(() => {
+        if (access !== 'show' || !needsLocalPoll || typeof fetchUser !== 'function') return
+        let cancelled = false
+        let ticks = 0
+        const POLL_MS = 3_000
+        const MAX_TICKS = 80
+        let timer: ReturnType<typeof setInterval> | null = null
+
+        const triggerRefresh = (skipWhenHidden: boolean) => {
+            if (cancelled || getLockState() === 'locked' || userRefreshInFlight.current) return
+            if (skipWhenHidden && typeof document !== 'undefined' && document.hidden) return
+            if (ticks >= MAX_TICKS) {
+                if (timer) clearInterval(timer)
+                return
+            }
+            ticks += 1
+            userRefreshInFlight.current = true
+            void Promise.resolve(fetchUser())
+                .catch(() => {})
+                .finally(() => {
+                    userRefreshInFlight.current = false
+                })
+        }
+
+        timer = setInterval(() => triggerRefresh(true), POLL_MS)
+        const handleFocus = () => triggerRefresh(true)
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'visible') triggerRefresh(false)
+        }
+        if (typeof window !== 'undefined') window.addEventListener('focus', handleFocus)
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisibilityChange)
+
+        return () => {
+            cancelled = true
+            if (timer) clearInterval(timer)
+            if (typeof window !== 'undefined') window.removeEventListener('focus', handleFocus)
+            if (typeof document !== 'undefined')
+                document.removeEventListener('visibilitychange', handleVisibilityChange)
+        }
+    }, [access, needsLocalPoll, fetchUser])
 
     useEffect(() => {
         if (access === 'leave') router.replace('/home')
@@ -252,8 +319,8 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
                                         variant,
                                     })
                                 }}
-                                // Back returns to this history entry, not to the return path: give both the token
-                                onLeave={back ? () => setVisitToken(back.token) : undefined}
+                                // Back returns to this history entry, not to the return path: tag it only when leaving the page
+                                onNavigate={back ? () => setVisitToken(back.token) : undefined}
                                 onStep={startStep}
                             />
                         )}

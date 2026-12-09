@@ -1,9 +1,33 @@
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
+import { receiptHeadlineAmount } from '@/components/TransactionDetails/transaction-details.utils'
 import { formatAmount, formatCurrency, isStableCoin } from '@/utils/general.utils'
+import { type OgImageParams } from '@/utils/og.utils'
 
 // Split out of page.tsx (which imports `next/server`'s `connection` and
 // therefore can't be imported from a jsdom/node Jest test — see PR #3017)
 // so these pure formatting helpers stay unit-testable.
+
+/**
+ * The receipt's share preview: the amount the receipt leads with, in its
+ * currency (`receiptHeadlineAmount`), so a Pix payout previews in reais and
+ * everything else in dollars, plus the counterparty when it reads as a name.
+ */
+export function receiptOgImageParams(transaction: TransactionDetails): OgImageParams {
+    const headline = receiptHeadlineAmount(transaction, Number(transaction.amount), '')
+    const hasAmount = headline.amount > 0
+    // only a name, never an address-like string
+    const hasUsername = Boolean(
+        transaction.userName && transaction.userName.length < 20 && !transaction.userName.startsWith('0x')
+    )
+    return {
+        // a request receipt has its own card; every other receipt is a send
+        type: transaction.extraDataForDrawer?.transactionCardType === 'request' ? 'request' : 'send',
+        isReceipt: true,
+        username: hasUsername ? transaction.userName : undefined,
+        amount: hasAmount ? String(Math.abs(headline.amount)) : undefined,
+        currency: hasAmount ? headline.currency : undefined,
+    }
+}
 
 /** Generates the receipt page's <title> / link-preview text from a transaction. */
 export function generateReceiptTitle(transaction: TransactionDetails): string {

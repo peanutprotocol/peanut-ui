@@ -16,6 +16,7 @@
  */
 
 import type { paths } from '@/types/api.generated'
+import type { InformationRequestSummary } from '@/services/information-requests.types'
 
 /** A rail's provider code, as the capabilities schema enumerates it: a new provider arrives with the API's types. */
 export type ProviderCode =
@@ -226,6 +227,11 @@ export interface UserCapabilities {
     routes?: CapabilityRoute[]
     /** The one answer to "what can this user do", per feature. The app renders it and decides nothing. */
     features?: FeatureReport
+    /**
+     * A provider's requests for more information about the user's account (mono projects/bridge-rfis.md
+     * 3.4). Absent on an older API. Read it through `readInformationRequests` (`services/information-requests.ts`).
+     */
+    informationRequests?: unknown
 }
 
 /**
@@ -258,6 +264,11 @@ export interface FeatureReportEntry {
      * Absent before the API sends it: every `setting_up` reads "Getting ready".
      */
     inReview?: boolean
+    /**
+     * Set by the app, never sent on the entry: the provider's request for more information that holds this
+     * account (`withInformationRequests`, from `capabilities.informationRequests`). `statusWord` reads it.
+     */
+    informationRequest?: InformationRequestSummary
 }
 
 export interface FeatureAccountsEntry extends FeatureReportEntry {

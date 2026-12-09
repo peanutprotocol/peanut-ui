@@ -10,9 +10,10 @@ import { normalizeResidence } from '@/utils/residence-profile'
  * step is done.
  */
 import React from 'react'
-import { render, screen, act } from '@testing-library/react'
+import { render, renderHook, screen, act } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { BridgeTosStep } from '../BridgeTosStep'
+import { __resetBridgeTosAcceptedForTests, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 // type-only imports — the modules themselves are mocked below
 import { type IframeCloseSource } from '@/components/Global/IframeWrapper'
 import type { resolveBridgeTosClose } from '@/hooks/useMultiPhaseKycFlow'
@@ -28,10 +29,14 @@ jest.mock('@/app/actions/users', () => ({
 
 const mockFetchUser = jest.fn().mockResolvedValue(null)
 let mockVerifiedResidence: string | null = null
+let mockUserId: string | undefined = 'user-1'
 jest.mock('@/context/authContext', () => {
     const auth = () => ({
         fetchUser: mockFetchUser,
-        user: { residence: normalizeResidence({ verified: mockVerifiedResidence }) },
+        user: {
+            user: mockUserId ? { userId: mockUserId } : undefined,
+            residence: normalizeResidence({ verified: mockVerifiedResidence }),
+        },
     })
     return { useAuth: auth, useOptionalAuth: auth }
 })
@@ -59,20 +64,33 @@ const openTos = async () => {
 
 describe('BridgeTosStep', () => {
     beforeEach(() => {
+        __resetBridgeTosAcceptedForTests()
         closeIframe = undefined
         mockVerifiedResidence = null
+        mockUserId = 'user-1'
         mockResolveClose.mockReset()
         mockGetBridgeTosLink.mockReset()
         mockGetBridgeTosLink.mockResolvedValue({ data: { tosLink: 'https://compliance.test/tos' } })
     })
 
-    const renderStep = (onComplete = jest.fn(), onSkip = jest.fn()) => {
-        render(
+    const renderStep = (
+        onComplete = jest.fn(),
+        onSkip = jest.fn(),
+        onAccepted = jest.fn(),
+        actionKey = 'accept-tos'
+    ) => {
+        const view = render(
             <IntlWrapper>
-                <BridgeTosStep visible onComplete={onComplete} onSkip={onSkip} />
+                <BridgeTosStep
+                    visible
+                    actionKey={actionKey}
+                    onAccepted={onAccepted}
+                    onComplete={onComplete}
+                    onSkip={onSkip}
+                />
             </IntlWrapper>
         )
-        return { onComplete, onSkip }
+        return { ...view, onComplete, onSkip, onAccepted }
     }
 
     it('names the account provider and links the terms of the verified residence before any consent action', () => {
@@ -188,11 +206,11 @@ describe('BridgeTosStep', () => {
 
     /*
      * TASK-24909: Bridge has the signature, the account still asks for terms
-     * (one user accepted 30 times). The step says the acceptance was sent and
-     * offers no new terms page and no "try again".
+     * (one user accepted 30 times). Another terms page cannot change it, so the
+     * step ends as an acceptance (TASK-25708 B3: no "Terms sent" modal).
      */
     it.each(['returned', 'tos_accepted'] as const)(
-        'ends on a sent acceptance Bridge has not confirmed yet, closed as %s',
+        'completes on a sent acceptance Bridge has not confirmed yet, closed as %s',
         async (source) => {
             mockResolveClose.mockResolvedValue('unconfirmed')
             const { onComplete, onSkip } = renderStep()
@@ -200,16 +218,10 @@ describe('BridgeTosStep', () => {
             mockGetBridgeTosLink.mockClear()
 
             await act(async () => closeIframe?.(source))
-            expect(onComplete).not.toHaveBeenCalled()
-            expect(screen.getByText(TOS.unconfirmedTitle)).toBeInTheDocument()
-            expect(screen.getByText(TOS.unconfirmedDescription)).toBeInTheDocument()
+            expect(onComplete).toHaveBeenCalledTimes(1)
+            expect(onSkip).not.toHaveBeenCalled()
             expect(screen.queryByText(TOS.confirmError)).not.toBeInTheDocument()
             expect(screen.queryByText(TOS.notAcceptedYet)).not.toBeInTheDocument()
-            expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
-            expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
-
-            await act(async () => screen.getByRole('button', { name: 'Got it' }).click())
-            expect(onSkip).toHaveBeenCalled()
             expect(mockGetBridgeTosLink).not.toHaveBeenCalled()
         }
     )
@@ -247,5 +259,120 @@ describe('BridgeTosStep', () => {
         expect(onSkip).toHaveBeenCalled()
         expect(onComplete).not.toHaveBeenCalled()
         expect(mockResolveClose).not.toHaveBeenCalled()
+    })
+
+    it('keeps the modal visible with a loading button and disabled Not now while confirming terms', async () => {
+        let resolveConfirm!: (value: CloseOutcome) => void
+        mockResolveClose.mockImplementationOnce(
+            () =>
+                new Promise<CloseOutcome>((resolve) => {
+                    resolveConfirm = resolve
+                })
+        )
+        const { onComplete, onSkip, onAccepted } = renderStep()
+        await openTos()
+
+        let pendingClose!: Promise<void>
+        await act(async () => {
+            pendingClose = Promise.resolve(closeIframe?.('tos_accepted'))
+            await Promise.resolve()
+        })
+        // Modal stays visibly on screen while Bridge confirms, so underlying rows are never left exposed to dead taps
+        expect(screen.getByText(TOS.title)).toBeInTheDocument()
+        const primaryBtn = screen.getByRole('button', { name: /Continue/i })
+        expect(primaryBtn).toBeDisabled()
+        expect(screen.getByRole('button', { name: TOS.notNow })).toBeDisabled()
+        expect(onAccepted).not.toHaveBeenCalled()
+
+        await act(async () => {
+            resolveConfirm('accepted')
+            await pendingClose
+        })
+        expect(onAccepted).toHaveBeenCalledTimes(1)
+        expect(onComplete).toHaveBeenCalledTimes(1)
+        expect(onSkip).not.toHaveBeenCalled()
+    })
+
+    it('calls onAccepted on unconfirmed and marks only that exact accept-tos action key', async () => {
+        mockResolveClose.mockResolvedValue('unconfirmed')
+        const { onAccepted, onComplete } = renderStep(jest.fn(), jest.fn(), jest.fn(), 'accept-tos')
+        await openTos()
+
+        await act(async () => closeIframe?.('tos_accepted'))
+        expect(onAccepted).toHaveBeenCalledTimes(1)
+        expect(onComplete).toHaveBeenCalledTimes(1)
+
+        const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
+        expect(result.current.has('accept-tos')).toBe(true)
+        expect(result.current.has('accept-tos:sepa')).toBe(false)
+    })
+
+    it('keeps confirming and marks the original actionKey even if actionKey refreshes to SEPA v2 mid-confirmation', async () => {
+        let resolveConfirm!: (value: CloseOutcome) => void
+        mockResolveClose.mockImplementationOnce(
+            () =>
+                new Promise<CloseOutcome>((resolve) => {
+                    resolveConfirm = resolve
+                })
+        )
+        const { rerender, onAccepted, onComplete, onSkip } = renderStep(jest.fn(), jest.fn(), jest.fn(), 'accept-tos')
+        await openTos()
+
+        let pendingClose!: Promise<void>
+        await act(async () => {
+            pendingClose = Promise.resolve(closeIframe?.('tos_accepted'))
+            await Promise.resolve()
+        })
+
+        // Simulate /users/me advancing to SEPA v2 while base terms confirmation is still polling
+        rerender(
+            <IntlWrapper>
+                <BridgeTosStep
+                    visible
+                    actionKey="accept-tos:sepa"
+                    onAccepted={onAccepted}
+                    onComplete={onComplete}
+                    onSkip={onSkip}
+                />
+            </IntlWrapper>
+        )
+        expect(screen.getByRole('button', { name: /Continue/i })).toBeDisabled()
+
+        await act(async () => {
+            resolveConfirm('unconfirmed')
+            await pendingClose
+        })
+        expect(onAccepted).toHaveBeenCalledTimes(1)
+        expect(onComplete).toHaveBeenCalledTimes(1)
+
+        const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
+        expect(result.current.has('accept-tos')).toBe(true)
+        expect(result.current.has('accept-tos:sepa')).toBe(false)
+    })
+
+    it('keeps the original actionKey when retrying a failed confirmation after actionKey refreshes', async () => {
+        mockResolveClose.mockResolvedValueOnce('failed').mockResolvedValueOnce('unconfirmed')
+        const { rerender, onAccepted, onComplete, onSkip } = renderStep(jest.fn(), jest.fn(), jest.fn(), 'accept-tos')
+        await openTos()
+        await act(async () => closeIframe?.('tos_accepted'))
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+
+        // A live refresh changes actionKey before the user taps Try again
+        rerender(
+            <IntlWrapper>
+                <BridgeTosStep
+                    visible
+                    actionKey="accept-tos:sepa"
+                    onAccepted={onAccepted}
+                    onComplete={onComplete}
+                    onSkip={onSkip}
+                />
+            </IntlWrapper>
+        )
+        await act(async () => screen.getByRole('button', { name: 'Try again' }).click())
+
+        const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
+        expect(result.current.has('accept-tos')).toBe(true)
+        expect(result.current.has('accept-tos:sepa')).toBe(false)
     })
 })

@@ -1,6 +1,12 @@
 import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match'
 import redirectRules from '../../../../redirects.json'
-import { GO_REDIRECTS, goRedirectDestination, resolveGoRedirect } from '@/features/go-links/go-map'
+import {
+    GO_REDIRECTS,
+    goRedirectDestination,
+    mergeGoDestination,
+    parseGoLinksJson,
+    resolveGoRedirect,
+} from '@/features/go-links/go-map'
 
 // The key rule of go-map.ts's header: lowercase segments of letters, digits, `-` and `_`.
 const KEY = /^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/
@@ -99,5 +105,48 @@ describe('goRedirectDestination', () => {
     it('keeps an encoded tab on peanut.me', () => {
         const out = goRedirectDestination('/%09/evil.com')!
         expect(new URL(out, 'https://peanut.me').origin).toBe('https://peanut.me')
+    })
+})
+
+describe('mergeGoDestination', () => {
+    it('lets entry params win, fills missing utm_content/utm_term, and drops macros & ad click IDs', () => {
+        const base = '/invite?code=squirrel&utm_source=meta&utm_medium=cpm&utm_campaign=nita-dec'
+        const incoming = new URLSearchParams(
+            'utm_source=attacker&utm_content=video_1&utm_term=arg_18_34&fbclid=IwAR_abc&twclid=tw_1&gclid=g_1&ttclid=tt_1&code=other'
+        )
+        const merged = mergeGoDestination(base, incoming)
+        expect(merged).toBe(
+            '/invite?code=squirrel&utm_source=meta&utm_medium=cpm&utm_campaign=nita-dec&utm_content=video_1&utm_term=arg_18_34'
+        )
+    })
+
+    it('drops unreplaced ad platform macros in utm_content and utm_term', () => {
+        const base = '/app?utm_source=meta&utm_medium=cpc&utm_campaign=test'
+        expect(mergeGoDestination(base, new URLSearchParams('utm_content={{ad.id}}&utm_term=%%KEYWORD%%'))).toBe(base)
+        expect(mergeGoDestination(base, new URLSearchParams('utm_content={creative_id}'))).toBe(base)
+    })
+})
+
+describe('parseGoLinksJson', () => {
+    it('parses valid entries and silently rejects off-origin or /go/ loop entries', () => {
+        const raw = JSON.stringify({
+            version: 1,
+            links: {
+                'nita/ig': {
+                    destination:
+                        '/c/juanacervio?code=juanacervio&utm_source=meta&utm_medium=ambassador&utm_campaign=nita-dec',
+                },
+                'palermo/1': {
+                    destination: '/invite?code=squirrel&utm_source=poster&utm_medium=print&utm_campaign=palermo',
+                    printed: true,
+                },
+                evil: { destination: 'https://evil.com/phish' },
+                loop: { destination: '/go/palermo/1' },
+            },
+        })
+        const parsed = parseGoLinksJson(raw)!
+        expect(Object.keys(parsed.entries)).toEqual(['nita/ig', 'palermo/1'])
+        expect(parsed.entries['palermo/1'].printed).toBe(true)
+        expect(parsed.contentHash).toMatch(/^[0-9a-f]{16}$/)
     })
 })

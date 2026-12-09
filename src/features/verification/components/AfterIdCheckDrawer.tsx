@@ -65,7 +65,6 @@ export function AfterIdCheckDrawer({
                 >
                     <IconBubble icon="user-id" color="yellow" />
                     <TitleBlock align="center" title={title} description={description} />
-                    {late && <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>}
                     {refusedLine ? (
                         <Button variant="primary" className="w-full" onClick={onContactSupport}>
                             {tCommon('contactSupport')}
@@ -83,6 +82,12 @@ export function AfterIdCheckDrawer({
                         <Button variant="primary" className="w-full" onClick={onClose}>
                             {tCommon('gotIt')}
                         </Button>
+                    )}
+                    {/* the support link sits under the button, as every tertiary does (design.md, tertiary CTA) */}
+                    {late && (
+                        <div className="mt-2">
+                            <LinkButton onClick={onContactSupport}>{tRoot('verification.late.messageUs')}</LinkButton>
+                        </div>
                     )}
                 </div>
             </DrawerContent>

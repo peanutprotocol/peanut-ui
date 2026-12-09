@@ -1,12 +1,46 @@
 import { BASE_URL } from '@/constants/general.consts'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { isCapacitor, openExternalUrl } from '@/utils/capacitor'
 import {
     appHelpArticlePath,
     appHelpPagePath,
+    isHelpLocale,
     type AppHelpArticle,
+    type AppHelpNode,
     type AppHelpSlug,
     type HelpLocale,
 } from './appHelpTypes'
+
+const MAX_HELP_NODE_DEPTH = 64
+
+function isAppHelpNodeProps(value: unknown): boolean {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+    return Object.values(value as Record<string, unknown>).every(
+        (prop) => typeof prop === 'string' || typeof prop === 'number' || typeof prop === 'boolean'
+    )
+}
+
+function isAppHelpNode(value: unknown, depth = 0): value is AppHelpNode {
+    if (depth > MAX_HELP_NODE_DEPTH) return false
+    if (typeof value === 'string') return true
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+    const node = value as Record<string, unknown>
+    if (typeof node.t !== 'string' || node.t.length === 0 || node.t in Object.prototype) return false
+    if (node.p !== undefined && !isAppHelpNodeProps(node.p)) return false
+    if (node.c !== undefined && (!Array.isArray(node.c) || !node.c.every((child) => isAppHelpNode(child, depth + 1)))) {
+        return false
+    }
+    return true
+}
+
+const appHelpArticleDecoder = customDecoder<AppHelpArticle>('GET /app-help/:locale/:slug.json', (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const record = body as Record<string, unknown>
+    if (typeof record.title !== 'string' || !Array.isArray(record.body)) return null
+    if (!record.body.every((node) => isAppHelpNode(node))) return null
+    if (record.lang !== undefined && (typeof record.lang !== 'string' || !isHelpLocale(record.lang))) return null
+    return body as AppHelpArticle
+})
 
 const articles = new Map<string, Promise<AppHelpArticle>>()
 const loadedArticles = new Map<string, AppHelpArticle>()
@@ -20,7 +54,13 @@ async function fetchArticle(
     priority: RequestPriority
 ): Promise<AppHelpArticle | null> {
     const response = await fetch(appHelpArticlePath(slug, locale), { priority })
-    return response.ok ? ((await response.json()) as AppHelpArticle) : null
+    if (!response.ok) return null
+    const decoded = await decodeApiResponse(response, appHelpArticleDecoder, {
+        route: '/app-help/:locale/:slug.json',
+        method: 'GET',
+        fallbackMessage: 'Invalid app help article',
+    })
+    return decoded.ok ? decoded.data : null
 }
 
 /**

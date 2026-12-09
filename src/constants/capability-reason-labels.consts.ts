@@ -34,6 +34,8 @@ export const REASON_CODE_KEYS = {
     id_expired: 'reasons.id_expired',
     id_verification_failed: 'reasons.id_verification_failed',
     card_id_not_accepted: 'reasons.card_id_not_accepted',
+    // Bridge took the ID photo for a picture of a screen or a copy (without its "final" wording): the user takes a new photo of the physical ID
+    bridge_id_photo_replica: 'reasons.bridge_id_photo_replica',
     identity_verification_review: 'reasons.identity_verification_review',
     identity_verification_received: 'reasons.identity_verification_received',
     bridge_tos_required: 'reasons.bridge_tos_required',

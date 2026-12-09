@@ -214,12 +214,31 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         })
     })
 
-    it('a wait: Under review only with inReview, Getting ready without it', () => {
-        expect(
-            main(model({ report: report({ USD: e('setting_up', { inReview: true }), EUR: e('setting_up') }) })).map(
-                (row) => row.word
-            )
-        ).toEqual(['under_review', 'getting_ready'])
+    it('a wait: Under review only with inReview, Getting ready without it, and the other ways while nothing works', () => {
+        const m = model({
+            report: report({
+                USD: e('setting_up', { inReview: true }),
+                EUR: e('setting_up'),
+                GBP: e('ready'),
+                MXN: e('ready'),
+            }),
+        })
+        expect(main(m).map((row) => row.word)).toEqual(['under_review', 'getting_ready'])
+        expect(m.otherWays).toBe(true)
+        expect(m.hasWorkingBank).toBe(false)
+    })
+
+    it('a review next to a working account offers no other ways', () => {
+        const m = model({ ...holding('ACH_US'), report: report({ EUR: e('setting_up', { inReview: true }) }) })
+        expect(main(m).map((row) => row.word)).toEqual(['available', 'under_review'])
+        expect(m.otherWays).toBe(false)
+    })
+
+    it('a wait nobody reviews offers no other ways', () => {
+        const m = model({
+            report: report({ USD: e('setting_up'), EUR: e('setting_up'), GBP: e('ready'), MXN: e('ready') }),
+        })
+        expect(m.otherWays).toBe(false)
     })
 
     it('before the ID check: Not set up, and nothing offers to open', () => {
@@ -272,7 +291,13 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         })
         expect(m.transfers).toEqual([
             { corridor: 'BANK_TRANSFER_AR', currency: 'ARS', word: 'not_approved' },
-            { corridor: 'PIX_BR', currency: 'BRL', word: 'action_needed', link: 'step', addressStep: false },
+            {
+                corridor: 'PIX_BR',
+                currency: 'BRL',
+                word: 'action_needed',
+                link: 'step',
+                addressStep: false,
+            },
         ])
     })
 

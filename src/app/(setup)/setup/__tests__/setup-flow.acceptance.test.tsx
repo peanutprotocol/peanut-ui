@@ -499,7 +499,8 @@ describe('invite-link and ?step=signup entry (failure 9)', () => {
         expect(pageScreen()).not.toBe('signup')
         if (invited) {
             expect(readInviteCode()).toBe('alice')
-            expect(stepIds()).not.toContain('invite')
+            // referral v3 (TASK-25479): an invite link keeps the invite step
+            expect(stepIds()).toContain('invite')
         }
         expect(stepIds()).toContain('passkey')
     })
@@ -618,7 +619,7 @@ describe('a registered account from the old order (failures 12, 13)', () => {
 describe('step analytics follow the runtime list (failure 15)', () => {
     it.each([
         ['a plain signup', '', 8, 11],
-        ['an invite link (Invite hidden)', 'code=alice', 7, 10],
+        ['an invite link (Invite kept)', 'code=alice', 8, 11],
     ])('views the passkey screen in %s (query %p) as step %s of %s', async (_label, query, index, total) => {
         mockSearchParams = new URLSearchParams(query)
         mount()

@@ -52,6 +52,7 @@ import {
     signupAnalyticsState,
 } from '@/utils/signup-attribution'
 import { settlePendingInviteAttribution } from '@/services/pending-invite-attribution'
+import { logAdSignup } from '@/services/ad-measurement'
 import {
     clearUsernameHoldToken,
     getUsernameHoldToken,
@@ -165,6 +166,11 @@ export const useZeroDev = () => {
             )
 
             void clearUsernameHoldToken().catch(() => {})
+            // the passkey server has created the account, so install attribution is closed
+            if (isAndroidNative()) {
+                const { closeAndroidClipboardHandoff } = await import('@/utils/deferred-link')
+                closeAndroidClipboardHandoff()
+            }
 
             // Pin signup signing just like restored Android credentials. Otherwise
             // the OS can select a different peanut.me passkey for the test UserOp.
@@ -177,6 +183,9 @@ export const useZeroDev = () => {
             // Bind the ceremony key to the fresh API session, never the render's previous user.
             // Native cookies may disappear on restart; persist before any RPC-dependent build.
             const registeredUser = await hydrateLoginSession()
+            // Enrol Android ad measurement as soon as the account exists, before any step below can throw.
+            // FinalConfirm enrols again for an account whose registration failed after it was created.
+            void logAdSignup(registeredUser.user.userId)
             updateUserPreferences(registeredUser.user.userId, { webAuthnKey })
             await bindSignupDraft(registeredUser.user.userId)
             // Arm delivery only after hydration supplies the authoritative

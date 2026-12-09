@@ -3,6 +3,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
 import { act, renderHook } from '@testing-library/react'
 import { useZeroDev } from '../useZeroDev'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { CLIPBOARD_READ_KEY } from '@/utils/deferred-link'
 
 const mockAcceptInvite = jest.fn()
 const mockRemoveFromCookie = jest.fn()
@@ -121,7 +122,10 @@ jest.mock('@/utils/webauthn.utils', () => ({
 }))
 jest.mock('@sentry/nextjs', () => ({ captureException: (...args: unknown[]) => mockCaptureException(...args) }))
 jest.mock('posthog-js', () => ({ capture: (...args: unknown[]) => mockCapture(...args) }))
-jest.mock('@/utils/deferred-link', () => ({ restoreDeferredContext: jest.fn(async () => {}) }))
+jest.mock('@/utils/deferred-link', () => ({
+    ...jest.requireActual('@/utils/deferred-link'),
+    restoreDeferredContext: jest.fn(async () => {}),
+}))
 
 jest.mock('@/utils/capacitor', () => ({
     isCapacitor: () => mockAndroidNative,
@@ -137,6 +141,8 @@ jest.mock('@/utils/signup-attribution', () => ({
 jest.mock('@/services/signup-attribution', () => ({
     attachSignupAttribution: (...args: unknown[]) => mockAttachSignupAttribution(...args),
 }))
+const mockLogXSignup = jest.fn()
+jest.mock('@/services/ad-measurement', () => ({ logAdSignup: (...args: unknown[]) => mockLogXSignup(...args) }))
 
 describe('useZeroDev registration invite boundary', () => {
     beforeEach(() => {
@@ -192,6 +198,33 @@ describe('useZeroDev registration invite boundary', () => {
         expect(mockAttachSignupAttribution).toHaveBeenCalledWith('registered-user')
     })
 
+    it('enrols X app measurement for the new account right after registration', async () => {
+        mockAcceptInvite.mockResolvedValue({
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            claims: [],
+        })
+        const { result } = renderHook(() => useZeroDev())
+
+        await act(async () => result.current.handleRegister('new-user'))
+
+        expect(mockLogXSignup).toHaveBeenCalledTimes(1)
+        expect(mockLogXSignup).toHaveBeenCalledWith('registered-user')
+    })
+
+    it('enrols X app measurement even when a step after the account exists throws', async () => {
+        mockMarkSignupAttributionPending.mockRejectedValue(new Error('storage unavailable'))
+        const { result } = renderHook(() => useZeroDev())
+
+        await act(async () => {
+            await result.current.handleRegister('new-user').catch(() => undefined)
+        })
+
+        expect(mockAttachSignupAttribution).not.toHaveBeenCalled()
+        expect(mockLogXSignup.mock.calls).toEqual([['registered-user']])
+    })
+
     it('pins the newly registered Android key before publishing the wallet client', async () => {
         mockAndroidNative = true
         const key = { authenticatorId: 'fresh-credential', rpID: 'peanut.me' }
@@ -206,6 +239,21 @@ describe('useZeroDev registration invite boundary', () => {
         await act(async () => result.current.handleRegister('new-user'))
         expect(mockCreateNativeSignMessageCallback).toHaveBeenCalledWith('peanut.me', 'fresh-credential')
         expect(mockSetWebAuthnKey).toHaveBeenCalledWith({ ...key, signMessageCallback: mockNativeCallback })
+    })
+
+    it('closes the Android clipboard hand-off once the account exists', async () => {
+        mockAndroidNative = true
+        localStorage.clear()
+        mockToWebAuthnKey.mockResolvedValue({ authenticatorId: 'fresh-credential', rpID: 'peanut.me' })
+        mockAcceptInvite.mockResolvedValue({
+            success: true,
+            onboardingResolved: true,
+            attributionResolved: true,
+            claims: [],
+        })
+        const { result } = renderHook(() => useZeroDev())
+        await act(async () => result.current.handleRegister('new-user'))
+        expect(localStorage.getItem(CLIPBOARD_READ_KEY)).toBe('1')
     })
 
     it.each(['awarded', 'inactive'] as const)(

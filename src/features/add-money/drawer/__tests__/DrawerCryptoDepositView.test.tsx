@@ -746,4 +746,22 @@ describe('the address view', () => {
         const processing = screen.getByTestId('card-add-money-processing')
         expect(processing.querySelector('[class*="text-heading"]')).toBeNull()
     })
+
+    it('when opened with balance already covering targetUsd, waits for a new deposit to actually raise the balance', async () => {
+        jest.useFakeTimers()
+        live = 25
+        renderView()
+        await screen.findByTestId('card-add-money-address')
+        expect(screen.queryByTestId('card-add-money-ask')).not.toBeInTheDocument()
+        pollStatus = 'completed'
+        await act(async () => pollOnSuccess?.(10))
+        // Balance has not risen above 25 yet — must keep waiting, not jump straight to done
+        await nextRead()
+        expect(screen.getByTestId('card-add-money-processing')).toBeInTheDocument()
+        expect(screen.queryByTestId('card-add-money-done')).not.toBeInTheDocument()
+        // Once the new deposit lands above 25, it finishes cleanly
+        live = 35
+        await nextRead()
+        expect(await screen.findByTestId('card-add-money-done')).toBeInTheDocument()
+    })
 })

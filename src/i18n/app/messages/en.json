@@ -185,7 +185,7 @@
         "carousel": {
             "invite": {
                 "title": "Invite friends. Earn rewards",
-                "description": "Earn rewards every time your friends use Peanut."
+                "description": "Invite friends and earn rewards when they pay with the Peanut Card or QR."
             },
             "notifications": {
                 "title": "Stay in the loop!",
@@ -220,12 +220,12 @@
             "closeNotificationPrompt": "Close notification prompt",
             "iosCopy": {
                 "invite": {
-                    "title": "Invite friends. Earn points",
-                    "description": "Earn points every time your friends pay with Peanut."
+                    "title": "Invite friends to Peanut",
+                    "description": "Pay each other on Peanut with just a username."
                 },
                 "latamInvite": {
-                    "title": "Earn <b>points</b> on QR payments",
-                    "description": "Invite friends to <b>earn more points</b>. The more they pay, the more you earn!"
+                    "title": "Invite friends to Peanut",
+                    "description": "Pay each other on Peanut with just a username."
                 },
                 "qrPay": {
                     "description": "Get the best exchange rate, pay like a <b>local</b> and earn <b>points</b>."
@@ -312,6 +312,9 @@
         "openProfile": "Open profile",
         "showBalance": "Show balance",
         "hideBalance": "Hide balance",
+        "balanceUpdating": "Updating…",
+        "balanceRefreshFailed": "Couldn't refresh",
+        "balanceUnavailable": "Balance unavailable, retrying",
         "drawers": {
             "sendToFriends": "Send to friends",
             "sendToFriendsDescription": "Link, contacts, bank and crypto",
@@ -379,8 +382,8 @@
             "inviteFriends": "Invite friends to Peanut",
             "yourCard": "Card",
             "newBadge": "New!",
-            "yourBadges": "Badges",
-            "points": "Points",
+            "badgesAndPoints": "Badges & points",
+            "rewards": "Rewards",
             "personalDetails": "Edit profile",
             "accounts": "Accounts",
             "payments": "Payments",
@@ -455,7 +458,13 @@
                 "unverified": "Not confirmed",
                 "change": "Change",
                 "set": "Set",
-                "pendingReverify": "Change to {country} pending verification"
+                "supportLine": "Moved to another country?",
+                "supportWhy": "You'll need an official ID issued by your new country, such as a residence permit or passport.",
+                "supportWhyLabel": "What you need to change it",
+                "supportOnlyError": "To change your country of residence, contact support.",
+                "moveWaiting": "Your move to {country} is waiting for your document.",
+                "moveInReview": "Your move to {country} is under review.",
+                "moveRefused": "Your move to {country} was not approved."
             },
             "rows": {
                 "brl": "BRL · Pix",
@@ -470,26 +479,12 @@
             "cardNotAvailableStateNote": "The Peanut card isn't available in your state.",
             "changeModal": {
                 "title": "Change residence",
-                "reviewTitle": "Under review",
-                "reviewBody": "We’re reviewing your residence documents.",
-                "manualReviewBody": "A person is checking your documents. This can take 1 to 3 business days.",
                 "description": "Pick the country where you legally live: the one your documents show.",
                 "countryPlaceholder": "Select country",
-                "verifiedMismatchNote": "Your verified residence stays unchanged until this passes a new verification. While it is pending, availability follows the stricter rules of both countries.",
                 "fullRestrictionNote": "Heads up: bank transfers and card issuing aren't available for residents of this country.",
                 "cardRestrictionNote": "Heads up: the card isn't available for residents of this country.",
                 "bankingRestrictionNote": "Heads up: bank transfers aren't available for residents of this country.",
-                "save": "Save",
-                "saveAndReverify": "Submit documents",
-                "lostTitle": "You'll lose some services",
-                "lostBody": "{country} doesn't allow {services}. They pause when you submit your move.",
-                "saveAnyway": "Move anyway",
-                "lost": {
-                    "card": "the Peanut card",
-                    "bank": "bank accounts",
-                    "local": "local bank transfers",
-                    "qr": "QR payments"
-                }
+                "save": "Save"
             },
             "degraded": {
                 "title": "Verification is temporarily down",
@@ -683,9 +678,19 @@
                 "isFep": "UIF reporting duty",
                 "idNationality": "Nationality on your ID"
             }
+        },
+        "iosCopy": {
+            "menu": {
+                "rewards": "Network"
+            }
         }
     },
     "settings": {
+        "adMeasurement": {
+            "title": "Ad measurement",
+            "body": "Use app activity, email and device information to measure and improve our ads.",
+            "saveFailed": "We couldn’t save your choice. Please try again."
+        },
         "language": {
             "title": "Language"
         },
@@ -1170,7 +1175,9 @@
         },
         "invite": {
             "title": "Invited by a friend?",
+            "titleInvited": "Invited by @{name}",
             "desc": "Enter their username so both of you get rewards.",
+            "offer": "Get ${reward} back when you spend ${spend}.",
             "placeholder": "Username",
             "fieldLabel": "Username of the person who invited you",
             "found": "Found @{name}.",
@@ -1179,7 +1186,10 @@
             "clearAria": "Clear",
             "suggestOne": "Did you mean: {a}",
             "suggestTwo": "Did you mean: {a} or {b}",
-            "checkFailed": "We couldn’t check this username. Try again."
+            "checkFailed": "We couldn’t check this username. Try again.",
+            "pasteAria": "Paste invite link",
+            "pasteHelper": "Got an invite link? Tap paste.",
+            "pasteMiss": "No invite in that link. Type the username."
         },
         "accounts": {
             "title": "USD and EUR bank details.",
@@ -1298,6 +1308,12 @@
             "remindLater": "Remind me later",
             "remindSet": "We'll remind you tomorrow at {at, time, short}.",
             "remindFailed": "We couldn’t set the reminder. You can verify from Home any time."
+        },
+        "iosCopy": {
+            "invite": {
+                "offer": "Pay with the card or QR and earn points on your payments.",
+                "desc": "Enter their username."
+            }
         }
     },
     "loadingStates": {
@@ -1770,7 +1786,7 @@
         "info": {
             "exchangeRate": "Exchange Rate",
             "saveVsCard": "Save vs card",
-            "saveVsCardTooltipArs": "With Peanut, your payment goes through Mercado Pago at the current market rate. Foreign cards may use the official rate and add around 3% in issuer fees.",
+            "saveVsCardTooltipArs": "Peanut pays via Mercado Pago at the current market rate, compared against Visa's tourist rate for foreign cards. Card rates and fees vary.",
             "noFee": "No extra fee"
         },
         "success": {
@@ -1859,8 +1875,10 @@
                 "earnedRewardTitle": "You got a surprise!",
                 "earnedHoldToClaim": "You earned ${amount}! Hold to unwrap.",
                 "holdToClaim": "You got a surprise! Hold to unwrap.",
-                "inviteFriends": "Invite friends to earn even more.",
-                "claimReward": "Unwrap"
+                "inviteFriends": "Peanut is better with friends.",
+                "claimReward": "Unwrap",
+                "earnedInviteFriends": "Peanut sent you a surprise!",
+                "inviteFriendsCta": "Invite friends"
             },
             "claim": {
                 "inviteQrDescription": "Share anywhere. Anyone who scans can join you on Peanut."
@@ -1872,25 +1890,35 @@
         "result": {
             "viewActivity": "View activity",
             "cancelled": {
-                "title": "Payment cancelled",
-                "description": "This payment was cancelled. Check Activity for the status of any funds returned before trying again."
+                "title": "Payment cancelled"
             },
             "refunded": {
                 "title": "Payment refunded",
-                "description": "Your funds have been returned. You can see the refund in Activity."
+                "description": "{amount} to {merchant} didn't go through. {usdAmount} is back in your balance.",
+                "descriptionNoAmount": "{amount} to {merchant} didn't go through. The money is back in your balance.",
+                "descriptionUnnamed": "This payment didn't go through. The money is back in your balance.",
+                "returning": "{amount} to {merchant} didn't go through. The money is on its way back to your balance.",
+                "returningUnnamed": "This payment didn't go through. The money is on its way back to your balance."
             },
             "failed": {
-                "title": "Payment did not complete",
-                "description": "Check Activity for the payment and any refund before trying again."
+                "title": "Payment failed",
+                "description": "{amount} to {merchant} didn't go through. Check Activity before you pay again.",
+                "descriptionUnnamed": "This payment didn't go through. Check Activity before you pay again."
             },
             "processing": {
                 "title": "Payment pending",
-                "description": "This is taking longer than expected. We are waiting for our payment partner to confirm it."
+                "description": "{amount} to {merchant} is confirming. Don't pay again: if it fails, the money comes back.",
+                "descriptionUnnamed": "This payment is confirming. Don't pay again: if it fails, the money comes back."
             }
         },
         "pixKeyOwnerTaxId": "{taxIdKind} {taxId}",
         "recipientBank": "Bank",
-        "pixKeySavedAs": "Saved as {name}"
+        "pixKeySavedAs": "Saved as {name}",
+        "repeatPayee": {
+            "title": "Pay this merchant again?",
+            "description": "Your {amount} payment to this merchant is still being confirmed. If both go through, the merchant is paid twice.",
+            "payAgain": "Pay again"
+        }
     },
     "card": {
         "navAddCard": "Add card",
@@ -1941,10 +1969,11 @@
             "geoBlockedTitle": "Cards aren't available in this region yet",
             "geoBlockedBody": "Card availability depends on where you live. You can keep using the other features available to you in Peanut.",
             "geoBlockedPolicyLink": "See which regions are restricted",
-            "pendingResidenceBlockedTitle": "Residence change pending",
-            "pendingResidenceBlockedBody": "Your approved residence is still active, but card applications are paused while a residence change is pending. Review or cancel that change to continue.",
-            "pendingResidenceBlockedCta": "Review residence change",
-            "pendingIdentityBody": "We’ll set up your card once your ID check is done."
+            "pendingIdentityBody": "We’ll set up your card once your ID check is done.",
+            "setupHoldTitle": "Card on hold",
+            "setupHoldIdCheckBody": "Finish your ID check to get the card.",
+            "setupHoldReviewBody": "We're checking your details. Come back soon to get the card.",
+            "setupHoldSupportBody": "Our team needs to check something on your account. Support will sort it out."
         },
         "cancel": {
             "title": "Cancel card?",
@@ -2088,6 +2117,8 @@
             "movePending": "Moving your card balance is not confirmed yet. Check again shortly.",
             "moveWait": "Your card balance cannot move right now. Try again later.",
             "moveBalanceUnavailable": "We couldn't read your card balance. Try again.",
+            "balanceUnavailable": "Card balance unavailable, retrying.",
+            "balanceUpdating": "Updating…",
             "moveBusy": "Another card action is running. Try again shortly.",
             "balanceDueTitle": "{amount} outstanding on your card",
             "balanceDueBody": "A recent card payment ended up higher than the amount held at checkout. This happens with tips or updated totals. The difference is still owed. Contact support to settle it.",
@@ -2176,6 +2207,7 @@
             "lookingUpBody": "Checking your badges.",
             "availableTitle": "You're in. One step left.",
             "fundingBody": "You need at least $10 in your Peanut balance to get your card. The card is free, and the money stays yours to spend with it.",
+            "balanceUnavailable": "Balance unavailable, retrying.",
             "fundedBody": "Your balance covers it. Continue to request your card.",
             "addFunds": "Add money",
             "issuedTitle": "Meet your Peanut card.",
@@ -2247,6 +2279,9 @@
             "pix": "Pix",
             "pixDescription": "Instant transfers in reais"
         },
+        "workingRoute": {
+            "primary": "{kind, select, ars {Add money with ARS} pix {Add money with Pix} other {Add money with crypto}}"
+        },
         "networkDrawer": {
             "title": "Choose network",
             "description": "Select the network you want to add from:",
@@ -2311,7 +2346,7 @@
             "supportOrderPrefill": "Peso deposit order {orderId} ended. I may have sent money.",
             "sendTo": "Send to",
             "validFor": "Valid for",
-            "detailsComeNext": "Bank details come next. They work for 30 minutes.",
+            "detailsComeNext": "Bank details come next. They work for a limited time.",
             "orderCheckingTitle": "Checking the order",
             "orderCheckingDescription": "We're checking whether a transfer arrived.",
             "startNewDeposit": "Start a new deposit",
@@ -2336,7 +2371,9 @@
             "shareOwnAccountOnly": "Send it only from a bank account in my name. Transfers from someone else's account can't be credited.",
             "minDepositAmount": "Deposit amount must be at least USD {amount}",
             "etaInstant": "Usually within minutes",
-            "seeTransferDetails": "See details"
+            "seeTransferDetails": "See details",
+            "fundOriginLimit": "This amount requires proof of fund origin. Try up to {currency} {amount}, or contact support to raise your limit.",
+            "fundOriginLimitReached": "You reached your {currency} limit and need proof of fund origin to add more. Contact support to raise your limit."
         },
         "processingDepositTitle": "Processing deposit",
         "processingDepositBody": "We're confirming your deposit.",
@@ -2811,7 +2848,6 @@
             "fee": "Fee",
             "bankReceives": "Bank receives",
             "recipientReceives": "Recipient receives",
-            "transferId": "Transfer ID",
             "senderNote": "Sender's note",
             "paymentReference": "Reference we sent",
             "pointsEarned": "Points earned",
@@ -2822,14 +2858,16 @@
             "accountNumber": "Account number",
             "address": "Address",
             "estimateConversion": "Estimate conversion",
-            "converted": "Converted"
+            "converted": "Converted",
+            "bank": "Bank",
+            "pixTransactionId": "Pix transaction ID"
         },
         "returnedReason": "The bank sent this payment back.",
         "returnedReasonThirdParty": "It came from someone else's account, which this account does not accept.",
         "returnedReasonTooManyRecent": "Too many deposits arrived in a short time. Wait before sending the next one, and talk to support if it happens again.",
         "returnedReasonNameMismatch": "The name on the transfer did not match this account. Send it again with the exact name in the bank details.",
         "returnedStatus": "Returned",
-        "notReceivedStatus": "Not received yet",
+        "awaitingTransferNote": "Send the bank transfer with the deposit message below. If you won’t send it, tap More actions, then Cancel deposit.",
         "verificationDepositNote": "Used to confirm your account. Not added to your balance.",
         "belowMinimumNote": "This deposit was below the {min} minimum, so it can't be added or returned.",
         "perkBanner": {
@@ -2840,7 +2878,7 @@
         },
         "perk": {
             "title": "Peanut reward",
-            "subtitle": "Earn rewards every time your friends use Peanut.",
+            "subtitle": "Invite friends and earn rewards when they pay with the Peanut Card or QR.",
             "statusCompleted": "Completed",
             "received": "Received"
         },
@@ -2878,6 +2916,7 @@
             "cancelConfirm": {
                 "title": "{kind, select, deposit {Cancel this deposit?} request {Cancel this request?} other {Cancel?}}",
                 "description": "This can't be undone. If you already sent the bank transfer, <strong>don't cancel</strong>. A cancelled deposit can no longer be matched to your account, and the money will be returned to your bank instead.",
+                "descriptionArs": "This can't be undone. If you already sent the transfer, <strong>don't cancel</strong>. If your pesos arrive after you cancel, we convert them to dollars and add them to your Peanut balance, usually within a few hours.",
                 "confirm": "{kind, select, deposit {Yes, cancel deposit} request {Yes, cancel request} other {Yes, cancel}}"
             },
             "nativeReceiptShareUnavailable": "Receipt sharing is unavailable in this version of Peanut. Update the app and try again.",
@@ -2915,7 +2954,7 @@
         },
         "decline": {
             "limitTooLow": "Card limit reached. Increase the limit",
-            "insufficientBalance": "Insufficient balance",
+            "insufficientBalance": "Not enough balance",
             "spendingLimitReached": "Spending limit reached",
             "blockedMerchant": "This merchant isn't supported",
             "cashLikeMerchant": "This card can't pay for money transfers, wallet top-ups or cash-like purchases.",
@@ -2961,10 +3000,10 @@
             },
             "perk": {
                 "title": "Received from Peanut",
-                "subtitle": "Earn points every time your friends pay with Peanut."
+                "subtitle": "You get points for doing cool things on Peanut."
             },
             "actions": {
-                "inviteFriends": "Invite friends to earn more points"
+                "inviteFriends": "Invite friends to Peanut"
             }
         }
     },
@@ -3009,7 +3048,6 @@
         }
     },
     "rewards": {
-        "title": "Points",
         "youHave": "You have",
         "pendingCallout": "waiting for you. Start spending to claim.",
         "noPendingRewards": "No pending rewards right now.",
@@ -3017,42 +3055,25 @@
         "inviteNow": "Invite now",
         "pointsLabel": "{count, plural, one {point} other {points}}",
         "pointsAbbrev": "{count, plural, one {pt} other {pts}}",
-        "pointsToNextTier": "{count, plural, one {# point} other {# points}} to next tier",
-        "tierBadgeAlt": "Tier {tier}",
         "invitedYou": "invited you.",
-        "earnWhenFriendsUse": "You earn rewards whenever your friends use Peanut!",
+        "earnWhenFriendsUse": "You earn rewards when your friends pay with the Peanut Card or QR.",
         "peopleYouInvited": "People invited",
         "signupPending": "Signup pending",
         "unnamedInvite": "Unnamed invite",
         "noInvitesYet": "No invites yet",
         "shareInviteLinkPrompt": "Send your invite link to start earning more rewards",
         "shareInviteLink": "Share invite link",
-        "loadPointsFailed": "Error loading points!",
         "loadInvitesFailed": "Error loading invites!",
         "contactSupport": "Please contact Support.",
         "friendsEarnedYou": "Friends earned",
         "starAlt": "star",
         "invitesTitle": "Rewards",
-        "lifetimeCaption": "in rewards so far",
-        "howItWorks": {
-            "title": "How rewards work",
-            "step1": "Invite friends to Peanut.",
-            "step2": "They pay with Peanut like normal.",
-            "step3": "Rewards build up in your balance.",
-            "step4": "Make any payment to claim it."
-        },
         "iosCopy": {
             "invitesTitle": "Network",
-            "noPendingRewards": "Nothing waiting right now.",
             "lifetimeRewards": "Earned so far: {amount}",
-            "earnWhenFriendsUse": "You earn points whenever your friends pay with Peanut!",
-            "shareInviteLinkPrompt": "Send your invite link to start earning more points",
-            "howItWorks": {
-                "title": "How it works",
-                "step3": "Earnings build up in your balance.",
-                "step4": "Make any payment to claim them."
-            },
-            "lifetimeCaption": "so far"
+            "earnWhenFriendsUse": "You get points for doing cool things on Peanut.",
+            "shareInviteLinkPrompt": "Send your invite link so friends can join.",
+            "friendsEarnedYou": "Your network"
         }
     },
     "invites": {
@@ -3064,9 +3085,12 @@
         "vanityCta": "Sign up",
         "inviterTitle": "{username} invited you to Peanut",
         "inviterDescription": "Create your wallet through this link and start sending and receiving money globally.",
+        "iosTypeInviter": "When the app asks who invited you, type @{username}.",
         "inviterCta": "Create your wallet",
         "alreadyHaveAccount": "Already have an account? Log in!",
-        "logIn": "Log in"
+        "logIn": "Log in",
+        "offerLine": "Get ${reward} back when you spend ${spend}.",
+        "badgeRowTitle": "{username} earned {badge}"
     },
     "badges": {
         "title": "Badges",
@@ -3307,6 +3331,31 @@
         "mystery": {
             "title": "Mystery badges",
             "description": "More appear for special moments."
+        },
+        "pageTitle": "Badges & points",
+        "points": {
+            "total": "{value} {count, plural, one {point} other {points}}",
+            "count": "{count, plural, one {# point} other {# points}}",
+            "toNextTier": "{count, plural, one {# point} other {# points}} to next tier",
+            "tierAlt": "Tier {tier}",
+            "howItWorks": {
+                "title": "How points work",
+                "intro": "Points are a score. They have no money value.",
+                "sourcesTitle": "Where points come from",
+                "sourcePayments": "Paying and moving money with Peanut.",
+                "sourceVerification": "Verifying your identity.",
+                "sourceFriends": "A share of the points friends you invite earn.",
+                "ownActivity": "Own activity",
+                "friends": "Friends",
+                "tiersTitle": "Tiers"
+            }
+        },
+        "iosCopy": {
+            "points": {
+                "howItWorks": {
+                    "sourceFriends": "Doing other cool things on Peanut."
+                }
+            }
         }
     },
     "notifications": {
@@ -3358,6 +3407,11 @@
         "processingUnfinishedDescription": "This is taking longer than usual. If you left the verification unfinished, continue it now. If you already finished it, contact support and we'll check.",
         "processingReviewDescription": "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it.",
         "continueVerification": "Continue verification",
+        "takeSelfie": "Take a selfie",
+        "selfieChoice": {
+            "title": "Choose one",
+            "description": "A selfie or a proof of address is enough."
+        },
         "unsupportedRegionError": "Bank deposits aren't available in your region yet.",
         "railsUnavailableError": "Your ID is verified, but we can't set up payments for your region right now. Contact support and we'll sort it out.",
         "sessionBlockedSubmissionError": "We could not finish setting up these payments. That is on our side: contact support and we will finish it.",
@@ -3368,13 +3422,12 @@
         "errorVerificationFailed": "Verification failed. Please try again.",
         "errorInitiateFailed": "Could not initiate verification. Please try again.",
         "errorRestartFailed": "Could not restart identity verification. Please try again.",
-        "errorResidenceChangeFailed": "Could not start residence verification. Please try again.",
         "errorResubmitFailed": "Could not initiate document resubmission. Please try again.",
         "errorResubmitUnavailable": "There is no document to upload right now.",
         "errorNoResponse": "No response from server. Please try again.",
         "errorStartDocVerification": "Could not start document verification. Please try again.",
         "initiate": {
-            "titleBankSetup": "Finish your bank setup",
+            "titleBankSetup": "Finish bank setup",
             "titleBlocked": "We couldn't unlock this",
             "titleRestartIdentity": "Verify with a different document",
             "titleIdentityDocumentMissing": "Complete your verification",
@@ -3463,7 +3516,6 @@
             "agreementsNeeded": "Agreements needed",
             "notAvailable": "Not available",
             "verifyAgain": "Verify again with a {country} ID",
-            "verifyAgainPlain": "Verify again",
             "verifyAgainNote": "Starts a new identity check.",
             "uploadNow": "Upload now",
             "later": "Later",
@@ -3484,8 +3536,6 @@
             "genericError": "Something went wrong. You can accept terms later from your activity feed.",
             "confirmError": "Something went wrong confirming your terms. Please try again.",
             "notAcceptedYet": "It looks like the terms haven't been accepted yet. Please try again.",
-            "unconfirmedTitle": "Terms sent",
-            "unconfirmedDescription": "Our payment partner has not confirmed them yet. No need to accept again.",
             "notNow": "Not now"
         },
         "reverificationPending": {
@@ -3795,8 +3845,8 @@
                 },
                 "selfie": {
                     "label": "Selfie",
-                    "title": "In-app photo",
-                    "body": "Take a selfie in the app. Good light helps."
+                    "title": "Live photo",
+                    "body": "Take a selfie with your camera. Good light helps."
                 },
                 "proofOfAddress": {
                     "label": "Address",
@@ -3817,6 +3867,7 @@
             "title": "What to expect",
             "description": "Our payment partner needs a few more things before your bank transfers work.",
             "descriptionAdvisory": "Our payment partner needs a few more things to keep your bank transfers working.",
+            "descriptionSelfie": "Our payment partner accepts a selfie on its page in place of the proof of address.",
             "checking": "Checking with our payment partner…",
             "stillPending": "If you finished the check, there is nothing more to do. The status can take a few minutes to update, or 1 to 3 business days if a reviewer looks at it. Starting again creates a new check.",
             "done": {
@@ -3861,10 +3912,10 @@
         "paperworkVerification": {
             "reverify": {
                 "inviteTitle": "Verify your identity again",
-                "inviteCard": "Required to set up your card.",
-                "inviteBank": "Required to open your bank account.",
-                "inviteLocal": "Required to open your local account.",
-                "documentMismatch": "Your ID is from another country. Choose a document to retry.",
+                "inviteCard": "You verified before our ID check changed. To get the card, the card issuer needs a new ID photo and selfie. Your existing accounts stay available.",
+                "inviteBank": "You verified before our ID check changed. To open a bank account, our provider needs a new ID photo and selfie. Your existing accounts stay available.",
+                "inviteLocal": "You verified before our ID check changed. To open a local account, our provider needs a new ID photo and selfie. Your existing accounts stay available.",
+                "start": "Verify identity",
                 "pendingTitle": "We’re reviewing your identity",
                 "pendingDescription": "Your existing accounts stay available.",
                 "refusalTitle": "We couldn’t verify your identity again",
@@ -4089,7 +4140,7 @@
                 "state": "State or region",
                 "postCode": "Postcode",
                 "country": "Country",
-                "countryLocked": "Your country of residence. You can change it in Profile.",
+                "countryLocked": "Your country of residence. To change it, contact support.",
                 "changeResidence": "Change your country of residence",
                 "phone": "Phone number",
                 "isPep": "I hold a public office",
@@ -4216,6 +4267,8 @@
             "loadFailed": {
                 "title": "We couldn’t load this",
                 "description": "Check your connection and try again. Your answers so far are saved.",
+                "updatingTitle": "Your verification is being updated",
+                "updatingDescription": "Your verification is being updated, try again in a minute.",
                 "retry": "Try again"
             },
             "toggleNotes": {
@@ -4300,7 +4353,7 @@
                     "local": "Set up local transfers",
                     "qr": "Set up QR payments"
                 },
-                "description": "Our partner will review your setup request.",
+                "description": "Our provider will review the request.",
                 "identityRequired": "Finish verifying your identity to continue."
             },
             "policyHold": {
@@ -4310,9 +4363,6 @@
             },
             "taxWarning": "We couldn’t verify this number. Is it correct?",
             "taxConfirm": "I confirm",
-            "documentMismatch": {
-                "description": "It seems like you submitted a document from a different country than the one you declared. Here’s what each country unlocks."
-            },
             "cpfRecord": {
                 "title": {
                     "name": "CPF and name as on the Receita Federal record",
@@ -4324,6 +4374,11 @@
                 },
                 "retryLater": "This CPF was checked less than a day ago. Regularize the status with Receita Federal and try again tomorrow."
             }
+        },
+        "bridgeTerms": {
+            "sentence": "By clicking \"Accept\", you agree to Bridge's <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>.",
+            "accept": "Accept",
+            "saveFailed": "The acceptance was not saved. Try again."
         }
     },
     "identity": {
@@ -4412,13 +4467,14 @@
             "residence_bank_restricted": "Bank transfers aren't available for residents of your country. Your funds are safe. You can withdraw them as crypto anytime.",
             "identity_region_restricted": "Our verification partner doesn't accept documents issued in your country. Re-uploading won't change the result.",
             "identity_document_missing": "We need an identity document and a selfie to complete your verification.",
-            "document_country_unsupported": "This needs an ID issued by the country you live in. Verify again with that ID.",
+            "document_country_unsupported": "The document you verified with can't be used for this account. Verify again with a different ID document.",
             "card_unavailable_for_verification": "Not available with the current verification",
             "local_tax_id_missing": "Needs a tax ID: CPF in Brazil, CUIT, CUIL or DNI in Argentina",
             "under_minimum_age": "Only from age 18",
             "bridge_processing_slow": "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it.",
             "questions_missing": "Answer one more question to finish setting this up.",
-            "bridge_region_unavailable": "Our payment partner doesn't offer this account where you live. Your other accounts and your funds on Peanut are not affected."
+            "bridge_region_unavailable": "Our payment partner doesn't offer this account where you live. Your other accounts and your funds on Peanut are not affected.",
+            "bridge_id_photo_replica": "Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID."
         }
     },
     "recoverFunds": {
@@ -4548,10 +4604,12 @@
         },
         "inviteFriendsModal": {
             "title": "Invite friends!",
-            "description": "Share your link. Every time a friend you brought makes a payment, you earn rewards.",
+            "description": "Share your link. When a friend you brought pays with the Peanut Card or QR, you earn rewards.",
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
-            "descriptionNoRewards": "Share your link so friends can join you on Peanut."
+            "descriptionNoRewards": "Share your link so friends can join you on Peanut.",
+            "descriptionOffer": "Invite a friend. When they spend ${spend}, you get ${inviterReward}.",
+            "shareTextOffer": "Join me on Peanut. In eligible countries, get ${reward} back on your first ${spend} spent with the Peanut Card or QR."
         },
         "confirmInviteModal": {
             "title": "{username} invited you to Peanut",
@@ -4561,10 +4619,17 @@
         },
         "earlyUserModal": {
             "title": "Earn from invites",
-            "description": "From now on, Peanut is open to anyone. You can still invite your friends to earn rewards if they sign up.",
+            "description": "From now on, Peanut is open to anyone. You can still invite friends and earn rewards when they pay with the Peanut Card or QR.",
             "shareSheetTitle": "Share invite link",
             "shareCta": "Share invite link",
-            "learnMore": "Learn more"
+            "seeDetails": "See details"
+        },
+        "referralInvitePrompt": {
+            "title": "First reward earned",
+            "titleDeposit": "Money added",
+            "titleThirdPayment": "Third payment done",
+            "titleFriendStep": "A friend is using Peanut",
+            "notNow": "Not now"
         },
         "noMoreJailModal": {
             "title": "No more Peanut jail!",
@@ -4854,7 +4919,16 @@
         "maintenanceBody": "This feature is temporarily unavailable while we work on it. Your funds are safe and everything else works as usual.",
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Share your link. Every time a friend you brought makes a payment, you earn points."
+                "description": "Share your link so friends can join you on Peanut.",
+                "descriptionOffer": "Share your link so friends can join you on Peanut.",
+                "shareTextOffer": "Join me on Peanut."
+            },
+            "earlyUserModal": {
+                "title": "Invite friends to Peanut",
+                "description": "From now on, Peanut is open to anyone. You can still invite your friends."
+            },
+            "referralInvitePrompt": {
+                "title": "Peanut is better with friends"
             }
         },
         "countryCombobox": {
@@ -4911,6 +4985,7 @@
         "providerRejected": "Our payment partner couldn't accept this for your account. No money moved. Contact support.",
         "mantecaAccountRejected": "Deposits and withdrawals in this country aren’t available for your account. You can still pay with QR. Contact support for help.",
         "mantecaAccountRejectedForCountry": "You can’t add or withdraw money in {country}. QR payments still work.",
+        "mantecaFundOriginRequired": "This amount requires proof of fund origin. Try a smaller amount, or contact support to raise your limit.",
         "bankAccountNotUsable": "This bank account can't be used anymore. Add it again.",
         "belowMinBridgeAmount": "This amount is below the minimum for this network. Try a larger amount or another network.",
         "cardRateLimited": "Too many card requests. Please wait a moment and try again.",
@@ -4959,7 +5034,8 @@
         "downloadNow": "Download now",
         "smartLink": {
             "redirecting": "Opening the store…",
-            "pickStore": "Global cash, local feel. Pick your store to download."
+            "pickStore": "Global cash, local feel. Pick your store to download.",
+            "openApp": "Open Peanut"
         }
     },
     "shhhhh": {
@@ -5159,6 +5235,7 @@
             "notOpenBody": "We're not opening {currency} accounts right now.",
             "railPausedTitle": "{currency} accounts paused",
             "railPausedBody": "Our provider paused {currency} accounts for now, including existing ones. They come back when it reopens them. Questions? Message us.",
+            "informationRequestPausedBody": "Our payment partner returns deposits to the sender until you answer its request for information. Withdrawals work as usual. Contact support to answer the request.",
             "residenceMissingBody": "{currency} accounts depend on where you live. Set a residence to check.",
             "uncheckedTitle": "We could not check the {currency} account",
             "uncheckedBody": "Try again in a moment.",
@@ -5180,7 +5257,6 @@
             "subheading": "Bank details for receiving payments. Share them with employers, clients or platforms like Deel.",
             "subheadingBusinessPayers": "Bank details for receiving payments. Share them with employers, companies or platforms like Deel.",
             "subheadingOwnAccounts": "Bank details for receiving payments from accounts in your own name.",
-            "conditionTerms": "Who can pay depends on the {currency} rules. They show once the account is open.",
             "statePending": "State rules are confirmed when you open the account.",
             "benefitStable": "Share once, use for every payment",
             "benefitBalance": "Arrives as USD in the Peanut balance",
@@ -5211,7 +5287,8 @@
             "referenceRequired": "Every transfer needs this reference.",
             "termsToggle": "Limits and fees",
             "residenceCta": "Update residence",
-            "qrPayCta": "Pay a QR code"
+            "qrPayCta": "Pay a QR code",
+            "residenceChangeCta": "Change residence"
         },
         "share": {
             "copyCta": "Copy all details",
@@ -5441,7 +5518,7 @@
         "errors": {
             "generic": "We could not open the account. Try again in a moment.",
             "notAvailable": "Bank details are not available for your account yet.",
-            "residenceRestricted": "Bank details are not available where you live. Update your residence if you have moved.",
+            "residenceRestricted": "Bank details are not available where you live. If you have moved, contact support.",
             "accountLimit": "You have reached your account limit. Support can open another one for you.",
             "refused": "We could not open this account right now. Try again in a few minutes. If it still fails, contact support.",
             "providerRefused": "We could not open this account, and trying again will not change that. Contact support and we will look into it.",
@@ -5580,6 +5657,95 @@
             }
         }
     },
+    "referralRewards": {
+        "title": "Rewards",
+        "toSpend": "You have rewards to spend on card or QR.",
+        "expires": "{amount} expires {day}.",
+        "inviteFriends": "Invite friends",
+        "peopleInvited": "People invited",
+        "statusSignedUp": "Signed up",
+        "statusActive": "Active",
+        "statusDormant": "Dormant",
+        "statePending": "Pending",
+        "history": "History",
+        "spendUnder100": "Under $100",
+        "spend100To10k": "$100 - $10k",
+        "spend10kPlus": "$10k+",
+        "earnedLabel": "Earned",
+        "underReviewBody": "This reward needs a closer look. Nothing to do for now.",
+        "stateLocked": "On the way",
+        "stateAvailable": "Available",
+        "stateSpent": "Spent",
+        "stateExpired": "Expired",
+        "stateForfeited": "Not approved",
+        "reasonInvite": "Invite: {handle}",
+        "reasonInviteNoFriend": "Invite",
+        "reasonFriend": "First spend",
+        "reasonBugBounty": "Bug report",
+        "reasonApology": "From Peanut",
+        "reasonWinBack": "Welcome back",
+        "loadFailed": "Rewards did not load.",
+        "offerNone": "Share your link so friends can join you on Peanut.",
+        "offerNoneHeading": "Invite your friends",
+        "seeAll": "See all",
+        "reasonLegacy": "Old balance",
+        "rewardAmount": "{amount} reward",
+        "howTitle": "How rewards work",
+        "howStep1Title": "A friend spends.",
+        "howStep1Body": "They pay with card or QR.",
+        "howStep2Title": "On the way.",
+        "howStep2Body": "Peanut checks each reward. About {days, plural, one {# day} other {# days}}.",
+        "howStep3Title": "Available.",
+        "howStep3Body": "Spend it on card or QR within {months, plural, one {# month} other {# months}}.",
+        "howStep4Title": "Spent or expired.",
+        "howStep4Body": "Unspent rewards expire. History shows each one.",
+        "howReviewBody": "Some rewards need a closer look. No set time, nothing to do.",
+        "notApprovedTitle": "{amount} not approved",
+        "notApprovedBody": "This reward did not pass review. Support can say why.",
+        "paidBackFromRewards": "Rewards",
+        "paidBackAmount": "+{amount}",
+        "paybackPaid": "Paid back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
+        "paybackPending": "Paying back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
+        "iosCopy": {
+            "title": "Network",
+            "underReviewBody": "Peanut is checking this. Nothing to do for now.",
+            "loadFailed": "This page did not load.",
+            "paidBackFromRewards": "Spent from Peanut",
+            "seasonFriendGets": "Share your link so friends can join you on Peanut.",
+            "emptyOffer": "Share your link so friends can join you on Peanut.",
+            "emptyInvitedOffer": "{inviter} invited you. Share your link so friends can join you on Peanut.",
+            "paidBackAmount": "{amount}",
+            "earnedFromFriends": "Your network"
+        },
+        "circleTitle": "Circle of friends",
+        "circleNewest": "Showing your newest {count}",
+        "yourCircle": "Your circle",
+        "earnedFromFriends": "Earned from friends",
+        "circleExpand": "Open your circle",
+        "circleEarnedSeason": "You earned {amount} this season",
+        "circleFriends": "{count, plural, one {# friend} other {# friends}}",
+        "circleActive": "{count} active",
+        "seasonTitle": "{name} season",
+        "seasonRowBody": "Invite until {day}",
+        "seasonSheetBody": "Invite friends until {day}.",
+        "seasonStepsTitle": "When a friend spends",
+        "stepSpent": "{spend} spent",
+        "stepRewardMore": "+{reward}",
+        "seasonFriendGets": "Your friend gets {reward} back on their first {spend}.",
+        "seasonSpendUntil": "Their spend counts until {day}.",
+        "seasonRewardLife": "Rewards unlock after {days, plural, one {# day} other {# days}} and expire {months, plural, one {# month} other {# months}} later.",
+        "nextSeasonTitle": "Next season",
+        "nextSeasonBody": "Coming soon",
+        "friendNext": "Next: {spend} spent → +{reward}",
+        "friendAllStepsDone": "All steps done",
+        "friendNextLabel": "Next: {spend} spent",
+        "friendNextProgress": "{percent}% of the way to the next step",
+        "emptyTitle": "Better with friends",
+        "emptyOffer": "Give {reward} back, get {inviterReward} this {season}.",
+        "emptyInvitedOffer": "{inviter} invited you. Give {reward} back, get {inviterReward} this {season}.",
+        "chainYou": "you",
+        "chainYourFriend": "your friend"
+    },
     "verification": {
         "screen": {
             "title": "Verification",
@@ -5634,11 +5800,70 @@
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up."
         },
+        "actionSummary": {
+            "answerQuestions": "Answer questions",
+            "correctPostalCode": "Correct postal code",
+            "acceptTerms": "Review provider terms",
+            "addEmail": "Add an email address",
+            "addHomeAddress": "Add home address",
+            "addProofOfAddress": "Add a proof of address",
+            "addTaxId": "Add tax ID",
+            "addSourceOfFunds": "Add source of funds",
+            "addDeclaration": "Add required declaration",
+            "addBirthDetails": "Add birth details",
+            "addDetails": "Add missing details",
+            "idExpired": "Add a valid ID",
+            "retakeIdPhoto": "Retake ID photo",
+            "takeSelfie": "Take a selfie",
+            "verifyDifferentId": "Verify with another ID",
+            "verifyAgain": "Verify identity",
+            "providerCheck": "Continue with our provider",
+            "finishVerification": "Continue account setup"
+        },
         "late": {
             "idCheck": "ID check in review",
             "body": "This is taking longer than usual.",
             "messageUs": "Contact support"
         }
+    },
+    "informationRequest": {
+        "needed": "Our provider needs more information to open this account.",
+        "deadlinePause": "Answer by {deadline}. Without your answer, our provider pauses this account after that date.",
+        "deadlineClose": "Answer by {deadline}. Without your answer, our provider can't open this account.",
+        "title": "More information",
+        "templates": {
+            "source_of_funds": "Source of funds",
+            "occupation": "Work or business",
+            "account_purpose": "How you'll use the account",
+            "expected_activity": "Amounts you expect to move",
+            "proof_of_address": "Proof of address",
+            "identity_document": "ID document",
+            "payment_purpose": "Reason for the payment",
+            "sender_relationship": "How you know the sender",
+            "other": "Other details"
+        },
+        "answerPlaceholder": "Your answer",
+        "characters": "{count} / {max}",
+        "addFile": "Add a document or photo",
+        "fileRule": "PDF, JPG, PNG or HEIC, up to 10 MB",
+        "fileSize": "{size} MB",
+        "removeFile": "Remove {name}",
+        "fileTooLarge": "This file is over 10 MB.",
+        "fileWrongType": "Choose a PDF, JPG, PNG or HEIC file.",
+        "sendTitle": "Check and send",
+        "send": "Send",
+        "sendFailed": "We couldn't send your answers.",
+        "sentTitle": "Answers sent",
+        "sentBody": "Our provider is reviewing your answers. Nothing to do for now.",
+        "readFailed": "We couldn't load the questions.",
+        "imageTooSmall": "This image is too small to read. Take a new photo or choose a larger file.",
+        "filesTooLarge": "These files are too large together. Remove one.",
+        "requestTooLarge": "The files are over 40 MB together. Remove some.",
+        "noAnswer": "No answer yet",
+        "checking": "Checking…",
+        "closed": "This request has closed.",
+        "refusedTitle": "Your answers weren't delivered.",
+        "refusedBody": "Our provider's system turned them down before review. Contact support to finish this request."
     },
     "partners": {
         "title": "Who handles the money",

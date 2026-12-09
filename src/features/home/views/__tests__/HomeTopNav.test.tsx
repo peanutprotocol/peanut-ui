@@ -31,12 +31,12 @@ describe('HomeTopNav', () => {
         expect(link.querySelectorAll('svg')).toHaveLength(1)
     })
 
-    it('shows the rewards link only when rewards are on', () => {
+    it('shows the Points chip only when rewards are on, and it opens Badges & points (TASK-25403)', () => {
         const { container, rerender } = renderWithIntl(<HomeTopNav showRewards={false} />)
-        expect(container.querySelector('a[href="/rewards"]')).not.toBeInTheDocument()
+        expect(container.querySelector('a[href="/badges"]')).not.toBeInTheDocument()
 
         rerender(<HomeTopNav showRewards />)
-        expect(container.querySelector('a[href="/rewards"]')).toBeInTheDocument()
-        expect(screen.getByText('Points')).toBeInTheDocument()
+        expect(screen.getByText('Points').closest('a')).toHaveAttribute('href', '/badges')
+        expect(container.querySelector('a[href="/rewards"]')).not.toBeInTheDocument()
     })
 })

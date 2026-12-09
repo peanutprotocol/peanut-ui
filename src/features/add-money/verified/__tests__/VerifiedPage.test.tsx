@@ -15,9 +15,16 @@ const mockReplace = jest.fn()
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }) }))
 let mockStatus: string | undefined
+let mockFetchUser: jest.Mock | undefined
+let mockUserCapabilities: unknown
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
-        user: { user: { userId: 'u1', username: 'lena' }, identityVerification: { status: mockStatus } },
+        user: {
+            user: { userId: 'u1', username: 'lena' },
+            identityVerification: { status: mockStatus },
+            ...(mockUserCapabilities ? { capabilities: mockUserCapabilities } : {}),
+        },
+        fetchUser: mockFetchUser,
     }),
 }))
 let mockReport: FeatureReport
@@ -34,7 +41,14 @@ const ROWS: { bank: { kind: string; word?: string }; ars: object; pix: object } 
     ars: { word: 'available', beforeIdCheck: false },
     pix: { word: null, beforeIdCheck: false },
 }
-let mockReadiness: { isLoading: boolean; pickerMethods: string[]; rows: typeof ROWS }
+let mockReadiness: {
+    isLoading: boolean
+    pickerMethods: string[]
+    arsRefused?: boolean
+    pixRefused?: boolean
+    pixPaused?: boolean
+    rows: typeof ROWS
+}
 jest.mock('../../useAddMoneyReadiness', () => ({ useAddMoneyReadiness: () => mockReadiness }))
 // the shared Add money rows: here, what the page hands them
 const mockList = jest.fn()
@@ -94,6 +108,8 @@ beforeEach(() => {
     resetBankReadyReminder()
     markBankReadyShown('u1', [])
     mockStatus = 'verified'
+    mockFetchUser = undefined
+    mockUserCapabilities = undefined
     mockVisitToken = null
     mockReport = report({ USD: on, EUR: on }, { ARS: on, BRL: on })
     mockReadiness = { isLoading: false, pickerMethods: ['ars', 'bank', 'crypto'], rows: ROWS }
@@ -301,5 +317,72 @@ describe('VerifiedPage, bank-ready variant', () => {
         mockStatus = 'verified'
         renderWithIntl(<VerifiedPage variant="bank-ready" returnTo={null} />)
         expect(eventsNamed(ANALYTICS_EVENTS.VERIFIED_PAGE_RESHOWN)).toHaveLength(0)
+    })
+
+    it('tags visit on navigation only (onNavigate, not onLeave) and refreshes user every 3s and on focus while getting ready', async () => {
+        jest.useFakeTimers()
+        mockFetchUser = jest.fn().mockResolvedValue(null)
+        mockReadiness = {
+            isLoading: false,
+            pickerMethods: ['bank', 'crypto'],
+            rows: { ...ROWS, bank: { kind: 'status', word: 'getting_ready' } },
+        }
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+        expect(lastList().onLeave).toBeUndefined()
+        expect(typeof lastList().onNavigate).toBe('function')
+
+        await act(async () => {
+            jest.advanceTimersByTime(3_000)
+            await Promise.resolve()
+        })
+        expect(mockFetchUser).toHaveBeenCalledTimes(1)
+
+        await act(async () => {
+            window.dispatchEvent(new Event('focus'))
+            await Promise.resolve()
+        })
+        expect(mockFetchUser).toHaveBeenCalledTimes(2)
+        jest.useRealTimers()
+    })
+
+    it('skips a duplicate local poll when useUserAutoRefresh is already polling a pending rail', async () => {
+        jest.useFakeTimers()
+        mockFetchUser = jest.fn().mockResolvedValue(null)
+        mockUserCapabilities = { rails: [{ status: 'pending' }] }
+        mockReadiness = {
+            isLoading: false,
+            pickerMethods: ['ars', 'bank', 'crypto'],
+            rows: { ...ROWS, ars: { word: 'getting_ready', beforeIdCheck: false } },
+        }
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+
+        await act(async () => {
+            jest.advanceTimersByTime(9_000)
+            await Promise.resolve()
+        })
+        expect(mockFetchUser).not.toHaveBeenCalled()
+        jest.useRealTimers()
+    })
+
+    it('resolves a failed ARS row as refused immediately without polling', async () => {
+        jest.useFakeTimers()
+        mockFetchUser = jest.fn().mockResolvedValue(null)
+        mockReadiness = {
+            isLoading: false,
+            pickerMethods: ['bank', 'crypto'],
+            arsRefused: true,
+            rows: { ...ROWS, ars: { word: 'not_approved', beforeIdCheck: false } },
+        }
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+
+        expect(eventsNamed(ANALYTICS_EVENTS.VERIFIED_PAGE_ROWS_RESOLVED)).toEqual([
+            [ANALYTICS_EVENTS.VERIFIED_PAGE_ROWS_RESOLVED, expect.objectContaining({ ars: 'refused', bank: 'ready' })],
+        ])
+        await act(async () => {
+            jest.advanceTimersByTime(9_000)
+            await Promise.resolve()
+        })
+        expect(mockFetchUser).not.toHaveBeenCalled()
+        jest.useRealTimers()
     })
 })

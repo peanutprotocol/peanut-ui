@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
+import { Card } from '@/components/0_Bruddle/Card'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import type { IconName } from '@/components/Global/Icons/Icon'
@@ -24,12 +25,15 @@ interface DocumentRequestStateProps {
     reasonTestId?: string
     error?: string | null
     onContactSupport?: () => void
+    /** Optional tertiary link override (for example, "Got it" under a working-route primary CTA). */
+    secondaryAction?: { label: string; onClick: () => void; control?: string }
 }
 
 /**
  * The one look for "a provider needs one more document", wherever the user meets
  * it: the Card tab and Add money (bank and local transfers). A request is a step
  * to take, not a failure, so it carries the yellow action icon, never the red one.
+ * It sits on a Card, as every full-page state screen does (CenteredStatusCard, the peso order cards).
  */
 export function DocumentRequestState({
     title,
@@ -43,12 +47,13 @@ export function DocumentRequestState({
     reasonTestId,
     error,
     onContactSupport,
+    secondaryAction,
 }: DocumentRequestStateProps) {
     const { track } = useKycControl('provider-request', 'kyc_provider_request')
     const t = useTranslations('kyc')
     const tCommon = useTranslations('common')
     return (
-        <div className="flex flex-col items-center gap-6 text-center" data-testid="document-request">
+        <Card className="items-center gap-4 p-6 text-center" data-testid="document-request">
             <IconBubble icon="user-id" size="l" color="yellow" />
             <div className="flex flex-col gap-3">
                 <h1 className="text-heading-s text-foreground-primary">{title ?? t('documentRequest.title')}</h1>
@@ -75,16 +80,27 @@ export function DocumentRequestState({
                 {ctaLabel}
             </Button>
             {error && <Callout priority="error">{error}</Callout>}
-            {onContactSupport && (
+            {secondaryAction ? (
                 <LinkButton
                     onClick={() => {
-                        track('support', 'tap')
-                        onContactSupport()
+                        track(secondaryAction.control ?? 'secondary', 'tap')
+                        secondaryAction.onClick()
                     }}
                 >
-                    {tCommon('contactSupport')}
+                    {secondaryAction.label}
                 </LinkButton>
+            ) : (
+                onContactSupport && (
+                    <LinkButton
+                        onClick={() => {
+                            track('support', 'tap')
+                            onContactSupport()
+                        }}
+                    >
+                        {tCommon('contactSupport')}
+                    </LinkButton>
+                )
             )}
-        </div>
+        </Card>
     )
 }

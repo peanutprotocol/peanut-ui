@@ -300,6 +300,9 @@ export interface IUserProfile {
     // `app.configurations`. Read via useDepositAccountsEnabled(). Optional for
     // the window before that API lands; absent reads as off.
     depositAccounts?: { enabled: boolean }
+    // referral v3 money is live for this user (api#2519): true in the team phase for a listed user, while the
+    // global kill switch stays off. Read via useReferralOfferForMe(). Absent (older api) reads as off.
+    referralV3OfferLive?: boolean
     // Accounts in a live DUPLICATE_EMAIL collision with this one, for the
     // support sidebar only (TASK-24046). Ids and usernames, nothing else.
     supportLinkedAccounts?: SupportLinkedAccount[]
@@ -319,6 +322,8 @@ export interface ResidenceProfile {
         heldAt?: string | null
     } | null
     secondaryDeclaredCountry?: string | null
+    /** After the first approval only support changes the residence, also while no country is verified (TASK-25678). */
+    supportOnly?: boolean
 }
 
 export interface SignupGeo {

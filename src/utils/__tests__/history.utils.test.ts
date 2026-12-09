@@ -193,18 +193,40 @@ describe('completeHistoryEntry currency-price fallback (pending vs final)', () =
         expect(mockGetCachedCurrencyPrice).not.toHaveBeenCalled()
     })
 
-    it('converts a mirrored OFFRAMP currency.amount once COMPLETED', async () => {
+    // A withdrawal Peanut's FX margin priced has a fixed payout, and the API sends
+    // it in currency.amount on every status: the row shows it, with no rate.
+    it.each(['PENDING', 'COMPLETED'])('shows the fixed payout of a %s OFFRAMP and reads no rate', async (status) => {
         const entry: HistoryEntry = {
             ...baseEntry,
-            status: 'COMPLETED' as HistoryEntry['status'],
-            amount: '2.00',
-            currency: { amount: '2.00', code: 'eur' },
+            status: status as HistoryEntry['status'],
+            amount: '10.92',
+            currency: { amount: '9.96', code: 'eur' },
             extraData: { ...baseEntry.extraData, kind: 'OFFRAMP' },
         }
         const result = await completeHistoryEntry(entry)
-        expect(mockGetCachedCurrencyPrice).toHaveBeenCalledWith('EUR')
-        expect(result.currency?.amount).toBe((2 * 0.9).toString())
+        expect(result.currency).toEqual({ amount: '9.96', code: 'EUR' })
+        expect(result.extraData?.usdAmount).toBe('10.92')
+        expect(mockGetCachedCurrencyPrice).not.toHaveBeenCalled()
     })
+
+    // A final row with no payout paid no Peanut margin (a send-link claim, USDT,
+    // the margin off), so it converts at the provider's raw sell price, never
+    // the margined withdrawal rate (TASK-25700).
+    it.each(['eur', 'gbp', 'mxn', 'cop'])(
+        'converts a mirrored %s OFFRAMP once COMPLETED at the raw sell price',
+        async (code) => {
+            const entry: HistoryEntry = {
+                ...baseEntry,
+                status: 'COMPLETED' as HistoryEntry['status'],
+                amount: '2.00',
+                currency: { amount: '2.00', code },
+                extraData: { ...baseEntry.extraData, kind: 'OFFRAMP' },
+            }
+            const result = await completeHistoryEntry(entry)
+            expect(mockGetCachedCurrencyPrice).toHaveBeenCalledWith(code.toUpperCase())
+            expect(result.currency?.amount).toBe((2 * 0.9).toString())
+        }
+    )
 
     it('converts an OFFRAMP row with no currency.amount once COMPLETED', async () => {
         const entry: HistoryEntry = {

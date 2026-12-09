@@ -73,6 +73,11 @@ export type Fixture = {
     balanceAfterDeposit?: string
     /** ISO 3166-1 alpha-2 country to seed for IP geolocation in screenshots. */
     geoCountry?: string
+    /**
+     * ISO instant the screenshot freezes `Date` at, instead of the capture's own fixed day. For a
+     * state that only shows inside a dated window, such as the referral offer line.
+     */
+    now?: string
     /** `METHOD /path` keys that answer 500, for error-state screens. */
     fails?: string[]
     /**
@@ -103,9 +108,4 @@ export type Fixture = {
      * message, say — so the shot is not the frame before it.
      */
     waitFor?: string
-    /**
-     * Stands in for Sumsub's WebSDK (sumsubStandIn.ts): `identity-step` reports the ID step done once the SDK
-     * opens, for a screen that only that event shows, such as the document-country question.
-     */
-    sumsub?: 'identity-step'
 }

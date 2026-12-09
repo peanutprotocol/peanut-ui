@@ -50,10 +50,12 @@ it('keeps the sign-up order: sell screens, residence, plan, Claim, Invite and Pa
     ])
 })
 
-it('asks for an inviter only when the signup has none', () => {
-    const list = (hasInvite: boolean) => filterSetupStepsForInvite(setupSteps, hasInvite).map((step) => step.screenId)
+it('keeps the invite step for invited and non-invited sign-ups until the account has its inviter', () => {
+    const list = (inviterOnAccount: boolean) =>
+        filterSetupStepsForInvite(setupSteps, inviterOnAccount).map((step) => step.screenId)
+    // an invite link or none: no inviter is on the account before registration
+    expect(list(false)).toEqual(setupSteps.map((step) => step.screenId))
     expect(list(false)).toContain('invite')
-    expect(list(true)).not.toContain('invite')
     expect(list(true)).toEqual(list(false).filter((id) => id !== 'invite'))
 })
 

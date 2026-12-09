@@ -100,11 +100,16 @@ export function declineReasonCode(
     category?: DeclineCategory | null,
     mcc?: string | null
 ): DeclineReasonCode {
+    const normalized = code ? normalizeDeclineCode(code) : null
+    // "wallet allowance insufficient" is Rain's on-chain USDC.allowance(wallet,
+    // collateralProxy) approval failure, not a balance shortfall. Guard before
+    // CATEGORY_CODES so historical intents stamped `insufficient_balance` by
+    // the older broad substring check are never relabelled as low balance.
+    if (normalized && normalized.includes('allowance')) return 'generic'
     // Prefer the BE-computed category — it disambiguates the
     // INSUFFICIENT_FUNDS/limit-too-low collision Rain leaves on the wire.
     if (category && CATEGORY_CODES[category]) return CATEGORY_CODES[category]
-    if (!code) return 'generic'
-    const normalized = normalizeDeclineCode(code)
+    if (!normalized) return 'generic'
     if (MERCHANT_BLOCK_MARKERS.some((marker) => normalized.includes(marker))) {
         return mcc && CASH_LIKE_MCCS.has(mcc.trim()) ? 'cashLikeMerchant' : 'blockedMerchant'
     }

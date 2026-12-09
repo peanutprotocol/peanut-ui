@@ -1,0 +1,240 @@
+'use client'
+
+import { useState } from 'react'
+import dynamic from 'next/dynamic'
+import { Button } from '@/components/0_Bruddle/Button'
+import { Card } from '@/components/0_Bruddle/Card'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import PageContainer from '@/components/0_Bruddle/PageContainer'
+import { PageStack } from '@/components/0_Bruddle/PageStack'
+import { Section } from '@/components/0_Bruddle/Section'
+import Loading from '@/components/Global/Loading'
+import NavHeader from '@/components/Global/NavHeader'
+import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
+import { useAuth } from '@/context/authContext'
+import { useModalsContextOptional } from '@/context/ModalsContext'
+import { useSafeBack } from '@/hooks/useSafeBack'
+import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { personFrom } from '@/lib/person/person'
+import type { InvitedFriend } from '@/services/rewards'
+import { useNativePlatform } from '@/utils/native-platform'
+import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
+import { FriendSheet } from './FriendSheet'
+import { InvitedFriendsList } from './InvitedFriendsList'
+import { RewardNotApprovedSheet } from './RewardNotApprovedSheet'
+import { RewardsLoadFailed } from './RewardsLoadFailed'
+import { RewardsHistorySheet } from './RewardsHistorySheet'
+import { RewardsHowItWorksSheet } from './RewardsHowItWorksSheet'
+import { RewardsOfferCard } from './RewardsOfferCard'
+import { RewardsSeasonRow } from './RewardsSeasonRow'
+import { RewardsSeasonSheet } from './RewardsSeasonSheet'
+import {
+    balanceExpiry,
+    friendRewardTotals,
+    REWARDS_FRIENDS_PREVIEW,
+    rewardHistoryRows,
+    rewardsEmpty,
+    rewardsOfferStopped,
+    rewardsShowMoney,
+    spendableUsd,
+    type RewardHistoryRow,
+} from './rewardsView'
+import { useRewards } from './useRewards'
+import { useRewardsFormat } from './useRewardsFormat'
+
+const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFriendsModal'), { ssr: false })
+
+/**
+ * referral v3 rewards: the balance card (with a link to the history, money only), the season row under it, and
+ * the newest friends invited with each one's next step (the circle and every friend are behind See all). a new user where the offer runs sees the offer card instead
+ */
+export function RewardsV3Screen() {
+    const t = useAppTranslations('referralRewards')
+    const offerLive = useReferralOfferForMe()
+    const { money, instant } = useRewardsFormat()
+    const modals = useModalsContextOptional()
+    const { user } = useAuth()
+    const { isIOSNative } = useNativePlatform()
+    const onBack = useSafeBack('/home')
+    const [inviteOpen, setInviteOpen] = useState(false)
+    const [historyOpen, setHistoryOpen] = useState(false)
+    const [friend, setFriend] = useState<InvitedFriend | null>(null)
+    const [howItWorksOpen, setHowItWorksOpen] = useState(false)
+    const [seasonOpen, setSeasonOpen] = useState(false)
+    const [notApprovedUsd, setNotApprovedUsd] = useState<number | null>(null)
+    const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
+
+    const { query, noUser, retry } = useRewards()
+    const { data, isPending, isError } = query
+
+    if (isError || noUser) return <RewardsLoadFailed title={t('title')} onPrev={onBack} onRetry={retry} />
+    if (isPending) return <Loading variant="mascot" />
+
+    const expiry = balanceExpiry(data.balance)
+    const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
+    const rows = rewardHistoryRows(data.rewards, data.friends, data.paybacks)
+    const empty = rewardsEmpty(data)
+    const offer = referralOfferValues()
+    // the empty card shows the offer only where it runs: the sharer's own market, as the share text decides
+    const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence, offerLive)
+    const offerCard = empty && showsOffer ? data.season : null
+    // the season sheet is all money, so ios gets the row without it
+    const seasonRow = (
+        <RewardsSeasonRow
+            season={data.season}
+            offerStopped={offerStopped}
+            onOpen={showMoney ? () => setSeasonOpen(true) : undefined}
+        />
+    )
+    // one sheet at a time: a history row closes the history sheet before its explainer opens
+    const explain = (row: RewardHistoryRow, explainer: 'howItWorks' | 'notApproved') => {
+        setHistoryOpen(false)
+        if (explainer === 'howItWorks') setHowItWorksOpen(true)
+        else setNotApprovedUsd(row.amountUsd)
+    }
+
+    return (
+        <PageContainer>
+            <PageStack>
+                <NavHeader title={t('title')} onPrev={onBack} />
+                <div className="flex flex-col gap-6">
+                    {offerCard ? (
+                        <div className="flex flex-col gap-4">
+                            <RewardsOfferCard
+                                offer={{
+                                    ...offer,
+                                    inviterReward: offerCard.steps[0]?.inviterRewardUsd ?? offer.inviterReward,
+                                }}
+                                seasonName={offerCard.name}
+                                inviter={user?.invitedBy ?? null}
+                                me={personFrom(user?.user)}
+                                onInvite={() => setInviteOpen(true)}
+                            />
+                            {seasonRow}
+                            <LinkButton
+                                className="self-center"
+                                onClick={() => setHowItWorksOpen(true)}
+                                data-testid="rewards-how-it-works-link"
+                            >
+                                {t('howTitle')}
+                            </LinkButton>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col gap-4">
+                            <Card
+                                className="flex flex-col items-center gap-4 p-6 text-center"
+                                data-testid="rewards-balance"
+                            >
+                                {empty ? (
+                                    <div className="flex flex-col items-center gap-1" data-testid="rewards-offer">
+                                        <p className="text-heading-s text-foreground-primary">
+                                            {t('offerNoneHeading')}
+                                        </p>
+                                        <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
+                                    </div>
+                                ) : (
+                                    showMoney && (
+                                        <div className="flex flex-col items-center gap-1">
+                                            {/* the amount leads, the text goes under it (Konrad's review, 8 Dec) */}
+                                            <p className="text-heading-xl text-foreground-primary">
+                                                {money(spendableUsd(data.balance.availableUsd))}
+                                            </p>
+                                            <p className="text-body-s text-foreground-secondary">{t('toSpend')}</p>
+                                            {expiry && (
+                                                <p
+                                                    className="text-body-s text-foreground-secondary"
+                                                    data-testid="rewards-expiry"
+                                                >
+                                                    {t('expires', {
+                                                        amount: money(expiry.amountUsd),
+                                                        day: instant(expiry.at),
+                                                    })}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )
+                                )}
+                                <Button variant="primary" className="w-full" onClick={() => setInviteOpen(true)}>
+                                    {t('inviteFriends')}
+                                </Button>
+                                {/* the history left the screen: one link to its sheet (Konrad's review, TASK-25297) */}
+                                {showMoney && rows.length > 0 && (
+                                    <LinkButton
+                                        className="mt-2"
+                                        onClick={() => setHistoryOpen(true)}
+                                        data-testid="rewards-history"
+                                    >
+                                        {t('history')}
+                                    </LinkButton>
+                                )}
+                            </Card>
+                            {/* the empty card without the offer stays alone, as before the review */}
+                            {!empty && seasonRow}
+                        </div>
+                    )}
+
+                    {data.friends.length > 0 && (
+                        <Section
+                            title={t('peopleInvited')}
+                            trailing={
+                                <LinkButton href="/rewards/friends" data-testid="rewards-friends-see-all">
+                                    {t('seeAll')}
+                                </LinkButton>
+                            }
+                        >
+                            <InvitedFriendsList
+                                friends={data.friends.slice(0, REWARDS_FRIENDS_PREVIEW)}
+                                showMoney={showMoney}
+                                offerStopped={offerStopped}
+                                onSelect={setFriend}
+                            />
+                        </Section>
+                    )}
+                </div>
+            </PageStack>
+
+            <FriendSheet
+                friend={friend}
+                totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
+                showMoney={showMoney}
+                offerStopped={offerStopped}
+                onClose={() => setFriend(null)}
+            />
+            {showMoney && (
+                <>
+                    <RewardsHistorySheet
+                        rows={rows}
+                        open={historyOpen}
+                        onClose={() => setHistoryOpen(false)}
+                        onExplain={explain}
+                    />
+                    <RewardsHowItWorksSheet open={howItWorksOpen} onClose={() => setHowItWorksOpen(false)} />
+                    {data.season && (
+                        <RewardsSeasonSheet
+                            season={data.season}
+                            open={seasonOpen}
+                            onClose={() => setSeasonOpen(false)}
+                        />
+                    )}
+                    <RewardNotApprovedSheet
+                        amountUsd={notApprovedUsd}
+                        onClose={() => setNotApprovedUsd(null)}
+                        onContactSupport={() => {
+                            setNotApprovedUsd(null)
+                            modals?.openSupportWithMessage('')
+                        }}
+                    />
+                </>
+            )}
+            {inviteOpen && (
+                <InviteFriendsModal
+                    visible={inviteOpen}
+                    onClose={() => setInviteOpen(false)}
+                    username={user?.user.username ?? ''}
+                    source="rewards_page"
+                />
+            )}
+        </PageContainer>
+    )
+}

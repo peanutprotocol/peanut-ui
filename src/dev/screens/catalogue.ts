@@ -19,6 +19,8 @@ export type Screen = {
     expectSelector?: string
     waitFor?: string
     geoCountry?: string
+    /** The fixture's frozen instant (Fixture.now), when it sets one. */
+    now?: string
     routePattern?: string
     fixture: string
     clicks: string[]
@@ -172,6 +174,7 @@ const orderedDefinitions = definitions
 
 const BASE_SCREENS = orderedDefinitions.map((screen) => ({
     ...screen,
+    ...(FIXTURES[screen.fixture]?.now ? { now: FIXTURES[screen.fixture].now } : {}),
     expectedHttpStatus: screen.expectedHttpStatus ?? 200,
     unavailable: screen.unavailable ?? (FIXTURES[screen.fixture] ? undefined : `Unknown fixture ${screen.fixture}`),
 }))

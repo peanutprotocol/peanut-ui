@@ -11,7 +11,7 @@ import { FAQsPanel } from '@/components/Global/FAQs'
 import { useExchangeRate } from '@/hooks/useExchangeRate'
 import { useCardMarkupRate } from '@/hooks/useCardMarkupRate'
 import type { CardMarkup } from '@/utils/fx.utils'
-import { CARD_FX_MARKUP_BY_CURRENCY } from '@/constants/payment.consts'
+import { markupToSavingsPercent } from '@/utils/qr-payment.utils'
 import { Star } from '@/assets/illustrations'
 import { UTM_MEDIUMS, UTM_SOURCES, withUtm } from '@/utils/utm.utils'
 import type { Merchant, MenuItem } from '@/data/merchants'
@@ -284,15 +284,9 @@ function MenuFold({ fold }: { fold: Extract<Merchant['fold2'], { type: 'menu' }>
     const arsPerUnit = currency === 'USD' ? usdArs : eurArs
     // No locked price is passed: the backend computes the markup against the
     // same market snapshot `usdArs` comes from, so the two agree by
-    // construction. The static entry only covers a backend outage.
+    // construction. Never show a comparison until a live observation arrives.
     const { data: markup } = useCardMarkupRate('ARS')
-    // `undefined` is still loading — show the documented assumption so the
-    // cards render. `null` is the backend stating it has no comparison to
-    // publish, and a rate of 0 is how every consumer here renders nothing.
-    const cardMarkup =
-        markup === undefined
-            ? { rate: CARD_FX_MARKUP_BY_CURRENCY.ARS, source: 'static' as const }
-            : (markup ?? { rate: 0, source: 'static' as const })
+    const cardMarkup: CardMarkup = markup?.source === 'live' ? markup : { rate: 0, source: 'static' }
 
     return (
         <section
@@ -398,8 +392,8 @@ function LiveRateBanner({
 }) {
     const isLive = usdArs > 0
     // Only present the savings figure when the markup came from a live observation —
-    // the static fallback is an estimate, so don't badge it as a "Live" measurement.
-    const savingsPct = markupSource === 'live' && cardMarkup > 0 ? Math.round(cardMarkup * 100) : 0
+    // use the card cost as the savings denominator: (card - peanut) / card.
+    const savingsPct = markupSource === 'live' ? markupToSavingsPercent(cardMarkup) : 0
     const copy = isLive
         ? `Live · 1 USD = ${Math.round(usdArs).toLocaleString('en-US')} ARS${savingsPct > 0 ? ` · save ~${savingsPct}% vs card` : ''}`
         : 'Loading live cripto-dólar rate…'

@@ -39,15 +39,15 @@ import { useBankEntryFor } from '@/hooks/useBankRows'
 import { entryAction, isLocalResidenceRefusal, isMantecaAccountClosed, refusalOf } from '@/features/kyc-features/report'
 import { useAuth } from '@/context/authContext'
 import { ResidenceRequiredScreen } from '@/features/deposit-accounts/components/ResidenceRequiredScreen'
-import { withReturnTo, readReturnTo, originPastHubs } from '@/utils/return-to.utils'
-import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
+import { readReturnTo, originPastHubs } from '@/utils/return-to.utils'
+import { API_ERROR_CODES, apiErrorLimit, wireErrorCode } from '@/services/api-error'
+import { parseFiniteNumber } from '@/lib/money'
 import { MantecaAccountUnavailable } from '@/components/Common/MantecaAccountUnavailable'
 import { useModalsContext } from '@/context/ModalsContext'
 import { KycFailedModal } from '@/components/Kyc/modals/KycFailedModal'
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import NavHeader from '@/components/Global/NavHeader'
-import { RESIDENCE_CHANGE_HREF } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 
@@ -404,8 +404,35 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
                 method_type: 'manteca',
                 country: selectedCountryPath,
-                error_message: error instanceof Error ? error.message : String(error),
+                error_message:
+                    code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED
+                        ? API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED
+                        : error instanceof Error
+                          ? error.message
+                          : String(error),
             })
+            if (code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED) {
+                const limit = apiErrorLimit(error)
+                const limitValue = limit ? parseFiniteNumber(limit.amount) : null
+                // Never show a fallback currency like USDT when the user typed ARS or BRL.
+                const matchesDepositCurrency =
+                    !!limit && limit.currency.toUpperCase() === selectedCountry.currency.toUpperCase()
+                if (limit && limitValue !== null && matchesDepositCurrency) {
+                    if (limitValue <= 0) {
+                        setError(t('manteca.fundOriginLimitReached', { currency: limit.currency }))
+                    } else {
+                        const formatted = formatAmountNumber(limitValue, 2, 2, locale)
+                        setError(
+                            formatted !== '—'
+                                ? t('manteca.fundOriginLimit', { currency: limit.currency, amount: formatted })
+                                : toFriendlyError(error)
+                        )
+                    }
+                } else {
+                    setError(toFriendlyError(error))
+                }
+                return
+            }
             setError(code === API_ERROR_CODES.PROVIDER_REJECTED ? tErrors('providerRejected') : toFriendlyError(error))
         } finally {
             depositInFlightRef.current = false
@@ -425,6 +452,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         fetchUser,
         captureAccountRejected,
         openDepositUnsettled,
+        locale,
         t,
     ])
 
@@ -457,7 +485,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             <ResidenceRequiredScreen
                 residenceIso2={residenceGatedCountry}
                 qrPayHref="/qr-pay"
-                residenceChangeHref={withReturnTo(RESIDENCE_CHANGE_HREF, '/add-money?method=bank')}
+                returnTo="/add-money?method=bank"
                 onBack={onBack}
             />
         )

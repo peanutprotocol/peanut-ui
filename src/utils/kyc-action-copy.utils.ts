@@ -10,6 +10,18 @@ const QUESTIONNAIRE_LEVELS = new Set([
     'bridge_answers_rejected',
 ])
 
+/**
+ * The title of a step a provider asked for. The Manteca bank step is a short verification (questionnaire
+ * and phone check), not a document, so every screen that shows it names it the same way.
+ */
+export function kycActionTitleKey(reasonCode?: string | null) {
+    if (reasonCode === 'manteca_action_incomplete' || reasonCode === 'manteca_action_expired') {
+        return 'initiate.titleBankSetup' as const
+    }
+    if (reasonCode === 'manteca_action_correction_required') return 'correction.title' as const
+    return 'documentRequest.title' as const
+}
+
 export function kycActionCtaKey(action?: NextAction, reasonCode?: string | null) {
     if (reasonCode === 'manteca_action_incomplete' || reasonCode === 'manteca_action_expired') {
         return 'continueVerification' as const

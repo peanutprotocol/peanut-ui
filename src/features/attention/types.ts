@@ -36,6 +36,7 @@ export type Verdict = 'show' | 'pending' | 'done' | 'ineligible' | 'unknown'
 export type AskId =
     | 'app-update-important'
     | 'app-update-regular'
+    | 'referral-invite'
     | 'verification-deadline'
     | 'cap-nudge'
     | 'maintenance'
@@ -116,6 +117,8 @@ export interface AttentionAsk {
     deviceGate?: (state: JourneyState) => 'ready' | 'unknown' | 'ineligible'
     /** a changed version re-arms a dismissed or snoozed ask (a new legal document, a new reason code) */
     version?: (state: JourneyState) => string | undefined
+    /** days after its last show (any device) that the ask stays quiet, answered or not; the open interrupt is exempt */
+    showCooldownDays?: number
     policy: AskPolicy
     /** the legacy `modal_type` value, so existing dashboards keep working */
     analyticsKey: string
@@ -256,6 +259,8 @@ export interface JourneyState {
     hasFullName: boolean
     /** undefined while loading; the query only runs for activated users */
     rewardsPendingUsd: number | undefined
+    /** the recent event that opens the referral v3 invite prompt; null while its reads load, absent or false when none */
+    referralInviteTrigger?: import('@/features/rewards/v3/inviteTrigger').ReferralInviteTrigger | false | null
     /** the profile's copy of the ledger (unknown shape until sanitised); undefined on an older API */
     serverLedger: unknown
     arrival: 'unknown' | 'none' | 'raised'

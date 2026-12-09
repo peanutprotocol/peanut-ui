@@ -3,14 +3,22 @@
 import {
     applyDeferredPayload,
     buildDeferredPayload,
-    iosHandoffString,
+    androidClipboardHandoff,
+    CLIPBOARD_HANDOFF_CLOCK_SKEW_MS,
+    CLIPBOARD_HANDOFF_TTL_MS,
+    copyAndroidClipboardHandoff,
+    clipboardHandoffString,
+    closeAndroidClipboardHandoff,
     parseDeferredPayload,
     parseReferrerCampaign,
     playStoreUrlWithReferrer,
     restoreDeferredContext,
+    clipboardMayHoldHandoff,
+    pasteClipboardHandoff,
     APP_LOCALE_KEY,
     MAX_PLAY_REFERRER_LENGTH,
 } from '../deferred-link'
+import { hasNativeSession } from '../auth-token'
 import { isAndroidNative, isIOSNative } from '../capacitor'
 import { clipboardHasStrings, clipboardHasProbableWebUrl } from '../clipboard-detect'
 import { saveToCookie } from '../cookie-url.utils'
@@ -24,11 +32,13 @@ import {
     bindInviteToUser,
     readInviteCode,
     readInviteIntent,
+    readInviteSource,
     readInviteUserId,
     stashAcquisitionInvite,
     stashInvite,
 } from '../invite-stash'
 import { EInviteType } from '@/services/services.types'
+import { getPendingBadgeCampaigns } from '@/components/Invites/badge-campaign-context'
 import publicAttributionPaths from '@/constants/signup-attribution-paths.generated.json'
 import {
     parseDeferredPayload as parseLegacyDeferredPayload,
@@ -54,6 +64,11 @@ jest.mock('../capacitor', () => ({
     isAndroidNative: jest.fn(() => false),
     isIOSNative: jest.fn(() => false),
     isNativeBridge: jest.fn(() => true),
+}))
+
+jest.mock('../auth-token', () => ({
+    ...jest.requireActual('../auth-token'),
+    hasNativeSession: jest.fn(() => Promise.resolve(false)),
 }))
 
 jest.mock('../clipboard-detect', () => ({
@@ -99,6 +114,7 @@ const mockClipboardHasProbableWebUrl = clipboardHasProbableWebUrl as jest.Mocked
     typeof clipboardHasProbableWebUrl
 >
 const mockSaveToCookie = saveToCookie as jest.MockedFunction<typeof saveToCookie>
+const mockHasNativeSession = hasNativeSession as jest.MockedFunction<typeof hasNativeSession>
 
 const clearCookies = () => {
     for (const cookie of document.cookie.split(';')) {
@@ -113,6 +129,7 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockIsAndroidNative.mockReturnValue(false)
     mockIsIOSNative.mockReturnValue(false)
+    mockHasNativeSession.mockResolvedValue(false)
     localStorage.clear()
     clearCookies()
     window.history.replaceState({}, '', '/')
@@ -122,7 +139,7 @@ describe('compatibility with installed native decoders', () => {
     const storeHandoff = (payload: string, store: 'android' | 'ios') =>
         store === 'android'
             ? new URL(playStoreUrlWithReferrer(payload)).searchParams.get('referrer')!
-            : iosHandoffString(payload)
+            : clipboardHandoffString(payload)
     const compactToken = (first: Record<string, unknown>) =>
         btoa(
             JSON.stringify({
@@ -277,7 +294,7 @@ describe('buildDeferredPayload / parseDeferredPayload round-trip', () => {
         const handoff =
             store === 'android'
                 ? new URL(playStoreUrlWithReferrer(payload)).searchParams.get('referrer')!
-                : iosHandoffString(payload)
+                : clipboardHandoffString(payload)
         const parsed = parseDeferredPayload(handoff)!
         expect(parsed.attribution?.firstContentTouch).toEqual(web.firstContentTouch)
         expect(parsed.attribution?.journeyId).toBe(web.journeyId)
@@ -709,10 +726,52 @@ describe('buildDeferredPayload / parseDeferredPayload round-trip', () => {
         expect(parseDeferredPayload(referrer)).toEqual({ lang: 'pt-br', dest: '/claim/XYZ?t=1' })
     })
 
-    it('parses the full iOS hand-off url form', () => {
-        const handoff = iosHandoffString('pnutdl=1&invite=test&lang=es-419&dest=%2Fhome')
-        expect(handoff).toBe('https://peanut.me/?pnutdl=1&invite=test&lang=es-419&dest=%2Fhome')
+    it('parses the full clipboard hand-off url form, stamped with its issue time', () => {
+        const handoff = clipboardHandoffString('pnutdl=1&invite=test&lang=es-419&dest=%2Fhome', 1_765_000_000_000)
+        expect(handoff).toBe('https://peanut.me/?pnutdl=1&invite=test&lang=es-419&dest=%2Fhome&iat=1765000000')
         expect(parseDeferredPayload(handoff)).toEqual({ lang: 'es-419', invite: 'test', dest: '/home' })
+    })
+})
+
+describe('androidClipboardHandoff', () => {
+    it('carries only the marker and a valid inviter, short enough for Android to classify it as a url', () => {
+        const longest = 'a'.repeat(64)
+        const handoff = androidClipboardHandoff(`pnutdl=1&acq_invite=${longest}&dest=%2Fhome&at=xyz&lang=es-419`)
+        expect(handoff).toBe(`pnutdl=1&acq_invite=${longest}`)
+        // android 12+ classifies clip text of at most 400 characters (ClipboardService max_classification_length)
+        expect(clipboardHandoffString(handoff!).length).toBeLessThanOrEqual(400)
+        expect(androidClipboardHandoff('pnutdl=1&invite=Touched_Grass')).toBe('pnutdl=1&invite=touched_grass')
+    })
+
+    it('writes nothing without a valid inviter', () => {
+        expect(androidClipboardHandoff('pnutdl=1&dest=%2Fhome')).toBeNull()
+        expect(androidClipboardHandoff('pnutdl=1&invite=a%40b.com')).toBeNull()
+        expect(androidClipboardHandoff('')).toBeNull()
+    })
+
+    it('copies the short hand-off with its issue time, and leaves the clipboard alone without an inviter', () => {
+        const writeText = jest.fn().mockResolvedValue(undefined)
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+        const userAgent = jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14)')
+        copyAndroidClipboardHandoff('pnutdl=1&dest=%2Fhome')
+        expect(writeText).not.toHaveBeenCalled()
+
+        copyAndroidClipboardHandoff('pnutdl=1&invite=alice&dest=%2Fhome')
+        expect(writeText).toHaveBeenCalledWith(
+            expect.stringMatching(/^https:\/\/peanut\.me\/\?pnutdl=1&invite=alice&iat=\d+$/)
+        )
+        userAgent.mockRestore()
+    })
+
+    it('leaves a desktop clipboard alone: the Play badge in the QR modal is not tapped on the phone that installs', () => {
+        const writeText = jest.fn().mockResolvedValue(undefined)
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+        const userAgent = jest
+            .spyOn(navigator, 'userAgent', 'get')
+            .mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0')
+        copyAndroidClipboardHandoff('pnutdl=1&invite=alice')
+        expect(writeText).not.toHaveBeenCalled()
+        userAgent.mockRestore()
     })
 })
 
@@ -787,12 +846,14 @@ describe('applyDeferredPayload', () => {
         applyDeferredPayload({ invite: 'abc', campaign: 'off' })
         expect(readInviteCode()).toBe('abc')
         expect(mockSaveToCookie).not.toHaveBeenCalledWith('inviteCode', expect.anything())
+        expect(getPendingBadgeCampaigns()).toEqual(['off'])
         expect(mockSaveToCookie).toHaveBeenCalledWith('campaignTag', 'off', 30)
     })
 
     it('normalizes invite separately while preserving campaign spelling after outer trim', () => {
         applyDeferredPayload({ invite: ' @Alice ', campaign: ' OFFRAMP ' })
         expect(readInviteCode()).toBe('alice')
+        expect(getPendingBadgeCampaigns()).toEqual(['OFFRAMP'])
         expect(mockSaveToCookie).toHaveBeenCalledWith('campaignTag', 'OFFRAMP', 30)
     })
 
@@ -823,6 +884,30 @@ describe('applyDeferredPayload', () => {
         expect(preferencesSet).toHaveBeenCalledWith({ key: APP_LOCALE_KEY, value: 'en' })
     })
 
+    it('a store hand-off never replaces an inviter from a link the person opened in the app', () => {
+        stashInvite('dana', EInviteType.DIRECT, 'deep_link')
+        applyDeferredPayload({ invite: 'rita' }, 'install_referrer')
+        applyDeferredPayload({ invite: 'clara' }, 'clipboard')
+        expect(readInviteCode()).toBe('dana')
+        expect(readInviteSource()).toBe('deep_link')
+
+        // a newer link the person opened still wins
+        applyDeferredPayload({ invite: 'erin' })
+        expect(readInviteCode()).toBe('erin')
+        expect(readInviteSource()).toBe('deep_link')
+    })
+
+    it('a store hand-off replaces a stored inviter, and a malformed one keeps it', () => {
+        stashInvite('stella', EInviteType.PAYMENT_LINK)
+        applyDeferredPayload({ invite: 'alice@example.com' }, 'clipboard')
+        expect(readInviteCode()).toBe('stella')
+        expect(readInviteSource()).toBe('stored')
+
+        applyDeferredPayload({ invite: 'Rita' }, 'install_referrer')
+        expect(readInviteCode()).toBe('rita')
+        expect(readInviteSource()).toBe('install_referrer')
+    })
+
     it('returns null locale for unsupported languages and does not persist', () => {
         expect(applyDeferredPayload({ lang: 'fr' }).locale).toBeNull()
         expect(applyDeferredPayload({ lang: 'xx-yy' }).locale).toBeNull()
@@ -842,7 +927,7 @@ describe('restoreDeferredContext', () => {
 
         await expect(restoreDeferredContext()).resolves.toEqual({ dest: '/claim/XYZ', locale: 'es-419' })
         expect(readInviteCode()).toBe('abc')
-        expect(document.cookie).toContain('campaignTag=')
+        expect(getPendingBadgeCampaigns()).toEqual(['off'])
         expect(localStorage.getItem(APP_LOCALE_KEY)).toBe('es-419')
 
         // consumed: second call never touches the plugin again
@@ -889,20 +974,37 @@ describe('restoreDeferredContext', () => {
         expect(localStorage.getItem('deferredLinkConsumed')).toBeNull()
     })
 
-    it('iOS: consumes BEFORE the paste prompt so kill-during-prompt never re-prompts', async () => {
+    it('iOS launch: checks metadata only, never reads the clipboard, and remembers the url for the invite step', async () => {
         mockIsIOSNative.mockReturnValue(true)
         mockClipboardHasStrings.mockResolvedValue(true)
         mockClipboardHasProbableWebUrl.mockResolvedValue(true)
-        // user declined the prompt (or killed the app — read never resolves ok)
-        clipboardRead.mockRejectedValue(new Error('denied'))
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=test&dest=%2Fhome') })
 
         await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(clipboardRead).not.toHaveBeenCalled()
+        expect(readInviteCode()).toBe('')
         expect(localStorage.getItem('deferredLinkConsumed')).toBe('1')
+        expect(clipboardMayHoldHandoff()).toBe(true)
 
         // next launch: no clipboard access at all
         mockClipboardHasStrings.mockClear()
         await expect(restoreDeferredContext()).resolves.toBeNull()
         expect(mockClipboardHasStrings).not.toHaveBeenCalled()
+        expect(clipboardRead).not.toHaveBeenCalled()
+    })
+
+    it('iOS: forgets the clipboard url after a day', async () => {
+        mockIsIOSNative.mockReturnValue(true)
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        await restoreDeferredContext()
+        const now = Date.now()
+        jest.spyOn(Date, 'now').mockReturnValue(now + CLIPBOARD_HANDOFF_TTL_MS + 1000)
+        try {
+            expect(clipboardMayHoldHandoff()).toBe(false)
+        } finally {
+            jest.restoreAllMocks()
+        }
     })
 
     it('overlapping calls share one platform read', async () => {
@@ -922,6 +1024,7 @@ describe('restoreDeferredContext', () => {
         expect(mockClipboardHasStrings).toHaveBeenCalledTimes(1)
         expect(clipboardRead).not.toHaveBeenCalled()
         expect(localStorage.getItem('deferredLinkConsumed')).toBe('1')
+        expect(clipboardMayHoldHandoff()).toBe(false)
     })
 
     it('never prompts for clipboard text that is not a probable web url', async () => {
@@ -931,18 +1034,509 @@ describe('restoreDeferredContext', () => {
 
         await expect(restoreDeferredContext()).resolves.toBeNull()
         expect(clipboardRead).not.toHaveBeenCalled()
+        expect(clipboardMayHoldHandoff()).toBe(false)
     })
 
-    it('restores from the iOS hand-off url and clears the clipboard after', async () => {
-        mockIsIOSNative.mockReturnValue(true)
+    it('android: falls back to the clipboard hand-off when the Play referrer carries none, then clears it', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=google-play&utm_medium=organic' })
         mockClipboardHasStrings.mockResolvedValue(true)
         mockClipboardHasProbableWebUrl.mockResolvedValue(true)
-        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=test&dest=%2Fhome' })
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=test&dest=%2Fhome') })
         clipboardWrite.mockResolvedValue(undefined)
 
         await expect(restoreDeferredContext()).resolves.toEqual({ dest: '/home', locale: null })
         expect(readInviteCode()).toBe('test')
+        expect(readInviteSource()).toBe('clipboard')
         expect(clipboardWrite).toHaveBeenCalled()
+        expect(localStorage.getItem('deferredLinkConsumed')).toBe('1')
+        expect(posthogCapture).toHaveBeenCalledWith(
+            'deferred_link_restored',
+            expect.objectContaining({ channel: 'clipboard', outcome: 'restored', has_invite: true })
+        )
+    })
+
+    it('restores a legacy badge code with an underscore from the Play referrer', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'pnutdl=1&invite=touched_grass' })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('touched_grass')
+    })
+
+    it('android: the clipboard hand-off keeps the campaign of the Play referrer and takes only the invite', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=twitter&utm_medium=cpm&utm_campaign=launch-films-ar' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({
+            value: clipboardHandoffString(androidClipboardHandoff('pnutdl=1&invite=test')!),
+        })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('test')
+        expect(readSignupAttribution()?.firstTouch).toMatchObject({
+            utmSource: 'twitter',
+            utmMedium: 'cpm',
+            utmCampaign: 'launch-films-ar',
+        })
+    })
+
+    it('ios paste: rejects and clears a clipboard hand-off older than a day, so an earlier visit cannot credit its inviter', async () => {
+        mockIsIOSNative.mockReturnValue(true)
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        const issuedAt = Date.now() - CLIPBOARD_HANDOFF_TTL_MS - 1000
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=stale', issuedAt) })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'no-invite' })
+        expect(readInviteCode()).toBe('')
+        expect(clipboardWrite).toHaveBeenCalledWith({ string: ' ' })
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'clipboard_rejected',
+            paste_tap: true,
+        })
+    })
+
+    it('ios paste: restores and clears a clipboard hand-off younger than a day', async () => {
+        mockIsIOSNative.mockReturnValue(true)
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        const issuedAt = Date.now() - CLIPBOARD_HANDOFF_TTL_MS + 60_000
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=fresh', issuedAt) })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'found', inviter: 'fresh' })
+        expect(readInviteCode()).toBe('fresh')
+        expect(clipboardWrite).toHaveBeenCalledWith({ string: ' ' })
+        expect(posthogCapture).toHaveBeenCalledWith(
+            'deferred_link_restored',
+            expect.objectContaining({ channel: 'clipboard', outcome: 'restored', paste_tap: true })
+        )
+    })
+
+    it('ios paste: accepts a clipboard hand-off without an issue time, as older web pages wrote it', async () => {
+        mockIsIOSNative.mockReturnValue(true)
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=legacy' })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'found', inviter: 'legacy' })
+        expect(readInviteCode()).toBe('legacy')
+    })
+
+    // capacitor://localhost: WKWebView ignores cookie writes and reads ''.
+    it('ios paste: keeps the badge campaign and registers the journey in an iOS WebView without cookies', async () => {
+        Object.defineProperty(document, 'cookie', { configurable: true, get: () => '', set: () => {} })
+        try {
+            mockIsIOSNative.mockReturnValue(true)
+            mockClipboardHasStrings.mockResolvedValue(true)
+            mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+            const attribution = encodeURIComponent(
+                JSON.stringify({
+                    schemaVersion: '1',
+                    journeyId: '44444444-4444-4444-8444-444444444444',
+                    platform: 'web',
+                    analyticsState: 'enabled',
+                    captureMethod: 'browser',
+                    firstTouch: { occurredAt: '2026-11-10T09:00:00.000Z', utmCampaign: 'nita' },
+                })
+            )
+            clipboardRead.mockResolvedValue({
+                value: `https://peanut.me/?pnutdl=1&invite=juanacervio&badge_campaign=nita&attribution=${attribution}&dest=%2Fsetup`,
+            })
+            clipboardWrite.mockResolvedValue(undefined)
+
+            await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'found', inviter: 'juanacervio' })
+
+            expect(getPendingBadgeCampaigns()).toEqual(['nita'])
+            expect(posthogRegister).toHaveBeenCalledWith({
+                signup_journey_id: '44444444-4444-4444-8444-444444444444',
+                signup_platform: 'web',
+                signup_attribution_capture_method: 'deferred_link',
+            })
+        } finally {
+            delete (document as unknown as Record<string, unknown>).cookie
+        }
+    })
+
+    it('android: a marked Play referrer wins and the clipboard is never read', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'pnutdl=1&invite=rita' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=clara' })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('rita')
+        expect(readInviteSource()).toBe('install_referrer')
+        expect(mockClipboardHasStrings).not.toHaveBeenCalled()
+        expect(clipboardRead).not.toHaveBeenCalled()
+    })
+
+    it('android: a transient referrer failure restores the clipboard hand-off and consumes', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=clara') })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('clara')
+        expect(localStorage.getItem('deferredLinkConsumed')).toBe('1')
+    })
+
+    it('android: a referrer that keeps reading null retries every launch, but the clipboard is read only once', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://example.com/unrelated' })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        // a later launch: the clipboard now holds a hand-off from a profile this person opened after sign-up
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=bob') })
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+
+        expect(getReferrer).toHaveBeenCalledTimes(2)
+        expect(localStorage.getItem('deferredLinkConsumed')).toBeNull()
+        expect(clipboardRead).toHaveBeenCalledTimes(1)
+        expect(readInviteCode()).toBe('')
+        // the one read raised the paste notice, so it is counted although the referrer keeps the one-shot open
+        // referrer_pending lets the dashboard drop this miss when a later launch's referrer resolves
+        expect(posthogCapture.mock.calls.filter((c) => c[0] === 'deferred_link_restored').map((c) => c[1])).toEqual([
+            { channel: 'clipboard', outcome: 'clipboard_not_ours', referrer_pending: true },
+        ])
+    })
+
+    it('android: a clipboard check without input focus keeps the clipboard open, so a later launch reads the hand-off once', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        // android returns no clip description while the app lacks input focus
+        mockClipboardHasStrings.mockResolvedValue(false)
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=clara') })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(clipboardRead).not.toHaveBeenCalled()
+
+        // a later launch with focus
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('clara')
+
+        // the hand-off is read once: the real read closed the clipboard one-shot
+        localStorage.removeItem('deferredLinkConsumed')
+        await restoreDeferredContext()
+        expect(clipboardRead).toHaveBeenCalledTimes(1)
+    })
+
+    it('android: a signed-in launch never reads the clipboard while the referrer reads null', async () => {
+        // an account made before this build, on a device whose referrer stays null
+        mockIsAndroidNative.mockReturnValue(true)
+        mockHasNativeSession.mockResolvedValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({
+            value: clipboardHandoffString(androidClipboardHandoff('pnutdl=1&invite=clara')!),
+        })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+
+        expect(clipboardRead).not.toHaveBeenCalled()
+        expect(readInviteCode()).toBe('')
+        expect(posthogCapture).not.toHaveBeenCalled()
+    })
+
+    describe('android: an unmarked referrer with a clipboard check that missed for lack of input focus', () => {
+        const restoreEvents = () =>
+            posthogCapture.mock.calls.filter((c) => c[0] === 'deferred_link_restored').map((c) => c[1])
+        const firstLaunchWithoutFocus = async (referrer: string) => {
+            mockIsAndroidNative.mockReturnValue(true)
+            getReferrer.mockResolvedValue({ referrer })
+            mockClipboardHasStrings.mockResolvedValue(false)
+            clipboardRead.mockResolvedValue({
+                value: clipboardHandoffString(androidClipboardHandoff('pnutdl=1&invite=clara')!),
+            })
+            await expect(restoreDeferredContext()).resolves.toBeNull()
+            expect(clipboardRead).not.toHaveBeenCalled()
+            mockClipboardHasStrings.mockResolvedValue(true)
+            mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        }
+        afterEach(() => jest.useRealTimers())
+
+        it('reads the hand-off once on a focused launch within a day, and reports the referrer once', async () => {
+            await firstLaunchWithoutFocus('utm_source=google-play&utm_medium=organic')
+
+            await restoreDeferredContext()
+            expect(readInviteCode()).toBe('clara')
+            expect(readInviteSource()).toBe('clipboard')
+
+            await restoreDeferredContext()
+            expect(getReferrer).toHaveBeenCalledTimes(1)
+            expect(clipboardRead).toHaveBeenCalledTimes(1)
+            expect(restoreEvents()).toEqual([
+                { channel: 'referrer', outcome: 'marker_missing' },
+                expect.objectContaining({ channel: 'clipboard', outcome: 'restored', clipboard_retry: true }),
+            ])
+        })
+
+        it('keeps the campaign the referrer restored and adds only the inviter', async () => {
+            await firstLaunchWithoutFocus('utm_source=twitter&utm_medium=cpm&utm_campaign=launch-films-ar')
+
+            await restoreDeferredContext()
+            expect(readInviteCode()).toBe('clara')
+            expect(readSignupAttribution()?.firstTouch).toMatchObject({ utmCampaign: 'launch-films-ar' })
+            expect(restoreEvents().map((e) => e.outcome)).toEqual(['utm_referrer', 'restored'])
+        })
+
+        it('reports a retry that reads text not ours once, and never reads the clipboard again', async () => {
+            await firstLaunchWithoutFocus('utm_source=google-play&utm_medium=organic')
+            clipboardRead.mockResolvedValue({ value: 'https://example.com/unrelated' })
+
+            await restoreDeferredContext()
+            clipboardRead.mockResolvedValue({
+                value: clipboardHandoffString(androidClipboardHandoff('pnutdl=1&invite=clara')!),
+            })
+            await restoreDeferredContext()
+
+            expect(clipboardRead).toHaveBeenCalledTimes(1)
+            expect(readInviteCode()).toBe('')
+            expect(restoreEvents()).toEqual([
+                { channel: 'referrer', outcome: 'marker_missing' },
+                { channel: 'clipboard', outcome: 'clipboard_not_ours', clipboard_retry: true },
+            ])
+        })
+
+        it('reads nothing after sign-up, even signed out, so a friend copied later is never credited', async () => {
+            await firstLaunchWithoutFocus('utm_source=google-play&utm_medium=organic')
+            closeAndroidClipboardHandoff()
+
+            await expect(restoreDeferredContext()).resolves.toBeNull()
+
+            expect(clipboardRead).not.toHaveBeenCalled()
+            expect(readInviteCode()).toBe('')
+            expect(restoreEvents()).toEqual([{ channel: 'referrer', outcome: 'marker_missing' }])
+        })
+
+        it('reads nothing while an account is signed in', async () => {
+            await firstLaunchWithoutFocus('utm_source=google-play&utm_medium=organic')
+            mockHasNativeSession.mockResolvedValue(true)
+
+            await expect(restoreDeferredContext()).resolves.toBeNull()
+
+            expect(clipboardRead).not.toHaveBeenCalled()
+            expect(readInviteCode()).toBe('')
+            expect(restoreEvents()).toHaveLength(1)
+        })
+
+        it('stops checking the clipboard a day after the first launch', async () => {
+            jest.useFakeTimers({ now: Date.now(), doNotFake: ['nextTick', 'setImmediate'] })
+            await firstLaunchWithoutFocus('utm_source=google-play&utm_medium=organic')
+            mockClipboardHasStrings.mockClear()
+
+            jest.setSystemTime(Date.now() + CLIPBOARD_HANDOFF_TTL_MS + 1000)
+            await expect(restoreDeferredContext()).resolves.toBeNull()
+
+            expect(mockClipboardHasStrings).not.toHaveBeenCalled()
+            expect(clipboardRead).not.toHaveBeenCalled()
+            expect(restoreEvents()).toHaveLength(1)
+        })
+    })
+
+    it('android: rejects a clipboard hand-off without an issue time, since every android hand-off carries one', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=google-play&utm_medium=organic' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?pnutdl=1&invite=mallory' })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(readInviteCode()).toBe('')
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'clipboard_rejected',
+        })
+    })
+
+    it('android: reports a hand-off older than a day as clipboard_rejected and clears it, apart from clipboard text that is not ours', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        const issuedAt = Date.now() - CLIPBOARD_HANDOFF_TTL_MS - 1000
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=late', issuedAt) })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(readInviteCode()).toBe('')
+        expect(clipboardWrite).toHaveBeenCalledWith({ string: ' ' })
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'clipboard_rejected',
+            referrer_pending: true,
+        })
+    })
+
+    it('android: rejects a clipboard hand-off issued in the future beyond the clock skew, and accepts one within it', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: null })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({
+            value: clipboardHandoffString(
+                'pnutdl=1&invite=mallory',
+                Date.now() + CLIPBOARD_HANDOFF_CLOCK_SKEW_MS + 60_000
+            ),
+        })
+
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('')
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'clipboard_rejected',
+            referrer_pending: true,
+        })
+
+        localStorage.clear()
+        clipboardRead.mockResolvedValue({
+            value: clipboardHandoffString(
+                'pnutdl=1&invite=clara',
+                Date.now() + CLIPBOARD_HANDOFF_CLOCK_SKEW_MS - 60_000
+            ),
+        })
+        await restoreDeferredContext()
+        expect(readInviteCode()).toBe('clara')
+    })
+
+    it('android: an organic install with no clipboard url is reported as the referrer it had', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=google-play&utm_medium=organic' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(false)
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(clipboardRead).not.toHaveBeenCalled()
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'referrer',
+            outcome: 'marker_missing',
+        })
+    })
+})
+
+// iOS reads the hand-off only after the person taps paste on the invite step, so the system paste alert follows a tap.
+describe('pasteClipboardHandoff', () => {
+    const launchWithUrl = async () => {
+        mockIsIOSNative.mockReturnValue(true)
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        await restoreDeferredContext()
+        posthogCapture.mockClear()
+    }
+
+    it('applies our payload like the launch restore did: inviter, attribution and locale, then clears the clipboard', async () => {
+        await launchWithUrl()
+        clipboardRead.mockResolvedValue({
+            value: clipboardHandoffString(
+                `pnutdl=1&lang=pt-BR&invite=mike&dest=%2Fhome&attribution=${encodeURIComponent(
+                    JSON.stringify({
+                        schemaVersion: '1',
+                        journeyId: '44444444-4444-4444-8444-444444444444',
+                        platform: 'ios',
+                        analyticsState: 'enabled',
+                        captureMethod: 'browser',
+                        firstTouch: { occurredAt: '2026-12-01T09:00:00.000Z', utmSource: 'friend' },
+                    })
+                )}`
+            ),
+        })
+        clipboardWrite.mockResolvedValue(undefined)
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'found', inviter: 'mike' })
+        expect(readInviteCode()).toBe('mike')
+        expect(readInviteIntent()).toBe('explicit')
+        expect(readInviteSource()).toBe('clipboard')
+        expect(readSignupAttribution()?.journeyId).toBe('44444444-4444-4444-8444-444444444444')
+        expect(localStorage.getItem(APP_LOCALE_KEY)).toBe('pt-BR')
+        expect(clipboardWrite).toHaveBeenCalledWith({ string: ' ' })
+        // the clipboard is cleared, so the step stops offering a paste
+        expect(clipboardMayHoldHandoff()).toBe(false)
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'restored',
+            paste_tap: true,
+            has_dest: true,
+            has_locale: true,
+            has_invite: true,
+            has_campaign: false,
+            has_attribution: true,
+        })
+        expect(JSON.stringify(posthogCapture.mock.calls)).not.toContain('mike')
+    })
+
+    it('reports a declined paste alert and changes nothing, so the person can tap again', async () => {
+        await launchWithUrl()
+        clipboardRead.mockRejectedValue(new Error('user declined'))
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'declined' })
+        expect(readInviteCode()).toBe('')
+        expect(clipboardWrite).not.toHaveBeenCalled()
+        expect(clipboardMayHoldHandoff()).toBe(true)
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'clipboard_unavailable',
+            paste_tap: true,
+        })
+    })
+
+    it('reports a url that is not our hand-off and leaves the clipboard alone', async () => {
+        await launchWithUrl()
+        clipboardRead.mockResolvedValue({ value: 'https://example.com/some-article' })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'no-invite' })
+        expect(readInviteCode()).toBe('')
+        expect(clipboardWrite).not.toHaveBeenCalled()
+        expect(clipboardMayHoldHandoff()).toBe(true)
+        expect(posthogCapture).toHaveBeenCalledWith('deferred_link_restored', {
+            channel: 'clipboard',
+            outcome: 'marker_missing',
+            paste_tap: true,
+        })
+    })
+
+    it('treats our hand-off without an inviter as no invite', async () => {
+        await launchWithUrl()
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&dest=%2Fhome') })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'no-invite' })
+        expect(readInviteCode()).toBe('')
+    })
+
+    it('forgets the url after a stale hand-off, which the read cleared, so the step stops offering a paste', async () => {
+        await launchWithUrl()
+        const issuedAt = Date.now() - CLIPBOARD_HANDOFF_TTL_MS - 1000
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=stale', issuedAt) })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'no-invite' })
+        expect(clipboardWrite).toHaveBeenCalledWith({ string: ' ' })
+        expect(clipboardMayHoldHandoff()).toBe(false)
+    })
+
+    it('fills a passive inviter the stash took', async () => {
+        await launchWithUrl()
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&acq_invite=alice') })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'found', inviter: 'alice' })
+        expect(readInviteIntent()).toBe('acquisition')
+    })
+
+    it('does not fill an older stash when the stash refused the passive inviter', async () => {
+        stashInvite('bobby', EInviteType.DIRECT, 'deep_link')
+        await launchWithUrl()
+        clipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&acq_invite=alice') })
+
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'no-invite' })
+        expect(readInviteCode()).toBe('bobby')
     })
 })
 
@@ -1003,8 +1597,8 @@ describe('restore telemetry', () => {
         expect(JSON.stringify(posthogCapture.mock.calls)).not.toContain('/home')
     })
 
-    it('separates an organic install from a declined iOS paste prompt', async () => {
-        // organic iOS install: nothing url-like on the clipboard, no prompt raised
+    it('separates an organic iOS install from one with a url waiting, and never reports a paste failure at launch', async () => {
+        // organic iOS install: nothing url-like on the clipboard
         mockIsIOSNative.mockReturnValue(true)
         mockClipboardHasStrings.mockResolvedValue(false)
         await restoreDeferredContext()
@@ -1017,7 +1611,9 @@ describe('restore telemetry', () => {
         clipboardRead.mockRejectedValue(new Error('user declined'))
 
         await restoreDeferredContext()
-        expect(lastRestoreEvent()).toEqual({ channel: 'clipboard', outcome: 'clipboard_unavailable' })
+        // one event per install still, for the first-open count; the paste outcome comes from the tap
+        expect(posthogCapture.mock.calls.filter((c) => c[0] === 'deferred_link_restored')).toHaveLength(1)
+        expect(lastRestoreEvent()).toEqual({ channel: 'clipboard', outcome: 'clipboard_url_present' })
     })
 
     it('does not count a transient android referrer failure, and keeps the one-shot for the next launch', async () => {
@@ -1040,6 +1636,35 @@ describe('restore telemetry', () => {
         expect(lastRestoreEvent()).toEqual({ channel: 'referrer', outcome: 'marker_missing' })
         expect(readSignupAttribution()).toBeNull()
         expect(posthogRegister).not.toHaveBeenCalled()
+    })
+
+    it('reports an android clipboard read that found no hand-off as clipboard_not_ours, so the paste notice rate is countable', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=google-play&utm_medium=organic' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://example.com/unrelated' })
+
+        await restoreDeferredContext()
+        expect(lastRestoreEvent()).toEqual({ channel: 'clipboard', outcome: 'clipboard_not_ours' })
+    })
+
+    it('reports the clipboard outcome of a play campaign install too, since ad installs raise the paste notice as well', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        getReferrer.mockResolvedValue({ referrer: 'utm_source=twitter&utm_medium=cpm&utm_campaign=launch-films-ar' })
+        mockClipboardHasStrings.mockResolvedValue(true)
+        mockClipboardHasProbableWebUrl.mockResolvedValue(true)
+        clipboardRead.mockResolvedValue({ value: 'https://example.com/unrelated' })
+
+        await expect(restoreDeferredContext()).resolves.toBeNull()
+        expect(posthogCapture.mock.calls.filter((c) => c[0] === 'deferred_link_restored').map((c) => c[1])).toEqual([
+            { channel: 'clipboard', outcome: 'clipboard_not_ours' },
+            expect.objectContaining({
+                channel: 'referrer',
+                outcome: 'utm_referrer',
+                referrer_utm_campaign: 'launch-films-ar',
+            }),
+        ])
     })
 
     it('restores the campaign of an unmarked UTM referrer as signup attribution, and nothing else', async () => {
@@ -1131,8 +1756,8 @@ describe('restore telemetry', () => {
         mockClipboardHasProbableWebUrl.mockResolvedValue(true)
         clipboardRead.mockResolvedValue({ value: 'https://peanut.me/?utm_source=twitter&utm_campaign=launch' })
 
-        await expect(restoreDeferredContext()).resolves.toBeNull()
-        expect(lastRestoreEvent()).toEqual({ channel: 'clipboard', outcome: 'marker_missing' })
+        await expect(pasteClipboardHandoff()).resolves.toEqual({ outcome: 'no-invite' })
+        expect(lastRestoreEvent()).toEqual({ channel: 'clipboard', outcome: 'marker_missing', paste_tap: true })
         expect(readSignupAttribution()).toBeNull()
     })
 

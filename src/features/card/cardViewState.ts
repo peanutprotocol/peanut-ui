@@ -1,6 +1,6 @@
 import type { CardTopLevelState } from '@/components/Card/cardState.utils'
 
-export type CardPendingApplication = 'pending-identity' | 'pending'
+export type CardPendingApplication = 'pending-identity' | 'pending' | 'setup-hold'
 
 export type CardViewState =
     | { kind: 'load-error' }
@@ -13,7 +13,6 @@ export type CardViewState =
     | { kind: 'issuing' }
     | { kind: 'pending-application'; variant: CardPendingApplication }
     | { kind: 'geo-blocked-overlay' }
-    | { kind: 'pending-residence-blocked' }
     | { kind: 'terminal-kyc-error'; message: string }
     | { kind: 'pending-questions' }
     | { kind: 'plan-refusal'; reasonCode: string; canReupload: boolean }
@@ -46,7 +45,6 @@ export interface CardViewInput {
     isIssuing: boolean
     pendingApplication: CardPendingApplication | null
     geoBlocked: boolean
-    pendingResidenceBlocked: boolean
     terminalKycError: string | null
     hasPendingQuestions: boolean
     planRefusal: string | null
@@ -89,8 +87,7 @@ export function resolveCardViewState(input: CardViewInput): CardViewState {
         input.state !== 'geo-blocked' &&
         !input.hasApplication &&
         !input.planRefusal &&
-        !input.geoBlocked &&
-        !input.pendingResidenceBlocked
+        !input.geoBlocked
     ) {
         return { kind: 'residence-address' }
     }
@@ -100,7 +97,6 @@ export function resolveCardViewState(input: CardViewInput): CardViewState {
         return { kind: 'pending-application', variant: input.pendingApplication }
     }
     if (input.geoBlocked) return { kind: 'geo-blocked-overlay' }
-    if (input.pendingResidenceBlocked) return { kind: 'pending-residence-blocked' }
     if (input.terminalKycError) {
         return { kind: 'terminal-kyc-error', message: input.terminalKycError }
     }

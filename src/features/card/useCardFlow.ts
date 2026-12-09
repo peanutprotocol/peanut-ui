@@ -16,7 +16,7 @@ import { computeCardState, type CardTopLevelState } from '@/components/Card/card
 import { servedCardState } from '@/components/Card/servedCardState'
 import { pollUntilApplyAdvances, pollUntilReady } from '@/components/Card/cardApply.utils'
 import { initiateSelfHealResubmission, startKycAction } from '@/app/actions/sumsub'
-import { rainApi, type ApplyForCardResponse, type RainFundingAccess } from '@/services/rain'
+import { rainApi, type ApplyForCardResponse, type CardHoldReason, type RainFundingAccess } from '@/services/rain'
 import { useRainFunding } from '@/hooks/wallet/useRainFunding'
 import { useGrantSessionKey } from '@/hooks/wallet/useGrantSessionKey'
 import { fundingAccessQueryKey, useCardFundingAccess } from '@/hooks/useCardFundingAccess'
@@ -45,6 +45,7 @@ import {
 import { markVerifySource } from '@/features/paperwork-verification/verifySource'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 import { CARD_MIN_BALANCE_USD } from '@/features/card/cardAddMoney'
+import type { CardPendingApplication } from '@/features/card/cardViewState'
 
 const CARD_ISSUANCE_WAIT_MS = 12_000
 const CARD_ISSUANCE_POLL_MS = 2_000
@@ -59,8 +60,19 @@ export function useCardFlow() {
     const { user, fetchUser } = useAuth()
     const userId = user?.user?.userId
     const activation = useKycFeatureActivation('card', { automatic: false })
-    const { balance, availableSpendableBalance, hasSufficientSpendableBalance } = useWallet()
-    const isCardFunded = hasSufficientSpendableBalance(CARD_MIN_BALANCE_USD)
+    const {
+        balance,
+        availableSpendableBalance,
+        hasSufficientSpendableBalance,
+        spendableBalanceState,
+        isSpendableBalanceUnavailable,
+        retryBalance,
+    } = useWallet()
+    const isBalanceUnavailable =
+        Boolean(isSpendableBalanceUnavailable) ||
+        spendableBalanceState?.status === 'unavailable' ||
+        (spendableBalanceState?.status === 'stale' && spendableBalanceState.failed)
+    const isCardFunded = !isBalanceUnavailable && hasSufficientSpendableBalance(CARD_MIN_BALANCE_USD)
     const [fundingRequired, setFundingRequired] = useState(false)
     useEffect(() => {
         if (isCardFunded) setFundingRequired(false)
@@ -78,7 +90,9 @@ export function useCardFlow() {
         staleTime: 30_000,
     })
 
-    const [pendingApplication, setPendingApplication] = useState<'pending-identity' | 'pending' | null>(null)
+    const [pendingApplication, setPendingApplication] = useState<CardPendingApplication | null>(null)
+    // Why the card gate holds the card; read only while the hold shows.
+    const [holdReason, setHoldReason] = useState<CardHoldReason | null>(null)
     const {
         overview,
         isLoading: overviewLoading,
@@ -87,9 +101,10 @@ export function useCardFlow() {
     } = useRainCardOverview({
         pendingApplication: pendingApplication === 'pending',
     })
-    // `isCardFunded` sums the smart account and Rain collateral. Both must be read
-    // values: a failed first read or an unavailable Rain balance counts as 0 there.
-    const isBalanceKnown = balance !== undefined && isRainBalanceKnown(overview)
+    // `isCardFunded` sums the smart account and Rain collateral. Both must be fresh
+    // read values: a failed first read, a failed refetch over retained query data, or
+    // an unavailable Rain balance must not read as a known current funding gap.
+    const isBalanceKnown = !isBalanceUnavailable && balance !== undefined && isRainBalanceKnown(overview)
     const needsFundingBeforeApply =
         !overview?.status.hasApplication && overview?.status.railStatus !== 'ENABLED' && !isCardFunded
     // Grant-only here: the Home prompt owns the funding state read.
@@ -187,10 +202,6 @@ export function useCardFlow() {
     // time). Per-mount — the cardInfo refetch it triggers makes the state
     // machine's geoProhibited path own the block durably.
     const [geoBlocked, setGeoBlocked] = useState(false)
-    // Unlike geoBlocked, this is not a terminal issuer denial: the approved
-    // KYC residence is eligible and only an open residence-change request is
-    // restricting issuance. The recovery screen links to that exact request.
-    const [pendingResidenceBlocked, setPendingResidenceBlocked] = useState(false)
     // The plan's refusal of the card: the API's report (`capabilities.features.card`),
     // so it reads the same on every visit. The apply answer bridges the moment
     // before the re-read report carries it; Back dismisses it for this visit.
@@ -457,21 +468,22 @@ export function useCardFlow() {
             }
             setSupportRequired(null)
             const pendingWithoutProvider = res.status === 'pending' && !('rainUserId' in res && res.rainUserId)
-            if (pendingWithoutProvider && user?.identityVerification?.oneShot !== true) {
-                // An older API uses this response for a held legacy claim.
-                // Keep the current apply or terms screen available for retry.
-                const message = t('page.applyFailed')
-                setPendingApplication(null)
-                setApplyError(message)
-                awaitingIssuanceRef.current = false
-                invalidateOverview()
-                posthog.capture(ANALYTICS_EVENTS.CARD_APPLY_FAILED, { error_message: message })
-                return false
-            }
+            const heldFor = res.status === 'pending' && 'holdReason' in res ? res.holdReason : undefined
             if (res.status === 'pending-identity' || pendingWithoutProvider) {
                 setPendingTerms(null)
                 setPendingCountryConfirmation(null)
-                setPendingApplication(res.status === 'pending-identity' ? 'pending-identity' : 'pending')
+                // Nothing reached Rain. When the card gate holds the card it says why, and the hold shows the
+                // person's step, one-shot users included (TASK-24764). Without a reason, a one-shot user's held
+                // claim is replayed by a job; for anyone else work on the account holds the card and nothing
+                // re-applies by itself: the person applies again when they come back.
+                setHoldReason(heldFor ?? null)
+                setPendingApplication(
+                    res.status === 'pending-identity'
+                        ? 'pending-identity'
+                        : heldFor || user?.identityVerification?.oneShot !== true
+                          ? 'setup-hold'
+                          : 'pending'
+                )
                 awaitingIssuanceRef.current = false
                 invalidateOverview()
                 return !pendingWithoutProvider
@@ -510,16 +522,8 @@ export function useCardFlow() {
             if (res.status === 'geo-blocked') {
                 setPendingTerms(null)
                 setPendingCountryConfirmation(null)
-                setPendingResidenceBlocked(false)
                 setGeoBlocked(true)
                 void refetchCardInfo()
-                return true
-            }
-            if (res.status === 'pending-residence-blocked') {
-                setPendingTerms(null)
-                setPendingCountryConfirmation(null)
-                setGeoBlocked(false)
-                setPendingResidenceBlocked(true)
                 return true
             }
             if (res.status === 'questions-required' && 'step' in res) {
@@ -571,7 +575,6 @@ export function useCardFlow() {
             user?.identityVerification?.oneShot,
             userId,
             connectedAddress,
-            t,
         ]
     )
 
@@ -1194,6 +1197,8 @@ export function useCardFlow() {
         user,
         isCardFunded,
         isBalanceKnown,
+        isBalanceUnavailable,
+        retryBalance,
         /**
          * The spendable dollars the funding step names the gap from: the same live total `isCardFunded`
          * gates on, so the gap reaches 0 exactly when the step counts as funded. Undefined until known.
@@ -1235,11 +1240,11 @@ export function useCardFlow() {
         setPendingCountryConfirmation,
         isIssuing,
         geoBlocked,
-        pendingResidenceBlocked,
         planRefusal,
         setPlanRefusal,
         pendingQuestions,
         pendingApplication,
+        holdReason: pendingApplication === 'setup-hold' ? holdReason : null,
         setPendingQuestions,
         handleQuestionsDone,
         kycFlow,

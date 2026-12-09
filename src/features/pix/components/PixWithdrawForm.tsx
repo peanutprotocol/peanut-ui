@@ -78,6 +78,8 @@ export function PixWithdrawForm({
         price: number | null
         /** The indicative quote's own rate and fee rows (`usePixQuoteCurrency`): undefined while it loads, null when it sends none. */
         rateAndFee?: PixRateAndFee | null
+        /** The amount on screen is still being quoted: the conversion, the rate and the fee load, never an older amount's figures. */
+        pending: boolean
         isLoading: boolean
         isError: boolean
         onRetry: () => void
@@ -115,33 +117,37 @@ export function PixWithdrawForm({
     const details = recipient.holderName ? pixKeyOwnerDetails(recipient.pixKey, recipient.taxIdMasked) : null
     // Avenia: the API's rate, from the review once it answers and from the minimum's quote before it,
     // and the flat fee row once the amount on screen is reviewed (TASK-24967); neither row when the API
-    // sends neither, never a rate worked out from the amounts
+    // sends neither, never a rate worked out from the amounts. While the amount on screen is quoted, both load.
     const providerRows = showsProviderRateAndFee(providerId)
     const reviewedPair = display ? pixRateAndFee(display) : null
-    const rate = providerRows
-        ? display
-            ? reviewedPair
-                ? { price: reviewedPair.exchangeRate, code: 'BRL' }
-                : undefined
-            : amount.rateAndFee === undefined
-              ? null
-              : amount.rateAndFee
-                ? { price: amount.rateAndFee.exchangeRate, code: 'BRL' }
-                : undefined
-        : // another provider: the preview's all-in rate once it answers, before it the quote the field converts with
-          display
-          ? { price: Number(pixShownRate(display)), code: 'BRL' }
-          : amount.price !== null
-            ? { price: amount.price, code: 'BRL' }
-            : null
+    const rate = amount.pending
+        ? null
+        : providerRows
+          ? display
+              ? reviewedPair
+                  ? { price: reviewedPair.exchangeRate, code: 'BRL' }
+                  : undefined
+              : amount.rateAndFee === undefined
+                ? null
+                : amount.rateAndFee
+                  ? { price: amount.rateAndFee.exchangeRate, code: 'BRL' }
+                  : undefined
+          : // another provider: the preview's all-in rate once it answers, before it the quote the field converts with
+            display
+            ? { price: Number(pixShownRate(display)), code: 'BRL' }
+            : amount.price !== null
+              ? { price: amount.price, code: 'BRL' }
+              : null
     const providerFee = providerRows
         ? reviewedPair
             ? formatBankAmount(reviewedPair.providerFeeBrl, 'BRL')
-            : null
+            : amount.pending
+              ? null
+              : undefined
         : // the rate holds the percentage fees; a flat fee is its own line, and a provider that charges none shows no line
           display && Number(display.fixedFeeBrl) > 0
           ? formatBankAmount(display.fixedFeeBrl, 'BRL')
-          : null
+          : undefined
 
     const confirm = (
         <Button
@@ -190,6 +196,7 @@ export function PixWithdrawForm({
                         walletBalance={amount.walletBalance}
                         balanceFillAmount={amount.balanceFillAmount}
                         disabled={amount.disabled}
+                        conversionPending={amount.pending}
                     />
                 )}
 

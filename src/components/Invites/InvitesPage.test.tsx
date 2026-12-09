@@ -1,6 +1,28 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl as render } from '@/test-utils/intl'
 import InvitesPage from './InvitesPage'
+
+import { refreshKillSwitches } from '@/features/kill-switches/kill-switches-store'
+
+// the money switch is on unless a test reads the real store; kill-switches-store.test.ts covers its answers
+let mockRealOfferSwitch = false
+jest.mock('@/features/kill-switches/useKillSwitches', () => {
+    const actual = jest.requireActual('@/features/kill-switches/useKillSwitches')
+    return {
+        ...actual,
+        useReferralOfferLive: () => (mockRealOfferSwitch ? actual.useReferralOfferLive() : true),
+    }
+})
+// only the kill-switch route is answered here; every other call keeps the real fetch
+const mockKillSwitchesAnswer = jest.fn()
+jest.mock('@/utils/api-fetch', () => {
+    const actual = jest.requireActual('@/utils/api-fetch')
+    return {
+        ...actual,
+        apiFetch: (path: string, ...rest: unknown[]) =>
+            path === '/config/kill-switches' ? mockKillSwitchesAnswer() : actual.apiFetch(path, ...rest),
+    }
+})
 
 const mockPush = jest.fn()
 const mockReplace = jest.fn()
@@ -35,6 +57,7 @@ let mockQueryResult: {
             fallback?: 'normal_app'
             destination?: 'offramp_migration' | 'normal_app'
         }
+        referralOfferEligible?: boolean
     }
     isLoading: boolean
     isError: boolean
@@ -45,7 +68,15 @@ jest.mock('next/navigation', () => ({
     useSearchParams: () => new URLSearchParams(mockSearch),
 }))
 
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => mockQueryResult }))
+// the invite lookup keeps its own fixture; every other query (inviter profile)
+// reads its data by the first part of its key
+let mockOtherQueryData: Record<string, unknown> = {}
+jest.mock('@tanstack/react-query', () => ({
+    // personQuery's module builds the app query client on import
+    QueryClient: class {},
+    useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+        queryKey[0] === 'validateInviteCode' ? mockQueryResult : { data: mockOtherQueryData[String(queryKey[0])] },
+}))
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth }))
 const mockStashInvite = jest.fn()
 const mockStashAcquisitionInvite = jest.fn()
@@ -54,6 +85,8 @@ jest.mock('@/utils/invite-stash', () => ({
     stashAcquisitionInvite: (...args: unknown[]) => mockStashAcquisitionInvite(...args),
     readInviteCode: () => '',
     readInviteType: () => 'DIRECT',
+    readInviteIntent: () => 'referral',
+    readInviteSource: () => 'direct',
     clearInvite: jest.fn(),
 }))
 jest.mock('@/hooks/useLogin', () => ({ useLogin: () => ({ handleLoginClick: mockLogin, isLoggingIn: false }) }))
@@ -104,6 +137,10 @@ jest.mock('./badge-campaign-context', () => {
 })
 jest.mock('@/utils/general.utils', () => ({
     saveToCookie: (...args: unknown[]) => mockSaveToCookie(...args),
+    getFromCookie: () => null,
+    removeFromCookie: jest.fn(),
+    getFromLocalStorage: () => null,
+    saveToLocalStorage: jest.fn(),
     saveRedirectUrl: () => mockSaveRedirectUrl(),
     getValidRedirectUrl: (redirectUrl: string, fallback: string) => {
         try {
@@ -115,13 +152,27 @@ jest.mock('@/utils/general.utils', () => ({
         }
     },
 }))
-jest.mock('@/utils/native-routes', () => ({ profileUrl: (username: string) => `/profile/${username}` }))
+jest.mock('@/utils/native-routes', () => ({
+    ...jest.requireActual('@/utils/native-routes'),
+    profileUrl: (username: string) => `/profile/${username}`,
+}))
 jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
 jest.mock('@/components/0_Bruddle/Button', () => ({
-    Button: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
-        <button onClick={onClick}>{children}</button>
-    ),
+    Button: ({ children, onClick, href }: { children: React.ReactNode; onClick?: () => void; href?: string }) =>
+        href ? (
+            <a
+                href={href}
+                onClick={(e) => {
+                    e.preventDefault()
+                    onClick?.()
+                }}
+            >
+                {children}
+            </a>
+        ) : (
+            <button onClick={onClick}>{children}</button>
+        ),
 }))
 jest.mock('./InvitesPageLayout', () => ({
     __esModule: true,
@@ -150,6 +201,26 @@ jest.mock('@/components/Setup/Setup.utils', () => ({
     isLikelyWebview: () => mockIsWebview,
 }))
 
+// only Date is faked, so the offer window is fixed while react and the
+// testing-library waits keep real timers
+type ModernFakeTimersConfig = Extract<NonNullable<Parameters<typeof jest.useFakeTimers>[0]>, { doNotFake?: unknown }>
+const TIMERS_EXCEPT_DATE: ModernFakeTimersConfig['doNotFake'] = [
+    'hrtime',
+    'nextTick',
+    'performance',
+    'queueMicrotask',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
+    'requestIdleCallback',
+    'cancelIdleCallback',
+    'setImmediate',
+    'clearImmediate',
+    'setInterval',
+    'clearInterval',
+    'setTimeout',
+    'clearTimeout',
+]
+
 const awardedBatch = {
     transport: 'canonical',
     pending: [],
@@ -166,6 +237,7 @@ describe('invite and badge campaign routing boundaries', () => {
             fetchUser: mockFetchUser,
         }
         mockQueryResult = { isLoading: false, isError: false }
+        mockOtherQueryData = {}
         mockInterceptGuestCta.mockReturnValue(false)
         mockClaimBadgeCampaigns.mockResolvedValue(awardedBatch)
         mockQueuePendingBadgeCampaigns.mockImplementation((badgeCampaigns: readonly string[]) => [...badgeCampaigns])
@@ -699,12 +771,66 @@ describe('invite and badge campaign routing boundaries', () => {
             fireEvent.click(claim)
             expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'alice', dest: undefined })
             expect(screen.queryByRole('dialog')).toBeNull()
+            // the claim names the phone it happened on, so claims and sign-ups split by platform
+            const posthog = jest.requireMock('posthog-js') as { capture: jest.Mock }
+            expect(posthog.capture).toHaveBeenCalledWith(
+                'invite_claim_clicked',
+                expect.objectContaining({ inviter_username: 'alice', device_platform: 'ios' })
+            )
 
             fireEvent.click(screen.getByRole('button', { name: 'Log in on web instead' }))
             expect(mockLogin).not.toHaveBeenCalled()
             expect(screen.getByRole('dialog')).toBeTruthy()
         } finally {
             mockIsWebview = false
+            mockHandoffActive = false
+            mockDeviceType = 'web'
+        }
+    })
+
+    it.each([
+        ['ios', true],
+        ['android', false],
+    ])('on a %s phone, tells the guest what to type when the app asks for the inviter: %s', async (device, shown) => {
+        mockHandoffActive = true
+        mockDeviceType = device
+        mockAuth.user = null
+        mockSearch = 'code=alice'
+        mockQueryResult.data = {
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'alice',
+        }
+
+        try {
+            render(<InvitesPage />)
+            await screen.findByRole('button', { name: device === 'ios' ? 'App Store' : 'Google Play' })
+            const line = screen.queryByText('When the app asks who invited you, type @alice.')
+            const openApp = screen.queryByRole('link', { name: 'Open Peanut' })
+            if (shown) {
+                expect(line).toBeTruthy()
+                expect(openApp?.getAttribute('href')).toContain('https://open.peanut.me/home?')
+                expect(openApp?.getAttribute('href')).toContain('pnutdl=1')
+                expect(openApp?.getAttribute('href')).toContain('invite=alice')
+
+                fireEvent.click(openApp!)
+                const posthog = jest.requireMock('posthog-js') as { capture: jest.Mock }
+                expect(posthog.capture).toHaveBeenCalledWith(
+                    'invite_claim_clicked',
+                    expect.objectContaining({
+                        invite_code: 'alice',
+                        inviter_username: 'alice',
+                        device_platform: 'ios',
+                        via: 'open_app',
+                    })
+                )
+                expect(mockStashInvite).toHaveBeenCalledWith('alice', 'PAYMENT_LINK')
+            } else {
+                expect(line).toBeNull()
+                expect(openApp).toBeNull()
+            }
+        } finally {
             mockHandoffActive = false
             mockDeviceType = 'web'
         }
@@ -806,6 +932,157 @@ describe('invite and badge campaign routing boundaries', () => {
         expect(mockSaveToCookie).not.toHaveBeenCalled()
         expect(mockQueuePendingBadgeCampaigns).toHaveBeenCalledWith(['nita'])
         expect(mockPush).toHaveBeenCalledWith('/setup?step=signup')
+    })
+
+    describe('friend offer line (TASK-25478)', () => {
+        const OFFER = 'Get $10 back when you spend $100.'
+        const DEFAULT = 'Create your wallet through this link and start sending and receiving money globally.'
+        const renderGuestInvite = (referralOfferEligible: boolean | undefined) => {
+            mockAuth.user = null
+            mockSearch = 'code=mike'
+            mockQueryResult.data = {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'mike',
+                referralOfferEligible,
+            }
+            render(<InvitesPage />)
+        }
+
+        beforeEach(() => {
+            jest.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), doNotFake: TIMERS_EXCEPT_DATE })
+        })
+        afterEach(() => jest.useRealTimers())
+
+        it('shows the offer when the api finds the visitor in a paid market', async () => {
+            renderGuestInvite(true)
+            expect(await screen.findByText(OFFER)).toBeInTheDocument()
+            expect(screen.queryByText(DEFAULT)).not.toBeInTheDocument()
+        })
+
+        it.each([[false], [undefined]])('keeps the plain invite when the api answers %s', async (eligible) => {
+            renderGuestInvite(eligible)
+            expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
+            expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+        })
+
+        it('hides the offer until the api turns the money switch on', async () => {
+            mockRealOfferSwitch = true
+            const answer = async (body: unknown) => {
+                mockKillSwitchesAnswer.mockResolvedValueOnce({ ok: true, status: 200, json: async () => body })
+                await act(() => refreshKillSwitches())
+            }
+            try {
+                renderGuestInvite(true)
+                // before any answer
+                expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
+                expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+
+                // also the team phase (TASK-25295): eligible for a listed inviter, global switch off
+                await answer({})
+                expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+
+                await answer({ referralV3OfferLive: false })
+                expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+
+                await answer({ referralV3OfferLive: true })
+                expect(await screen.findByText(OFFER)).toBeInTheDocument()
+            } finally {
+                // the store keeps no reset, so later tests go back to the mocked switch
+                mockRealOfferSwitch = false
+                localStorage.clear()
+            }
+        })
+
+        it('keeps the plain invite after the offer ends, whatever the api answers', async () => {
+            jest.setSystemTime(new Date('2027-01-08T12:00:00Z'))
+            renderGuestInvite(true)
+            expect(await screen.findByText(DEFAULT)).toBeInTheDocument()
+            expect(screen.queryByText(OFFER)).not.toBeInTheDocument()
+        })
+    })
+
+    describe('shared badge (TASK-25435)', () => {
+        const renderBadgeInvite = (search: string, badges?: unknown[]) => {
+            mockAuth.user = null
+            mockSearch = search
+            mockQueryResult.data = {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'konrad',
+            }
+            mockOtherQueryData.person = badges ? { username: 'konrad', badges } : undefined
+            render(<InvitesPage />)
+        }
+        const betaTester = {
+            code: 'BETA_TESTER',
+            name: 'Beta Tester',
+            publicDescription: "They're in the lab with us.",
+            iconUrl: '/badges/beta_tester.svg',
+        }
+
+        it('shows the badge row above the title for a badge the inviter holds', async () => {
+            renderBadgeInvite('code=konrad&badge=beta_tester', [betaTester])
+
+            const row = await screen.findByTestId('shared-badge-row')
+            // S-1, S-2: one compact line, so the log-in link stays above the fold at 375x667
+            expect(row).toHaveTextContent(/^konrad earned Beta Tester$/)
+            expect(screen.queryByText("They're in the lab with us.")).not.toBeInTheDocument()
+            expect(row.querySelector('img')).toHaveClass('size-6')
+            expect(screen.getByRole('heading', { name: 'konrad invited you to Peanut' })).toBeInTheDocument()
+            expect(row.compareDocumentPosition(screen.getByRole('heading'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        })
+
+        it.each([
+            ['an unknown code', 'code=konrad&badge=not_a_badge', [betaTester]],
+            ['a code the inviter does not show', 'code=konrad&badge=shhhhh', [betaTester]],
+            ['a malformed code', 'code=konrad&badge=../x', [betaTester]],
+            ['a missing profile', 'code=konrad&badge=beta_tester', undefined],
+            ['an ended badge', 'code=konrad&badge=beta_tester', [{ ...betaTester, isActive: false }]],
+        ])("keeps today's page for %s", async (_case, search, badges) => {
+            renderBadgeInvite(search, badges)
+            expect(await screen.findByRole('heading', { name: 'konrad invited you to Peanut' })).toBeInTheDocument()
+            expect(screen.queryByTestId('shared-badge-row')).not.toBeInTheDocument()
+        })
+
+        it('the page view and the sign-up tap carry the badge code, and the badge is never claimed', async () => {
+            const posthog = jest.requireMock('posthog-js') as { capture: jest.Mock }
+            renderBadgeInvite('code=konrad&badge=beta_tester', [betaTester])
+
+            fireEvent.click(await screen.findByRole('button', { name: 'Create your wallet' }))
+
+            expect(posthog.capture).toHaveBeenCalledWith('invite_page_viewed', {
+                invite_code: 'konrad',
+                inviter_username: 'konrad',
+                badge_code: 'BETA_TESTER',
+                device_platform: 'web',
+            })
+            expect(posthog.capture).toHaveBeenCalledWith('invite_claim_clicked', {
+                invite_code: 'konrad',
+                inviter_username: 'konrad',
+                campaign_tags: [],
+                badge_code: 'BETA_TESTER',
+                device_platform: 'web',
+            })
+            expect(mockQueuePendingBadgeCampaigns).not.toHaveBeenCalled()
+            expect(mockClaimBadgeCampaigns).not.toHaveBeenCalled()
+            expect(mockStashInvite).toHaveBeenCalledWith('konrad', 'PAYMENT_LINK')
+        })
+
+        it('routes a logged-in visitor to the inviter profile as before, without claiming', async () => {
+            mockSearch = 'code=konrad&badge=beta_tester'
+            mockQueryResult.data = {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'konrad',
+            }
+            render(<InvitesPage />)
+            await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/profile/konrad'))
+            expect(mockClaimBadgeCampaigns).not.toHaveBeenCalled()
+        })
     })
 
     describe('existing-user login failures', () => {

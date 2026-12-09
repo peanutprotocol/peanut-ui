@@ -21,14 +21,10 @@ import { captureSessionFence } from '@/utils/session-fence'
 import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import {
-    getIdentityDocumentMismatch,
     getKycQuestions,
     savePaperworkVerificationFeatures,
     skipProofOfAddress,
 } from '@/app/actions/kyc-paperwork-verification'
-import { updateUserById } from '@/app/actions/users'
-import { ResidenceCompare } from '@/components/Setup/components/ResidenceCompare'
-import { storeDeclaredResidence } from '@/utils/declared-residence.storage'
 import { findKycDocumentPlan, getKycDocumentStatus, refreshKycIdentityStatus } from '@/app/actions/kyc-workflow'
 import type { FeatureReverificationEntry } from '@/app/actions/types/kyc-reverification.types'
 import { safeReverificationReturnTo } from '@/utils/kyc-reverification'
@@ -45,10 +41,12 @@ import {
     type KycPlanNeed,
 } from '@/app/actions/types/kyc-workflow.types'
 import { localizedCountryName } from '@/utils/country-name.utils'
-import { pendingResidenceCountry } from '@/utils/residence-profile'
+import { approvedResidenceCountry, residenceMoveOf, residenceSupportOnly } from '@/utils/residence-profile'
 import { identityDocuments } from '@/utils/kyc-document-plan.utils'
-import { ExitButton } from './components/ExitButton'
 import { IdentityDocumentScreen } from './components/IdentityDocumentScreen'
+import { BridgeTermsStepScreen } from './components/BridgeTermsStepScreen'
+import { useBridgeTermsAcceptance } from './useBridgeTermsAcceptance'
+import { verifyTermsToAccept } from '@/utils/bridge-terms.utils'
 import { QuestionStepScreen, trackSaveOutcome } from './components/QuestionStepScreen'
 import { LoadFailed, VerifyLoading } from './components/LoadScreens'
 import { ResidenceNotSupportedScreen } from './components/ResidenceNotSupportedScreen'
@@ -56,7 +54,6 @@ import { VerifySetupPrelude } from './components/VerifySetupPrelude'
 import { restoreNativeStatusBar } from './useInsetColor'
 import { ClosedFeaturesNotice, ProofOfAddressScreen, ReviewScreen } from './components/StatusScreens'
 import { StepsScreen } from './components/StepsScreen'
-import { VerifyQuestionLayout } from './components/VerifyLayout'
 import { VerifyStartIntro } from '@/components/Setup/redesign/VerifyStart/VerifyStartIntro'
 import { currentVerifySource } from './verifySource'
 import { markIdentityApproved, verifiedPagePath } from '@/features/add-money/verified/verifiedRows'
@@ -77,7 +74,6 @@ import {
     DOCUMENT_KEYS,
     entryStep,
     featureOpenAfterApproval,
-    FAILED_STATUSES,
     IN_REVIEW_STATUSES,
     RETRYABLE_STATUSES,
     markSaved,
@@ -86,12 +82,13 @@ import {
     PAYMENT_METHODS_HREF,
     phoneJoinsAddress,
     questionPages,
-    RESIDENCE_CHANGE_HREF,
     resumeStep,
+    reviewFailed,
     screenOfStep,
     stepProgress,
     stepUnchanged,
     type VerifyStep,
+    BRIDGE_TERMS_STEP,
 } from './paperworkVerification.utils'
 import { saveSteps, type AnswerFormError, type SaveOutcome } from './useAnswerForm'
 import type { UnsavedExit } from './exitForNow.types'
@@ -335,7 +332,7 @@ function PaperworkVerificationAccount({
     identityRef.current = user?.identityVerification
     const [state, setState] = useState<
         | { kind: 'loading' }
-        | { kind: 'failed' }
+        | { kind: 'failed'; updating?: boolean }
         | { kind: 'residence-not-supported' }
         | { kind: 'rejected'; status?: SumsubKycStatus }
         | { kind: 'setup'; needs: KycPlanNeed[] }
@@ -477,7 +474,10 @@ function PaperworkVerificationAccount({
                 },
                 ANALYTICS_EVENTS.KYC_PV_LOAD_FAILED
             )
-            setState({ kind: 'failed' })
+            setState({
+                kind: 'failed',
+                updating: failure?.status === 503 || failure?.code === 'feature_setup_unavailable',
+            })
         }
     }, [])
 
@@ -500,7 +500,11 @@ function PaperworkVerificationAccount({
                 {state.kind === 'loading' ? (
                     <VerifyLoading onBack={exit} />
                 ) : (
-                    <LoadFailed onRetry={() => void load()} onHome={() => router.push('/home')} />
+                    <LoadFailed
+                        updating={state.updating}
+                        onRetry={() => void load()}
+                        onHome={() => router.push('/home')}
+                    />
                 )}
             </PaperworkVerificationTrackingProvider>
         )
@@ -625,7 +629,6 @@ function PaperworkVerificationSteps({
     const router = useRouter()
     const { user, fetchUser } = useAuth()
     const completeCandidate = useCandidateReturn(returnTo)
-    const modals = useModalsContextOptional()
     // The picked document's name for Sumsub's ID step; a retry without a pick keeps the last one.
     const [identityStepTitle, setIdentityStepTitle] = useState<string>()
     const exit = useSafeBack('/home')
@@ -667,9 +670,6 @@ function PaperworkVerificationSteps({
     // A replacement hands off before its submission webhook necessarily arrives.
     const [submitted, setSubmitted] = useState(candidate ? initial.status === 'PENDING' : stepParam === 'review')
     const [idError, setIdError] = useState<string | null>(null)
-    // Sumsub recognised the uploaded ID as another country's: which country the profile belongs to.
-    const [documentMismatch, setDocumentMismatch] = useState<{ declared: string; document: string } | null>(null)
-    const [mismatchBusy, setMismatchBusy] = useState(false)
     const [documentRequired, setDocumentRequired] = useState(false)
     const identity = usePaperworkVerificationIdentity({
         onExistingVerification: () => (candidate ? void reload() : router.replace('/home')),
@@ -693,20 +693,31 @@ function PaperworkVerificationSteps({
             }),
         [screens, questions.steps]
     )
-    const progressTotal = pageCounts.reduce((total, count) => total + count, 2)
+    // Bridge opens the bank accounts at the approval, so its terms come before the ID (TASK-25694).
+    const termsDocuments = verifyTermsToAccept(plan?.features?.bank === true, user?.residence)
+    const termsStep = !!termsDocuments
+    const bridgeTerms = useBridgeTermsAcceptance()
+    const progressTotal = pageCounts.reduce((total, count) => total + count, termsStep ? 3 : 2)
     const steps = useMemo<VerifyStep[]>(
-        () => [...questionIds, 'id', 'review', 'verified', 'address-proof'],
-        [questionIds]
+        () => [
+            ...questionIds,
+            ...(termsStep ? ([BRIDGE_TERMS_STEP] as const) : []),
+            'id' as const,
+            'review' as const,
+            'verified' as const,
+            'address-proof' as const,
+        ],
+        [questionIds, termsStep]
     )
     const allAnswered = questions.steps.every((s) => s.answered)
     const approved = !!status && APPROVED_STATUSES.has(status)
-    const failed = !!status && FAILED_STATUSES.has(status)
+    const identityVerification = candidate ? undefined : user?.identityVerification
+    const failed = reviewFailed(status, identityVerification)
     const policyHold =
         !candidate &&
         failed &&
         (user?.identityVerification?.reason?.code === 'document_policy_hold' ||
             user?.identityVerification?.rejectLabels?.includes('DOCUMENT_POLICY_HOLD') === true)
-    const identityVerification = candidate ? undefined : user?.identityVerification
     const retryable =
         !!status &&
         (candidate
@@ -730,7 +741,7 @@ function PaperworkVerificationSteps({
     const reviewing = submitted || (!!status && IN_REVIEW_STATUSES.has(status))
     const asking = !approved && !reviewing && !failed
     useVerificationOpening(asking, questions.entryScope)
-    const entry = screenOf(entryStep({ questions, plan, status }, submitted))
+    const entry = screenOf(entryStep({ questions, plan, status, identity: identityVerification }, submitted))
 
     // A visit that still has questions or the ID ahead opens on Verify start, the one verify intro, in front
     // of the open step; a deep link to a step skips it.
@@ -750,6 +761,7 @@ function PaperworkVerificationSteps({
         defaultStep: asking ? openedOn : entry,
         guards: {
             ...Object.fromEntries(questionIds.map((id) => [id, { ok: asking }])),
+            [BRIDGE_TERMS_STEP]: { ok: asking && allAnswered && termsStep },
             id: { ok: asking && (allAnswered || documentRequired) },
             review: { ok: reviewing || failed },
             verified: { ok: approved },
@@ -838,7 +850,9 @@ function PaperworkVerificationSteps({
         reviewingAnswers.current = !stepper.isFirst
         linkedQuestion.current = null
         enterLastPage.current =
-            step === 'id' ? questionIds.at(-1) : questionIds[questionIds.findIndex((id) => id === step) - 1]
+            step === 'id' || step === BRIDGE_TERMS_STEP
+                ? questionIds.at(-1)
+                : questionIds[questionIds.findIndex((id) => id === step) - 1]
         setSettling(false)
         void stepper.back()
     }
@@ -937,8 +951,9 @@ function PaperworkVerificationSteps({
         reviewingAnswers.current = reviewing && !!following
         linkedQuestion.current = null
         enterLastPage.current = undefined
-        // after the last answer, straight to the ID type picker: no second overview (Kush, 2026-11-18)
-        void stepper.goTo(following ?? 'id')
+        // after the last answer, straight to the ID type picker: no second overview (Kush, 2026-11-18),
+        // through Bridge's terms when bank is in the plan
+        void stepper.goTo(following ?? (termsStep ? BRIDGE_TERMS_STEP : 'id'))
 
         const submission = ++submissions.current
         if (!waitForSave && changed.length) saves.current = saves.current.then(persist).then(() => undefined)
@@ -955,7 +970,7 @@ function PaperworkVerificationSteps({
                 readFlowQuestions(checkpointCurrent),
                 readFlowPlan(),
             ])
-            if (!checkpointCurrent() || stepRef.current !== 'id') return
+            if (!checkpointCurrent() || (stepRef.current !== 'id' && stepRef.current !== BRIDGE_TERMS_STEP)) return
             if (freshPlan) setPlan(freshPlan)
             const open = freshQuestions && resumeStep(freshQuestions)
             if (freshQuestions) setQuestions(freshQuestions)
@@ -1146,70 +1161,6 @@ function PaperworkVerificationSteps({
         void goToStep('id')
     }, [identity.documentRequired, goToStep, setStatus])
 
-    // A check that answers after the selfie was sent finds the review: it must not reopen the choice.
-    const sumsubOpenRef = useRef(false)
-    sumsubOpenRef.current = !!identity.session && !submitted
-    const checkIdentityDocument = async () => {
-        const sdk = identity.session
-        const session = captureSession()
-        const attemptId = candidate?.attemptId ?? identity.attemptIdRef.current
-        const declared = questions.residence
-        if (!attemptId || !declared) return
-        const mismatch = await getIdentityDocumentMismatch(attemptId)
-        if (candidate) {
-            if (
-                !sdk ||
-                activeSdk.current !== sdk ||
-                !session.current() ||
-                !mismatch ||
-                latestStatus.current === 'APPROVED' ||
-                latestStatus.current === 'REJECTED'
-            )
-                return
-            activeSdk.current = null
-            identity.close()
-            backToDocuments(t('reverify.documentMismatch'))
-            return
-        }
-        if (!mismatch || mismatch.recognised === declared || !sumsubOpenRef.current) return
-        track(ANALYTICS_EVENTS.KYC_PV_DOCUMENT_COUNTRY_MISMATCH, {
-            picked: mismatch.picked,
-            recognised: mismatch.recognised,
-        })
-        identity.close()
-        setDocumentMismatch({ declared, document: mismatch.recognised })
-    }
-
-    /** Keeping the declared country picks its ID again; the document's country becomes the residence. */
-    const chooseDocumentCountry = async (country: string) => {
-        if (!documentMismatch || mismatchBusy) return
-        const keptDeclared = country === documentMismatch.declared
-        track(ANALYTICS_EVENTS.KYC_PV_DOCUMENT_COUNTRY_CHOSEN, { kept_declared: keptDeclared })
-        if (keptDeclared) {
-            setDocumentMismatch(null)
-            void stepper.goTo('id')
-            return
-        }
-        setMismatchBusy(true)
-        try {
-            const userId = user?.user.userId
-            const result = await updateUserById({ userId, residenceCountry: country })
-            if (result.error) {
-                setIdError(result.error)
-                setDocumentMismatch(null)
-                void stepper.goTo('id')
-                return
-            }
-            storeDeclaredResidence(userId, country)
-            // The questions follow the residence: the server rebuilds them for the new country.
-            await Promise.resolve(fetchUser()).catch(() => {})
-            await reload()
-            setDocumentMismatch(null)
-        } finally {
-            setMismatchBusy(false)
-        }
-    }
-
     const continueWithoutLocal = async () => {
         const currentPlan = await findKycDocumentPlan()
         if (!currentPlan) throw new Error('KYC plan unavailable')
@@ -1371,22 +1322,7 @@ function PaperworkVerificationSteps({
 
     const current = questions.steps.find((s) => s.id === step)
     let screen: React.ReactNode = null
-    if (documentMismatch) {
-        screen = (
-            // Leaving here is what keeping the declared country does: the next visit opens the ID choice again.
-            <VerifyQuestionLayout close={<ExitButton screenId="document-mismatch" onExit={leave} />} footer={null}>
-                <ResidenceCompare
-                    residence={documentMismatch.declared}
-                    nationality={documentMismatch.document}
-                    labelOf={(country) => localizedCountryName(locale, country, country)}
-                    restrictionSets={null}
-                    busy={mismatchBusy}
-                    onChoose={(country) => void chooseDocumentCountry(country)}
-                    description={t('documentMismatch.description')}
-                />
-            </VerifyQuestionLayout>
-        )
-    } else if (showIntro) {
+    if (showIntro) {
         screen = (
             <VerifyStartIntro
                 controlScreen="steps-overview"
@@ -1432,6 +1368,23 @@ function PaperworkVerificationSteps({
                               setResidenceOpen(true)
                           }
                 }
+            />
+        )
+    } else if (step === BRIDGE_TERMS_STEP && termsDocuments) {
+        screen = (
+            <BridgeTermsStepScreen
+                documents={termsDocuments}
+                progress={{ current: progressTotal - 1, total: progressTotal }}
+                accepting={bridgeTerms.accepting}
+                failed={bridgeTerms.failed}
+                onAccept={() =>
+                    void bridgeTerms.accept().then((ok) => {
+                        if (ok && stepRef.current === BRIDGE_TERMS_STEP) void stepper.goTo('id')
+                    })
+                }
+                onSkip={() => void stepper.goTo('id')}
+                onBack={backThroughQuestions}
+                onExit={leave}
             />
         )
     } else if (step === 'id') {
@@ -1549,17 +1502,15 @@ function PaperworkVerificationSteps({
                     userId={user?.user.userId}
                     declared={user?.residence?.declared?.country ?? questions.residence}
                     declaredSecond={user?.residence?.secondaryDeclaredCountry}
-                    verified={user?.residence?.verified?.country ?? null}
-                    pending={pendingResidenceCountry(user?.residence)}
-                    pendingStatus={user?.residence?.declared?.status}
-                    onContactSupport={modals ? () => modals.setIsSupportModalOpen(true) : undefined}
+                    approved={approvedResidenceCountry(user?.residence)}
+                    supportOnly={residenceSupportOnly(user?.residence)}
+                    move={residenceMoveOf(user?.residence)}
                     onSaved={async () => {
                         // The questions follow the residence: the server rebuilds them for the new country.
                         queueGeneration.current += 1
                         await Promise.resolve(fetchUser()).catch(() => {})
                         await reload()
                     }}
-                    onReverify={() => router.push(RESIDENCE_CHANGE_HREF)}
                 />
             )}
             <SumsubKycWrapper
@@ -1613,7 +1564,6 @@ function PaperworkVerificationSteps({
                         .catch(() => {})
                 }}
                 onRefreshToken={identity.refreshToken}
-                onIdentityStepCompleted={() => void checkIdentityDocument()}
             />
         </PaperworkVerificationTrackingProvider>
     )

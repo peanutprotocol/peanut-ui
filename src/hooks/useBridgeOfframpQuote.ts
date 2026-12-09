@@ -5,25 +5,30 @@ import { useQuery } from '@tanstack/react-query'
 const QUOTE_REFRESH_MS = 30_000
 
 /**
- * The USDC a withdrawal typed in the bank currency costs now (TASK-23054).
- * Without `destinationAmount` it returns only the rate, for the amount step.
- * No fallback rate: a failed quote is an error the screen must show, never a
- * guessed amount.
+ * A withdrawal priced now by the API, Peanut's FX margin included: the USDC a
+ * typed bank amount costs (TASK-23054), or the bank payout for typed USDC
+ * (TASK-25700). Without an amount it returns only the rate, for the amount
+ * step. No fallback rate: a failed quote is an error the screen must show,
+ * never a guessed amount.
  */
 export function useBridgeOfframpQuote({
     currency,
     destinationAmount,
+    sourceAmount,
     enabled = true,
 }: {
     /** Lowercase bank currency (eur, gbp, mxn, cop); null for a USD amount. */
     currency: string | null
+    /** The bank amount the user typed. Not with `sourceAmount`. */
     destinationAmount?: string
+    /** The USDC the user typed, 2 decimals at most. Not with `destinationAmount`. */
+    sourceAmount?: string
     enabled?: boolean
 }) {
     const { data, isFetching, isError, refetch } = useQuery({
-        queryKey: ['bridgeOfframpQuote', currency, destinationAmount ?? null],
+        queryKey: ['bridgeOfframpQuote', currency, destinationAmount ?? null, sourceAmount ?? null],
         queryFn: async () => {
-            const { data, error } = await getOfframpQuote(currency!, destinationAmount)
+            const { data, error } = await getOfframpQuote(currency!, { destinationAmount, sourceAmount })
             if (!data) throw new Error(error ?? 'No offramp quote')
             return data
         },

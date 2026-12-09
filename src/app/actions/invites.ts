@@ -1,14 +1,25 @@
 import { serverFetch } from '@/utils/api-fetch'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { parseLegacyInviteAcquisition, type LegacyInviteAcquisition } from '@/services/invite-acquisition'
 import { isTypedCampaignOnlyInviteResponse, resolveInviteResolutionFlags } from '@/services/invite-response'
 
-export async function validateInviteCode(inviteCode: string): Promise<{
+const inviteValidateDecoder = customDecoder<Record<string, unknown>>('POST /invites/validate', (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    return body as Record<string, unknown>
+})
+
+// country is the friend's own residence answer; without it the api decides the offer by the request's ip
+export async function validateInviteCode(
+    inviteCode: string,
+    country?: string
+): Promise<{
     data?: {
         success: boolean
         attributionResolved: boolean
         onboardingResolved: boolean
         username: string
         legacyAcquisition?: LegacyInviteAcquisition
+        referralOfferEligible: boolean
     }
     error?: string
     /** HTTP status of a rejected lookup; absent when the request itself failed. */
@@ -18,18 +29,34 @@ export async function validateInviteCode(inviteCode: string): Promise<{
         const response = await serverFetch('/invites/validate', {
             method: 'POST',
             includeAuth: false,
-            body: JSON.stringify({ inviteCode }),
+            body: JSON.stringify({ inviteCode, ...(country ? { country } : {}) }),
         })
 
-        const data: unknown = await response.json()
-        const typedCampaignOnly = response.status === 409 && isTypedCampaignOnlyInviteResponse(data)
+        const decoded = await decodeApiResponse(response, inviteValidateDecoder, {
+            route: '/invites/validate',
+            method: 'POST',
+            fallbackMessage: 'Failed to validate invite code.',
+        })
 
-        if (!response.ok && !typedCampaignOnly) {
-            const error =
-                data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string'
-                    ? (data as { error: string }).error
-                    : 'Failed to validate invite code.'
-            return { error, status: response.status }
+        let data: unknown
+        if (!decoded.ok) {
+            if (decoded.kind === 'http') {
+                const typedCampaignOnly = decoded.status === 409 && isTypedCampaignOnlyInviteResponse(decoded.body)
+                if (!typedCampaignOnly) {
+                    const error =
+                        decoded.body &&
+                        typeof decoded.body === 'object' &&
+                        typeof (decoded.body as { error?: unknown }).error === 'string'
+                            ? (decoded.body as { error: string }).error
+                            : 'Failed to validate invite code.'
+                    return { error, status: decoded.status }
+                }
+                data = decoded.body
+            } else {
+                return { error: decoded.error }
+            }
+        } else {
+            data = decoded.data
         }
 
         const body = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
@@ -43,6 +70,7 @@ export async function validateInviteCode(inviteCode: string): Promise<{
                 ...resolution,
                 username,
                 legacyAcquisition,
+                referralOfferEligible: body.referralOfferEligible === true,
             },
         }
     } catch (error) {

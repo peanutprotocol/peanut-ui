@@ -11,7 +11,7 @@ import { AddMoneyMethodList } from '../AddMoneyMethodList'
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), usePathname: () => '/add-money' }))
 jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
-// Kushagra's titles and subtitles, the same in every state
+// Kushagra's titles and subtitles, the same in every state (design.md standing strings)
 const BANK = 'Bank transferFrom your bank account'
 const ARS = 'ARSMercado Pago or your bank'
 const AVAILABLE: LocalRowState = { word: 'available', beforeIdCheck: false }
@@ -19,14 +19,25 @@ let mockPickerMethods: AddMoneyPickerMethod[]
 let mockRows: AddMoneyRowStates
 let mockResidence: string[]
 let mockPixPaused: boolean
+let mockArsRefused: boolean
+let mockPixRefused: boolean
 jest.mock('../useAddMoneyReadiness', () => ({
     useAddMoneyReadiness: () => ({
         pickerMethods: mockPickerMethods,
         pixPaused: mockPixPaused,
+        arsRefused: mockArsRefused,
+        pixRefused: mockPixRefused,
         isLoading: false,
         residenceIso2s: mockResidence,
         rows: mockRows,
     }),
+}))
+
+// TASK-25694: a bank row not set up mounts the launcher, which sets bank up or opens Bridge's terms
+jest.mock('@/features/paperwork-verification/components/BankSetupLauncher', () => ({
+    BankSetupLauncher: ({ nested, openPage }: { nested?: boolean; openPage: () => void }) => (
+        <button data-testid="bank-setup-launcher" data-nested={String(!!nested)} onClick={openPage} />
+    ),
 }))
 
 let urlUpdates: UrlUpdateEvent[]
@@ -37,6 +48,8 @@ beforeEach(() => {
     mockRows = { bank: { kind: 'not-asked' }, ars: AVAILABLE, pix: AVAILABLE }
     mockResidence = []
     mockPixPaused = false
+    mockArsRefused = false
+    mockPixRefused = false
 })
 
 const render = (returnTo = '/add-money', bankReturnTo?: string | null) =>
@@ -68,13 +81,30 @@ describe('the bank row', () => {
         ['Argentina, whose peso way in is a transfer, not an account', ['AR']],
         ['Brazil, whose Pix is a transfer, not an account', ['BR']],
         ['no residence on file', []],
-    ])('shows no pill when none is asked, and opens the bank hub in %s', (_, residence) => {
+    ])('shows no pill when none is asked, and sets bank up in place in %s', (_, residence) => {
         mockResidence = residence
         const bank = withBank({ kind: 'not-asked' })
         expect(bank.textContent).toBe(BANK)
+        expect(screen.queryByTestId('bank-setup-launcher')).toBeNull()
         fireEvent.click(bank)
+        // no page: the row reads "Getting ready" next, or Bridge's terms open first (Aleks, 2026-12-04)
+        expect(screen.getByTestId('bank-setup-launcher')).toHaveAttribute('data-nested', 'false')
+        expect(mockPush).not.toHaveBeenCalled()
+        // an identity of the older flow sets nothing up here: the launcher opens the hub, as the row did before
+        fireEvent.click(screen.getByTestId('bank-setup-launcher'))
         expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&returnTo=%2Fadd-money')
         expect(mockPush).not.toHaveBeenCalledWith(expect.stringContaining('step=claim'))
+    })
+
+    it("opens Bridge's terms as a nested drawer from inside a drawer", () => {
+        mockRows = { ...mockRows, bank: { kind: 'not-asked' } }
+        renderWithIntl(
+            <NuqsTestingAdapter>
+                <AddMoneyMethodList returnTo="/home" inDrawer />
+            </NuqsTestingAdapter>
+        )
+        fireEvent.click(row('bank'))
+        expect(screen.getByTestId('bank-setup-launcher')).toHaveAttribute('data-nested', 'true')
     })
 
     it.each([
@@ -82,11 +112,50 @@ describe('the bank row', () => {
         ['under_review', 'Under review'],
         ['action_needed', 'Action needed'],
         ['not_approved', 'Not approved'],
-    ] as const)('shows %s as a pill under the same subtitle, and opens the Accounts drawer', async (word, pill) => {
-        const bank = withBank({ kind: 'status', word })
-        expect(bank.textContent).toBe(`${BANK}${pill}`)
-        fireEvent.click(bank)
-        await waitFor(() => expect(lastDrawer()).toEqual(['accounts', null]))
+    ] as const)(
+        'keeps its title and subtitle, shows %s as a pill, and opens the Accounts drawer',
+        async (word, pill) => {
+            const bank = withBank({ kind: 'status', word })
+            expect(bank.textContent).toBe(`${BANK}${pill}`)
+            fireEvent.click(bank)
+            await waitFor(() => expect(lastDrawer()).toEqual(['accounts', null]))
+            expect(mockPush).not.toHaveBeenCalled()
+        }
+    )
+
+    it('keeps row order per design.md and hides the navigation chevron on under_review and not_approved rows', () => {
+        for (const word of ['under_review', 'not_approved'] as const) {
+            mockPickerMethods = ['bank', 'crypto']
+            mockRows = { ...mockRows, bank: { kind: 'status', word } }
+            const { unmount } = render()
+            const keys = screen.getAllByTestId(/^add-money-method-/).map((node) => node.dataset.testid)
+            expect(keys).toEqual(['add-money-method-bank', 'add-money-method-crypto'])
+            expect(row('bank').querySelector('svg[data-icon="chevron-right"], .lucide-chevron-right')).toBeNull()
+            unmount()
+        }
+    })
+
+    it('routes an accept-tos action_needed bank row straight to Bridge terms in one tap', () => {
+        const onAcceptTerms = jest.fn()
+        mockRows = {
+            ...mockRows,
+            bank: {
+                kind: 'status',
+                word: 'action_needed',
+                actionSummary: 'acceptTerms',
+                actionCurrency: 'EUR',
+                actionKey: 'accept-tos:sepa',
+            },
+        }
+        renderWithIntl(
+            <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+                <AddMoneyMethodList returnTo="/add-money" onAcceptTerms={onAcceptTerms} />
+            </NuqsTestingAdapter>
+        )
+        expect(row('bank').textContent).toBe(`${BANK}Action needed`)
+        fireEvent.click(row('bank'))
+        expect(onAcceptTerms).toHaveBeenCalledWith({ currency: 'EUR', actionKey: 'accept-tos:sepa' })
+        expect(urlUpdates).toEqual([])
         expect(mockPush).not.toHaveBeenCalled()
     })
 
@@ -131,7 +200,7 @@ describe('a local transfer row', () => {
         ['under_review', 'Under review'],
         ['action_needed', 'Action needed'],
         ['not_approved', 'Not approved'],
-    ] as const)('shows %s as a pill and opens its account drawer', async (word, pill) => {
+    ] as const)('keeps its title and subtitle, shows %s as a pill and opens its account drawer', async (word, pill) => {
         const ars = withArs({ word, beforeIdCheck: false })
         expect(ars.textContent).toBe(`${ARS}${pill}`)
         fireEvent.click(ars)
@@ -197,4 +266,67 @@ it('opens the bank hub with no returnTo when the caller has no origin (Home)', (
     render('/home', null)
     fireEvent.click(row('bank'))
     expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank')
+})
+
+it('runs onNavigate only before route navigation, never when opening a verification drawer', async () => {
+    const onNavigate = jest.fn(() => Promise.resolve())
+    mockRows = { ...mockRows, bank: { kind: 'status', word: 'getting_ready' } }
+    renderWithIntl(
+        <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+            <AddMoneyMethodList returnTo="/verified" onNavigate={onNavigate} />
+        </NuqsTestingAdapter>
+    )
+    fireEvent.click(row('bank'))
+    await waitFor(() => expect(lastDrawer()).toEqual(['accounts', null]))
+    expect(onNavigate).not.toHaveBeenCalled()
+
+    fireEvent.click(row('crypto'))
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/add-money/crypto?returnTo=%2Fverified'))
+})
+
+it('switches a preparing ARS row to tappable deposit once enabled', async () => {
+    mockRows = { ...mockRows, ars: { word: 'getting_ready', beforeIdCheck: false } }
+    const view = render('/verified')
+    expect(row('ars').textContent).toBe(`${ARS}Getting ready`)
+    fireEvent.click(row('ars'))
+    await waitFor(() => expect(lastDrawer()).toEqual(['account', 'ARS']))
+    expect(mockPush).not.toHaveBeenCalled()
+
+    mockRows = { ...mockRows, ars: AVAILABLE }
+    view.rerender(
+        <NuqsTestingAdapter onUrlUpdate={(event) => urlUpdates.push(event)}>
+            <AddMoneyMethodList returnTo="/verified" />
+        </NuqsTestingAdapter>
+    )
+    expect(row('ars').textContent).toBe(ARS)
+    fireEvent.click(row('ars'))
+    expect(mockPush).toHaveBeenCalledWith('/add-money/argentina/manteca?returnTo=%2Fverified')
+})
+
+it('keeps a failed ARS row visible as Not approved (never Getting ready) and opens its account drawer', async () => {
+    mockPickerMethods = ['bank', 'crypto']
+    mockArsRefused = true
+    // Even if a stale row word were getting_ready, arsRefused must render Not approved.
+    mockRows = { ...mockRows, ars: { word: 'getting_ready', beforeIdCheck: false } }
+    render('/verified')
+    const keys = screen.getAllByTestId(/^add-money-method-/).map((node) => node.dataset.testid)
+    expect(keys).toEqual(['add-money-method-ars', 'add-money-method-bank', 'add-money-method-crypto'])
+    expect(row('ars').textContent).toBe(`${ARS}Not approved`)
+    expect(row('ars').textContent).not.toContain('Getting ready')
+    fireEvent.click(row('ars'))
+    await waitFor(() => expect(lastDrawer()).toEqual(['account', 'ARS']))
+})
+
+it('keeps a failed Pix row visible before bank as Not approved (never Getting ready) and opens its account drawer', async () => {
+    mockPickerMethods = ['bank', 'crypto']
+    mockPixRefused = true
+    mockRows = { ...mockRows, pix: { word: 'getting_ready', beforeIdCheck: false } }
+    render('/verified')
+    const keys = screen.getAllByTestId(/^add-money-method-/).map((node) => node.dataset.testid)
+    expect(keys).toEqual(['add-money-method-pix', 'add-money-method-bank', 'add-money-method-crypto'])
+    expect(row('pix').textContent).toBe('PixScan or copy codeNot approved')
+    expect(row('pix').textContent).not.toContain('Getting ready')
+    fireEvent.click(row('pix'))
+    await waitFor(() => expect(lastDrawer()).toEqual(['account', 'BRL']))
 })

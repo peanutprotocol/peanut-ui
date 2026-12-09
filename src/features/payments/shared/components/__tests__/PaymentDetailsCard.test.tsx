@@ -63,4 +63,11 @@ describe('PaymentDetailsCard', () => {
         expect(screen.getByText('R$0.75')).toBeInTheDocument()
         expect(screen.queryByText(en.qrPay.info.noFee)).toBeNull()
     })
+    it('loads the rate and the fee rows while their quote is in flight, with no figure', () => {
+        const { container } = renderWithIntl(<PaymentDetailsCard rate={null} providerFee={null} providerId={null} />)
+        expect(screen.getByText(en.qrPay.info.exchangeRate)).toBeInTheDocument()
+        expect(screen.getByText(en.pix.withdraw.fee)).toBeInTheDocument()
+        expect(screen.queryByText(/^1 USD =/)).toBeNull()
+        expect(container.querySelectorAll('.animate-spin')).toHaveLength(2)
+    })
 })

@@ -23,7 +23,9 @@ import { useSignupTestTransaction } from '@/features/setup/useSignupTestTransact
 import { useAccountSetup } from '@/hooks/useAccountSetup'
 import { useZeroDev } from '@/hooks/useZeroDev'
 import { AccountType } from '@/interfaces/interfaces'
+import { acceptedInviteCode } from '@/services/pending-invite-attribution'
 import { attachSignupGeo } from '@/services/signup-geo'
+import { logAdSignup } from '@/services/ad-measurement'
 import { confettiPresets } from '@/utils/confetti'
 import { readInviteCode } from '@/utils/invite-stash'
 import { passkeyFailureFields } from '@/utils/passkey-failure-fields'
@@ -88,7 +90,8 @@ export function useFinalConfirm({ onComplete }: { onComplete?: (outcome: { defer
             completionCelebratedRef.current = true
             confettiPresets.celebration()
         }
-        const inviteCode = readInviteCode()
+        // registration's /invites/accept may already have consumed the stash
+        const inviteCode = readInviteCode() || (user?.user?.userId ? acceptedInviteCode(user.user.userId) : '')
         // Native Preferences can be the only surviving copy after a WebView process restart, so load the durable
         // context before emitting the terminal event or deleting it.
         const signupAttribution = await readSignupAttributionAsync()
@@ -110,6 +113,8 @@ export function useFinalConfirm({ onComplete }: { onComplete?: (outcome: { defer
                 : {}),
         })
         if (user) {
+            // Idempotent backstop for a sign-up that threw after registration created the account.
+            void logAdSignup(user.user.userId)
             clearSignupProgress(user.user.userId)
             // A deferred confirmation stays on the device for the retry after sign-in.
             if (!deferredRef.current) clearSignupTestTransaction(user.user.userId)

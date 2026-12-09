@@ -4,6 +4,14 @@ import { captureException } from '@sentry/nextjs'
 import { useQuery } from '@tanstack/react-query'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { resolveChainRegistryEntry } from '@/constants/chainRegistry.consts'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
+import { isRecord } from '@/utils/is-record'
+
+const coingeckoTokenDecoder = customDecoder<{ symbol: string; icon: string }>('GET coingecko/contract', (body) => {
+    if (!isRecord(body) || typeof body.symbol !== 'string') return null
+    if (!isRecord(body.image) || typeof body.image.large !== 'string') return null
+    return { symbol: body.symbol, icon: body.image.large }
+})
 
 interface TokenDisplayData {
     symbol: string
@@ -40,8 +48,12 @@ export function useTokenDisplay(transaction: TransactionDetails | null): TokenDi
             if (!res || res.status === 404 || res.status === 429) return null
             try {
                 if (!res.ok) throw new Error(`CoinGecko API error: ${res.status} ${res.statusText}`)
-                const tokenDetails = await res.json()
-                return { symbol: tokenDetails.symbol, icon: tokenDetails.image.large }
+                const decoded = await decodeApiResponse(res, coingeckoTokenDecoder, {
+                    route: 'GET coingecko/contract',
+                    fallbackMessage: 'CoinGecko API returned invalid response',
+                })
+                if (!decoded.ok) throw new Error(decoded.error)
+                return decoded.data
             } catch (error) {
                 captureException(error)
                 return null
