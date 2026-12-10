@@ -137,6 +137,11 @@ describe('names', () => {
         expect(cardName({ name: EDGE.address.address })).toBe('0x1234…abcd')
     })
 
+    it('falls back to the address when Montserrat cannot draw the name', () => {
+        expect(cardName({ name: '🥜🥜.eth', address: EDGE.address.address })).toBe('0x1234…abcd')
+        expect(cardName({ name: '🥜🥜.eth' })).toBeNull()
+    })
+
     it('returns null when nobody is known', () => {
         expect(cardName({})).toBeNull()
         expect(cardName({ name: '  ' })).toBeNull()
@@ -154,6 +159,11 @@ describe('notes', () => {
 
     it('removes CJK characters', () => {
         expect(cardNote(EDGE.cjkNote)).toBe('“dinner”')
+    })
+
+    it('removes bidi controls and punctuation Montserrat lacks, so nothing is fetched at render time', () => {
+        expect(cardNote('pago‮otsug‬ listo‼')).toBe('“pago otsug listo”')
+        expect(cardNote('café – “ok”…')).toBe('“café – “ok”…”')
     })
 
     it('cuts at 36 characters with "…"', () => {
