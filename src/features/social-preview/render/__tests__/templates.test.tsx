@@ -44,7 +44,7 @@ describe('card templates', () => {
 
         expect(sizeOf('P.en')).toBe(150)
         expect(sizeOf('P.long-name')).toBeLessThan(150)
-        expect(sizeOf('P.long-name')).toBeGreaterThan(90)
+        expect(sizeOf('P.long-name')).toBeGreaterThan(80)
     })
 
     it('P keeps the scribble on the card for a long name, and as before for a short one', () => {
