@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { art, type ArtKey } from './art'
+import { knerdSafe } from '../format'
 import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
 import type { Lockup } from '../types'
 
@@ -128,41 +129,38 @@ export function Text({
     )
 }
 
-/** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
-export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
-    return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
-}
+export const WRAP_LINE_HEIGHT = 1.14
 
 /**
- * wrap(): Montserrat that wraps at w, line-height 1.14. Text past h is clipped,
- * the last guard for a title longer than its kind allows.
+ * wrap(): Montserrat that wraps at spaces, line-height 1.14. Callers size it
+ * to at most maxLines (format.ts wrapSize); the box clips anything below as a
+ * last guard.
  */
 export function Wrap({
     children,
     l,
     t,
     w,
-    h,
     size,
+    maxLines,
     weight = 800,
 }: {
     children: string
     l: number
     t: number
     w: number
-    h: number
     size: number
+    maxLines: number
     weight?: 600 | 700 | 800
 }) {
     return (
         <div
-            style={abs(l, t, w, h, {
+            style={abs(l, t, w, Math.ceil(maxLines * size * WRAP_LINE_HEIGHT), {
                 fontFamily: 'Montserrat',
                 fontSize: size,
                 fontWeight: weight,
-                lineHeight: 1.14,
+                lineHeight: WRAP_LINE_HEIGHT,
                 color: COLORS.ink,
-                whiteSpace: 'normal',
                 overflow: 'hidden',
             })}
         >
@@ -171,40 +169,40 @@ export function Wrap({
     )
 }
 
-/** pill(): text on an ink pill, weight 800, centred. */
+/** pill(): the ink chip with surface text; width grows with the text as in the mock (40 + 17 per character). */
 export function Pill({
     children,
     l,
     t,
-    w,
-    h = 52,
+    h = 50,
     size = 24,
 }: {
     children: string
     l: number
     t: number
-    w: number
     h?: number
     size?: number
 }) {
     return (
         <div
-            style={abs(l, t, w, h, {
-                boxSizing: 'border-box',
+            style={abs(l, t, 40 + [...children].length * 17, h, {
                 background: COLORS.ink,
                 color: COLORS.surface,
                 borderRadius: 999,
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontFamily: 'Montserrat',
                 fontWeight: 800,
                 fontSize: size,
-                whiteSpace: 'nowrap',
             })}
         >
             {children}
         </div>
     )
+}
+
+/** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
+export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
+    return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
 }
 
 /**
@@ -241,7 +239,13 @@ function KnerdWord({ word, size }: { word: string; size: number }) {
     )
 }
 
-/** kn(): a Knerd word in a box of width w, vertically centred, justified by align; rotation goes in style. */
+/**
+ * kn(): a Knerd word in a box of width w, vertically centred, justified by
+ * align. A word with a character Knerd lacks (a user's word: an og_kicker, a
+ * name) is drawn whole in Montserrat 800 at 0.62 x the size: satori would
+ * otherwise switch fonts for that word anyway (plan section 1.6). Rotation
+ * goes in style.
+ */
 export function Knerd({
     word,
     l,
@@ -261,7 +265,20 @@ export function Knerd({
 }) {
     return (
         <div style={abs(l, t, w, undefined, { alignItems: 'center', justifyContent: JUSTIFY[align], ...style })}>
-            <KnerdWord word={word} size={size} />
+            {knerdSafe(word) ? (
+                <KnerdWord word={word} size={size} />
+            ) : (
+                <div
+                    style={{
+                        fontFamily: 'Montserrat',
+                        fontWeight: 800,
+                        fontSize: Math.round(0.62 * size),
+                        whiteSpace: 'nowrap',
+                    }}
+                >
+                    {word}
+                </div>
+            )}
         </div>
     )
 }
