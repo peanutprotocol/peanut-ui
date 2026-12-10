@@ -98,6 +98,8 @@ jest.mock('../ReceiptMoreActionsDrawer', () => ({
                 <button
                     key={action.title + action.icon}
                     data-testid={action['data-testid']}
+                    data-share-url={action.shareUrl}
+                    data-share-title={action.shareTitle}
                     onClick={action.onSelect}
                     disabled={action.disabled}
                 >
@@ -299,6 +301,85 @@ describe('ReceiptActions hierarchy (TASK-22452, TASK-24141)', () => {
         expect(screen.queryByTestId('more-action-share-pdf')).not.toBeInTheDocument()
         // support stays reachable outside the drawer
         expect(screen.getByTestId('support-link')).toBeInTheDocument()
+    })
+
+    // TASK-25833: the payback receipt gave no way to reach Rewards
+    describe('a Rewards payback receipt', () => {
+        test('See Rewards is the primary and opens /rewards; Share receipt is the first More actions row', () => {
+            renderActions(transaction('REWARD_PAYOUT', { publicReceipt: true }), vm())
+
+            const primary = screen.getByTestId('see-rewards')
+            expect(primary).toHaveTextContent('actions.seeRewards')
+            expect(screen.queryByTestId('link-share')).not.toBeInTheDocument()
+            // one primary, then More actions
+            expect(receiptButtons()).toHaveLength(2)
+            expect(menuRows()).toEqual([
+                'more-action-share-link',
+                'more-action-share-pdf',
+                'more-action-download',
+                'more-action-support',
+            ])
+            expect(screen.getByTestId('more-action-share-link')).toHaveTextContent('actions.shareReceipt')
+
+            fireEvent.click(primary)
+            expect(mockPush).toHaveBeenCalledWith('/rewards')
+            expect(mockCapture).toHaveBeenCalledWith('receipt_action_tapped', {
+                action: 'see_rewards',
+                placement: 'primary',
+                kind: 'REWARD_PAYOUT',
+            })
+        })
+
+        test('the Share receipt row carries the receipt link, and its tap closes the menu', () => {
+            renderActions(transaction('REWARD_PAYOUT', { publicReceipt: true }), vm())
+
+            fireEvent.click(screen.getByTestId('more-actions-trigger'))
+            const row = screen.getByTestId('more-action-share-link')
+            // the drawer's share row (ReceiptShareLinkRow) shares this link after the tap
+            expect(row).toHaveAttribute(
+                'data-share-url',
+                expect.stringContaining('/receipt/entry-1?kind=REWARD_PAYOUT')
+            )
+            expect(row).toHaveAttribute('data-share-title', 'officialReceipt.pdf.title')
+            fireEvent.click(row)
+
+            expect(screen.getByTestId('more-actions-drawer')).toHaveAttribute('data-open', 'false')
+            expect(mockCapture).toHaveBeenCalledWith('receipt_action_tapped', {
+                action: 'share_link',
+                placement: 'more_actions',
+                kind: 'REWARD_PAYOUT',
+            })
+            expect(mockPush).not.toHaveBeenCalled()
+        })
+
+        test('with no public link, See Rewards still leads and the PDF share stays in More actions', () => {
+            renderActions(transaction('REWARD_PAYOUT'), vm())
+
+            expect(screen.getByTestId('see-rewards')).toBeInTheDocument()
+            expect(screen.queryByTestId('pdf-share')).not.toBeInTheDocument()
+            expect(menuRows()).toEqual(['more-action-share-pdf', 'more-action-download', 'more-action-support'])
+        })
+
+        test('its public page is unchanged: download, no Rewards button, no More actions', () => {
+            renderActions(
+                transaction('REWARD_PAYOUT', { publicReceipt: true }),
+                vm({ shouldShowShareReceipt: false }),
+                true
+            )
+
+            expect(screen.getByTestId('public-download')).toBeInTheDocument()
+            expect(screen.queryByTestId('see-rewards')).not.toBeInTheDocument()
+            expect(screen.queryByTestId('more-actions-trigger')).not.toBeInTheDocument()
+            expect(screen.queryByTestId('more-action-share-link')).not.toBeInTheDocument()
+        })
+
+        test('a perk reward keeps Share receipt as its primary', () => {
+            renderActions(transaction('PERK_REWARD', { publicReceipt: true }), vm())
+
+            expect(screen.getByTestId('link-share')).toHaveTextContent('actions.shareReceipt')
+            expect(screen.queryByTestId('see-rewards')).not.toBeInTheDocument()
+            expect(menuRows()).not.toContain('more-action-share-link')
+        })
     })
 
     const pendingDeposit = (publicReceipt?: boolean) =>

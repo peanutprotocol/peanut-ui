@@ -4214,7 +4214,7 @@ export const FIXTURES: Record<string, Fixture> = {
     // referral v3: names starting rewards-v3- open the new Rewards screen whatever GET /rewards says
     'rewards-v3-example': {
         route: '/rewards',
-        about: 'Referral v3 Rewards: a $30 balance (its history behind a link), the Navidad season row, the newest 3 of four friends with their next step and See all, one reward pending.',
+        about: 'Referral v3 Rewards: a $30 balance (its history behind a link), the Navidad season row, the first 3 of four friends with their next step under the People invited header, one reward pending.',
         responses: { 'GET /rewards': REWARDS_SCREEN_DEFAULT },
         completeResponses: ['GET /rewards'],
         fullPage: true,
@@ -4358,7 +4358,7 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         ],
     },
-    // "Circle of friends" (TASK-25297): it lives on People invited (/rewards/friends, from See all), not the rewards home
+    // "Circle of friends" (TASK-25297): it lives on People invited (/rewards/friends, from the People invited header), not the rewards home
     'rewards-v3-circle-no-invites': {
         route: '/rewards/friends',
         about: 'Referral v3 People invited: the circle with four friends round the centre, none of them invited anyone yet.',
@@ -4398,13 +4398,13 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-circle-crowded': {
         route: '/rewards',
-        about: 'Referral v3 Rewards past the circle bound: 220 friends, the home lists the newest 3 and See all; People invited draws the newest 10 in the circle and says so, above every friend.',
+        about: 'Referral v3 Rewards past the circle bound: 220 friends, the home lists the first 3 under the People invited header; People invited draws the first 10 in the circle and says so, above every friend.',
         responses: { 'GET /rewards': REWARDS_CIRCLE_CROWDED },
         completeResponses: ['GET /rewards'],
         views: [
             {
                 id: 'rewards-v3-friends-page',
-                name: 'Rewards: People invited, every friend, from See all',
+                name: 'Rewards: People invited, every friend',
                 flow: 'Rewards',
                 route: '/rewards/friends',
                 expectSelector: '[data-testid="rewards-friend-friend220"]',

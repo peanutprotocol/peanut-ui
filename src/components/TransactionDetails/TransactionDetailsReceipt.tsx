@@ -28,6 +28,7 @@ import {
     hasUserProfileAvatar,
     isCardPaymentEntry,
     isPerkReward as isPerkRewardTransaction,
+    isRewardPayback,
     isRequestEntry,
     isSendLinkEntry,
 } from './transaction-predicates'
@@ -179,9 +180,10 @@ export const TransactionDetailsReceipt = ({
     const isNameClickable = hasUserProfile(transaction)
     const isAvatarClickable = hasUserProfileAvatar(transaction)
 
-    // Special rendering for PERK_REWARD type
+    // Special rendering for PERK_REWARD type, and for a Rewards payback in the app: it carries no
+    // perk data. Its public page keeps the common receipt, which names the issuer.
     const perkRewardData = transaction.extraDataForDrawer?.perkReward
-    if (isPerkRewardTransaction(transaction) && perkRewardData) {
+    if (isPerkRewardTransaction(transaction) && (perkRewardData || (!isPublic && isRewardPayback(transaction)))) {
         return (
             <PerkRewardReceipt
                 transaction={transaction}

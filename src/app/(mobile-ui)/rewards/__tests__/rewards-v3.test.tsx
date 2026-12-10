@@ -220,12 +220,12 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByText('$100 - $10k spent')).toBeInTheDocument()
+        expect(within(sheet).getByText('Spent $100 or more')).toBeInTheDocument()
         expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250.00 spent+$10.00')
         // the avatar wears the same ring and active dot as the row
         expect(within(sheet).getByTestId('friend-progress-ring')).toBeInTheDocument()
         expect(within(sheet).getByRole('img', { name: 'Active' })).toBeInTheDocument()
-        expect(within(sheet).getByText('$20.00')).toBeInTheDocument()
+        expect(within(sheet).getByText('You earned $20.00 from sam')).toBeInTheDocument()
         expect(within(sheet).queryByText('Pending')).not.toBeInTheDocument()
     })
 
@@ -233,7 +233,7 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-friend-mia'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByText('$100 - $10k spent')).toBeInTheDocument()
+        expect(within(sheet).getByText('Spent $100 or more')).toBeInTheDocument()
         expect(within(sheet).getByText('$20.00 reward')).toBeInTheDocument()
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
         const review = within(sheet).getByTestId('rewards-friend-under-review')
@@ -435,12 +435,29 @@ describe('circle of friends on /rewards/friends', () => {
         fireEvent.click(await screen.findByTestId('rewards-circle-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(sheet).toHaveTextContent('sam')
-        expect(sheet).toHaveTextContent('$100 - $10k spent')
+        expect(sheet).toHaveTextContent('Spent $100 or more')
     })
 
-    it('with 220 friends says it shows the newest 10', async () => {
+    it("opens the friend's profile from the sheet's row, and closes the sheet", async () => {
+        renderRoute(REWARDS_EXAMPLE, RewardsFriendsRoute)
+        fireEvent.click(await screen.findByTestId('rewards-circle-friend-sam'))
+        const row = within(await screen.findByTestId('rewards-friend-sheet')).getByTestId('rewards-friend-profile')
+        // the bordered list row with the navigation chevron
+        expect(row).toHaveClass('border')
+        fireEvent.click(row)
+        expect(mockPush).toHaveBeenCalledWith('/sam')
+        expect(screen.queryByTestId('rewards-friend-sheet')).not.toBeInTheDocument()
+    })
+
+    it('with 220 friends says how many the circle shows, 8px under it, and titles the full list', async () => {
         renderRoute(REWARDS_CIRCLE_CROWDED, RewardsFriendsRoute)
-        expect(await screen.findByTestId('rewards-circle-newest')).toHaveTextContent(/^Showing your newest 10$/)
+        const caption = await screen.findByTestId('rewards-circle-newest')
+        expect(caption).toHaveTextContent(/^Showing 10 of 220 friends$/)
+        // the caption is grouped with the circle's card; the blocks sit 24px apart
+        expect(caption.parentElement).toHaveClass('gap-2')
+        expect(caption.parentElement).toContainElement(screen.getByTestId('rewards-circle'))
+        expect(caption.parentElement?.parentElement).toHaveClass('gap-6')
+        expect(screen.getByRole('heading', { name: 'All friends' })).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-circle')).getAllByRole('button')).toHaveLength(10)
     })
 
@@ -475,6 +492,30 @@ describe('Your circle on /rewards/friends/circle', () => {
         expect(screen.getByTestId('rewards-circle-friends')).toHaveTextContent('4 friends2 active')
     })
 
+    it('draws the circle in a bordered card with the legend under it: two columns of two', async () => {
+        renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
+        const legend = await screen.findByTestId('rewards-circle-legend')
+        const card = legend.parentElement!
+        expect(card).toHaveClass('border', 'p-4')
+        expect(card).not.toHaveClass('-mx-4')
+        expect(card).toContainElement(screen.getByTestId('rewards-circle'))
+        // filled by column: Active over Not active, then Invited by a friend over Progress to next reward
+        expect(legend).toHaveClass('grid-flow-col', 'grid-cols-2', 'grid-rows-2')
+        expect(
+            within(legend)
+                .getAllByRole('listitem')
+                .map((entry) => entry.textContent)
+        ).toEqual(['Active', 'Not active', 'Invited by a friend', 'Progress to next reward'])
+    })
+
+    it('with 220 friends says "Showing 10 of 220 friends" under the card', async () => {
+        renderRoute(REWARDS_CIRCLE_CROWDED, RewardsCircleRoute)
+        const caption = await screen.findByTestId('rewards-circle-newest')
+        expect(caption).toHaveTextContent(/^Showing 10 of 220 friends$/)
+        expect(caption.parentElement).toHaveClass('gap-2')
+        expect(caption.previousElementSibling).toContainElement(screen.getByTestId('rewards-circle'))
+    })
+
     it('opens every friend with their activity only, and a row opens that friend in place of the list', async () => {
         renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
         fireEvent.click(await screen.findByTestId('rewards-circle-friends'))
@@ -494,6 +535,8 @@ describe('Your circle on /rewards/friends/circle', () => {
         renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
         await screen.findByTestId('rewards-circle-friends')
         expect(screen.queryByTestId('rewards-circle-earned')).not.toBeInTheDocument()
+        // no ring is drawn without money, so the legend does not explain one
+        expect(screen.getByTestId('rewards-circle-legend')).not.toHaveTextContent(/reward/i)
     })
 
     it('says nothing about the season while none runs', async () => {
@@ -682,20 +725,20 @@ describe('people invited preview', () => {
         friends: REWARDS_CIRCLE_CROWDED.friends.slice(0, count),
     })
 
-    it('lists the newest 3 of 220 friends, in api order, and See all opens the people invited page', async () => {
+    it('lists the first 3 of 220 friends, in api order, and the header opens the people invited page', async () => {
         renderRoute(REWARDS_CIRCLE_CROWDED)
         const rows = within(await screen.findByTestId('rewards-friends')).getAllByRole('button')
         expect(rows.map((row) => row.textContent?.slice(0, 7))).toEqual(['friend1', 'friend2', 'friend3'])
-        expect(screen.getByTestId('rewards-friends-see-all')).toHaveAttribute('href', '/rewards/friends')
-        expect(screen.getByTestId('rewards-friends-see-all')).toHaveTextContent('See all')
+        expect(screen.getByTestId('rewards-friends-header')).toHaveAttribute('href', '/rewards/friends')
+        expect(screen.getByTestId('rewards-friends-header')).toHaveTextContent(/^People invited$/)
     })
 
-    it.each([1, 3, 4])('with %i friends shows at most 3 rows and See all', async (count) => {
+    it.each([1, 3, 4])('with %i friends shows at most 3 rows and the header link', async (count) => {
         renderRoute(withFriends(count))
         expect(within(await screen.findByTestId('rewards-friends')).getAllByRole('button')).toHaveLength(
             Math.min(count, 3)
         )
-        expect(screen.getByTestId('rewards-friends-see-all')).toBeInTheDocument()
+        expect(screen.getByTestId('rewards-friends-header')).toBeInTheDocument()
     })
 })
 
@@ -729,7 +772,7 @@ describe('/rewards/friends', () => {
                 <RewardsRoute />
             </QueryClientProvider>
         )
-        await screen.findByTestId('rewards-friends-see-all')
+        await screen.findByTestId('rewards-friends-header')
         unmount()
         renderWithIntl(
             <QueryClientProvider client={shared}>

@@ -30,7 +30,8 @@ export function PerkRewardReceipt({
     actions,
 }: {
     transaction: TransactionDetails
-    perkRewardData: HistoryEntryPerkReward
+    /** Absent for a Rewards payback, which has no reason. */
+    perkRewardData?: HistoryEntryPerkReward
     amountDisplay: string
     contentRef?: RefObject<HTMLDivElement>
     className?: string
@@ -70,10 +71,12 @@ export function PerkRewardReceipt({
                 add requestPaymentUuid column so reason can be clean. */}
             <Card position="solo" className={receiptDataRowCardClassName}>
                 <DataRow label={t('perk.received')} value={formatDate(new Date(transaction.date))} />
-                <DataRow
-                    label={t('rows.reason')}
-                    value={perkRewardData.reason.replace(/\s*\(payment:\s*[a-f0-9-]+\)/i, '')}
-                />
+                {perkRewardData?.reason && (
+                    <DataRow
+                        label={t('rows.reason')}
+                        value={perkRewardData.reason.replace(/\s*\(payment:\s*[a-f0-9-]+\)/i, '')}
+                    />
+                )}
             </Card>
 
             {actions}

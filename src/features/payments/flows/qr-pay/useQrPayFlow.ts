@@ -101,7 +101,7 @@ import { pixProviderId } from '@/utils/provider.utils'
 import { brTaxIdKind } from '@/utils/br-tax-id.utils'
 import type { ProviderId } from '@/types/provider.types'
 import { usePixPayment, type PixPayOutcome } from './usePixPayment'
-import { pixPaidPerk, type PaidReward } from './paidReward'
+import { pixPaidPerk, withPayback, type PaidReward } from './paidReward'
 import { useQrPayRoute } from './useQrPayRoute'
 import { setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
 
@@ -1787,7 +1787,7 @@ export function useQrPayFlowController(
     })
 
     // The paid payment's reward, whatever the provider: the success view shows one reward UI
-    const paidReward: PaidReward | null = useMemo(() => {
+    const perkReward: PaidReward | null = useMemo(() => {
         if (isPixPay) {
             const payment = pixPayment.payment
             const perk = pixPaidPerk(payment)
@@ -1805,6 +1805,14 @@ export function useQrPayFlowController(
             perk: qrPayment.perk ?? null,
         }
     }, [isPixPay, pixPayment.payment, pixPayment.intentId, pixRewardClaimed, qrPayment])
+    // Rewards v3 pays back on the payment's entry a moment after it is paid: with no perk to show,
+    // the success screen waits a short while for it. A read only; it never gates the payback.
+    const { data: paybackEntry } = useHistoryEntry(isPixPay ? pixPayment.intentId : qrPayment?.id, 'QR_PAY', {
+        enabled: isSuccess && !perkReward?.perk?.eligible,
+        awaitPayback: true,
+    })
+    const paidBack = paybackEntry?.extraData?.rewardsPaidBack
+    const paidReward = useMemo(() => withPayback(perkReward, paidBack), [perkReward, paidBack])
     const markRewardClaimed = useCallback(() => {
         if (isPixPay) setPixRewardClaimed(true)
         else if (qrPayment?.perk) setQrPayment({ ...qrPayment, perk: { ...qrPayment.perk, claimed: true } })

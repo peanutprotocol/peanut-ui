@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Card } from '@/components/0_Bruddle/Card'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
@@ -15,17 +16,24 @@ import { useSelfPerson } from '@/lib/person/useSelfPerson'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { CircleGraph } from './CircleGraph'
+import { CircleLegend } from './CircleLegend'
 import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
-import { earnedFromFriendsUsd, friendRewardTotals, rewardsOfferStopped, rewardsShowMoney } from './rewardsView'
+import {
+    earnedFromFriendsUsd,
+    friendFacts,
+    friendRewardTotals,
+    rewardsOfferStopped,
+    rewardsShowMoney,
+} from './rewardsView'
 import { useRewards } from './useRewards'
 import { useRewardsFormat } from './useRewardsFormat'
 
 /**
  * Your circle, the expanded graph from People invited (Konrad's mock, TASK-25297): what the user earned from friends
- * this season, the circle between two rules, and a "N friends · M active" row that opens every friend with their
+ * this season, the circle in a card with its legend, and a "N friends · M active" row that opens every friend with their
  * activity. the api has no last-active time yet, so a row says "Active", not "Active · 6 days ago"
  */
 export function RewardsCircleScreen() {
@@ -48,6 +56,8 @@ export function RewardsCircleScreen() {
     const seasonEarnedUsd = showMoney && data.season ? earnedFromFriendsUsd(data.rewards, data.season.id) : 0
     const activeCount = data.friends.filter((f) => f.status === 'ACTIVE').length
     const friendsTitle = t('circleFriends', { count: data.friends.length })
+    // the legend's faded avatar is a real friend's: a dormant one where there is one
+    const sample = data.friends.find((f) => f.status === 'DORMANT') ?? data.friends[0]
     // a row of the list opens the friend sheet in its place, so two sheets never stack
     const openFriend = (selected: InvitedFriend) => {
         setListOpen(false)
@@ -58,37 +68,47 @@ export function RewardsCircleScreen() {
         <PageContainer>
             <PageStack>
                 <NavHeader title={t('yourCircle')} onPrev={onBack} />
-                {seasonEarnedUsd > 0 && (
-                    <p className="text-body-m-semibold text-foreground-primary" data-testid="rewards-circle-earned">
-                        {t('circleEarnedSeason', { amount: money(seasonEarnedUsd) })}
-                    </p>
-                )}
-                {/* the circle runs edge to edge between two rules, as in the mock */}
-                <div className="-mx-4 border-y border-border-subtle px-4 py-6">
-                    <CircleGraph
-                        friends={data.friends}
-                        me={me}
-                        showMoney={showMoney}
-                        offerStopped={offerStopped}
-                        onSelect={setFriend}
-                        className="w-full"
-                    />
+                <div className="flex flex-col gap-6">
+                    {seasonEarnedUsd > 0 && (
+                        <p className="text-body-m-semibold text-foreground-primary" data-testid="rewards-circle-earned">
+                            {t('circleEarnedSeason', { amount: money(seasonEarnedUsd) })}
+                        </p>
+                    )}
+                    {/* the caption belongs to the circle, so it sits 8px under its card */}
+                    <div className="flex flex-col gap-2">
+                        <Card className="gap-4 p-4">
+                            <CircleGraph
+                                friends={data.friends}
+                                me={me}
+                                showMoney={showMoney}
+                                offerStopped={offerStopped}
+                                onSelect={setFriend}
+                                className="w-full"
+                            />
+                            {sample && (
+                                <CircleLegend
+                                    sample={sample}
+                                    showsRing={friendFacts(showMoney, offerStopped).nextStep}
+                                />
+                            )}
+                        </Card>
+                        <CircleNewest friends={data.friends} />
+                    </div>
+                    {data.friends.length > 0 && (
+                        <ListItem
+                            title={friendsTitle}
+                            trailing={
+                                <span className="flex items-center gap-2 text-body-s text-foreground-secondary">
+                                    <span aria-hidden className="size-2 rounded-full bg-background-icon-bubble-green" />
+                                    {t('circleActive', { count: activeCount })}
+                                </span>
+                            }
+                            chevron
+                            onClick={() => setListOpen(true)}
+                            data-testid="rewards-circle-friends"
+                        />
+                    )}
                 </div>
-                <CircleNewest friends={data.friends} />
-                {data.friends.length > 0 && (
-                    <ListItem
-                        title={friendsTitle}
-                        trailing={
-                            <span className="flex items-center gap-2 text-body-s text-foreground-secondary">
-                                <span aria-hidden className="size-2 rounded-full bg-background-icon-bubble-green" />
-                                {t('circleActive', { count: activeCount })}
-                            </span>
-                        }
-                        chevron
-                        onClick={() => setListOpen(true)}
-                        data-testid="rewards-circle-friends"
-                    />
-                )}
             </PageStack>
             <Drawer open={listOpen} onOpenChange={setListOpen}>
                 <DrawerContent accessibleTitle={friendsTitle} className="py-4">

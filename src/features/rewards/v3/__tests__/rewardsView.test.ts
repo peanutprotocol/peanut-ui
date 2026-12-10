@@ -99,11 +99,11 @@ describe('spendBandKey', () => {
         expect(catalog[spendBandKey(band)]).toEqual(expect.any(String))
     })
 
-    it('prints the three bands decisions.md names', () => {
+    it('prints the three bands as whole phrases, each a floor and never a range to stay inside', () => {
         expect(Object.values(SpendBand).map((band) => catalog[spendBandKey(band)])).toEqual([
-            'Under $100',
-            '$100 - $10k',
-            '$10k+',
+            'Spent under $100',
+            'Spent $100 or more',
+            'Spent $10,000 or more',
         ])
     })
 })

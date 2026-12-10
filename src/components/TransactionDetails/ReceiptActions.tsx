@@ -35,6 +35,7 @@ import {
     hasPublicReceipt,
     isInsufficientBalanceCardDecline,
     isRequestEntry,
+    isRewardPayback,
     isSendLinkEntry,
     isSplittable,
 } from './transaction-predicates'
@@ -63,7 +64,7 @@ const CANCEL_LINK_KEYS = {
 } as const satisfies Record<CancelLinkState, string>
 
 /** The one primary button of a final-state receipt in the app. */
-type ReceiptPrimaryAction = 'add-money' | 'share-link' | 'split' | 'share-pdf'
+type ReceiptPrimaryAction = 'add-money' | 'see-rewards' | 'share-link' | 'split' | 'share-pdf'
 
 /**
  * The receipt's CTA stack: one state-aware primary, then More actions for
@@ -72,6 +73,8 @@ type ReceiptPrimaryAction = 'add-money' | 'share-link' | 'split' | 'share-pdf'
  *    bill (where the spend is splittable) and the PDF move to More actions.
  *  - No public receipt: Split this bill where splittable, else Share receipt
  *    sends the PDF file.
+ *  - A Rewards payback: See Rewards leads; Share receipt is the first More
+ *    actions row (TASK-25833).
  *  - The public page: Download is the one primary.
  * Pending links/requests keep their decision buttons. All api side effects
  * route through useReceiptActions — this view only holds ephemeral UI state.
@@ -136,17 +139,21 @@ export function ReceiptActions({
     const canDownloadPdf = vm.shouldShowDownloadPdf && !!kind
     const canSplit = !isPublic && isSplittable(transaction)
     const canAddMoney = !isPublic && isInsufficientBalanceCardDecline(transaction)
+    // a payback is the user's way into Rewards; the public page has no account to open it for
+    const canSeeRewards = !isPublic && isRewardPayback(transaction)
     // one primary per state, never two: Add money on a low-balance card decline,
-    // else the link, else split, else the pdf
+    // Rewards on a payback, else the link, else split, else the pdf
     const primaryAction: ReceiptPrimaryAction | null = canAddMoney
         ? 'add-money'
-        : canShareLink
-          ? 'share-link'
-          : canSplit
-            ? 'split'
-            : canSharePdf
-              ? 'share-pdf'
-              : null
+        : canSeeRewards
+          ? 'see-rewards'
+          : canShareLink
+            ? 'share-link'
+            : canSplit
+              ? 'split'
+              : canSharePdf
+                ? 'share-pdf'
+                : null
     const addMoneyDrawerOpen = primaryAction === 'add-money' && showAddMoneyDrawer
     // cancelling a pending deposit or bank-paid request is a More actions row,
     // never a receipt button, so the receipt shows two buttons at most. the
@@ -285,11 +292,25 @@ export function ReceiptActions({
         onClose()
     }
 
-    // the overflow rows, in menu order: repeat the payment, split and the pdf
+    // the overflow rows, in menu order: a payback's link share, repeat the payment, split and the pdf
     // share when the primary slot holds something else, then download, cancel,
     // invite and support (TASK-22452 item 5, TASK-24141, TASK-25462).
     const moreActions: ReceiptMoreAction[] = []
     if (!isPublic) {
+        // the link share a payback moved out of the primary slot
+        if (primaryAction === 'see-rewards' && canShareLink) {
+            moreActions.push({
+                icon: 'share',
+                title: t('actions.shareReceipt'),
+                shareUrl: receiptPageUrl,
+                shareTitle: t('officialReceipt.pdf.title'),
+                onSelect: () => {
+                    setShowMoreActions(false)
+                    trackReceiptAction('share_link', 'more_actions', kind)
+                },
+                'data-testid': 'more-action-share-link',
+            })
+        }
         if (repeatAction) moreActions.push(repeatAction)
         if (canSplit && primaryAction !== 'split') {
             moreActions.push({
@@ -496,6 +517,20 @@ export function ReceiptActions({
                             nested={!!setIsModalOpen}
                             onOpenChange={setShowAddMoneyDrawer}
                         />
+                    )}
+
+                    {primaryAction === 'see-rewards' && (
+                        <Button
+                            shadowSize="4"
+                            className="w-full"
+                            onClick={() => {
+                                trackReceiptAction('see_rewards', 'primary', kind)
+                                router.push('/rewards')
+                            }}
+                            data-testid="see-rewards"
+                        >
+                            {t('actions.seeRewards')}
+                        </Button>
                     )}
 
                     {primaryAction === 'share-link' && receiptPageUrl && (

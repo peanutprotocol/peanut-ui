@@ -157,6 +157,8 @@
             },
             "rewards": {
                 "title": "Tenés recompensas esperando",
+                "titleAmount": "Tenés {amount} en Recompensas",
+                "descriptionSpend": "Gastalo en tu próximo pago con tarjeta o QR",
                 "description": "Abrí Recompensas para ver lo que ganaste."
             },
             "completeProfile": {

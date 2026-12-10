@@ -86,7 +86,7 @@ async function renderScreen(data: RewardsResponse) {
     return screen.findByTestId('rewards-balance')
 }
 
-/** people invited, from See all: the circle and every friend */
+/** people invited, from the rewards screen's header: the circle and every friend */
 async function renderFriends(data: RewardsResponse) {
     renderWith(data, RewardsFriendsScreen)
     return screen.findByTestId('rewards-friends')
@@ -129,6 +129,17 @@ describe('the balance card', () => {
         expect(within(card).getByRole('button', { name: 'Invite friends' })).toBeInTheDocument()
         expect(within(card).queryByRole('button', { name: 'History' })).not.toBeInTheDocument()
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$113\.18$/)
+    })
+
+    it('opens How rewards work from the link under Invite friends', async () => {
+        const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
+        const link = within(card).getByTestId('rewards-how-it-works-link')
+        const invite = within(card).getByRole('button', { name: 'Invite friends' })
+        expect(invite.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        // 24px under the primary button: mt-2 on top of the card's 16px gap
+        expect(link).toHaveClass('mt-2')
+        fireEvent.click(link)
+        expect(screen.getByTestId('rewards-how-it-works')).toBeInTheDocument()
     })
 
     // R046: a reward dies at 03:00 in argentina on its expiry day, so the card names the day before, as the pushes do
@@ -432,9 +443,14 @@ describe('people invited', () => {
             /^tomNext: \$100.00 spent → \+\$20.00$/
         )
         expect(friends).not.toHaveTextContent('Pending')
-        // the home lists the newest 3; See all opens every friend
+        // the home lists the first 3; the header line opens every friend
         expect(within(friends).queryByTestId('rewards-friend-ben')).not.toBeInTheDocument()
-        expect(screen.getByTestId('rewards-friends-see-all')).toHaveAttribute('href', '/rewards/friends')
+        const header = screen.getByTestId('rewards-friends-header')
+        expect(header).toHaveAttribute('href', '/rewards/friends')
+        // the home activity header: the title, then a chevron, and no "See all"
+        expect(header).toHaveTextContent(/^People invited$/)
+        expect(within(header).getByRole('heading', { name: 'People invited' })).toHaveClass('text-heading-card')
+        expect(header.lastElementChild).toHaveClass('size-10')
     })
 
     it('names no next step until money is on for this user: each friend reads by activity, with no ring', async () => {
@@ -460,9 +476,9 @@ describe('people invited', () => {
         ])
     })
 
-    it('shows See all for a single friend too', async () => {
+    it('links the header to People invited for a single friend too', async () => {
         await renderScreen({ ...REWARDS_EXAMPLE, friends: [REWARDS_EXAMPLE.friends[0]] })
-        expect(screen.getByTestId('rewards-friends-see-all')).toBeInTheDocument()
+        expect(screen.getByTestId('rewards-friends-header')).toBeInTheDocument()
     })
 
     // R058: the api marks a friend who finished every step; a friend the offer cannot pay has no step and no mark
@@ -502,7 +518,10 @@ describe('people invited', () => {
         fireEvent.click(screen.getByTestId('rewards-friend-ben'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(sheet).not.toHaveTextContent('Activity')
-        expect(sheet).toHaveTextContent('Earned$1,050.00')
+        expect(sheet).toHaveTextContent(/^benSpent \$10,000 or moreYou earned \$1,050.00 from ben$/)
+        // the friend row and the earned line are two bordered cards, 16px apart
+        expect(sheet).toHaveClass('gap-4')
+        expect(within(sheet).getByTestId('rewards-friend-earned').parentElement).toHaveClass('border')
         expect(within(sheet).queryByText('On the way')).not.toBeInTheDocument()
         expect(screen.queryByTestId('rewards-friend-next-step')).not.toBeInTheDocument()
         expect(screen.queryByTestId('rewards-friend-under-review')).not.toBeInTheDocument()
@@ -512,9 +531,9 @@ describe('people invited', () => {
         await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
-        expect(sheet).toHaveTextContent(/^sam\$100 - \$10k spent/)
+        expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^samSpent \$100 or more$/)
         expect(sheet).toHaveTextContent('$20.00 rewardOn the way')
-        expect(sheet).not.toHaveTextContent('Earned')
+        expect(within(sheet).queryByTestId('rewards-friend-earned')).not.toBeInTheDocument()
         const next = screen.getByTestId('rewards-friend-next-step')
         expect(next).toHaveTextContent(/^Next: \$250.00 spent\+\$10.00$/)
         expect(next.parentElement?.firstElementChild).toBe(next)
@@ -527,7 +546,7 @@ describe('people invited', () => {
         expect(sheet).toHaveTextContent('$20.00 rewardPending')
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
         // kush, 6 dec: a held friend keeps both rows, what was earned and what is held
-        expect(sheet).toHaveTextContent('Earned$20.00')
+        expect(sheet).toHaveTextContent('You earned $20.00 from mia')
         expect(sheet).toHaveTextContent('$10.00 rewardOn the way')
         expect(screen.getByTestId('rewards-friend-under-review')).toHaveTextContent(
             'This reward needs a closer look. Nothing to do for now.'

@@ -362,7 +362,9 @@ jest.mock('@/utils/history.utils', () => ({
 // the receipt reads its public-receipt flag from the history entry, which this suite never
 // loads (useQrReceipt.test.ts covers that read), except where a pending payment settles:
 // then the entry the pending screen reads brings the outcome
-let mockSettledEntry: { status: string } | undefined
+let mockSettledEntry:
+    | { status: string; extraData?: { rewardsPaidBack?: { amountUsd: number; state: 'PENDING' | 'PAID' } } }
+    | undefined
 jest.mock('@/hooks/useHistoryEntry', () => ({
     useHistoryEntry: (_id: string, _kind: string, options?: { enabled?: boolean }) => ({
         data: options?.enabled ? mockSettledEntry : undefined,
@@ -1731,6 +1733,85 @@ describe('GROUP 4: Success States', () => {
         expect(screen.getByText('Split this bill')).toBeInTheDocument()
     })
 
+    // TASK-25833: rewards v3 pays back on the payment's history entry, with no perk on the payment
+    describe('a Rewards payback on the paid payment', () => {
+        afterEach(() => {
+            mockSettledEntry = undefined
+        })
+
+        test.each(['PENDING', 'PAID'] as const)(
+            'a %s payback shows the reward card with its amount and the hold-to-claim button',
+            async (state) => {
+                mockSettledEntry = { status: 'COMPLETED', extraData: { rewardsPaidBack: { amountUsd: 0.89, state } } }
+                await completeMantecaPayment()
+
+                await waitFor(() => expect(screen.getByText('You earned a reward!')).toBeInTheDocument())
+                expect(screen.getByText('You earned $0.89! Hold to claim your reward.')).toBeInTheDocument()
+                expect(screen.getByRole('button', { name: /Claim Reward/i })).toBeInTheDocument()
+                expect(screen.queryByText('Split this bill')).not.toBeInTheDocument()
+                expect(posthog.capture).toHaveBeenCalledWith(
+                    'reward_claim_shown',
+                    expect.objectContaining({ amount_usd: 0.89, source: 'payback' })
+                )
+            }
+        )
+
+        test('shows no reward and no amount before the API reports a payback', async () => {
+            mockSettledEntry = { status: 'COMPLETED', extraData: {} }
+            await completeMantecaPayment()
+
+            await waitFor(() => expect(screen.getByText(/Paid to/)).toBeInTheDocument())
+            expect(screen.queryByText('You earned a reward!')).not.toBeInTheDocument()
+            expect(screen.queryByText(/You earned/)).not.toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: /Claim Reward/i })).not.toBeInTheDocument()
+            expect(screen.getByText('Split this bill')).toBeInTheDocument()
+        })
+
+        test('the hold reveals the payback with star confetti and makes no request', async () => {
+            jest.useFakeTimers()
+            mockSettledEntry = {
+                status: 'COMPLETED',
+                extraData: { rewardsPaidBack: { amountUsd: 0.89, state: 'PENDING' } },
+            }
+            await completeMantecaPayment()
+            await waitFor(() => expect(screen.getByRole('button', { name: /Claim Reward/i })).toBeInTheDocument())
+            const payCalls = mockMantecaApi.completeQrPaymentWithSignedTx.mock.calls.length
+
+            await act(async () => {
+                fireEvent.pointerDown(screen.getByRole('button', { name: /Claim Reward/i }))
+            })
+            await act(async () => {
+                jest.advanceTimersByTime(1600)
+            })
+
+            await waitFor(() => expect(screen.getByText('Go to Home')).toBeInTheDocument())
+            expect(screen.getByText('You earned $0.89! Invite friends to earn even more.')).toBeInTheDocument()
+            expect(shootDoubleStarConfetti).toHaveBeenCalledTimes(1)
+            expect(posthog.capture).toHaveBeenCalledWith(
+                'reward_claimed',
+                expect.objectContaining({ amount_usd: 0.89, source: 'payback' })
+            )
+            expect(mockMantecaApi.completeQrPaymentWithSignedTx.mock.calls.length).toBe(payCalls)
+            jest.useRealTimers()
+        })
+
+        test('a reserved perk wins over a payback: the payment shows the perk as before', async () => {
+            mockSettledEntry = {
+                status: 'COMPLETED',
+                extraData: { rewardsPaidBack: { amountUsd: 0.89, state: 'PENDING' } },
+            }
+            await completeMantecaPayment({ perk: { eligible: true, discountPercentage: 5, amountSponsored: 0.5 } })
+
+            await waitFor(() => expect(screen.getByText('You earned a reward!')).toBeInTheDocument())
+            expect(screen.getByText('You earned $0.50! Hold to claim your reward.')).toBeInTheDocument()
+            expect(screen.queryByText(/\$0\.89/)).not.toBeInTheDocument()
+            expect(posthog.capture).toHaveBeenCalledWith(
+                'reward_claim_shown',
+                expect.objectContaining({ amount_usd: 0.5, source: 'perk' })
+            )
+        })
+    })
+
     test('See receipt opens the drawer keyed by the Manteca synthetic id, not externalId', async () => {
         // getReceiptUrl builds /receipt/<id>?kind=QR_PAY, and the backend resolves
         // that id only via the Manteca synthetic id. Stamping externalId here 404s
@@ -1876,6 +1957,7 @@ describe('GROUP 4: Success States', () => {
         expect(posthog.capture).toHaveBeenCalledWith('reward_claimed', {
             amount_usd: 0.5,
             discount_pct: 5,
+            source: 'perk',
         })
 
         // The old broken round-trip surfaced this false error — it must not appear.
@@ -1921,7 +2003,11 @@ describe('GROUP 4: Success States', () => {
             expect(screen.getByText('Go to Home')).toBeInTheDocument()
         })
         expect(shootDoubleStarConfetti).toHaveBeenCalledTimes(1)
-        expect(posthog.capture).toHaveBeenCalledWith('reward_claimed', { amount_usd: 0.5, discount_pct: 5 })
+        expect(posthog.capture).toHaveBeenCalledWith('reward_claimed', {
+            amount_usd: 0.5,
+            discount_pct: 5,
+            source: 'perk',
+        })
 
         // The reveal talks to no one: the scan init and the completion are the
         // only calls it makes.

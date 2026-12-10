@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
@@ -12,10 +13,12 @@ import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Section } from '@/components/0_Bruddle/Section'
 import Loading from '@/components/Global/Loading'
+import { Icon } from '@/components/Global/Icons/Icon'
 import NavHeader from '@/components/Global/NavHeader'
 import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
 import { useAuth } from '@/context/authContext'
 import { useModalsContextOptional } from '@/context/ModalsContext'
+import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
@@ -52,13 +55,14 @@ const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFrien
 /**
  * referral v3 rewards: the balance card (what is left to spend), the "Earned so far" row that opens the history,
  * the season row, and the first friends invited with each one's next step (the circle and every friend are behind
- * See all). a user with nobody invited and nothing earned sees the offer card instead, where the offer runs
+ * the People invited header). a user with nobody invited and nothing earned sees the offer card instead, where the offer runs
  */
 export function RewardsV3Screen() {
     const t = useReferralOfferTranslations('referralRewards')
     const offerLive = useReferralOfferForMe()
     const { money, lastUsableDay } = useRewardsFormat()
     const modals = useModalsContextOptional()
+    const { triggerHaptic } = useAppHaptic()
     const { user } = useAuth()
     const { isIOSNative } = useNativePlatform()
     const onBack = useSafeBack('/home')
@@ -168,6 +172,16 @@ export function RewardsV3Screen() {
                                 <Button variant="primary" className="w-full" onClick={() => setInviteOpen(true)}>
                                     {t('inviteFriends')}
                                 </Button>
+                                {/* a user with a balance had no way to the explainer. its sheet is all money */}
+                                {!empty && showMoney && (
+                                    <LinkButton
+                                        className="mt-2"
+                                        onClick={() => setHowItWorksOpen(true)}
+                                        data-testid="rewards-how-it-works-link"
+                                    >
+                                        {t('howTitle')}
+                                    </LinkButton>
+                                )}
                             </Card>
                             {/* everything peanut ever paid the user; its tap opens the history (decision D2) */}
                             {!empty && showMoney && (data.earnedSoFarUsd > 0 || openHistory) && (
@@ -188,14 +202,19 @@ export function RewardsV3Screen() {
                     )}
 
                     {data.friends.length > 0 && (
-                        <Section
-                            title={t('peopleInvited')}
-                            trailing={
-                                <LinkButton href="/rewards/friends" data-testid="rewards-friends-see-all">
-                                    {t('seeAll')}
-                                </LinkButton>
-                            }
-                        >
+                        <Section>
+                            {/* the home activity header (HomeHistory): the whole line opens every friend */}
+                            <Link
+                                href="/rewards/friends"
+                                className="flex items-center justify-between"
+                                onClick={() => triggerHaptic()}
+                                data-testid="rewards-friends-header"
+                            >
+                                <h2 className="text-heading-card text-foreground-primary">{t('peopleInvited')}</h2>
+                                <span className="flex size-10 items-center justify-center">
+                                    <Icon name="chevron-right" size={20} className="text-foreground-primary" />
+                                </span>
+                            </Link>
                             <InvitedFriendsList
                                 friends={data.friends.slice(0, REWARDS_FRIENDS_PREVIEW)}
                                 showMoney={showMoney}

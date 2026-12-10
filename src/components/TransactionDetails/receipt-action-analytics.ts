@@ -10,6 +10,7 @@ export type ReceiptAction =
     | 'split'
     | 'send_again'
     | 'withdraw_again'
+    | 'see_rewards'
 
 /** Where the control sat: the one primary button, a More actions row, or the QR payment success screen. */
 export type ReceiptActionPlacement = 'primary' | 'more_actions' | 'qr_success'
