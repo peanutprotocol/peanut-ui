@@ -12,15 +12,15 @@ const NAME_MAX_W = 1200 - 2 * 48
  * P, the profile card, kept as it was before the sweep ("the profile card
  * stays", plan 2.5): a port of the old components/og/ProfileCardOG.tsx with
  * localized lines. Same flow layout and elements, so satori's defaults for
- * h1, h2 and p keep their spacing. Two changes: a long name is fitted to the
- * card instead of running off it, and Montserrat 500 is drawn at 600, the
+ * h1, h2 and p keep their spacing. Two changes: a long name and its scribble
+ * are fitted to the card instead of running off it, and Montserrat 500 is drawn at 600, the
  * lightest weight the renderer registers.
  */
 export function ProfileCard({ spec }: { spec: Extract<CardSpec, { t: 'profile' }> }) {
     const name = spec.name.toUpperCase()
     const nameSize = fitPx('montserrat-600', name, NAME_MAX_W, NAME_SIZE, NAME_LETTER_SPACING_EM)
-    // the old card's width guess; the scribble keeps its aspect inside this box, as before
-    const scribbleWidth = Math.round(name.length * 0.9 * NAME_SIZE) + 80
+    // the old card's width guess (0.9 em a letter), at the fitted size and kept on the card
+    const scribbleWidth = Math.min(Math.round(name.length * 0.9 * nameSize) + 80, NAME_MAX_W)
     return (
         <div
             style={{

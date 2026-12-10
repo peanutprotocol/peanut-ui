@@ -47,6 +47,17 @@ describe('card templates', () => {
         expect(sizeOf('P.long-name')).toBeGreaterThan(90)
     })
 
+    it('P keeps the scribble on the card for a long name, and as before for a short one', () => {
+        const scribbleWidth = (id: string) => {
+            const [, { spec }] = cards.find(([cardId]) => cardId === id)!
+            const { container } = render(cardElement(spec))
+            return Number(container.querySelector('h2')!.parentElement!.querySelector('img')!.getAttribute('width'))
+        }
+
+        expect(scribbleWidth('P.en')).toBe(1025)
+        expect(scribbleWidth('P.long-name')).toBeLessThanOrEqual(1104)
+    })
+
     it('D-A paints the labels last, over the Knerd words and the mascot (satori has no z-index)', () => {
         const [, { spec }] = cards.find(([id]) => id === 'D-A.en')!
         const { container } = render(cardElement(spec))
