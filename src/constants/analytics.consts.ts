@@ -668,6 +668,14 @@ export const ANALYTICS_EVENTS = {
     STUCK_BUDDY_DISMISSED: 'stuck_buddy_dismissed',
     STUCK_BUDDY_IGNORED: 'stuck_buddy_ignored',
     STUCK_BUG_REPORT_SUBMITTED: 'stuck_bug_report_submitted',
+
+    // ── iOS App Tracking Transparency (ATT) pre-prompt (TASK-25821) ──
+    // Strictly PII-free / IDFA-free funnel events for the 1-step iOS ATT pre-prompt:
+    // preprompt_shown (once when modal opens) → preprompt_action (`action`: 'continue' | 'not_now')
+    // → os_result (`status`: 'authorized' | 'denied' | 'restricted' | 'not_determined').
+    IOS_ATT_PREPROMPT_SHOWN: 'ios_att_preprompt_shown',
+    IOS_ATT_PREPROMPT_ACTION: 'ios_att_preprompt_action',
+    IOS_ATT_OS_RESULT: 'ios_att_os_result',
 } as const
 
 /**
