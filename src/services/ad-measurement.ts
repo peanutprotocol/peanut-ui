@@ -21,12 +21,24 @@ const INSTALL_KEY = 'peanut.ad-measurement.installation'
 const INSTALL_REPORT_WINDOW_MS = 24 * 60 * 60_000
 const ENROLLMENT_WINDOW_MS = 7 * 24 * 60 * 60_000
 const PREFERENCE_PATH = '/users/me/ad-measurement'
+// An accepted iOS install whose Apple Search Ads lookup failed transiently is reported again on a
+// later launch with a fresh AdServices token, at most this often, within this long of the failure.
+const ASA_RETRY_MAX_ATTEMPTS = 3
+const ASA_RETRY_WINDOW_MS = 24 * 60 * 60_000
 
 export type AdMeasurement = paths['/users/me/ad-measurement']['get']['responses'][200]['content']['application/json']
 // The one stored key, on every client: the Android installation, and per user the preference the API
 // has not answered yet. Keyed by user, so one account's choice never erases another's on a shared device.
 // An opt-out always replaces a pending sign-up enrollment.
-type Stored = { id?: string; accepted?: boolean; metaAppId?: string; pending?: Record<string, boolean> }
+// asaRetry: iOS only, while the API answers appleSearchAdsRetryable for the accepted install.
+type AsaRetry = { attempts: number; since: number }
+type Stored = {
+    id?: string
+    accepted?: boolean
+    metaAppId?: string
+    pending?: Record<string, boolean>
+    asaRetry?: AsaRetry
+}
 
 export const supportsAdMeasurement = () =>
     isAndroidNative() && isNativeBridge() && isAnalyticsCaptureBuild() && !isDemoMode()
@@ -45,6 +57,8 @@ const installReceipt = customDecoder('POST /app-events/install', (value) =>
                   'installationId' in value && typeof value.installationId === 'string'
                       ? value.installationId
                       : undefined,
+              // Optional: an older API never sends it.
+              appleSearchAdsRetryable: 'appleSearchAdsRetryable' in value && value.appleSearchAdsRetryable === true,
           }
         : null
 )
@@ -80,7 +94,8 @@ export async function isAdMeasurementRegionEnabled(): Promise<boolean> {
 
 /**
  * Silently reports the native iOS first open along with the Apple Search Ads (AdServices)
- * attribution token (no ATT prompt required). Runs at most once per install and never throws.
+ * attribution token (no ATT prompt required). Runs at most once per launch and never throws.
+ * The install is reported once; it is reported again only to retry a transient Apple lookup failure.
  */
 export function startIosInstallAttribution(): Promise<string | null> {
     if (!supportsIosAdMeasurement()) return Promise.resolve(null)
@@ -98,7 +113,7 @@ export function startIosInstallAttribution(): Promise<string | null> {
 
 async function registerIosInstall(): Promise<string | null> {
     const stored = await readStored()
-    if (stored.id && stored.accepted) return stored.id
+    if (stored.id && stored.accepted) return retryIosAppleSearchAds(stored.id, stored.asaRetry)
 
     const [firstLaunchIso, appleAttributionToken] = await Promise.all([
         getIosFirstLaunchAt(),
@@ -123,29 +138,65 @@ async function registerIosInstall(): Promise<string | null> {
         await updateStored((s) => ({ ...s, id, accepted: false }))
     }
 
-    const receipt = await decodeApiResponseOrThrow(
-        await apiFetch('/app-events/install', {
-            method: 'POST',
-            includeAuth: false,
-            redactTelemetry: true,
-            body: JSON.stringify({
-                installationId: id,
-                installedAt: new Date(installedAtMs).toISOString(),
-                platform: 'IOS',
-                userAgent: navigator.userAgent,
-                ...(appleAttributionToken ? { appleAttributionToken } : {}),
-            }),
-        }),
-        installReceipt,
-        meta('/app-events/install', 'POST')
-    )
+    const receipt = await reportIosInstall(id, installedAtMs, appleAttributionToken)
     if (!receipt.accepted) {
         refusedIos = true
         return null
     }
     const canonical = receipt.installationId ?? id
-    await updateStored((s) => ({ ...s, id: canonical, accepted: true }))
+    const asaRetry = receipt.appleSearchAdsRetryable ? { attempts: 0, since: Date.now() } : undefined
+    await updateStored((s) => ({ ...s, id: canonical, accepted: true, asaRetry }))
     return canonical
+}
+
+function reportIosInstall(id: string, installedAtMs: number, appleAttributionToken: string | null) {
+    return apiFetch('/app-events/install', {
+        method: 'POST',
+        includeAuth: false,
+        redactTelemetry: true,
+        body: JSON.stringify({
+            installationId: id,
+            installedAt: new Date(installedAtMs).toISOString(),
+            platform: 'IOS',
+            userAgent: navigator.userAgent,
+            ...(appleAttributionToken ? { appleAttributionToken } : {}),
+        }),
+    }).then((response) => decodeApiResponseOrThrow(response, installReceipt, meta('/app-events/install', 'POST')))
+}
+
+/**
+ * Reports an accepted iOS install again with a fresh AdServices token, so the API backfills
+ * the Apple Search Ads attribution its earlier lookup missed. Stops once the API stops asking,
+ * after ASA_RETRY_MAX_ATTEMPTS reports, or ASA_RETRY_WINDOW_MS after the failure. Returns the id
+ * whatever the retry does: the install itself is already accepted.
+ */
+async function retryIosAppleSearchAds(id: string, retry: AsaRetry | undefined): Promise<string> {
+    if (!retry) return id
+    if (retry.attempts >= ASA_RETRY_MAX_ATTEMPTS || Date.now() - retry.since >= ASA_RETRY_WINDOW_MS) {
+        await updateStored((s) => ({ ...s, asaRetry: undefined }))
+        return id
+    }
+    const [firstLaunchIso, appleAttributionToken] = await Promise.all([
+        getIosFirstLaunchAt(),
+        getAdServicesAttributionToken(),
+    ])
+    if (!appleAttributionToken) return id
+    const installedAtMs = firstLaunchIso ? Date.parse(firstLaunchIso) : Number.NaN
+    // Counted before the request, so a report that fails or never returns still uses an attempt.
+    await updateStored((s) => ({ ...s, asaRetry: { ...retry, attempts: retry.attempts + 1 } }))
+    try {
+        const receipt = await reportIosInstall(
+            id,
+            Number.isNaN(installedAtMs) ? Date.now() : installedAtMs,
+            appleAttributionToken
+        )
+        if (receipt.accepted && !receipt.appleSearchAdsRetryable) {
+            await updateStored((s) => ({ ...s, asaRetry: undefined }))
+        }
+    } catch {
+        // A later launch tries again within the cap.
+    }
+    return id
 }
 
 /**
@@ -279,7 +330,7 @@ async function readStored(): Promise<Stored> {
     const { Preferences } = await import('@capacitor/preferences')
     try {
         const parsed = JSON.parse((await Preferences.get({ key: INSTALL_KEY })).value ?? '{}')
-        const { id, accepted, metaAppId, pending } = parsed && typeof parsed === 'object' ? parsed : {}
+        const { id, accepted, metaAppId, pending, asaRetry } = parsed && typeof parsed === 'object' ? parsed : {}
         const choices = Object.entries(pending && typeof pending === 'object' ? pending : {}).filter(
             (choice): choice is [string, boolean] => typeof choice[1] === 'boolean'
         )
@@ -287,11 +338,18 @@ async function readStored(): Promise<Stored> {
             ...(typeof id === 'string' && { id, accepted: accepted === true }),
             ...(typeof metaAppId === 'string' && metaAppId.length > 0 && { metaAppId }),
             ...(choices.length > 0 && { pending: Object.fromEntries(choices) }),
+            ...(isAsaRetry(asaRetry) && { asaRetry }),
         }
     } catch {
         // An unreadable value starts a new installation.
         return {}
     }
+}
+
+function isAsaRetry(value: unknown): value is AsaRetry {
+    if (!value || typeof value !== 'object') return false
+    const { attempts, since } = value as Record<string, unknown>
+    return Number.isInteger(attempts) && Number.isFinite(since)
 }
 
 /** Writes one change at a time, so a read-modify-write never loses another one. */

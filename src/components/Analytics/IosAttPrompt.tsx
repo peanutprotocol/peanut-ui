@@ -4,6 +4,7 @@ import ActionModal from '@/components/Global/ActionModal'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
 import {
+    getAdMeasurement,
     isAdMeasurementRegionEnabled,
     persistIosAttPreference,
     supportsIosAdMeasurement,
@@ -71,7 +72,8 @@ async function persistAndRecord(userId: string, result: AttResult): Promise<bool
  * OS-status reconciler (TASK-25821).
  *
  * - Pre-prompt modal is shown at most once per install (`ATT_PROMPTED_STORAGE_KEY`),
- *   gated off in EU/EEA/UK/CH via `/app-events/config`.
+ *   gated off in EU/EEA/UK/CH via `/app-events/config`. Its only action is Continue,
+ *   which opens the OS ATT dialog (Apple Guideline 5.1.1(iv)).
  * - On every authenticated native iOS Home launch, foreground (`appStateChange` /
  *   `visibilitychange`), reconnect (`online`), or account switch, reads the live OS
  *   ATT status and reconciles it with the server when the per-user acknowledged state
@@ -122,9 +124,18 @@ export function IosAttPrompt() {
                     if (cancelled || alreadySynced) return
 
                     // Never send an authorized status or IDFA in a disabled region (EU/EEA/UK/CH).
+                    // Passive ATT reconciliation must also never re-enable an account that opted out
+                    // in Settings (or was never opted in via an explicit user action).
                     if (current.status === 'authorized') {
-                        const regionEnabled = await isAdMeasurementRegionEnabled()
+                        const [regionEnabled, existing] = await Promise.all([
+                            isAdMeasurementRegionEnabled(),
+                            getAdMeasurement(userId),
+                        ])
                         if (!regionEnabled || cancelled) return
+                        if (!existing.enabled) {
+                            await recordSynced(userId, current)
+                            return
+                        }
                     }
 
                     await persistAndRecord(userId, current)
@@ -225,27 +236,16 @@ export function IosAttPrompt() {
         }
     }
 
-    const handleDismiss = async () => {
-        if (submittingRef.current) return
-        submittingRef.current = true
-        setVisible(false)
-        posthog.capture(ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_ACTION, { action: 'not_now' })
-        try {
-            await markPrompted()
-            if (userId) {
-                await persistAndRecord(userId, { status: 'not_determined' })
-            }
-        } finally {
-            submittingRef.current = false
-        }
-    }
-
     if (!visible) return null
 
     return (
+        // Apple Guideline 5.1.1(iv): the pre-prompt may only lead into the OS dialog, so it has
+        // one CTA and cannot be dismissed (no Not now, close button, backdrop, Escape or back).
         <ActionModal
             visible={visible}
-            onClose={() => void handleDismiss()}
+            onClose={() => undefined}
+            preventClose
+            hideModalCloseButton
             tone="info"
             icon="shield"
             title="Help us keep Peanut growing"
@@ -260,11 +260,6 @@ export function IosAttPrompt() {
                     disabled: submitting,
                 },
             ]}
-            tertiaryCta={{
-                text: 'Not now',
-                onClick: () => void handleDismiss(),
-                disabled: submitting,
-            }}
             data-testid="ios-att-preprompt-modal"
         />
     )

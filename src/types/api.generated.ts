@@ -270,6 +270,7 @@ export interface paths {
                          */
                         "application/json": {
                             accepted: boolean;
+                            appleSearchAdsRetryable?: boolean;
                             /** Format: uuid */
                             installationId?: string;
                         };
