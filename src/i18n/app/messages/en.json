@@ -5951,6 +5951,20 @@
                 "label": "Spend",
                 "word": "LOCALLY"
             }
+        },
+        "invite": {
+            "intro": "{name} invites you to",
+            "word": "PEANUT",
+            "cta": "Tap to join",
+            "title": "{name} invites you to Peanut"
+        },
+        "badge": {
+            "kickerTop": "BADGE",
+            "kickerBottom": "UNLOCKED",
+            "line": "{name} earned it on Peanut",
+            "cta": "Get yours",
+            "title": "{name} unlocked {badge} on Peanut",
+            "description": "Join Peanut and get yours."
         }
     }
 }

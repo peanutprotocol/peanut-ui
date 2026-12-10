@@ -5951,6 +5951,20 @@
                 "label": "Paga donde",
                 "word": "VIVES"
             }
+        },
+        "invite": {
+            "intro": "{name} te invita a",
+            "word": "PEANUT",
+            "cta": "Toca para unirte",
+            "title": "{name} te invita a Peanut"
+        },
+        "badge": {
+            "kickerTop": "INSIGNIA",
+            "kickerBottom": "DESBLOQUEADA",
+            "line": "{name} la ganó en Peanut",
+            "cta": "Consigue la tuya",
+            "title": "{name} desbloqueó {badge} en Peanut",
+            "description": "Únete a Peanut y consigue la tuya."
         }
     }
 }

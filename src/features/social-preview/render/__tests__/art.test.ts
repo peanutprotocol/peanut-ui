@@ -1,6 +1,8 @@
 /** @jest-environment node */
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import badgeAssets from '@/types/badge-assets.json'
+import { badgeArtFile, badgeArtKey } from '../../badge-art'
 import { art, ART_FILES, type ArtKey } from '../art'
 
 type TracingConfig = { outputFileTracingIncludes: Record<string, string[]> }
@@ -57,5 +59,23 @@ describe('social preview art and fonts', () => {
     it('uses the frame-0 PNG export of the waving mascot, never WebP (satori cannot read it)', () => {
         expect(art('peanut-waving-hello')).toMatchObject({ width: 320, height: 320 })
         expect(Object.values(ART_FILES).some((file) => file.endsWith('.webp'))).toBe(false)
+    })
+
+    const badgeCodes = Object.keys(badgeAssets.assets)
+
+    it.each(badgeCodes)('badge %s has committed art traced into the image route, and reads', (code) => {
+        const file = badgeArtFile(code)
+        expect(file).not.toBeNull()
+        expect(existsSync(path.join(process.cwd(), file!))).toBe(true)
+        expect(routeGlobs.some((glob) => matches(glob, file!))).toBe(true)
+        expect(art(badgeArtKey(code)).width).toBeGreaterThan(0)
+    })
+
+    it('finds badge art only for a known code, never a prototype key', () => {
+        expect(badgeArtFile('BETA_TESTER')).toBe('public/badges/beta_tester.svg')
+        expect(badgeArtFile('OFFRAMP_USER')).toBe('public/badges/offramp_user.png')
+        for (const code of ['NOT_A_BADGE', 'constructor', '__proto__', 'toString'])
+            expect(badgeArtFile(code)).toBeNull()
+        expect(() => art(badgeArtKey('NOT_A_BADGE'))).toThrow(/no drawable art/)
     })
 })

@@ -57,6 +57,10 @@ const MASKS: Record<string, Mask[]> = {
         { l: 46, t: 57, w: 558, h: 159 },
         { l: 46, t: 230, w: 385, h: 159 },
     ],
+    // I1: the PEANUT box. The square rule fits it to 600 px (153 px) where the
+    // mock drew 170 px across x 276-918. The box is the reference's ink + 8 px,
+    // so the star and the mascot beside it are still compared.
+    I1: [{ l: 268, t: 160, w: 658, h: 152 }],
 }
 const MASK_FILL = [128, 128, 128, 255]
 

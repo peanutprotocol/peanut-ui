@@ -116,6 +116,13 @@
                 "label": "Pagá donde",
                 "word": "VIVÍS"
             }
+        },
+        "invite": {
+            "cta": "Tocá para sumarte"
+        },
+        "badge": {
+            "cta": "Conseguí la tuya",
+            "description": "Sumate a Peanut y conseguí la tuya."
         }
     }
 }

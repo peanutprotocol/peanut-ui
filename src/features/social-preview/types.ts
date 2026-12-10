@@ -83,11 +83,26 @@ export type Lockup = { label: string; word: string }
 
 type Base = { v: 1; audience: Audience; locale: CardLocale; alt: string }
 
+/** A badge's committed art, by badge code (render/art.ts resolves it) */
+export type BadgeArtKey = `badge:${string}`
+
 // One member per template. Each card PR adds its template here and to CARD_TEMPLATES.
-export type CardSpec = Base & { t: 'default'; lines: [Lockup, Lockup] } // D-A
+export type CardSpec = Base &
+    (
+        | { t: 'default'; lines: [Lockup, Lockup] } // D-A
+        | { t: 'invite'; intro: string; word: string; tagline: [string, string]; cta: string } // I1
+        | {
+              t: 'badge'
+              badgeArt: BadgeArtKey
+              kicker: [string, string]
+              badgeName: string
+              line: string
+              cta: string
+          } // I4
+    )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
-export const CARD_TEMPLATES: Record<CardSpec['t'], true> = { default: true }
+export const CARD_TEMPLATES: Record<CardSpec['t'], true> = { default: true, invite: true, badge: true }
 
 export type CardResult = {
     spec: CardSpec

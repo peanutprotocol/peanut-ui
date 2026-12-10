@@ -363,6 +363,10 @@ let nextConfig = {
             './src/features/social-preview/assets/*',
             './src/assets/onboarding/coin-usd-face.svg',
             './src/assets/illustrations/star.svg',
+            './src/assets/illustrations/sparkle.svg',
+            // badge art for the badge card (I4), named by src/types/badge-assets.json
+            './public/badges/*.svg',
+            './public/badges/*.png',
         ],
         '/go/[...key]': ['./src/content/content/go-links/*.json'],
     },

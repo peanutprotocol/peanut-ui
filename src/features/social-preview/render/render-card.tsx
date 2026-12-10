@@ -4,7 +4,9 @@ import sharp from 'sharp'
 import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
 import type { CardSpec } from '../types'
 import { cardFonts } from './fonts'
+import { BadgeCard } from './templates/badge'
 import { DefaultCard } from './templates/default'
+import { InviteCard } from './templates/invite'
 
 type Template = CardSpec['t']
 type SpecOf<T extends Template> = Extract<CardSpec, { t: T }>
@@ -12,6 +14,8 @@ type SpecOf<T extends Template> = Extract<CardSpec, { t: T }>
 /** One renderer per template. Each card PR adds its template here. */
 const TEMPLATES: { [T in Template]: (spec: SpecOf<T>) => ReactElement } = {
     default: (spec) => <DefaultCard spec={spec} />,
+    invite: (spec) => <InviteCard spec={spec} />,
+    badge: (spec) => <BadgeCard spec={spec} />,
 }
 
 export type CardFormat = 'png' | 'jpeg'
@@ -19,6 +23,8 @@ export type CardFormat = 'png' | 'jpeg'
 /** Flat cards are palette PNGs; photo cards (story, creator, merchant) are JPEGs. */
 export const CARD_FORMAT: Record<Template, CardFormat> = {
     default: 'png',
+    invite: 'png',
+    badge: 'png',
 }
 
 /**

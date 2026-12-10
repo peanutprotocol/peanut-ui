@@ -262,3 +262,63 @@ export function siteBand(line: string): ReactElement[] {
             : []),
     ]
 }
+
+/** cta_band(): yellow call-to-action band across the bottom, the main line centred, an optional smaller line under it. */
+export function CtaBand({ main, sub }: { main: string; sub?: string }) {
+    return (
+        <div
+            style={abs(0, 514, CARD_WIDTH, 116, {
+                boxSizing: 'border-box',
+                background: COLORS.yellow,
+                borderTop: `3px solid ${COLORS.ink}`,
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 4,
+                fontFamily: 'Montserrat',
+                color: COLORS.ink,
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+            })}
+        >
+            <div style={{ display: 'flex', fontSize: 42, fontWeight: 800 }}>{main}</div>
+            {sub ? <div style={{ display: 'flex', fontSize: 24, fontWeight: 600 }}>{sub}</div> : null}
+        </div>
+    )
+}
+
+/** pill(): an ink pill with the label centred in surface white, weight 800. */
+export function Pill({
+    children,
+    l,
+    t,
+    w,
+    h = 52,
+    size = 24,
+}: {
+    children: string
+    l: number
+    t: number
+    w: number
+    h?: number
+    size?: number
+}) {
+    return (
+        <div
+            style={abs(l, t, w, h, {
+                background: COLORS.ink,
+                color: COLORS.surface,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'Montserrat',
+                fontSize: size,
+                fontWeight: 800,
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+            })}
+        >
+            {children}
+        </div>
+    )
+}

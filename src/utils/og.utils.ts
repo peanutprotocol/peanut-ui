@@ -4,7 +4,7 @@
  * The query-param contract lives here and in the image renderer at
  * `src/app/api/og/route.tsx` — keep the param names in the two in sync. Every
  * page that needs a dynamic OG image (claim, the `[...recipient]`
- * payment/profile page, receipts, invites) builds its URL through this helper,
+ * payment/profile page, receipts) builds its URL through this helper,
  * so a change to the contract happens in one place instead of N.
  */
 export type OgImageParams = {
@@ -20,9 +20,6 @@ export type OgImageParams = {
     isReceipt?: boolean
     /** Mark the recipient as a Peanut handle (profile styling). */
     isPeanutUsername?: boolean
-    /** Render the invite variant. */
-    isInvite?: boolean
-    badgeCode?: string
 }
 
 /** Build an absolute `/api/og` image URL from the given params and site origin. */
@@ -38,9 +35,6 @@ export function buildOgImageUrl(params: OgImageParams, siteUrl: string): string 
     if (params.currency) url.searchParams.set('currency', params.currency)
     if (params.isReceipt) url.searchParams.set('isReceipt', 'true')
     if (params.isPeanutUsername) url.searchParams.set('isPeanutUsername', 'true')
-    if (params.isInvite) url.searchParams.set('isInvite', 'true')
-    // the image route looks the badge up again, so the url never carries its name
-    if (params.badgeCode) url.searchParams.set('badge', params.badgeCode)
 
     return url.toString()
 }

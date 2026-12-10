@@ -1,103 +1,24 @@
 import InvitesPage from '@/components/Invites/InvitesPage'
-import getOrigin from '@/lib/hosting/get-origin'
 import { type Metadata } from 'next'
-import { validateInviteCode } from '../actions/invites'
-import { BASE_URL } from '@/constants/general.consts'
-import { buildOgImageUrl } from '@/utils/og.utils'
 import { SHARED_BADGE_PARAM } from '@/components/Badges/badge.utils'
-import { fetchPreviewBadge } from '@/components/og/preview-badge'
+import { socialPreview } from '@/features/social-preview/social-preview'
+import { loadInviteSubject } from '@/features/social-preview/subjects/invite'
 
 export const dynamic = 'force-dynamic'
 
-async function getInviteCodeData(inviteCode: string) {
-    if (!inviteCode) return null
+type SearchParams = { [key: string]: string | string[] | undefined }
+const one = (value: SearchParams[string]) => (typeof value === 'string' ? value : null)
 
-    // runs on the server for the link preview: the api reads the offer market from the server's
-    // region (CF-IPCountry), not the visitor's, so never read referralOfferEligible here
-    const response = await validateInviteCode(inviteCode)
-
-    if (response.data?.success && response.data.onboardingResolved) {
-        return {
-            username: response.data.username,
-        }
-    }
-
-    return null
-}
-
-export async function generateMetadata({
-    searchParams,
-}: {
-    params: Promise<{ id?: string }>
-    searchParams: Promise<{ [key: string]: string | string[] | undefined }>
-}): Promise<Metadata> {
-    const resolvedSearchParams = await searchParams
-    const siteUrl: string = (await getOrigin()) || BASE_URL
-
-    const inviteCode = resolvedSearchParams.code as string
-
-    const inviteCodeData = await getInviteCodeData(inviteCode)
-
-    let title = 'Invites | Peanut'
-
-    // Generate OG image URL
-    let ogImageUrl = '/metadata-img.png'
-
-    let description = 'Invalid invite link'
-
-    if (inviteCodeData) {
-        const badgeParam = resolvedSearchParams[SHARED_BADGE_PARAM]
-        const sharedBadge = await fetchPreviewBadge(
-            inviteCodeData.username,
-            typeof badgeParam === 'string' ? badgeParam : null
-        )
-        title = sharedBadge
-            ? `${inviteCodeData.username} earned the ${sharedBadge.name} badge on Peanut`
-            : `${inviteCodeData.username} invited you to join Peanut`
-        description =
-            'Join Peanut to send and receive money instantly, shop with merchants, and move funds across borders.'
-
-        if (!siteUrl) {
-            console.error('Error: Unable to determine site origin')
-        } else {
-            ogImageUrl = buildOgImageUrl(
-                {
-                    username: inviteCodeData.username,
-                    isInvite: true,
-                    badgeCode: sharedBadge?.code,
-                },
-                siteUrl
-            )
-        }
-    }
-
-    return {
-        title,
-        description,
-        ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
-        icons: {
-            icon: '/favicon.ico',
-        },
-        openGraph: {
-            title,
-            description,
-            images: [{ url: ogImageUrl, width: 1200, height: 630 }],
-            type: 'website',
-            siteName: 'Peanut',
-        },
-        twitter: {
-            card: 'summary_large_image',
-            site: '@joinpeanut',
-            creator: '@joinpeanut',
-            title,
-            description,
-            images: [
-                {
-                    url: ogImageUrl,
-                },
-            ],
-        },
-    }
+// the link preview: I1, or I4 for a shared badge the inviter holds; the site default when the lookup fails
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+    const search = await searchParams
+    return socialPreview(
+        await loadInviteSubject({
+            code: one(search.code),
+            badge: one(search[SHARED_BADGE_PARAM]),
+            demoBadges: one(search.demoBadges),
+        })
+    )
 }
 
 export default function InvitePage() {

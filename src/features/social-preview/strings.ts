@@ -12,8 +12,8 @@ import type { CardLocale } from './types'
  * namespace of the small marketing catalogs, so the 330 KB app catalogs stay
  * out of the server bundles (plan section 3.1).
  *
- * Leaf keys named `word` or `kicker` are Knerd lettering; a unit test keeps
- * them inside the Knerd font's character set.
+ * Leaf keys whose name starts with `word` or `kicker` are Knerd lettering; a
+ * unit test keeps them inside the Knerd font's character set.
  */
 
 export type SocialPreviewCatalog = typeof en.socialPreview
@@ -76,3 +76,7 @@ function isComplete(reference: unknown, candidate: unknown): boolean {
     if (!isRecord(reference) || !isRecord(candidate)) return false
     return Object.keys(reference).every((key) => isComplete(reference[key], candidate[key]))
 }
+
+/** Puts values into a catalog line, as next-intl would: "{name} invites you to" */
+export const fillIn = (line: string, values: Record<string, string>): string =>
+    line.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder)
