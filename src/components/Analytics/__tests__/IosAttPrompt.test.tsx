@@ -11,6 +11,7 @@ const mockedCapture = posthog.capture as jest.MockedFunction<typeof posthog.capt
 const store = new Map<string, string>()
 const mockSupportsIos = jest.fn(() => true)
 const mockRegionEnabled = jest.fn(async () => true)
+const mockGetAdMeasurement = jest.fn(async () => ({ enabled: true, available: true }))
 const mockPersistAtt = jest.fn()
 const mockGetAttStatus = jest.fn<Promise<AttResult>, []>(async () => ({ status: 'not_determined' }))
 const mockRequestAtt = jest.fn<Promise<AttResult>, []>(async () => ({
@@ -47,6 +48,7 @@ jest.mock('@/context/authContext', () => ({
 jest.mock('@/services/ad-measurement', () => ({
     supportsIosAdMeasurement: () => mockSupportsIos(),
     isAdMeasurementRegionEnabled: () => mockRegionEnabled(),
+    getAdMeasurement: (userId: string) => mockGetAdMeasurement(userId),
     persistIosAttPreference: (userId: string, result: unknown) => mockPersistAtt(userId, result),
 }))
 
@@ -111,6 +113,7 @@ describe('IosAttPrompt', () => {
         mockUserId = 'user-123'
         mockSupportsIos.mockReturnValue(true)
         mockRegionEnabled.mockResolvedValue(true)
+        mockGetAdMeasurement.mockResolvedValue({ enabled: true, available: true })
         mockPersistAtt.mockResolvedValue({ enabled: true, available: true })
         mockGetAttStatus.mockResolvedValue({ status: 'not_determined' })
         mockRequestAtt.mockResolvedValue({
@@ -454,4 +457,20 @@ describe('IosAttPrompt', () => {
             expect(JSON.stringify(mockedCapture.mock.calls).toLowerCase()).not.toContain('idfa')
         }
     )
+
+    test('passive ATT reconciliation never re-enables an account that opted out in Settings', async () => {
+        mockGetAttStatus.mockResolvedValue({ status: 'authorized', idfa: IDFA })
+        mockGetAdMeasurement.mockResolvedValue({ enabled: false, available: true })
+
+        render(<IosAttPrompt />)
+
+        await waitFor(() => {
+            expect(mockGetAdMeasurement).toHaveBeenCalledWith('user-123')
+            expect(JSON.parse(store.get(ATT_SYNCED_STORAGE_KEY) ?? '{}')).toEqual({
+                'user-123': `authorized:${IDFA}`,
+            })
+        })
+        expect(mockPersistAtt).not.toHaveBeenCalled()
+        expect(screen.queryByTestId('ios-att-preprompt-modal')).not.toBeInTheDocument()
+    })
 })

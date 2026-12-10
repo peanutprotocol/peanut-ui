@@ -4,6 +4,7 @@ import ActionModal from '@/components/Global/ActionModal'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
 import {
+    getAdMeasurement,
     isAdMeasurementRegionEnabled,
     persistIosAttPreference,
     supportsIosAdMeasurement,
@@ -123,9 +124,18 @@ export function IosAttPrompt() {
                     if (cancelled || alreadySynced) return
 
                     // Never send an authorized status or IDFA in a disabled region (EU/EEA/UK/CH).
+                    // Passive ATT reconciliation must also never re-enable an account that opted out
+                    // in Settings (or was never opted in via an explicit user action).
                     if (current.status === 'authorized') {
-                        const regionEnabled = await isAdMeasurementRegionEnabled()
+                        const [regionEnabled, existing] = await Promise.all([
+                            isAdMeasurementRegionEnabled(),
+                            getAdMeasurement(userId),
+                        ])
                         if (!regionEnabled || cancelled) return
+                        if (!existing.enabled) {
+                            await recordSynced(userId, current)
+                            return
+                        }
                     }
 
                     await persistAndRecord(userId, current)
