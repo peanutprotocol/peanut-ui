@@ -595,7 +595,10 @@ const AmountInput = ({
                             className="col-start-3 row-span-2 row-start-1 cursor-pointer transition-opacity duration-instant focus-visible:outline-[3px] focus-visible:outline-action-focus active:opacity-60"
                             onClick={(e) => {
                                 e.preventDefault()
+                                // keep editing state true - user is interacting, prevent sync from initialAmount
+                                // that could cause feedback loops with async URL state updates
                                 isEditingRef.current = true
+                                // If no meaningful value entered, just switch symbol and keep empty
                                 if (!hasValue) {
                                     setDisplayValue('')
                                     setDecimalMark(',')
