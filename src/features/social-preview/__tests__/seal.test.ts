@@ -85,7 +85,7 @@ describe('keys', () => {
 
     it('uses SOCIAL_PREVIEW_KEY when it is set', () => {
         expect(resolveSealKey({ SOCIAL_PREVIEW_KEY: configured, VERCEL_ENV: 'production' })).toEqual(
-            Buffer.from(configured, 'base64')
+            new Uint8Array(Buffer.from(configured, 'base64'))
         )
     })
 

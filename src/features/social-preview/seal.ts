@@ -22,21 +22,27 @@ const TAG_BYTES = 16
 // a spec is a few hundred bytes; the cap stops a crafted token from inflating far
 const MAX_SPEC_BYTES = 16 * 1024
 
+// Node's Buffer type does not satisfy its own crypto signatures under this
+// repo's TypeScript lib setup, so bytes cross those calls as plain Uint8Arrays
+const bytesOf = (data: ArrayLike<number> | string, encoding?: BufferEncoding): Uint8Array =>
+    new Uint8Array(typeof data === 'string' ? Buffer.from(data, encoding) : data)
+const concat = (parts: Uint8Array[]): Uint8Array => new Uint8Array(Buffer.concat(parts))
+
 // Local runs, CI, boat, PR previews, tests and native builds. Anyone with the
 // repo can read it, so production and staging refuse to use it.
-const DEVELOPMENT_KEY = createHash('sha256').update('peanut social preview development key').digest()
+const DEVELOPMENT_KEY = bytesOf(createHash('sha256').update('peanut social preview development key').digest())
 
-type Env = Partial<Record<'SOCIAL_PREVIEW_KEY' | 'VERCEL_ENV' | 'VERCEL_GIT_COMMIT_REF', string>>
+type Env = Record<string, string | undefined>
 
 /**
  * SOCIAL_PREVIEW_KEY (32 bytes, base64) when it is set. Production
  * (VERCEL_ENV=production) and staging (the Vercel deploy of branch dev) throw
  * without it, so their build fails instead of sealing with a public key.
  */
-export function resolveSealKey(env: Env): Buffer {
+export function resolveSealKey(env: Env): Uint8Array {
     const configured = env.SOCIAL_PREVIEW_KEY?.trim()
     if (configured) {
-        const key = Buffer.from(configured, 'base64')
+        const key = bytesOf(configured, 'base64')
         if (key.length !== 32) throw new Error('SOCIAL_PREVIEW_KEY must be 32 bytes, base64-encoded')
         return key
     }
@@ -50,33 +56,36 @@ export function resolveSealKey(env: Env): Buffer {
 
 const KEY = resolveSealKey(process.env)
 // separate keys for encryption and nonce derivation, both from the one secret
-const ENCRYPTION_KEY = createHmac('sha256', KEY).update('social-preview encrypt').digest()
-const NONCE_KEY = createHmac('sha256', KEY).update('social-preview nonce').digest()
+const ENCRYPTION_KEY = bytesOf(createHmac('sha256', KEY).update('social-preview encrypt').digest())
+const NONCE_KEY = bytesOf(createHmac('sha256', KEY).update('social-preview nonce').digest())
 
 export function sealCard(spec: CardSpec): string {
-    const plaintext = deflateRawSync(Buffer.from(JSON.stringify(spec), 'utf8'))
-    const aad = Buffer.from(spec.audience, 'utf8')
-    const nonce = createHmac('sha256', NONCE_KEY).update(aad).update(plaintext).digest().subarray(0, NONCE_BYTES)
+    const plaintext = bytesOf(deflateRawSync(bytesOf(JSON.stringify(spec), 'utf8')))
+    const aad = bytesOf(spec.audience, 'utf8')
+    const nonce = bytesOf(createHmac('sha256', NONCE_KEY).update(aad).update(plaintext).digest()).subarray(
+        0,
+        NONCE_BYTES
+    )
     const cipher = createCipheriv('aes-256-gcm', ENCRYPTION_KEY, nonce)
     cipher.setAAD(aad)
-    const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()])
-    return Buffer.concat([Buffer.from([VERSION]), nonce, ciphertext, cipher.getAuthTag()]).toString('base64url')
+    const ciphertext = concat([bytesOf(cipher.update(plaintext)), bytesOf(cipher.final())])
+    const token = concat([Uint8Array.of(VERSION), nonce, ciphertext, bytesOf(cipher.getAuthTag())])
+    return Buffer.from(token).toString('base64url')
 }
 
 /** The spec, or null for any token that does not open as a valid spec for this audience. */
 export function openCard(token: string, audience: Audience): CardSpec | null {
     try {
-        const bytes = Buffer.from(token, 'base64url')
+        const bytes = bytesOf(token, 'base64url')
         if (bytes.length <= 1 + NONCE_BYTES + TAG_BYTES || bytes[0] !== VERSION) return null
         const nonce = bytes.subarray(1, 1 + NONCE_BYTES)
         const ciphertext = bytes.subarray(1 + NONCE_BYTES, bytes.length - TAG_BYTES)
         const decipher = createDecipheriv('aes-256-gcm', ENCRYPTION_KEY, nonce)
-        decipher.setAAD(Buffer.from(audience, 'utf8'))
+        decipher.setAAD(bytesOf(audience, 'utf8'))
         decipher.setAuthTag(bytes.subarray(bytes.length - TAG_BYTES))
-        const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()])
-        const spec: unknown = JSON.parse(
-            inflateRawSync(plaintext, { maxOutputLength: MAX_SPEC_BYTES }).toString('utf8')
-        )
+        const plaintext = concat([bytesOf(decipher.update(ciphertext)), bytesOf(decipher.final())])
+        const json = inflateRawSync(plaintext, { maxOutputLength: MAX_SPEC_BYTES }).toString('utf8')
+        const spec: unknown = JSON.parse(json)
         return isCardSpec(spec, audience) ? spec : null
     } catch {
         return null
