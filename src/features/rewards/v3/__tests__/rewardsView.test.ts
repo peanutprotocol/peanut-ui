@@ -359,7 +359,8 @@ describe('earnedLastSeasonRow', () => {
             amountUsd: 23.18,
             refusedUsd: 0,
             partlySpent: false,
-            expiresAt: referral.expiresAt,
+            // no date on a sum of lots with different dates and money already spent
+            expiresAt: null,
         })
         expect(earnedLastSeasonRow(REWARDS_CUTOVER_MOST_CLAIMED.after)?.amountUsd).toBe(816.75)
         // nothing earned before: the row is the moved airdrop alone
@@ -370,16 +371,17 @@ describe('earnedLastSeasonRow', () => {
         const spent = { ...airdrop, state: 'SPENT' as const, spentUsd: 4 }
         const expired = { ...airdrop, state: 'EXPIRED' as const }
         const sooner = '2026-12-20T12:00:00.000Z'
-        expect(row([referral, airdrop])).toEqual(['AVAILABLE', false, referral.expiresAt, 23.18])
-        // the first usable lot to expire is the date
+        expect(row([referral, airdrop])).toEqual(['AVAILABLE', false, null, 23.18])
+        // Chip's case: $10.78 earned before, a lot that expires on 20 Dec and one that expires later. the
+        // $23.18 total carries no date, or it would read as all of it expiring on 20 Dec
         expect(row([referral, { ...airdrop, state: 'EXPIRING', expiresAt: sooner }])).toEqual([
             'AVAILABLE',
             false,
-            sooner,
+            null,
             23.18,
         ])
-        expect(row([{ ...referral, spentUsd: 2 }, airdrop])).toEqual(['AVAILABLE', true, referral.expiresAt, 23.18])
-        expect(row([referral, spent])).toEqual(['AVAILABLE', true, referral.expiresAt, 23.18])
+        expect(row([{ ...referral, spentUsd: 2 }, airdrop])).toEqual(['AVAILABLE', true, null, 23.18])
+        expect(row([referral, spent])).toEqual(['AVAILABLE', true, null, 23.18])
         expect(row([spent])).toEqual(['SPENT', false, null, 14.78])
         expect(row([expired])).toEqual(['EXPIRED', false, null, 14.78])
         expect(row([spent, expired])).toEqual(['EXPIRED', false, null, 18.78])

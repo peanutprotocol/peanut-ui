@@ -239,6 +239,7 @@ export function rewardHistoryRows(
  * the history's last row, "Earned last season": everything earned before the user's cutover plus the balance
  * the cutover moved into Rewards, so the rows add up to "Earned so far". its badge follows the moved balance:
  * usable while any of it is left, else expired or spent. with no moved balance it is a record with no badge.
+ * it never carries an expiry.
  * null when there is nothing to show
  */
 export function earnedLastSeasonRow(
@@ -265,8 +266,9 @@ export function earnedLastSeasonRow(
         amountUsd,
         refusedUsd: 0,
         partlySpent: usable.length > 0 && lots.some((lot) => lot.spentUsd > 0),
-        // the first of the usable lots to expire; iso dates sort as text
-        expiresAt: usable.flatMap((lot) => lot.expiresAt ?? []).sort()[0] ?? null,
+        // no date: the row sums lots that expire on different days and money already spent, so one date under
+        // the total would say all of it expires then. the balance card names the next expiry and its amount
+        expiresAt: null,
     }
 }
 

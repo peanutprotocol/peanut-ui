@@ -204,10 +204,12 @@ export function RewardsV3Screen() {
 
                     {data.friends.length > 0 && (
                         <Section>
-                            {/* the home activity header (HomeHistory): the whole line opens every friend */}
+                            {/* the home activity header (HomeHistory): the whole line opens every friend. the line
+                                is 40px tall, so a pseudo-element adds 2px above and below: a 44px touch target
+                                (design.md laws #3) that looks the same */}
                             <Link
                                 href="/rewards/friends"
-                                className="flex items-center justify-between"
+                                className="relative flex items-center justify-between after:absolute after:inset-x-0 after:-inset-y-0.5"
                                 onClick={() => triggerHaptic()}
                                 data-testid="rewards-friends-header"
                             >

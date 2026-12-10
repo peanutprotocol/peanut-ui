@@ -241,9 +241,10 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         // no row of its own for the moved balance
         expect(screen.getByTestId('rewards-history-sheet')).not.toHaveTextContent('Added to Rewards')
         expect(screen.queryByTestId(/^rewards-history-sheet-row-legacy/)).not.toBeInTheDocument()
-        // one row like the others, with the moved balance's status and expiry, and no tap
+        // one row like the others, with the moved balance's status and no tap. no expiry: the total sums lots
+        // with different dates and money already spent; the balance card names the next expiry
         const row = screen.getByTestId('rewards-history-earned-last-season')
-        expect(row).toHaveTextContent(new RegExp(`^Earned last seasonAvailable\\${lastSeason}Expires Dec 30$`))
+        expect(row).toHaveTextContent(new RegExp(`^Earned last seasonAvailable\\${lastSeason}$`))
         expect(row).not.toHaveAttribute('role')
         expect(historyCents()).toBe(Math.round(data.earnedSoFarUsd * 100))
         expect(cents(screen.getByTestId('rewards-earned').textContent)).toBe(Math.round(data.earnedSoFarUsd * 100))
@@ -385,9 +386,10 @@ describe('the history', () => {
         // what was earned before closes the list
         const last = screen.getByTestId('rewards-history-earned-last-season')
         expect(last).toHaveClass('border-t-0', 'rounded-b-sm')
-        // no balance moved: a record with no status word, on an empty badge line so the row is as tall as the rest
-        expect(last).toHaveTextContent(/^Earned last season \$93\.18$/)
-        expect(last.querySelector('.invisible')).toBeInTheDocument()
+        // no balance moved: a record with no status word and no empty badge line, so the title sits level
+        // with the amount
+        expect(last).toHaveTextContent(/^Earned last season\$93\.18$/)
+        expect(last.querySelector('.invisible')).not.toBeInTheDocument()
         expect(last).not.toHaveAttribute('role')
     })
 
@@ -419,10 +421,10 @@ describe('the history', () => {
     })
 
     it.each([
-        ['partly spent, with its date', { spentUsd: 1 }, /^Earned last seasonPartly spent\$23\.18Expires Dec 30$/],
-        ['spent, with no date', { state: 'SPENT' as const }, /^Earned last seasonSpent\$23\.18$/],
-        ['expired, with no date', { state: 'EXPIRED' as const }, /^Earned last seasonExpired\$23\.18$/],
-    ])('"Earned last season" follows the moved balance: %s', async (_what, over, text) => {
+        ['partly spent', { spentUsd: 1 }, /^Earned last seasonPartly spent\$23\.18$/],
+        ['spent', { state: 'SPENT' as const }, /^Earned last seasonSpent\$23\.18$/],
+        ['expired', { state: 'EXPIRED' as const }, /^Earned last seasonExpired\$23\.18$/],
+    ])('"Earned last season" follows the moved balance, with no date: %s', async (_what, over, text) => {
         await renderScreen({
             ...REWARDS_LEGACY,
             rewards: REWARDS_LEGACY.rewards.map((reward) =>
@@ -480,6 +482,8 @@ describe('people invited', () => {
         expect(header).toHaveTextContent(/^People invited$/)
         expect(within(header).getByRole('heading', { name: 'People invited' })).toHaveClass('text-heading-card')
         expect(header.lastElementChild).toHaveClass('size-10')
+        // the 40px line takes taps on 44px: 2px more above and below, with no change to how it looks
+        expect(header).toHaveClass('relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-0.5')
     })
 
     it('names no next step until money is on for this user: each friend reads by activity, with no ring', async () => {

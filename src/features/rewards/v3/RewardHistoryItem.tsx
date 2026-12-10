@@ -18,7 +18,8 @@ interface RewardHistoryItemProps {
 
 /**
  * one reward: why on the first line, its one badge alone on the second, the amount earned trailing
- * (TransactionCard's shape), and under the amount the last day to spend what is left of it
+ * (TransactionCard's shape), and under the amount the last day to spend what is left of it. "Earned last
+ * season" sums many lots, so it has no day
  */
 export function RewardHistoryItem({ row, onExplain, position, 'data-testid': testId }: RewardHistoryItemProps) {
     const t = useReferralOfferTranslations('referralRewards')
@@ -33,15 +34,8 @@ export function RewardHistoryItem({ row, onExplain, position, 'data-testid': tes
             title={
                 row.reason.key === 'reasonInvite' ? t(row.reason.key, { handle: row.reason.handle }) : t(row.reason.key)
             }
-            body={
-                badge ? (
-                    <Badge status={badge.status} customText={t(badge.key)} />
-                ) : (
-                    // a record with no badge keeps the badge line, empty, so every history row has the same
-                    // height (design.md layout: same line count, same slots)
-                    <Badge status="neutral" customText={'\u00A0'} className="invisible" />
-                )
-            }
+            // a record with no badge has no second line, so its title sits level with the amount
+            body={badge && <Badge status={badge.status} customText={t(badge.key)} />}
             trailing={
                 <div className="flex flex-col items-end">
                     <span className="text-body-m-semibold">{money(row.amountUsd)}</span>
