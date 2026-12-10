@@ -27,3 +27,12 @@ export function getCountryName(slug: string, locale: Locale): string {
     if (content) return displayNameFromContent(slug, content.frontmatter)
     return localizedCountryName(locale, countryIso2(slug)?.toUpperCase(), titleCaseSlug(slug))
 }
+
+/**
+ * The country's name as the page language writes it ("Brasil" on a pt-br
+ * page), for finding it in a page title. Hub frontmatter names are often
+ * English on every locale, so the ISO-2 display name comes first.
+ */
+export function localCountryName(slug: string, locale: Locale): string {
+    return localizedCountryName(locale, countryIso2(slug)?.toUpperCase(), getCountryName(slug, locale))
+}

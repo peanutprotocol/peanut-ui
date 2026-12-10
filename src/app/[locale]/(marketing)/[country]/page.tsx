@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { type Metadata } from 'next'
 import { generateMetadata as metadataHelper } from '@/app/metadata'
-import { COUNTRIES_SEO, getCountryName } from '@/data/seo'
+import { COUNTRIES_SEO, getCountryName, localCountryName } from '@/data/seo'
 import { SUPPORTED_LOCALES, isValidLocale, getBareAlternatesFor } from '@/i18n/config'
 import { getTranslations, t } from '@/i18n'
 import { ContentPage } from '@/components/Marketing/ContentPage'
@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             description: mdxContent.frontmatter.description,
             canonical: `/${contentLocale}/${country}`,
             dynamicOg: true,
-            card: { kicker: mdxContent.frontmatter.og_kicker, entity: getCountryName(country, contentLocale) },
+            card: { kicker: mdxContent.frontmatter.og_kicker, entity: localCountryName(country, contentLocale) },
         }),
         alternates: {
             canonical: `/${contentLocale}/${country}`,

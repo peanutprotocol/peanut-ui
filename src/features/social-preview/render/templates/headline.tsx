@@ -1,5 +1,5 @@
 import { fitPx, wrapSize } from '../../format'
-import type { CardSpec, HeadlineArt } from '../../types'
+import type { CardSpec, Ground, HeadlineArt } from '../../types'
 import { Box, Card, COLORS, hasAccentedCapital, Img, Knerd, Pill, siteBand, Text, Wrap } from '../primitives'
 
 type Spec = Extract<CardSpec, { t: 'headline' }>
@@ -16,7 +16,7 @@ export function HeadlineCard({ spec }: { spec: Spec }) {
     return (
         <Card ground={COLORS[spec.ground]}>
             <Knerd word={spec.kicker} l={54} t={kickerTop} w={710} size={size} />
-            {spec.art && <HeadlineArtLayer art={spec.art} tilt={spec.ground === 'green' ? 'send' : 'country'} />}
+            {spec.art && <HeadlineArtLayer art={spec.art} ground={spec.ground} />}
             {siteBand(spec.footer)}
             {spec.chip ? (
                 <Pill l={60} t={50}>
@@ -50,16 +50,22 @@ function lineSize(line: string): number {
     return wrapSize('montserrat-800', line, 690, sizes, 3)
 }
 
-// H1 (pink country) and H2 (green send and receive) tilt the sticker differently
+// The mock places art per tile: H1 (pink country) and H2 (green send and
+// receive) tilt the sticker differently; H9 (sky hub) draws its mascot in a
+// narrower box than H5's single image.
 const STICKER = {
     country: { l: 830, t: 120, w: 320, h: 320, rotate: 6 },
     send: { l: 830, t: 130, w: 320, h: 300, rotate: -4 },
 } as const
+const SINGLE = {
+    feature: { l: 840, t: 110, w: 320, h: 380 },
+    hub: { l: 850, t: 110, w: 300, h: 380 },
+} as const
 
-function HeadlineArtLayer({ art, tilt }: { art: HeadlineArt; tilt: keyof typeof STICKER }) {
+function HeadlineArtLayer({ art, ground }: { art: HeadlineArt; ground: Ground }) {
     switch (art.kind) {
         case 'sticker-flag': {
-            const { rotate, ...box } = STICKER[tilt]
+            const { rotate, ...box } = STICKER[ground === 'green' ? 'send' : 'country']
             return (
                 <>
                     {art.sticker && <Img art={art.sticker} {...box} style={{ transform: `rotate(${rotate}deg)` }} />}
@@ -87,6 +93,6 @@ function HeadlineArtLayer({ art, tilt }: { art: HeadlineArt; tilt: keyof typeof 
                 </>
             )
         case 'single':
-            return <Img art={art.art} l={840} t={110} w={320} h={380} />
+            return <Img art={art.art} {...SINGLE[ground === 'sky' ? 'hub' : 'feature']} />
     }
 }

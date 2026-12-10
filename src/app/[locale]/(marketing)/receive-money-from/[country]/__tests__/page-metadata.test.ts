@@ -4,6 +4,7 @@ jest.mock('@/app/metadata', () => ({
 jest.mock('@/data/seo', () => ({
     RECEIVE_SOURCES: ['india', 'france'],
     getCountryName: (country: string) => (country === 'india' ? 'India' : 'France'),
+    localCountryName: (country: string) => (country === 'india' ? 'Índia' : 'França'),
 }))
 jest.mock('@/i18n/config', () => ({
     SUPPORTED_LOCALES: ['en', 'pt-br'],
@@ -91,7 +92,7 @@ describe('receiving page metadata opt-in', () => {
         readContent.mockReturnValue({ frontmatter: { title: 'Legacy', description: 'Legacy' }, body: '' })
         expect(await generateMetadata(params('india'))).toMatchObject({
             dynamicOg: true,
-            card: { entity: 'India' },
+            card: { entity: 'Índia' },
         })
     })
 
