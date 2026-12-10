@@ -2,6 +2,7 @@ jest.mock('@/constants/general.consts', () => ({ BASE_URL: 'https://peanut.me' }
 jest.mock('@/i18n/types', () => ({ SUPPORTED_LOCALES: ['en', 'es-419'] }))
 
 import {
+    CARD_IMAGE_CRAWL_ALLOW_PATHS,
     GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS,
     MARKETING_CRAWL_ALLOW_PATHS,
     ROBOTS_DISALLOWED_PATHS,
@@ -44,7 +45,7 @@ describe('production robots policy', () => {
         const googlebot = ruleFor('Googlebot')
 
         expect(googlebot.allow).toEqual([
-            '/api/og',
+            ...CARD_IMAGE_CRAWL_ALLOW_PATHS,
             ...GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS,
             ...MARKETING_CRAWL_ALLOW_PATHS,
         ])
@@ -82,10 +83,23 @@ describe('production robots policy', () => {
         expect(rule?.allow).toEqual(expect.arrayContaining([...MARKETING_CRAWL_ALLOW_PATHS]))
     })
 
+    // Chat apps drop a link preview's image when robots.txt blocks it, and a
+    // named group does not inherit `*`, so every group must allow every card
+    // image path. The first two are today's routes; sp2 adds the last two.
+    const cardImagePaths = [
+        '/api/og?type=request&username=kkonrad&amount=5&token=USDC',
+        '/api/og/marketing?title=x',
+        '/api/og/page?t=x',
+        '/api/og/card?t=x',
+    ]
+
     it.each(rules.map((rule) => [String(rule.userAgent), rule] as const))(
-        '%s can crawl public marketing images without opening private APIs',
+        '%s can fetch every card image without opening private APIs',
         (_, rule) => {
-            expect(allowsPath(rule, '/api/og/marketing?title=Peanut&subtitle=Send')).toBe(true)
+            expect(rule.allow).toEqual(expect.arrayContaining([...CARD_IMAGE_CRAWL_ALLOW_PATHS]))
+            for (const path of cardImagePaths) {
+                expect(allowsPath(rule, path)).toBe(true)
+            }
             if (rule.userAgent !== 'Twitterbot') {
                 expect(allowsPath(rule, '/api/user')).toBe(false)
                 expect(allowsPath(rule, '/request/pay')).toBe(false)

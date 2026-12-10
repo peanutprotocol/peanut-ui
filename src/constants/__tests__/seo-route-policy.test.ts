@@ -1,6 +1,7 @@
 /** @jest-environment node */
 
 import {
+    CARD_IMAGE_CRAWL_ALLOW_PATHS,
     GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS,
     MARKETING_CRAWL_ALLOW_PATHS,
     NOINDEX_EXACT_ROUTES,
@@ -73,6 +74,13 @@ describe('SEO route policy', () => {
         expect(receivesNoindexHeader('/api/og/marketing')).toBe(false)
     })
 
+    it('lets crawlers fetch card images while the rest of /api/ stays disallowed', () => {
+        for (const path of ['/api/og', '/api/og/marketing', '/api/og/card']) {
+            expect(robotsAllows(path, CARD_IMAGE_CRAWL_ALLOW_PATHS, ROBOTS_DISALLOWED_PATHS)).toBe(true)
+        }
+        expect(robotsAllows('/api/user', CARD_IMAGE_CRAWL_ALLOW_PATHS, ROBOTS_DISALLOWED_PATHS)).toBe(false)
+    })
+
     it.each(criticalAppRoutes)('keeps %s out of the index', (route) => {
         expect(NOINDEX_ROUTE_PREFIXES).toContain(route)
     })
@@ -110,7 +118,12 @@ describe('SEO route policy', () => {
         expect(new Set(ROBOTS_DISALLOWED_PATHS).size).toBe(ROBOTS_DISALLOWED_PATHS.length)
         expect(new Set(GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS).size).toBe(GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS.length)
 
-        for (const path of [...NOINDEX_ROUTE_PREFIXES, ...ROBOTS_DISALLOWED_PATHS, ...MARKETING_CRAWL_ALLOW_PATHS]) {
+        for (const path of [
+            ...NOINDEX_ROUTE_PREFIXES,
+            ...ROBOTS_DISALLOWED_PATHS,
+            ...MARKETING_CRAWL_ALLOW_PATHS,
+            ...CARD_IMAGE_CRAWL_ALLOW_PATHS,
+        ]) {
             expect(path).toMatch(/^\/[a-z0-9/-]+\/?$/)
         }
     })
