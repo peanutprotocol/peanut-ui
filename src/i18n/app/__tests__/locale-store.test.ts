@@ -319,6 +319,36 @@ describe('emitDeviceContextToAnalytics', () => {
         expect(store.currentDeviceIdentity()).toEqual(expect.objectContaining({ device_class: expect.any(String) }))
     })
 
+    it('dedupes device identity $set across repeat cold opens while still registering super properties', async () => {
+        setNavigatorLanguage('en-US')
+        await freshStore().emitDeviceContextToAnalytics()
+        expect(mockSetPersonProperties).toHaveBeenCalledTimes(1)
+        const registersAfterFirstOpen = mockRegister.mock.calls.length
+
+        // Second cold open (fresh module instance, persistent localStorage):
+        // super properties still register, but $set is skipped because identity is unchanged.
+        await freshStore().emitDeviceContextToAnalytics()
+        expect(mockRegister.mock.calls.length).toBeGreaterThan(registersAfterFirstOpen)
+        expect(mockSetPersonProperties).toHaveBeenCalledTimes(1)
+    })
+
+    it('re-emits device identity $set when a device property changes on a later cold open', async () => {
+        setNavigatorLanguage('en-US')
+        const realCores = Object.getOwnPropertyDescriptor(navigator, 'hardwareConcurrency')
+        try {
+            Object.defineProperty(navigator, 'hardwareConcurrency', { value: 4, configurable: true })
+            await freshStore().emitDeviceContextToAnalytics()
+            expect(mockSetPersonProperties).toHaveBeenCalledTimes(1)
+
+            Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8, configurable: true })
+            await freshStore().emitDeviceContextToAnalytics()
+            expect(mockSetPersonProperties).toHaveBeenCalledTimes(2)
+        } finally {
+            if (realCores) Object.defineProperty(navigator, 'hardwareConcurrency', realCores)
+            else delete (navigator as { hardwareConcurrency?: number }).hardwareConcurrency
+        }
+    })
+
     it('a posthog throw never propagates and leaves the context unset so a retry can register', async () => {
         setNavigatorLanguage('en-US')
         mockRegister.mockImplementationOnce(() => {

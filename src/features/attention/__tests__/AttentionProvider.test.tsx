@@ -254,6 +254,8 @@ function Probe() {
         <div>
             <span data-testid="interrupt">{decision.interrupt ?? 'none'}</span>
             <span data-testid="zone">{decision.zone?.id ?? 'none'}</span>
+            <span data-testid="suspended">{String(decision.suspended)}</span>
+            <span data-testid="candidates">{decision.trace.candidates.join(',')}</span>
             <button
                 onClick={() => {
                     // a settle only counts for the surface on screen
@@ -308,7 +310,7 @@ test.each(['isSupportModalOpen', 'isGetAppModalOpen', 'isSignInModalOpen'] as co
     }
 )
 
-test('decides, reports once, and does not re-render in a loop', async () => {
+test('decides without emitting attention_decided and does not re-render in a loop', async () => {
     updateUserPreferences('user-a', { sessionCount: 3 })
     render(
         <AttentionProvider>
@@ -318,15 +320,11 @@ test('decides, reports once, and does not re-render in a loop', async () => {
     await act(async () => {})
     expect(screen.getByTestId('interrupt').textContent).toBe('legal-reconsent')
     expect(screen.getByTestId('zone').textContent).toBe('checklist')
+    expect(screen.getByTestId('candidates').textContent).toBe(
+        'legal-reconsent,checklist,verification-deadline,early-user'
+    )
     expect(renders).toBeLessThan(6)
-    const reports = mockCapture.mock.calls.filter(([event]) => event === 'attention_decided')
-    expect(reports).toHaveLength(1)
-    expect(reports[0][1]).toMatchObject({
-        shadow: false,
-        interrupt: 'legal-reconsent',
-        zone: 'checklist',
-        candidates: ['legal-reconsent', 'checklist', 'verification-deadline', 'early-user'],
-    })
+    expect(mockCapture.mock.calls.filter(([event]) => event === 'attention_decided')).toHaveLength(0)
 })
 
 test('a ledger write re-decides: dismissing terms hands the next evaluation on', async () => {
@@ -340,10 +338,8 @@ test('a ledger write re-decides: dismissing terms hands the next evaluation on',
         screen.getByText('dismiss-terms').click()
     })
     expect(screen.getByTestId('interrupt').textContent).toBe('none')
-    // the announcement cannot take over: first sessions, and the zone is busy
-    const reports = mockCapture.mock.calls.filter(([event]) => event === 'attention_decided')
-    expect(reports).toHaveLength(2)
-    expect(reports[1][1]).toMatchObject({ interrupt: null, zone: 'checklist' })
+    expect(screen.getByTestId('zone').textContent).toBe('checklist')
+    expect(mockCapture.mock.calls.filter(([event]) => event === 'attention_decided')).toHaveLength(0)
 })
 
 test('reporting a show twice books it once', async () => {
@@ -363,7 +359,7 @@ test('reporting a show twice books it once', async () => {
     expect(getUserPreferences('user-a')?.attention?.['legal-reconsent']?.shownAt).toHaveLength(1)
 })
 
-test('a user-opened overlay stops new interrupts, keeps the zone, and reports suspension', async () => {
+test('a user-opened overlay stops new interrupts, keeps the zone, and marks suspension', async () => {
     mockOverlayOpen = true
     render(
         <AttentionProvider>
@@ -373,9 +369,7 @@ test('a user-opened overlay stops new interrupts, keeps the zone, and reports su
     await act(async () => {})
     expect(screen.getByTestId('interrupt').textContent).toBe('none')
     expect(screen.getByTestId('zone').textContent).toBe('checklist')
-    const reports = mockCapture.mock.calls.filter(([event]) => event === 'attention_decided')
-    expect(reports).toHaveLength(1)
-    expect(reports[0][1]).toMatchObject({ interrupt: null, zone: 'checklist', suspended: true, overlay_open: true })
+    expect(screen.getByTestId('suspended').textContent).toBe('true')
 })
 
 test('a throw inside the manager never takes the app down', async () => {
@@ -409,7 +403,7 @@ test('after a throw, the hosts the layout always mounts render nothing instead o
     spy.mockRestore()
 })
 
-test('a server verdict overrides the local one and the report names its source', async () => {
+test('a server verdict overrides the local one', async () => {
     updateUserPreferences('user-a', { sessionCount: 3 })
     mockServer = { version: 1, ranking: [], verdicts: { 'legal-reconsent': 'done' }, nextAsk: 'early-user' }
     render(
@@ -419,39 +413,7 @@ test('a server verdict overrides the local one and the report names its source',
     )
     await act(async () => {})
     expect(screen.getByTestId('interrupt').textContent).not.toBe('legal-reconsent')
-    const reports = mockCapture.mock.calls.filter(([event]) => event === 'attention_decided')
-    expect(reports.at(-1)?.[1]).toMatchObject({ ranking_source: 'server', server_next_ask: 'early-user' })
-})
-
-test('without a server answer the report says the ranking is local', async () => {
-    render(
-        <AttentionProvider>
-            <Probe />
-        </AttentionProvider>
-    )
-    await act(async () => {})
-    const reports = mockCapture.mock.calls.filter(([event]) => event === 'attention_decided')
-    expect(reports.at(-1)?.[1]).toMatchObject({ ranking_source: 'local', server_next_ask: null })
-})
-
-test('the server answer arriving is reported even when the visible pick stays the same', async () => {
-    const { rerender } = render(
-        <AttentionProvider>
-            <Probe />
-        </AttentionProvider>
-    )
-    await act(async () => {})
-    mockServer = { version: 1, ranking: [], verdicts: {}, nextAsk: 'legal-reconsent' }
-    rerender(
-        <AttentionProvider>
-            <Probe />
-        </AttentionProvider>
-    )
-    await act(async () => {})
-    expect(screen.getByTestId('interrupt').textContent).toBe('legal-reconsent')
-    const reports = mockCapture.mock.calls.filter(([event]) => event === 'attention_decided').map(([, p]) => p)
-    expect(reports.map((p) => p.ranking_source)).toEqual(['local', 'server'])
-    expect(reports[1]).toMatchObject({ interrupt: 'legal-reconsent', server_next_ask: 'legal-reconsent' })
+    expect(mockCapture.mock.calls.filter(([event]) => event === 'attention_decided')).toHaveLength(0)
 })
 
 class AppBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {

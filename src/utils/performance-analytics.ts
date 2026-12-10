@@ -1,7 +1,10 @@
 import { redactNativePath } from './native-routes'
 
-const API_SAMPLE_RATE = 0.1
+export const API_SAMPLE_RATE = 0.02
+export const API_SLOW_PROBLEM_SAMPLE_RATE = 0.1
 export const API_SLOW_THRESHOLD_MS = 2_000
+export const SCREEN_TRANSITION_SAMPLE_RATE = 0.1
+export const WEB_VITALS_SAMPLE_RATE = 0.15
 
 type ApiRoutePattern = readonly [pattern: RegExp, template: string | ((match: RegExpMatchArray) => string)]
 
@@ -208,6 +211,27 @@ export function screenTemplate(pathname: string, search = ''): string {
 
 export function shouldSampleApiRequest(random: () => number = Math.random): boolean {
     return random() < API_SAMPLE_RATE
+}
+
+export function shouldSampleSlowApiProblem(random: () => number = Math.random): boolean {
+    return random() < API_SLOW_PROBLEM_SAMPLE_RATE
+}
+
+export function shouldSampleScreenTransition(random: () => number = Math.random): boolean {
+    return random() < SCREEN_TRANSITION_SAMPLE_RATE
+}
+
+/** Drops a share of `$web_vitals` events; returns every other event unchanged. */
+export function sampleWebVitals<T extends { event?: string; properties?: Record<string, unknown> }>(
+    event: T | null,
+    random: () => number = Math.random
+): T | null {
+    if (event?.event !== '$web_vitals') return event
+    if (random() >= WEB_VITALS_SAMPLE_RATE) return null
+    return {
+        ...event,
+        properties: { ...event.properties, sample_rate: WEB_VITALS_SAMPLE_RATE },
+    }
 }
 
 export function parseServerTiming(value: string | null): number | undefined {

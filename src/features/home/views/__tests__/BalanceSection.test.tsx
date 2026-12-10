@@ -100,21 +100,18 @@ describe('BalanceSection low-balance Add button', () => {
             action: 'send',
             add_cta_active: false,
         })
-        expect(mockedCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.HOME_ADD_CTA_SHOWN, expect.anything())
+        expect(mockedCapture).toHaveBeenCalledTimes(1)
     })
 
-    it('turns the centre Add pink with its label, same picker link, and tracks it', () => {
+    it('turns the centre Add pink with its label, same picker link, and tracks taps without a shown event', () => {
         renderSection(undefined, 'picker', verified)
         const add = screen.getByTestId('home-submenu-add')
         expect(add).toHaveAttribute('href', '/add-money')
         expect(add).toHaveTextContent('add')
         expect(actionOrder()).toEqual(['send', 'add', 'request'])
-        expect(mockedCapture).toHaveBeenCalledTimes(1)
-        expect(mockedCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.HOME_ADD_CTA_SHOWN, {
-            balance_bucket: '0',
-            label: 'add_money',
-        })
+        expect(mockedCapture).not.toHaveBeenCalled()
         fireEvent.click(add)
+        expect(mockedCapture).toHaveBeenCalledTimes(1)
         expect(mockedCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.HOME_SUBMENU_TAPPED, {
             action: 'add',
             add_cta_active: true,
@@ -125,10 +122,7 @@ describe('BalanceSection low-balance Add button', () => {
         renderSection(undefined, 'picker', { ...verified, balance: 3_000_000n })
         expect(screen.getByTestId('home-submenu-add')).toHaveTextContent('add')
         expect(actionOrder()).toEqual(['send', 'add', 'request'])
-        expect(mockedCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.HOME_ADD_CTA_SHOWN, {
-            balance_bucket: '1-10',
-            label: 'add_money',
-        })
+        expect(mockedCapture).not.toHaveBeenCalled()
     })
 
     it.each<[string, PillProps]>([
@@ -140,7 +134,7 @@ describe('BalanceSection low-balance Add button', () => {
         renderSection(undefined, 'picker', props)
         expect(screen.getByTestId('home-submenu-add')).toHaveTextContent(/^add$/)
         expect(actionOrder()).toEqual(['send', 'add', 'request'])
-        expect(mockedCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.HOME_ADD_CTA_SHOWN, expect.anything())
+        expect(mockedCapture).not.toHaveBeenCalled()
     })
 
     it('opens the Add drawer from the pink button for a returning user', async () => {

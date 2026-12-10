@@ -15,10 +15,13 @@ import { ensureActiveFixture } from '@/dev/fixtures/active'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import {
+    API_SAMPLE_RATE,
+    API_SLOW_PROBLEM_SAMPLE_RATE,
     API_SLOW_THRESHOLD_MS,
     apiRouteTemplate,
     parseServerTiming,
     shouldSampleApiRequest,
+    shouldSampleSlowApiProblem,
 } from './performance-analytics'
 
 type FetchOptions = RequestInit & {
@@ -232,16 +235,20 @@ function captureApiTiming({ route, method, startedAt, authWaitMs, response, erro
     }
 
     if (shouldSampleApiRequest()) {
-        posthog.capture(ANALYTICS_EVENTS.API_REQUEST_COMPLETED, { ...properties, sample_rate: 0.1 })
+        posthog.capture(ANALYTICS_EVENTS.API_REQUEST_COMPLETED, { ...properties, sample_rate: API_SAMPLE_RATE })
     }
 
     if (error || (statusCode !== undefined && statusCode >= 500) || durationMs >= API_SLOW_THRESHOLD_MS) {
+        const problem =
+            error != null ? failureKind : statusCode !== undefined && statusCode >= 500 ? 'server_error' : 'slow'
+        // Errors, timeouts and 5xx stay 100% captured; only slow requests are sampled.
+        if (problem === 'slow' && !shouldSampleSlowApiProblem()) return
         if (apiProblemEventCount >= API_PROBLEM_EVENT_LIMIT) return
         apiProblemEventCount++
         posthog.capture(ANALYTICS_EVENTS.API_REQUEST_PROBLEM, {
             ...properties,
-            problem:
-                error != null ? failureKind : statusCode !== undefined && statusCode >= 500 ? 'server_error' : 'slow',
+            problem,
+            ...(problem === 'slow' ? { sample_rate: API_SLOW_PROBLEM_SAMPLE_RATE } : {}),
         })
     }
 }

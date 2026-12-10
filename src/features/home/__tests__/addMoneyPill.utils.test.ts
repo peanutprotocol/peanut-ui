@@ -1,4 +1,4 @@
-import { balanceBucket, showsAddMoneyPill } from '../addMoneyPill.utils'
+import { showsAddMoneyPill } from '../addMoneyPill.utils'
 
 const usd = (dollars: number) => BigInt(Math.round(dollars * 1_000_000))
 const eligible = { isVerified: true, balance: usd(3.2), isFetching: false, isStale: false }
@@ -23,14 +23,5 @@ describe('showsAddMoneyPill', () => {
         expect(showsAddMoneyPill({ ...eligible, balance: undefined })).toBe(false)
         expect(showsAddMoneyPill({ ...eligible, isFetching: true })).toBe(false)
         expect(showsAddMoneyPill({ ...eligible, isStale: true })).toBe(false)
-    })
-})
-
-describe('balanceBucket', () => {
-    it('buckets the balance for analytics', () => {
-        expect(balanceBucket(0n)).toBe('0')
-        expect(balanceBucket(usd(0.17))).toBe('<1')
-        expect(balanceBucket(usd(1))).toBe('1-10')
-        expect(balanceBucket(usd(9.99))).toBe('1-10')
     })
 })

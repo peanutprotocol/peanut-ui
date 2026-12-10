@@ -8,11 +8,8 @@ export const ANALYTICS_EVENTS = {
 
     // ── Signup funnel ──
     SIGNUP_STEP_VIEWED: 'signup_step_viewed',
-    // One use of any control in a flow (autocapture is off), one shape for every
-    // flow so a single query covers them: `flow` (signup), `screen_id`, `control`,
-    // `action` (tap | open | dismiss | select | change | error | toggle) and a
-    // low-cardinality `value` (ISO code, channel id, on/off, error category),
-    // never what the user typed. Sent beside the outcome events, not instead of them.
+    // Dropped in instrumentation-client `before_send` (0 PostHog readers);
+    // kept here until useKycControl/useSignupControl are removed in a follow-up.
     CONTROL_USED: 'control_used',
     SIGNUP_COUNTRY_SIGNALS_CAPTURED: 'signup_country_signals_captured',
     SIGNUP_RESIDENCE_SELECTED: 'signup_residence_selected',
@@ -28,8 +25,6 @@ export const ANALYTICS_EVENTS = {
     HOME_BLOCKED_CARD_HIDDEN: 'home_blocked_card_hidden',
     // `action`: add | send | request; `add_cta_active`: Add showed as the low-balance pill
     HOME_SUBMENU_TAPPED: 'home_submenu_tapped',
-    // once per pill mount: `balance_bucket` (0 | <1 | 1-10), `label` (always add_money; top_up before TASK-25341)
-    HOME_ADD_CTA_SHOWN: 'home_add_cta_shown',
     KYC_DEGRADED_NOTIFY_REQUESTED: 'kyc_degraded_notify_requested',
     SIGNUP_CLICKED: 'signup_signup_clicked',
     SIGNUP_LOGIN_ERROR: 'signup_login_error',
@@ -103,22 +98,22 @@ export const ANALYTICS_EVENTS = {
     SEND_LATENCY_BREAKDOWN: 'send_latency_breakdown',
 
     // ── Performance health ──
-    // Unsampled. duration_ms runs from accepted same-tab link intent, the
+    // Uniform 10% sample. duration_ms runs from accepted same-tab link intent, the
     // actionable interaction attached to router navigation, History API
     // mutation, or popstate until the committed destination paints twice.
     // This measures route-shell paint, not completion of async widgets. Screen
     // names are low-cardinality templates: dynamic ids and query values are
     // redacted or reduced to enumerated UI states.
     SCREEN_TRANSITION_COMPLETED: 'screen_transition_completed',
-    // Uniform 10% sample at response/error completion, used for unbiased
+    // Uniform 2% sample at response/error completion, used for unbiased
     // endpoint latency percentiles. `duration_ms` includes `auth_wait_ms`;
     // readable Server-Timing adds the server and client-network split. API
     // routes use an allowlisted template: queries/fragments and dynamic ids
     // are removed, while unknown shapes collapse to `/unmatched`.
     API_REQUEST_COMPLETED: 'api_request_completed',
-    // Unsampled subset for network errors, timeouts, HTTP 5xx responses and
-    // duration_ms >= 2s. A request can also be present in the 10% completed
-    // sample; use this stream for reliability and tail alerts, not volume.
+    // Unsampled for network errors, timeouts and HTTP 5xx responses; 10% sample
+    // for slow requests (duration_ms >= 2s). A request can also be present in
+    // the 2% completed sample; use this stream for reliability and tail alerts.
     API_REQUEST_PROBLEM: 'api_request_problem',
 
     // ── Send Link ──
@@ -272,8 +267,6 @@ export const ANALYTICS_EVENTS = {
     MODAL_SHOWN: 'modal_shown',
     MODAL_DISMISSED: 'modal_dismissed',
     MODAL_CTA_CLICKED: 'modal_cta_clicked',
-    /** the attention manager's choice (features/attention); `shadow: true` while it owns no surface */
-    ATTENTION_DECIDED: 'attention_decided',
     ATTENTION_SHOWN: 'attention_shown',
     ATTENTION_ACTED: 'attention_acted',
     ATTENTION_DISMISSED: 'attention_dismissed',

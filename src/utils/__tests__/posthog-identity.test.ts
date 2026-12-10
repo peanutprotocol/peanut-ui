@@ -1,9 +1,14 @@
 import posthog from 'posthog-js'
-import { clearAnalyticsIdentity, identifyAnalyticsUser } from '../posthog-identity'
+import { clearAnalyticsIdentity, identifyAnalyticsUser, setDeviceIdentityPersonProperties } from '../posthog-identity'
 
 jest.mock('posthog-js', () => ({
     __esModule: true,
-    default: { get_distinct_id: jest.fn(), identify: jest.fn(), setPersonProperties: jest.fn() },
+    default: {
+        get_distinct_id: jest.fn(),
+        identify: jest.fn(),
+        setPersonProperties: jest.fn(),
+        _isIdentified: jest.fn(),
+    },
 }))
 
 const ph = jest.mocked(posthog)
@@ -106,7 +111,51 @@ describe('identifyAnalyticsUser', () => {
 
         clearAnalyticsIdentity()
         expect(localStorage.getItem('posthog-person-properties-sent')).toBeNull()
+        expect(localStorage.getItem('posthog-device-identity-sent')).toBeNull()
         expect(localStorage.getItem('peanut-device-had-account')).toBe('1')
         expect(localStorage.length).toBe(1)
+    })
+})
+
+describe('setDeviceIdentityPersonProperties', () => {
+    const deviceIdentity = { device_class: 'mid', device_memory_gb: 4, cpu_cores: 8 }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        localStorage.clear()
+        ph._isIdentified.mockReturnValue(true)
+        ph.get_distinct_id.mockReturnValue('user-1')
+    })
+
+    it('sends once across repeated cold opens when device identity is unchanged', () => {
+        setDeviceIdentityPersonProperties(deviceIdentity)
+        setDeviceIdentityPersonProperties({ ...deviceIdentity })
+        expect(ph.setPersonProperties).toHaveBeenCalledTimes(1)
+        expect(ph.setPersonProperties).toHaveBeenCalledWith(deviceIdentity)
+    })
+
+    it('sends again when a device identity field changes', () => {
+        setDeviceIdentityPersonProperties(deviceIdentity)
+        setDeviceIdentityPersonProperties({ ...deviceIdentity, device_class: 'high' })
+        expect(ph.setPersonProperties).toHaveBeenCalledTimes(2)
+        expect(ph.setPersonProperties).toHaveBeenLastCalledWith({ ...deviceIdentity, device_class: 'high' })
+    })
+
+    it('sends again after logout clears the stored fingerprint or when distinct_id changes', () => {
+        setDeviceIdentityPersonProperties(deviceIdentity)
+        clearAnalyticsIdentity()
+        setDeviceIdentityPersonProperties(deviceIdentity)
+        expect(ph.setPersonProperties).toHaveBeenCalledTimes(2)
+
+        ph.get_distinct_id.mockReturnValue('user-2')
+        setDeviceIdentityPersonProperties(deviceIdentity)
+        expect(ph.setPersonProperties).toHaveBeenCalledTimes(3)
+    })
+
+    it('skips sending when the user is anonymous', () => {
+        ph._isIdentified.mockReturnValue(false)
+        setDeviceIdentityPersonProperties(deviceIdentity)
+        expect(ph.setPersonProperties).not.toHaveBeenCalled()
+        expect(localStorage.getItem('posthog-device-identity-sent')).toBeNull()
     })
 })

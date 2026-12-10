@@ -7,6 +7,7 @@ import { markDeviceHadAccount } from '@/utils/returning-device'
 // profile (username, KYC status, rails), and the next user of the browser
 // must not read them. Cleared on logout.
 const SENT_PERSON_PROPERTIES_KEY = 'posthog-person-properties-sent'
+const SENT_DEVICE_IDENTITY_KEY = 'posthog-device-identity-sent'
 
 /** FNV-1a: a comparison fingerprint, not a security boundary. */
 function fingerprint(value: string): string {
@@ -18,17 +19,17 @@ function fingerprint(value: string): string {
     return (hash >>> 0).toString(36)
 }
 
-function readSent(): string | null {
+function readSent(key: string): string | null {
     try {
-        return localStorage.getItem(SENT_PERSON_PROPERTIES_KEY)
+        return localStorage.getItem(key)
     } catch {
         return null
     }
 }
 
-function writeSent(value: string): void {
+function writeSent(key: string, value: string): void {
     try {
-        localStorage.setItem(SENT_PERSON_PROPERTIES_KEY, value)
+        localStorage.setItem(key, value)
     } catch {}
 }
 
@@ -47,17 +48,32 @@ export function identifyAnalyticsUser(userId: string, properties: Record<string,
     const sent = fingerprint(`${userId}:${JSON.stringify(properties)}`)
     if (posthog.get_distinct_id() !== userId) {
         posthog.identify(userId, properties)
-    } else if (readSent() !== sent) {
+    } else if (readSent(SENT_PERSON_PROPERTIES_KEY) !== sent) {
         posthog.setPersonProperties(properties)
     } else {
         return
     }
-    writeSent(sent)
+    writeSent(SENT_PERSON_PROPERTIES_KEY, sent)
+}
+
+/**
+ * Sends device identity as person properties (`$set`) only when the user is
+ * identified and the payload changed since the last send for this distinct id.
+ * Avoids emitting a redundant `$set` on every cold open.
+ */
+export function setDeviceIdentityPersonProperties(identity: Record<string, unknown>): void {
+    if (!posthog._isIdentified()) return
+    const distinctId = typeof posthog.get_distinct_id === 'function' ? posthog.get_distinct_id() : ''
+    const sent = fingerprint(`${distinctId}:${JSON.stringify(identity)}`)
+    if (readSent(SENT_DEVICE_IDENTITY_KEY) === sent) return
+    posthog.setPersonProperties(identity)
+    writeSent(SENT_DEVICE_IDENTITY_KEY, sent)
 }
 
 /** Forget what was sent for the signed-in user. Call on logout, next to posthog.reset(). */
 export function clearAnalyticsIdentity(): void {
     try {
         localStorage.removeItem(SENT_PERSON_PROPERTIES_KEY)
+        localStorage.removeItem(SENT_DEVICE_IDENTITY_KEY)
     } catch {}
 }
