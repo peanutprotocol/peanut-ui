@@ -116,4 +116,41 @@ describe('POST /api/ad-click/commit', () => {
             userAgent: 'Mozilla/5.0 (Linux; Android 15)',
         })
     })
+
+    it('forwards verified Reddit rdt_cid click cookie to API /app-events/click', async () => {
+        const at = Date.now() - 2_000
+        const signed = signAdClickCookie(
+            { p: 'reddit', t: 'rdt_cid', c: '4209876543210987654', at, path: '/invite' },
+            SECRET
+        )!
+        const res = await POST(
+            new Request('https://peanut.me/api/ad-click/commit', {
+                method: 'POST',
+                headers: {
+                    origin: 'https://peanut.me',
+                    'content-type': 'application/json',
+                    cookie: `${GO_CLICK_COOKIE_NAME}=${signed}`,
+                    'x-vercel-ip-country': 'AR',
+                    'x-real-ip': '203.0.113.77',
+                    'user-agent': 'Mozilla/5.0 (Linux; Android 15)',
+                },
+                body: JSON.stringify({ journeyId: JOURNEY_ID }),
+            })
+        )
+        expect(res.status).toBe(204)
+        expect(global.fetch).toHaveBeenCalledTimes(1)
+        const [, init] = (global.fetch as jest.Mock).mock.calls[0]
+        expect(JSON.parse(init.body)).toEqual({
+            journeyId: JOURNEY_ID,
+            platform: 'reddit',
+            clickIdType: 'rdt_cid',
+            clickId: '4209876543210987654',
+            clickedAt: new Date(at).toISOString(),
+            landingPath: '/invite',
+            country: 'AR',
+            privacyOptOut: false,
+            ipAddress: '203.0.113.77',
+            userAgent: 'Mozilla/5.0 (Linux; Android 15)',
+        })
+    })
 })

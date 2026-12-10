@@ -64,7 +64,7 @@ it.each(['app/x', 'konrad', 'konrad/1', 'juanacervio/ig', 'constructor', '__prot
 
 it('merges missing utm_content/utm_term without overwriting entry params and strips all click IDs from Location', async () => {
     const res = await open('palermo/1', {
-        query: 'utm_source=evil&utm_content=override&utm_term=hero_v2&fbclid=IwAR_CaseSensitive123&twclid=tw_999&gclid=g_1',
+        query: 'utm_source=evil&utm_content=override&utm_term=hero_v2&fbclid=IwAR_CaseSensitive123&twclid=tw_999&rdt_cid=rdt_420&gclid=g_1',
     })
     expect(res.status).toBe(307)
     const location = res.headers.get('location')!
@@ -73,6 +73,7 @@ it('merges missing utm_content/utm_term without overwriting entry params and str
     expect(location).toContain('utm_term=hero_v2')
     expect(location).not.toContain('fbclid')
     expect(location).not.toContain('twclid')
+    expect(location).not.toContain('rdt_cid')
     expect(location).not.toContain('gclid')
     expect(location).not.toContain('evil')
 })
@@ -100,6 +101,19 @@ it('sets a signed HttpOnly ad-click cookie ONLY when GO_CLICK_CAPTURE=true and a
         p: 'meta',
         t: 'fbclid',
         c: 'IwAR_LiveCase123',
+        path: '/app',
+    })
+
+    // Reddit rdt_cid: sets signed HttpOnly cookie, strips rdt_cid from Location.
+    const redditRes = await open('app', { query: 'rdt_cid=4209876543210987654' })
+    expect(redditRes.status).toBe(307)
+    expect(redditRes.headers.get('location')).toBe('/app')
+    const redditSetCookie = redditRes.headers.get('set-cookie') ?? ''
+    const redditRaw = redditSetCookie.split(';')[0].slice(`${GO_CLICK_COOKIE_NAME}=`.length)
+    expect(verifyAdClickCookie(redditRaw, TEST_SECRET)).toMatchObject({
+        p: 'reddit',
+        t: 'rdt_cid',
+        c: '4209876543210987654',
         path: '/app',
     })
 })

@@ -116,7 +116,7 @@ export interface paths {
                         /** Format: uuid */
                         journeyId: string;
                         landingPath: string;
-                        platform: "meta" | "x" | "google";
+                        platform: "meta" | "x" | "google" | "reddit";
                         privacyOptOut?: boolean;
                         userAgent?: string;
                     };

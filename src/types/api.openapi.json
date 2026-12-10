@@ -488,6 +488,12 @@
 													"google"
 												],
 												"type": "string"
+											},
+											{
+												"enum": [
+													"reddit"
+												],
+												"type": "string"
 											}
 										]
 									},
