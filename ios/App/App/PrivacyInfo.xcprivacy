@@ -2,16 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
     The app target's own privacy manifest. Bundled SDKs (Capacitor, OneSignal,
-    Sentry, Sumsub, Crisp) ship their own. Tracking stays false: iOS has no ATT
-    prompt, so native iOS events never go to an ad network (peanut-api-ts
-    src/ad-measurement/policy.ts, "iOS native app events NEVER leave").
+    Sentry, Sumsub, Crisp) ship their own. Tracking is declared true because
+    Peanut requests ATT post-signup (outside EU/EEA/UK) and only collects IDFA
+    or sends conversion events when the user explicitly authorizes ATT
+    (peanut-api-ts src/ad-measurement/policy.ts).
     Collected data types are what the app's own code collects; keep them in
     step with the App Store Connect privacy label.
 -->
 <plist version="1.0">
     <dict>
         <key>NSPrivacyTracking</key>
-        <false/>
+        <true/>
         <key>NSPrivacyTrackingDomains</key>
         <array/>
         <key>NSPrivacyCollectedDataTypes</key>
@@ -114,6 +115,19 @@
                 <key>NSPrivacyCollectedDataTypePurposes</key>
                 <array>
                     <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+                </array>
+            </dict>
+            <!-- IDFA is read and persisted only when the user authorizes ATT. -->
+            <dict>
+                <key>NSPrivacyCollectedDataType</key>
+                <string>NSPrivacyCollectedDataTypeDeviceID</string>
+                <key>NSPrivacyCollectedDataTypeLinked</key>
+                <true/>
+                <key>NSPrivacyCollectedDataTypeTracking</key>
+                <true/>
+                <key>NSPrivacyCollectedDataTypePurposes</key>
+                <array>
+                    <string>NSPrivacyCollectedDataTypePurposeDeveloperAdvertising</string>
                 </array>
             </dict>
         </array>

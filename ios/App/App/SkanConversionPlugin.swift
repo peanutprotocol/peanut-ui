@@ -1,6 +1,11 @@
+import AdSupport
+import AppTrackingTransparency
 import Capacitor
 import Foundation
 import StoreKit
+#if canImport(AdServices)
+import AdServices
+#endif
 
 /*
  * Sets the SKAdNetwork 4 conversion value so ad networks learn which App Store
@@ -67,5 +72,82 @@ public class SkanConversionPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["value": true])
             }
         }
+    }
+}
+
+/*
+ * Native iOS ATT (AppTrackingTransparency) + Apple Search Ads (AdServices)
+ * attribution plugin (TASK-25821).
+ *
+ * Invariants:
+ * - IDFA is read via ASIdentifierManager ONLY when status is `.authorized`.
+ * - AdServices attribution token capture requires no ATT prompt and degrades
+ *   silently to null on simulators or restricted devices.
+ */
+@objc(IosAttributionPlugin)
+public class IosAttributionPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "IosAttributionPlugin"
+    public let jsName = "IosAttribution"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "getTrackingAuthorizationStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestTrackingAuthorization", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getAdServicesAttributionToken", returnType: CAPPluginReturnPromise)
+    ]
+
+    private static let zeroUuid = "00000000-0000-0000-0000-000000000000"
+
+    private static func buildAttPayload(for status: ATTrackingManager.AuthorizationStatus) -> [String: Any] {
+        let mapped: String
+        switch status {
+        case .authorized:
+            mapped = "authorized"
+        case .denied:
+            mapped = "denied"
+        case .restricted:
+            mapped = "restricted"
+        case .notDetermined:
+            mapped = "not_determined"
+        @unknown default:
+            mapped = "not_determined"
+        }
+
+        var payload: [String: Any] = ["status": mapped]
+        if status == .authorized {
+            let uuid = ASIdentifierManager.shared().advertisingIdentifier.uuidString
+            if uuid != zeroUuid {
+                payload["idfa"] = uuid
+            }
+        }
+        return payload
+    }
+
+    @objc func getTrackingAuthorizationStatus(_ call: CAPPluginCall) {
+        let status = ATTrackingManager.trackingAuthorizationStatus
+        call.resolve(Self.buildAttPayload(for: status))
+    }
+
+    @objc func requestTrackingAuthorization(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            ATTrackingManager.requestTrackingAuthorization { status in
+                call.resolve(Self.buildAttPayload(for: status))
+            }
+        }
+    }
+
+    @objc func getAdServicesAttributionToken(_ call: CAPPluginCall) {
+        #if canImport(AdServices)
+        if #available(iOS 14.3, *) {
+            do {
+                let token = try AAAttribution.attributionToken()
+                call.resolve(["token": token])
+                return
+            } catch {
+                // Simulator or restricted device — non-blocking fallback.
+                call.resolve(["token": NSNull()])
+                return
+            }
+        }
+        #endif
+        call.resolve(["token": NSNull()])
     }
 }

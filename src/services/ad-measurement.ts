@@ -6,8 +6,10 @@ import { authReady, getAuthToken, tokenUserId } from '@/utils/auth-token'
 import { isAndroidNative, isIOSNative, isNativeBridge } from '@/utils/capacitor'
 import { isDemoMode } from '@/utils/demo'
 import { installReferrerCapability as installInfo } from '@/utils/install-referrer-capability'
+import { type AttResult, getAdServicesAttributionToken } from '@/utils/ios-attribution'
 import { isAnalyticsCaptureBuild } from '@/utils/posthog-setup'
 import { captureSessionFence } from '@/utils/session-fence'
+import { getIosFirstLaunchAt } from '@/utils/skan-conversion'
 
 // Unified Android ad measurement (TASK-25637). The API owns eligibility,
 // identifiers and delivery, and enforces every rule; no ad-network token lives
@@ -29,6 +31,9 @@ type Stored = { id?: string; accepted?: boolean; metaAppId?: string; pending?: R
 export const supportsAdMeasurement = () =>
     isAndroidNative() && isNativeBridge() && isAnalyticsCaptureBuild() && !isDemoMode()
 
+export const supportsIosAdMeasurement = () =>
+    isIOSNative() && isNativeBridge() && isAnalyticsCaptureBuild() && !isDemoMode()
+
 const meta = (route: string, method: string) => ({ route, method, fallbackMessage: 'App measurement request failed' })
 // The generated runtime validators cover 200/201; this endpoint acknowledges with 202.
 // installationId is the API's canonical id: an earlier report of the same install keeps its own.
@@ -49,10 +54,122 @@ const preferenceDecoders = {
 }
 
 let registering: Promise<string | null> | null = null
+let registeringIos: Promise<string | null> | null = null
 // A refusal or a 429 holds until the next launch: the API caps install reports per IP, and every repeat counts.
 let refused = false
+let refusedIos = false
 let storing: Promise<unknown> = Promise.resolve()
 let writing: Promise<unknown> = Promise.resolve()
+
+/**
+ * Fetches `/app-events/config` to check whether ad measurement is enabled in the caller's country
+ * (returns `enabled: false` in EU/EEA/UK/CH where GDPR consent applies). Never throws.
+ */
+export async function isAdMeasurementRegionEnabled(): Promise<boolean> {
+    try {
+        const config = await decodeApiResponseOrThrow(
+            await apiFetch('/app-events/config', { includeAuth: false, redactTelemetry: true }),
+            openApiDecoder('GET /app-events/config'),
+            meta('/app-events/config', 'GET')
+        )
+        return config.enabled === true
+    } catch {
+        return false
+    }
+}
+
+/**
+ * Silently reports the native iOS first open along with the Apple Search Ads (AdServices)
+ * attribution token (no ATT prompt required). Runs at most once per install and never throws.
+ */
+export function startIosInstallAttribution(): Promise<string | null> {
+    if (!supportsIosAdMeasurement()) return Promise.resolve(null)
+    registeringIos ??= registerIosInstall()
+        .catch((error) => {
+            if (error instanceof ApiError && error.status === 429) refusedIos = true
+            return null
+        })
+        .then((id) => {
+            if (!id && !refusedIos) registeringIos = null
+            return id
+        })
+    return registeringIos
+}
+
+async function registerIosInstall(): Promise<string | null> {
+    const stored = await readStored()
+    if (stored.id && stored.accepted) return stored.id
+
+    const [firstLaunchIso, appleAttributionToken] = await Promise.all([
+        getIosFirstLaunchAt(),
+        getAdServicesAttributionToken(),
+    ])
+    const installedAtMs = firstLaunchIso ? Date.parse(firstLaunchIso) : Date.now()
+    if (
+        Number.isNaN(installedAtMs) ||
+        installedAtMs < Date.now() - (stored.id ? ENROLLMENT_WINDOW_MS : INSTALL_REPORT_WINDOW_MS)
+    ) {
+        return null
+    }
+
+    const id = stored.id ?? crypto.randomUUID()
+    if (!stored.id) {
+        const config = await decodeApiResponseOrThrow(
+            await apiFetch('/app-events/config', { includeAuth: false, redactTelemetry: true }),
+            openApiDecoder('GET /app-events/config'),
+            meta('/app-events/config', 'GET')
+        )
+        if (!config.enabled || !config.startedAt || !(installedAtMs >= Date.parse(config.startedAt))) return null
+        await updateStored((s) => ({ ...s, id, accepted: false }))
+    }
+
+    const receipt = await decodeApiResponseOrThrow(
+        await apiFetch('/app-events/install', {
+            method: 'POST',
+            includeAuth: false,
+            redactTelemetry: true,
+            body: JSON.stringify({
+                installationId: id,
+                installedAt: new Date(installedAtMs).toISOString(),
+                platform: 'IOS',
+                userAgent: navigator.userAgent,
+                ...(appleAttributionToken ? { appleAttributionToken } : {}),
+            }),
+        }),
+        installReceipt,
+        meta('/app-events/install', 'POST')
+    )
+    if (!receipt.accepted) {
+        refusedIos = true
+        return null
+    }
+    const canonical = receipt.installationId ?? id
+    await updateStored((s) => ({ ...s, id: canonical, accepted: true }))
+    return canonical
+}
+
+/**
+ * Persists the user's iOS ATT decision (and IDFA ONLY when `status === 'authorized'`)
+ * to `PUT /users/me/ad-measurement`. Never throws; returns null on failure.
+ */
+export async function persistIosAttPreference(userId: string, result: AttResult): Promise<AdMeasurement | null> {
+    try {
+        const installationId = (await readStored()).id ?? (await startIosInstallAttribution())
+        const authorized = result.status === 'authorized'
+        return await queueWrite(() =>
+            preferenceRequest(userId, 'PUT', '', {
+                enabled: authorized,
+                source: 'att',
+                attStatus: result.status,
+                ...(authorized && result.idfa ? { idfa: result.idfa } : {}),
+                ...(installationId ? { installationId } : {}),
+                userAgent: navigator.userAgent,
+            })
+        )
+    } catch {
+        return null
+    }
+}
 
 /**
  * The installation id the API accepted, reporting the install at most once.

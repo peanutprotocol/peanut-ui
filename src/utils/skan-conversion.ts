@@ -41,6 +41,16 @@ interface SkanConversionPlugin {
 // and other platforms answer false/null, so nothing is stored and a later binary retries.
 const SkanConversion = nativeCapability<SkanConversionPlugin>('SkanConversion', { platforms: ['ios'] })
 
+/**
+ * Read-only accessor for the native iOS first-launch ISO timestamp (or null on
+ * unsupported platforms/binaries). Does not mutate SKAN conversion state.
+ */
+export async function getIosFirstLaunchAt(): Promise<string | null> {
+    if (!SkanConversion.isSupportedPlatform()) return null
+    const result = await SkanConversion.call('getFirstLaunchAt', undefined, () => ({ firstLaunchAt: null }))
+    return typeof result.firstLaunchAt === 'string' && result.firstLaunchAt.length > 0 ? result.firstLaunchAt : null
+}
+
 export const SKAN_STATE_KEY = 'skan-conversion-state'
 /** SKAN 4 windows (Days 0-2, 3-7, 8-35) do not carry values forward; re-assert daily on foreground. */
 export const SKAN_REASSERT_INTERVAL_MS = 24 * 60 * 60_000

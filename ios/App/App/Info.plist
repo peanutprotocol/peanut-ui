@@ -58,6 +58,8 @@
 	<string>Peanut saves receipts and images you choose to your photo library.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Peanut may use your location to help verify your identity and prevent fraud during account setup and support.</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Peanut uses this to measure which ads bring people to the app. We never sell your data or show third-party ads.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- Stop OneSignal calling openURL for a notification's launch URL. iOS won't

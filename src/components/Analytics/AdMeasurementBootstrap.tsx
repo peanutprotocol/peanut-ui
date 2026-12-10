@@ -1,12 +1,13 @@
 'use client'
 
 import { useEffect } from 'react'
-import { resendPendingPreference, startAdMeasurement } from '@/services/ad-measurement'
+import { resendPendingPreference, startAdMeasurement, startIosInstallAttribution } from '@/services/ad-measurement'
 
-/** Reports the Android install once, and sends an unanswered preference again; a settled state makes no request. */
+/** Reports native installs once (Android GAID/referrers, iOS AdServices token) and resends unanswered preferences. */
 export function AdMeasurementBootstrap() {
     useEffect(() => {
-        const start = () => void Promise.all([startAdMeasurement(), resendPendingPreference()])
+        const start = () =>
+            void Promise.all([startAdMeasurement(), startIosInstallAttribution(), resendPendingPreference()])
         start()
         window.addEventListener('online', start)
         return () => window.removeEventListener('online', start)
