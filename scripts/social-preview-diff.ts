@@ -12,7 +12,7 @@
 // and <out>/report.json.
 //
 // ROUTES: checks that real pages carry the expected card.
-//   npx tsx scripts/social-preview-diff.ts --base http://localhost:3081 --routes /=default,/es-ar=default --out /tmp/sp-routes
+//   npx tsx scripts/social-preview-diff.ts --base http://localhost:3081 --routes /=default,/invite?code=x=invite --out /tmp/sp-routes
 // Reads og:image from each page's head (as a crawler), opens the token with
 // the development key, checks the template id, and adds the render to the
 // contact sheet for a person to look at clipped or overflowing text.
@@ -160,7 +160,9 @@ async function diffIds(ids: string[]): Promise<Row[]> {
 async function checkRoutes(pairs: string[]): Promise<Row[]> {
     const rows: Row[] = []
     for (const pair of pairs) {
-        const [route, template] = pair.split('=')
+        // the template id follows the last "=", so a route may carry a query (/invite?code=x)
+        const at = pair.lastIndexOf('=')
+        const [route, template] = [pair.slice(0, at), pair.slice(at + 1)]
         const html = (
             await fetchBytes(new URL(route, values.base).href, { headers: { 'user-agent': CRAWLER_UA } })
         ).toString('utf8')

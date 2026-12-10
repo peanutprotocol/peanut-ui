@@ -1,4 +1,7 @@
-import { parseAsBoolean, parseAsString } from 'nuqs'
+// 'nuqs/server' holds the same parsers without the client boundary: the dev
+// fixtures import this file, and api-fetch loads them on the server on preview
+// builds, where the 'nuqs' client reference has no parser methods
+import { parseAsBoolean, parseAsString } from 'nuqs/server'
 
 /** nuqs URL state of the profile avatar picker (TASK-22142). One source for
  *  the profile page and fixtures. */
