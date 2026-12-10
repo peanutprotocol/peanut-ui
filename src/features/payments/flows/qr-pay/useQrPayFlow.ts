@@ -335,8 +335,9 @@ export function useQrPayFlowController(
     const [pixRewardClaimed, setPixRewardClaimed] = useState(false)
     // the same reveal of a Rewards payback, on either provider: a view that mounts again shows it revealed
     const [paybackRevealed, setPaybackRevealed] = useState(false)
-    // a payback spends the Rewards balance, so only a user who has one before paying can get it
-    const { data: rewards } = useRewards().query
+    // a payback spends the Rewards balance, so only a user who has one before paying can get it. read it fresh
+    // when the flow opens: a balance cached as $0 minutes ago would otherwise hide a payback earned since
+    const { data: rewards } = useRewards({ refresh: true }).query
     const hasRewardsToSpend = useRewardsV3ScreenFrom(rewards) && !!rewards && rewardsSpendUsd(rewards) > 0
     // the paid payment's entry: what left the wallet after a reload, and the receipt
     const { data: pixPayEntry } = useHistoryEntry(pixPayment.intentId, 'QR_PAY', {
