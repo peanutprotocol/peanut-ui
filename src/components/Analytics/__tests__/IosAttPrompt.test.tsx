@@ -1,6 +1,12 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import type { AttResult } from '@/utils/ios-attribution'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import posthog from 'posthog-js'
 import { ATT_PROMPTED_STORAGE_KEY, ATT_SYNCED_STORAGE_KEY, IosAttPrompt } from '../IosAttPrompt'
+
+jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
+
+const mockedCapture = posthog.capture as jest.MockedFunction<typeof posthog.capture>
 
 const store = new Map<string, string>()
 const mockSupportsIos = jest.fn(() => true)
@@ -128,6 +134,14 @@ describe('IosAttPrompt', () => {
         expect(JSON.parse(store.get(ATT_SYNCED_STORAGE_KEY) ?? '{}')).toEqual({
             'user-123': `authorized:${IDFA}`,
         })
+        expect(mockedCapture.mock.calls).toEqual([
+            [ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_SHOWN],
+            [ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_ACTION, { action: 'continue' }],
+            [ANALYTICS_EVENTS.IOS_ATT_OS_RESULT, { status: 'authorized' }],
+        ])
+        const serializedCalls = JSON.stringify(mockedCapture.mock.calls).toLowerCase()
+        expect(serializedCalls).not.toContain('idfa')
+        expect(serializedCalls).not.toContain(IDFA.toLowerCase())
     })
 
     test('gates off in EU/EEA/UK when region is disabled', async () => {
@@ -140,6 +154,7 @@ describe('IosAttPrompt', () => {
         expect(screen.queryByTestId('ios-att-preprompt-modal')).not.toBeInTheDocument()
         expect(mockRequestAtt).not.toHaveBeenCalled()
         expect(mockPersistAtt).not.toHaveBeenCalled()
+        expect(mockedCapture).not.toHaveBeenCalled()
     })
 
     test('never sends existing authorized status or IDFA when region is disabled', async () => {
@@ -189,6 +204,7 @@ describe('IosAttPrompt', () => {
             appStateListeners[0]({ isActive: true })
         })
         expect(mockPersistAtt).toHaveBeenCalledTimes(1)
+        expect(mockedCapture).not.toHaveBeenCalled()
     })
 
     test('reconciles OS status for another account signed in on the same prompted device', async () => {
@@ -279,6 +295,11 @@ describe('IosAttPrompt', () => {
         expect(JSON.parse(store.get(ATT_SYNCED_STORAGE_KEY) ?? '{}')).toEqual({
             'user-123': 'not_determined:',
         })
+        expect(mockedCapture.mock.calls).toEqual([
+            [ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_SHOWN],
+            [ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_ACTION, { action: 'not_now' }],
+        ])
+        expect(JSON.stringify(mockedCapture.mock.calls).toLowerCase()).not.toContain('idfa')
     })
 
     test('closes an open pre-prompt on foreground when region becomes disabled', async () => {
@@ -382,4 +403,48 @@ describe('IosAttPrompt', () => {
             'user-123': `authorized:${IDFA}`,
         })
     })
+
+    test('fires ios_att_preprompt_shown once even if foreground/online reconcile repeats while modal is open', async () => {
+        render(<IosAttPrompt />)
+
+        await waitFor(() => {
+            expect(screen.getByTestId('ios-att-preprompt-modal')).toBeInTheDocument()
+            expect(appStateListeners).toHaveLength(1)
+        })
+
+        await act(async () => {
+            appStateListeners[0]({ isActive: true })
+            window.dispatchEvent(new Event('online'))
+        })
+
+        await waitFor(() => {
+            expect(mockGetAttStatus.mock.calls.length).toBeGreaterThanOrEqual(2)
+        })
+
+        expect(mockedCapture.mock.calls).toEqual([[ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_SHOWN]])
+    })
+
+    test.each(['denied', 'restricted', 'not_determined'] as const)(
+        'captures ios_att_os_result for %s OS status without leaking idfa',
+        async (status) => {
+            mockRequestAtt.mockResolvedValueOnce({ status })
+            render(<IosAttPrompt />)
+
+            await waitFor(() => {
+                expect(screen.getByTestId('ios-att-preprompt-modal')).toBeInTheDocument()
+            })
+
+            fireEvent.click(screen.getByText('Continue'))
+
+            await waitFor(() => {
+                expect(mockPersistAtt).toHaveBeenCalledWith('user-123', { status })
+            })
+            expect(mockedCapture.mock.calls).toEqual([
+                [ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_SHOWN],
+                [ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_ACTION, { action: 'continue' }],
+                [ANALYTICS_EVENTS.IOS_ATT_OS_RESULT, { status }],
+            ])
+            expect(JSON.stringify(mockedCapture.mock.calls).toLowerCase()).not.toContain('idfa')
+        }
+    )
 })

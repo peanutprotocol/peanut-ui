@@ -1,6 +1,7 @@
 'use client'
 
 import ActionModal from '@/components/Global/ActionModal'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
 import {
     isAdMeasurementRegionEnabled,
@@ -8,6 +9,7 @@ import {
     supportsIosAdMeasurement,
 } from '@/services/ad-measurement'
 import { type AttResult, getTrackingAuthorizationStatus, requestTrackingAuthorization } from '@/utils/ios-attribution'
+import posthog from 'posthog-js'
 import { useEffect, useRef, useState } from 'react'
 
 export const ATT_PROMPTED_STORAGE_KEY = 'peanut.att.prompted'
@@ -83,6 +85,13 @@ export function IosAttPrompt() {
     const [visible, setVisible] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const submittingRef = useRef(false)
+    const shownTrackedRef = useRef(false)
+
+    useEffect(() => {
+        if (!visible || shownTrackedRef.current) return
+        shownTrackedRef.current = true
+        posthog.capture(ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_SHOWN)
+    }, [visible])
 
     useEffect(() => {
         if (!userId || !supportsIosAdMeasurement()) {
@@ -191,6 +200,7 @@ export function IosAttPrompt() {
         if (!userId || submittingRef.current) return
         submittingRef.current = true
         setSubmitting(true)
+        posthog.capture(ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_ACTION, { action: 'continue' })
         try {
             // Recheck region right before firing the OS dialog so an open modal cannot
             // request ATT or send IDFA if the device moved into a disabled region or the rollout paused.
@@ -202,6 +212,8 @@ export function IosAttPrompt() {
             await markPrompted()
             setVisible(false)
             const result = await requestTrackingAuthorization()
+            // Capture only the sanitized ATT status — never include IDFA or device identifiers.
+            posthog.capture(ANALYTICS_EVENTS.IOS_ATT_OS_RESULT, { status: result.status })
             if (result.status === 'authorized') {
                 const stillEnabled = await isAdMeasurementRegionEnabled()
                 if (!stillEnabled) return
@@ -217,6 +229,7 @@ export function IosAttPrompt() {
         if (submittingRef.current) return
         submittingRef.current = true
         setVisible(false)
+        posthog.capture(ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_ACTION, { action: 'not_now' })
         try {
             await markPrompted()
             if (userId) {
