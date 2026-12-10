@@ -1801,7 +1801,7 @@
             "inviteFriendsCta": "Invite friends & earn",
             "savedVsCardCents": "saved ~{count, plural, one {# cent} other {# cents}} compared to card!",
             "savedVsCardDollars": "saved ~${amount} compared to card!",
-            "claimReward": "Claim Reward",
+            "claimReward": "Hold to claim reward",
             "splitThisBill": "Split this bill",
             "seeReceipt": "See receipt"
         },

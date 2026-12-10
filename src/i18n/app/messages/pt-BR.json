@@ -1801,7 +1801,7 @@
             "inviteFriendsCta": "Convide amigos e ganhe",
             "savedVsCardCents": "você economizou ~{count, plural, one {# centavo} other {# centavos}} comparado ao cartão!",
             "savedVsCardDollars": "você economizou ~${amount} comparado ao cartão!",
-            "claimReward": "Resgatar recompensa",
+            "claimReward": "Segure para resgatar",
             "splitThisBill": "Dividir essa conta",
             "seeReceipt": "Ver recibo"
         },
