@@ -397,6 +397,14 @@ describe('earnedLastSeasonRow', () => {
         expect(row([moved], 59.05)).toEqual(['AVAILABLE', true, null, 325.02])
     })
 
+    it('reads all of it left when nothing was spent, whatever the float sum (0.7 + 0.1)', () => {
+        const lots = [
+            { ...airdrop, amountUsd: 0.7, spentUsd: 0 },
+            { ...airdrop, amountUsd: 0.1, spentUsd: 0 },
+        ]
+        expect(row(lots, 0)).toEqual(['AVAILABLE', false, null, 0.8])
+    })
+
     it('is a record with no badge when no balance moved, and null when there is nothing to show', () => {
         expect(row(REWARDS_EXAMPLE.rewards, 93.18)).toEqual([null, false, null, 93.18])
         expect(earnedLastSeasonRow(REWARDS_NEW_INVITER)).toBeNull()

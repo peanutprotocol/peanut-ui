@@ -369,7 +369,7 @@ describe('no flash while history loads', () => {
 })
 
 describe('rewards re-arms only on a new pending balance', () => {
-    // "Version: String(rewardsPendingUsd) so a new balance re-arms"; failure #4
+    // version is `v3:<rewardsPendingUsd>` so a new balance re-arms (failure #4) and a close from before v3 does not hold
     const dismissedAt5 = { rewards: { dismissedAt: daysAgo(1), version: 'v3:5' } }
 
     test('the version is the referral v3 epoch and the pending amount', () => {

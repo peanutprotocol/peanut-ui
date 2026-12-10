@@ -268,7 +268,8 @@ export function earnedLastSeasonRow(
         // the total holds money already spent (before the cutover or from the moved balance), so any gap
         // between the total and what is left to spend is partly spent, not available
         partlySpent:
-            usable.length > 0 && usable.reduce((left, lot) => left + lot.amountUsd - lot.spentUsd, 0) < amountUsd,
+            usable.length > 0 &&
+            cents(usable.reduce((left, lot) => left + lot.amountUsd - lot.spentUsd, 0)) < amountUsd,
         // no date: the row sums lots that expire on different days and money already spent, so one date under
         // the total would say all of it expires then. the balance card names the next expiry and its amount
         expiresAt: null,
