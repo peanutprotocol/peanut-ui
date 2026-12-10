@@ -23,6 +23,8 @@ export interface TouristPaymentCalculatorProps {
     defaultCardRateGapPct: number
     cardRateGapLabel: string
     cardRateGapHint: string
+    /** When true, omits numerical foreign-card comparison and shows Peanut's live QR quote only. */
+    hideCardComparison?: boolean
     presets: { label: string; usd: number }[]
     ctaHref: string
     ctaLabel: string
@@ -55,6 +57,7 @@ export function TouristPaymentCalculator({
     defaultCardRateGapPct,
     cardRateGapLabel,
     cardRateGapHint,
+    hideCardComparison = false,
     presets,
     ctaHref,
     ctaLabel,
@@ -211,52 +214,54 @@ export function TouristPaymentCalculator({
                 </div>
 
                 {/* Foreign card assumptions */}
-                <div className="mb-8 grid gap-6 md:grid-cols-2">
-                    <div>
-                        <span className="mb-2 block text-label-l text-foreground-primary">
-                            Your foreign card FX fee: {state.cardFee}%
-                        </span>
-                        <div className="flex gap-2">
-                            {FX_FEE_PRESETS.map((fee) => (
-                                <button
-                                    key={fee}
-                                    type="button"
-                                    onClick={() => setState({ cardFee: fee })}
-                                    className={`h-11 flex-1 rounded-sm border border-border-default text-label-l transition-colors duration-fast focus-visible:outline-[3px] focus-visible:outline-action-focus ${
-                                        state.cardFee === fee
-                                            ? 'bg-action-primary text-foreground-over-color-primary'
-                                            : 'bg-background-page text-foreground-primary'
-                                    }`}
-                                >
-                                    {fee}%
-                                </button>
-                            ))}
+                {!hideCardComparison && (
+                    <div className="mb-8 grid gap-6 md:grid-cols-2">
+                        <div>
+                            <span className="mb-2 block text-label-l text-foreground-primary">
+                                Your foreign card FX fee: {state.cardFee}%
+                            </span>
+                            <div className="flex gap-2">
+                                {FX_FEE_PRESETS.map((fee) => (
+                                    <button
+                                        key={fee}
+                                        type="button"
+                                        onClick={() => setState({ cardFee: fee })}
+                                        className={`h-11 flex-1 rounded-sm border border-border-default text-label-l transition-colors duration-fast focus-visible:outline-[3px] focus-visible:outline-action-focus ${
+                                            state.cardFee === fee
+                                                ? 'bg-action-primary text-foreground-over-color-primary'
+                                                : 'bg-background-page text-foreground-primary'
+                                        }`}
+                                    >
+                                        {fee}%
+                                    </button>
+                                ))}
+                            </div>
+                            <p className="mt-2 text-body-xs text-foreground-secondary">
+                                Most non-travel US/EU debit and credit cards charge 1%–3% foreign transaction fees.
+                            </p>
                         </div>
-                        <p className="mt-2 text-body-xs text-foreground-secondary">
-                            Most non-travel US/EU debit and credit cards charge 1%–3% foreign transaction fees.
-                        </p>
-                    </div>
 
-                    <div>
-                        <label htmlFor="calc-gap" className="mb-2 block text-label-l text-foreground-primary">
-                            {cardRateGapLabel}: {state.cardGap}%
-                        </label>
-                        <input
-                            id="calc-gap"
-                            type="range"
-                            min={0}
-                            max={12}
-                            step={0.5}
-                            value={state.cardGap}
-                            onChange={(e) => setState({ cardGap: parseFloat(e.target.value) })}
-                            className="h-11 w-full accent-action-primary"
-                        />
-                        <p className="mt-1 text-body-xs text-foreground-secondary">{cardRateGapHint}</p>
+                        <div>
+                            <label htmlFor="calc-gap" className="mb-2 block text-label-l text-foreground-primary">
+                                {cardRateGapLabel}: {state.cardGap}%
+                            </label>
+                            <input
+                                id="calc-gap"
+                                type="range"
+                                min={0}
+                                max={12}
+                                step={0.5}
+                                value={state.cardGap}
+                                onChange={(e) => setState({ cardGap: parseFloat(e.target.value) })}
+                                className="h-11 w-full accent-action-primary"
+                            />
+                            <p className="mt-1 text-body-xs text-foreground-secondary">{cardRateGapHint}</p>
+                        </div>
                     </div>
-                </div>
+                )}
 
                 {/* Comparison results */}
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className={hideCardComparison ? 'grid gap-4' : 'grid gap-4 md:grid-cols-2'}>
                     <div className="rounded-sm border-2 border-border-default bg-background-brand p-4">
                         <p className="text-label-m tracking-wide text-foreground-primary uppercase">
                             Peanut {qrNetworkName} QR
@@ -271,21 +276,23 @@ export function TouristPaymentCalculator({
                         </p>
                     </div>
 
-                    <div className="rounded-sm border border-border-default bg-background-page p-4">
-                        <p className="text-label-m tracking-wide text-foreground-secondary uppercase">
-                            Hypothetical Foreign Card Scenario
-                        </p>
-                        <p className="mt-2 text-heading-m text-foreground-primary">
-                            {state.mode === 'usd'
-                                ? `${localCurrencySymbol} ${formatMoney(result.cardLocalAmount, localDecimals)}`
-                                : `$${formatMoney(result.cardUsdCost, 2)} USD`}
-                        </p>
-                        <p className="mt-2 text-body-s text-foreground-secondary">
-                            Modeled rate: 1 USD ≈ {localCurrencySymbol}{' '}
-                            {formatMoney(result.cardEffectiveRate, localDecimals)} ({state.cardFee}% assumed FX fee +{' '}
-                            {state.cardGap}% assumed spread; not a live card quote)
-                        </p>
-                    </div>
+                    {!hideCardComparison && (
+                        <div className="rounded-sm border border-border-default bg-background-page p-4">
+                            <p className="text-label-m tracking-wide text-foreground-secondary uppercase">
+                                Hypothetical Foreign Card Scenario
+                            </p>
+                            <p className="mt-2 text-heading-m text-foreground-primary">
+                                {state.mode === 'usd'
+                                    ? `${localCurrencySymbol} ${formatMoney(result.cardLocalAmount, localDecimals)}`
+                                    : `$${formatMoney(result.cardUsdCost, 2)} USD`}
+                            </p>
+                            <p className="mt-2 text-body-s text-foreground-secondary">
+                                Modeled rate: 1 USD ≈ {localCurrencySymbol}{' '}
+                                {formatMoney(result.cardEffectiveRate, localDecimals)} ({state.cardFee}% assumed FX fee
+                                + {state.cardGap}% assumed spread; not a live card quote)
+                            </p>
+                        </div>
+                    )}
                 </div>
 
                 {/* Comparison summary */}
@@ -293,16 +300,30 @@ export function TouristPaymentCalculator({
                     <div className="mt-6 rounded-sm border border-border-default bg-background-page p-4">
                         <div className="flex flex-wrap items-center justify-between gap-4">
                             <div>
-                                <p className="text-label-l text-foreground-secondary">
-                                    Illustrative difference (hypothetical card fee scenario)
-                                </p>
-                                <p className="text-heading-s text-foreground-primary">
-                                    {result.usdDifference > 0
-                                        ? state.mode === 'usd'
-                                            ? `+${localCurrencySymbol} ${formatMoney(result.localDifference, localDecimals)} more ${localCurrencyCode} (~$${formatMoney(result.usdDifference, 2)} equivalent for the same purchase)`
-                                            : `~$${formatMoney(result.usdDifference, 2)} USD less (~${formatMoney(result.effectiveSavingsPct, 1)}%) for this ${localCurrencyCode} bill`
-                                        : 'No difference at 0% card FX fee and 0% rate gap'}
-                                </p>
+                                {hideCardComparison ? (
+                                    <>
+                                        <p className="text-label-l text-foreground-secondary">
+                                            Transparent rate before you pay
+                                        </p>
+                                        <p className="text-body-m text-foreground-primary">
+                                            Compare this live {qrNetworkName} quote with your card issuer&apos;s current{' '}
+                                            {localCurrencyCode} rate and fees before you confirm.
+                                        </p>
+                                    </>
+                                ) : (
+                                    <>
+                                        <p className="text-label-l text-foreground-secondary">
+                                            Illustrative difference (hypothetical card fee scenario)
+                                        </p>
+                                        <p className="text-heading-s text-foreground-primary">
+                                            {result.usdDifference > 0
+                                                ? state.mode === 'usd'
+                                                    ? `+${localCurrencySymbol} ${formatMoney(result.localDifference, localDecimals)} more ${localCurrencyCode} (~$${formatMoney(result.usdDifference, 2)} equivalent for the same purchase)`
+                                                    : `~$${formatMoney(result.usdDifference, 2)} USD less (~${formatMoney(result.effectiveSavingsPct, 1)}%) for this ${localCurrencyCode} bill`
+                                                : 'No difference at 0% card FX fee and 0% rate gap'}
+                                        </p>
+                                    </>
+                                )}
                             </div>
                             <Button href={ctaHref} variant="primary" size="large">
                                 {ctaLabel}
@@ -312,13 +333,26 @@ export function TouristPaymentCalculator({
                 )}
 
                 <p className="mt-4 text-body-xs text-foreground-secondary">
-                    Illustrative scenario only: Peanut&apos;s {qrNetworkName} QR side uses{' '}
-                    {isLive
-                        ? `Peanut's live quote${rateTimestamp ? ` (fetched ${rateTimestamp.slice(0, 16).replace('T', ' ')} UTC)` : ''}`
-                        : 'your entered rate'}
-                    ; the foreign card side is a hypothetical fee scenario modeled from your selected percentages, not a
-                    live Visa or Mastercard quote. Actual card-network exchange rates and issuer fees vary by bank and
-                    day. Always check the final locked quote in the Peanut app before confirming.
+                    {hideCardComparison ? (
+                        <>
+                            Indicative quote using{' '}
+                            {isLive
+                                ? `Peanut's live ${qrNetworkName} rate${rateTimestamp ? ` (fetched ${rateTimestamp.slice(0, 16).replace('T', ' ')} UTC)` : ''}`
+                                : 'the indicative or custom rate shown above'}
+                            . Always check the final locked quote in the Peanut app before confirming.
+                        </>
+                    ) : (
+                        <>
+                            Illustrative scenario only: Peanut&apos;s {qrNetworkName} QR side uses{' '}
+                            {isLive
+                                ? `Peanut's live quote${rateTimestamp ? ` (fetched ${rateTimestamp.slice(0, 16).replace('T', ' ')} UTC)` : ''}`
+                                : 'the indicative or custom rate shown above'}
+                            ; the foreign card side is a hypothetical fee scenario modeled from your selected
+                            percentages, not a live Visa or Mastercard quote. Actual card-network exchange rates and
+                            issuer fees vary by bank and day. Always check the final locked quote in the Peanut app
+                            before confirming.
+                        </>
+                    )}
                 </p>
 
                 <div className="mt-6 flex flex-wrap gap-4 border-t border-border-default pt-4 text-body-s-semibold">
