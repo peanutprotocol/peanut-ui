@@ -1,7 +1,7 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import type { RewardsResponse } from '@/services/rewards'
 import en from '@/i18n/app/messages/en.json'
@@ -493,6 +493,35 @@ describe('Your circle on /rewards/friends/circle', () => {
         expect(screen.getByTestId('rewards-circle-earned')).toHaveTextContent('You earned $1,070.00 this season')
         expect(screen.getByTestId('rewards-circle')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-circle-friends')).toHaveTextContent('4 friends2 active')
+    })
+
+    it('sizes the circle to what is drawn, and zooms the circle only: the legend stays outside', async () => {
+        renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
+        const circle = await screen.findByTestId('rewards-circle')
+        // no full square: a share of the width with the drawn part's own shape
+        expect(circle).not.toHaveClass('aspect-square')
+        expect(circle.style.width).toMatch(/%$/)
+        expect(parseFloat(circle.style.width)).toBeLessThan(100)
+        const viewport = screen.getByTestId('rewards-circle-zoom')
+        expect(viewport).toContainElement(circle)
+        expect(viewport).toHaveClass('overflow-hidden')
+        // at rest the page keeps its scroll
+        expect(viewport.style.touchAction).toBe('pan-y')
+        expect(viewport).not.toContainElement(screen.getByTestId('rewards-circle-legend'))
+        expect(viewport.parentElement).toContainElement(screen.getByTestId('rewards-circle-legend'))
+        // a ctrl + wheel (the trackpad pinch) zooms in, and then every drag pans the circle
+        fireEvent.wheel(viewport, { deltaY: -50, ctrlKey: true })
+        expect((viewport.firstElementChild as HTMLElement).style.transform).toMatch(/scale\(1\.6/)
+        expect(viewport.style.touchAction).toBe('none')
+    })
+
+    it('a plain wheel over the circle at rest scrolls the page: it does not zoom', async () => {
+        renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
+        const viewport = await screen.findByTestId('rewards-circle-zoom')
+        const wheel = createEvent.wheel(viewport, { deltaY: -50 })
+        fireEvent(viewport, wheel)
+        expect(wheel.defaultPrevented).toBe(false)
+        expect((viewport.firstElementChild as HTMLElement).style.transform).toBe('translate(0px, 0px) scale(1)')
     })
 
     it('draws the circle in a bordered card with the legend under it: two columns of two', async () => {

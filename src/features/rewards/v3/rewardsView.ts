@@ -366,6 +366,21 @@ export function circleLayout(friends: InvitedFriend[]): CircleFriendNode[] {
     })
 }
 
+export type CircleBounds = { x: number; y: number; width: number; height: number }
+
+/**
+ * the part of the 0-100 square the circle uses: the centre, every friend and every blank circle. Your circle
+ * sizes its card to this, so three friends do not sit in a card as tall as ten friends with their invitees.
+ * at least one unit each way: one friend alone is a straight line, and a box needs a width
+ */
+export function circleBounds(nodes: CircleFriendNode[]): CircleBounds {
+    const points = [{ x: CIRCLE_CENTRE, y: CIRCLE_CENTRE }, ...nodes.flatMap(({ x, y, dots }) => [{ x, y }, ...dots])]
+    const xs = points.map((p) => p.x)
+    const ys = points.map((p) => p.y)
+    const [x, y] = [Math.min(...xs), Math.min(...ys)]
+    return { x, y, width: Math.max(1, Math.max(...xs) - x), height: Math.max(1, Math.max(...ys) - y) }
+}
+
 /**
  * what the inviter earned from friends: their friend rewards that unlocked (available, spent or expired), as the
  * friend sheet counts "Earned", floored like the balance; a season id keeps only that season's rewards.

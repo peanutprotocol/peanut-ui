@@ -29,6 +29,7 @@ import {
     rewardsShowMoney,
 } from './rewardsView'
 import { useRewards } from './useRewards'
+import { usePanZoom } from './usePanZoom'
 import { useRewardsFormat } from './useRewardsFormat'
 
 /**
@@ -45,6 +46,7 @@ export function RewardsCircleScreen() {
     const onBack = useSafeBack('/rewards/friends')
     const [listOpen, setListOpen] = useState(false)
     const [friend, setFriend] = useState<InvitedFriend | null>(null)
+    const panZoom = usePanZoom()
     const { query, noUser, retry } = useRewards()
     const { data, isPending, isError } = query
 
@@ -77,14 +79,25 @@ export function RewardsCircleScreen() {
                     {/* the caption belongs to the circle, so it sits 8px under its card */}
                     <div className="flex flex-col gap-2">
                         <Card className="gap-4 p-4">
-                            <CircleGraph
-                                friends={data.friends}
-                                me={me}
-                                showMoney={showMoney}
-                                offerStopped={offerStopped}
-                                onSelect={setFriend}
-                                className="w-full"
-                            />
+                            {/* the card is as tall as the circle drawn, which sits in its middle. pinch or
+                                ctrl + wheel zooms the circle only: the legend and the caption stay outside */}
+                            <div
+                                {...panZoom.viewport}
+                                className="w-full overflow-hidden select-none"
+                                data-testid="rewards-circle-zoom"
+                            >
+                                {/* 24px above and below: half an avatar reaches past the circle's box */}
+                                <div style={panZoom.layerStyle} className="flex justify-center py-6">
+                                    <CircleGraph
+                                        friends={data.friends}
+                                        me={me}
+                                        showMoney={showMoney}
+                                        offerStopped={offerStopped}
+                                        onSelect={setFriend}
+                                        fit
+                                    />
+                                </div>
+                            </div>
                             {sample && (
                                 <CircleLegend
                                     sample={sample}

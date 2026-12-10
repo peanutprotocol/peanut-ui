@@ -20,6 +20,7 @@ import {
     CIRCLE_CENTRE,
     CIRCLE_DOTS_PER_FRIEND,
     CIRCLE_MAX_FRIENDS,
+    circleBounds,
     circleHiddenFriends,
     circleLayout,
     earnedFromFriendsUsd,
@@ -521,6 +522,44 @@ describe('circleLayout', () => {
         expect(circleLayout(friends).map((n) => n.friend)).toEqual(friends.slice(0, CIRCLE_MAX_FRIENDS))
         expect(circleHiddenFriends(friends)).toBe(1_000 - CIRCLE_MAX_FRIENDS)
         expect(circleHiddenFriends(friends.slice(0, CIRCLE_MAX_FRIENDS))).toBe(0)
+    })
+
+    // Your circle sizes its card to what is drawn: few friends no longer sit in a full, mostly empty square
+    describe('circleBounds', () => {
+        const bounds = (count: number, invitedCount: number) =>
+            circleBounds(circleLayout(Array.from({ length: count }, (_, i) => friend(`f${i}`, `f${i}`, invitedCount))))
+
+        it('is a small part of the square for three friends who invited nobody', () => {
+            const box = bounds(3, 0)
+            expect(box.width).toBeLessThan(50)
+            expect(box.height).toBeLessThan(50)
+        })
+
+        it('grows to hold ten friends and the people they invited, inside the square', () => {
+            const box = bounds(10, 3)
+            expect(box.width).toBeGreaterThan(80)
+            expect(box.height).toBeGreaterThan(80)
+            expect(box.x).toBeGreaterThanOrEqual(0)
+            expect(box.y).toBeGreaterThanOrEqual(0)
+            expect(box.x + box.width).toBeLessThanOrEqual(100)
+            expect(box.y + box.height).toBeLessThanOrEqual(100)
+        })
+
+        it('holds the centre and every point drawn', () => {
+            const nodes = circleLayout([friend('a', 'sam', 2), friend('b', 'tom', 0), friend('c', 'ben', 3)])
+            const box = circleBounds(nodes)
+            for (const p of [centre, ...nodes, ...nodes.flatMap((n) => n.dots)]) {
+                expect(p.x).toBeGreaterThanOrEqual(box.x)
+                expect(p.x).toBeLessThanOrEqual(box.x + box.width)
+                expect(p.y).toBeGreaterThanOrEqual(box.y)
+                expect(p.y).toBeLessThanOrEqual(box.y + box.height)
+            }
+        })
+
+        it('keeps a width and a height with one friend or none, which draw a line or a point', () => {
+            expect(bounds(1, 0)).toMatchObject({ width: 1, height: 28 })
+            expect(bounds(0, 0)).toEqual({ x: 50, y: 50, width: 1, height: 1 })
+        })
     })
 })
 
