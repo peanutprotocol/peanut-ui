@@ -57,6 +57,9 @@ async function markPrompted(): Promise<void> {
 async function persistAndRecord(userId: string, result: AttResult): Promise<boolean> {
     const saved = await persistIosAttPreference(userId, result)
     if (!saved) return false
+    // A refused opt-in returns HTTP 200 `{ enabled: false, available: ... }` (e.g. install not yet accepted).
+    // Leave authorized unsynced so later launches/foregrounds retry once the install is eligible.
+    if (result.status === 'authorized' && saved.enabled !== true) return false
     await recordSynced(userId, result)
     return true
 }
@@ -105,6 +108,7 @@ export function IosAttPrompt() {
                 if (current.status !== 'not_determined') {
                     // OS status is already decided: suppress the pre-prompt on this install,
                     // but keep reconciling status/IDFA changes per user.
+                    setVisible(false)
                     await markPrompted()
                     if (cancelled || alreadySynced) return
 
@@ -126,6 +130,7 @@ export function IosAttPrompt() {
                     // Pre-prompt was already handled on this install: never re-show the modal,
                     // but retry recording `not_determined` if an earlier write failed or this
                     // account has not been reconciled yet.
+                    setVisible(false)
                     if (!alreadySynced) {
                         await persistAndRecord(userId, current)
                     }
@@ -134,7 +139,11 @@ export function IosAttPrompt() {
 
                 // Gate off in EU/EEA/UK/CH where GDPR consent applies.
                 const regionEnabled = await isAdMeasurementRegionEnabled()
-                if (!regionEnabled || cancelled) return
+                if (cancelled || submittingRef.current) return
+                if (!regionEnabled) {
+                    setVisible(false)
+                    return
+                }
 
                 setVisible(true)
             } catch {
@@ -183,9 +192,20 @@ export function IosAttPrompt() {
         submittingRef.current = true
         setSubmitting(true)
         try {
+            // Recheck region right before firing the OS dialog so an open modal cannot
+            // request ATT or send IDFA if the device moved into a disabled region or the rollout paused.
+            const regionEnabled = await isAdMeasurementRegionEnabled()
+            if (!regionEnabled) {
+                setVisible(false)
+                return
+            }
             await markPrompted()
             setVisible(false)
             const result = await requestTrackingAuthorization()
+            if (result.status === 'authorized') {
+                const stillEnabled = await isAdMeasurementRegionEnabled()
+                if (!stillEnabled) return
+            }
             await persistAndRecord(userId, result)
         } finally {
             submittingRef.current = false
