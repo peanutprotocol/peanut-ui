@@ -62,7 +62,8 @@ export async function loadInviteSubject(
     try {
         profile = await read(username)
     } catch (error) {
-        if (!(error instanceof ApiError && error.status === 404)) {
+        // staging answers an unknown handle with 400, the route's contract with 404: both are not failures
+        if (!(error instanceof ApiError && (error.status === 400 || error.status === 404))) {
             console.warn('social preview: invite lookup failed, drawing the site default', error)
         }
         return { kind: 'unreadable' }

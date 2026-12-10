@@ -8,6 +8,7 @@ const KICKER_SIZE = 118
 const KICKER_WIDTH = 600
 const NAME_SIZE = 60
 const NAME_MIN_SIZE = 36
+const LINE_WIDTH = 460
 const PILL_SIZE = 32
 const PILL_MIN_WIDTH = 250
 
@@ -24,7 +25,8 @@ export function BadgeCard({ spec }: { spec: Extract<CardSpec, { t: 'badge' }> })
     const [top, bottom] = spec.kicker
     const size = badgeKickerSize(spec.kicker)
     const nameSize = Math.max(NAME_MIN_SIZE, fitPx('montserrat-800', spec.badgeName, 500, NAME_SIZE))
-    const lineSize = fitPx('montserrat-600', spec.line, 560, 32)
+    // the mock's line box is 560 wide, but a longer name then runs under the lower sparkle at x 1040
+    const lineSize = fitPx('montserrat-600', spec.line, LINE_WIDTH, 32)
     const pillWidth = Math.max(PILL_MIN_WIDTH, Math.ceil(textWidth('montserrat-800', spec.cta, PILL_SIZE)) + 64)
     return (
         <Card ground={COLORS.yellow}>
@@ -37,7 +39,7 @@ export function BadgeCard({ spec }: { spec: Extract<CardSpec, { t: 'badge' }> })
             <Text l={570} t={350} w={500} size={nameSize} style={{ overflow: 'hidden' }}>
                 {trunc('montserrat-800', spec.badgeName, 500, nameSize)}
             </Text>
-            <Text l={570} t={426} w={560} size={lineSize} weight={600}>
+            <Text l={570} t={426} w={LINE_WIDTH} size={lineSize} weight={600}>
                 {spec.line}
             </Text>
             <Pill l={570} t={490} w={pillWidth} h={76} size={PILL_SIZE}>

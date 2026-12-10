@@ -95,8 +95,8 @@ describe('loadInviteSubject: when the read fails', () => {
     })
     afterEach(() => warn.mockRestore())
 
-    it('gives an unknown code the site default, quietly', async () => {
-        mockServerFetch.mockResolvedValue(answer({ error: 'User not found' }, 404))
+    it.each([[404], [400]])('gives an unknown code (%i) the site default, quietly', async (status) => {
+        mockServerFetch.mockResolvedValue(answer({ error: 'User not found' }, status))
 
         await expect(loadInviteSubject({ code: 'nobody' })).resolves.toEqual({ kind: 'unreadable' })
         expect(warn).not.toHaveBeenCalled()
